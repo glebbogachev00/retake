@@ -1,4 +1,5 @@
 import test from 'node:test';
+import YAML from 'yaml';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -113,4 +114,14 @@ test('npm lookup is isolated while the real recording workspace is preserved', (
     const pkg = JSON.parse(fs.readFileSync(path.join(launch.cwd, 'package.json')));
     assert.equal(pkg.name, 'retake-plugin-launcher'); assert.equal(pkg.private, true);
   } finally { fs.rmSync(root, { recursive: true }); fs.rmSync(launch.cwd, { recursive: true }); }
+});
+
+test('CI schedules both real recording jobs and initializes runner paths in a step', () => {
+  const workflow = YAML.parse(fs.readFileSync(new URL('../.github/workflows/claude-plugin.yml', import.meta.url), 'utf8'));
+  const job = workflow.jobs.plugin;
+  assert.deepEqual(job.strategy.matrix.os, ['ubuntu-latest', 'macos-latest']);
+  for (const value of Object.values(job.env ?? {})) assert.doesNotMatch(String(value), /runner\./);
+  assert.ok(job.steps.some(step => step.name === 'Set isolated runtime paths' && step.run.includes('$GITHUB_ENV')));
+  assert.ok(job.steps.some(step => step.run === 'node test/claude-plugin.smoke.mjs'));
+  assert.ok(job.steps.some(step => step.run?.includes('plugin:retake:retake.*Connected')));
 });

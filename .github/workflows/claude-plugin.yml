@@ -29,16 +29,17 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/retake-playwright
-      RETAKE_SMOKE_ROOT: ${{ runner.temp }}/retake-plugin-smoke
-      CLAUDE_CONFIG_DIR: ${{ runner.temp }}/retake-claude-profile
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - name: Set isolated runtime paths
+        run: |
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/retake-playwright" >> "$GITHUB_ENV"
+          echo "RETAKE_SMOKE_ROOT=$RUNNER_TEMP/retake-plugin-smoke" >> "$GITHUB_ENV"
+          echo "CLAUDE_CONFIG_DIR=$RUNNER_TEMP/retake-claude-profile" >> "$GITHUB_ENV"
       - run: npm ci
       - name: Validate the marketplace and installable plugin
         run: |
