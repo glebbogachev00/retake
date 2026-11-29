@@ -1,0 +1,19 @@
+{
+  "name": "retake",
+  "version": "0.1.0",
+  "description": "Record a real browser walkthrough of your app, then rerun it when the UI changes. Silent video, scene stills and a proof log.",
+  "author": {
+    "name": "Gleb Bogachev",
+    "url": "https://github.com/glebbogachev00"
+  },
+  "homepage": "https://www.useretake.app/",
+  "repository": "https://github.com/glebbogachev00/retake",
+  "license": "MIT",
+  "keywords": [
+    "demo",
+    "browser",
+    "recording",
+    "walkthrough"
+  ],
+  "icon": "./.claude-plugin/icon.png"
+}

@@ -1,0 +1,75 @@
+name: Claude plugin
+on:
+  push:
+    branches: [main, feat/claude-directory-plugin]
+    paths:
+      - '.claude-plugin/**'
+      - 'plugins/retake/**'
+      - 'test/claude-plugin*'
+      - '.github/workflows/claude-plugin.yml'
+      - 'package.json'
+      - 'package-lock.json'
+  pull_request:
+    paths:
+      - '.claude-plugin/**'
+      - 'plugins/retake/**'
+      - 'test/claude-plugin*'
+      - '.github/workflows/claude-plugin.yml'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  plugin:
+    name: Published backend on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/retake-playwright
+      RETAKE_SMOKE_ROOT: ${{ runner.temp }}/retake-plugin-smoke
+      CLAUDE_CONFIG_DIR: ${{ runner.temp }}/retake-claude-profile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Validate the marketplace and installable plugin
+        run: |
+          npx --yes @anthropic-ai/claude-code@2.1.332 plugin validate .claude-plugin/marketplace.json --strict
+          npx --yes @anthropic-ai/claude-code@2.1.332 plugin validate ./plugins/retake --strict
+      - name: Install from the catalog and check the installed MCP server
+        run: |
+          mkdir -p "$RETAKE_SMOKE_ROOT"
+          npx --yes @anthropic-ai/claude-code@2.1.332 plugin marketplace add "$GITHUB_WORKSPACE"
+          npx --yes @anthropic-ai/claude-code@2.1.332 plugin install retake@retake-tools --scope user
+          npx --yes @anthropic-ai/claude-code@2.1.332 plugin list --json > "$RETAKE_SMOKE_ROOT/installed-plugins.json"
+          npx --yes @anthropic-ai/claude-code@2.1.332 mcp list | tee "$RETAKE_SMOKE_ROOT/installed-mcp-status.txt"
+          grep -E 'plugin:retake:retake.*Connected' "$RETAKE_SMOKE_ROOT/installed-mcp-status.txt"
+      - name: Test the plugin's enforced boundaries
+        run: node --test test/claude-plugin.test.mjs
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/retake-playwright
+          key: plugin-browser-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install the matching recording browser
+        run: npx playwright install --with-deps chromium
+      - name: Install Linux fonts and media tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - name: Record, rerender, and rerun after a UI change
+        run: node test/claude-plugin.smoke.mjs
+      - name: Keep sample-data-only proof, including on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: retake-plugin-proof-${{ matrix.os }}
+          path: ${{ runner.temp }}/retake-plugin-smoke
+          if-no-files-found: warn
+          retention-days: 7

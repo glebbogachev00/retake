@@ -1,0 +1,17 @@
+{
+  "name": "retake-tools",
+  "owner": {
+    "name": "Gleb Bogachev",
+    "url": "https://github.com/glebbogachev00"
+  },
+  "plugins": [
+    {
+      "name": "retake",
+      "source": "./plugins/retake",
+      "description": "Record a real browser walkthrough and rerun it when the UI changes.",
+      "version": "0.1.0",
+      "category": "development"
+    }
+  ],
+  "description": "Retake’s focused tools for recording and updating real browser walkthroughs."
+}

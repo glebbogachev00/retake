@@ -1,0 +1,4 @@
+{
+  "command": "npx",
+  "args": ["--yes", "retake-demos@0.18.0", "mcp"]
+}

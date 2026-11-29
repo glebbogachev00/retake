@@ -47,6 +47,16 @@ npx retake-demos https://your.app
 
 No setup first. Retake makes a workspace at `~/Retake`, opens its window at Watch's "Add an app" with your address filled in, looks around the app and suggests what to watch. Pick the journeys; each runs once, and you have your first Watch session. `npx retake-demos` on its own opens the same screen and asks for the address.
 
+## Claude Code plugin
+
+The focused Claude Code plugin records silent browser walkthroughs and reruns their saved steps after UI changes. Its tools do not include Retake's separate AI narration, model-drafting, Watch, login or public-sharing workflows. See [the plugin's setup and privacy notes](plugins/retake/README.md). The plugin's directory submission is separate from this project's own install catalog; no Anthropic approval is implied.
+
+From a checkout, load it with `claude --plugin-dir ./plugins/retake`. After the catalog is published to the default branch, install it with:
+
+```text
+/plugin install retake --marketplace glebbogachev00/retake
+```
+
 ## Install
 
 Needs Node 20+, and for the window's first draft, Claude Code or Codex installed and signed in. ffmpeg ships with the package; Chromium is downloaded once.
