@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { bridge, backendEnv, backendLaunch, TOOLS, demoName, parseJson, silentManifest, validateCall, filterTools } from '../plugins/retake/server.mjs';
+import { bridge, backendEnv, backendLaunch, recordingWorkspace, TOOLS, demoName, parseJson, silentManifest, validateCall, filterTools } from '../plugins/retake/server.mjs';
 const plugin = new URL('../plugins/retake/', import.meta.url);
 const fixture = () => ({ name: 'sample-demo', url: 'http://127.0.0.1:3000', mode: 'demo', voiceover: false, steps: [{ action: 'scene', label: 'Result', caption: 'Sample data' }, { action: 'click', selector: '#demo' }, { action: 'wait', ms: 1000 }], outputs: { mp4: true, stills: true, thumbnail: true } });
 const workspace = () => fs.mkdtempSync(path.join(os.tmpdir(), 'retake-plugin-test-'));
@@ -141,4 +141,19 @@ test('an explicitly selected ffmpeg is preserved and missing drawtext is not cla
   const absent = backendLaunch(root, {}, () => ({ status: 0, stdout: 'scale pad', stderr: '' }));
   try { assert.equal(chosen.env.FFMPEG_BIN, '/user/chosen/ffmpeg'); assert.equal(absent.env.FFMPEG_BIN, undefined); }
   finally { fs.rmSync(root, { recursive: true }); fs.rmSync(chosen.cwd, { recursive: true }); fs.rmSync(absent.cwd, { recursive: true }); }
+});
+
+test('the default workspace is separate from the project dotenv and refuses its own dotenv', () => {
+  const project = workspace();
+  try {
+    fs.writeFileSync(path.join(project, '.env'), 'SAMPLE_ONLY=not-read');
+    const root = recordingWorkspace(project);
+    assert.equal(root, path.join(project, '.retake', 'claude'));
+    fs.writeFileSync(path.join(root, '.env'), 'SAMPLE_ONLY=must-refuse');
+    assert.throws(() => recordingWorkspace(project), /without a .env file/);
+  } finally { fs.rmSync(project, { recursive: true }); }
+});
+test('environment interpolation cannot be used to turn a browser step into credential input', () => {
+  const doc = fixture(); doc.steps = [{ action: 'fill', selector: '#sample', text: '$' + '{SAMPLE_ENV_VALUE}' }];
+  assert.throws(() => silentManifest(doc, 'sample-demo'), /literal sample data/);
 });

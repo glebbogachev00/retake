@@ -6,7 +6,7 @@ Prepared 29 November 2026. This policy covers the Retake directory plugin in thi
 
 On your request, the local tools inspect the demo page, receive walkthrough instructions as a manifest, perform browser actions and save recordings. This can include page text, names or email addresses visible in the app, selectors, screenshots, video frames and step logs. Use sample data and an app you are authorized to record. The plugin does not deliberately collect customer records, but it cannot know whether a visible page contains personal information.
 
-Retake loads a workspace `.env` into its own process at startup if one exists. This profile does not offer login/secret-entry tools, enable model-provider selection or require credentials. Use a dedicated demo workspace without sensitive `.env` values. The plugin is not an operating-system sandbox and its Node process has the permissions of the account running it.
+Unlike the full Retake CLI, this profile uses a separate `.retake/claude/` workspace by default and refuses to start if the selected recording workspace contains a `.env` file. It does not read the project root's `.env`. It also rejects environment-variable interpolation in manifests and does not offer login/secret-entry tools, enable model-provider selection or require credentials. The plugin is not an operating-system sandbox and its Node process has the permissions of the account running it.
 
 ## Where data goes
 

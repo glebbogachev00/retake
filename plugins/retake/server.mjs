@@ -66,8 +66,20 @@ function webUrl(value) {
   const url = new URL(value);
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Use HTTP(S) without embedded credentials.');
 }
+export function recordingWorkspace(project, selected) {
+  const root = selected ? path.resolve(selected) : path.join(project, '.retake', 'claude');
+  fs.mkdirSync(root, { recursive: true });
+  if (fs.existsSync(path.join(root, '.env'))) throw new Error('The restricted plugin needs a dedicated workspace without a .env file. Keep project credentials outside this workspace.');
+  return root;
+}
+function literalData(value) {
+  if (typeof value === 'string' && /\$\{[a-z_][a-z0-9_]*\}/i.test(value)) throw new Error('Use literal sample data, not environment-variable placeholders.');
+  if (Array.isArray(value)) value.forEach(literalData);
+  else if (value && typeof value === 'object') Object.values(value).forEach(literalData);
+}
 export function silentManifest(doc, name) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new Error('A manifest must be a JSON object.');
+  literalData(doc);
   for (const key of Object.keys(doc)) if (!FIELDS.has(key)) throw new Error(`Field ${key} is outside the silent browser profile.`);
   if (doc.name !== name) throw new Error('The manifest name must match the tool argument.');
   webUrl(doc.url);
@@ -174,7 +186,7 @@ export function bridge(child, input, output, root) {
 function main() {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const backend = parseJson(fs.readFileSync(path.join(here, 'backend.json'), 'utf8'));
-  const root = process.env.RETAKE_ROOT || process.cwd();
+  const root = recordingWorkspace(process.cwd(), process.env.RETAKE_ROOT);
   const { cwd, env } = backendLaunch(root, process.env);
   const child = spawn(backend.command, backend.args, { cwd, env, stdio: ['pipe', 'pipe', 'inherit'], shell: process.platform === 'win32' });
   child.on('close', () => fs.rmSync(cwd, { recursive: true, force: true }));

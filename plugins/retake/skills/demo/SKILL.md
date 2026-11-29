@@ -7,6 +7,8 @@ description: Record or update a user-requested silent browser walkthrough with R
 
 Use the plugin's Retake MCP tools. This is the directory's silent browser profile, not the full Retake CLI. Do not switch to the CLI or another tool to bypass a profile refusal.
 
+The default recording workspace is `.retake/claude/` inside the project. Its `demos/` and `outputs/` stay separate from the project's credentials. Do not move a `.env` file into it or use environment-variable placeholders in manifests.
+
 Start from the user's requested app URL and result. If one is missing and cannot be found in the current project context, ask one short question. The app must already be running; ask the user to start it if it is not. Use sample data and a page that does not need new credentials. Never ask for a password in chat or record a sign-in flow. Do not publish, send or upload the result without the user's approval.
 
 1. Call `list_demos` to find an existing walkthrough before creating a duplicate. Read a matching manifest with `read_manifest` before changing it. If the existing manifest is ordinary YAML, review it and convert to JSON form; do not just run it.
