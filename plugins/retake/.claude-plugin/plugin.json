@@ -15,5 +15,8 @@
     "recording",
     "walkthrough"
   ],
-  "icon": "./.claude-plugin/icon.png"
+  "icon": "./.claude-plugin/icon.png",
+  "privacyPolicyUrl": "https://github.com/glebbogachev00/retake/blob/2c678b0c7d75cdbeed695f4845346dd699fa15aa/plugins/retake/PRIVACY.md",
+  "documentationUrl": "https://github.com/glebbogachev00/retake/blob/2c678b0c7d75cdbeed695f4845346dd699fa15aa/plugins/retake/README.md",
+  "supportUrl": "https://github.com/glebbogachev00/retake/issues"
 }

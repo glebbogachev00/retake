@@ -157,3 +157,10 @@ test('environment interpolation cannot be used to turn a browser step into crede
   const doc = fixture(); doc.steps = [{ action: 'fill', selector: '#sample', text: '$' + '{SAMPLE_ENV_VALUE}' }];
   assert.throws(() => silentManifest(doc, 'sample-demo'), /literal sample data/);
 });
+
+test('directory links identify an accessible reviewed policy, documentation and support', () => {
+  const manifest = JSON.parse(fs.readFileSync(new URL('.claude-plugin/plugin.json', plugin)));
+  assert.match(manifest.privacyPolicyUrl, /^https:\/\/github\.com\/glebbogachev00\/retake\/blob\/[a-f0-9]{40}\/plugins\/retake\/PRIVACY\.md$/);
+  assert.equal(manifest.documentationUrl, manifest.privacyPolicyUrl.replace('/PRIVACY.md', '/README.md'));
+  assert.equal(manifest.supportUrl, 'https://github.com/glebbogachev00/retake/issues');
+});
