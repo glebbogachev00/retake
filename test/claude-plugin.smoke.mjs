@@ -30,7 +30,7 @@ const server = http.createServer((_req, res) => {
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const url = `http://127.0.0.1:${server.address().port}`;
-const env = Object.fromEntries(['PATH', 'HOME', 'TMPDIR', 'OPENSSL_CONF', 'npm_config_cache', 'NPM_CONFIG_CACHE', 'PLAYWRIGHT_BROWSERS_PATH'].filter(k => process.env[k]).map(k => [k, process.env[k]]));
+const env = Object.fromEntries(['PATH', 'HOME', 'TMPDIR', 'OPENSSL_CONF', 'npm_config_cache', 'NPM_CONFIG_CACHE', 'PLAYWRIGHT_BROWSERS_PATH', 'FFMPEG_BIN'].filter(k => process.env[k]).map(k => [k, process.env[k]]));
 const transport = new StdioClientTransport({ command: process.execPath, args: [plugin], cwd: root, env: { ...env, RETAKE_ROOT: root }, stderr: 'inherit' });
 const client = new Client({ name: 'retake-plugin-smoke', version: '0.1.0' });
 const report = {
@@ -104,7 +104,7 @@ try {
       { action: 'click', selector: '#find', proof: { selector: '#result', state: 'text', value: 'Found sample item: Example', change: true } },
       { action: 'waitFor', selector: '#result' },
       { action: 'scene', label: 'Result', caption: 'The sample result appears' },
-      { action: 'wait', ms: 1600 },
+      { action: 'wait', ms: 4000 },
     ],
     outputs: { mp4: true, stills: true, thumbnail: true },
   };

@@ -125,3 +125,20 @@ test('CI schedules both real recording jobs and initializes runner paths in a st
   assert.ok(job.steps.some(step => step.run === 'node test/claude-plugin.smoke.mjs'));
   assert.ok(job.steps.some(step => step.run?.includes('plugin:retake:retake.*Connected')));
 });
+
+test('a full installed ffmpeg is selected without installing or forwarding credentials', () => {
+  const root = workspace(); let probeCalled = false;
+  const launch = backendLaunch(root, { PATH: '/bin', GROQ_API_KEY: 'test-value' }, (command, args) => {
+    probeCalled = true; assert.equal(command, 'ffmpeg'); assert.deepEqual(args, ['-hide_banner', '-filters']);
+    return { status: 0, stdout: ' T.C drawtext V->V Draw text', stderr: '' };
+  });
+  try { assert.equal(probeCalled, true); assert.equal(launch.env.FFMPEG_BIN, 'ffmpeg'); assert.equal(launch.env.GROQ_API_KEY, undefined); }
+  finally { fs.rmSync(root, { recursive: true }); fs.rmSync(launch.cwd, { recursive: true }); }
+});
+test('an explicitly selected ffmpeg is preserved and missing drawtext is not claimed supported', () => {
+  const root = workspace();
+  const chosen = backendLaunch(root, { FFMPEG_BIN: '/user/chosen/ffmpeg' }, () => { throw new Error('must not probe'); });
+  const absent = backendLaunch(root, {}, () => ({ status: 0, stdout: 'scale pad', stderr: '' }));
+  try { assert.equal(chosen.env.FFMPEG_BIN, '/user/chosen/ffmpeg'); assert.equal(absent.env.FFMPEG_BIN, undefined); }
+  finally { fs.rmSync(root, { recursive: true }); fs.rmSync(chosen.cwd, { recursive: true }); fs.rmSync(absent.cwd, { recursive: true }); }
+});

@@ -31,6 +31,8 @@ This is the project's own catalog, not an approved Anthropic directory listing. 
 
 For a local checkout, start Claude Code with `claude --plugin-dir ./plugins/retake`. Run `/retake:demo` or ask for a walkthrough. The directory listing is intended for Claude Code; this package has not been qualified for browser chat, Cowork, Windows or native mobile recording.
 
+Burned-in captions need an FFmpeg build with the `drawtext` filter. The bundled Linux binary in Retake 0.18.0 lacks that filter. The plugin prefers a compatible `ffmpeg` already on PATH, or respects an explicit `FFMPEG_BIN` path; it never installs a system package for you. If neither is available, use the bundled renderer without burned-in captions or install a full FFmpeg build before enabling them.
+
 The plugin launches its readable `server.mjs` adapter, which starts the exact npm release named in `backend.json`. `npx` downloads that package and its dependencies on first use. The launcher uses a temporary npm working folder to avoid confusing the pinned release with a project package of the same name; Retake still reads and writes the real project workspace, and the temporary folder is removed when the backend exits. Retake can download Chromium and ffmpeg when needed, and applies its documented local recorder patches. Allow disk space and network access for these first-use downloads. No global Retake installation or separate `retake install` command is required.
 
 ## What this plugin exposes

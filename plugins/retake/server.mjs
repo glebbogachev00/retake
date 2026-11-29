@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import readline from 'node:readline';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const TOOLS = new Set(['scout', 'list_demos', 'read_manifest', 'write_manifest', 'dry', 'run', 'render', 'receipts', 'look']);
@@ -21,15 +21,34 @@ const STEP_FIELDS = {
   wait: ['ms'], waitFor: ['selector', 'gone', 'stableMs', 'minChars'], navigate: ['url'],
   drag: ['from', 'to', 'steps', 'holdMs', 'durationMs'],
 };
-const ENV_KEYS = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'TMP', 'TEMP', 'SystemRoot', 'SYSTEMROOT', 'ComSpec', 'COMSPEC', 'PATHEXT', 'WINDIR', 'APPDATA', 'LOCALAPPDATA', 'XDG_CACHE_HOME', 'OPENSSL_CONF', 'SSL_CERT_FILE', 'SSL_CERT_DIR', 'NODE_EXTRA_CA_CERTS', 'npm_config_cache', 'NPM_CONFIG_CACHE', 'PLAYWRIGHT_BROWSERS_PATH', 'RETAKE_ROOT', 'RETAKE_OUT'];
+/** Copy named runtime/path settings, never tokens or provider credentials. */
 export function backendEnv(source) {
-  return { ...Object.fromEntries(ENV_KEYS.filter(key => source[key] !== undefined).map(key => [key, source[key]])), RETAKE_MODEL: 'directory-disabled', RETAKE_ALLOW_START: '0', RETAKE_UI: '', RETAKE_SESSION: '', RETAKE_PROJECT: '' };
+  return {
+    PATH: source.PATH, HOME: source.HOME, USER: source.USER, LOGNAME: source.LOGNAME, SHELL: source.SHELL,
+    TMPDIR: source.TMPDIR, TMP: source.TMP, TEMP: source.TEMP,
+    SystemRoot: source.SystemRoot, SYSTEMROOT: source.SYSTEMROOT,
+    ComSpec: source.ComSpec, COMSPEC: source.COMSPEC, PATHEXT: source.PATHEXT, WINDIR: source.WINDIR,
+    APPDATA: source.APPDATA, LOCALAPPDATA: source.LOCALAPPDATA, XDG_CACHE_HOME: source.XDG_CACHE_HOME,
+    OPENSSL_CONF: source.OPENSSL_CONF, SSL_CERT_FILE: source.SSL_CERT_FILE, SSL_CERT_DIR: source.SSL_CERT_DIR,
+    NODE_EXTRA_CA_CERTS: source.NODE_EXTRA_CA_CERTS,
+    npm_config_cache: source.npm_config_cache, NPM_CONFIG_CACHE: source.NPM_CONFIG_CACHE,
+    PLAYWRIGHT_BROWSERS_PATH: source.PLAYWRIGHT_BROWSERS_PATH,
+    RETAKE_ROOT: source.RETAKE_ROOT, RETAKE_OUT: source.RETAKE_OUT, FFMPEG_BIN: source.FFMPEG_BIN,
+    RETAKE_MODEL: 'directory-disabled', RETAKE_ALLOW_START: '0', RETAKE_UI: '', RETAKE_SESSION: '', RETAKE_PROJECT: '',
+  };
 }
 /** Keep npm package lookup out of the user's project, including Retake's own repo. */
-export function backendLaunch(root, sourceEnv) {
+export function backendLaunch(root, sourceEnv, probe = spawnSync) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'retake-plugin-launch-'));
   fs.writeFileSync(path.join(cwd, 'package.json'), JSON.stringify({ name: 'retake-plugin-launcher', private: true }));
-  return { cwd, env: { ...backendEnv(sourceEnv), RETAKE_ROOT: path.resolve(root) } };
+  const env = { ...backendEnv(sourceEnv), RETAKE_ROOT: path.resolve(root) };
+  // The static Linux build omits drawtext. Prefer an installed complete build,
+  // but never install software or replace an explicit user-selected binary.
+  if (!env.FFMPEG_BIN) {
+    const found = probe('ffmpeg', ['-hide_banner', '-filters'], { encoding: 'utf8', timeout: 5000, env });
+    if (found.status === 0 && /\bdrawtext\b/.test(String(found.stdout) + String(found.stderr))) env.FFMPEG_BIN = 'ffmpeg';
+  }
+  return { cwd, env };
 }
 const forbidden = new Set(['__proto__', 'prototype', 'constructor']);
 export function parseJson(text) {
