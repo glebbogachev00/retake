@@ -1,0 +1,13 @@
+name = "retake-inbox"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+# Every hour, messages older than a day are deleted.
+[triggers]
+crons = ["17 * * * *"]
+
+# Created once with `wrangler d1 create retake-inbox`; its id goes here.
+[[d1_databases]]
+binding = "DB"
+database_name = "retake-inbox"
+database_id = "REPLACE_WITH_D1_ID"

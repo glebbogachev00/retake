@@ -32,7 +32,7 @@ export const DEMO_AREA = new Set(DEMO_GROUPS.flatMap(([, names]) => names));
 export const WATCH_ORDER = ["sessions", "journeys", "run", "try", "suggest", "add", "accept", "share", "check", "schedule"];
 
 /** Shared by both areas: they stay top-level. */
-export const SHARED = ["install", "ui", "login", "logins", "doctor", "tidy"];
+export const SHARED = ["install", "ui", "login", "logins", "inbox", "doctor", "tidy"];
 
 /** Plumbing a person rarely types (or an agent must not): top-level, listed nowhere. */
 export const UNLISTED = ["mcp", "init", "agent", "secret", "signin"];

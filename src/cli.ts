@@ -988,6 +988,19 @@ program
   });
 
 program
+  .command("inbox")
+  .description("test inboxes: addresses for your test people that Retake reads by itself (kept 24 hours, readable only by this workspace)")
+  .argument("[names...]", "test people to print an address for, e.g. test-admin test-user")
+  .action(async (names: string[]) => {
+    const { addressFor, ensureInbox, INBOX_DOMAIN } = await import("./watch/inbox.js");
+    const w = await ensureInbox();
+    say(w.made ? `✓ this workspace has its own test inbox now (kept in your Keychain).` : `✓ this workspace's test inbox:`);
+    for (const n of names.length ? names : ["test-admin", "test-user"]) say(`  ${addressFor(w.id, n)}`);
+    say(`Any <name>.${w.id}@${INBOX_DOMAIN} works. Mail is kept for 24 hours and only this workspace can read it.`);
+    say(`In a journey: const m = await inbox.waitFor({ to: "test-admin", subject: /sign-in/i }); then inbox.linkTo(m, url).`);
+  });
+
+program
   .command("logins")
   .description("the sites with a saved login (names only, never the values)")
   .action(async () => {

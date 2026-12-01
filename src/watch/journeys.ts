@@ -28,6 +28,7 @@ import { readLogin, siteOf } from "../logins.js";
 import { totp } from "../manifest.js";
 import { startWatch, type Watch, type WatchInternal } from "../watch.js";
 import { readWindow } from "../ui/guard.js";
+import { inboxForJourney } from "./inbox.js";
 import { compareSnapshots, keyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotItem } from "./compare.js";
 import { acceptRun, adoptWaiting, baselineDir, listJourneys, loadPicture, pruneQuietRuns, readBaseline, readSnapshots, writeRun, type RunRecord } from "./journey-store.js";
 import { readSteps, writeJson } from "./session.js";
@@ -59,6 +60,9 @@ export type JourneyKit = {
   /** The app's address, from the journey's `export const url`, or null when
       it does not say. Helpers take it from here rather than spelling it out. */
   url: string | null;
+  /** Test e-mail, when the workspace has a test inbox (`retake inbox`): addresses for test
+      people, and the real message once it arrives. */
+  inbox: import("./inbox.js").Inbox;
 };
 
 export type JourneyModule = {
@@ -345,6 +349,7 @@ function makeKit(page: Page, w: Watch, phone: boolean, secrets: Set<string>, app
     url: appUrl,
     // With no address given: the journey's own app, else wherever the page is.
     signIn: (url, o = {}) => signInOn(page, url ?? appUrl ?? undefined, o, { secrets, beforeTyping: (sels) => w.mask(sels) }),
+    inbox: inboxForJourney(new Date()),
   };
 }
 
@@ -510,7 +515,11 @@ export async function tryJourney(o: { root: string; name: string; file: string; 
     const t = { w, open: () => open };
     const appUrl = typeof mod.url === "string" && /^https?:\/\//i.test(mod.url) ? mod.url : null;
     const kit = makeKit(page, t.w, phone, secrets, appUrl);
-    const handKit: JourneyKit = { ...kit, signIn: (url, so) => guide.auto("Retake is signing you in.", () => kit.signIn(url, so)) };
+    const handKit: JourneyKit = {
+      ...kit,
+      signIn: (url, so) => guide.auto("Retake is signing you in.", () => kit.signIn(url, so)),
+      inbox: { ...kit.inbox, waitFor: (wo) => guide.auto(`Retake is waiting for the e-mail to ${wo.to}.`, () => kit.inbox.waitFor(wo)) },
+    };
     let error: string | null = null, stopped = false;
     try {
       await mod.default(page, w, handKit);
