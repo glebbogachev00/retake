@@ -149,6 +149,9 @@ export const GUIDE_SCRIPT = `(() => {
     host.setAttribute('data-retake', 'guide');
     host.style.cssText = 'position:fixed;z-index:2147483646;';
     root = host.attachShadow({ mode: 'open' });
+    // A constructed stylesheet, not a <style> element: a page whose security policy forbids inline
+    // styles (the sign-in pages do) would drop a <style> and leave the bar bare.
+    try { const sh = new CSSStyleSheet(); sh.replaceSync(CSS); root.adoptedStyleSheets = [sh]; } catch (e) {}
     root.addEventListener('click', onClick);
     // Typing a note must not reach the app's own shortcuts.
     for (const k of ['keydown', 'keyup', 'keypress', 'input']) root.addEventListener(k, (e) => e.stopPropagation());
@@ -174,7 +177,7 @@ export const GUIDE_SCRIPT = `(() => {
     const a = state.action, w = state.words;
     const step = a.kind === 'done' ? 'Done' : state.n ? 'Step ' + state.n : 'Getting ready';
     if (small) {
-      root.innerHTML = '<style>' + CSS + '</style><button class="pill" data-act="max" title="Show the guide">' + step + (state.n && a.kind !== 'done' ? ' · ' + esc(w.say) : '') + ' ▴</button>';
+      root.innerHTML = '<button class="pill" data-act="max" title="Show the guide">' + step + (state.n && a.kind !== 'done' ? ' · ' + esc(w.say) : '') + ' ▴</button>';
       place(); return;
     }
     let html = '';
@@ -197,7 +200,7 @@ export const GUIDE_SCRIPT = `(() => {
         '<button class="min" data-act="min" title="Make the guide small" aria-label="Make the guide small">–</button></div>';
     }
     const keep = noting && root.querySelector('textarea') ? root.querySelector('textarea').value : null;
-    root.innerHTML = '<style>' + CSS + '</style><div class="bar' + (noting ? ' noting' : '') + '">' + html + '</div>';
+    root.innerHTML = '<div class="bar' + (noting ? ' noting' : '') + '">' + html + '</div>';
     if (keep != null) { const ta = root.querySelector('textarea'); if (ta) { ta.value = keep; ta.focus(); } }
     place();
   };
