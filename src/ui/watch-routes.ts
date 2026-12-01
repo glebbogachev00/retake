@@ -31,14 +31,16 @@
  * Journeys (src/watch/journey-store.ts):
  *
  *   GET  /watch/j/<name>                      a changed or failed journey, at its moment
+ *   GET  /watch/run                           the run: every journey of the project, one after another
  *   GET  /watch/sessions                      every session, newest first
  *   GET  /watch-journey/<name>/<file>         the accepted run's pictures
- *   GET  /api/watch/journeys[?project=]       one project: its line, its journeys, its sites, the order Next walks
+ *   GET  /api/watch/journeys[?project=]       one project: its sentence (story), its journeys, the run in order
  *   GET  /api/watch/order?journey=|session=   where one sits in its project's order, and what comes next
- *   POST /api/watch/run                       { project }: run its journeys now ("Run all now")
+ *   POST /api/watch/run                       { project }: run its journeys now
  *   POST /api/watch/share                     { what, notes }: the page to send someone, and its local link
  *   GET  /api/watch/journeys/<name>           one journey: its last run and the moment
  *   POST /api/watch/journeys/<name>/accept    the last run is the new normal
+ *   POST /api/watch/expected                  { project | journey }: every difference there becomes its normal
  *
  * Adding an app (src/watch/suggest.ts) and the safety gate (src/watch/spaces.ts):
  *
@@ -60,10 +62,13 @@ import {
   writeFixRequest, writeReport, type FlagRecord, type Speed,
 } from "../watch/session.js";
 import { acceptLast, baselineDir, journeyNameOk, journeyStates, listJourneys, momentOf, problemOf, readBaseline, readLast, readSnapshots, shortDate, summaryLine, whenWord, type RunRecord } from "../watch/journey-store.js";
-import { describeChange } from "../watch/compare.js";
+import { describeChange, maskEmails, shownStep } from "../watch/compare.js";
 import { groupName } from "../watch/names.js";
 import { listProjects, projectFolder, projectForSite, projectOfJourney } from "../watch/projects.js";
-import { groupByApp, nightlyOnlyLine, outcomeWords, ranLine, readLastRun } from "../watch/deploys.js";
+import { aboutTime, chapterOf, checkedLine, declaredChapters, runOrder, watchSeconds } from "../watch/run.js";
+import { readSchedule } from "../schedule.js";
+import { tellStory } from "../watch/story.js";
+import { groupByApp, nightlyOnlyLine, outcomeWords, ranLine, readLastRun, readProgress } from "../watch/deploys.js";
 import { alreadyWatched, gate, journeyMeta, markSpace, originOf, spaceAnswer, spaceQuestion, withScheme } from "../watch/spaces.js";
 import type { Added, Exploration, Suggestion } from "../watch/suggest.js";
 import { hasLogin, siteOf } from "../logins.js";
@@ -125,7 +130,9 @@ export type WatchDeps = {
     moment, when it says something (not for a missing sign-in), one plain
     line on what is wrong, and when. A failure for want of a sign-in names
     the site, so the list can put every journey that needs it on one card. */
-function glance(last: RunRecord | null): { thumb: string | null; reason: string | null; when: string | null; signIn: string | null; site: string | null } {
+/** A journey at a glance, as shown: an e-mail address in why it failed or changed is never on screen. */
+function glance(last: RunRecord | null) { const g = glanceOf(last); return { ...g, reason: g.reason && maskEmails(g.reason) }; }
+function glanceOf(last: RunRecord | null): { thumb: string | null; reason: string | null; when: string | null; signIn: string | null; site: string | null } {
   const none = { thumb: null, reason: null, when: null, signIn: null, site: null };
   if (!last?.dir || !fs.existsSync(last.dir)) return none;
   const when = whenWord(last.at);
@@ -159,7 +166,7 @@ export function watchRoutes(deps: WatchDeps) {
 
   /** One project as the list shows it: its line, its journeys, its sites, and the order Next walks.
       With no project asked for, the first that needs a look, else the first. */
-  function projectView(asked: string | null) {
+  function projectView(asked: string | null, only?: string) {
     const projects = listProjects(deps.root);
     const all = journeyStates(deps.root);
     const files = new Map(listJourneys(deps.root).map((j) => [j.name, j.file]));
@@ -187,17 +194,39 @@ export function watchRoutes(deps: WatchDeps) {
     });
     // A project on one site needs no site name: the group is the project.
     if (groups.length === 1 && chosen) groups[0].name = chosen.name;
-    // The order the list shows and Next walks: what needs a look (failures, those sharing a
-    // missing sign-in together, then changes), then the rest, site by site.
-    const order: { name: string; href: string; loud: boolean }[] = [];
-    const put = (r: (typeof rows)[number], isLoud: boolean) => { if (!order.some((o) => o.name === r.name)) order.push({ name: r.name, href: isLoud ? `/watch/j/${r.name}` : r.session ? `/watch/${r.session}` : `/watch/j/${r.name}`, loud: isLoud }); };
-    const failed = rows.filter((r) => r.status === "failed");
-    for (const r of failed) { put(r, true); if (r.signIn) for (const o of failed) if (o.signIn && o.site === r.site) put(o, true); }
-    for (const r of rows.filter((x) => x.status === "changed")) put(r, true);
+    // The run: every journey once, in the project's chapter order (project.json), else the order they ran.
     const byName = new Map(rows.map((r) => [r.name, r]));
-    for (const g of groups) for (const n of g.names) { const r = byName.get(n)!; if (r.status !== "failed" && r.status !== "changed") put(r, false); }
+    const lastOf = new Map(mine.map((j) => [j.name, j.last]));
+    const baseOf = new Map(mine.map((j) => [j.name, j.baseline]));
+    const declared = chosen && fs.existsSync(path.join(deps.root, "watch", chosen.id)) ? declaredChapters(deps.root, chosen.id) : null;
+    const runNames = runOrder(rows.map((r) => ({ name: r.name, title: r.title, status: r.status, at: lastOf.get(r.name)?.at ?? null })), declared);
+    // A short name that says only "On a phone" says too little: the whole title then.
+    const shortOf = (n: string) => { const sh = groups.find((g) => g.names.includes(n))?.short[n]; return sh && !/^,?\s*on a phone$/i.test(sh) ? sh : byName.get(n)?.title ?? n; };
+    const chapters = chapterOf(rows.map((r) => ({ name: r.name, title: r.title, status: r.status })), declared);
+    const run = runNames.map((n) => {
+      const last = lastOf.get(n) ?? null, r = byName.get(n)!;
+      const has = !!last?.dir && fs.existsSync(path.join(last.dir, "session.json"));
+      // Its line in the list: the chapter it sits under, and why it failed, in plain words.
+      const reason = r.status === "failed" ? r.reason : r.status === "skipped" ? ("why" in r ? r.why : null) : null;
+      return { name: n, title: r.title, short: shortOf(n), status: r.status, session: has ? last!.session : null, seconds: has ? Math.round(watchSeconds(last!.dir)) : 0, chapter: chapters.get(n) ?? null, reason };
+    });
+    const order = run.map((x) => ({ name: x.name, href: x.status === "failed" || x.status === "changed" ? `/watch/j/${x.name}` : x.session ? `/watch/${x.session}` : `/watch/j/${x.name}`, loud: x.status === "failed" || x.status === "changed" }));
+    const seconds = run.reduce((a, x) => a + x.seconds, 0);
+    // What happened, in one sentence; and one close-up of a difference, when one can be shown.
+    const story = tellStory(rows.map((r) => ({ name: r.name, title: shortOf(r.name), status: r.status, last: lastOf.get(r.name) ?? null, baseline: baseOf.get(r.name) ?? null })),
+      { root: deps.root, sessionDir: (r) => r.last?.dir && fs.existsSync(r.last.dir) ? r.last.dir : null, only });
+    // The status line: when it was checked and when it is checked next, or how far a run going now has got.
+    const lastAt = mine.map((j) => j.last?.at ?? "").filter(Boolean).sort().at(-1) ?? null;
+    const sched = readSchedule(deps.root, "watch");
+    const prog = readProgress(deps.root);
+    const inRun = prog ? prog.names.filter((n) => runNames.includes(n)) : [];
+    const checking = prog && prog.current && inRun.includes(prog.current)
+      ? { n: inRun.indexOf(prog.current) + 1, total: inRun.length, title: shortOf(prog.current) } : null;
+    const status = checking ? `Checking now: ${checking.n} of ${checking.total}, ${checking.title}` : checkedLine(lastAt, sched ? { every: sched.every, at: sched.at } : null);
     return {
       project: chosen?.id ?? null,
+      status,
+      checking,
       projects: projects.map((x) => ({ id: x.id, name: x.name, loud: loud(x.journeys) })),
       summary: summaryLine(mine.map((j) => j.last)),
       // What started the last run, and when (for agents and the CLI; the list itself says only the one line).
@@ -207,6 +236,10 @@ export function watchRoutes(deps: WatchDeps) {
       journeys: rows,
       groups,
       order,
+      run,
+      seconds,
+      about: aboutTime(seconds),
+      story,
     };
   }
   const watchRoot = () => path.join(deps.outRoot(), "watch");
@@ -284,10 +317,11 @@ export function watchRoutes(deps: WatchDeps) {
     const isLive = alive(l) && !meta?.endedAt;
     return {
       id, dir, title: meta?.title ?? l?.title ?? id, startedAt: meta?.startedAt ?? null, endedAt: meta?.endedAt ?? null,
-      video: meta?.video ?? null, problem: meta?.problem ?? null,
+      video: meta?.video ?? null, problem: meta?.problem ? maskEmails(meta.problem) : null,
       live: isLive, speed, waiting: !!l?.waiting, hold: !!l?.hold, next: l?.next ?? 0,
       scenario: l?.scenario ?? null, url: l?.url ?? "",
-      steps, flags,
+      // What each step did, expected and saw, as shown: e-mail addresses replaced.
+      steps: steps.map(shownStep), flags,
       fix: { pending: pf ? { sendAt: pf.sendAt, notes: pf.notes } : null, last: lastFix.get(id) ?? null },
       now: Date.now(),
     };
@@ -438,7 +472,7 @@ export function watchRoutes(deps: WatchDeps) {
         live: live?.id ?? null, liveTitle: live?.title ?? null, liveProject,
       });
     }
-    // Where a journey (or the session of one) sits in its project's order, and what comes next.
+    // Where a journey (or the session of one) sits in its project's run order, and what comes next.
     if (p === "/api/watch/order" && req.method === "GET") {
       const journey = url.searchParams.get("journey") ?? (url.searchParams.get("session") ? journeyOfSession(url.searchParams.get("session")!) : null);
       if (!journey) return json(res, 200, { at: null });
@@ -447,7 +481,7 @@ export function watchRoutes(deps: WatchDeps) {
       const i = v.order.findIndex((o) => o.name === journey);
       if (i < 0) return json(res, 200, { at: null });
       const next = v.order[i + 1] ?? null;
-      return json(res, 200, { at: i + 1, total: v.order.length, next: next?.href ?? null, lastLoud: v.order[i].loud && !!next && !next.loud, project: v.project });
+      return json(res, 200, { at: i + 1, total: v.order.length, next: next?.href ?? null, lastLoud: v.order[i].loud && !!next && v.order.every((o, k) => k === i || !o.loud), project: v.project });
     }
     // Look again, now: every journey of a project (or all), in a run of their own.
     if (p === "/api/watch/run" && req.method === "POST") {
@@ -479,15 +513,30 @@ export function watchRoutes(deps: WatchDeps) {
       const at = moment ? steps.find((x) => x.n === moment.n) : undefined;
       // A failure in words a person can act on: what broke, and what to do.
       const problem = last?.status === "failed" ? problemOf((moment?.note || last.error || "").trim()) : null;
+      // The one sentence, for this journey, with its lines placed the way the project's screen places them.
+      const story = last ? projectView(projectOfJourney(listProjects(deps.root), name)?.id ?? null, name).story : null;
       return json(res, 200, {
-        name, title: st.title, line: st.line, status: last?.status ?? null, at: last?.at ?? null, error: last?.error ?? null,
-        when: last ? whenWord(last.at) : null, steps: steps.length, expect: at?.expect ?? null, problem,
+        story,
+        name, title: st.title, line: st.line, status: last?.status ?? null, at: last?.at ?? null, error: last?.error ? maskEmails(last.error) : null,
+        when: last ? whenWord(last.at) : null, steps: steps.length, expect: at?.expect ? maskEmails(at.expect) : null, problem: problem && { ...problem, broke: maskEmails(problem.broke) },
         // Where on the session's clock the moment shows its result: a note sent from here lands on that step.
         stepAt: at ? Math.max(0, (at.tEnd ?? at.t) - 100) / 1000 : null,
         session, video: meta?.video ?? null, changes: last?.changes.length ?? 0,
-        others: last ? last.changes.slice(1).map((c) => ({ n: c.n, intent: c.intent })) : [],
+        others: last ? last.changes.slice(1).map((c) => ({ n: c.n, intent: maskEmails(c.intent) })) : [],
         acceptedAt: baseline?.acceptedAt ?? null, accepted: baseline ? shortDate(baseline.acceptedAt) : null, moment,
       });
+    }
+    // "That's expected": every difference in a project (or one journey) becomes its normal.
+    if (p === "/api/watch/expected" && req.method === "POST") {
+      const b = await body<{ project?: string; journey?: string }>();
+      const names = b.journey ? [b.journey] : projectView(b.project ?? null).journeys.filter((j) => j.status === "changed").map((j) => j.name);
+      const accepted: string[] = [];
+      for (const n of names) {
+        if (!listJourneys(deps.root).some((j) => j.name === n) || readLast(deps.root, n)?.status !== "changed") continue;
+        try { acceptLast(deps.root, n); accepted.push(n); } catch { /* left as it was */ }
+      }
+      if (accepted.length) deps.activity("journey-accepted", { names: accepted });
+      return json(res, 200, { accepted });
     }
     // ---- a page to send someone ----
     if (p === "/api/watch/share" && req.method === "POST") {

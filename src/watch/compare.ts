@@ -197,6 +197,19 @@ export const normLine = (s: string) => s.replace(/\s+/g, " ").trim();
 /** Lines that are new, and lines that are gone. Order does not count — a
     paragraph that moved is the picture's business — but a line that now
     appears twice where it appeared once does. */
+/** An e-mail address anywhere in a line of changed text, said as "an e-mail address" when it is
+    shown. A normal kept before a mask existed can still hold one; what is on screen never does. */
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+export const maskEmails = (s: string) => s.replace(EMAIL, "an e-mail address");
+/** A change's text, as shown: every e-mail address replaced, before and after. */
+export const shownText = (t: { added: string[]; removed: string[] } | null | undefined) =>
+  t ? { added: t.added.map(maskEmails), removed: t.removed.map(maskEmails) } : null;
+/** A step, as shown: what it does, what it expected and what it saw, every e-mail address replaced
+    (the person's name stays). The files keep what happened; only what is on screen changes. */
+export function shownStep<S extends { intent: string; expect?: string | null; note?: string | null }>(s: S): S {
+  return { ...s, intent: maskEmails(s.intent), ...(s.expect != null ? { expect: maskEmails(s.expect) } : {}), ...(s.note != null ? { note: maskEmails(s.note) } : {}) };
+}
+
 export function textDiff(before: string[], after: string[]): { added: string[]; removed: string[] } {
   const count = (xs: string[]) => { const m = new Map<string, number>(); for (const x of xs.map(normLine).filter(Boolean)) m.set(x, (m.get(x) ?? 0) + 1); return m; };
   const a = count(before), b = count(after);
@@ -227,7 +240,17 @@ export type Snapshot = {
   /** Milliseconds into the session, the same clock as its video. */
   t: number;
   tEnd: number | null;
+  /** Where each line of `text` is, in the same order: its box as a share of the
+      picture (null when it is out of view), and the menu (nav or aside) it sits
+      in. Older snapshots have none. */
+  items?: SnapshotItem[];
+  /** Pictures of menus that run past the viewport, for a changed line in one. */
+  menuShots?: MenuShot[];
+  /** The viewport, in CSS pixels, when the picture was taken. */
+  view?: { width: number; height: number };
 };
+export type SnapshotItem = { box: { x: number; y: number; width: number; height: number } | null; menu?: number; left?: boolean; nav?: boolean; inMenu?: { x: number; y: number; width: number; height: number } };
+export type MenuShot = { menu: number; shot: string; width: number; height: number };
 
 export type ChangeKind = "result" | "text" | "picture" | "new" | "missing";
 export type StepChange = {

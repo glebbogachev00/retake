@@ -21,7 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { brandCss, markFavicon, markSvg } from "../brand.js";
 import { shareRoot, tailscaleHint } from "../share.js";
-import { describeChange } from "./compare.js";
+import { describeChange, maskEmails, shownStep } from "./compare.js";
 import { groupByApp } from "./deploys.js";
 import {
   baselineDir, listJourneys, momentOf, problemOf, readBaseline, readLast, readSnapshots, shortDate, summaryLine, whenWord, type RunRecord,
@@ -146,7 +146,7 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
     const item: WatchShareItem = {
       kind, title, short: g ? g.short(title) : title, group: g?.name ?? null, line, reason: null, pictures: [], video: null, poster: null, start: 0,
       // A failed step's note can carry a command meant for the person who runs it; the page says it plainly.
-      steps: steps.map((s) => ({ n: s.n, scenario: s.scenario, intent: s.intent, expect: s.expect, result: s.result, note: s.result === "fail" ? problemOf(s.note).broke : s.note, t: s.t, tEnd: s.tEnd })),
+      steps: steps.map((s) => shownStep({ n: s.n, scenario: s.scenario, intent: s.intent, expect: s.expect, result: s.result, note: s.result === "fail" ? problemOf(s.note).broke : s.note, t: s.t, tEnd: s.tEnd })),
       notes: o.notes ? readFlagsIn(t.dir).filter((f) => f.note.trim()).map((f) => ({ step: f.step, text: f.note.trim() })) : [],
     };
     if (kind === "signin") item.reason = problem.broke;
@@ -158,12 +158,13 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
     if (kind === "changed" && last?.changes.length && moment) {
       const c = last.changes[0];
       item.reason = `“${c.intent}”: ${lower(describeChange(c))}.`;
-      item.added = c.text?.added.slice(0, 4) ?? []; item.removed = c.text?.removed.slice(0, 4) ?? [];
+      item.added = c.text?.added.slice(0, 4).map(maskEmails) ?? []; item.removed = c.text?.removed.slice(0, 4).map(maskEmails) ?? [];
       const normal = copy(moment.before && t.journey ? path.join(baselineDir(o.root, t.journey), moment.before) : null, "normal");
       const fresh = copy(moment.after ? path.join(t.dir, moment.after) : null, "new");
       if (normal) item.pictures.push({ label: "Normal", src: normal });
       if (fresh) item.pictures.push({ label: "This run", src: fresh, box: moment.box });
     }
+    if (item.reason) item.reason = maskEmails(item.reason);
     // A missing sign-in stopped it before anything was on screen: no replay to show.
     if (kind !== "signin" && meta?.video) {
       item.video = copy(path.join(t.dir, meta.video), "replay");
@@ -267,19 +268,11 @@ ${brandCss()}
   .pic img { display:block; max-width:100%; max-height:56vh; }
   .pic .box { position:absolute; outline:2px solid var(--amber); outline-offset:1px; border-radius:3px; }
   .player { margin-top:12px; }
+  .player .vstage { position:relative; }
   .player video { display:block; width:100%; max-height:62vh; background:var(--soft); object-fit:contain; }
-  .controls { display:flex; gap:10px; align-items:center; margin-top:10px; }
-  .pp { min-height:34px; padding:6px 12px; gap:7px; }
-  .rate { font:12px var(--mono); color:var(--ink); background:var(--panel); border:1px solid var(--line-dark); border-radius:6px; height:34px; padding:0 6px; }
-  .track { position:relative; flex:1; height:30px; cursor:pointer; touch-action:none; }
-  .track .bar { position:absolute; left:0; right:0; top:13px; height:3px; border-radius:2px; background:var(--line-dark); }
-  .track .done { position:absolute; left:0; top:13px; height:3px; border-radius:2px; background:var(--ink); opacity:.5; }
-  .track .mark { position:absolute; top:7px; width:2px; height:15px; margin-left:-1px; border-radius:1px; background:var(--faint); }
-  .track .mark.fail { background:var(--fail); width:3px; }
-  .track .head { position:absolute; top:4px; width:2px; height:22px; margin-left:-1px; background:var(--rec); }
   .nowline { margin:8px 0 0; min-height:1.5em; font-size:14px; }
   .nowline b.pass { color:var(--pass); } .nowline b.fail { color:var(--fail); }
-  ol.steps { list-style:none; margin:16px 0 0; padding:0; columns:2 360px; column-gap:40px; }
+  ol.steps { list-style:none; margin:16px 0 0; padding:0; }
   ol.steps li { break-inside:avoid; font-size:13px; }
   ol.steps .row { display:flex; gap:11px; align-items:flex-start; padding:7px 0; border-bottom:1px dashed var(--line); }
   ol.steps .h { display:block; font:10.5px/1.6 var(--mono); letter-spacing:.07em; text-transform:uppercase; color:var(--muted); padding:12px 0 4px; }
@@ -362,8 +355,8 @@ function show(i) {
   if ((v.removed && v.removed.length) || (v.added && v.added.length)) h += '<div class="diff">' + (v.removed || []).map((t) => '<div class="gone">' + esc(t) + "</div>").join("") + (v.added || []).map((t) => '<div class="new">' + esc(t) + "</div>").join("") + "</div>";
   if (v.pictures.length) h += '<div class="pair">' + v.pictures.map((p) => win(p.label, pic(p))).join("") + "</div>";
   // The replay exists only while it is the one on screen.
-  if (v.video) h += '<div class="player">' + win("Replay", '<video id="vid" muted playsinline preload="metadata"' + (v.poster ? ' poster="' + esc(v.poster) + '"' : "") + ' src="' + esc(v.video) + "#t=" + v.start.toFixed(2) + '"></video>') +
-    '<div class="controls"><button class="rt-btn pp" id="playpause" type="button" aria-pressed="true">' + playPause(true) + '</button><div class="track" id="track"><div class="bar"></div><div class="done" id="done"></div><div id="marks"></div><div class="head" id="head"></div></div><select class="rate" id="rate" title="Speed" aria-label="Speed">' + RATES.map((r) => '<option value="' + r + '"' + (r === rate ? " selected" : "") + ">" + r + "×</option>").join("") + '</select></div><p class="nowline" id="nowline"></p></div>';
+  if (v.video) h += '<div class="player">' + win("Replay", '<div class="vstage" id="vstage"><video id="vid" muted playsinline preload="metadata"' + (v.poster ? ' poster="' + esc(v.poster) + '"' : "") + ' src="' + esc(v.video) + "#t=" + v.start.toFixed(2) + '"></video></div>') +
+    '<p class="nowline" id="nowline"></p></div>';
   let scen;
   const steps = v.steps.map((s) => { const head = s.scenario !== scen && s.scenario ? '<span class="h">' + esc(s.scenario) + "</span>" : ""; scen = s.scenario; return '<li class="' + (s.result || "open") + '">' + head + '<span class="row"><span class="m">' + (s.result === "pass" ? "✓" : s.result === "fail" ? "✕" : "") + "</span><span>" + esc(s.intent) + (s.note ? '<span class="n">' + esc(s.note) + "</span>" : "") + "</span></span></li>"; }).join("");
   if (steps && v.kind !== "signin") h += '<ol class="steps">' + steps + "</ol>";
@@ -380,29 +373,22 @@ function show(i) {
     const vd = $("vid"); if (!vd) return;
     const ms = vd.currentTime * 1000;
     let s = null; for (const x of v.steps) if (x.t <= ms) s = x;
-    if (vd.duration) { const p = Math.min(100, vd.currentTime / vd.duration * 100) + "%"; $("head").style.left = p; $("done").style.width = p; }
-    const pb = $("playpause"), paused = !(pace && pace.playing());
-    if (pb.getAttribute("aria-pressed") !== String(paused)) { pb.innerHTML = playPause(paused); pb.setAttribute("aria-pressed", String(paused)); }
     if (!s) { $("nowline").textContent = ""; return; }
     const done = s.result && (s.tEnd == null || ms >= s.tEnd - 20);
     $("nowline").innerHTML = esc(s.intent) + (done ? ' — <b class="' + s.result + '">' + (s.result === "pass" ? "Passed" : "Failed") + "</b>" + (s.note ? " " + esc(s.note) : "") : "");
   }
   if (vid) {
     vid.playbackRate = rate;
-    pace = pacer(vid, () => v.steps, { onHold: line });
-    for (const ev of ["timeupdate", "play", "pause"]) vid.addEventListener(ev, line);
-    vid.addEventListener("loadedmetadata", () => {
-      vid.playbackRate = rate;
-      const d = vid.duration, pct = (ms) => Math.min(100, ms / 1000 / d * 100) + "%";
-      $("marks").innerHTML = v.steps.map((s) => '<div class="mark' + (s.result === "fail" ? " fail" : "") + '" style="left:' + pct(s.t) + '"></div>').join("");
-      line();
+    let pl = null;
+    pace = pacer(vid, () => v.steps, { onHold: () => { line(); if (pl) pl.draw(); } });
+    // Play and Pause on the video itself; the strip over its bottom: the steps on the timeline, a click on one jumps there, and the speed.
+    pl = player($("vstage"), vid, () => v.steps, {
+      toggle: () => pace.toggle(), playing: () => pace.playing(), onSeek: line,
+      extra: '<select id="rate" title="Speed" aria-label="Speed">' + RATES.map((r) => '<option value="' + r + '"' + (r === rate ? " selected" : "") + ">" + r + "×</option>").join("") + "</select>",
     });
-    $("playpause").onclick = () => pace.toggle();
-    vid.onclick = () => pace.toggle();
+    for (const ev of ["timeupdate", "play", "pause"]) vid.addEventListener(ev, line);
+    vid.addEventListener("loadedmetadata", () => { vid.playbackRate = rate; line(); });
     $("rate").onchange = () => { rate = Number($("rate").value); saveRate(rate); vid.playbackRate = rate; };
-    const track = $("track");
-    const seek = (e) => { if (!vid.duration) return; const r = track.getBoundingClientRect(); vid.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * vid.duration; line(); };
-    track.addEventListener("pointerdown", (e) => { seek(e); track.setPointerCapture(e.pointerId); const mv = (ev) => seek(ev); track.addEventListener("pointermove", mv); track.addEventListener("pointerup", () => track.removeEventListener("pointermove", mv), { once: true }); });
   } else pace = null;
 }
 function go(i) { if (i < 0 || i >= V.length) return; history.replaceState(null, "", "#" + (i + 1)); show(i); if ($("item").getBoundingClientRect().top < 0) $("item").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
@@ -433,6 +419,8 @@ $("list").addEventListener("keydown", (e) => {
 });
 addEventListener("keydown", (e) => { if (e.key === "Escape") sheet(false); });
 // → is Next, except while typing somewhere.
+// Space plays and pauses the replay on screen, except while typing or on a button of its own.
+addEventListener("keydown", (e) => { if (e.key !== " " || e.metaKey || e.ctrlKey || e.altKey || !pace) return; const t = e.target; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.tagName === "BUTTON" || t.isContentEditable)) return; e.preventDefault(); pace.toggle(); });
 addEventListener("keydown", (e) => { if (e.key !== "ArrowRight" || e.metaKey || e.ctrlKey || e.altKey) return; const t = e.target; if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return; e.preventDefault(); go(at + 1); });
 addEventListener("hashchange", () => show(fromHash()));
 show(fromHash());

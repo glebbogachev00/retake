@@ -85,21 +85,24 @@ const run = (root: string, name: string, status: RunRecord["status"], over: Part
   writeRun(root, { journey: name, title: name, at: new Date().toISOString(), session: `${name}-run`, dir, status, scheduled: false, error: null, steps: 1, changes: [], ...over });
 };
 
-test("Next walks the project in the list's order: what needs a look first, then the rest; the last has none", async () => {
+test("Next on a session walks the project in the run's order; “Nothing else needs a look” only when nothing else does; the last has none", async () => {
   const root = workspace();
   for (const n of ["a-fine", "b-changed", "c-failed", "d-fine"]) journey(root, `shop/${n}.mjs`);
-  run(root, "a-fine", "unchanged"); run(root, "b-changed", "changed"); run(root, "c-failed", "failed"); run(root, "d-fine", "unchanged");
+  const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
+  run(root, "a-fine", "unchanged", { at: at(1) }); run(root, "b-changed", "changed", { at: at(2) }); run(root, "c-failed", "failed", { at: at(3) }); run(root, "d-fine", "unchanged", { at: at(4) });
   const routes = watchRoutes({ root, outRoot: () => path.join(root, "outputs"), token: "t", activity: () => {} });
   const J = (await ask(routes)("/api/watch/journeys")).json;
   assert.equal(J.project, "shop");
-  assert.deepEqual(J.order.map((o: { name: string }) => o.name), ["c-failed", "b-changed", "a-fine", "d-fine"]);
-  const first = (await ask(routes)("/api/watch/order?journey=c-failed")).json;
+  assert.deepEqual(J.order.map((o: { name: string }) => o.name), ["a-fine", "b-changed", "c-failed", "d-fine"]);
+  const first = (await ask(routes)("/api/watch/order?journey=a-fine")).json;
   assert.deepEqual([first.at, first.total, first.next, first.lastLoud], [1, 4, "/watch/j/b-changed", false]);
-  const lastLoud = (await ask(routes)("/api/watch/order?journey=b-changed")).json;
-  assert.equal(lastLoud.lastLoud, true, "after the last one needing a look, the page says nothing else does");
-  assert.equal(lastLoud.next, "/watch/a-fine-run");
+  const failed = (await ask(routes)("/api/watch/order?journey=c-failed")).json;
+  assert.deepEqual([failed.next, failed.lastLoud], ["/watch/d-fine-run", false], "b-changed still needs a look");
   const end = (await ask(routes)("/api/watch/order?session=d-fine-run")).json;
   assert.deepEqual([end.at, end.next], [4, null]);
+  // With the change made normal, the failure is the only one left.
+  writeRun(root, { journey: "b-changed", title: "b-changed", at: at(2), session: "b-changed-run", dir: path.join(root, "outputs", "watch", "b-changed-run"), status: "unchanged", scheduled: false, error: null, steps: 1, changes: [] });
+  assert.equal((await ask(routes)("/api/watch/order?journey=c-failed")).json.lastLoud, true);
 });
 
 test("Undo takes a note back: the flag is gone; one already sent to be fixed stays", async () => {
@@ -155,23 +158,25 @@ test("the theme: System follows the Mac; Light and Dark override it, and the cho
   await ctx.close();
 });
 
-test("on a journey's page, → is Next, except while typing", async () => {
+test("a journey that changed: one sentence, That’s expected and Tell your agent, nothing else; That’s expected makes it normal", async () => {
   const page = await browser.newPage();
-  await page.route("http://w.test/**", serveWindow((u) => u.pathname === "/api/watch/order" ? { at: 2, total: 5, next: "/watch/j/after", lastLoud: true, project: "p" }
-    : u.pathname.startsWith("/api/watch/journeys/") ? { name: "here", title: "Here", line: "Changed today at 09:00", status: "changed", session: null, moment: null, steps: 0 } : { journeys: [], projects: [] }));
-  await page.goto("http://w.test/watch/j/here");
-  await page.waitForSelector("#nextJourney");
-  assert.equal(await page.textContent(".pager .count"), "2 of 5");
-  assert.equal(await page.textContent(".pager .quietline"), "Nothing else needs a look");
-  assert.ok(!(await page.getAttribute("#nextJourney", "class"))!.includes("go"), "the page's own action is the ink button; Next is quiet");
-  await page.evaluate(() => { const i = document.createElement("input"); i.id = "typing"; document.body.append(i); });
-  await page.focus("#typing");
-  await page.keyboard.press("ArrowRight");
-  await page.waitForTimeout(200);
-  assert.equal(new URL(page.url()).pathname, "/watch/j/here", "typing → stays put");
-  await page.focus("body");
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await Promise.all([page.waitForURL("**/watch/j/after"), page.keyboard.press("ArrowRight")]);
+  const posted: { path: string; body: string }[] = [];
+  await page.route("http://w.test/**", (route) => {
+    const u = new URL(route.request().url());
+    if (route.request().method() === "POST") posted.push({ path: u.pathname, body: route.request().postData() ?? "" });
+    return serveWindow((u) => u.pathname.startsWith("/api/watch/journeys/")
+      ? { name: "book", title: "Book a room", line: "Changed today at 09:00", status: "changed", session: "book-run", moment: { n: 2, intent: "Pick a room" }, steps: 3,
+          story: { sentence: "", what: "on the page, “Included in your plan” now reads “£40 an hour”", broke: [], different: ["book"], closeup: null } }
+      : { journeys: [], projects: [] })(route);
+  });
+  await page.goto("http://w.test/watch/j/book");
+  await page.waitForSelector("#expected");
+  assert.equal(await page.textContent("h1"), "One thing looks different: on the page, “Included in your plan” now reads “£40 an hour”.");
+  assert.deepEqual(await page.$$eval("#act button", (bs) => bs.map((b) => b.textContent)), ["That’s expected", "Tell your agent"]);
+  for (const gone of ["img", "video", "#nextJourney", "text=Also changed", "text=Open the session", "text=Share"]) assert.equal(await page.locator(`main >> ${gone}`).count(), 0, `no ${gone} on the page`);
+  assert.equal(await page.locator("#showme").count(), 0, "no close-up to show: no Show me");
+  await Promise.all([page.waitForURL("**/watch"), page.click("#expected")]);
+  assert.deepEqual(posted.map((p) => [p.path, JSON.parse(p.body)]), [["/api/watch/expected", { journey: "book" }]]);
   await page.close();
 });
 
