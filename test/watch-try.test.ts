@@ -79,3 +79,47 @@ test("a value the person types themselves is accepted when it matches", async ()
     await browser.close();
   }
 });
+
+test("the bar keeps its look on a page that forbids inline styles", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.route("**/*", (r) => r.fulfill({ contentType: "text/html", headers: { "content-security-policy": "default-src 'self'; style-src 'self'; script-src 'self'" }, body: PAGE }));
+    await page.goto("http://strict.test/");
+    const guide = await startGuide(page, { onNote: () => {} });
+    void guide.step("Send the request", "It says it was sent");
+    page.getByRole("button", { name: "Send request" }).click().catch(() => {});   // left waiting for the person
+    await until(page, async () => (await card(page)).includes("Press “Send request”"));
+    const bg = await page.evaluate(() => getComputedStyle(document.querySelector('[data-retake="guide"]')!.shadowRoot!.querySelector(".bar")!).backgroundColor);
+    assert.equal(bg, "rgb(29, 28, 26)", "the bar is dark, not bare");
+  } finally {
+    await browser.close();
+  }
+});
+
+test("pressing another button in the same form doesn't count, and leaving the path offers the way back", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    const FORM = `<!doctype html><body><form action="/elsewhere" method="get"><button id="passkey">Create a passkey</button><button id="other" type="button" onclick="document.getElementById('out').textContent='Other ways'">Other ways</button></form><p id="out"></p></body>`;
+    await page.route("**/*", (r) => r.fulfill({ contentType: "text/html", body: new URL(r.request().url()).pathname === "/elsewhere" ? "<!doctype html><body><h1>Somewhere else</h1></body>" : FORM }));
+    await page.goto("http://app.test/start");
+    const guide = await startGuide(page, { onNote: () => {} });
+    const journey = (async () => { await guide.step("Press Other ways", "Other ways shows"); await page.click("#other"); })();
+    await until(page, async () => (await page.getAttribute("#other", "data-retake-target")) === "");
+    // The person presses the other button: the form goes, the step does not count.
+    await page.mouse.click(...(await (async () => { const b = (await page.locator("#passkey").boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2] as const; })()));
+    await page.waitForURL(/elsewhere/);
+    await until(page, async () => (await card(page)).includes("That left this step"));
+    // Go back, and the step is there to do again.
+    await page.evaluate(() => (document.querySelector('[data-retake="guide"]')!.shadowRoot!.querySelector('[data-act="back"]') as HTMLElement).click());
+    await until(page, async () => (await page.getAttribute("#other", "data-retake-target").catch(() => null)) === "");
+    assert.match(await card(page), /Press “Other ways”/);
+    const b = (await page.locator("#other").boundingBox())!;
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    await journey;
+    assert.equal(await page.textContent("#out"), "Other ways");
+  } finally {
+    await browser.close();
+  }
+});

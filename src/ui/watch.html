@@ -687,12 +687,13 @@ async function runPage() {
     if (i >= R.length) return end();
     at = i; place(i);
     const x = R[i];
-    $('runbody').innerHTML = `<div class="shead"><h1>${esc(x.title)}</h1></div>
+    $('runbody').innerHTML = `<div class="shead"><h1>${esc(x.title)}</h1><button class="rt-quiet trybtn" id="tryit" type="button">Try it yourself</button></div><p class="sent" id="trysent"></p>
       <div class="rt-win"><div class="stage" id="stage"><span class="empty">No video for this one. <button class="rt-btn" id="nextj" type="button">Next</button></span><div class="nextup" id="nextup" hidden><span>Next:</span> <b></b></div></div></div>
       <ol class="steps" id="rsteps"></ol>`;
     // Next: the next journey, now, playing.
     const skip = () => { auto = true; go(at + 1); };
     $('nextj').onclick = skip;
+    $('tryit').onclick = () => { if (video) video.pause(); auto = false; tryIt(x.name, $('tryit'), $('trysent')); };
     video = null; pace = null;
     const st = x.session ? await api('/api/watch/' + x.session).catch(() => null) : null;
     if (at !== i) return;
@@ -1012,6 +1013,8 @@ async function journey(name) {
   else if (failed && P && P.signIn) h += `<button class="rt-btn go" id="signin">Save the sign-in</button>`;
   else if (failed && J.session) h += `<button class="rt-btn go" id="tell">Tell your agent</button>`;
   if (S && S.closeup) h += '<button class="rt-quiet" id="showme">Show me</button>';
+  // A page that asks a decision keeps to it; trying it yourself is there when nothing is waiting on you.
+  if (!changed && !failed) h += '<button class="rt-btn" id="tryit">Try it yourself</button>';
   h += '</div><div id="more"></div><p class="sent" id="sent"></p><div id="closeup"></div></section>';
   app.innerHTML = h;
   const $ = s => document.getElementById(s);
@@ -1038,8 +1041,18 @@ async function journey(name) {
     };
     draw();
   };
+  if ($('tryit')) $('tryit').onclick = () => tryIt(name, $('tryit'), $('sent'));
   const si = $('signin');
   if (si) si.onclick = () => { $('act').hidden = true; signInInline(P.signIn, $('more'), () => { $('act').hidden = false; }); };
+}
+
+/** Try it yourself: Retake opens a browser on this Mac with the guide; the person follows its card. */
+async function tryIt(name, btn, out) {
+  btn.disabled = true;
+  const r = await api('/api/watch/journeys/' + name + '/try', {}).catch(e => ({ error: String(e && e.message || e) }));
+  if (r && r.error) { out.textContent = r.error; btn.disabled = false; return; }
+  out.textContent = 'A browser is opening. Follow the card in its corner; Retake signs you in and opens the pages.';
+  setTimeout(() => { btn.disabled = false; }, 8000);
 }
 
 // ---------- every session, newest first ----------

@@ -37,6 +37,7 @@
  *   GET  /api/watch/journeys[?project=]       one project: its sentence (story), its journeys, the run in order
  *   GET  /api/watch/order?journey=|session=   where one sits in its project's order, and what comes next
  *   POST /api/watch/run                       { project }: run its journeys now
+ *   POST /api/watch/journeys/<name>/try       do it yourself: a browser opens with the guide (retake watch try)
  *   POST /api/watch/share                     { what, notes }: the page to send someone, and its local link
  *   GET  /api/watch/journeys/<name>           one journey: its last run and the moment
  *   POST /api/watch/journeys/<name>/accept    the last run is the new normal
@@ -159,6 +160,8 @@ export function watchRoutes(deps: WatchDeps) {
   const locks = new Map<string, Promise<unknown>>();
   const jobs = new Map<string, SuggestJob>();
   let running: import("node:child_process").ChildProcess | null = null;
+  // One test done by hand at a time: it is a person at one browser.
+  let trying: import("node:child_process").ChildProcess | null = null;
 
   /** The journey a session is the last run of, if any. */
   const journeyOfSession = (session: string) => journeyStates(deps.root).find((j) => j.session === session)?.name ?? null;
@@ -492,11 +495,18 @@ export function watchRoutes(deps: WatchDeps) {
       running.on("error", () => { running = null; });
       return json(res, 200, { started: which });
     }
-    const mjr = /^\/api\/watch\/journeys\/([a-z0-9-]+)(\/accept)?$/.exec(p);
+    const mjr = /^\/api\/watch\/journeys\/([a-z0-9-]+)(\/accept|\/try)?$/.exec(p);
     if (mjr) {
       const name = mjr[1];
       if (!listJourneys(deps.root).some((j) => j.name === name)) return json(res, 404, { error: "no such journey" });
-      if (mjr[2] && req.method === "POST") {
+      if (mjr[2] === "/try" && req.method === "POST") {
+        if (trying && trying.exitCode === null) return json(res, 409, { error: "A test is already open in a browser. Finish it or close that browser first." });
+        trying = spawn(process.execPath, [...process.execArgv, process.argv[1], "watch", "try", name], { cwd: deps.root, env: { ...process.env, RETAKE_UI: `http://localhost:${deps.port ?? 4310}` }, stdio: "ignore" });
+        trying.on("error", () => { trying = null; });
+        deps.activity("journey-tried", { name });
+        return json(res, 200, { started: name });
+      }
+      if (mjr[2] === "/accept" && req.method === "POST") {
         try { acceptLast(deps.root, name); } catch (e) { return json(res, 409, { error: (e as Error).message }); }
         deps.activity("journey-accepted", { name });
         const next = journeyStates(deps.root).find((j) => j.status === "changed")?.name ?? null;
