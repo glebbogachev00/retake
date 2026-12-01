@@ -452,7 +452,7 @@ test("the page you send plays on the video too: the steps on its timeline, a cli
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "retake-share-player-"));
   const r = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=duration=4:size=160x90:rate=25", "-c:v", "libvpx", "-b:v", "100k", path.join(dir, "v.webm")]);
   assert.equal(r.status, 0, String(r.stderr));
-  const steps = [{ n: 1, scenario: null, intent: "Open the shop", expect: null, result: "pass" as const, note: "", t: 0, tEnd: 900 }, { n: 2, scenario: null, intent: "Press Request", expect: null, result: "pass" as const, note: "", t: 2000, tEnd: 2900 }];
+  const steps = [{ n: 1, scenario: null, intent: "Open the shop", expect: "", result: "pass" as const, note: "", t: 0, tEnd: 900 }, { n: 2, scenario: null, intent: "Press Request", expect: "", result: "pass" as const, note: "", t: 2000, tEnd: 2900 }];
   fs.writeFileSync(path.join(dir, "index.html"), watchSharePage({ title: "Shop", items: [{ kind: "fine", title: "Shop", short: "Shop", group: null, line: "Unchanged", reason: null, pictures: [], video: "v.webm", poster: null, start: 0, steps, notes: [] }] }));
   const page = await browser.newPage();
   await page.addInitScript(`(() => { const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "currentTime");

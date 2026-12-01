@@ -3,8 +3,8 @@
   "releases": [
     {
       "version": "0.19.0",
-      "date": "2026-11-30",
-      "headline": "Press one button and watch the whole run, in order",
+      "date": "2026-12-01",
+      "headline": "Watch the whole run in order, at a person's pace, or try a check yourself",
       "notes": [
         "Watch the run plays every check in a project one after another, in the order you choose, with a thin line at the top saying where you are. Pause, change the speed, or jump to any one from the list.",
         "Watch now says what happened in one sentence, such as “All 24 passed. Nothing changed.”, with the one button that fits: That’s expected, Tell your agent, or Watch the run.",
@@ -14,7 +14,11 @@
         "Each check that changed says what in a few words, such as “2 new items in the left menu”, right in the list. No report to open.",
         "That’s expected accepts every change in the project at once.",
         "Show me puts the before and after side by side, cropped to the change, with only the changed lines boxed. If the change isn’t in a picture Retake kept, you get the sentence and no misleading picture.",
-        "A long line that changed is quoted by the words that changed, so the sentence stays short."
+        "A long line that changed is quoted by the words that changed, so the sentence stays short.",
+        "You see the cursor reach a button before it is pressed, instead of the page jumping to the next screen.",
+        "Text is typed into each field letter by letter, so you can see what was entered.",
+        "Nothing to change in your checks: every recording gets this by itself.",
+        "Try a check yourself: a browser opens, a card says what each step is, and every value is ready to copy or fill in. Retake signs you in and opens the pages. Notes you write go to your agent when you finish."
       ]
     },
     {

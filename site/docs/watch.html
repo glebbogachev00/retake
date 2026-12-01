@@ -236,6 +236,11 @@ retake watch add https://your.app --pick 1,3 # add the ones you want</code></pre
 retake watch share all --notes       # every journey, with your notes
 retake watch share capture --serve   # serve it on this Mac (port 4790)</code></pre></div>
       </section>
+      <section id="try" data-doc-section>
+        <h2>Try one yourself</h2>
+        <p><code>retake watch try &lt;journey&gt;</code> opens a browser and lets you do the journey. A card in the corner says what each step is, and the thing to press is outlined. Every value is ready to copy or fill in, and Retake signs you in, opens the pages and puts the test space back at the end. <strong>Do it for me</strong> does a step you would rather skip.</p>
+        <p>Each step is still checked and the run is recorded, but it never becomes the normal. Write a note with <strong>Something’s off?</strong> and it is kept with the step, the page and a picture; when you finish, your notes go to your agent together, for it to check and decide.</p>
+      </section>
       <section id="install" data-doc-section>
         <p class="docs-eyebrow">03 / FOR DEVELOPERS</p>
         <h2>Install &amp; import</h2>
@@ -373,6 +378,7 @@ export default async function (page, w, { signIn }) {
         <div class="docs-code"><div class="docs-code-head"><span>Terminal · in your workspace</span></div><pre><code>retake watch                         # each journey, and its one line
 retake watch run &lt;journey|project|all&gt; # run them now (--headed shows the browser)
 retake watch accept &lt;journey&gt;        # the last run becomes the normal
+retake watch try &lt;journey&gt;           # do it yourself, every step and value ready
 retake watch schedule daily          # every night at 03:00; weekdays, off, --at HH:MM
 retake watch schedule on             # every night, and soon after each new version
 retake watch check                   # look for a new version now

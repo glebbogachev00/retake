@@ -254,6 +254,22 @@ ending ", on a phone") plays right after its laptop journey, and what the
 chapters leave out comes last. With no chapters, the run plays in the order
 the journeys ran.
 
+### Try one yourself
+
+`retake watch try <journey>` runs a journey with you doing the pressing and
+typing. A browser opens; a card in its corner says what each step is, in the
+journey's own words, and the thing to press is outlined on the page. Every
+value is ready: copy it, or press Fill it in. Retake signs you in, opens the
+pages and puts a test space back at the end. If you would rather not do a
+step, Do it for me does it.
+
+Each step is still checked, and the run is recorded like any other, but it is
+never compared with the normal and never becomes it. "Something's off?" on the
+card keeps a note with the step, the page and a picture; when the test ends,
+every note goes to your agent together, as one fix request, for it to check
+and decide. A journey that changes data has the test space to itself while you
+do it: a scheduled run waits until you are done.
+
 ### Send a run to someone
 
 `retake watch share <project|journey|session|all>` (MCP: `watch_share`; in
