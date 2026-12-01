@@ -87,54 +87,73 @@ export const GUIDE_SCRIPT = `(() => {
   window.__retakeGuideMark = { mark, unmark };
   if (window.top !== window) return;
 
-  let host = null, root = null, state = null, noting = false, noted = false, sentAt = 0;
+  let host = null, root = null, state = null, noting = false, noted = false, sentAt = 0, small = false, top = false;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // A slim bar along the bottom of the window, never a box over the page. The page gets the same
+  // room at its end, so nothing is out of reach behind it.
   const CSS = \`
     :host { all: initial; }
-    .card { box-sizing: border-box; width: 340px; max-width: calc(100vw - 32px); padding: 18px 18px 16px; border-radius: 14px;
-      background: #1D1C1A; color: #F4F1EA; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
-    .top { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; color: #A8A39A; margin-bottom: 8px; }
-    .title { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: #FFFFFF; }
-    .say { margin: 0 0 12px; }
-    .auto { margin: 0 0 4px; color: #C9C4BA; }
-    .value { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 8px 10px; border-radius: 8px; background: #2B2A27; }
-    .value code { flex: 1; min-width: 0; font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: #FFFFFF; overflow-wrap: anywhere; }
-    .expect { margin: 12px 0 0; font-size: 12.5px; color: #A8A39A; }
-    .last { margin: 0 0 10px; font-size: 12.5px; }
-    .last.ok { color: #9CC58F; } .last.bad { color: #F0A58F; }
-    .row { display: flex; align-items: center; gap: 12px; }
-    button { all: unset; box-sizing: border-box; cursor: pointer; font: 600 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
-    .btn { height: 32px; padding: 0 14px; border-radius: 8px; display: inline-flex; align-items: center; background: #F4F1EA; color: #1D1C1A; }
-    .btn.amber { background: #E8A33D; color: #1D1C1A; }
+    .bar { box-sizing: border-box; width: 100vw; display: flex; align-items: center; gap: 20px; padding: 12px 20px;
+      background: #1D1C1A; color: #F4F1EA; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+    .bar.noting { align-items: flex-start; }
+    .text { flex: 1; min-width: 0; }
+    .meta { margin: 0 0 2px; font-size: 12px; color: #A8A39A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .meta .ok { color: #9CC58F; } .meta .bad { color: #F0A58F; }
+    .say { margin: 0; font-size: 15px; font-weight: 600; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .say.auto { font-weight: 500; color: #C9C4BA; }
+    .expect { margin: 2px 0 0; font-size: 12.5px; color: #A8A39A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .value { display: flex; align-items: center; gap: 8px; max-width: 34%; padding: 6px 6px 6px 12px; border-radius: 8px; background: #2B2A27; }
+    .value code { min-width: 0; font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .acts { display: flex; align-items: center; gap: 16px; flex: none; }
+    button { all: unset; box-sizing: border-box; cursor: pointer; font: 600 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
+    .btn { height: 34px; padding: 0 16px; border-radius: 8px; display: inline-flex; align-items: center; background: #F4F1EA; color: #1D1C1A; }
+    .btn.amber { background: #E8A33D; }
     .quiet { font-weight: 500; color: #C9C4BA; }
+    .quiet:hover { color: #FFFFFF; }
     .copy { height: 26px; padding: 0 10px; border-radius: 6px; background: #3A3935; color: #F4F1EA; display: inline-flex; align-items: center; font-weight: 500; }
+    .min { width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: #A8A39A; font-size: 18px; }
+    .min:hover { background: #2B2A27; color: #FFFFFF; }
     button:focus-visible { outline: 2px solid #E8A33D; outline-offset: 2px; }
-    .foot { margin-top: 14px; }
-    textarea { box-sizing: border-box; width: 100%; min-height: 64px; margin: 0 0 10px; padding: 8px 10px; border: 0; border-radius: 8px; resize: vertical;
+    .note { flex: 1; display: flex; gap: 12px; align-items: flex-start; }
+    textarea { box-sizing: border-box; flex: 1; min-height: 56px; padding: 8px 10px; border: 0; border-radius: 8px; resize: vertical;
       background: #2B2A27; color: #FFFFFF; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
     textarea:focus { outline: 2px solid #E8A33D; }
+    .pill { display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 14px; border-radius: 18px; background: #1D1C1A; color: #F4F1EA;
+      font: 600 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+    @media (max-width: 640px) { .bar { flex-wrap: wrap; gap: 10px 14px; padding: 10px 14px; } .value { max-width: 100%; } .expect { display: none; } }
   \`;
+  let room = null;
+  const keepRoom = (h) => {
+    try {
+      if (!room) { room = new CSSStyleSheet(); document.adoptedStyleSheets = [...document.adoptedStyleSheets, room]; }
+      room.replaceSync(h ? 'html{scroll-padding-bottom:' + (h + 12) + 'px!important}body{padding-bottom:' + h + 'px!important}' : '');
+    } catch (e) {}
+  };
   const place = () => {
     if (!host) return;
-    // Out of the way of the outlined thing: the other corner when it would cover it.
+    const h = small ? 0 : host.getBoundingClientRect().height;
+    keepRoom(top ? 0 : h);
+    // The thing to press is never under the bar: scroll it clear, and if it cannot move, the bar goes to the top.
     const t = document.querySelector('[data-retake-target]');
-    host.style.left = ''; host.style.right = '16px';
-    if (!t) return;
-    const r = t.getBoundingClientRect(), c = host.getBoundingClientRect();
-    if (r.right > c.left - 8 && r.left < c.right + 8 && r.bottom > c.top - 8 && r.top < c.bottom + 8) { host.style.right = ''; host.style.left = '16px'; }
+    if (!t || small) return;
+    const r = t.getBoundingClientRect();
+    const under = (b) => b ? r.top < h + 8 : r.bottom > innerHeight - h - 8;
+    if (under(top)) { t.scrollIntoView({ block: 'center', inline: 'nearest' }); const r2 = t.getBoundingClientRect(); if (top ? r2.top < h + 8 : r2.bottom > innerHeight - h - 8) { top = !top; setSide(); } }
   };
+  const setSide = () => { if (!host) return; host.style.top = top ? '0' : ''; host.style.bottom = top ? '' : '0'; host.style.left = small ? '' : '0'; host.style.right = small ? '16px' : ''; if (small) { host.style.bottom = '16px'; host.style.top = ''; } };
   const ensure = () => {
     if (host && host.isConnected) return true;
     const p = document.body || document.documentElement;
     if (!p) return false;
     host = document.createElement('div');
     host.setAttribute('data-retake', 'guide');
-    host.style.cssText = 'position:fixed;z-index:2147483646;bottom:16px;right:16px;';
+    host.style.cssText = 'position:fixed;z-index:2147483646;';
     root = host.attachShadow({ mode: 'open' });
     root.addEventListener('click', onClick);
     // Typing a note must not reach the app's own shortcuts.
     for (const k of ['keydown', 'keyup', 'keypress', 'input']) root.addEventListener(k, (e) => e.stopPropagation());
     p.appendChild(host);
+    setSide();
     return true;
   };
   function onClick(e) {
@@ -142,7 +161,9 @@ export const GUIDE_SCRIPT = `(() => {
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
     const k = b.getAttribute('data-act');
-    if (k === 'note-open') { noting = true; draw(); const ta = root.querySelector('textarea'); if (ta) ta.focus(); return; }
+    if (k === 'min') { small = true; setSide(); draw(); return; }
+    if (k === 'max') { small = false; setSide(); draw(); return; }
+    if (k === 'note-open') { noting = true; small = false; setSide(); draw(); const ta = root.querySelector('textarea'); if (ta) ta.focus(); return; }
     if (k === 'note-cancel') { noting = false; draw(); return; }
     if (k === 'note-save') { const ta = root.querySelector('textarea'); const t = ta ? ta.value.trim() : ''; if (t) { act('note', t); noted = true; sentAt = state ? state.n : 0; } noting = false; draw(); return; }
     if (k === 'copy') { act('copy'); b.textContent = 'Copied'; return; }
@@ -151,26 +172,32 @@ export const GUIDE_SCRIPT = `(() => {
   const draw = () => {
     if (!state || !ensure()) return;
     const a = state.action, w = state.words;
-    let body = '';
+    const step = a.kind === 'done' ? 'Done' : state.n ? 'Step ' + state.n : 'Getting ready';
+    if (small) {
+      root.innerHTML = '<style>' + CSS + '</style><button class="pill" data-act="max" title="Show the guide">' + step + (state.n && a.kind !== 'done' ? ' · ' + esc(w.say) : '') + ' ▴</button>';
+      place(); return;
+    }
+    let html = '';
     if (a.kind === 'done') {
-      body = '<p class="title">That’s the whole test.</p><p class="say">' + esc(w.say) + (noted ? ' Your notes went to your agent, which will check each one and decide what to fix.' : '') + '</p>' +
-        '<div class="row"><button class="btn amber" data-act="close">Close</button></div>';
+      html = '<div class="text"><p class="meta">Try it yourself · Done</p><p class="say">That’s the whole test. ' + esc(w.say) + '</p>' +
+        (noted ? '<p class="expect">Your notes went to your agent, which will check each one and decide what to fix.</p>' : '') + '</div>' +
+        '<div class="acts"><button class="btn amber" data-act="close">Close</button></div>';
+    } else if (noting) {
+      html = '<div class="note"><textarea placeholder="What looks wrong or unclear on this step?"></textarea><div class="acts"><button class="btn" data-act="note-save">Save note</button><button class="quiet" data-act="note-cancel">Cancel</button></div></div>';
     } else {
-      const last = state.last && state.last.n !== state.n ? '<p class="last ' + (state.last.ok ? 'ok' : 'bad') + '">' + (state.last.ok ? '✓ Step ' + state.last.n + ' went as expected.' : '✗ Step ' + state.last.n + ' didn’t: ' + esc(state.last.note)) + '</p>' : '';
-      body = last + (state.n ? '<p class="title">' + esc(state.intent) + '</p>' : '');
-      if (a.kind === 'auto' || a.kind === 'idle') body += '<p class="auto">' + esc(w.say) + '</p>';
-      else {
-        body += '<p class="say">' + esc(w.say) + '</p>';
-        if (a.kind === 'type') body += '<div class="value"><code>' + (a.secret ? '••••••••' : esc(a.value)) + '</code>' + (a.secret ? '' : '<button class="copy" data-act="copy">Copy</button>') + '</div>';
-        if (w.button) body += '<div class="row"><button class="btn" data-act="doit">' + esc(w.button) + '</button></div>';
-      }
-      if (state.n && state.expect) body += '<p class="expect">You should see: ' + esc(state.expect) + '</p>';
-      body += noting
-        ? '<div class="foot"><textarea placeholder="What looks wrong or unclear?"></textarea><div class="row"><button class="btn" data-act="note-save">Save note</button><button class="quiet" data-act="note-cancel">Cancel</button></div></div>'
-        : '<div class="foot">' + (noted && sentAt === state.n ? '<p class="last ok">✓ Saved, with this step and a picture of the page. It goes to your agent when the test ends.</p>' : '') + '<button class="quiet" data-act="note-open">' + (noted ? 'Add another note' : 'Something’s off?') + '</button></div>';
+      const last = state.last && state.last.n !== state.n ? ' · <span class="' + (state.last.ok ? 'ok">✓ Step ' + state.last.n + ' went as expected' : 'bad">✗ Step ' + state.last.n + ' didn’t: ' + esc(state.last.note)) + '</span>' : '';
+      const saved = noted && sentAt === state.n ? ' · <span class="ok">Note saved</span>' : '';
+      const doing = a.kind === 'auto' || a.kind === 'idle';
+      html = '<div class="text"><p class="meta">' + step + (state.n ? ' · ' + esc(state.intent) : '') + last + saved + '</p>' +
+        '<p class="say' + (doing ? ' auto' : '') + '">' + esc(w.say) + '</p>' +
+        (state.n && state.expect ? '<p class="expect" title="' + esc(state.expect) + '">You should see: ' + esc(state.expect) + '</p>' : '') + '</div>';
+      if (a.kind === 'type') html += '<div class="value"><code title="' + (a.secret ? '' : esc(a.value)) + '">' + (a.secret ? '••••••••' : esc(a.value)) + '</code>' + (a.secret ? '' : '<button class="copy" data-act="copy">Copy</button>') + '</div>';
+      html += '<div class="acts">' + (!doing && w.button ? '<button class="btn" data-act="doit">' + esc(w.button) + '</button>' : '') +
+        '<button class="quiet" data-act="note-open">' + (noted ? 'Add a note' : 'Something’s off?') + '</button>' +
+        '<button class="min" data-act="min" title="Make the guide small" aria-label="Make the guide small">–</button></div>';
     }
     const keep = noting && root.querySelector('textarea') ? root.querySelector('textarea').value : null;
-    root.innerHTML = '<style>' + CSS + '</style><div class="card"><div class="top"><span>' + (a.kind === 'done' ? 'Done' : state.n ? 'Step ' + state.n : 'Getting ready') + '</span><span>Try it yourself</span></div>' + body + '</div>';
+    root.innerHTML = '<style>' + CSS + '</style><div class="bar' + (noting ? ' noting' : '') + '">' + html + '</div>';
     if (keep != null) { const ta = root.querySelector('textarea'); if (ta) { ta.value = keep; ta.focus(); } }
     place();
   };
@@ -195,6 +222,8 @@ class Controller {
     await this.page.evaluate((s) => (window as unknown as { __retakeGuide?: { render(x: unknown): void } }).__retakeGuide?.render(s), { ...this.state, words }).catch(() => {});
   }
   private idleTimer: NodeJS.Timeout | null = null;
+  /** An action is over: the bar goes back to "getting ready" only if nothing newer took its place. */
+  async finish(mine: GuideAction) { if (this.state.action === mine) await this.set({ kind: "idle" }); }
   async set(action: GuideAction) {
     if (this.idleTimer) { clearTimeout(this.idleTimer); this.idleTimer = null; }
     this.state = { ...this.state, action };
@@ -283,9 +312,10 @@ function install(page: Page) {
       const c = ctl(this);
       if (!c || o?.force || (o as { trial?: boolean } | undefined)?.trial) return fn.call(this, selector, o);
       const { label } = await nameOf(this, selector, o, real.waitForSelector);
-      await c.set({ kind: "press", label });
+      const mine: GuideAction = { kind: "press", label };
+      await c.set(mine);
       const who = await c.handOver(this, selector, o, real.waitForSelector, async () => false);
-      await c.set({ kind: "idle" });
+      await c.finish(mine);
       if (who === "doit") return fn.call(this, selector, o);
     };
   }
@@ -297,9 +327,10 @@ function install(page: Page) {
     const doIt = () => (on === null ? real.setChecked.call(this, selector, want, o) : (on ? real.check : real.uncheck).call(this, selector, o));
     if (!c || o?.force) return doIt();
     const { label } = await nameOf(this, selector, o, real.waitForSelector);
-    await c.set({ kind: "tick", label, on: want });
+    const mine: GuideAction = { kind: "tick", label, on: want };
+    await c.set(mine);
     const who = await c.handOver(this, selector, o, real.waitForSelector, async () => (await real.isChecked.call(this, selector, { strict: o?.strict, timeout: 1000 })) === want);
-    await c.set({ kind: "idle" });
+    await c.finish(mine);
     if (who === "doit") return doIt();
   };
   proto.check = tick(true);
@@ -312,12 +343,13 @@ function install(page: Page) {
     const { label } = await nameOf(this, selector, o, real.waitForSelector);
     // The option's words, which is what a person sees in the list.
     const shown = await this.$eval(selector, (el, v) => { const s = el as HTMLSelectElement; const opt = [...(s.options ?? [])].find((x) => x.value === v || x.label === v); return opt ? opt.label : v; }, values).catch(() => values);
-    await c.set({ kind: "choose", label, value: shown });
+    const mine: GuideAction = { kind: "choose", label, value: shown };
+    await c.set(mine);
     const who = await c.handOver(this, selector, o, real.waitForSelector, async () => {
       const now = await this.$eval(selector, (el) => { const s = el as HTMLSelectElement; return [s.value, s.selectedOptions?.[0]?.label ?? ""]; }).catch(() => ["", ""]);
       return now.includes(values);
     });
-    await c.set({ kind: "idle" });
+    await c.finish(mine);
     if (who === "doit") return real.selectOption.call(this, selector, values, o);
     return [values];
   };
@@ -326,9 +358,10 @@ function install(page: Page) {
     const c = ctl(this);
     if (!c || o?.force || typeof value !== "string" || !value) return real.fill.call(this, selector, value, o);
     const { label, secret } = await nameOf(this, selector, o, real.waitForSelector);
-    await c.set({ kind: "type", label, value: secret ? null : value, secret });
+    const mine: GuideAction = { kind: "type", label, value: secret ? null : value, secret };
+    await c.set(mine);
     const who = await c.handOver(this, selector, o, real.waitForSelector, async () => (await real.inputValue.call(this, selector, { strict: o?.strict, timeout: 1000 })) === value);
-    await c.set({ kind: "idle" });
+    await c.finish(mine);
     if (who === "doit") return real.fill.call(this, selector, value, o);
   };
 
@@ -336,8 +369,9 @@ function install(page: Page) {
   proto.goto = async function (this: Frame, url: string, o?: Opts) {
     const c = ctl(this);
     if (!c) return real.goto.call(this, url, o);
-    await c.set({ kind: "auto", label: "Retake is opening the page for this step." });
-    try { return await real.goto.call(this, url, o); } finally { await c.set({ kind: "idle" }); }
+    const mine: GuideAction = { kind: "auto", label: "Retake is opening the page for this step." };
+    await c.set(mine);
+    try { return await real.goto.call(this, url, o); } finally { await c.finish(mine); }
   };
 }
 
