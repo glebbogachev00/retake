@@ -4,11 +4,12 @@
     {
       "version": "0.18.1",
       "date": "2026-11-30",
-      "headline": "Watch recordings move at a person's pace",
+      "headline": "Watch recordings move at a person's pace, and you can try a test yourself",
       "notes": [
         "You see the cursor reach a button before it is pressed, instead of the page jumping to the next screen.",
         "Text is typed into each field letter by letter, so you can see what was entered.",
-        "Nothing to change in your checks: every recording gets this by itself."
+        "Nothing to change in your checks: every recording gets this by itself.",
+        "Try a check yourself: a browser opens, a card says what each step is, and every value is ready to copy or fill in. Retake signs you in and opens the pages. Notes you write go to your agent when you finish."
       ]
     },
     {
