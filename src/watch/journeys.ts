@@ -448,7 +448,8 @@ export async function runJourney(o: {
 
 // ---------- trying it by hand ----------
 
-export type TryRecord = { journey: string; title: string; dir: string; total: number; passed: number; failed: number; notes: number; error: string | null };
+/** `stopped`: the browser was closed before the end, at step `total`. */
+export type TryRecord = { journey: string; title: string; dir: string; total: number; passed: number; failed: number; notes: number; error: string | null; stopped: boolean };
 
 /** The journey with the person doing the pressing and typing (see guide.ts). It still
     checks each step and keeps a recording, but it is never compared with the normal
@@ -510,17 +511,27 @@ export async function tryJourney(o: { root: string; name: string; file: string; 
     const appUrl = typeof mod.url === "string" && /^https?:\/\//i.test(mod.url) ? mod.url : null;
     const kit = makeKit(page, t.w, phone, secrets, appUrl);
     const handKit: JourneyKit = { ...kit, signIn: (url, so) => guide.auto("Retake is signing you in.", () => kit.signIn(url, so)) };
-    let error: string | null = null;
+    let error: string | null = null, stopped = false;
     try {
       await mod.default(page, w, handKit);
       if (t.open()) await w.result(true, "");
     } catch (e) {
       error = scrub((e as Error)?.message ?? String(e), secrets);
+      // Closing the browser is the person stopping, not the app failing.
+      if (page.isClosed()) { stopped = true; error = null; }
       if (!page.isClosed()) {
-        try { if (!t.open()) await t.w.step("The test stopped", "It runs to its end"); total = Math.max(total, 1); await t.w.result(false, error); } catch { /* the page may be gone */ }
+        try { if (!t.open()) await t.w.step("The test stopped", "It runs to its end"); total = Math.max(total, 1); await t.w.result(false, error ?? ""); } catch { /* the page may be gone */ }
       }
     }
-    if (!page.isClosed()) await guide.done({ passed: Math.max(0, total - failed), failed, total });
+    if (!page.isClosed()) {
+      await guide.done({ passed: Math.max(0, total - failed), failed, total });
+      // Close means gone, now: the window leaves the screen while the recording is saved behind it.
+      try {
+        const cdp = await context.newCDPSession(page);
+        const { windowId } = await cdp.send("Browser.getWindowForTarget") as { windowId: number };
+        await cdp.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "minimized" } });
+      } catch { /* the window closes when the saving is done */ }
+    }
     // Once the test is over, never while it is going: one request with every note, for the agent to check.
     const sent = writeFixRequest(watch.dir);
     if (sent) o.log?.(`  ${sent.notes} note${sent.notes === 1 ? "" : "s"} went to your agent: ${sent.md}`);
@@ -528,7 +539,9 @@ export async function tryJourney(o: { root: string; name: string; file: string; 
     const meta1 = readMeta(dir);
     if (meta1 && !meta1.journey) writeMeta(dir, { ...meta1, journey: o.file });
     await context.close().catch(() => {});
-    return { journey: o.name, title, dir, total, passed: Math.max(0, total - failed), failed, notes: flags.length, error };
+    // A step left open when they stopped did not go as expected or not: it did not happen.
+    const passed = Math.max(0, total - failed - (stopped && open ? 1 : 0));
+    return { journey: o.name, title, dir, total, passed, failed, notes: flags.length, error, stopped };
   } finally {
     await browser.close().catch(() => {});
   }

@@ -1936,7 +1936,9 @@ watchCmd
     let r;
     try { r = await tryJourney({ root, name: j.name, file: j.file, out: watchOut(root), log: say }); }
     finally { release?.(); }
-    say(`${r.failed ? "✗" : "✓"} ${r.title}: ${r.passed} of ${r.total} steps went as expected${r.notes ? `, ${r.notes} note${r.notes === 1 ? "" : "s"} from you` : ""}.`);
+    const notes = r.notes ? `, ${r.notes} note${r.notes === 1 ? "" : "s"} from you` : "";
+    if (r.stopped) say(`■ ${r.title}: you stopped at step ${r.total}; ${r.passed} step${r.passed === 1 ? "" : "s"} before it went as expected${notes}.`);
+    else say(`${r.failed ? "✗" : "✓"} ${r.title}: ${r.passed} of ${r.total} steps went as expected${notes}.`);
     if (r.error) say(`  ${r.error}`);
     say(`  The recording: ${path.relative(root, r.dir) || r.dir}`);
     if (r.failed) process.exitCode = 2;
