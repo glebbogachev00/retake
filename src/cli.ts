@@ -962,10 +962,11 @@ program
   .argument("<url>", "the app, e.g. https://app.example.com or localhost:3000")
   .option("--by-hand", "sign in yourself in a real window instead (codes, SSO, captcha) and keep that session")
   .option("--forget", "remove the saved login for this site")
-  .action(async (url: string, o: { byHand?: boolean; forget?: boolean }) => {
-    const { forgetLogin, loginNames, loginStoreName, saveLogin, siteOf } = await import("./logins.js");
+  .option("--as <name>", "one of several test accounts on the same site, e.g. --as staff (journeys sign in with signIn(url, { as: \"staff\" }))")
+  .action(async (url: string, o: { byHand?: boolean; forget?: boolean; as?: string }) => {
+    const { forgetLogin, loginKey, loginNames, loginStoreName, saveLogin, siteOf } = await import("./logins.js");
     const full = /^[a-z]+:\/\//i.test(url) ? url : (/^(localhost|127\.|\[::1\])/.test(url) ? "http://" : "https://") + url;
-    const site = siteOf(full);
+    const site = loginKey(siteOf(full), o.as);
     if (o.forget) { say(forgetLogin(site) ? `✓ forgot the login for ${site}` : `no login was saved for ${site}`); return; }
     if (o.byHand) {
       const { openHandSignIn, sessionPathFor } = await import("./signin.js");

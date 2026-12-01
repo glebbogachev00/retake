@@ -145,6 +145,7 @@ export default async function (page, w, { signIn, url }) {
   await w.step('Sign in', 'The portal opens');
   await page.goto(url);
   await signIn();                                        // the login saved with `retake login`, for `url`
+  // await signIn(url, { as: 'staff' });              // one of several test accounts: `retake login <url> --as staff`
   await w.result(true);
   await w.step('Open Licences', 'The licence is listed');
   await page.click('nav >> text=Licences');

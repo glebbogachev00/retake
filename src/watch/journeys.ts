@@ -24,7 +24,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Page } from "playwright";
 import { launchChromium } from "../browser-home.js";
-import { readLogin, siteOf } from "../logins.js";
+import { loginKey, readLogin, siteOf } from "../logins.js";
 import { totp } from "../manifest.js";
 import { startWatch, type Watch, type WatchInternal } from "../watch.js";
 import { readWindow } from "../ui/guard.js";
@@ -46,6 +46,8 @@ export type SignInOptions = {
   /** Stop as soon as this screen shows, with nothing typed into it: for a
       journey that looks at the sign-in screens themselves. */
   until?: "password" | "code";
+  /** Which of the site's saved test accounts, when it has several: `retake login <url> --as staff`. */
+  as?: string;
 };
 
 export type JourneyKit = {
@@ -71,8 +73,8 @@ export type JourneyModule = {
 
 /** No login is saved for the site a journey signs in to. */
 export class MissingLogin extends Error {
-  constructor(readonly site: string, readonly url: string) {
-    super(`no saved login for ${site} — run \`retake login ${url}\` once, with the test account's e-mail, password and authenticator key`);
+  constructor(readonly site: string, readonly url: string, readonly as?: string) {
+    super(`no saved login${as ? ` “${as}”` : ""} for ${site} — run \`retake login ${url}${as ? ` --as ${as}` : ""}\` once, with the test account's e-mail, password and authenticator key`);
   }
 }
 
@@ -297,8 +299,9 @@ export async function signInOn(page: Page, url: string | undefined, o: SignInOpt
   const target = url ?? page.url();
   const full = withScheme(target);
   const site = siteOf(full);
-  const user = readLogin(site, "user"), password = readLogin(site, "password"), key = readLogin(site, "totp");
-  if (!user || !password) throw new MissingLogin(site, new URL(full).origin);
+  const saved = loginKey(site, o.as);
+  const user = readLogin(saved, "user"), password = readLogin(saved, "password"), key = readLogin(saved, "totp");
+  if (!user || !password) throw new MissingLogin(site, new URL(full).origin, o.as);
   for (const v of [user, password, key]) if (v) hooks.secrets?.add(v);
   const userSel = o.user ?? USER_SEL, passSel = o.password ?? PASS_SEL, codeSel = o.code ?? CODE_SEL;
   // Hidden before anything is typed: the stream, the video, the pictures and the compared text.
