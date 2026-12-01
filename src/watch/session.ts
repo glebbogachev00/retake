@@ -56,7 +56,8 @@ export type FlagRecord = {
   note: string;
   screenshot: string | null;
   url: string;
-  source: "live" | "replay";
+  /** "hand": written on the card while the person did the test themselves. */
+  source: "live" | "replay" | "hand";
   /** The fix request this went out in, once it has. */
   fix?: string;
 };
@@ -69,6 +70,8 @@ export type SessionMeta = {
   video: string | null;
   /** How the session ended, when it did not end cleanly. */
   problem?: string;
+  /** The journey's file, when the session ran one. */
+  journey?: string;
 };
 
 // ---------- names ----------
@@ -298,9 +301,12 @@ export function renderFixBrief(meta: SessionMeta, dir: string, notes: FixNote[])
   const out = [
     `# Fix request: ${meta.title}`,
     "",
-    `A person watched an AI test this app and flagged ${notes.length === 1 ? "one moment" : `${notes.length} moments`} that worked but did not look clear. Each one below is what they saw and what they said. Make each moment clear; do not change what the app does unless the note asks for it.`,
+    notes.length && notes.every((n) => n.source === "hand")
+      ? `A person did this test themselves, step by step, and wrote ${notes.length === 1 ? "a note" : `${notes.length} notes`} on what looked wrong or unclear. Each one below is the step they were on, what they saw and what they said. Check each note against the app first: decide whether it is a real problem, fix the ones that are, and say plainly which you left and why. Do not change anything else.`
+      : `A person watched an AI test this app and flagged ${notes.length === 1 ? "one moment" : `${notes.length} moments`} that worked but did not look clear. Each one below is what they saw and what they said. Make each moment clear; do not change what the app does unless the note asks for it.`,
     "",
     `Session folder: ${dir}`,
+    ...(meta.journey ? [`The test: ${meta.journey}`] : []),
     "",
   ];
   notes.forEach((n, i) => {

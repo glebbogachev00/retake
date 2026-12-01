@@ -113,7 +113,7 @@ const TEXT_SCRIPT = `(() => {
 
 /** Where the masks (and the cursor) are, in CSS pixels of the viewport. */
 const MASKS_SCRIPT = `(() => {
-  const sels = ((window.__retakeMask && window.__retakeMask.list()) || []).concat(['[data-retake="cursor"]']);
+  const sels = ((window.__retakeMask && window.__retakeMask.list()) || []).concat(['[data-retake="cursor"]', '[data-retake="guide"]']);
   const out = [];
   for (const s of sels) {
     let els = [];
@@ -398,4 +398,86 @@ export async function runJourney(o: {
     await browser.close().catch(() => {});
   }
   return rec;
+}
+
+// ---------- trying it by hand ----------
+
+export type TryRecord = { journey: string; title: string; dir: string; total: number; passed: number; failed: number; notes: number; error: string | null };
+
+/** The journey with the person doing the pressing and typing (see guide.ts). It still
+    checks each step and keeps a recording, but it is never compared with the normal
+    and never becomes it: a run by hand is for the person, not for the nightly check. */
+export async function tryJourney(o: { root: string; name: string; file: string; out: string; ui?: string | false; log?: (l: string) => void }): Promise<TryRecord> {
+  const { startGuide } = await import("./guide.js");
+  const { appendFlag, readMeta, writeMeta, writeFixRequest } = await import("./session.js");
+  const g = gate(o.root, { name: o.name, file: o.file });
+  if (!g.run) throw new Error(`not run — ${g.why}`);
+  const mtime = (() => { try { return fs.statSync(o.file).mtimeMs; } catch { return 0; } })();
+  const mod = (await import(`${pathToFileURL(o.file).href}?v=${mtime}`)) as JourneyModule;
+  if (typeof mod.default !== "function") throw new Error(`${path.relative(o.root, o.file)} has no default export`);
+  const viewport = mod.viewport && mod.viewport.width > 0 && mod.viewport.height > 0 ? { width: Math.round(mod.viewport.width), height: Math.round(mod.viewport.height) } : DESKTOP;
+  const phone = viewport.width <= 480;
+  const title = String(mod.title ?? o.name).trim() || o.name;
+  const browser = await launchChromium({ headless: process.env.RETAKE_TRY_AUTOPILOT === "1", args: [`--window-size=${viewport.width},${viewport.height + 140}`] });
+  const secrets = new Set<string>();
+  try {
+    const context = await browser.newContext({ viewport, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone });
+    const page = await context.newPage();
+    const ui = o.ui !== undefined ? o.ui : process.env.RETAKE_UI || readWindow(o.root) || undefined;
+    const watch = await startWatch(page, { title: `${title} · tried by hand`, ui, out: o.out });
+    const t0 = Date.now();
+    // The test's file goes with every note, so whoever fixes it knows where it lives.
+    const meta0 = readMeta(watch.dir);
+    if (meta0) writeMeta(watch.dir, { ...meta0, journey: o.file });
+    // A note is kept with the step, the page and a picture; all of them go to the agent at the end, together.
+    const guide = await startGuide(page, {
+      onNote: async (note, step) => {
+        const time = (Date.now() - t0) / 1000;
+        let shot: string | null = null;
+        try {
+          await watch.settleMasks();
+          await page.evaluate(() => { const h = document.querySelector('[data-retake="guide"]') as HTMLElement | null; if (h) h.style.visibility = "hidden"; });
+          const rel = `shots/note-${Date.now()}.jpg`;
+          fs.mkdirSync(path.join(watch.dir, "shots"), { recursive: true });
+          fs.writeFileSync(path.join(watch.dir, rel), await page.screenshot({ type: "jpeg", quality: 75, timeout: 5000 }));
+          shot = rel;
+        } catch { /* the note still goes, without a picture */ }
+        await page.evaluate(() => { const h = document.querySelector('[data-retake="guide"]') as HTMLElement | null; if (h) h.style.visibility = ""; }).catch(() => {});
+        appendFlag(watch.dir, { kind: "note", step: step || null, time, at: new Date().toISOString(), note, screenshot: shot, url: page.url(), source: "hand" });
+      },
+    });
+    const t = tracked(watch, page, madeOnApp(o.root, { name: o.name, file: o.file }));
+    let total = 0, failed = 0;
+    // The person sets the pace: no pauses between steps.
+    const w: Watch = {
+      ...t.w,
+      async step(intent, expect) { await t.w.step(intent, expect); total++; await guide.step(intent, expect); },
+      async result(ok, note) { await t.w.result(ok, note); if (!ok) failed++; await guide.result(ok, scrub(String(note ?? ""), secrets)); },
+      beat: async () => {},
+    };
+    const appUrl = typeof mod.url === "string" && /^https?:\/\//i.test(mod.url) ? mod.url : null;
+    const kit = makeKit(page, t.w, phone, secrets, appUrl);
+    const handKit: JourneyKit = { ...kit, signIn: (url, so) => guide.auto("Retake is signing you in.", () => kit.signIn(url, so)) };
+    let error: string | null = null;
+    try {
+      await mod.default(page, w, handKit);
+      if (t.open()) await w.result(true, "");
+    } catch (e) {
+      error = scrub((e as Error)?.message ?? String(e), secrets);
+      if (!page.isClosed()) {
+        try { if (!t.open()) await t.w.step("The test stopped", "It runs to its end"); total = Math.max(total, 1); await t.w.result(false, error); failed++; } catch { /* the page may be gone */ }
+      }
+    }
+    if (!page.isClosed()) await guide.done({ passed: Math.max(0, total - failed), failed, total });
+    // Once the test is over, never while it is going: one request with every note, for the agent to check.
+    const sent = writeFixRequest(watch.dir);
+    if (sent) o.log?.(`  ${sent.notes} note${sent.notes === 1 ? "" : "s"} went to your agent: ${sent.md}`);
+    const { dir, flags } = await watch.end();
+    const meta1 = readMeta(dir);
+    if (meta1 && !meta1.journey) writeMeta(dir, { ...meta1, journey: o.file });
+    await context.close().catch(() => {});
+    return { journey: o.name, title, dir, total, passed: Math.max(0, total - failed), failed, notes: flags.length, error };
+  } finally {
+    await browser.close().catch(() => {});
+  }
 }
