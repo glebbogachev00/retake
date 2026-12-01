@@ -34,6 +34,7 @@ import {
   type FlagRecord, type SessionMeta, type Speed, type StepRecord,
 } from "./watch/session.js";
 import { CURSOR_SCRIPT, maskScript } from "./watch/page-scripts.js";
+import { humanPace } from "./watch/pace.js";
 import { readWindow } from "./ui/guard.js";
 
 export type WatchOptions = {
@@ -239,6 +240,8 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
   if (opts.mask) await addMask(Array.isArray(opts.mask) ? opts.mask : [opts.mask]);
   await context.addInitScript(CURSOR_SCRIPT);
   await page.evaluate(CURSOR_SCRIPT).catch(() => {});
+  // A person's pace: the cursor reaches a thing before it is pressed, and text is typed, not pasted.
+  humanPace(page);
   // A page that navigates gets its locator masks marked again as soon as it has a DOM.
   const onLoad = () => { void markLocators(); };
   page.on("domcontentloaded", onLoad);

@@ -29,7 +29,7 @@ export const DEMO_GROUPS: [heading: string, names: string[]][] = [
 export const DEMO_AREA = new Set(DEMO_GROUPS.flatMap(([, names]) => names));
 
 /** The Watch commands, in the order `retake watch --help` lists them. */
-export const WATCH_ORDER = ["sessions", "journeys", "run", "suggest", "add", "accept", "share", "check", "schedule"];
+export const WATCH_ORDER = ["sessions", "journeys", "run", "try", "suggest", "add", "accept", "share", "check", "schedule"];
 
 /** Shared by both areas: they stay top-level. */
 export const SHARED = ["install", "ui", "login", "logins", "doctor", "tidy"];
@@ -44,6 +44,7 @@ const FEATURED: Record<"watch" | "demo", [name: string, args: string, says: stri
   watch: [
     ["suggest", "<url>", "journeys worth watching on your app"],
     ["run", "<journey|all>", "run them, compared with the last good run"],
+    ["try", "<journey>", "do one yourself, with every step and value ready"],
     ["sessions", "", "every session, newest first"],
     ["schedule", "daily", "every night, silent unless something changed"],
   ],

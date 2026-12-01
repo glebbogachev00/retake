@@ -1,0 +1,81 @@
+// Try it yourself: the journey's presses and typing wait for the person, with the
+// thing to press outlined and the value ready; "Do it for me" still does it.
+import "../src/browser-home.js";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chromium, type Page } from "playwright";
+import { startGuide, cardWords } from "../src/watch/guide.js";
+
+const PAGE = `<!doctype html><body style="height:1600px">
+<label for="what">What's it for</label><input id="what" type="text">
+<button id="go" onclick="document.getElementById('out').textContent='Sent: '+document.getElementById('what').value">Send request</button>
+<p id="out"></p></body>`;
+
+const card = (p: Page) => p.evaluate(() => document.querySelector('[data-retake="guide"]')?.shadowRoot?.textContent ?? "");
+const until = async (p: Page, fn: () => Promise<boolean>) => { for (let i = 0; i < 60; i++) { if (await fn()) return; await p.waitForTimeout(100); } throw new Error("timed out"); };
+
+test("the card says what to do in plain words", () => {
+  assert.equal(cardWords({ kind: "press", label: "Send request" }).say, "Press “Send request”. It’s outlined on the page.");
+  assert.equal(cardWords({ kind: "type", label: "What's it for", value: "x", secret: false }).button, "Fill it in");
+  assert.match(cardWords({ kind: "done", passed: 3, failed: 0, total: 3 }).say, /All 3 steps/);
+});
+
+test("a press and a value wait for the person; Do it for me does it", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(PAGE);
+    const notes: string[] = [];
+    const guide = await startGuide(page, { onNote: (t) => notes.push(t) });
+
+    // The journey, as a script would write it.
+    const journey = (async () => {
+      await guide.step("Say what the licences are for", "The field holds it");
+      await page.fill("#what", "Test vessel, spring survey");
+      await guide.result(true, "");
+      await guide.step("Send the request", "It says it was sent");
+      await page.getByRole("button", { name: "Send request" }).click();
+      await guide.result((await page.textContent("#out")) === "Sent: Test vessel, spring survey", "");
+    })();
+
+    // The card asks for the value and outlines the field.
+    await until(page, async () => (await card(page)).includes("Type in “What's it for”"));
+    assert.match(await card(page), /Test vessel, spring survey/);
+    assert.equal(await page.getAttribute("#what", "data-retake-target"), "");
+    // The person presses Fill it in.
+    await page.evaluate(() => (document.querySelector('[data-retake="guide"]')!.shadowRoot!.querySelector('[data-act="doit"]') as HTMLElement).click());
+
+    // Then the press: the button is outlined, and the person clicks it themselves.
+    await until(page, async () => (await card(page)).includes("Press “Send request”"));
+    await until(page, async () => (await page.getAttribute("#go", "data-retake-target")) === "");
+    const box = (await page.locator("#go").boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await journey;
+    assert.equal(await page.textContent("#out"), "Sent: Test vessel, spring survey", "pressed once, by the person");
+    assert.equal(await page.getAttribute("#go", "data-retake-target"), null, "the outline goes once it is done");
+
+    // A note from the card reaches the run.
+    await page.evaluate(() => { const r = document.querySelector('[data-retake="guide"]')!.shadowRoot!; (r.querySelector('[data-act="note-open"]') as HTMLElement).click(); (r.querySelector("textarea") as HTMLTextAreaElement).value = "The button label is unclear"; (r.querySelector('[data-act="note-save"]') as HTMLElement).click(); });
+    await until(page, async () => notes.length === 1);
+    assert.equal(notes[0], "The button label is unclear");
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a value the person types themselves is accepted when it matches", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(PAGE);
+    const guide = await startGuide(page, { onNote: () => {} });
+    const journey = (async () => { await guide.step("Type it", ""); await page.locator("#what").fill("abc"); })();
+    await until(page, async () => (await page.getAttribute("#what", "data-retake-target")) === "");
+    await page.focus("#what");
+    await page.keyboard.type("abc");
+    await journey;
+    assert.equal(await page.inputValue("#what"), "abc");
+  } finally {
+    await browser.close();
+  }
+});

@@ -1917,6 +1917,32 @@ watchCmd
   });
 
 watchCmd
+  .command("try")
+  .argument("<journey>", "a journey's name (watch/<name>.mjs)")
+  .description("do a journey yourself: a browser opens, a card says what each step is, and every value is ready to copy or fill in")
+  .action(async (which: string) => {
+    const { listJourneys, pickJourneys } = await import("./watch/journey-store.js");
+    const { tryJourney } = await import("./watch/journeys.js");
+    const root = process.cwd();
+    const [j] = pickJourneys(listJourneys(root), which);
+    if (!j) throw new Error(`no journey called ${which}`);
+    // A test that changes data has the test space to itself: no run starts over the top of it, and it waits for one that is going.
+    const { journeyMeta } = await import("./watch/spaces.js");
+    const { takeRunLock } = await import("./watch/deploys.js");
+    const changes = journeyMeta(fs.readFileSync(j.file, "utf8")).changesData;
+    const release = changes ? takeRunLock(root) : null;
+    if (changes && !release) throw new Error("Another run is using the test space right now. Try again once it has finished (a few minutes).");
+    say(`▶ ${j.name}: a browser opens. Follow the card in its corner; Retake signs you in and opens the pages.`);
+    let r;
+    try { r = await tryJourney({ root, name: j.name, file: j.file, out: watchOut(root), log: say }); }
+    finally { release?.(); }
+    say(`${r.failed ? "✗" : "✓"} ${r.title}: ${r.passed} of ${r.total} steps went as expected${r.notes ? `, ${r.notes} note${r.notes === 1 ? "" : "s"} from you` : ""}.`);
+    if (r.error) say(`  ${r.error}`);
+    say(`  The recording: ${path.relative(root, r.dir) || r.dir}`);
+    if (r.failed) process.exitCode = 2;
+  });
+
+watchCmd
   .command("accept")
   .argument("<journey>", "the journey whose last run is the new normal")
   .description("accept a journey's last run as normal: later runs are compared with it")
