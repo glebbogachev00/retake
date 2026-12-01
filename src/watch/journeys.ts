@@ -28,7 +28,7 @@ import { readLogin, siteOf } from "../logins.js";
 import { totp } from "../manifest.js";
 import { startWatch, type Watch, type WatchInternal } from "../watch.js";
 import { readWindow } from "../ui/guard.js";
-import { compareSnapshots, keyOf, verdict, type Rect, type Snapshot } from "./compare.js";
+import { compareSnapshots, keyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotItem } from "./compare.js";
 import { acceptRun, adoptWaiting, baselineDir, listJourneys, loadPicture, pruneQuietRuns, readBaseline, readSnapshots, writeRun, type RunRecord } from "./journey-store.js";
 import { readSteps, writeJson } from "./session.js";
 import { gate, journeyMeta, withScheme } from "./spaces.js";
@@ -93,7 +93,13 @@ const TEXT_SCRIPT = `(() => {
     return b;
   };
   const out = []; let cur = ''; let last = null;
-  if (!document.body) return out;
+  // Where each line is: its box in the viewport, and the menu (nav or aside) it sits in, if any.
+  const boxes = []; let box = null; let menu = -1; const menus = [];
+  const menuOf = (el) => { const m = el.closest('nav, aside, [role=navigation]'); if (!m) return -1; let i = menus.indexOf(m); if (i < 0) { menus.push(m); i = menus.length - 1; } return i; };
+  const grow = (r) => { if (!r || (!r.width && !r.height)) return; box = box ? { l: Math.min(box.l, r.left), t: Math.min(box.t, r.top), r: Math.max(box.r, r.right), b: Math.max(box.b, r.bottom) } : { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+  const range = document.createRange();
+  const flush = () => { if (cur) { out.push(cur); boxes.push({ box, menu }); } cur = ''; box = null; menu = -1; };
+  if (!document.body) return { lines: out, where: [], menus: [], vw: innerWidth, vh: innerHeight };
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let n;
   while ((n = walk.nextNode())) {
@@ -104,11 +110,16 @@ const TEXT_SCRIPT = `(() => {
     if (hidden(el)) continue;
     if (el.checkVisibility ? !el.checkVisibility({ checkOpacity: true, visibilityProperty: true }) : !el.getClientRects().length) continue;
     const b = blockOf(el);
-    if (b !== last) { if (cur) out.push(cur); cur = ''; last = b; }
+    if (b !== last) { flush(); last = b; }
     cur = cur ? cur + ' ' + t : t;
+    try { range.selectNodeContents(n); grow(range.getBoundingClientRect()); } catch {}
+    if (menu < 0) menu = menuOf(el);
   }
-  if (cur) out.push(cur);
-  return out;
+  flush();
+  const where = boxes.map((x) => x.box ? { x: x.box.l, y: x.box.t, width: x.box.r - x.box.l, height: x.box.b - x.box.t, menu: x.menu } : { menu: x.menu });
+  // Each menu is marked for a moment, so its picture can be taken if a line of it is out of view.
+  menus.forEach((m, i) => m.setAttribute('data-retake-menu', String(i)));
+  return { lines: out, where, menus: menus.map((m) => { const r = m.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height, nav: m.matches('nav, [role=navigation]') }; }), vw: innerWidth, vh: innerHeight };
 })()`;
 
 /** Where the masks (and the cursor) are, in CSS pixels of the viewport. */
@@ -164,19 +175,24 @@ const SHOW_MADE = `() => {
 }`;
 const inFrames = (page: Page, fn: string, arg?: unknown) => Promise.all(page.frames().map((f) => f.evaluate(`(${fn})(${JSON.stringify(arg ?? null)})`).catch(() => {})));
 
-async function capture(page: Page, dir: string, n: number, settleMasks: () => Promise<void>, made: string[] = []): Promise<Pick<Snapshot, "text" | "shot" | "masks" | "width" | "height">> {
+async function capture(page: Page, dir: string, n: number, settleMasks: () => Promise<void>, made: string[] = []): Promise<Pick<Snapshot, "text" | "shot" | "masks" | "width" | "height" | "items" | "menuShots" | "view">> {
   await page.waitForLoadState("domcontentloaded", { timeout: 5000 }).catch(() => {});
   if (made.length) await inFrames(page, HIDE_MADE, made);
   try { return await captureNow(page, dir, n, settleMasks); }
   finally { if (made.length) await inFrames(page, SHOW_MADE); }
 }
 
-async function captureNow(page: Page, dir: string, n: number, settleMasks: () => Promise<void>): Promise<Pick<Snapshot, "text" | "shot" | "masks" | "width" | "height">> {
+type Where = { x?: number; y?: number; width?: number; height?: number; menu: number };
+type Read = { lines: string[]; where: Where[]; menus: { x: number; y: number; width: number; height: number; nav: boolean }[]; vw: number; vh: number };
+const UNMARK_MENUS = `(() => { for (const m of document.querySelectorAll('[data-retake-menu]')) m.removeAttribute('data-retake-menu'); })()`;
+
+async function captureNow(page: Page, dir: string, n: number, settleMasks: () => Promise<void>): Promise<Pick<Snapshot, "text" | "shot" | "masks" | "width" | "height" | "items" | "menuShots" | "view">> {
   let text: string[] = [], shot: string | null = null, masks: Rect[] = [], width = 0, height = 0;
+  let read: Read | null = null;
   // Masks are marked again a few times a second; something that appeared since
   // (a date, a clock) would be read before then. Marked now, right before each reading.
   await settleMasks().catch(() => {});
-  try { text = (await page.evaluate(TEXT_SCRIPT)) as string[]; } catch { /* a page mid-navigation has no text yet */ }
+  try { read = (await page.evaluate(TEXT_SCRIPT)) as Read; text = read.lines; } catch { /* a page mid-navigation has no text yet */ }
   try {
     await settleMasks().catch(() => {});
     const png = await stillShot(page);
@@ -188,7 +204,37 @@ async function captureNow(page: Page, dir: string, n: number, settleMasks: () =>
     const m = (await page.evaluate(MASKS_SCRIPT).catch(() => null)) as { rects: Rect[]; width: number } | null;
     if (m) { const k = width / (m.width || width); masks = m.rects.map((r) => ({ x: r.x * k, y: r.y * k, width: r.width * k, height: r.height * k })); }
   } catch { /* no picture: the text still counts */ }
-  return { text, shot, masks, width, height };
+  // Where each line is, as a share of the picture, so a changed line can be shown and boxed
+  // on its own. A menu with lines below the viewport gets a picture of its own, masks and all.
+  let items: SnapshotItem[] | undefined, menuShots: MenuShot[] | undefined;
+  if (read && read.vw && read.vh) {
+    const inView = (w: Where) => w.width !== undefined && w.y! >= 0 && w.x! >= 0 && w.y! + w.height! <= read!.vh && w.x! + w.width! <= read!.vw;
+    items = read.where.map((w) => {
+      const m = w.menu >= 0 ? read!.menus[w.menu] : null;
+      return {
+        box: inView(w) ? { x: w.x! / read!.vw, y: w.y! / read!.vh, width: w.width! / read!.vw, height: w.height! / read!.vh } : null,
+        ...(m ? { menu: w.menu, left: m.x + m.width / 2 < read!.vw / 2, ...(m.nav ? { nav: true } : {}) } : {}),
+        // Where it is inside its menu, in CSS pixels, for a line the viewport does not show.
+        ...(m && w.width !== undefined && !inView(w) ? { inMenu: { x: w.x! - m.x, y: w.y! - m.y, width: w.width!, height: w.height! } } : {}),
+      };
+    });
+    const outside = new Set(read.where.filter((w) => w.menu >= 0 && !inView(w)).map((w) => w.menu));
+    if (outside.size) {
+      const at = await page.evaluate("[scrollX, scrollY]").catch(() => null) as [number, number] | null;
+      for (const i of outside) {
+        const m = read.menus[i];
+        try {
+          const rel = `snapshots/step-${String(n).padStart(2, "0")}-menu-${i}.png`;
+          await page.locator(`[data-retake-menu="${i}"]`).first().screenshot({ path: path.join(dir, rel), caret: "hide", timeout: 5000 });
+          (menuShots ??= []).push({ menu: i, shot: rel, width: m.width, height: m.height });
+        } catch { /* no picture of that menu: the words still say it */ }
+      }
+      // A picture of an element can scroll the page to it: put it back where the journey left it.
+      if (at) await page.evaluate(`scrollTo(${at[0]}, ${at[1]})`).catch(() => {});
+    }
+  }
+  await page.evaluate(UNMARK_MENUS).catch(() => {});
+  return { text, shot, masks, width, height, ...(items ? { items, view: { width: read!.vw, height: read!.vh } } : {}), ...(menuShots ? { menuShots } : {}) };
 }
 
 /** The Watch the journey is given: the same calls, plus a capture at every

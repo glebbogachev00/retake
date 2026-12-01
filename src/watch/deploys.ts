@@ -268,6 +268,24 @@ export function takeRunLock(root: string): (() => void) | null {
   return () => { try { if (fs.readFileSync(f, "utf8").trim() === String(process.pid)) fs.rmSync(f); } catch { /* gone */ } };
 }
 
+// ---------- a run going now: how far it has got ----------
+
+/** Where a run of several journeys is, while it runs: the window says "Checking now: 7 of 24, …". */
+export type Progress = { pid: number; startedAt: string; total: number; done: number; current: string | null; names: string[] };
+const progressFile = (root: string) => path.join(dotRetake(root), "watch-progress.json");
+export function writeProgress(root: string, p: Progress | null) {
+  try {
+    if (!p) { fs.rmSync(progressFile(root), { force: true }); return; }
+    fs.mkdirSync(dotRetake(root), { recursive: true });
+    writeJson(progressFile(root), p);
+  } catch { /* the window just will not show it */ }
+}
+/** The run going now, or null; one whose process is gone is not going. */
+export function readProgress(root: string): Progress | null {
+  const p = readJson<Progress | null>(progressFile(root), null);
+  return p && typeof p.pid === "number" && alive(p.pid) ? p : null;
+}
+
 // ---------- what the last run was, and why ----------
 
 export type Trigger = "deploy" | "nightly" | "hand";

@@ -97,7 +97,12 @@ the small hours).
 "Capture" (or `watch/capture/project.json` names it). Journeys directly in
 `watch/` group by the site they are about, so nothing has to move. `retake
 watch run <project>` runs one; the window shows one project at a time; a new
-app goes into the project already watching its site.
+app goes into the project already watching its site. `project.json` may also
+list `chapters` (`[{ "name": "Signing in", "journeys": ["sign-in", …] }]`, file
+names): the order the window's **Watch the run** plays them in, each phone
+variant right after its laptop journey. The window's project screen is one
+sentence (`story` in `GET /api/watch/journeys`) and one button; **That's
+expected** (`POST /api/watch/expected { project }`) accepts every change in it.
 
 **Send a run to someone** with `retake watch share <project|journey|session|all>`
 (MCP: `watch_share`): one page, one thing at a time with Next, what needs a

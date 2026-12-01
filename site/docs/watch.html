@@ -43,6 +43,7 @@
           <a href="#add-an-app">Add an app</a>
           <a href="#nightly">Every night</a>
           <a href="#changed">When something changed</a>
+          <a href="#run">Watch the run</a>
           <a href="#share">Send a run to someone</a>
           <span class="docs-nav-label">FOR DEVELOPERS</span>
           <a href="#install">Install &amp; import</a>
@@ -164,10 +165,10 @@
         <h2>Journeys</h2>
         <p>A journey is one of your app’s key flows, such as signing in, booking, or paying, written once as a small test script and kept in your workspace. Ask your coding agent to write one: it uses the same steps as a session. Then it can run again whenever you like, with nobody watching.</p>
         <figure class="docs-figure">
-          <a href="/media/watch-journeys-v2.png"><img src="/media/watch-journeys-v2.png" alt="The Watch area in the Retake window, showing the project Capture. The heading reads “1 journey changed since last night”. Under Needs a look, one card: Read a thread, with a picture of the threads list, the line that changed, when, and the button Review the change. Under Everything else, one line: Capture, 2 unchanged." width="1122" height="765" loading="lazy"></a>
-          <figcaption>The Watch area: one line on how things stand, what needs a look, and the rest folded into one line.</figcaption>
+          <a href="/media/watch-journeys-v2.png"><img src="/media/watch-journeys-v2.png" alt="The Watch area in the Retake window, showing the project Capture. One sentence: “All 3 passed. 1 looks different.” Under it the button That’s expected, the quiet links Watch the run and Show me, the line “Checked today at 03:02”, and the list of journeys, 3 of 3 passed: Read a thread with the amber line “changed: ‘Leaning towards seats…’ now reads ‘Decided on seats…’”, See the actions, and See the intentions, each with a tick and its length." width="1122" height="647" loading="lazy"></a>
+          <figcaption>The Watch area: what happened in one sentence, the one thing to do about it, and every journey at a glance.</figcaption>
         </figure>
-        <p>Open <strong>Watch</strong> in the Retake window, next to Demos. It shows one project at a time, picked at the top: a project is a folder of journeys under <code>watch/</code>, one per app. The heading says how things stand; what needs a look comes first, each with a picture and one plain line; the rest fold into one line per site, such as “10 unchanged since 25 Nov”. Each journey has one line of its own: <strong>Unchanged since</strong> a date, <strong>Changed last night</strong>, or <strong>Failed yesterday at 21:21</strong>. Times say what they mean: “last night” is the small hours, and a run the evening before is “yesterday at 21:21”. Past sessions are under <strong>Sessions</strong>, in the header.</p>
+        <p>Open <strong>Watch</strong> in the Retake window, next to Demos. It shows one project at a time, picked at the top: a project is a folder of journeys under <code>watch/</code>, one per app. It says what happened in one sentence, such as “All 24 passed. Nothing changed.” or “2 broke: Sign-in &amp; security, Request licences.”, with one button under it: <strong>Tell your agent</strong> when something broke, <strong>That’s expected</strong> when something looks different, otherwise <strong>Watch the run</strong>. Under it, one line says when it was checked and when it is checked next (or, while a run is going, how far it has got), then every journey under its chapter: a tick or a cross with why it failed, how long it takes to watch, “watched” once you have seen it, and one short amber line when it changed. Past sessions are under <strong>Sessions</strong>, in the header.</p>
         <p>The first run of a journey that passes becomes its <strong>normal</strong>. Every later run is compared with it, step by step. After that, only you move the normal.</p>
         <p>A journey signs in with a login you saved once with <code>retake login</code>, kept in your Mac’s Keychain. No password is ever written into a journey. If no login is saved, the journey stops and names the exact line to type.</p>
       </section>
@@ -201,22 +202,31 @@ retake watch add https://your.app --pick 1,3 # add the ones you want</code></pre
       </section>
       <section id="changed" data-doc-section>
         <h2>When something changed</h2>
-        <p>Open the journey from the Watch area. It opens at the moment it changed.</p>
+        <p>The sentence counts what looks different, “All 24 passed. 17 look different.”, and each journey’s line in the list says what, in a few words: “changed: 2 new items in the left menu”. Where it is, is said only as simply as Retake knows it: “the left menu” for lines in a nav, otherwise “on the page”.</p>
         <figure class="docs-figure">
-          <a href="/media/watch-changed-v2.jpg"><img src="/media/watch-changed-v2.jpg" alt="The changed journey’s screen for Read a thread: “Changed last night at 03:00, step 2 of 3”. What changed: step 2, Open Threads, the text changed and the picture changed, with the old summary of the Pricing thread struck through and the new one under it. Then the buttons Accept as normal and Tell your agent, and two pictures of the threads list side by side, Normal and This run, with the changed summary outlined." width="1122" height="951" loading="lazy"></a>
-          <figcaption>Capture’s Pricing thread moved on overnight. The change is outlined, and the text says exactly what moved.</figcaption>
+          <a href="/media/watch-changed-v2.jpg"><img src="/media/watch-changed-v2.jpg" alt="The changed journey Read a thread: “One thing looks different: on the page, ‘Leaning towards seats…’ now reads ‘Decided on seats…’”, with That’s expected, Tell your agent and Show me. Show me is open: the Pricing thread cropped the same way in Normal and Now, side by side, with only the changed summary boxed." width="1122" height="688" loading="lazy"></a>
+          <figcaption>Capture’s Pricing thread moved on overnight. The sentence says what moved; Show me boxes just that line, before and now.</figcaption>
         </figure>
         <ul>
-          <li><strong>What changed, in words.</strong> The step, and whether its text, its picture or its result moved. Lines that disappeared are struck through; new lines are listed under them.</li>
-          <li><strong>Normal and this run, side by side,</strong> with the changed patch outlined, and the few seconds of video around it.</li>
-          <li><strong>Accept as normal</strong> when the change is meant to be there; the next journey that changed opens, or the list. If it is not, <strong>Tell your agent</strong> sends the step and what changed as a note. <strong>Open the session</strong> plays the whole run from that moment.</li>
+          <li><strong>That’s expected</strong> makes this run the normal for every journey that changed, at once. What broke stays as it is.</li>
+          <li><strong>Show me</strong> gives one close-up: the normal and this run, cropped the same way around the changed lines, side by side, with a box around each changed line. When a changed line is not in a picture Retake kept, there is no close-up: the sentence says it.</li>
+          <li>A journey that changed opens to its own sentence, with <strong>That’s expected</strong> and <strong>Tell your agent</strong>, which sends the step and what changed as a note.</li>
         </ul>
-        <p>If the change is a mistake, do not accept it: ask your coding agent to fix the app. The next night tells you whether it is back to normal.</p>
+        <p>If the change is a mistake, do not say it is expected: ask your coding agent to fix the app. The next night tells you whether it is back to normal.</p>
         <p class="docs-note"><strong>What counts as a change.</strong> A step that passed and now fails, or the other way round; a line of text on the page that appeared or disappeared; or a part of the picture bigger than about 20 × 20 pixels that looks different. Anything masked never counts, so mask what changes by itself, such as a clock or today’s date, the way you mask a password. A journey that fails is reported as failed, even if something also changed.</p>
+      </section>
+      <section id="run" data-doc-section>
+        <h2>Watch the run</h2>
+        <p>Press <strong>Watch the run</strong> and every journey in the project plays, one after another, in order. A thin line at the top says where you are, “6 of 24 · Sign-in &amp; security”; press it for the list, to jump to any journey. Click the video (or press Space) to play or pause. The strip along its bottom has each step as a mark on the timeline (hover for its name, click to jump there), the speed, <strong>Next</strong>, and full screen (or double-click, or F). Under the video is every step of the journey, with its time and a tick or cross: the one playing now is marked, and pressing one jumps there. When a journey ends, “Next: …” shows for two seconds and the next one starts. The end says “That’s the run.”</p>
+        <p>The order is the project’s own, if it tells one in <code>watch/&lt;project&gt;/project.json</code>; a phone version plays right after its laptop journey. Without chapters, the run plays in the order the journeys ran.</p>
+        <div class="docs-code"><div class="docs-code-head"><span>watch/acme/project.json</span></div><pre><code>{ "name": "Acme", "chapters": [
+  { "name": "Public site", "journeys": ["website"] },
+  { "name": "Signing in", "journeys": ["sign-in", "sign-in-phone"] }
+] }</code></pre></div>
       </section>
       <section id="share" data-doc-section>
         <h2>Send a run to someone</h2>
-        <p>Press <strong>Share</strong> on a journey, or under the list, and Retake makes one page you can send a client or a teammate. It says how the run stands in one line, then shows one thing at a time with <strong>Next</strong>: what needs a look first, each with a picture of the problem, its replay and its steps, then the rest. A list of every journey sits beside it (on a phone, under “3 of 12 · All”), so any one is a click away, and the address keeps the place, so a link can point at one journey.</p>
+        <p>Press <strong>Share</strong> at the top of the Watch area, and Retake makes one page you can send a client or a teammate. It says how the run stands in one line, then shows one thing at a time with <strong>Next</strong>: what needs a look first, each with a picture of the problem, its replay and its steps, then the rest. A list of every journey sits beside it (on a phone, under “3 of 12 · All”), so any one is a click away, and the address keeps the place, so a link can point at one journey.</p>
         <figure class="docs-figure">
           <a href="/media/watch-share-v2.jpg"><img src="/media/watch-share-v2.jpg" alt="The page Retake makes to send someone, for the project Capture. Under the Retake mark: Retake Watch, the line “1 journey changed since last night”, and the date. Then the list of journeys on the left, and the one that changed, Read a thread, with what changed in words, the normal and new pictures side by side, and its replay." width="1122" height="1020" loading="lazy"></a>
           <figcaption>The page you send: every journey in the list, one shown at a time, with Next.</figcaption>

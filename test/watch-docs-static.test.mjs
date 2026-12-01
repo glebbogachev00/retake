@@ -52,5 +52,5 @@ test('every retake watch command the CLI has is on the page, with the nightly wo
   const subs = [...cli.matchAll(/watchCmd\s*\.command\("([a-z]+)"\)/g)].map(match => match[1]);
   assert.deepEqual([...subs].sort(), ['accept', 'add', 'check', 'run', 'schedule', 'share', 'suggest']);
   for (const sub of subs) assert.ok(html.includes(`retake watch ${sub}`), `Not on the page: retake watch ${sub}`);
-  for (const text of ['Accept as normal', 'Unchanged since', 'Changed last night', 'watch/']) assert.ok(html.includes(text), text);
+  for (const text of ['That’s expected', 'Tell your agent', 'Watch the run', 'project.json', 'watch/']) assert.ok(html.includes(text), text);
 });

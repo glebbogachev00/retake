@@ -33,7 +33,7 @@
   .more a, .more .rt-quiet { color:var(--muted); padding:0; font-size:var(--small); }
   .more a:hover, .more .rt-quiet:hover { color:var(--ink); }
 
-  /* ---------- the header's right side: a run going now, Sessions, Add an app ---------- */
+  /* ---------- the header's right side: a run going now, Share, Sessions, Add an app (on a phone, Share only) ---------- */
   .live-top { display:inline-flex; align-items:center; gap:10px; font-size:var(--small); color:var(--muted); min-width:0; }
   .live-top .lt { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:30vw; }
   .live-top .lt b { color:var(--ink); font-weight:500; }
@@ -43,7 +43,9 @@
   /* With several projects, adding an app lives in the switcher's list. */
   body:not(.one-project) #topLinks .addapp { display:none; }
   @media (max-width: 760px) { .live-top .lt { display:none; } }
-  @media (max-width: 560px) { #topLinks .sessions { display:none; } .rt-top { gap:14px; } .rt-areas { gap:16px; } }
+  /* Nothing there, no gap for it. */
+  #proj:empty, #liveTop:empty { display:none; }
+  @media (max-width: 560px) { #topLinks .sessions, #topLinks .addapp { display:none; } .rt-top { gap:11px; } .rt-areas { gap:13px; } }
 
   /* ---------- the Watch area: one line, what needs a look, then the rest ---------- */
   .standing { display:grid; gap:18px; justify-items:start; margin:4px 0 38px; }
@@ -86,15 +88,18 @@
   .ask { margin:0 0 30px; padding:16px; background:var(--amber-soft); border:1px solid var(--line-dark); border-radius:10px; display:flex; flex-wrap:wrap; gap:12px 16px; align-items:center; }
   .ask p { margin:0; flex:1 1 260px; }
   .ask .btns { display:flex; gap:8px; }
-  .sharebox { margin:16px 0 0; padding:16px 18px; max-width:640px; background:var(--panel); border:1px solid var(--line-dark); border-radius:10px; box-shadow:var(--shadow-sm); display:grid; gap:10px; }
+  .sharebox { margin:16px 0 0; padding:18px; max-width:640px; background:var(--panel); border:1px solid var(--line-dark); border-radius:10px; box-shadow:var(--shadow-sm); display:grid; gap:10px; }
   .sharebox p { margin:0; }
+  /* The same space under the buttons as over the words: no empty line, no extra margin. */
+  .sharebox .btnrow { margin-top:4px; }
+  .sharebox .err:empty { display:none; }
   .sharebox .tick { display:inline-flex; gap:8px; align-items:center; font-size:var(--small); cursor:pointer; }
   .sharebox .tick input { accent-color:var(--ink); }
   .sharebox .link { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; }
   .sharebox .link a { font:13px var(--mono); text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere; }
 
   /* ---------- a journey that failed or changed: what, what to do, then the picture ---------- */
-  .crumb { margin:0 0 18px; font-size:var(--small); }
+  .crumb { max-width:860px; margin:0 auto 18px; font-size:var(--small); }
   .crumb a { color:var(--muted); } .crumb a:hover { color:var(--ink); }
   .verdict-head { display:grid; gap:8px; max-width:860px; }
   .status { margin:0; font-size:var(--small); color:var(--muted); }
@@ -127,10 +132,60 @@
   .pager .quietline { margin-right:auto; font-size:var(--small); color:var(--muted); }
   .pager .count { font:12px var(--mono); color:var(--muted); }
 
+  /* ---------- the project screen: one sentence, one button ---------- */
+  /* The column sits in the middle: the same space left and right, whatever the width. */
+  .story { max-width:860px; display:grid; gap:18px; justify-items:start; margin:8vh auto 0; }
+  .story .display { font-size:clamp(26px, 3vw, 38px); }
+  .moves { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; }
+  /* What is happening, then every journey under its chapter. */
+  .checkline { justify-self:stretch; margin-top:6px; }
+  .checkline p { margin:0; font-size:var(--small); color:var(--muted); }
+  .cbar { display:block; height:3px; margin-top:8px; background:var(--line); border-radius:2px; overflow:hidden; }
+  .cbar i { display:block; height:100%; background:var(--amber); transition:width .4s; }
+  .jlist { justify-self:stretch; margin-top:6px; }
+  .chap { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin:22px 0 4px; padding-bottom:6px; border-bottom:1px solid var(--line); font-size:var(--small); font-weight:600; color:var(--ink); }
+  .chap .cnt { font-weight:400; color:var(--muted); }
+  .jlist ol { list-style:none; margin:0; padding:0; }
+  .jrow { display:grid; grid-template-columns:18px 1fr auto 56px; gap:0 12px; align-items:baseline; padding:7px 0; color:var(--ink); text-decoration:none; font-size:var(--small); border-bottom:1px solid var(--line); }
+  a.jrow:hover .nm { text-decoration:underline; text-underline-offset:3px; }
+  .jrow .mk { color:var(--muted); } .jrow .mk.pass { color:var(--pass); } .jrow .mk.fail { color:var(--fail); }
+  .jrow .nm { min-width:0; }
+  .jrow .why { display:block; color:var(--muted); margin-top:2px; }
+  .jrow .why.changed { color:var(--amber-ink); } .jrow .why.fail { color:var(--fail); }
+  .jrow .len { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .jrow .seen { color:var(--muted); opacity:.6; font-size:12px; text-align:right; }
+  @media (max-width: 560px) { .jrow { grid-template-columns:16px 1fr auto; } .jrow .seen { grid-column:2; text-align:left; } .jrow .seen:empty { display:none; } }
+  #closeup { width:100%; justify-self:stretch; }
+  .story #more:empty, .story #sent:empty, .story #said:empty, .story #closeup:empty, .story #sharebox:empty { display:none; }
+  .crops { display:flex; flex-wrap:wrap; gap:22px; margin-top:6px; width:100%; }
+  .crop-fig { margin:0; }
+  .crop-fig figcaption { font-size:var(--small); color:var(--muted); margin-bottom:6px; }
+  .crop { position:relative; overflow:hidden; border:1px solid var(--line-dark); border-radius:8px; background:var(--soft); box-shadow:var(--shadow-sm); max-width:100%; }
+  .crop img { position:absolute; display:block; max-width:none; }
+  .crop .mark { position:absolute; border:2px solid var(--amber); border-radius:4px; background:rgba(221,165,71,.12); }
+  /* ---------- the run ---------- */
+  .progress { display:flex; flex-direction:column; gap:6px; width:100%; background:none; border:0; padding:0 0 12px; text-align:left; cursor:pointer; color:var(--muted); font:var(--small)/1.4 var(--sans); }
+  .progress:hover { color:var(--ink); }
+  .progress .pbar { display:block; height:2px; background:var(--line); border-radius:2px; overflow:hidden; }
+  .progress .pbar i { display:block; height:100%; background:var(--amber); }
+  .runlist { max-height:50vh; overflow:auto; margin:-4px 0 16px; border:1px solid var(--line-dark); border-radius:10px; background:var(--panel); box-shadow:var(--shadow-sm); }
+  .runlist ol { list-style:none; margin:0; padding:6px 0; }
+  .runlist button { display:flex; gap:10px; width:100%; text-align:left; border:0; background:none; padding:7px 14px; font:14px/1.35 var(--sans); color:var(--ink); cursor:pointer; position:relative; }
+  .runlist button:hover { background:var(--soft); }
+  .runlist button[aria-current="true"] { background:var(--tint); }
+  .runlist button[aria-current="true"]::before { content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--amber); }
+  .runlist .k { width:12px; flex:none; text-align:center; font-size:11px; color:var(--pass); }
+  .runlist .k.failed { color:var(--fail); font-weight:700; } .runlist .k.changed { color:var(--amber-ink); }
+  .stage { position:relative; }
+  .nextup { position:absolute; right:14px; bottom:64px; z-index:4; padding:10px 14px; background:var(--panel); border:1px solid var(--line-dark); border-radius:8px; box-shadow:var(--shadow-sm); font-size:14px; }
+  .nextup span { color:var(--muted); }
+  .theend { margin-top:16vh; }
   /* ---------- every session ---------- */
   ul.list { list-style:none; margin:20px 0 0; padding:0; }
   ul.list li { border-bottom:1px solid var(--line); }
-  ul.list li a { display:flex; gap:16px; align-items:baseline; padding:12px 4px; }
+  /* The rows' words start on the page's one left edge; only the hover reaches past it. */
+  .col { max-width:860px; margin:0 auto; }
+  ul.list li a { display:flex; gap:16px; align-items:baseline; padding:12px 10px; margin:0 -10px; border-radius:6px; }
   ul.list li a:hover { background:var(--soft); }
   ul.list .t { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   ul.list .dot { width:7px; height:7px; border-radius:50%; background:var(--rec); display:inline-block; margin-right:8px; vertical-align:1px; }
@@ -170,9 +225,10 @@
   .fixline { margin-top:10px; min-height:1.5em; font-size:var(--small); color:var(--muted); }
   .fixline button { background:none; border:0; padding:0 4px; color:var(--ink); font-weight:600; font-size:var(--small); cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
   /* The steps, as on the landing's session card: a round mark each, fine dashed lines. */
-  ol.steps { list-style:none; margin:24px 0 0; padding:0; columns:2 380px; column-gap:44px; }
+  /* One column, read top to bottom. */
+  ol.steps { list-style:none; margin:24px 0 0; padding:0; }
   ol.steps li { break-inside:avoid; font-size:var(--small); }
-  ol.steps li .row { display:flex; gap:11px; align-items:flex-start; padding:7px 0; border-bottom:1px dashed var(--line); }
+  ol.steps li .row { display:flex; gap:11px; align-items:flex-start; padding:8px 10px; margin:0 -10px; border-bottom:1px dashed var(--line); border-radius:6px; }
   /* A scenario's heading lives in its first step's item, so a column can never end between them. */
   ol.steps li .h { display:block; font:10.5px/1.6 var(--mono); letter-spacing:.07em; text-transform:uppercase; color:var(--muted); padding:14px 0 4px; }
   ol.steps li .m { width:16px; height:16px; flex:none; border-radius:50%; display:inline-grid; place-items:center; margin-top:1px; font:700 9px/1 var(--sans); color:var(--on-ink); border:1px solid var(--line-dark); }
@@ -181,9 +237,12 @@
   ol.steps li.flagged .m { background:var(--amber); border-color:var(--amber); color:#1a1c1e; }
   ol.steps li.running .m { border-color:var(--amber); }
   ol.steps li.here { font-weight:600; }
-  ol.steps li.here .row { border-bottom-color:var(--amber); }
+  /* The step playing now: a soft amber row. */
+  ol.steps li.here .row { background:var(--amber-soft); border-bottom-color:transparent; }
   ol.steps li .n { color:var(--muted); display:block; font-weight:400; }
   ol.steps li[data-t] { cursor:pointer; }
+  ol.steps li .it { flex:1; min-width:0; }
+  ol.steps li .tm { color:var(--muted); font-variant-numeric:tabular-nums; flex:none; }
 
   /* ---------- adding an app: one thing per screen, at the middle of it ---------- */
   .add { max-width:600px; margin:18vh auto 0; }
@@ -240,7 +299,7 @@
   <nav class="rt-areas" aria-label="Areas"><a href="/watch" aria-current="page">Watch</a><a href="/demos">Demos</a></nav>
   <span class="rt-sp"></span>
   <span id="liveTop"></span>
-  <span id="topLinks"><a class="rt-quiet hl sessions" href="/watch/sessions">Sessions</a><a class="rt-quiet hl addapp" href="/watch/add">Add an app</a></span>
+  <span id="topLinks"><button class="rt-quiet hl" id="hshare" type="button">Share</button><a class="rt-quiet hl sessions" href="/watch/sessions">Sessions</a><a class="rt-quiet hl addapp" href="/watch/add">Add an app</a></span>
   <button class="rt-theme" id="theme" type="button"></button>
 </header>
 <main id="app"></main>
@@ -287,6 +346,156 @@ const saveRate = r => { try { localStorage.setItem('retake-rate', String(r)); } 
 const playPause = (paused) => paused
   ? '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>Play'
   : '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z" fill="currentColor"/></svg>Pause';
+/** The replay's controls, on the video itself: a large play button in the middle while it is
+    paused, a click anywhere on the video to play or pause, and a strip over its bottom edge
+    with a small play/pause, the timeline with a mark for each step (its number and name on
+    hover; a click jumps there), and whatever else the page puts at its end (speed, Next).
+    stage: the positioned box around the video. o.toggle: what Play/Pause does (default the
+    pacer's). o.playing(): whether it is playing. o.extra: markup for the strip's end. */
+function player(stage, video, steps, o) {
+  o = o || {};
+  if (!document.getElementById('pl-style')) {
+    const st = document.createElement('style'); st.id = 'pl-style';
+    st.textContent = `
+.pl-big { position:absolute; left:50%; top:50%; width:72px; height:72px; margin:-36px 0 0 -36px; border-radius:50%; border:0; background:rgba(20,20,18,.62); color:#fff; display:grid; place-items:center; cursor:pointer; z-index:3; transition:opacity .15s; }
+.pl-big svg { width:26px; height:26px; margin-left:4px; }
+.pl-big[hidden] { display:none; }
+.pl-strip { position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; gap:8px; padding:20px 8px 8px; background:linear-gradient(to top, rgba(14,14,12,.88) 0, rgba(14,14,12,.84) 48px, rgba(14,14,12,0) 100%); color:#fff; z-index:3; font:12px/1 var(--sans, system-ui); }
+.pl-strip > * { flex:none; }
+/* Every control is 32px tall on one centre line; 8px between each. */
+.pl-pp { width:32px; height:32px; border:0; border-radius:8px; background:none; color:#fff; display:grid; place-items:center; cursor:pointer; padding:0; }
+.pl-pp svg { width:14px; height:14px; }
+.pl-pp:hover, .pl-strip .pl-x:hover, .pl-strip select:hover { background-color:rgba(255,255,255,.16); }
+.pl-track { position:relative; flex:1 1 auto; height:32px; cursor:pointer; touch-action:none; min-width:60px; }
+.pl-track .pl-bar, .pl-track .pl-done { position:absolute; left:0; top:14px; height:4px; border-radius:2px; }
+.pl-track .pl-bar { right:0; background:rgba(255,255,255,.3); }
+.pl-track .pl-done { background:#fff; }
+.pl-track .pl-mark { position:absolute; top:8px; width:12px; height:16px; margin-left:-6px; padding:0; border:0; background:none; cursor:pointer; }
+.pl-track .pl-mark::after { content:""; position:absolute; left:5px; top:0; width:2px; height:16px; border-radius:1px; background:#fff; box-shadow:0 0 0 1px rgba(14,14,12,.7); }
+.pl-track .pl-mark.fail::after { background:#f08b75; width:3px; left:4.5px; }
+.pl-track .pl-mark:hover::after { background:var(--amber, #dda547); }
+.pl-track .pl-head { position:absolute; top:10px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:#fff; box-shadow:0 0 0 2px rgba(0,0,0,.25); pointer-events:none; }
+.pl-tip { position:absolute; bottom:30px; transform:translateX(-50%); white-space:nowrap; max-width:60vw; overflow:hidden; text-overflow:ellipsis; background:rgba(12,12,10,.92); color:#fff; padding:6px 8px; border-radius:6px; font-size:12px; pointer-events:none; }
+.pl-tip[hidden] { display:none; }
+/* Speed: a fixed width so 1× and 0.75× sit the same; 12px either side, the chevron 8px after the text. */
+.pl-strip select { -webkit-appearance:none; appearance:none; width:76px; height:32px; box-sizing:border-box; margin:0; padding:0 30px 0 12px; border:1px solid rgba(255,255,255,.38); border-radius:8px; color:#fff; font:500 12px/30px var(--sans, system-ui); cursor:pointer;
+  background:rgba(0,0,0,.28) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center; }
+.pl-strip select option { color:#111; background:#fff; }
+.pl-strip .pl-x { height:32px; box-sizing:border-box; padding:0 14px; border:1px solid rgba(255,255,255,.38); border-radius:8px; background:rgba(0,0,0,.28); color:#fff; font:500 12px/1 var(--sans, system-ui); cursor:pointer; }
+.pl-strip .pl-n { color:rgba(255,255,255,.82); white-space:nowrap; line-height:32px; padding:0 4px; }
+/* The focus ring follows each control's own rounded shape, clear of its text. */
+.pl-big:focus-visible, .pl-pp:focus-visible, .pl-strip select:focus-visible, .pl-strip .pl-x:focus-visible, .pl-mark:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.pl-strip select:focus:not(:focus-visible), .pl-strip button:focus:not(:focus-visible) { outline:none; }
+.pl-fs { width:32px; height:32px; border:0; border-radius:8px; background:none; color:#fff; display:grid; place-items:center; cursor:pointer; padding:0; }
+.pl-fs svg { width:16px; height:16px; }
+.pl-fs:hover { background-color:rgba(255,255,255,.16); }
+.pl-fs:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+/* Full screen: the video, its strip and the step marks fill it; the step playing now says its name above the strip. */
+.pl-fullhost:fullscreen { background:#000; }
+.pl-fullhost:fullscreen .pl-stage, .pl-stage.pl-fullhost:fullscreen { position:fixed; inset:0; width:100vw; height:100vh; max-width:none; max-height:none; aspect-ratio:auto; background:#000; display:flex; align-items:center; justify-content:center; border-radius:0; z-index:10; }
+.pl-fullhost:fullscreen .pl-stage video { width:100%; height:100%; max-height:none; object-fit:contain; }
+.pl-fullhost:fullscreen .pl-strip { padding:32px 16px 16px; }
+.pl-now { display:none; position:absolute; left:16px; bottom:68px; width:max-content; max-width:calc(100% - 32px); box-sizing:border-box; padding:8px 12px; border-radius:8px; background:rgba(14,14,12,.82); color:#fff; font:500 15px/1.4 var(--sans, system-ui); pointer-events:none; z-index:3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pl-now:empty { visibility:hidden; }
+.pl-fullhost:fullscreen .pl-now { display:block; }
+/* While it plays in full screen, the controls step aside after a moment of stillness; a move brings them back. */
+.pl-stage.pl-idle .pl-strip, .pl-stage.pl-idle .pl-now { opacity:0; pointer-events:none; }
+.pl-stage.pl-idle { cursor:none; }
+.pl-strip, .pl-now { transition:opacity .2s; }
+@media (max-width: 560px) { .pl-strip { padding:16px 8px 8px; } .pl-strip .pl-n { display:none; } .pl-big { width:56px; height:56px; margin:-28px 0 0 -28px; } }`;
+    document.head.append(st);
+  }
+  const playing = o.playing || (() => !video.paused);
+  const toggle = o.toggle || (() => { if (video.paused) video.play().catch(() => {}); else video.pause(); });
+  const icon = p => p
+    ? '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z" fill="currentColor"/></svg>'
+    : '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>';
+  const big = document.createElement('button');
+  big.type = 'button'; big.className = 'pl-big'; big.setAttribute('aria-label', 'Play'); big.innerHTML = icon(false);
+  const strip = document.createElement('div');
+  strip.className = 'pl-strip';
+  strip.innerHTML = `<button type="button" class="pl-pp" aria-label="Play"></button><div class="pl-track"><div class="pl-bar"></div><div class="pl-done"></div><div class="pl-marks"></div><div class="pl-head"></div><div class="pl-tip" hidden></div></div>${o.extra || ''}<button type="button" class="pl-fs" aria-label="Full screen"></button>`;
+  const now = document.createElement('div');
+  now.className = 'pl-now';
+  stage.classList.add('pl-stage');
+  // What goes full screen: the stage, or a box of the page's that outlives it (the run swaps journeys inside it).
+  const host = o.host || stage;
+  host.classList.add('pl-fullhost');
+  stage.append(big, now, strip);
+  const pp = strip.querySelector('.pl-pp'), track = strip.querySelector('.pl-track'), tip = strip.querySelector('.pl-tip'), fsb = strip.querySelector('.pl-fs');
+  // Full screen: the icon, a double click on the video, or F; Esc leaves, as it always does.
+  const fsIcon = on => on
+    ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 1.5V6H1.5M10 1.5V6h4.5M6 14.5V10H1.5M10 14.5V10h4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 6V1.5H6M14.5 6V1.5H10M1.5 10v4.5H6M14.5 10v4.5H10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const isFull = () => (document.fullscreenElement || document.webkitFullscreenElement) === host;
+  const full = () => {
+    if (isFull()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    const go = host.requestFullscreen || host.webkitRequestFullscreen;
+    if (go) { const r = go.call(host); if (r && r.catch) r.catch(() => {}); }
+    else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();   // an iPhone: the video alone
+  };
+  let idle = 0;
+  const wake = () => { stage.classList.remove('pl-idle'); clearTimeout(idle); if (isFull() && playing()) idle = setTimeout(() => stage.classList.add('pl-idle'), 2500); };
+  const onFull = () => { if (!stage.isConnected) { document.removeEventListener('fullscreenchange', onFull); return; } fsb.innerHTML = fsIcon(isFull()); fsb.setAttribute('aria-label', isFull() ? 'Leave full screen' : 'Full screen'); wake(); };
+  document.addEventListener('fullscreenchange', onFull);
+  document.addEventListener('webkitfullscreenchange', onFull);
+  const onKey = e => {
+    if (!stage.isConnected) { document.removeEventListener('keydown', onKey); return; }
+    const t = e.target;
+    if ((e.key !== 'f' && e.key !== 'F') || e.metaKey || e.ctrlKey || e.altKey || (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable))) return;
+    e.preventDefault(); full();
+  };
+  document.addEventListener('keydown', onKey);
+  fsb.innerHTML = fsIcon(isFull()); fsb.setAttribute('aria-label', isFull() ? 'Leave full screen' : 'Full screen');
+  fsb.onclick = () => full();
+  video.addEventListener('dblclick', () => full());
+  stage.addEventListener('pointermove', wake);
+  const draw = () => {
+    const p = playing();
+    big.hidden = p;
+    pp.innerHTML = icon(p); pp.setAttribute('aria-label', p ? 'Pause' : 'Play');
+    if (video.duration) { const x = Math.min(100, video.currentTime / video.duration * 100) + '%'; strip.querySelector('.pl-done').style.width = x; strip.querySelector('.pl-head').style.left = x; }
+    const ms = video.currentTime * 1000; let cur = null; for (const y of steps()) if (y.t <= ms + 1) cur = y;
+    const words = cur ? `${cur.n} · ${cur.intent || ''}` : '';
+    if (now.textContent !== words) now.textContent = words;
+    if (!p) { stage.classList.remove('pl-idle'); clearTimeout(idle); } else if (isFull() && !idle) wake();
+  };
+  const marks = () => {
+    const d = video.duration; if (!d) return;
+    strip.querySelector('.pl-marks').innerHTML = steps().map(s => `<button type="button" class="pl-mark${s.result === 'fail' ? ' fail' : ''}" data-t="${s.t / 1000}" data-tip="${String(s.n).replace(/"/g, '')} · ${(s.intent || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" aria-label="Step ${s.n}" style="left:${Math.min(100, s.t / 1000 / d * 100)}%"></button>`).join('');
+  };
+  const seekTo = t => { video.currentTime = Math.max(0, Math.min(video.duration || t, t)); draw(); if (o.onSeek) o.onSeek(); };
+  // A mark jumps to its step; anywhere else on the timeline, to that moment.
+  track.addEventListener('pointerdown', e => {
+    const m = e.target.closest('.pl-mark');
+    if (m) { seekTo(Number(m.dataset.t)); return; }
+    if (!video.duration) return;
+    const at = ev => { const r = track.getBoundingClientRect(); seekTo(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * video.duration); };
+    at(e); track.setPointerCapture(e.pointerId);
+    const mv = ev => at(ev);
+    track.addEventListener('pointermove', mv);
+    track.addEventListener('pointerup', () => track.removeEventListener('pointermove', mv), { once: true });
+  });
+  // A mark pressed with the mouse does not keep the focus, so Space goes on playing and pausing.
+  track.addEventListener('click', e => { const m = e.target.closest('.pl-mark'); if (m && e.detail > 0) m.blur(); });
+  // A step's number and name over its mark, kept inside the video at either end.
+  track.addEventListener('mouseover', e => {
+    const m = e.target.closest('.pl-mark'); if (!m) return;
+    tip.textContent = m.dataset.tip; tip.hidden = false;
+    const half = tip.offsetWidth / 2, x = m.offsetLeft + m.offsetWidth / 2;
+    const lo = half + 8 - track.offsetLeft, hi = stage.clientWidth - track.offsetLeft - half - 8;
+    tip.style.left = Math.max(lo, Math.min(hi, x)) + 'px';
+  });
+  track.addEventListener('mouseout', e => { if (e.target.closest('.pl-mark')) tip.hidden = true; });
+  big.onclick = () => toggle();
+  pp.onclick = () => toggle();
+  video.onclick = () => toggle();
+  for (const ev of ['play', 'pause', 'timeupdate', 'seeked']) video.addEventListener(ev, draw);
+  video.addEventListener('loadedmetadata', () => { marks(); draw(); });
+  if (video.readyState >= 1) marks();
+  draw();
+  return { draw, strip };
+}
 </script>
 <script>
 const T = window.__retakeToken;
@@ -304,9 +513,12 @@ const project = { get: () => window.retakeProject ? window.retakeProject.get() :
 let homeTimer = null, waitTimer = null, followTimer = null, shown = null, sharing = false;
 const openApps = new Set();
 const WAITING = { exploring: ['Looking around', 'Reading its pages', 'Following its navigation', 'Finding its forms', 'Choosing what is worth watching'], adding: ['Running each one once', 'Keeping the ones that pass'] };
+// Share lives in the header: a page of this project's run, made on the project screen.
+document.getElementById('hshare').onclick = () => { const el = document.getElementById('sharebox'); if (el && location.pathname === '/watch') shareBox(project.get() || 'all', el, 'this project'); else location.href = '/watch?share=1'; };
 if (journeyName) journey(journeyName);
 else if (id === 'sessions') sessions();
 else if (id === 'add') addApp();
+else if (id === 'run') runPage();
 else if (!id) home();
 else session(id);
 
@@ -326,7 +538,7 @@ function siteWord(host) { const p = host.replace(/:\d+$/, '').split('.').filter(
 
 async function home() {
   clearTimeout(homeTimer);
-  // Making a page to share, or saving a sign-in: the list waits, so the box is not drawn away.
+  // Making a page to share, saving a sign-in or looking closer: the screen waits, so nothing is drawn away.
   if (sharing) { homeTimer = setTimeout(home, 15000); return; }
   const J = await listOf(project.get()).catch(() => null);
   if (!J) { homeTimer = setTimeout(home, 3000); return; }
@@ -334,66 +546,211 @@ async function home() {
   if (!J.journeys.length) { addApp(); return; }
   if (J.project) project.set(J.project);
   header(J, J.project);
-  const loud = J.journeys.filter(j => j.status === 'failed' || j.status === 'changed');
-  let h = `<section class="standing"><h1 class="display">${esc(J.summary || 'Everything looks the same as normal')}</h1>`;
-  // Nothing needs a look: the next move is to look again.
-  if (!loud.length) h += `<button class="rt-btn go" id="runall"${J.live ? ' disabled' : ''}>${J.live ? 'Running…' : 'Run all now'}</button>`;
-  h += '</section>';
+  const S = J.story, told = toldKey(J.project), R = J.run || [];
+  // How much of this run has been watched: the button says where to pick it up.
+  const seen = watched();
+  const done = R.filter(x => x.session && seen.has(x.session)).length;
+  const firstNew = R.findIndex(x => x.session && !seen.has(x.session));
+  const part = done > 0 && firstNew >= 0;
+  const runHref = part ? `/watch/run#${firstNew + 1}` : '/watch/run';
+  const runWord = part ? `Continue watching (${done} of ${R.length})` : 'Watch the run';
+  // One sentence, one button.
+  let move = 'run';
+  if (S.broke.length && !told) move = 'tell';
+  else if (S.different.length) move = 'expected';
+  const btn = { tell: 'Tell your agent', expected: 'That’s expected', run: runWord }[move];
+  let h = `<section class="story"><h1 class="display">${esc(S.sentence)}</h1>`;
   if (J.ask) h += `<div class="ask"><p>${esc(J.ask.question)}</p><div class="btns"><button class="rt-btn go" data-test="yes">Yes, a test space</button><button class="rt-btn" data-test="no">No</button></div></div>`;
-  // What needs a look, one card per cause: journeys stopped by the same missing sign-in are one card.
-  const cards = [];
-  const bySite = new Map();
-  for (const j of loud.filter(j => j.status === 'failed')) {
-    if (j.signIn) { if (!bySite.has(j.site)) { const c = { kind: 'signin', site: j.site, url: j.signIn, journeys: [] }; bySite.set(j.site, c); cards.push(c); } bySite.get(j.site).journeys.push(j); }
-    else cards.push({ kind: 'failed', j });
-  }
-  for (const j of loud.filter(j => j.status === 'changed')) cards.push({ kind: 'changed', j });
-  if (cards.length) {
-    h += `<section class="section">${label('Needs a look')}<ul class="cards">` + cards.map((c, i) => {
-      const go = i === 0 ? 'rt-btn go' : 'rt-btn';
-      if (c.kind === 'signin') {
-        const n = c.journeys.length, first = c.journeys[0];
-        const title = n > 1 ? `${n} journeys need the ${esc(siteWord(c.site))} sign-in` : esc(first.title);
-        return `<li class="failed nopic"><div class="body"><h2>${title}</h2><p class="why">There is no saved sign-in for ${esc(c.site)}.</p><p class="when">${n > 1 ? 'Last failed' : 'Failed'} ${esc(first.when || '')}</p>${n > 1 ? `<ul class="who">${c.journeys.map(j => `<li><a href="/watch/j/${esc(j.name)}">${esc(j.title)}</a></li>`).join('')}</ul>` : ''}<button class="${go}" data-signin="${esc(c.url)}">Save the sign-in</button><div></div></div></li>`;
-      }
-      const j = c.j, failed = c.kind === 'failed';
-      return `<li class="${failed ? 'failed' : 'changed'}${j.thumb ? '' : ' nopic'}">${j.thumb ? `<a class="pic" href="/watch/j/${esc(j.name)}" tabindex="-1"><img src="${esc(j.thumb)}" alt="" loading="lazy"></a>` : ''}<div class="body"><h2>${esc(j.title)}</h2>${j.reason ? `<p class="why">${esc(j.reason)}</p>` : ''}<p class="when">${failed ? 'Failed' : 'Changed'} ${esc(j.when || '')}</p><a class="${go}" href="/watch/j/${esc(j.name)}">${failed ? 'See what broke' : 'Review the change'}</a></div></li>`;
-    }).join('') + '</ul></section>';
-  }
-  // Everything else, by site when the project spans more than one, named in words. A site where
-  // nothing changed is one line; it opens.
-  const byName = new Map(J.journeys.map(j => [j.name, j]));
-  let rest = '';
-  for (const g of J.groups) {
-    const rows = g.names.map(n => byName.get(n)).filter(j => j && j.status !== 'failed' && j.status !== 'changed');
-    if (!rows.length) continue;
-    const tally = new Map(); for (const r of rows) tally.set(r.line, (tally.get(r.line) || 0) + 1);
-    const common = [...tally.entries()].sort((a, b) => b[1] - a[1])[0][0];
-    const all = rows.every(r => r.line === common);
-    const n = rows.length;
-    const fine = all && /^Unchanged since /.test(common);
-    const said = fine ? `${n} unchanged since ${common.replace(/^Unchanged since /, '')}` : `${n} journey${n === 1 ? '' : 's'}`;
-    const list = `<ul class="rows">${rows.map(r => {
-      const inner = `<span class="t">${esc((g.short && g.short[r.name]) || r.title)}</span>${all ? '' : `<span class="l"${r.why ? ` title="${esc(r.why)}"` : ''}>${esc(r.line)}</span>`}`;
-      return `<li>${r.session ? `<a href="/watch/${esc(r.session)}">${inner}</a>` : `<div>${inner}</div>`}</li>`;
-    }).join('')}</ul>`;
-    rest += `<details class="app" data-app="${esc(g.name)}"${openApps.has(g.name) || !fine ? ' open' : ''}><summary title="${esc(g.host || '')}"><b>${esc(g.name)}</b><span class="sum">${fine ? '<span class="ok" aria-hidden="true">✓</span>' : ''}${esc(said)}</span></summary>${list}</details>`;
-  }
-  if (rest) h += `<section class="section">${cards.length ? label('Everything else') : ''}<div class="apps">${rest}</div></section>`;
-  h += `<p class="more"><button class="rt-quiet" id="share">Share this project</button></p><div id="sharebox"></div>`;
+  h += `<div class="moves"><button class="rt-btn go" id="move">${btn}</button>${move !== 'run' ? `<a class="rt-quiet" href="${runHref}">${runWord}</a>` : ''}${S.closeup ? '<button class="rt-quiet" id="showme">Show me</button>' : ''}</div>`;
+  h += `<p class="small" id="said"></p><div id="closeup"></div><div id="sharebox"></div>`;
+  // What is happening: when it was checked and when next, or how far a run going now has got.
+  const C = J.checking;
+  h += `<div class="checkline"><p>${esc(J.status || '')}</p>${C ? `<span class="cbar"><i style="width:${Math.round((C.n - 1) / C.total * 100)}%"></i></span>` : ''}</div>`;
+  h += journeyList(R, S, seen);
+  h += '</section>';
   app.innerHTML = h;
   const $ = s => document.getElementById(s);
-  app.querySelectorAll('details.app').forEach(d => d.addEventListener('toggle', () => { if (d.open) openApps.add(d.dataset.app); else openApps.delete(d.dataset.app); }));
   app.querySelectorAll('[data-test]').forEach(b => b.onclick = async () => { await api('/api/watch/spaces', { url: J.ask.url, test: b.dataset.test === 'yes' }); home(); });
-  app.querySelectorAll('[data-signin]').forEach(b => b.onclick = () => { sharing = true; b.hidden = true; signInInline(b.dataset.signin, b.nextElementSibling, () => { sharing = false; b.hidden = false; }); });
-  $('share').onclick = () => shareBox(J.project || 'all', $('sharebox'), 'this project');
-  if ($('runall')) $('runall').onclick = async () => {
-    $('runall').disabled = true; $('runall').textContent = 'Running…';
-    const r = await api('/api/watch/run', { project: J.project }).catch(e => ({ error: String(e) }));
-    if (r.error) { $('runall').textContent = r.error; return; }
-    homeTimer = setTimeout(home, 2500);
+  if ($('showme')) $('showme').onclick = () => { const el = $('closeup'); if (el.innerHTML) { el.innerHTML = ''; sharing = false; return; } sharing = true; el.innerHTML = closeup(S.closeup, el.clientWidth || 860); };
+  $('move').onclick = async () => {
+    const b = $('move'); b.disabled = true;
+    if (move === 'run') { location.href = runHref; return; }
+    if (move === 'expected') { await api('/api/watch/expected', { project: J.project }); home(); return; }
+    const n = await tellAbout(S.broke);
+    try { sessionStorage.setItem('retake-told-' + J.project, String(Date.now())); } catch (e) {}
+    $('said').textContent = `Sent to your agent: ${n} note${n === 1 ? '' : 's'}.`;
+    setTimeout(home, 1500);
   };
-  homeTimer = setTimeout(home, 15000);
+  if (new URLSearchParams(location.search).get('share')) { history.replaceState(null, '', '/watch'); shareBox(J.project || 'all', $('sharebox'), 'this project'); }
+  // A run going now moves the line along; otherwise a quiet look now and then.
+  homeTimer = setTimeout(home, C ? 3000 : 15000);
+}
+
+/** Every journey, under its chapter: passed or not, its length, whether it has been watched,
+    and what changed or why it failed, in one plain line. A line plays that journey. */
+function journeyList(R, S, seen) {
+  const len = s => s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '';
+  const passed = x => x.status === 'unchanged' || x.status === 'changed';
+  const groups = [];
+  R.forEach((x, i) => { const g = groups.at(-1); if (g && g.name === x.chapter) g.items.push([x, i]); else groups.push({ name: x.chapter, items: [[x, i]] }); });
+  return '<div class="jlist">' + groups.map(g => {
+    const ok = g.items.filter(([x]) => passed(x)).length;
+    const head = `<h2 class="chap"><span>${esc(g.name || 'Journeys')}</span><span class="cnt">${ok} of ${g.items.length} passed</span></h2>`;
+    return head + '<ol>' + g.items.map(([x, i]) => {
+      const mark = x.status === 'failed' ? '<span class="mk fail" aria-label="Failed">✕</span>' : passed(x) ? '<span class="mk pass" aria-label="Passed">✓</span>' : '<span class="mk" aria-label="Not run">–</span>';
+      const why = x.status === 'changed' && S.each && S.each[x.name] ? `<span class="why changed">changed: ${esc(S.each[x.name])}</span>`
+        : x.status === 'failed' && x.reason ? `<span class="why fail">${esc(x.reason)}</span>`
+        : x.status === 'skipped' ? `<span class="why">${esc(x.reason || 'Skipped')}</span>` : '';
+      const inner = `${mark}<span class="nm">${esc(x.short || x.title)}${why}</span><span class="len">${len(x.seconds)}</span><span class="seen">${x.session && seen.has(x.session) ? 'watched' : ''}</span>`;
+      return `<li>${x.session ? `<a class="jrow" href="/watch/run#${i + 1}">${inner}</a>` : `<span class="jrow">${inner}</span>`}</li>`;
+    }).join('') + '</ol>';
+  }).join('') + '</div>';
+}
+/** The journeys' sessions already watched to their end in Watch the run, on this Mac. */
+function watched() { try { return new Set(JSON.parse(localStorage.getItem('retake-watched') || '[]')); } catch (e) { return new Set(); } }
+function markWatched(id) {
+  if (!id) return;
+  try { const s = [...watched()].filter(x => x !== id); s.push(id); localStorage.setItem('retake-watched', JSON.stringify(s.slice(-1000))); } catch (e) {}
+}
+/** Told the agent about this project's failures already, in this window: the next move moves on. */
+const toldKey = p => { try { return !!sessionStorage.getItem('retake-told-' + p); } catch (e) { return false; } };
+
+/** Tell your agent about these journeys: each failure goes out as a note on its session, the way an Unclear does. */
+async function tellAbout(names) {
+  let n = 0;
+  for (const name of names) {
+    const J = await api('/api/watch/journeys/' + name).catch(() => null);
+    if (!J || !J.session) continue;
+    const m = J.moment, P = J.problem;
+    const note = `Step ${m ? m.n : '?'}${m ? `, “${m.intent}”,` : ''} failed.${J.expect ? ' Expected: ' + J.expect + '.' : ''}${P && P.broke ? ' Saw: ' + P.broke : ''}`;
+    await api(`/api/watch/${J.session}/flag`, { kind: 'note', note, time: J.stepAt ?? 0 });
+    await api(`/api/watch/${J.session}/fix`, {});
+    n++;
+  }
+  return n;
+}
+
+/** One close-up of a difference: the same crop of the normal and of this run, each changed line boxed. */
+function closeup(C, room = 860) {
+  // Side by side when both fit; never larger than the picture itself, so it stays sharp.
+  const W = room >= 560 ? Math.floor((room - 22) / 2) : room;
+  const side = (s, word) => {
+    const cw = s.crop.width * s.width, ch = s.crop.height * s.height;
+    let k = Math.min(1, W / cw); if (ch * k > 480) k = 480 / ch;
+    const img = `<img src="${esc(s.src)}" alt="" style="width:${s.width * k}px;left:${-s.crop.x * s.width * k}px;top:${-s.crop.y * s.height * k}px">`;
+    const boxes = s.boxes.map(b => `<span class="mark" style="left:${(b.x - s.crop.x) * s.width * k - 4}px;top:${(b.y - s.crop.y) * s.height * k - 3}px;width:${b.width * s.width * k + 8}px;height:${b.height * s.height * k + 6}px"></span>`).join('');
+    return `<figure class="crop-fig"><figcaption>${word}</figcaption><div class="crop" style="width:${cw * k}px;height:${ch * k}px">${img}${boxes}</div></figure>`;
+  };
+  return `<div class="crops">${side(C.before, 'Normal')}${side(C.after, 'Now')}</div>`;
+}
+
+// ---------- the run: every journey, one after another ----------
+async function runPage() {
+  const J = await listOf(project.get()).catch(() => null);
+  if (!J) return;
+  header(J, J.project);
+  const R = J.run || [];
+  let at = 0, auto = true, video = null, pace = null, rate = savedRate(), timer = 0, drawNow = () => {};
+  app.classList.add('session');
+  app.innerHTML = `<button class="progress" id="prog" aria-expanded="false"><span class="ptxt" id="ptxt"></span><span class="pbar"><i id="pfill"></i></span></button>
+    <div class="runlist" id="runlist" hidden></div>
+    <div id="runbody"></div>`;
+  const $ = s => document.getElementById(s);
+  $('runlist').innerHTML = '<ol>' + R.map((x, i) => `<li><button data-i="${i}"><span class="k ${esc(x.status || '')}">${x.status === 'failed' ? '✕' : x.status === 'changed' ? '△' : '✓'}</span>${esc(x.title)}</button></li>`).join('') + '</ol>';
+  $('prog').onclick = () => { const l = $('runlist'); l.hidden = !l.hidden; $('prog').setAttribute('aria-expanded', String(!l.hidden)); if (!l.hidden) { const c = l.querySelector('[aria-current="true"]'); if (c) c.scrollIntoView({ block: 'nearest' }); } };
+  $('runlist').onclick = e => { const b = e.target.closest('button[data-i]'); if (!b) return; $('runlist').hidden = true; go(+b.dataset.i); };
+  function place(i) {
+    $('ptxt').textContent = `${i + 1} of ${R.length} · ${R[i].title}`;
+    $('pfill').style.width = ((i + 1) / R.length * 100) + '%';
+    $('runlist').querySelectorAll('button').forEach(b => b.setAttribute('aria-current', String(+b.dataset.i === i)));
+    history.replaceState(null, '', '#' + (i + 1));
+  }
+  function end() {
+    clearTimeout(timer);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (video) video.pause();
+    history.replaceState(null, '', '#end');
+    $('ptxt').textContent = `${R.length} of ${R.length} · Done`; $('pfill').style.width = '100%';
+    $('runbody').innerHTML = '<section class="theend"><h1 class="display">That’s the run.</h1></section>';
+  }
+  function nextUp() {
+    markWatched(R[at] && R[at].session);
+    if (at + 1 >= R.length) { end(); return; }
+    if (!auto) return;
+    const card = $('nextup');
+    if (card) { card.hidden = false; card.querySelector('b').textContent = R[at + 1].title; }
+    drawNow();
+    timer = setTimeout(() => go(at + 1), 2000);
+  }
+  async function go(i) {
+    clearTimeout(timer);
+    if (i >= R.length) return end();
+    at = i; place(i);
+    const x = R[i];
+    $('runbody').innerHTML = `<div class="shead"><h1>${esc(x.title)}</h1></div>
+      <div class="rt-win"><div class="stage" id="stage"><span class="empty">No video for this one. <button class="rt-btn" id="nextj" type="button">Next</button></span><div class="nextup" id="nextup" hidden><span>Next:</span> <b></b></div></div></div>
+      <ol class="steps" id="rsteps"></ol>`;
+    // Next: the next journey, now, playing.
+    const skip = () => { auto = true; go(at + 1); };
+    $('nextj').onclick = skip;
+    video = null; pace = null;
+    const st = x.session ? await api('/api/watch/' + x.session).catch(() => null) : null;
+    if (at !== i) return;
+    const steps = (st && st.steps) || [];
+    let pl = null;
+    const draw = () => { if (pl) pl.draw(); };
+    // Every step, with its time in the video and how it went; a step jumps the video there.
+    const clock = ms => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+    $('rsteps').innerHTML = steps.map(y => `<li class="${y.result || ''}" data-n="${y.n}" data-t="${y.t / 1000}"><span class="row"><span class="m">${y.result === 'pass' ? '✓' : y.result === 'fail' ? '✕' : ''}</span><span class="it">${esc(y.intent)}${y.result === 'fail' && y.note ? `<span class="n">${esc(y.note)}</span>` : ''}</span><span class="tm">${clock(y.t)}</span></span></li>`).join('');
+    $('rsteps').onclick = e => { const li = e.target.closest('li[data-t]'); if (!li || !video) return; video.currentTime = Number(li.dataset.t); line(); };
+    // The step playing now is the one marked.
+    const line = () => {
+      if (!video) return;
+      const ms = video.currentTime * 1000; let s = null; for (const y of steps) if (y.t <= ms + 1) s = y;
+      $('rsteps').querySelectorAll('li').forEach(li => li.classList.toggle('here', !!s && +li.dataset.n === s.n));
+    };
+    if (!st || !st.video) { $('rsteps').onclick = null; nextUp(); return; }
+    $('stage').insertAdjacentHTML('afterbegin', `<video id="vid" muted playsinline preload="auto" src="/watch-files/${esc(x.session)}/${esc(st.video)}"></video>`);
+    $('stage').querySelector('.empty').remove();
+    video = $('vid');
+    video.playbackRate = rate;
+    pace = pacer(video, () => steps, { onHold: () => { draw(); line(); } });
+    // Play and Pause on the video itself; the strip over its bottom: the steps on the timeline, speed, Next.
+    pl = player($('stage'), video, () => steps, {
+      toggle: () => toggle(),
+      playing: () => (pace && pace.playing()) || !$('nextup').hidden,
+      onSeek: () => line(),
+      host: $('runbody'),
+      extra: `<select id="rate" title="Speed" aria-label="Speed">${RATES.map(r => `<option value="${r}"${r === rate ? ' selected' : ''}>${r}×</option>`).join('')}</select><button class="pl-x" id="nextv" type="button">Next</button><span class="pl-n">${i + 1} of ${R.length}</span>`,
+    });
+    $('nextv').onclick = skip;
+    video.addEventListener('timeupdate', line);
+    video.addEventListener('loadedmetadata', () => { video.playbackRate = rate; });
+    video.addEventListener('ended', nextUp);
+    $('rate').onchange = () => { rate = Number($('rate').value); saveRate(rate); video.playbackRate = rate; };
+    drawNow = draw; draw();
+    // Only a browser that will not play on its own stops the run; a play cut short by a hold does not.
+    if (auto) video.play().catch(e => { if (e && e.name === 'NotAllowedError') { auto = false; draw(); } });
+  }
+  /** Pause anywhere stops the run going on by itself; Play lets it go on again. */
+  function toggle() {
+    if (!pace) return;
+    const card = $('nextup');
+    if (card && !card.hidden) { clearTimeout(timer); card.hidden = true; auto = false; drawNow(); return; }
+    // Play on a journey that has finished goes on to the next one.
+    if (video && video.ended && at + 1 < R.length) { auto = true; go(at + 1); return; }
+    pace.toggle();
+    auto = pace.playing();
+  }
+  document.addEventListener('keydown', e => {
+    const t = e.target; if (e.metaKey || e.ctrlKey || e.altKey || (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA'))) return;
+    if (e.key === ' ' && !(t && t.tagName === 'BUTTON')) { e.preventDefault(); toggle(); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(at + 1); }
+    if (e.key === 'Escape') { $('runlist').hidden = true; }
+  });
+  if (!R.length) { end(); return; }
+  const h = /^#(\d+)$/.exec(location.hash);
+  if (location.hash === '#end') end(); else go(h ? Math.min(R.length, Math.max(1, +h[1])) - 1 : 0);
 }
 
 // ---------- a page to send someone ----------
@@ -422,7 +779,7 @@ function shareBox(what, el, words = 'this run') {
   };
 }
 
-// ---------- Next: the next journey in the project, in the list's order ----------
+// ---------- Next: the next journey in the project, in the run's order ----------
 /** Draws "3 of 12" and Next under the picture. `quiet` when the page has its own ink action. */
 async function pager(el, q, quiet) {
   const o = await api('/api/watch/order?' + q).catch(() => null);
@@ -635,92 +992,39 @@ function finished(J) {
 
 // ---------- a journey that changed or failed: what, what to do, then the picture ----------
 /** Text that names a command shows it as one: `retake …` in code. */
+/** A sentence's end: no second full stop after one already inside a quote. */
+const stop = s => /[.!?…][”"’)]?$/.test(s) ? s : s + '.';
 const words = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 
 async function journey(name) {
   const J = await api('/api/watch/journeys/' + name);
   if (J.error && !J.name) { app.innerHTML = `<p class="quiet">${esc(J.error)}</p>`; return; }
   document.title = J.title + ' · Watch';
-  const m = J.moment, P = J.problem;
+  const P = J.problem, S = J.story, m = J.moment;
   const failed = J.status === 'failed', changed = J.status === 'changed';
-  const sessionHref = J.session ? `/watch/${J.session}${m && m.clip ? '?t=' + m.clip.start.toFixed(1) : ''}` : null;
-  const openLink = sessionHref ? `<a class="rt-quiet" href="${sessionHref}">Open the session</a>` : '';
-  const when = J.when || J.line.replace(/^(Changed|Failed|Unchanged) /, '');
-  const head = [failed ? 'Failed ' + when : changed ? 'Changed ' + when : J.line, m ? `step ${m.n}${J.steps ? ' of ' + J.steps : ''}` : ''].filter(Boolean).join(' · ');
-  let h = `<p class="crumb"><a href="/watch">‹ Watch</a></p><div class="verdict-head"><p class="status ${failed ? 'failed' : changed ? 'changed' : ''}">${esc(head)}</p><h1 class="display">${esc(J.title)}</h1></div>`;
-  // What broke (or what changed), and what to do about it.
-  let say = '';
-  if (failed) {
-    const at = m ? `Step ${m.n}, “${esc(m.intent)}”` : 'It';
-    if (P && P.signIn) say += `<dt>What broke</dt><dd>${at} could not run. ${esc(P.broke)}</dd><dt>What to do</dt><dd>${esc(P.todo)}</dd>`;
-    else {
-      say += `<dt>What broke</dt><dd>${at} failed.</dd>`;
-      if (J.expect) say += `<dt>Expected</dt><dd>${esc(J.expect)}</dd>`;
-      if (P && P.broke) say += `<dt>${J.expect ? 'Saw' : 'Why'}</dt><dd>${words(P.broke)}</dd>`;
-      say += `<dt>What to do</dt><dd>If the app is wrong, tell your agent: it gets the step, what was expected and what was seen.</dd>`;
-    }
-  } else if (changed && m) {
-    let diff = '';
-    if (m.text && (m.text.added.length || m.text.removed.length)) diff = '<div class="diff">' + m.text.removed.slice(0, 4).map(t => `<div class="gone">${esc(t)}</div>`).join('') + m.text.added.slice(0, 4).map(t => `<div class="new">${esc(t)}</div>`).join('') + '</div>';
-    say += `<dt>What changed</dt><dd>Step ${m.n}, “${esc(m.intent)}”: ${esc(m.what.replace(/^./, c => c.toLowerCase()))}.${diff}</dd>`;
-    say += `<dt>What to do</dt><dd>If this is how it should look now, accept it as normal. If not, tell your agent.</dd>`;
-  }
-  if (say) h += `<dl class="say">${say}</dl>`;
-  // One button: the next move. Everything else is a quiet link.
-  const ownAction = changed || failed;
-  h += '<div class="act" id="act">';
-  if (changed) h += `<button class="rt-btn go" id="accept">Accept as normal</button><button class="rt-btn" id="tell">Tell your agent</button>${openLink}`;
-  else if (failed && P && P.signIn) h += `<button class="rt-btn go" id="signin">Save the sign-in</button>${openLink}`;
-  else if (failed && J.session) h += `<button class="rt-btn go" id="tell">Tell your agent</button>${openLink}`;
-  else if (sessionHref) h += openLink;
-  if (J.session) h += '<button class="rt-quiet" id="share">Share</button>';
-  h += '</div><div id="more"></div><div id="sharebox"></div><p class="sent" id="sent"></p>';
-  if (J.others && J.others.length) h += `<p class="others">Also changed: ${J.others.map(o => 'step ' + o.n + ' · ' + esc(o.intent)).join(', ')}</p>`;
-  // The pictures, framed like the landing's windows. A change: the normal beside this run, and the
-  // moment in the video. A failure: the moment it failed; the replay beside it only when the
-  // video has something to show there, waiting on that moment. Never an empty box or a blank video.
-  if (m) {
-    const pic = (src, box, alt) => `<div class="pic"><span class="holder"><img src="${src}" alt="${alt}">${box ? `<span class="box" style="left:${box.x * 100}%;top:${box.y * 100}%;width:${box.width * 100}%;height:${box.height * 100}%"></span>` : ''}</span></div>`;
-    const win = (lab, body) => `<figure class="rt-win" style="margin:0"><div class="rt-win-top"><span class="rt-dots" aria-hidden="true"><i></i><i></i><i></i></span>${lab}</div>${body}</figure>`;
-    const before = m.before ? `/watch-journey/${name}/${m.before}` : null;
-    const after = m.after && J.session ? `/watch-files/${J.session}/${m.after}` : null;
-    const replay = (poster, start) => J.video && m.clip ? `<video id="clip" muted playsinline controls preload="none"${poster ? ` poster="${poster}"` : ''} src="/watch-files/${J.session}/${esc(J.video)}#t=${start.toFixed(2)}"></video>` : null;
-    if (changed) {
-      const wins = [];
-      if (before) wins.push(win(label('Normal'), pic(before, null, 'Normal')));
-      if (after) wins.push(win(label('This run', 'changed'), pic(after, m.box, 'This run')));
-      if (wins.length) h += `<div class="pair${wins.length === 1 ? ' one' : ''}">${wins.join('')}</div>`;
-      const v = replay(after, m.clip ? m.clip.start : 0);
-      if (v) h += `<div class="pair one">${win(label('Replay'), v)}</div>`;
-    } else if (failed) {
-      const wins = [];
-      if (after) wins.push(win(label('Where it stopped', 'fail'), pic(after, null, 'Where it stopped')));
-      // A journey that failed at its first step, before any page loaded, has nothing more to show.
-      const v = m.n > 1 ? replay(after, m.clip ? m.clip.start : 0) : null;
-      if (v && after) wins.push(win(label('Replay'), v));
-      if (wins.length) h += `<div class="pair${wins.length === 1 ? ' one' : ''}">${wins.join('')}</div>`;
-    }
-  }
-  h += '<nav class="pager" id="pager" aria-label="Journeys"></nav>';
+  listOf(project.get()).then(L => header(L, L.project)).catch(() => {});
+  // One sentence, and the one decision it asks for.
+  const sentence = changed && S && S.what ? stop(`${/, and /.test(S.what) ? 'Some things look' : 'One thing looks'} different: ${S.what}`)
+    : failed ? (P && P.signIn ? P.broke : `It broke${m ? ` at “${m.intent}”` : ''}${P && P.broke ? `: ${P.broke.replace(/^\p{Lu}(?!\p{Lu})/u, c => c.toLowerCase())}` : '.'}`)
+    : J.line;
+  let h = `<p class="crumb"><a href="/watch">‹ Watch</a></p><section class="story"><p class="status ${failed ? 'failed' : changed ? 'changed' : ''}">${esc(J.title)}</p><h1 class="display">${words(sentence)}</h1><div class="moves" id="act">`;
+  if (changed) h += `<button class="rt-btn go" id="expected">That’s expected</button>${J.session ? '<button class="rt-btn" id="tell">Tell your agent</button>' : ''}`;
+  else if (failed && P && P.signIn) h += `<button class="rt-btn go" id="signin">Save the sign-in</button>`;
+  else if (failed && J.session) h += `<button class="rt-btn go" id="tell">Tell your agent</button>`;
+  if (S && S.closeup) h += '<button class="rt-quiet" id="showme">Show me</button>';
+  h += '</div><div id="more"></div><p class="sent" id="sent"></p><div id="closeup"></div></section>';
   app.innerHTML = h;
   const $ = s => document.getElementById(s);
-  pager($('pager'), 'journey=' + encodeURIComponent(name), ownAction).then(o => listOf(o && o.project).then(L => header(L, L.project)).catch(() => {}));
-  const acc = $('accept');
-  if (acc) acc.onclick = async () => {
-    acc.disabled = true;
-    const r = await api(`/api/watch/journeys/${name}/accept`, {});
-    // One decision, then the next: the next journey that changed, or the list.
-    location.href = r.next ? '/watch/j/' + r.next : '/watch';
-  };
-  if ($('share')) $('share').onclick = () => shareBox(name, $('sharebox'));
-  // Tell your agent: the moment goes out as a note on the session, the way an Unclear does.
+  if ($('showme')) $('showme').onclick = () => { const el = $('closeup'); el.innerHTML = el.innerHTML ? '' : closeup(S.closeup, el.clientWidth || 860); };
+  if ($('expected')) $('expected').onclick = async () => { $('expected').disabled = true; await api('/api/watch/expected', { journey: name }); location.href = '/watch'; };
+  // Tell your agent: the moment goes out as a note on the session, the way an Unclear does. Undo takes it all back.
   const tell = $('tell');
   if (tell) tell.onclick = async () => {
     tell.disabled = true;
     const note = changed
-      ? `Step ${m.n}, “${m.intent}”, changed: ${m.what}.${m.text && m.text.added.length ? ' Now: ' + m.text.added.slice(0, 2).join(' / ') + '.' : ''}${m.text && m.text.removed.length ? ' Was: ' + m.text.removed.slice(0, 2).join(' / ') + '.' : ''} This was not expected.`
+      ? `Step ${m ? m.n : '?'}${m ? `, “${m.intent}”,` : ''} looks different: ${S && S.what ? S.what : (m ? m.what : '')}. This was not expected.`
       : `Step ${m ? m.n : '?'}${m ? `, “${m.intent}”,` : ''} failed.${J.expect ? ' Expected: ' + J.expect + '.' : ''}${P && P.broke ? ' Saw: ' + P.broke : ''}`;
-    const fl = await api(`/api/watch/${J.session}/flag`, { kind: 'note', note, time: J.stepAt ?? (m && m.clip ? m.clip.start : 0) });
+    const fl = await api(`/api/watch/${J.session}/flag`, { kind: 'note', note, time: J.stepAt ?? 0 });
     const r = await api(`/api/watch/${J.session}/fix`, {});
     const sendAt = r.pending ? r.pending.sendAt : Date.now();
     const sent = $('sent');
@@ -729,13 +1033,11 @@ async function journey(name) {
       const left = Math.max(0, Math.ceil((sendAt - Date.now()) / 1000));
       if (!left) { sent.textContent = 'Sent to your agent.'; return; }
       sent.innerHTML = `Sending to your agent in ${left}s — <button id="undo">Undo</button>`;
-      // Undo undoes all of it: the send, and the note itself.
       $('undo').onclick = async () => { clearTimeout(t); await api(`/api/watch/${J.session}/fix/undo`, {}); if (fl && fl.flag) await api(`/api/watch/${J.session}/flag/remove`, { n: fl.flag.n }); sent.textContent = ''; tell.disabled = false; };
       t = setTimeout(draw, 500);
     };
     draw();
   };
-  // A missing sign-in: the window's own form, here, then the next run uses it.
   const si = $('signin');
   if (si) si.onclick = () => { $('act').hidden = true; signInInline(P.signIn, $('more'), () => { $('act').hidden = false; }); };
 }
@@ -745,11 +1047,11 @@ async function sessions() {
   const all = await api('/api/watch/sessions');
   listOf(project.get()).then(J => header(J, J.project)).catch(() => {});
   if (!all.length) { app.innerHTML = '<p class="quiet">Nothing has been watched yet.</p>'; return; }
-  app.innerHTML = `<p class="crumb"><a href="/watch">‹ Watch</a></p><h1 class="display">Sessions</h1><ul class="list">` + all.map(s => {
+  app.innerHTML = `<section class="col"><p class="crumb"><a href="/watch">‹ Watch</a></p><h1 class="display">Sessions</h1><ul class="list">` + all.map(s => {
     const d = new Date(s.startedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
     const bits = [s.steps + (s.steps === 1 ? ' step' : ' steps'), s.failed ? s.failed + ' failed' : '', s.flags ? s.flags + ' flagged' : ''].filter(Boolean).join(' · ');
     return `<li><a href="/watch/${s.id}"><span class="t">${s.live ? '<span class="dot"></span>' : ''}${esc(s.title)}</span><span class="small">${bits}</span><span class="small">${d}</span></a></li>`;
-  }).join('') + '</ul>';
+  }).join('') + '</ul></section>';
   setTimeout(sessions, 5000);
 }
 

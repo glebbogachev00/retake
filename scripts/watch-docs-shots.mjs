@@ -9,12 +9,13 @@
  *
  *   - Sessions: a real Watch session against Capture, watched in the window.
  *   - Journeys and Nightly: three Capture journeys run twice, the Pricing
- *     thread's summary changed in between, then the list and the changed
- *     journey's screen.
+ *     thread's summary changed in between, then the project screen (its
+ *     sentence, status line and list) and the changed journey with Show me's close-up.
  *   - Adding an app: the window looking around Capture, and its proposals.
  *   - Sending a run: the page `retake watch share` makes.
  *
  *   npm run build && node scripts/watch-docs-shots.mjs
+ *   ONLY=journeys,changed node scripts/watch-docs-shots.mjs   just those pictures
  *   CAPTURE_DIR=~/capture-local (the default)   where Capture's source is
  *
  * Tests never use this: they stay on Larkspur and Fernway (test/fixtures/).
@@ -287,22 +288,27 @@ const { nightlyNotice } = await import("../dist/watch/journey-store.js");
 const notice = nightlyNotice(lasts);
 assert.ok(notice, "a changed night is not silent");
 
+// The project screen: one sentence, one button.
 await viewer.setViewportSize({ width: 1040, height: 760 });
 await viewer.goto(UI + "/watch");
-await viewer.waitForSelector("ul.cards");
+await viewer.waitForSelector("section.story .jlist .jrow");
 await sleep(600);   // the page fades in
 {
-  const m = await box(".more");
-  await grab("journeys", { x: 0, y: 0, width: 1040, height: m.y + m.height + 30 });
+  const l = await box(".jlist");
+  await grab("journeys", { x: 0, y: 0, width: 1040, height: l.y + l.height + 40 });
 }
+// The journey that changed, with Show me's close-up open.
 await viewer.setViewportSize({ width: 1040, height: 1100 });
 await viewer.goto(UI + "/watch/j/read-a-thread");
-await viewer.waitForSelector("#accept");
-await sleep(1200);
+await viewer.waitForSelector("#expected");
+await viewer.click("#showme");
+await viewer.waitForSelector(".crops img");
+await viewer.evaluate(() => Promise.all([...document.querySelectorAll(".crops img")].map((i) => i.decode())));
+await sleep(600);
 await viewer.mouse.move(5, 5);
 {
-  const pair = await box(".pair");
-  await grab("changed", { x: 0, y: 0, width: 1040, height: pair.y + pair.height + 28 });
+  const c = await box(".crops");
+  await grab("changed", { x: 0, y: 0, width: 1040, height: c.y + c.height + 36 });
 }
 
 // ---- sending a run: the page `retake watch share` makes ----
@@ -367,7 +373,10 @@ const FRAME_CSS = `
   .notice .body { display: block; color: #3d3f37; }
   .doc code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: #f3f3ed; padding: 1px 5px; border-radius: 3px; }`;
 const framer = await (await browser.newContext({ viewport: { width: 1400, height: 1000 }, deviceScaleFactor: 2 })).newPage();
+// ONLY=journeys,changed remakes just those pictures.
+const only = process.env.ONLY ? process.env.ONLY.split(",") : null;
 async function frame(name, address, inner, type = "png") {
+  if (only && !only.includes(name)) return;
   const body = address === null ? `<div class="canvas loose">${inner}</div>`
     : `<div class="canvas"><div class="win"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="addr"><span>${esc(address)}</span></span><span class="pad"></span></div>${inner}</div></div>`;
   await framer.setContent(`<!doctype html><meta charset="utf-8"><style>${FRAME_CSS}</style>${body}`);

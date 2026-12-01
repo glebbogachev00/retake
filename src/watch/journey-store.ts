@@ -18,7 +18,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { decodePng, describeChange, keyOf, matchSteps, type JourneyStatus, type Snapshot, type StepChange } from "./compare.js";
+import { decodePng, describeChange, keyOf, maskEmails, matchSteps, shownText, type JourneyStatus, type Snapshot, type StepChange } from "./compare.js";
 import { readFlagsIn, readJson, writeJson } from "./session.js";
 
 export const JOURNEY_EXT = /\.(mjs|js)$/;
@@ -140,7 +140,11 @@ export function acceptRun(root: string, name: string, sessionDir: string, sessio
   const tmp = `${target}.${process.pid}.tmp`;
   fs.rmSync(tmp, { recursive: true, force: true });
   fs.mkdirSync(path.join(tmp, "snapshots"), { recursive: true });
-  for (const s of steps) if (s.shot && fs.existsSync(path.join(sessionDir, s.shot))) fs.copyFileSync(path.join(sessionDir, s.shot), path.join(tmp, s.shot));
+  for (const s of steps) {
+    if (s.shot && fs.existsSync(path.join(sessionDir, s.shot))) fs.copyFileSync(path.join(sessionDir, s.shot), path.join(tmp, s.shot));
+    // The pictures of menus that ran past the viewport go with it, for a close-up of a later change.
+    for (const m of s.menuShots ?? []) if (fs.existsSync(path.join(sessionDir, m.shot))) fs.copyFileSync(path.join(sessionDir, m.shot), path.join(tmp, m.shot));
+  }
   const b: Baseline = { acceptedAt: new Date().toISOString(), from: sessionId, steps, ...(waiting.length ? { waiting } : {}) };
   writeJson(path.join(tmp, "snapshots.json"), b);
   const old = `${target}.${process.pid}.old`;
@@ -369,11 +373,11 @@ export function momentOf(rec: RunRecord, baseline: Baseline | null, after: Snaps
     const c = rec.changes.find((x) => x.n === a.n && x.after === a.shot);
     const b = baseline ? matchSteps(baseline.steps, after).pairs.find(([, x]) => x === a)?.[0] ?? null : null;
     const st = steps.find((s) => s.n === a.n);
-    m = { n: a.n, intent: a.intent, scenario: a.scenario, what: "It failed", note: st?.note || rec.error || "", text: c?.text ?? null, before: b?.shot ?? null, after: a.shot, box: c?.picture?.box ?? null, clip: clipOf(a.t, a.tEnd) };
+    m = { n: a.n, intent: maskEmails(a.intent), scenario: a.scenario, what: "It failed", note: maskEmails(st?.note || rec.error || ""), text: shownText(c?.text), before: b?.shot ?? null, after: a.shot, box: c?.picture?.box ?? null, clip: clipOf(a.t, a.tEnd) };
   } else if (rec.status === "changed" && rec.changes.length) {
     const c = rec.changes[0];
     const st = steps.find((s) => s.n === c.n);
-    m = { n: c.n, intent: c.intent, scenario: c.scenario, what: describeChange(c), note: st?.note ?? "", text: c.text ?? null, before: c.before, after: c.after, box: c.picture?.box ?? null, clip: clipOf(c.t ?? st?.t ?? null, c.tEnd ?? st?.tEnd ?? null) };
+    m = { n: c.n, intent: maskEmails(c.intent), scenario: c.scenario, what: describeChange(c), note: maskEmails(st?.note ?? ""), text: shownText(c.text), before: c.before, after: c.after, box: c.picture?.box ?? null, clip: clipOf(c.t ?? st?.t ?? null, c.tEnd ?? st?.tEnd ?? null) };
   }
   return m;
 }

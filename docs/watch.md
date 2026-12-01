@@ -212,7 +212,7 @@ A journey that throws, times out (10 minutes), or has a step that fails has
 The first run that passes becomes the normal. When a step of the first run
 fails, its passing steps become the normal anyway and are compared from then
 on; the failing step waits, and joins the normal the first time it passes.
-After that only a person moves it: **Accept as normal** in the window, or
+After that only a person moves it: **That's expected** in the window, or
 `retake watch accept`.
 
 ### The nightly run
@@ -239,10 +239,25 @@ picked at the top; `retake watch run <project>` runs one, and `retake watch
 add` puts an app's journeys in the project already watching its site, or a
 new one named after it (`--project` to choose).
 
+A project can tell its story in chapters, in the same `project.json`:
+
+```json
+{ "name": "Acme", "chapters": [
+  { "name": "Public site", "journeys": ["website"] },
+  { "name": "Signing in", "journeys": ["sign-in", "sign-in-phone"] }
+] }
+```
+
+Journeys are their file names (`.mjs` may stay). The chapters are only the
+order **Watch the run** plays in: a phone variant (`<name>-phone`, or a title
+ending ", on a phone") plays right after its laptop journey, and what the
+chapters leave out comes last. With no chapters, the run plays in the order
+the journeys ran.
+
 ### Send a run to someone
 
 `retake watch share <project|journey|session|all>` (MCP: `watch_share`; in
-the window, **Share** on a journey or under the list) builds one page to send
+the window, **Share** at the top) builds one page to send
 a client or a partner: how the run stands in one line, then one thing at a
 time with Next and "3 of 12", and a list of every journey beside it (a sheet
 on a phone, under "3 of 12 · All") to jump to any one; the address keeps the
@@ -257,30 +272,70 @@ further (Tailscale, a server) is your call.
 ### In the window
 
 The Watch area (`/watch`, next to Demos) shows one project, picked at the
-top, and opens on one line: "1 journey changed today and 4 failed yesterday
-evening", or "Everything looks the same as normal" with **Run all now**. What
-needs a look comes first, a card per cause with a picture, one plain line and
-when (journeys stopped by the same missing sign-in share one card, with one
-**Save the sign-in**). Then the rest, by site when the project spans more than
-one, named in words ("Shop", "Sign-in screens") with the address on hover;
-a site where nothing changed is one line, "10 unchanged since 25 Nov", which
-opens. Times are honest: "last night" is the small hours only; the evening
-before is "yesterday" with its time. A run going on is a line in the header,
-"REC · Running now: …"; the list stays where it is.
+top, and says what happened in one short sentence: "All 24 passed. Nothing
+changed.", "All 24 passed. 17 look different.", or "2 broke: Sign-in &
+security, Request licences. Also, 3 look different." What changed is said
+in the list below, a few words per journey. Where it is, is said only as
+simply as Retake knows it: "the left menu" when the changed lines sit in a
+nav (or an aside at the left), otherwise "on the page". A journey's own page
+says it in full: "the left menu has 2 new items (Dependency graph, Sign-in &
+security)".
 
-A journey that needs a look opens to its moment, with what broke (or what
-changed) and what to do first, then the pictures. A failure names the step,
-what it expected and what it saw; **Tell your agent** sends that as a note on
-the session, the way Unclear does. A failure because no sign-in is saved
-says so, with **Save the sign-in** (the window's own form, for a test
-account) and the `retake login` line for a terminal. A change shows the
-lines of text that changed, the accepted picture and this run's side by
-side with the changed patch outlined, and the few seconds of video around it
-(not for a step that opens the session and is over in a moment, which would
-be a second of blank page: the two pictures say it). The next move is
-**Accept as normal**, or **Tell your agent** when the change is not wanted;
-"Open the session" plays the whole run from that moment. Accepting moves on
-to the next journey that changed, or back to the list. Past sessions are under Sessions.
+Under it there is one button:
+
+- something broke: **Tell your agent**, which sends each failure as a note on
+  its session, the way Unclear does;
+- something looks different: **That's expected**, which makes this run the
+  normal for every journey that changed (what broke stays as it is);
+- otherwise: **Watch the run**.
+
+and at most two quiet links: **Show me**, one close-up of the difference, and
+**Watch the run** when it is not the button. Once part of the run has been
+watched, it says where to pick it up: **Continue watching (5 of 24)**.
+
+Under them, always there, one line says what is happening: "Checked today at
+03:00 · next check tonight at 03:00", or, while a run is going, "Checking now:
+7 of 24, Sign-in screens" with a thin bar. Then every journey, under its
+chapter ("Signing in · 6 of 6 passed"): a tick, or a cross with why it failed
+in plain words; its name; how long it takes to watch; a faint "watched" once
+seen to its end in Watch the run; and, when it changed, one short amber line
+("changed: 2 new items in the left menu"). A line plays that journey. Without
+chapters the journeys are one list.
+
+**Show me** crops the normal and this run the same way, about 80 px around
+the changed lines, side by side, with a box around each changed line and
+nothing else. When a changed line is not in a picture Retake kept (below the
+fold, say), there is no close-up and no link: an unrelated screenshot says
+the wrong thing. Retake keeps where each line is on the page at capture
+(`items` in `snapshots.json`) and a picture of a menu that runs past the
+viewport, masks applied; runs recorded before it did have no close-up.
+
+**Watch the run** (`/watch/run`) plays every journey of the project one after
+another, in its chapters' order. A thin line at the top says "6 of 24 ·
+Sign-in & security"; pressing it opens the list, to jump to any journey.
+Play and pause are on the video itself: a large play button in its middle
+while it is paused, a click anywhere on it, or Space. A strip over its bottom
+edge has a small play/pause, the timeline with a mark for each step (its
+number and name on hover, "3 · Press Request"; a click jumps there), the
+speed, **Next** (or →), "6 of 24", and full screen (or a double click, or F;
+Esc leaves). In full screen the strip, the marks and Next keep working, the
+run goes on from journey to journey, and the step playing now says its name
+above the strip. Under the video is the journey's every
+step, with its time in the video and a tick or cross; the step playing now is
+marked, and a step jumps the video there. The page you send plays the same
+way. When a journey ends, "Next: …" shows for 2 seconds and the
+next one starts; Pause then stops there, and Play goes on. The end says
+"That's the run."
+
+A line of changed text never shows an e-mail address, in the window or on a
+page you send: it reads "an e-mail address", even when the normal was kept
+before the address was masked.
+
+A journey that needs a look opens to the same sentence for that one journey
+and its button: **That's expected** and **Tell your agent** for a change;
+**Tell your agent** for a failure (with Undo), or **Save the sign-in** when
+it failed because no sign-in is saved (the window's own form, for a test
+account; `retake login` in a terminal). Past sessions are under Sessions.
 
 ### Where it is kept
 

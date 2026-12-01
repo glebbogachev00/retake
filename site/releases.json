@@ -2,6 +2,22 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.19.0",
+      "date": "2026-11-30",
+      "headline": "Press one button and watch the whole run, in order",
+      "notes": [
+        "Watch the run plays every check in a project one after another, in the order you choose, with a thin line at the top saying where you are. Pause, change the speed, or jump to any one from the list.",
+        "Watch now says what happened in one sentence, such as “All 24 passed. Nothing changed.”, with the one button that fits: That’s expected, Tell your agent, or Watch the run.",
+        "Under it you always see when your app was last checked and when the next check is, or how far a check going now has got, and every check in its chapter: passed or not, how long it is, whether you have watched it, and in a few words what changed.",
+        "Stop part-way through the run and the button picks up where you left off: Continue watching (5 of 24).",
+        "Play, pause and jump on the video itself: every step is a mark on its timeline, with its name when you point at it. Full screen keeps going from one check to the next.",
+        "Each check that changed says what in a few words, such as “2 new items in the left menu”, right in the list. No report to open.",
+        "That’s expected accepts every change in the project at once.",
+        "Show me puts the before and after side by side, cropped to the change, with only the changed lines boxed. If the change isn’t in a picture Retake kept, you get the sentence and no misleading picture.",
+        "A long line that changed is quoted by the words that changed, so the sentence stays short."
+      ]
+    },
+    {
       "version": "0.18.0",
       "date": "2026-11-26",
       "headline": "Retake looks like Retake now, and you can send a test run to anyone",
