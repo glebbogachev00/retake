@@ -174,7 +174,8 @@ export const GUIDE_SCRIPT = `(() => {
     if (keep != null) { const ta = root.querySelector('textarea'); if (ta) { ta.value = keep; ta.focus(); } }
     place();
   };
-  window.__retakeGuide = { render(s) { const was = state; state = s; if (noting && was && was.n === s.n && was.action.kind === s.action.kind) return; draw(); }, place };
+  let drawn = '';
+  window.__retakeGuide = { render(s) { const was = state; state = s; if (noting && was && was.n === s.n && was.action.kind === s.action.kind) return; const k = JSON.stringify(s); if (k === drawn && host && host.isConnected) return; drawn = k; draw(); }, place };
   addEventListener('scroll', place, { passive: true, capture: true });
   addEventListener('resize', place, { passive: true });
 })();`;
@@ -193,7 +194,15 @@ class Controller {
     const words = cardWords(this.state.action);
     await this.page.evaluate((s) => (window as unknown as { __retakeGuide?: { render(x: unknown): void } }).__retakeGuide?.render(s), { ...this.state, words }).catch(() => {});
   }
-  async set(action: GuideAction) { this.state = { ...this.state, action }; await this.render(); }
+  private idleTimer: NodeJS.Timeout | null = null;
+  async set(action: GuideAction) {
+    if (this.idleTimer) { clearTimeout(this.idleTimer); this.idleTimer = null; }
+    this.state = { ...this.state, action };
+    // Between two things to do, the card keeps the last one for a moment instead of
+    // flicking to "getting ready" and back.
+    if (action.kind === "idle") { this.idleTimer = setTimeout(() => { this.idleTimer = null; void this.render(); }, 700); return; }
+    await this.render();
+  }
 
   async from(kind: string, arg: unknown) {
     if (kind === "note" && typeof arg === "string") { await Promise.resolve(this.onNote(arg.slice(0, 2000), this.state.n)).catch(() => {}); return; }

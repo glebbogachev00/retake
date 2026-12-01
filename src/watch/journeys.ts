@@ -492,15 +492,21 @@ export async function tryJourney(o: { root: string; name: string; file: string; 
         appendFlag(watch.dir, { kind: "note", step: step || null, time, at: new Date().toISOString(), note, screenshot: shot, url: page.url(), source: "hand" });
       },
     });
-    const t = tracked(watch, page, madeOnApp(o.root, { name: o.name, file: o.file }));
-    let total = 0, failed = 0;
-    // The person sets the pace: no pauses between steps.
+    let total = 0, failed = 0, open = false;
+    // The person sets the pace: no pauses between steps. And no pictures to compare: a run by hand
+    // is never compared, and the screenshots a comparison takes are what made the window flash.
     const w: Watch = {
-      ...t.w,
-      async step(intent, expect) { await t.w.step(intent, expect); total++; await guide.step(intent, expect); },
-      async result(ok, note) { await t.w.result(ok, note); if (!ok) failed++; await guide.result(ok, scrub(String(note ?? ""), secrets)); },
+      get dir() { return watch.dir; },
+      get link() { return watch.link; },
+      scenario: (name) => watch.scenario(name),
+      async step(intent, expect) { await watch.step(intent, expect); total++; open = true; await guide.step(intent, expect); },
+      async result(ok, note) { await watch.result(ok, note); open = false; if (!ok) failed++; await guide.result(ok, scrub(String(note ?? ""), secrets)); },
       beat: async () => {},
+      mask: (x) => watch.mask(x),
+      unmask: (x) => watch.unmask(x),
+      end: () => watch.end(),
     };
+    const t = { w, open: () => open };
     const appUrl = typeof mod.url === "string" && /^https?:\/\//i.test(mod.url) ? mod.url : null;
     const kit = makeKit(page, t.w, phone, secrets, appUrl);
     const handKit: JourneyKit = { ...kit, signIn: (url, so) => guide.auto("Retake is signing you in.", () => kit.signIn(url, so)) };
@@ -511,7 +517,7 @@ export async function tryJourney(o: { root: string; name: string; file: string; 
     } catch (e) {
       error = scrub((e as Error)?.message ?? String(e), secrets);
       if (!page.isClosed()) {
-        try { if (!t.open()) await t.w.step("The test stopped", "It runs to its end"); total = Math.max(total, 1); await t.w.result(false, error); failed++; } catch { /* the page may be gone */ }
+        try { if (!t.open()) await t.w.step("The test stopped", "It runs to its end"); total = Math.max(total, 1); await t.w.result(false, error); } catch { /* the page may be gone */ }
       }
     }
     if (!page.isClosed()) await guide.done({ passed: Math.max(0, total - failed), failed, total });
