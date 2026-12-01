@@ -25,6 +25,7 @@ export type GuideAction =
   | { kind: "type"; label: string; value: string | null; secret: boolean }
   | { kind: "choose"; label: string; value: string }
   | { kind: "tick"; label: string; on: boolean }
+  | { kind: "lost"; label: string }
   | { kind: "done"; passed: number; failed: number; total: number };
 
 export type GuideState = {
@@ -53,6 +54,7 @@ export function cardWords(a: GuideAction): { say: string; button: string | null 
     case "choose": return { say: `Choose “${a.value}” in “${a.label}”.`, button: "Do it for me" };
     case "tick": return { say: `${a.on ? "Tick" : "Untick"} “${a.label}”.`, button: "Do it for me" };
     case "auto": return { say: a.label, button: null };
+    case "lost": return { say: `That left this step. Go back to press “${a.label}”.`, button: "Go back" };
     case "done": return { say: a.failed ? `${a.passed} of ${a.total} steps went as expected. ${a.failed === 1 ? "One" : a.failed} didn’t.` : `All ${a.total} steps went as expected.`, button: "Close" };
     default: return { say: a.label ?? "Retake is getting the next part ready.", button: null };
   }
@@ -74,7 +76,7 @@ export const GUIDE_SCRIPT = `(() => {
   };
   // The person pressing the outlined thing, or sending its form with Enter.
   addEventListener('click', (e) => { const t = e.target && e.target.closest ? e.target.closest('[data-retake-target]') : null; if (t) act('clicked'); }, true);
-  addEventListener('submit', (e) => { const t = document.querySelector('[data-retake-target]'); if (t && e.target && e.target.contains && e.target.contains(t)) act('clicked'); }, true);
+  addEventListener('submit', (e) => { const t = document.querySelector('[data-retake-target]'); const by = e.submitter; if (t && by && (by === t || t.contains(by))) act('clicked'); }, true);
   const mark = (el) => {
     outline();
     document.querySelectorAll('[data-retake-target]').forEach((x) => { if (x !== el) x.removeAttribute('data-retake-target'); });
@@ -195,7 +197,7 @@ export const GUIDE_SCRIPT = `(() => {
         '<p class="say' + (doing ? ' auto' : '') + '">' + esc(w.say) + '</p>' +
         (state.n && state.expect ? '<p class="expect" title="' + esc(state.expect) + '">You should see: ' + esc(state.expect) + '</p>' : '') + '</div>';
       if (a.kind === 'type') html += '<div class="value"><code title="' + (a.secret ? '' : esc(a.value)) + '">' + (a.secret ? '••••••••' : esc(a.value)) + '</code>' + (a.secret ? '' : '<button class="copy" data-act="copy">Copy</button>') + '</div>';
-      html += '<div class="acts">' + (!doing && w.button ? '<button class="btn" data-act="doit">' + esc(w.button) + '</button>' : '') +
+      html += '<div class="acts">' + (!doing && w.button ? '<button class="btn' + (a.kind === 'lost' ? ' amber' : '') + '" data-act="' + (a.kind === 'lost' ? 'back' : 'doit') + '">' + esc(w.button) + '</button>' : '') +
         '<button class="quiet" data-act="note-open">' + (noted ? 'Add a note' : 'Something’s off?') + '</button>' +
         '<button class="min" data-act="min" title="Make the guide small" aria-label="Make the guide small">–</button></div>';
     }
@@ -246,11 +248,16 @@ class Controller {
   /** Waits for the person (or their "Do it for me") while keeping the outline on the element, however the page re-renders. */
   async handOver(f: Frame, selector: string, o: Opts, realWait: AnyFn, done: () => Promise<boolean>): Promise<"them" | "doit"> {
     let got: string | null = null;
-    this.waiting = (k) => { if (k === "clicked" || k === "doit") got = k; };
+    const asked = this.state.action;
+    let missingSince = 0, lost = false;
+    this.waiting = (k) => { if (k === "clicked" || k === "doit") got = k; if (k === "back") void this.page.goBack({ waitUntil: "domcontentloaded" }).catch(() => {}); };
     try {
       for (;;) {
         if (this.page.isClosed()) throw new Error("the browser was closed before the test finished");
         const h = (await realWait.call(f, selector, { strict: o?.strict, state: "attached", timeout: 1200 }).catch(() => null)) as ElementHandle | null;
+        // Off the path (another button, another page): say so, and offer the way back. Back on it: carry on.
+        if (!h) { missingSince ||= Date.now(); if (!lost && Date.now() - missingSince > 2500 && asked.kind !== "idle" && asked.kind !== "auto" && asked.kind !== "done" && asked.kind !== "lost") { lost = true; await this.set({ kind: "lost", label: asked.label }); } }
+        else { missingSince = 0; if (lost) { lost = false; await this.set(asked); } }
         if (h) { await h.evaluate((el: Node) => (window as unknown as { __retakeGuideMark?: { mark(e: Node): void } }).__retakeGuideMark?.mark(el)).catch(() => {}); await h.dispose().catch(() => {}); }
         await this.page.evaluate(() => (window as unknown as { __retakeGuide?: { place(): void } }).__retakeGuide?.place()).catch(() => {});
         // For Retake's own checks: presses "Do it for me" at every step, with no browser shown.
@@ -261,6 +268,7 @@ class Controller {
       }
     } finally {
       this.waiting = null;
+      if (lost) this.state = { ...this.state, action: asked };   // so the action that asked can close itself
       await f.evaluate(() => (window as unknown as { __retakeGuideMark?: { unmark(): void } }).__retakeGuideMark?.unmark()).catch(() => {});
     }
   }
