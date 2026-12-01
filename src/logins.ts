@@ -34,6 +34,15 @@ export function siteOf(url: string): string {
   try { return new URL(url).host.toLowerCase(); } catch { return url.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/\/.*$/, ""); }
 }
 
+/** Several test accounts on one site: each is saved under its own name, as `<as>@<site>`
+    ("staff@portal.example.com"). No name: the site's one login, as before. */
+export function loginKey(site: string, as?: string | null): string {
+  const n = (as ?? "").trim().toLowerCase();
+  if (!n) return site;
+  if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(n)) throw new Error(`“${as}” can't name a login: use letters, digits and dashes, such as staff or test-admin`);
+  return `${n}@${site}`;
+}
+
 /** A site as a file name, for its saved session. */
 export const siteSlug = (site: string) => site.replace(/[^a-z0-9.-]+/gi, "-");
 

@@ -105,3 +105,17 @@ test("the window asks per site, saves to the store, and never sends a value back
     ui.kill();
   }
 });
+
+test("several test accounts on one site: each under its own name, and a journey picks one with `as`", async () => {
+  const { loginKey } = await import("../src/logins.js");
+  const { signInOn, MissingLogin } = await import("../src/watch/journeys.js");
+  assert.equal(loginKey("portal.example.com"), "portal.example.com");
+  assert.equal(loginKey("portal.example.com", "Staff"), "staff@portal.example.com");
+  assert.throws(() => loginKey("portal.example.com", "a b"), /can't name a login/);
+  saveLogin(loginKey("portal.example.com", "staff"), { user: "test-staff@example.com", password: "pw" });
+  assert.equal(readLogin("staff@portal.example.com", "user"), "test-staff@example.com");
+  assert.equal(readLogin("portal.example.com", "user"), undefined, "the site's own login is a different one");
+  // A missing named login says exactly which line to run.
+  const page = { url: () => "about:blank" } as unknown as import("playwright").Page;
+  await assert.rejects(signInOn(page, "https://portal.example.com", { as: "admin" }), (e: unknown) => e instanceof MissingLogin && /retake login https:\/\/portal\.example\.com --as admin/.test((e as Error).message));
+});

@@ -2,6 +2,15 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.19.1",
+      "date": "2026-12-01",
+      "headline": "Several test accounts for one app, and a smoother Try it yourself",
+      "notes": [
+        "Save more than one test account for the same app, such as a customer and a staff member, and each check signs in as the one it needs.",
+        "Try it yourself shows its guide in a slim bar along the bottom, never over the page, says when you have stepped off the path and offers to go back, and closes the moment you press Close."
+      ]
+    },
+    {
       "version": "0.19.0",
       "date": "2026-12-01",
       "headline": "Watch the whole run in order, at a person's pace, or try a check yourself",
