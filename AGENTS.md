@@ -79,7 +79,9 @@ hands it back as `url`, and `signIn()` with no argument signs in to it).
 run a person accepted as normal (pass/fail, visible text, picture; masked
 parts never count). `signIn(url)` uses the login saved with `retake login`,
 so no secret is ever in a journey; with none saved it stops and names the
-exact `retake login` line, which the person runs, not you. A failure names
+exact `retake login` line, which the person runs, not you. Several test accounts
+on one site (a customer and a staff member) are saved by name, `retake login
+<url> --as staff`, and a journey picks one with `signIn(url, { as: "staff" })`. A failure names
 its step ("failed at step 2: Open Licences — No table"). A first run with a
 failing step still makes its passing steps the normal; the failing step joins
 it when it first passes.
