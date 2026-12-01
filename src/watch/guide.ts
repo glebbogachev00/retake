@@ -103,6 +103,9 @@ export const GUIDE_SCRIPT = `(() => {
     .meta .ok { color: #9CC58F; } .meta .bad { color: #F0A58F; }
     .say { margin: 0; font-size: 15px; font-weight: 600; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .say.auto { font-weight: 500; color: #C9C4BA; }
+    .cur { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: #C9C4BA; animation: blink 1s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .cur { animation: none; } }
     .expect { margin: 2px 0 0; font-size: 12.5px; color: #A8A39A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .value { display: flex; align-items: center; gap: 8px; max-width: 34%; padding: 6px 6px 6px 12px; border-radius: 8px; background: #2B2A27; }
     .value code { min-width: 0; font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -124,6 +127,23 @@ export const GUIDE_SCRIPT = `(() => {
       font: 600 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
     @media (max-width: 640px) { .bar { flex-wrap: wrap; gap: 10px 14px; padding: 10px 14px; } .value { max-width: 100%; } .expect { display: none; } }
   \`;
+  // Waiting writes itself: one faded line types a short phrase, holds it, erases it, moves to the next.
+  let typer = 0;
+  const typeOut = (el, phrases) => {
+    clearInterval(typer);
+    if (!el) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = phrases[0]; return; }
+    let i = 0, j = 0, dir = 1, hold = 0;
+    typer = setInterval(() => {
+      if (!el.isConnected) { clearInterval(typer); return; }
+      if (hold > 0) { hold--; return; }
+      const p = phrases[i % phrases.length];
+      j += dir;
+      if (j >= p.length) { j = p.length; dir = -1; hold = phrases.length > 1 ? 40 : 1e9; }
+      else if (j <= 0) { j = 0; dir = 1; i++; hold = 6; }
+      el.textContent = p.slice(0, j);
+    }, 40);
+  };
   let room = null;
   const keepRoom = (h) => {
     try {
@@ -194,7 +214,7 @@ export const GUIDE_SCRIPT = `(() => {
       const saved = noted && sentAt === state.n ? ' · <span class="ok">Note saved</span>' : '';
       const doing = a.kind === 'auto' || a.kind === 'idle';
       html = '<div class="text"><p class="meta">' + step + (state.n ? ' · ' + esc(state.intent) : '') + last + saved + '</p>' +
-        '<p class="say' + (doing ? ' auto' : '') + '">' + esc(w.say) + '</p>' +
+        (doing ? '<p class="say auto"><span class="typed"></span><span class="cur"></span></p>' : '<p class="say">' + esc(w.say) + '</p>') +
         (state.n && state.expect ? '<p class="expect" title="' + esc(state.expect) + '">You should see: ' + esc(state.expect) + '</p>' : '') + '</div>';
       if (a.kind === 'type') html += '<div class="value"><code title="' + (a.secret ? '' : esc(a.value)) + '">' + (a.secret ? '••••••••' : esc(a.value)) + '</code>' + (a.secret ? '' : '<button class="copy" data-act="copy">Copy</button>') + '</div>';
       html += '<div class="acts">' + (!doing && w.button ? '<button class="btn' + (a.kind === 'lost' ? ' amber' : '') + '" data-act="' + (a.kind === 'lost' ? 'back' : 'doit') + '">' + esc(w.button) + '</button>' : '') +
@@ -204,6 +224,9 @@ export const GUIDE_SCRIPT = `(() => {
     const keep = noting && root.querySelector('textarea') ? root.querySelector('textarea').value : null;
     root.innerHTML = '<div class="bar' + (noting ? ' noting' : '') + '">' + html + '</div>';
     if (keep != null) { const ta = root.querySelector('textarea'); if (ta) { ta.value = keep; ta.focus(); } }
+    const typed = root.querySelector('.typed');
+    if (typed) typeOut(typed, a.kind === 'auto' ? [w.say] : ['Nothing to do. Retake is checking the page', 'The next step appears by itself']);
+    else clearInterval(typer);
     place();
   };
   let drawn = '';
