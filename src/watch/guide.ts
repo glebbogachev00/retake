@@ -56,7 +56,7 @@ export function cardWords(a: GuideAction): { say: string; button: string | null 
     case "auto": return { say: a.label, button: null };
     case "lost": return { say: `That left this step. Go back to press “${a.label}”.`, button: "Go back" };
     case "done": return { say: a.failed ? `${a.passed} of ${a.total} steps went as expected. ${a.failed === 1 ? "One" : a.failed} didn’t.` : `All ${a.total} steps went as expected.`, button: "Close" };
-    default: return { say: a.label ?? "Retake is getting the next part ready.", button: null };
+    default: return { say: a.label ?? "Nothing to do here. Retake is checking the page, and the next step appears by itself.", button: null };
   }
 }
 
