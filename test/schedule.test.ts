@@ -37,6 +37,7 @@ test("launchd gets a valid plist: the time, weekdays only, and the PATH the shel
   assert.match(xml, /<key>Hour<\/key><integer>9<\/integer><key>Minute<\/key><integer>5<\/integer>/);
   assert.match(xml, /\/opt\/homebrew\/bin/);
   assert.match(xml, /<string>--scheduled<\/string>/);
+  assert.match(xml, /<array><string>\/usr\/bin\/caffeinate<\/string><string>-i<\/string><string>/, "the Mac stays awake while the run works");
   if (process.platform === "darwin") {
     const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "retake-plist-")), "x.plist");
     fs.writeFileSync(f, xml);
