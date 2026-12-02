@@ -271,6 +271,14 @@ every note goes to your agent together, as one fix request, for it to check
 and decide. A journey that changes data has the test space to itself while you
 do it: a scheduled run waits until you are done.
 
+You set the pace: the next step appears as soon as you have done the last
+one, with none of the pauses an automatic run keeps for someone watching.
+Nothing on the page is masked, since it is your own screen, apart from the
+password and code Retake types while signing you in. When a journey signs in
+as someone else, the bar says who you are now and lights up for a moment:
+`signIn(url, { as: "staff", who: "Test Staff" })`, or `await w.who?.("Test
+Staff")` in a helper that switches accounts its own way.
+
 ### Send a run to someone
 
 `retake watch share <project|journey|session|all>` (MCP: `watch_share`; in

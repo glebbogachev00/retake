@@ -289,6 +289,7 @@ await browser.close();</code></pre></div>
           <li><code>out</code>: the outputs folder; sessions go to <code>&lt;out&gt;/watch/</code>. Default: <code>RETAKE_OUT</code> from the environment, else the window’s outputs folder. With neither, sessions land in Retake’s own install folder, so set it when there is no window.</li>
           <li><code>mask</code>: a selector or locator, or a list of them, hidden from the very first frame. The same as calling <code>w.mask()</code> at once.</li>
           <li><code>fix</code>: <code>{ repo, command }</code>. Off unless given. See <a href="#agents">Fix requests, for agents</a>.</li>
+          <li><code>byHand</code>: the person does the steps themselves, as in Try it yourself. No pauses between steps, and what Retake types for them is filled at once.</li>
         </ul>
         <h3 id="api-step"><code>w.step(intent, expect)</code></h3>
         <p>Starts a step. <code>intent</code> is what the test is about to do; <code>expect</code> is what should happen. Both are short plain sentences, shown to the person as they are. Its screenshot is taken once the action has settled (the first change on screen, then half a second of stillness), or at <code>result</code> if nothing changed. It holds briefly so the person can read it first.</p>
@@ -298,6 +299,8 @@ await browser.close();</code></pre></div>
         <p>The pause between steps, at the person’s choice: about 1.5 seconds at Play; at Pause, until they press Play or Next. While the person is typing a note, it waits. If you skip it, the next <code>step</code> takes the pause instead. If the window stops answering, the rest of the pause runs as at Play, so a closed window never holds a test.</p>
         <h3 id="api-mask"><code>w.mask(target)</code> and <code>w.unmask(target)</code></h3>
         <p>Covers, or uncovers, a region in the live picture, the screenshots and the video. <code>target</code> is a CSS selector, a Playwright selector, a locator, or a list of them. Prefer CSS selectors for secrets; see <a href="#masks">Hiding secrets</a>.</p>
+        <h3 id="api-who"><code>w.who?.(label)</code></h3>
+        <p>Optional, and may be absent: call it with <code>?.</code>. Says who the test is signed in as from now on, such as <code>"Test Staff"</code>, when it switches accounts. Try it yourself shows it on its bar and lights it up when it changes.</p>
         <h3 id="api-scenario"><code>w.scenario(name)</code></h3>
         <p>Optional. Puts the steps that follow under a heading, in the window and in the report.</p>
         <h3 id="api-end"><code>w.end()</code></h3>

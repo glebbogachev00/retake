@@ -123,3 +123,28 @@ test("pressing another button in the same form doesn't count, and leaving the pa
     await browser.close();
   }
 });
+
+test("the bar says who the test is signed in as, and a journey's pauses shrink while a person does it", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(PAGE);
+    const guide = await startGuide(page, { onNote: () => {} });
+    await guide.who("Test Admin");
+    await until(page, async () => (await card(page)).includes("You areTest Admin"));
+    const fresh = () => page.evaluate(() => document.querySelector('[data-retake="guide"]')!.shadowRoot!.querySelector(".who")!.classList.contains("fresh"));
+    assert.equal(await fresh(), false, "the first account is not news");
+    await guide.who("Test Staff");
+    await until(page, async () => (await card(page)).includes("You areTest Staff"));
+    assert.equal(await fresh(), true, "a change of account lights up");
+    // A viewer's pause in the journey is cut short; "wait until quiet" gives up early instead of failing.
+    const t = Date.now();
+    await page.waitForTimeout(2000);
+    assert.ok(Date.now() - t < 1000, `a 2 s pause took ${Date.now() - t} ms`);
+    await page.route("**/poll", () => {});   // never answers: the page is never quiet
+    await page.evaluate(() => { void fetch("/poll").catch(() => {}); });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 });
+  } finally {
+    await browser.close();
+  }
+});

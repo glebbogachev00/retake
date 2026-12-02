@@ -32,12 +32,16 @@ export type GuideState = {
   n: number; intent: string; expect: string;
   action: GuideAction;
   last: { n: number; ok: boolean; note: string } | null;
+  /** Who the test is signed in as ("Test Staff"), and when that last changed. */
+  who: string | null; whoAt: number;
 };
 
 export type Guide = {
   step(intent: string, expect: string): Promise<void>;
   result(ok: boolean, note: string): Promise<void>;
   auto<T>(label: string, fn: () => Promise<T>): Promise<T>;
+  /** Who the test is signed in as from now on: shown on the bar, and lit up when it changes. */
+  who(label: string): Promise<void>;
   /** The last card, and a promise that settles when they press Close or close the browser. */
   done(summary: { passed: number; failed: number; total: number }): Promise<void>;
   readonly n: number;
@@ -99,6 +103,14 @@ export const GUIDE_SCRIPT = `(() => {
       background: #1D1C1A; color: #F4F1EA; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
     .bar.noting { align-items: flex-start; }
     .text { flex: 1; min-width: 0; }
+    .who { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 12px; border-radius: 8px; background: #2B2A27; max-width: 22%; }
+    .who span { font-size: 11px; color: #A8A39A; text-transform: uppercase; letter-spacing: .04em; }
+    .who b { font-size: 14px; font-weight: 600; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .who.fresh { animation: fresh 3s ease-out; }
+    @keyframes fresh { 0%, 40% { background: #E8A33D; } 100% { background: #2B2A27; } }
+    .who.fresh span, .who.fresh b { animation: freshText 3s ease-out; }
+    @keyframes freshText { 0%, 40% { color: #1D1C1A; } }
+    @media (prefers-reduced-motion: reduce) { .who.fresh, .who.fresh span, .who.fresh b { animation: none; } }
     .meta { margin: 0 0 2px; font-size: 12px; color: #A8A39A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .meta .ok { color: #9CC58F; } .meta .bad { color: #F0A58F; }
     .say { margin: 0; font-size: 15px; font-weight: 600; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -144,8 +156,11 @@ export const GUIDE_SCRIPT = `(() => {
       el.textContent = p.slice(0, j);
     }, 40);
   };
-  let room = null;
+  let room = null, roomFor = -1;
   const keepRoom = (h) => {
+    // Only when it changes: setting it again restyles the whole page, which is what made it stutter.
+    if (h === roomFor && room) return;
+    roomFor = h;
     try {
       if (!room) { room = new CSSStyleSheet(); document.adoptedStyleSheets = [...document.adoptedStyleSheets, room]; }
       room.replaceSync(h ? 'html{scroll-padding-bottom:' + (h + 12) + 'px!important}body{padding-bottom:' + h + 'px!important}' : '');
@@ -199,7 +214,7 @@ export const GUIDE_SCRIPT = `(() => {
     const a = state.action, w = state.words;
     const step = a.kind === 'done' ? 'Done' : state.n ? 'Step ' + state.n : 'Getting ready';
     if (small) {
-      root.innerHTML = '<button class="pill" data-act="max" title="Show the guide">' + step + (state.n && a.kind !== 'done' ? ' · ' + esc(w.say) : '') + ' ▴</button>';
+      root.innerHTML = '<button class="pill" data-act="max" title="Show the guide">' + (state.who ? esc(state.who) + ' · ' : '') + step + (state.n && a.kind !== 'done' ? ' · ' + esc(w.say) : '') + ' ▴</button>';
       place(); return;
     }
     let html = '';
@@ -213,7 +228,9 @@ export const GUIDE_SCRIPT = `(() => {
       const last = state.last && state.last.n !== state.n ? ' · <span class="' + (state.last.ok ? 'ok">✓ Step ' + state.last.n + ' went as expected' : 'bad">✗ Step ' + state.last.n + ' didn’t: ' + esc(state.last.note)) + '</span>' : '';
       const saved = noted && sentAt === state.n ? ' · <span class="ok">Note saved</span>' : '';
       const doing = a.kind === 'auto' || a.kind === 'idle';
-      html = '<div class="text"><p class="meta">' + step + (state.n ? ' · ' + esc(state.intent) : '') + last + saved + '</p>' +
+      // Who the test is signed in as, lit up for a moment when it has just changed.
+      if (state.who) html += '<div class="who' + (Date.now() - state.whoAt < 3000 ? ' fresh' : '') + '" title="The account this step is done as"><span>You are</span><b>' + esc(state.who) + '</b></div>';
+      html += '<div class="text"><p class="meta">' + step + (state.n ? ' · ' + esc(state.intent) : '') + last + saved + '</p>' +
         (doing ? '<p class="say auto"><span class="typed"></span><span class="cur"></span></p>' : '<p class="say">' + esc(w.say) + '</p>') +
         (state.n && state.expect ? '<p class="expect" title="' + esc(state.expect) + '">You should see: ' + esc(state.expect) + '</p>' : '') + '</div>';
       if (a.kind === 'type') html += '<div class="value"><code title="' + (a.secret ? '' : esc(a.value)) + '">' + (a.secret ? '••••••••' : esc(a.value)) + '</code>' + (a.secret ? '' : '<button class="copy" data-act="copy">Copy</button>') + '</div>';
@@ -239,7 +256,7 @@ const guided = new WeakMap<Page, Controller>();
 let installed = false;
 
 class Controller {
-  state: GuideState = { n: 0, intent: "", expect: "", action: { kind: "idle" }, last: null };
+  state: GuideState = { n: 0, intent: "", expect: "", action: { kind: "idle" }, last: null, who: null, whoAt: 0 };
   depth = 0;
   waiting: ((k: string) => void) | null = null;
   closing: (() => void) | null = null;
@@ -337,6 +354,7 @@ function install(page: Page) {
     click: proto.click, dblclick: proto.dblclick, tap: proto.tap, check: proto.check, uncheck: proto.uncheck, setChecked: proto.setChecked,
     selectOption: proto.selectOption, fill: proto.fill, goto: proto.goto,
     waitForSelector: proto.waitForSelector, inputValue: proto.inputValue, isChecked: proto.isChecked,
+    waitForTimeout: proto.waitForTimeout, waitForLoadState: proto.waitForLoadState,
   };
   const ctl = (f: Frame): Controller | null => { try { const c = guided.get(f.page()); return c && c.depth === 0 ? c : null; } catch { return null; } };
 
@@ -399,6 +417,19 @@ function install(page: Page) {
     if (who === "doit") return real.fill.call(this, selector, value, o);
   };
 
+  // A person sets the pace: a journey's pauses for a viewer shrink, and "wait until the page is quiet"
+  // gives up sooner (a page that polls is never quiet). Waits for a thing to appear are untouched.
+  const handHeld = (f: Frame) => { try { return guided.has(f.page()); } catch { return false; } };
+  proto.waitForTimeout = async function (this: Frame, ms: number) {
+    return real.waitForTimeout.call(this, handHeld(this) ? Math.min(ms, 300) : ms);
+  };
+  proto.waitForLoadState = async function (this: Frame, state?: string, o?: { timeout?: number }) {
+    if (state !== "networkidle" || !handHeld(this)) return real.waitForLoadState.call(this, state, o);
+    // Not quiet by then counts as quiet enough: the journey's own checks still wait for what they need.
+    return real.waitForLoadState.call(this, state, { ...o, timeout: Math.min(o?.timeout ?? 30_000, 2500) })
+      .catch((e: Error) => { if (e?.name === "TimeoutError") return; throw e; });
+  };
+
   // Opening a page is Retake's part, not theirs.
   proto.goto = async function (this: Frame, url: string, o?: Opts) {
     const c = ctl(this);
@@ -428,6 +459,12 @@ export async function startGuide(page: Page, o: { onNote(text: string, step: num
       c.depth++;
       await c.set({ kind: "auto", label }).catch(() => {});
       try { return await fn(); } finally { c.depth--; await c.set({ kind: "idle" }).catch(() => {}); }
+    },
+    async who(label) {
+      const l = String(label ?? "").trim();
+      if (!l || l === c.state.who) return;
+      c.state = { ...c.state, who: l, whoAt: c.state.who ? Date.now() : 0 };
+      await c.render();
     },
     async done(summary) {
       c.state = { ...c.state, last: null };
