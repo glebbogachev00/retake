@@ -148,3 +148,37 @@ test("the bar says who the test is signed in as, and a journey's pauses shrink w
     await browser.close();
   }
 });
+
+test("a thing to press that never appears ends the step with a plain reason, not a bar that waits forever", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(PAGE);
+    const guide = await startGuide(page, { onNote: () => {} });
+    await guide.step("Put it on a computer", "A panel opens");
+    await assert.rejects(page.click('button:has-text("Put on a computer")', { timeout: 1500 }), /never appeared on the page \(waited 2 seconds/);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("Stop test ends the journey at once, and what is left of it (its tidy-up) runs by itself", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(PAGE);
+    const guide = await startGuide(page, { onNote: () => {} });
+    await guide.step("Send the request", "It says it was sent");
+    const pressing = page.click("#go");                       // waiting for the person
+    await until(page, async () => (await card(page)).includes("Stop test"));
+    await page.evaluate(() => (document.querySelector('[data-retake="guide"]')!.shadowRoot!.querySelector('[data-act="stop"]') as HTMLElement).click());
+    await assert.rejects(pressing, (e: Error) => e.name === "StoppedByPerson");
+    assert.equal(guide.stopped, true);
+    // The journey's tidy-up: done by Retake, nobody asked.
+    await page.fill("#what", "tidy");
+    await page.click("#go");
+    assert.equal(await page.textContent("#out"), "Sent: tidy");
+  } finally {
+    await browser.close();
+  }
+});

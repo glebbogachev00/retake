@@ -42,6 +42,8 @@ export type Guide = {
   auto<T>(label: string, fn: () => Promise<T>): Promise<T>;
   /** Who the test is signed in as from now on: shown on the bar, and lit up when it changes. */
   who(label: string): Promise<void>;
+  /** True once the person pressed Stop test: what is left of the journey runs by itself. */
+  readonly stopped: boolean;
   /** The last card, and a promise that settles when they press Close or close the browser. */
   done(summary: { passed: number; failed: number; total: number }): Promise<void>;
   readonly n: number;
@@ -236,6 +238,7 @@ export const GUIDE_SCRIPT = `(() => {
       if (a.kind === 'type') html += '<div class="value"><code title="' + (a.secret ? '' : esc(a.value)) + '">' + (a.secret ? '••••••••' : esc(a.value)) + '</code>' + (a.secret ? '' : '<button class="copy" data-act="copy">Copy</button>') + '</div>';
       html += '<div class="acts">' + (!doing && w.button ? '<button class="btn' + (a.kind === 'lost' ? ' amber' : '') + '" data-act="' + (a.kind === 'lost' ? 'back' : 'doit') + '">' + esc(w.button) + '</button>' : '') +
         '<button class="quiet" data-act="note-open">' + (noted ? 'Add a note' : 'Something’s off?') + '</button>' +
+        '<button class="quiet" data-act="stop" title="End the test here. Retake puts back anything it made.">Stop test</button>' +
         '<button class="min" data-act="min" title="Make the guide small" aria-label="Make the guide small">–</button></div>';
     }
     const keep = noting && root.querySelector('textarea') ? root.querySelector('textarea').value : null;
@@ -253,6 +256,11 @@ export const GUIDE_SCRIPT = `(() => {
 })();`;
 
 const guided = new WeakMap<Page, Controller>();
+
+/** The person pressed Stop test. Not a failure of the app. */
+export class StoppedByPerson extends Error {
+  constructor() { super("stopped by the person"); this.name = "StoppedByPerson"; }
+}
 let installed = false;
 
 class Controller {
@@ -260,6 +268,9 @@ class Controller {
   depth = 0;
   waiting: ((k: string) => void) | null = null;
   closing: (() => void) | null = null;
+  stopped = false;
+  /** The journey has been told (once): from then on its remaining actions, its tidy-up, run by themselves. */
+  stopSent = false;
   constructor(readonly page: Page, readonly onNote: (text: string, n: number) => unknown) {}
 
   async render() {
@@ -282,6 +293,12 @@ class Controller {
     if (kind === "note" && typeof arg === "string") { await Promise.resolve(this.onNote(arg.slice(0, 2000), this.state.n)).catch(() => {}); return; }
     if (kind === "copy" && this.state.action.kind === "type" && this.state.action.value) { copy(this.state.action.value); return; }
     if (kind === "close") { this.closing?.(); return; }
+    if (kind === "stop") {
+      this.stopped = true;
+      this.waiting?.("stop");
+      await this.set({ kind: "auto", label: "Stopping the test. Retake is putting back anything it made." });
+      return;
+    }
     this.waiting?.(kind);
   }
 
@@ -290,7 +307,7 @@ class Controller {
     let got: string | null = null;
     const asked = this.state.action;
     let missingSince = 0, lost = false;
-    this.waiting = (k) => { if (k === "clicked" || k === "doit") got = k; if (k === "back") void this.page.goBack({ waitUntil: "domcontentloaded" }).catch(() => {}); };
+    this.waiting = (k) => { if (k === "clicked" || k === "doit" || k === "stop") got = k; if (k === "back") void this.page.goBack({ waitUntil: "domcontentloaded" }).catch(() => {}); };
     try {
       for (;;) {
         if (this.page.isClosed()) throw new Error("the browser was closed before the test finished");
@@ -302,6 +319,7 @@ class Controller {
         await this.page.evaluate(() => (window as unknown as { __retakeGuide?: { place(): void } }).__retakeGuide?.place()).catch(() => {});
         // For Retake's own checks: presses "Do it for me" at every step, with no browser shown.
         if (process.env.RETAKE_TRY_AUTOPILOT === "1") { await sleep(250); return "doit"; }
+        if (got === "stop") { this.stopSent = true; throw new StoppedByPerson(); }
         if (got === "doit") return "doit";
         if (got === "clicked" || (await done().catch(() => false))) return "them";
         await sleep(POLL_MS);
@@ -338,7 +356,13 @@ const nameOfFn = new Function("el", `return (${NAME_OF})(el);`) as (el: Element)
 
 /** A plain name for what to press or fill, as the person sees it. */
 async function nameOf(f: Frame, selector: string, o: Opts, realWait: AnyFn): Promise<{ label: string; secret: boolean; typed: boolean }> {
-  const h = (await realWait.call(f, selector, { strict: o?.strict, state: "visible", timeout: 0 })) as ElementHandle | null;
+  // As long as the script itself would have waited, and no longer: a thing that never appears ends
+  // the step with a plain reason, instead of leaving the person looking at a bar that waits forever.
+  const limit = o?.timeout || 30_000;
+  const h = (await realWait.call(f, selector, { strict: o?.strict, state: "visible", timeout: limit }).catch((e: Error) => {
+    if (e?.name !== "TimeoutError") throw e;
+    throw new Error(`the next thing to do never appeared on the page (waited ${Math.round(limit / 1000)} seconds for ${selector})`);
+  })) as ElementHandle | null;
   if (!h) return { label: "the highlighted item", secret: false, typed: false };
   // A string, not a function: a bundler's helpers around named functions don't exist in the page.
   const r = (await h.evaluate(nameOfFn).catch(() => null)) as { label: string; secret: boolean; typed: boolean } | null ?? { label: "", secret: false, typed: false };
@@ -356,7 +380,14 @@ function install(page: Page) {
     waitForSelector: proto.waitForSelector, inputValue: proto.inputValue, isChecked: proto.isChecked,
     waitForTimeout: proto.waitForTimeout, waitForLoadState: proto.waitForLoadState,
   };
-  const ctl = (f: Frame): Controller | null => { try { const c = guided.get(f.page()); return c && c.depth === 0 ? c : null; } catch { return null; } };
+  const ctl = (f: Frame): Controller | null => {
+    let c: Controller | undefined;
+    try { c = guided.get(f.page()); } catch { return null; }
+    if (!c) return null;
+    // Stop test pressed between steps: the journey's next action is where it stops.
+    if (c.stopped && !c.stopSent) { c.stopSent = true; throw new StoppedByPerson(); }
+    return c.depth === 0 && !c.stopped ? c : null;
+  };
 
   for (const name of ["click", "dblclick", "tap"] as const) {
     const fn = real[name];
@@ -453,6 +484,7 @@ export async function startGuide(page: Page, o: { onNote(text: string, step: num
   await c.set({ kind: "idle", label: "Retake is getting the test ready." });
   return {
     get n() { return c.state.n; },
+    get stopped() { return c.stopped; },
     async step(intent, expect) { c.state = { ...c.state, n: c.state.n + 1, intent: String(intent ?? ""), expect: String(expect ?? "") }; await c.set({ kind: "idle" }); },
     async result(ok, note) { c.state = { ...c.state, last: { n: c.state.n, ok, note: String(note ?? "") } }; await c.render(); },
     async auto(label, fn) {
