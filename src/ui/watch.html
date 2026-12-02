@@ -595,14 +595,19 @@ function journeyList(R, S, seen) {
   R.forEach((x, i) => { const g = groups.at(-1); if (g && g.name === x.chapter) g.items.push([x, i]); else groups.push({ name: x.chapter, items: [[x, i]] }); });
   return '<div class="jlist">' + groups.map(g => {
     const ok = g.items.filter(([x]) => passed(x)).length;
-    const head = `<h2 class="chap"><span>${esc(g.name || 'Journeys')}</span><span class="cnt">${ok} of ${g.items.length} passed</span></h2>`;
+    // Counted out of what ran: a journey that never ran has neither passed nor failed.
+    const ran = g.items.filter(([x]) => x.status && x.status !== 'skipped').length;
+    const cnt = ran ? `${ok} of ${ran} passed${ran < g.items.length ? ` · ${g.items.length - ran} not run yet` : ''}` : 'Not run yet';
+    const head = `<h2 class="chap"><span>${esc(g.name || 'Journeys')}</span><span class="cnt">${cnt}</span></h2>`;
     return head + '<ol>' + g.items.map(([x, i]) => {
       const mark = x.status === 'failed' ? '<span class="mk fail" aria-label="Failed">✕</span>' : passed(x) ? '<span class="mk pass" aria-label="Passed">✓</span>' : '<span class="mk" aria-label="Not run">–</span>';
       const why = x.status === 'changed' && S.each && S.each[x.name] ? `<span class="why changed">changed: ${esc(S.each[x.name])}</span>`
         : x.status === 'failed' && x.reason ? `<span class="why fail">${esc(x.reason)}</span>`
-        : x.status === 'skipped' ? `<span class="why">${esc(x.reason || 'Skipped')}</span>` : '';
+        : x.status === 'skipped' ? `<span class="why">${esc(x.reason || 'Skipped')}</span>`
+        : !x.status ? '<span class="why">Not run yet. Open it to try it yourself.</span>' : '';
       const inner = `${mark}<span class="nm">${esc(x.short || x.title)}${why}</span><span class="len">${len(x.seconds)}</span><span class="seen">${x.session && seen.has(x.session) ? 'watched' : ''}</span>`;
-      return `<li>${x.session ? `<a class="jrow" href="/watch/run#${i + 1}">${inner}</a>` : `<span class="jrow">${inner}</span>`}</li>`;
+      // A journey with a run plays it; one without opens its page, where Try it yourself is.
+      return `<li>${x.session ? `<a class="jrow" href="/watch/run#${i + 1}">${inner}</a>` : `<a class="jrow" href="/watch/j/${encodeURIComponent(x.name)}">${inner}</a>`}</li>`;
     }).join('') + '</ol>';
   }).join('') + '</div>';
 }
