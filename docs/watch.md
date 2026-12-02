@@ -280,6 +280,12 @@ as someone else, the bar says who you are now and lights up for a moment:
 `signIn(url, { as: "staff", who: "Test Staff" })`, or `await w.who?.("Test
 Staff")` in a helper that switches accounts its own way.
 
+**Stop test** on the bar ends the test there. The journey's own tidy-up (its
+`finally`: cancelling what it made, putting a test space back) still runs, by
+itself, and the window goes. If the next thing to press never appears, the
+step fails after the journey's own timeout (30 seconds unless it says
+otherwise) with that reason, instead of waiting.
+
 ### Send a run to someone
 
 `retake watch share <project|journey|session|all>` (MCP: `watch_share`; in

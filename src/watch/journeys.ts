@@ -544,14 +544,15 @@ export async function tryJourney(o: { root: string; name: string; file: string; 
       if (t.open()) await w.result(true, "");
     } catch (e) {
       error = scrub((e as Error)?.message ?? String(e), secrets);
-      // Closing the browser is the person stopping, not the app failing.
-      if (page.isClosed()) { stopped = true; error = null; }
-      if (!page.isClosed()) {
+      // Closing the browser, or pressing Stop test, is the person stopping, not the app failing.
+      if (page.isClosed() || guide.stopped) { stopped = true; error = null; }
+      if (!page.isClosed() && !stopped) {
         try { if (!t.open()) await t.w.step("The test stopped", "It runs to its end"); total = Math.max(total, 1); await t.w.result(false, error ?? ""); } catch { /* the page may be gone */ }
       }
     }
     if (!page.isClosed()) {
-      await guide.done({ passed: Math.max(0, total - failed), failed, total });
+      // Stopped: the window goes at once, with nothing to read or press. Finished: the last card waits for Close.
+      if (!stopped) await guide.done({ passed: Math.max(0, total - failed), failed, total });
       // Close means gone, now: the window leaves the screen while the recording is saved behind it.
       try {
         const cdp = await context.newCDPSession(page);
