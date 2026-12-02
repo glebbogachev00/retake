@@ -57,13 +57,16 @@ export function plistXml(o: { label: string; program: string[]; root: string; sp
     ? `<key>StartInterval</key><integer>${Math.round(o.spec.everyMinutes * 60)}</integer>`
     : `<key>StartCalendarInterval</key>
   ${interval}`;
+  // The Mac stays awake while the run works (and only then): a run the Mac sleeps through
+  // crawls in the few seconds of each background wake, times out, and reads as failures.
+  const program = ["/usr/bin/caffeinate", "-i", ...o.program];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
   <key>Label</key><string>${xml(o.label)}</string>
   <key>ProgramArguments</key>
-  <array>${o.program.map((a) => `<string>${xml(a)}</string>`).join("")}</array>
+  <array>${program.map((a) => `<string>${xml(a)}</string>`).join("")}</array>
   <key>WorkingDirectory</key><string>${xml(o.root)}</string>
   <key>EnvironmentVariables</key>
   <dict>${Object.entries(o.env).map(([k, v]) => `<key>${xml(k)}</key><string>${xml(v)}</string>`).join("")}</dict>
