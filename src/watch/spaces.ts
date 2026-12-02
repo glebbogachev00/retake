@@ -69,13 +69,18 @@ export function markSpace(root: string, url: string, test: boolean): string {
 }
 
 /** What a journey file says about itself, read without running it. */
-export function journeyMeta(source: string): { url: string | null; changesData: boolean; title: string | null; makes: string[] } {
+export function journeyMeta(source: string): { url: string | null; changesData: boolean; onlyWhenAsked: boolean; title: string | null; makes: string[] } {
   const str = (name: string) => new RegExp(`export\\s+const\\s+${name}\\s*=\\s*(["'\`])((?:\\\\.|(?!\\1).)*)\\1`).exec(source)?.[2] ?? null;
   // What a data journey creates, by its exact text: `export const makes = ["Watch check"]`.
   let makes: string[] = [];
   const m = /export\s+const\s+makes\s*=\s*(\[[^\]]*\])/.exec(source);
   if (m) { try { makes = (JSON.parse(m[1]) as unknown[]).filter((x): x is string => typeof x === "string" && x.trim().length > 0); } catch { /* not plain JSON: none */ } }
-  return { url: str("url"), changesData: /export\s+const\s+changesData\s*=\s*true\b/.test(source), title: str("title"), makes };
+  return {
+    url: str("url"), changesData: /export\s+const\s+changesData\s*=\s*true\b/.test(source),
+    // Runs only when a person asks for it, by name or by its project: never nightly, never on a new version, never in `all`.
+    onlyWhenAsked: /export\s+const\s+onlyWhenAsked\s*=\s*true\b/.test(source),
+    title: str("title"), makes,
+  };
 }
 
 export const hostName = (url: string) => { try { return new URL(originOf(url) ?? url).host; } catch { return url; } };

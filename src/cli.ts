@@ -1907,7 +1907,7 @@ watchCmd
     let release = opts.scheduled ? takeRunLock(root) : null;
     for (let i = 0; opts.scheduled && !release && i < 180; i++) { await new Promise((ok) => setTimeout(ok, 10_000)); release = takeRunLock(root); }
     try {
-      const { runs } = await runBatch({ root, out: watchOut(root), journeys: chosen, trigger: opts.scheduled ? "nightly" : "hand", scheduled: opts.scheduled, headed: opts.headed, log: say });
+      const { runs } = await runBatch({ root, out: watchOut(root), journeys: chosen, trigger: opts.scheduled ? "nightly" : "hand", scheduled: opts.scheduled, headed: opts.headed, log: say, asked: !opts.scheduled && which !== "all" });
       if (runs.some((r) => r.status === "failed")) process.exitCode = 2;
       else if (runs.some((r) => r.status === "changed")) process.exitCode = 3;
       if (opts.scheduled) {
