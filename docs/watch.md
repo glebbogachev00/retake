@@ -44,6 +44,7 @@ const { dir, flags } = await w.end();                 // writes the folder, retu
 | `w.result(ok, note?)` | Ends the step: pass or fail, and a short note. |
 | `w.beat()` | Honours the person's Play/Pause: at Play about 1.5 s; at Pause it waits for Play or Next. If the script skips it, the next `step` takes the pause instead. |
 | `w.mask(selectorOrLocator)` / `w.unmask(…)` | Blacks out a region (with a blur under it) in the stream, the screenshots and the video. Takes one or an array. |
+| `w.ignore(selectorOrLocator)` | Leaves a region out of the comparison, like a mask, but does not cover it: for what changes by itself and is no secret (a time, a countdown). `w.unmask` forgets it. |
 | `w.end()` | Stops the picture, makes the video, writes the folder, returns `{ dir, flags }`. |
 | `w.dir`, `w.link` | The session folder, and its address in the window (or `null`). |
 

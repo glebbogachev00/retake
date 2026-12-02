@@ -68,6 +68,9 @@ export type Watch = {
   result(ok: boolean, note?: string): Promise<void>;
   beat(): Promise<void>;
   mask(target: MaskTarget | MaskTarget[]): Promise<void>;
+  /** Left out of the comparison, like a mask, but not covered: for what changes by itself and
+      is no secret (a time, a countdown, a count of days). The person sees it as it is. */
+  ignore(target: MaskTarget | MaskTarget[]): Promise<void>;
   unmask(target: MaskTarget | MaskTarget[]): Promise<void>;
   end(): Promise<{ dir: string; flags: FlagRecord[] }>;
 };
@@ -207,7 +210,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
     await painted();
   };
 
-  const addMask = async (targets: MaskTarget[]) => {
+  const addMask = async (targets: MaskTarget[], quiet = false) => {
     const add: string[] = [];
     for (const t of targets) {
       if (typeof t === "string" && isCssSelector(t)) { if (css.add(t)) add.push(t.trim()); continue; }
@@ -220,7 +223,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
       add.push(sel);
     }
     if (!add.length) return;
-    const script = maskScript({ add });
+    const script = maskScript({ add, quiet });
     await context.addInitScript(script);
     await everyFrame(script);
     await markLocators();
@@ -424,6 +427,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
     },
 
     async mask(target) { await addMask(Array.isArray(target) ? target : [target]); },
+    async ignore(target) { await addMask(Array.isArray(target) ? target : [target], true); },
     async unmask(target) { await removeMask(Array.isArray(target) ? target : [target]); },
     settleMasks,
 

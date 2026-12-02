@@ -301,6 +301,8 @@ await browser.close();</code></pre></div>
         <p>Covers, or uncovers, a region in the live picture, the screenshots and the video. <code>target</code> is a CSS selector, a Playwright selector, a locator, or a list of them. Prefer CSS selectors for secrets; see <a href="#masks">Hiding secrets</a>.</p>
         <h3 id="api-who"><code>w.who?.(label)</code></h3>
         <p>Optional, and may be absent: call it with <code>?.</code>. Says who the test is signed in as from now on, such as <code>"Test Staff"</code>, when it switches accounts. Try it yourself shows it on its bar and lights it up when it changes.</p>
+        <h3 id="api-ignore"><code>w.ignore(target)</code></h3>
+        <p>Leaves a region out of the comparison, as a mask does, but does not cover it: the person sees it as it is. For what changes by itself and is no secret, such as a time, a countdown or a count of days. Use <code>w.mask</code> for anything secret. <code>w.unmask</code> forgets it.</p>
         <h3 id="api-scenario"><code>w.scenario(name)</code></h3>
         <p>Optional. Puts the steps that follow under a heading, in the window and in the report.</p>
         <h3 id="api-end"><code>w.end()</code></h3>
