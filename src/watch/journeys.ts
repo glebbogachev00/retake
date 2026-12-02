@@ -265,6 +265,7 @@ function tracked(w: WatchInternal, page: Page, made: string[] = []): { w: Watch;
     },
     beat: () => w.beat(),
     mask: (x) => w.mask(x),
+    ignore: (x) => w.ignore(x),
     unmask: (x) => w.unmask(x),
     end: () => w.end(),
   };
@@ -519,6 +520,7 @@ export async function tryJourney(o: { root: string; name: string; file: string; 
       // Nothing is hidden from the person doing the test: it is their own screen. Only what Retake
       // types for them while signing in (the password, the code) is hidden, by the kit below.
       mask: async () => {},
+      ignore: async () => {},
       unmask: async () => {},
       who: (label) => guide.who(label),
       end: () => watch.end(),

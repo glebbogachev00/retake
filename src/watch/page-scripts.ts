@@ -17,18 +17,20 @@
 /** Installs the mask machinery once per document, then applies `ops` in
     order. Each call to mask()/unmask() adds one more init script carrying
     just its own op, so the order of calls is the order on every page. */
-export function maskScript(ops: { add?: string[]; remove?: string[] }): string {
+export function maskScript(ops: { add?: string[]; remove?: string[]; quiet?: boolean }): string {
   return `(() => {
   const W = window;
   if (!W.__retakeMask) {
     const sels = [];
+    // Ignored, not covered: left out of the comparison like any mask, but never blurred or boxed.
+    const quiet = new Set();
     let sheet = null;
     const restyle = () => {
       try {
         if (!sheet) { sheet = new CSSStyleSheet(); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; }
         // One rule at a time: a selector this engine rejects must not take the others with it.
         while (sheet.cssRules.length) sheet.deleteRule(0);
-        for (const s of sels) { try { sheet.insertRule(s + "{filter:blur(16px) grayscale(1)!important}", sheet.cssRules.length); } catch {} }
+        for (const s of sels) { if (quiet.has(s)) continue; try { sheet.insertRule(s + "{filter:blur(16px) grayscale(1)!important}", sheet.cssRules.length); } catch {} }
       } catch {}
     };
     let layer = null;
@@ -50,6 +52,7 @@ export function maskScript(ops: { add?: string[]; remove?: string[] }): string {
       if (L) {
         const rects = [];
         for (const s of sels) {
+          if (quiet.has(s)) continue;
           let found;
           try { found = document.querySelectorAll(s); } catch { continue; }
           for (const el of found) {
@@ -74,14 +77,14 @@ export function maskScript(ops: { add?: string[]; remove?: string[] }): string {
       requestAnimationFrame(draw);
     };
     W.__retakeMask = {
-      add(s) { if (!sels.includes(s)) { sels.push(s); restyle(); } },
-      remove(s) { const i = sels.indexOf(s); if (i >= 0) { sels.splice(i, 1); restyle(); } },
+      add(s, q) { if (!sels.includes(s)) { sels.push(s); if (q) quiet.add(s); restyle(); } },
+      remove(s) { const i = sels.indexOf(s); if (i >= 0) { sels.splice(i, 1); quiet.delete(s); restyle(); } },
       list() { return [...sels]; },
     };
     restyle();
     requestAnimationFrame(draw);
   }
-  for (const s of ${JSON.stringify(ops.add ?? [])}) W.__retakeMask.add(s);
+  for (const s of ${JSON.stringify(ops.add ?? [])}) W.__retakeMask.add(s, ${ops.quiet ? "true" : "false"});
   for (const s of ${JSON.stringify(ops.remove ?? [])}) W.__retakeMask.remove(s);
 })();`;
 }
