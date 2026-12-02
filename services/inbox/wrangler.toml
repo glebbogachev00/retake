@@ -2,12 +2,14 @@ name = "retake-inbox"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 
-# Every hour, messages older than a day are deleted.
-[triggers]
-crons = ["17 * * * *"]
+# Served at its own name; mail to the same name goes to Forward Email (MX), which posts it to /in.
+workers_dev = false
+routes = [{ pattern = "inbox.useretake.app", custom_domain = true }]
+
+# Messages older than a day are deleted whenever mail is kept or read (no schedule needed).
 
 # Created once with `wrangler d1 create retake-inbox`; its id goes here.
 [[d1_databases]]
 binding = "DB"
 database_name = "retake-inbox"
-database_id = "REPLACE_WITH_D1_ID"
+database_id = "d3518915-b179-4491-bc37-6c29bcb66694"

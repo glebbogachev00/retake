@@ -12,7 +12,7 @@ import { readLogin, saveLogin } from "../logins.js";
 
 export const INBOX_DOMAIN = "inbox.useretake.app";
 /** Where the inbox service answers. Overridable for a self-hosted one. */
-export const inboxService = () => (process.env.RETAKE_INBOX_SERVICE ?? "https://retake-inbox.useretake.workers.dev").replace(/\/+$/, "");
+export const inboxService = () => (process.env.RETAKE_INBOX_SERVICE ?? "https://inbox.useretake.app").replace(/\/+$/, "");
 const KEY = "retake-inbox";
 
 export type InboxMessage = { id: number; to: string; from: string; subject: string; text: string; html: string; links: string[]; at: string };

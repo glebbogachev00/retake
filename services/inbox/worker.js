@@ -129,21 +129,23 @@ async function readMail(req, env, url) {
   });
 }
 
+// Anything older than a day is gone. Run before mail is kept or read, so the limit holds even
+// where a schedule can't run (Cloudflare schedules need a workers.dev address).
+const forget = (env) => env.DB.prepare("DELETE FROM messages WHERE received_at < ?").bind(now() - KEEP_MS).run();
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     try {
-      if (url.pathname === "/in" && req.method === "POST") return await receive(req, env);
+      if (url.pathname === "/in" && req.method === "POST") { await forget(env); return await receive(req, env); }
       if (url.pathname === "/workspaces" && req.method === "POST") return await newWorkspace(req, env);
-      if (url.pathname === "/mail" && req.method === "GET") return await readMail(req, env, url);
+      if (url.pathname === "/mail" && req.method === "GET") { await forget(env); return await readMail(req, env, url); }
       if (url.pathname === "/" && req.method === "GET") return new Response("Retake test inboxes. Mail to <name>.<workspace>@inbox.useretake.app is kept for 24 hours for that workspace only.\n", { headers: { "content-type": "text/plain; charset=utf-8" } });
       return json(404, { error: "not here" });
     } catch (e) {
       return json(500, { error: "the inbox could not do that just now" });
     }
   },
-  // Every hour: anything older than a day is gone.
-  async scheduled(_event, env) {
-    await env.DB.prepare("DELETE FROM messages WHERE received_at < ?").bind(now() - KEEP_MS).run();
-  },
+  // Also hourly, where a schedule is set up (a self-hosted copy with a workers.dev address).
+  async scheduled(_event, env) { await forget(env); },
 };
