@@ -48,6 +48,9 @@ export type WatchOptions = {
   /** Off unless given: when the person's notes go out as a fix request, run
       this command in this repo with the brief on stdin. */
   fix?: { repo: string; command: string };
+  /** The person does the steps (Try it yourself): no pauses between steps for a viewer, and
+      what Retake types for them (a sign-in) is filled at once, not typed key by key. */
+  byHand?: boolean;
 };
 
 export type MaskTarget = string | Locator;
@@ -59,6 +62,9 @@ export type Watch = {
   readonly link: string | null;
   scenario(name: string): Promise<void>;
   step(intent: string, expect: string): Promise<void>;
+  /** Who the test is signed in as from now on ("Test Staff"), when it changes accounts.
+      Try it yourself shows it on the guide; elsewhere it may be absent, so call it as `w.who?.(…)`. */
+  who?(label: string): Promise<void>;
   result(ok: boolean, note?: string): Promise<void>;
   beat(): Promise<void>;
   mask(target: MaskTarget | MaskTarget[]): Promise<void>;
@@ -241,7 +247,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
   await context.addInitScript(CURSOR_SCRIPT);
   await page.evaluate(CURSOR_SCRIPT).catch(() => {});
   // A person's pace: the cursor reaches a thing before it is pressed, and text is typed, not pasted.
-  humanPace(page);
+  if (!opts.byHand) humanPace(page);
   // A page that navigates gets its locator masks marked again as soon as it has a DOM.
   const onLoad = () => { void markLocators(); };
   page.on("domcontentloaded", onLoad);
@@ -380,7 +386,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
 
     async step(intent: string, expect: string) {
       if (ended) throw new Error("this watch session has ended");
-      if (gateDue) await gate();
+      if (gateDue && !opts.byHand) await gate();
       if (current) closeCurrent();
       const s: StepRecord = {
         n: steps.length + 1, scenario, intent: String(intent ?? ""), expect: String(expect ?? ""),
@@ -390,7 +396,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
       current = s;
       writeSteps(dir, steps);
       await event("step", { step: s });
-      await sleep(WATCH_INTENT_MS);
+      if (!opts.byHand) await sleep(WATCH_INTENT_MS);
       armed = { step: s, since: frameCount };
     },
 
@@ -413,7 +419,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
     },
 
     async beat() {
-      if (ended) return;
+      if (ended || opts.byHand) return;
       await gate();
     },
 

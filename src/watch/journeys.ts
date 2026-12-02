@@ -22,7 +22,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 import { launchChromium } from "../browser-home.js";
 import { loginKey, readLogin, siteOf } from "../logins.js";
 import { totp } from "../manifest.js";
@@ -48,6 +48,9 @@ export type SignInOptions = {
   until?: "password" | "code";
   /** Which of the site's saved test accounts, when it has several: `retake login <url> --as staff`. */
   as?: string;
+  /** The account's name as a person would say it ("Test Staff"): Try it yourself shows it as who
+      they are now. Without it, the saved login's name for the account is shown. */
+  who?: string;
 };
 
 export type JourneyKit = {
@@ -308,6 +311,14 @@ export async function signInOn(page: Page, url: string | undefined, o: SignInOpt
   await hooks.beforeTyping?.([userSel, passSel, codeSel]);
   if (siteOf(page.url()) !== site) await page.goto(full, { waitUntil: "domcontentloaded" });
   const tries = { user: 0, password: 0, code: 0 };
+  // Listening for the next screen starts before Enter is pressed: a sign-in page that answers at
+  // once has already moved on by the time the press returns, and a listener started after it
+  // waited its whole 15 seconds for a change that had happened.
+  const submit = async (field: Locator) => {
+    const next = page.waitForEvent("framenavigated", { timeout: 15_000 }).catch(() => {});
+    await field.press("Enter");
+    await next;
+  };
   for (let screen = 0; screen < 10; screen++) {
     await settle(page);
     const code = key ? await visible(page, codeSel) : null;
@@ -326,18 +337,17 @@ export async function signInOn(page: Page, url: string | undefined, o: SignInOpt
       if (c === lastCode) { await page.waitForTimeout(30_500 - (Date.now() % 30_000)); c = totp(key!); }
       lastCode = c;
       await code.fill(c);
-      await code.press("Enter");
+      await submit(code);
     } else if (pass) {
       if (++tries.password > 1) throw new Error("the password was asked for again — it was refused, so this stopped rather than risk locking the account");
       if (name && !(await name.inputValue().catch(() => ""))) await name.fill(user);
       await pass.fill(password);
-      await pass.press("Enter");
+      await submit(pass);
     } else if (name) {
       if (++tries.user > 2) throw new Error("the sign-in asked for the username again — it was not accepted");
       await name.fill(user);
-      await name.press("Enter");
+      await submit(name);
     }
-    await page.waitForEvent("framenavigated", { timeout: 15_000 }).catch(() => {});
   }
   throw new Error("the sign-in took more than ten screens — stopped");
 }
@@ -474,7 +484,7 @@ export async function tryJourney(o: { root: string; name: string; file: string; 
     const context = await browser.newContext({ viewport, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone });
     const page = await context.newPage();
     const ui = o.ui !== undefined ? o.ui : process.env.RETAKE_UI || readWindow(o.root) || undefined;
-    const watch = await startWatch(page, { title: `${title} · tried by hand`, ui, out: o.out });
+    const watch = await startWatch(page, { title: `${title} · tried by hand`, ui, out: o.out, byHand: true });
     const t0 = Date.now();
     // The test's file goes with every note, so whoever fixes it knows where it lives.
     const meta0 = readMeta(watch.dir);
@@ -506,14 +516,26 @@ export async function tryJourney(o: { root: string; name: string; file: string; 
       async step(intent, expect) { await watch.step(intent, expect); total++; open = true; await guide.step(intent, expect); },
       async result(ok, note) { await watch.result(ok, note); open = false; if (!ok) failed++; await guide.result(ok, scrub(String(note ?? ""), secrets)); },
       beat: async () => {},
-      mask: (x) => watch.mask(x),
-      unmask: (x) => watch.unmask(x),
+      // Nothing is hidden from the person doing the test: it is their own screen. Only what Retake
+      // types for them while signing in (the password, the code) is hidden, by the kit below.
+      mask: async () => {},
+      unmask: async () => {},
+      who: (label) => guide.who(label),
       end: () => watch.end(),
     };
     const t = { w, open: () => open };
     const appUrl = typeof mod.url === "string" && /^https?:\/\//i.test(mod.url) ? mod.url : null;
-    const kit = makeKit(page, t.w, phone, secrets, appUrl);
-    const handKit: JourneyKit = { ...kit, signIn: (url, so) => guide.auto("Retake is signing you in.", () => kit.signIn(url, so)) };
+    const kit = makeKit(page, { ...t.w, mask: (x) => watch.mask(x), unmask: (x) => watch.unmask(x) }, phone, secrets, appUrl);
+    const handKit: JourneyKit = {
+      ...kit,
+      signIn: async (url, so = {}) => {
+        await guide.auto("Retake is signing you in.", () => kit.signIn(url, so));
+        // Who they are now, by the journey's name for the account or the saved login's.
+        if (so.until) return;
+        const site = siteOf(withScheme(url ?? appUrl ?? page.url()));
+        await guide.who(so.who ?? (so.as ? `${so.as[0].toUpperCase()}${so.as.slice(1)}` : readLogin(loginKey(site, undefined), "user") ?? "Signed in"));
+      },
+    };
     let error: string | null = null, stopped = false;
     try {
       await mod.default(page, w, handKit);
