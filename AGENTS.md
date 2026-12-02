@@ -138,6 +138,12 @@ passing run is added, and it becomes the normal.
   of every journey on that app, so the list it adds to never reads as a
   change anywhere; and journeys that only read run first. Don't fold or mask
   the list yourself.
+- **A journey that e-mails real people** (it opens a request an office is
+  told about) also says `export const onlyWhenAsked = true`: it never runs
+  nightly or on a new version, only when run by name or by its project.
+- **A journey that e-mails real people** (it opens a request an office is
+  told about) also says `export const onlyWhenAsked = true`: it never runs
+  nightly or on a new version, only when run by name or by its project.
 - **New versions are noticed by themselves.** `retake watch schedule on` is
   one switch: every night, and within minutes of a new version of each app
   (a cheap fingerprint of its hashed files or stated version, seen twice in a

@@ -399,6 +399,11 @@ don't want and press **Add journeys**.
   on every run, and the list says "Skipped — not a test space". If a journey
   like that is already there (an agent wrote it), the Watch area asks the
   question once, at the top.
+- **Some journeys should run only when a person asks.** One that sends
+  real e-mail to real people (a support request that notifies an office)
+  says `export const onlyWhenAsked = true`. The nightly run, the run on a new
+  version and `retake watch run all` leave it out; it runs when it, or its
+  project, is run by name, or Run is pressed on its project.
 - **The proposals** come from the drafting model `describe` uses (`.env`,
   `RETAKE_MODEL`), given what was found on the pages. They are checked before
   you see them: a step that types, chooses, or presses a button that sends is
@@ -439,6 +444,7 @@ export const title = "Create a project";
 export const url = "https://staging.example.com";   // the app: what the deploy check watches
 export const changesData = true;                     // runs only where this app is a test space
 export const makes = ["Watch check"];                // what it creates: hidden from every capture on this app
+export const onlyWhenAsked = true;                   // optional: never nightly or on a new version, only when run by name or project
 ```
 
 ### Noticing a new version by itself

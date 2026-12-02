@@ -190,7 +190,7 @@ test("a journey that changes data runs only where the app is a test space; the q
   const reads = path.join(root, "watch", "pricing.mjs"), writes = path.join(root, "watch", "create.mjs");
   fs.writeFileSync(reads, `export const url = "https://app.example.com";\nexport default async () => {};\n`);
   fs.writeFileSync(writes, `export const title = "Create a project";\nexport const url = "https://app.example.com/projects";\nexport const changesData = true;\nexport default async () => {};\n`);
-  assert.deepEqual(journeyMeta(fs.readFileSync(writes, "utf8")), { url: "https://app.example.com/projects", changesData: true, title: "Create a project", makes: [] });
+  assert.deepEqual(journeyMeta(fs.readFileSync(writes, "utf8")), { url: "https://app.example.com/projects", changesData: true, onlyWhenAsked: false, title: "Create a project", makes: [] });
   assert.equal(journeyMeta(`export const changesData = false;`).changesData, false);
   assert.deepEqual(gate(root, { name: "pricing", file: reads }), { run: true });
   const no = gate(root, { name: "create", file: writes });
@@ -219,6 +219,27 @@ test("a journey that changes data runs only where the app is a test space; the q
   // And the runner itself refuses, in case anything calls it directly.
   const { runJourney } = await import("../src/watch/journeys.js");
   await assert.rejects(runJourney({ root, name: "create", file: writes, out: path.join(root, "outputs"), ui: false }), /not run — it changes data/);
+});
+
+test("a journey that runs only when asked is left out of the nightly run, a new version and `all`, and runs when named", async () => {
+  const root = workspace();
+  const asked = path.join(root, "watch", "send-request.mjs");
+  fs.writeFileSync(asked, `export const url = "https://app.example.com";\nexport const onlyWhenAsked = true;\nexport default async () => {};\n`);
+  const reads = path.join(root, "watch", "pricing.mjs");
+  fs.writeFileSync(reads, `export const url = "https://app.example.com";\nexport default async () => {};\n`);
+  assert.equal(journeyMeta(fs.readFileSync(asked, "utf8")).onlyWhenAsked, true);
+  assert.equal(journeyMeta(fs.readFileSync(reads, "utf8")).onlyWhenAsked, false);
+  const journeys = [{ name: "send-request", file: asked }, { name: "pricing", file: reads }];
+  const batch = async (o: { asked?: boolean; trigger: "nightly" | "hand" | "deploy" }) => {
+    const ran: string[] = [];
+    const fake = async (j: { name: string }): Promise<RunRecord> => { ran.push(j.name); return { journey: j.name, title: j.name, at: "", session: "", dir: "", status: "unchanged", scheduled: false, error: null, steps: 1, changes: [] }; };
+    const r = await runBatch({ root, out: path.join(root, "outputs"), journeys, runner: fake, ...o });
+    assert.equal(r.skipped.length, 0, "left out, not skipped: nothing to tell anyone");
+    return ran;
+  };
+  assert.deepEqual(await batch({ trigger: "nightly" }), ["pricing"]);
+  assert.deepEqual(await batch({ trigger: "deploy" }), ["pricing"]);
+  assert.deepEqual(await batch({ trigger: "hand", asked: true }), ["send-request", "pricing"]);
 });
 
 // ---------- proposals ----------
@@ -282,7 +303,7 @@ test("without a model, the pages themselves are the proposals; writes start unti
 test("a journey written from a proposal says which app it is about, whether it writes, and never holds a secret", () => {
   const ps = plainProposals(X);
   const src = journeySource(ps[2], { origin: X.origin, signInUrl: X.signIn!.url, at: new Date("2026-11-25T10:00:00Z") });
-  assert.deepEqual(journeyMeta(src), { url: "https://app.example.com", changesData: true, title: "Create a project", makes: ["Watch check"] });
+  assert.deepEqual(journeyMeta(src), { url: "https://app.example.com", changesData: true, onlyWhenAsked: false, title: "Create a project", makes: ["Watch check"] });
   assert.match(src, /await signIn\(url\);/);
   assert.match(src, /const before = await page\.getByText\("Watch check", \{ exact: true \}\)\.count\(\);/, "it checks one more landed, not that one exists");
   assert.equal((src.match(/w\.step\(/g) ?? []).length, 1, "one step: made, then checked");

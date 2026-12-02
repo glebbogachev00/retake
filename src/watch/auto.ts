@@ -25,6 +25,9 @@ export type Skipped = { name: string; why: string };
 export async function runBatch(o: {
   root: string; out: string; journeys: { name: string; file: string }[]; trigger: Trigger; host?: string;
   scheduled?: boolean; headed?: boolean; log?: (l: string) => void;
+  /** A person asked for these by name or by project. Without it, journeys marked
+      `export const onlyWhenAsked = true` are left out (the nightly run, a new version, `all`). */
+  asked?: boolean;
   runner?: (j: { name: string; file: string }) => Promise<RunRecord>;
 }): Promise<{ runs: RunRecord[]; skipped: Skipped[] }> {
   const log = o.log ?? (() => {});
@@ -37,6 +40,8 @@ export async function runBatch(o: {
   });
   // Journeys that only read go first, so what a data journey makes is not there yet when they look.
   const writes = (j: { file: string }) => { try { return journeyMeta(fs.readFileSync(j.file, "utf8")).changesData; } catch { return false; } };
+  const waitsToBeAsked = (j: { file: string }) => { try { return journeyMeta(fs.readFileSync(j.file, "utf8")).onlyWhenAsked; } catch { return false; } };
+  if (!o.asked) o = { ...o, journeys: o.journeys.filter((j) => !waitsToBeAsked(j)) };
   const ordered = [...o.journeys.filter((j) => !writes(j)), ...o.journeys.filter((j) => writes(j))];
   // How far it has got, for the window: written before each journey, gone when the run ends.
   const progress = (done: number, current: string | null) => writeProgress(o.root, { pid: process.pid, startedAt: startedAt.toISOString(), total: ordered.length, done, current, names: ordered.map((j) => j.name) });

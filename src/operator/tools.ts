@@ -818,7 +818,7 @@ server.registerTool("watch", {
   const { listProjects, projectOfJourney } = await import("../watch/projects.js");
   const projects = listProjects(ROOT);
   try { chosen = pickJourneys(listJourneys(ROOT), run, (j) => projectOfJourney(projects, j.name)?.id ?? ""); } catch (e) { return text((e as Error).message); }
-  const { runs, skipped } = await runBatch({ root: ROOT, out: OUT, journeys: chosen, trigger: "hand", log: (l) => { if (l.startsWith("▶")) void tell(`Running the journey ${l.slice(2)}…`); } });
+  const { runs, skipped } = await runBatch({ root: ROOT, out: OUT, journeys: chosen, trigger: "hand", asked: run !== "all", log: (l) => { if (l.startsWith("▶")) void tell(`Running the journey ${l.slice(2)}…`); } });
   const lines = runs.map((r) => {
     const c = r.changes[0];
     return r.status === "failed" ? `${r.journey}: ${failureLine(r)}${r.dir ? ` (${r.dir})` : ""}`
