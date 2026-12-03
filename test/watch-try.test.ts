@@ -41,7 +41,8 @@ test("a press and a value wait for the person; Do it for me does it", async () =
     // The card asks for the value and outlines the field.
     await until(page, async () => (await card(page)).includes("Type in “What's it for”"));
     assert.match(await card(page), /Test vessel, spring survey/);
-    assert.equal(await page.getAttribute("#what", "data-retake-target"), "");
+    // The outline follows the card within a moment.
+    await until(page, async () => (await page.getAttribute("#what", "data-retake-target")) === "");
     // The person presses Fill it in.
     await page.evaluate(() => (document.querySelector('[data-retake="guide"]')!.shadowRoot!.querySelector('[data-act="doit"]') as HTMLElement).click());
 
@@ -178,6 +179,159 @@ test("Stop test ends the journey at once, and what is left of it (its tidy-up) r
     await page.fill("#what", "tidy");
     await page.click("#go");
     assert.equal(await page.textContent("#out"), "Sent: tidy");
+  } finally {
+    await browser.close();
+  }
+});
+
+// ---------- the last card: Next, or a real ending ----------
+const shadow = (p: Page, sel: string) => p.evaluate((s) => { const el = document.querySelector('[data-retake="guide"]')?.shadowRoot?.querySelector(s) as HTMLElement | null; return el ? { text: el.textContent ?? "", cls: el.className } : null; }, sel);
+const press = (p: Page, act: string) => p.evaluate((a) => (document.querySelector('[data-retake="guide"]')!.shadowRoot!.querySelector(`[data-act="${a}"]`) as HTMLElement).click(), act);
+
+test("the last card's words: Next to the next test, Close quiet; the last test says so; a test that e-mails says so", () => {
+  const sum = { passed: 3, failed: 0, total: 3 };
+  assert.deepEqual(cardWords({ kind: "done", ...sum, next: { title: "Admin – licences", mail: false }, project: "InDepth" }),
+    { say: "All 3 steps went as expected.", button: "Next: Admin – licences", quiet: "Close" });
+  assert.deepEqual(cardWords({ kind: "done", ...sum, next: { title: "Support – answered", mail: true }, project: "InDepth" }).line, "Sends real e-mail.");
+  assert.deepEqual(cardWords({ kind: "done", ...sum, next: null, project: "InDepth" }),
+    { say: "All 3 steps went as expected.", button: "Close", line: "That was the last test in InDepth." });
+  assert.deepEqual(cardWords({ kind: "done", ...sum }), { say: "All 3 steps went as expected.", button: "Close" }, "a test tried on its own ends as it always did");
+});
+
+test("on the last card Next is the accent and Close is quiet; Next answers \"next\", Close \"close\"", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(PAGE);
+    const guide = await startGuide(page, { onNote: () => {} });
+    const ending = guide.done({ passed: 2, failed: 0, total: 2 }, { next: { title: "Admin – licences", mail: true }, project: "InDepth" });
+    await until(page, async () => (await card(page)).includes("Next: Admin – licences"));
+    assert.deepEqual(await shadow(page, '[data-act="next"]'), { text: "Next: Admin – licences", cls: "btn amber" });
+    assert.deepEqual(await shadow(page, '[data-act="close"]'), { text: "Close", cls: "quiet" });
+    assert.match(await card(page), /Sends real e-mail\./);
+    await press(page, "next");
+    assert.equal(await ending, "next");
+
+    // The last test: Close alone, as the accent, and the card says it was the last.
+    const page2 = await browser.newPage();
+    await page2.setContent(PAGE);
+    const g2 = await startGuide(page2, { onNote: () => {} });
+    const end2 = g2.done({ passed: 1, failed: 0, total: 1 }, { next: null, project: "InDepth" });
+    await until(page2, async () => (await card(page2)).includes("That was the last test in InDepth."));
+    assert.equal(await shadow(page2, '[data-act="next"]'), null);
+    assert.deepEqual(await shadow(page2, '[data-act="close"]'), { text: "Close", cls: "btn amber" });
+    await press(page2, "close");
+    assert.equal(await end2, "close");
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the bar keeps one height through every step, so the page never jumps; a new step of the same kind changes words, not elements", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+      const page = await browser.newPage({ viewport });
+      await page.setContent(PAGE + '<button id="b2">Another button</button>');
+      const guide = await startGuide(page, { onNote: () => {} });
+      const room = () => page.evaluate(() => getComputedStyle(document.body).paddingBottom);
+      const seen: string[] = [];
+      const journey = (async () => {
+        await guide.who("Test Admin");
+        await guide.step("Say what it is for", "The field holds it");
+        await page.fill("#what", "Test vessel, spring survey");
+        await guide.result(true, "");
+        await guide.step("Send the request", "It says it was sent");
+        await page.click("#go");
+        await guide.result(false, "No confirmation showed");
+        await guide.step("Press another", "");
+        await page.click("#b2");
+      })();
+      await until(page, async () => (await card(page)).includes("Type in"));
+      seen.push(await room());
+      await press(page, "doit");
+      await until(page, async () => (await card(page)).includes("Press “Send request”"));
+      seen.push(await room());
+      // Same kind, new words: the bar's parts stay the very same elements.
+      await page.evaluate(() => { (document.querySelector('[data-retake="guide"]')!.shadowRoot!.querySelector(".say") as HTMLElement & { __kept?: boolean }).__kept = true; });
+      await press(page, "doit");
+      await until(page, async () => (await card(page)).includes("Press “Another button”"));
+      seen.push(await room());
+      assert.equal(await page.evaluate(() => (document.querySelector('[data-retake="guide"]')!.shadowRoot!.querySelector(".say") as HTMLElement & { __kept?: boolean }).__kept === true), true, "the words changed in place");
+      await press(page, "doit");
+      await journey;
+      await page.waitForTimeout(900);   // back to idle, the typing line
+      seen.push(await room());
+      assert.ok(parseFloat(seen[0]) > 0, "the page keeps room for the bar");
+      assert.deepEqual(seen, seen.map(() => seen[0]), `the room at the page's end stayed the same at ${viewport.width} wide: ${seen.join(", ")}`);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+// ---------- the person's field, the person's choice ----------
+const FORM = `<!doctype html><body>
+<label for="kind">Kind of request</label><select id="kind"><option value="">Choose…</option><option value="q">Ask a question</option><option value="bug">Report a problem</option></select>
+<label for="summary">Summary</label><input id="summary" type="text">
+<label for="details">Details <small>Tell us what you want to achieve, and what happened instead</small></label><textarea id="details"></textarea>
+</body>`;
+
+test("a choice named as an object ({ label }) waits for the person, with the option's words on the card", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(FORM);
+    const guide = await startGuide(page, { onNote: () => {} });
+    let done = false;
+    const journey = (async () => { await guide.step("Say what kind", ""); await page.selectOption("#kind", { label: "Ask a question" }); done = true; })();
+    await until(page, async () => (await card(page)).includes("Choose “Ask a question” in “Kind of request”"));
+    await page.waitForTimeout(600);
+    assert.equal(done, false, "it waits");
+    assert.equal(await page.inputValue("#kind"), "", "nothing was chosen for them");
+    // The person chooses it.
+    await page.evaluate(() => { const s = document.getElementById("kind") as HTMLSelectElement; s.value = "q"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    await journey;
+    assert.equal(await page.inputValue("#kind"), "q");
+    // { value } and a list of one wait too; Do it for me chooses it.
+    const j2 = (async () => { await guide.step("Change it", ""); await page.selectOption("#kind", [{ value: "bug" }]); })();
+    await until(page, async () => (await card(page)).includes("Choose “Report a problem”"));
+    await press(page, "doit");
+    await j2;
+    assert.equal(await page.inputValue("#kind"), "bug");
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the caret goes to the field the card asks for, and back there after Copy; a label's help text is not its name", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(FORM);
+    const guide = await startGuide(page, { onNote: () => {} });
+    const journey = (async () => {
+      await guide.step("Write a summary", "");
+      await page.fill("#summary", "Licence for a second vessel");
+      await guide.step("Write the details", "");
+      await page.fill("#details", "We bought a second vessel in May.");
+    })();
+    await until(page, async () => (await card(page)).includes("Type in “Summary”"));
+    await until(page, async () => (await page.evaluate(() => document.activeElement?.id)) === "summary");
+    await press(page, "doit");
+    // Just its name, and the caret is in it, not left in Summary.
+    await until(page, async () => (await card(page)).includes("Type in “Details”."));
+    await until(page, async () => (await page.evaluate(() => document.activeElement?.id)) === "details");
+    // The person clicks elsewhere, then presses Copy: the caret goes back to Details.
+    await page.focus("#summary");
+    await press(page, "copy");
+    await until(page, async () => (await page.evaluate(() => document.activeElement?.id)) === "details");
+    // What they paste goes where the card said.
+    await page.keyboard.insertText("We bought a second vessel in May.");
+    await journey;
+    assert.equal(await page.inputValue("#summary"), "Licence for a second vessel");
+    assert.equal(await page.inputValue("#details"), "We bought a second vessel in May.");
   } finally {
     await browser.close();
   }

@@ -433,7 +433,8 @@ test("the run shows every step with its time and how it went; a step jumps the v
   // Full screen: the icon at the strip's end; Next keeps it, the step's name shows, F leaves.
   await page.click(".pl-fs");
   await page.waitForFunction(`document.fullscreenElement && document.fullscreenElement.id === "runbody"`);
-  assert.equal(await page.getAttribute(".pl-fs", "aria-label"), "Leave full screen");
+  // The label follows the fullscreenchange event, a moment after the element is set.
+  await page.waitForFunction(`document.querySelector(".pl-fs").getAttribute("aria-label") === "Leave full screen"`, null, { timeout: 5_000 });
   assert.match((await page.textContent(".pl-now"))!, /^\d · /);
   await page.click("#nextv");
   await page.waitForFunction(`document.getElementById("ptxt").textContent === "2 of 2 · Sign in"`, null, { timeout: 5_000 });
@@ -442,6 +443,8 @@ test("the run shows every step with its time and how it went; a step jumps the v
   assert.equal(await page.evaluate(`document.fullscreenElement && document.fullscreenElement.id`), "runbody", "the next journey plays in full screen too");
   await page.keyboard.press("f");
   await page.waitForFunction(`!document.fullscreenElement`);
+  // Out of full screen for good (the change has landed) before asking for it again.
+  await page.waitForFunction(`document.querySelector(".pl-fs").getAttribute("aria-label") === "Full screen"`, null, { timeout: 5_000 });
   await page.dblclick("#vid");
   await page.waitForFunction(`!!document.fullscreenElement`);
   await page.close();

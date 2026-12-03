@@ -37,7 +37,8 @@
  *   GET  /api/watch/journeys[?project=]       one project: its sentence (story), its journeys, the run in order
  *   GET  /api/watch/order?journey=|session=   where one sits in its project's order, and what comes next
  *   POST /api/watch/run                       { project }: run its journeys now
- *   POST /api/watch/journeys/<name>/try       do it yourself: a browser opens with the guide (retake watch try)
+ *   POST /api/watch/journeys/<name>/try       do it yourself: a browser opens with the guide (retake watch try --next)
+ *   GET  /api/watch/try                       the test being done by hand now, if any, and the ones done in this go
  *   POST /api/watch/share                     { what, notes }: the page to send someone, and its local link
  *   GET  /api/watch/journeys/<name>           one journey: its last run and the moment
  *   POST /api/watch/journeys/<name>/accept    the last run is the new normal
@@ -70,7 +71,7 @@ import { acceptLast, baselineDir, journeyNameOk, journeyStates, listJourneys, mo
 import { describeChange, maskEmails, shownStep } from "../watch/compare.js";
 import { groupName } from "../watch/names.js";
 import { listProjects, projectFolder, projectForSite, projectOfJourney } from "../watch/projects.js";
-import { aboutTime, chapterOf, checkedLine, declaredChapters, runOrder, watchSeconds } from "../watch/run.js";
+import { aboutTime, chapterOf, checkedLine, declaredChapters, nextTryName, runOrder, watchSeconds } from "../watch/run.js";
 import { readSchedule } from "../schedule.js";
 import { tellStory } from "../watch/story.js";
 import { KIND_WORDS, NOTHING, cropOf, dismiss, homeSession, markedCrop, readSpotState, requestNote, sendAllSpotted, sentAllLine, spotProjectCached, spottedLine, writeSpotState, type Finding } from "../watch/spotted.js";
@@ -167,6 +168,10 @@ export function watchRoutes(deps: WatchDeps) {
   let running: import("node:child_process").ChildProcess | null = null;
   // One test done by hand at a time: it is a person at one browser.
   let trying: import("node:child_process").ChildProcess | null = null;
+  /** The test the person is on in that browser (it follows Next on the card), and the ones done since it opened. */
+  let tryingNow: string | null = null;
+  let tried: string[] = [];
+  let tryingSince = 0;
 
   /** The journey a session is the last run of, if any. */
   const journeyOfSession = (session: string) => journeyStates(deps.root).find((j) => j.session === session)?.name ?? null;
@@ -216,7 +221,9 @@ export function watchRoutes(deps: WatchDeps) {
       const has = !!last?.dir && fs.existsSync(path.join(last.dir, "session.json"));
       // Its line in the list: the chapter it sits under, and why it failed, in plain words.
       const reason = r.status === "failed" ? r.reason : r.status === "skipped" ? ("why" in r ? r.why : null) : null;
-      return { name: n, title: r.title, short: shortOf(n), status: r.status, session: has ? last!.session : null, seconds: has ? Math.round(watchSeconds(last!.dir)) : 0, chapter: chapters.get(n) ?? null, reason };
+      // The test Try it yourself goes on to from this one (Next on its last card, and Next beside Try it yourself).
+      const tryNext = nextTryName(runNames, n, rows.map((x) => ({ name: x.name, title: x.title, status: x.status })), (k) => byName.get(k)?.status !== "skipped");
+      return { name: n, title: r.title, short: shortOf(n), status: r.status, session: has ? last!.session : null, seconds: has ? Math.round(watchSeconds(last!.dir)) : 0, chapter: chapters.get(n) ?? null, reason, tryNext };
     });
     const order = run.map((x) => ({ name: x.name, href: x.status === "failed" || x.status === "changed" ? `/watch/j/${x.name}` : x.session ? `/watch/${x.session}` : `/watch/j/${x.name}`, loud: x.status === "failed" || x.status === "changed" }));
     const seconds = run.reduce((a, x) => a + x.seconds, 0);
@@ -524,14 +531,37 @@ export function watchRoutes(deps: WatchDeps) {
       running.on("error", () => { running = null; });
       return json(res, 200, { started: which });
     }
+    if (p === "/api/watch/try" && req.method === "GET") {
+      const titleOf = (n: string) => projectView(projectOfJourney(listProjects(deps.root), n)?.id ?? null).run.find((x) => x.name === n)?.title ?? n;
+      const open = !!trying && trying.exitCode === null && trying.signalCode === null;
+      // Whether the browser shows a step yet: the newest session the test sent this window has one.
+      const mine = [...live.values()].filter((l) => l.startedAt >= tryingSince - 1000 && / · tried by hand$/.test(l.title)).sort((a, b) => b.startedAt - a.startedAt)[0];
+      const step = !!mine && readSteps(mine.dir).length > 0;
+      return json(res, 200, { open, now: open && tryingNow ? { name: tryingNow, title: titleOf(tryingNow), step } : null, tried: tried.map((n) => ({ name: n, title: titleOf(n) })) });
+    }
     const mjr = /^\/api\/watch\/journeys\/([a-z0-9-]+)(\/accept|\/try)?$/.exec(p);
     if (mjr) {
       const name = mjr[1];
       if (!listJourneys(deps.root).some((j) => j.name === name)) return json(res, 404, { error: "no such journey" });
       if (mjr[2] === "/try" && req.method === "POST") {
         if (trying && trying.exitCode === null) return json(res, 409, { error: "A test is already open in a browser. Finish it or close that browser first." });
-        trying = spawn(process.execPath, [...process.execArgv, process.argv[1], "watch", "try", name], { cwd: deps.root, env: { ...process.env, RETAKE_UI: `http://localhost:${deps.port ?? 4310}` }, stdio: "ignore" });
-        trying.on("error", () => { trying = null; });
+        // --next: the card at the end of each test offers the next one, in the same browser.
+        const child = spawn(process.execPath, [...process.execArgv, process.argv[1], "watch", "try", name, "--next"], { cwd: deps.root, env: { ...process.env, RETAKE_UI: `http://localhost:${deps.port ?? 4310}` }, stdio: ["ignore", "pipe", "ignore"] });
+        trying = child;
+        tryingNow = name; tried = []; tryingSince = Date.now();
+        // "▶ <name>: …" as each test starts: the window's line follows the one the person is on.
+        let buf = "";
+        child.stdout?.on("data", (c: Buffer) => {
+          buf += c.toString();
+          let i;
+          while ((i = buf.indexOf("\n")) >= 0) {
+            const m = /^▶ ([a-z0-9-]+):/.exec(buf.slice(0, i));
+            buf = buf.slice(i + 1);
+            if (m && trying === child) { tryingNow = m[1]; if (!tried.includes(m[1])) tried.push(m[1]); }
+          }
+        });
+        child.on("exit", () => { if (trying === child) tryingNow = null; });
+        child.on("error", () => { if (trying === child) { trying = null; tryingNow = null; } });
         deps.activity("journey-tried", { name });
         return json(res, 200, { started: name });
       }
@@ -563,6 +593,13 @@ export function watchRoutes(deps: WatchDeps) {
         session, video: meta?.video ?? null, changes: last?.changes.length ?? 0,
         others: last ? last.changes.slice(1).map((c) => ({ n: c.n, intent: maskEmails(c.intent) })) : [],
         acceptedAt: baseline?.acceptedAt ?? null, accepted: baseline ? shortDate(baseline.acceptedAt) : null, moment,
+        // The next test's place, for Next beside Try it yourself: the one Try goes on to.
+        tryNext: (() => {
+          const v = projectView(projectOfJourney(listProjects(deps.root), name)?.id ?? null);
+          const nx = v.run.find((x) => x.name === name)?.tryNext;
+          const r = nx ? v.run.find((x) => x.name === nx) : null;
+          return r ? { name: r.name, title: r.title, href: `/watch/j/${r.name}` } : null;
+        })(),
       });
     }
     // "That's expected": every difference in a project (or one journey) becomes its normal.

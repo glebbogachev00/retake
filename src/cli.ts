@@ -1923,29 +1923,35 @@ watchCmd
 watchCmd
   .command("try")
   .argument("<journey>", "a journey's name (watch/<name>.mjs)")
+  .option("--next", "at the end of each test, offer the next one in its project: Next on the card goes on in the same browser", false)
   .description("do a journey yourself: a browser opens, a card says what each step is, and every value is ready to copy or fill in")
-  .action(async (which: string) => {
+  .action(async (which: string, opts: { next: boolean }) => {
     const { listJourneys, pickJourneys } = await import("./watch/journey-store.js");
-    const { tryJourney } = await import("./watch/journeys.js");
+    const { tryJourneys } = await import("./watch/journeys.js");
     const root = process.cwd();
     const [j] = pickJourneys(listJourneys(root), which);
     if (!j) throw new Error(`no journey called ${which}`);
-    // A test that changes data has the test space to itself: no run starts over the top of it, and it waits for one that is going.
-    const { journeyMeta } = await import("./watch/spaces.js");
-    const { takeRunLock } = await import("./watch/deploys.js");
-    const changes = journeyMeta(fs.readFileSync(j.file, "utf8")).changesData;
-    const release = changes ? takeRunLock(root) : null;
-    if (changes && !release) throw new Error("Another run is using the test space right now. Try again once it has finished (a few minutes).");
-    say(`▶ ${j.name}: a browser opens. Follow the card in its corner; Retake signs you in and opens the pages.`);
-    let r;
-    try { r = await tryJourney({ root, name: j.name, file: j.file, out: watchOut(root), log: say }); }
-    finally { release?.(); }
-    const notes = r.notes ? `, ${r.notes} note${r.notes === 1 ? "" : "s"} from you` : "";
-    if (r.stopped) say(`■ ${r.title}: you stopped at step ${r.total}; ${r.passed} step${r.passed === 1 ? "" : "s"} before it went as expected${notes}.`);
-    else say(`${r.failed ? "✗" : "✓"} ${r.title}: ${r.passed} of ${r.total} steps went as expected${notes}.`);
-    if (r.error) say(`  ${r.error}`);
-    say(`  The recording: ${path.relative(root, r.dir) || r.dir}`);
-    if (r.failed) process.exitCode = 2;
+    let first = true, failed = false;
+    // For Retake's own checks: how many times the autopilot presses Next (never into a test that sends real e-mail).
+    const autoNext = Math.max(0, Number(process.env.RETAKE_TRY_AUTOPILOT_NEXT ?? 0) || 0);
+    // One line as each test starts (the window follows it), and one as each is saved.
+    await tryJourneys({
+      root, name: j.name, file: j.file, out: watchOut(root), log: say, next: opts.next, autoNext,
+      onStart: (x) => {
+        say(first ? `▶ ${x.name}: a browser opens. Follow the card in its corner; Retake signs you in and opens the pages.` : `▶ ${x.name}: the next test, in the same browser.`);
+        first = false;
+      },
+      onClosed: () => say("  The browser is closed. Saving the recording…"),
+      onResult: (r) => {
+        const notes = r.notes ? `, ${r.notes} note${r.notes === 1 ? "" : "s"} from you` : "";
+        if (r.stopped) say(`■ ${r.title}: you stopped at step ${r.total}; ${r.passed} step${r.passed === 1 ? "" : "s"} before it went as expected${notes}.`);
+        else say(`${r.failed ? "✗" : "✓"} ${r.title}: ${r.passed} of ${r.total} steps went as expected${notes}.`);
+        if (r.error) say(`  ${r.error}`);
+        say(`  The recording: ${path.relative(root, r.dir) || r.dir}`);
+        if (r.failed) failed = true;
+      },
+    });
+    if (failed) process.exitCode = 2;
   });
 
 watchCmd
