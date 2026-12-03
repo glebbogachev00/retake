@@ -15,10 +15,12 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { chromium, type Route } from "playwright";
+import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { runJourney } from "../src/watch/journeys.js";
 import { readLast, readSnapshots } from "../src/watch/journey-store.js";
 import { readFlagsIn } from "../src/watch/session.js";
-import { LOOK_FILE, NOTHING, dismiss, latestSteps, lookAt, parseRules, readSpotState, spot, spotReport, termPattern, type Finding, type Looker } from "../src/watch/spotted.js";
+import { KIND_WORDS, LOOK_FILE, NOTHING, dismiss, groupForAll, latestSteps, lookAt, parseRules, readSpotState, spot, spotReport, termPattern, type Finding, type Looker } from "../src/watch/spotted.js";
 import { runBatch } from "../src/watch/auto.js";
 import { watchRoutes } from "../src/ui/watch-routes.js";
 
@@ -312,6 +314,119 @@ test("the project screen says how many were spotted; Send to agent writes the pe
   const st = readSpotState(root); delete st.dismissed[dup.sig]; fs.writeFileSync(path.join(root, "watch", ".spotted.json"), JSON.stringify(st));
 });
 
+// ---------- Fix all ----------
+
+const stateFile = path.join(root, "watch", ".spotted.json");
+const keepState = () => { const was = fs.existsSync(stateFile) ? fs.readFileSync(stateFile, "utf8") : null; return () => { if (was === null) fs.rmSync(stateFile, { force: true }); else fs.writeFileSync(stateFile, was); }; };
+const queueLines = () => fs.readFileSync(path.join(out, "watch", "fix-queue.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as { dir: string; request: string; notes: number });
+
+test("the order Fix all sends them in: by kind, the kind with the most serious first, high first within each", () => {
+  const f = (sig: string, kind: Finding["kind"], severity: Finding["severity"]) => ({ sig, kind, severity }) as Finding;
+  const groups = groupForAll([f("a", "names", "medium"), f("b", "words", "low"), f("c", "live", "high"), f("d", "names", "high"), f("e", "shown-twice", "medium")]);
+  assert.deepEqual(groups.map((g) => [g.kind, g.items.map((x) => x.sig)]), [["names", ["d", "a"]], ["live", ["c"]], ["shown-twice", ["e"]], ["words", ["b"]]], "two kinds with a high: the window's order between them");
+});
+
+test("Fix all: one request with every finding not dismissed, grouped by kind, most serious first; one sent on its own is in it once; then each says it was sent", async () => {
+  const restore = keepState();
+  try {
+    fs.writeFileSync(stateFile, JSON.stringify({ dismissed: {}, sent: {} }));
+    const routes = watchRoutes({ root, outRoot: () => out, token: "t", activity: () => {} });
+    const all = portal().findings;
+    assert.ok(all.length >= 4, `enough to send: ${all.map((x) => x.title).join(" | ")}`);
+    const gone = all.find((x) => x.kind === "words")!;
+    const alone = all.find((x) => x.kind === "live")!;
+    assert.equal((await ask(routes)("/api/watch/spotted/dismiss", "POST", { project: "portal", sig: gone.sig })).code, 200);
+    const one = await ask(routes)("/api/watch/spotted/send", "POST", { project: "portal", sig: alone.sig });
+    assert.equal(one.code, 200);
+    const left = all.filter((x) => x.sig !== gone.sig);
+    const before = (await ask(routes)("/api/watch/spotted?project=portal")).json;
+    assert.deepEqual(before.all, { count: left.length, unsent: left.length - 1, line: null }, "Fix all is there: something has not gone yet");
+    const queued = queueLines().length;
+    const r = await ask(routes)("/api/watch/spotted/all", "POST", { project: "portal" });
+    assert.equal(r.code, 200, JSON.stringify(r.json));
+    assert.equal(r.json.sent, left.length);
+    assert.equal(r.json.line, `Sent ${left.length} to your agent`);
+    // One request: one line on the queue, one brief, a note per finding.
+    const q = queueLines();
+    assert.equal(q.length, queued + 1, "exactly one request");
+    assert.equal(q.at(-1)!.request, r.json.request);
+    assert.equal(q.at(-1)!.notes, left.length);
+    const dir = q.at(-1)!.dir;
+    const md = fs.readFileSync(path.join(dir, `${r.json.request}.md`), "utf8");
+    assert.match(md, /^# Fix request: what Watch spotted in /);
+    assert.match(md, new RegExp(`I'd like you to fix these ${left.length} things Watch spotted in the app's interface\\.`));
+    assert.match(md, /The suggestion is a starting point, not an order/);
+    // Grouped by kind, in the order the most serious come first; numbered straight through.
+    const groups = groupForAll(left);
+    const heads = [...md.matchAll(/^## (.+) \((\d+)\)$/gm)].map((m) => [m[1], Number(m[2])]);
+    assert.deepEqual(heads, groups.map((g) => [KIND_WORDS[g.kind], g.items.length]));
+    const items = [...md.matchAll(/^### (\d+)\. (High|Medium|Low): (.+)$/gm)];
+    assert.deepEqual(items.map((m) => m[3]), groups.flatMap((g) => g.items.map((x) => x.title)), "every finding once, in that order");
+    assert.deepEqual(items.map((m) => Number(m[1])), left.map((_x, i) => i + 1));
+    const sev = ["High", "Medium", "Low"];
+    for (const g of groups) { const s = g.items.map((x) => sev.indexOf(x.severity[0].toUpperCase() + x.severity.slice(1))); assert.deepEqual(s, [...s].sort()); }
+    assert.ok(!md.includes(gone.title), "what was called not an issue is left out");
+    assert.equal(md.split(alone.title).length - 1, 1, "the one sent on its own is in it once");
+    assert.equal((md.match(/Sent before, on its own: fix-request/g) ?? []).length, 1, "and says it went before");
+    // Each with its rule, evidence, every place and its outlined picture, and the suggestion.
+    for (const f of left) {
+      const block = md.slice(md.indexOf(f.title), md.indexOf("How it was found", md.indexOf(f.title)));
+      assert.ok(block.includes(`Rule: “${f.rule}”`), f.title);
+      for (const e of f.evidence) assert.ok(block.includes(`Seen: ${e}`), e);
+      assert.equal((block.match(/^- Where: /gm) ?? []).length, f.places.length, "every place");
+      assert.ok(block.includes(`Suggestion: ${f.suggestion}`));
+    }
+    const pics = [...md.matchAll(/Picture, the spot outlined: (\S+\.png)/g)].map((m) => m[1]);
+    assert.ok(pics.length >= left.filter((f) => f.places.some((x) => x.boxes.length)).length, "a picture for every boxed place");
+    for (const pic of pics) assert.ok(fs.readFileSync(pic).subarray(1, 4).toString() === "PNG", pic);
+    const flags = readFlagsIn(dir).filter((x) => x.fix === r.json.request);
+    assert.equal(flags.length, left.length);
+    assert.ok(flags.every((x) => x.source === "spotted"));
+    const brief = JSON.parse(fs.readFileSync(path.join(dir, `${r.json.request}.json`), "utf8"));
+    assert.deepEqual(brief.spotted, { project: "portal", all: true });
+    assert.equal(brief.notes.length, left.length);
+    // After: every finding says it was sent, still dismissible; Fix all gives way to what happened.
+    const after = (await ask(routes)("/api/watch/spotted?project=portal")).json;
+    assert.ok(after.groups.flatMap((g: { items: { sent: boolean }[] }) => g.items).every((x: { sent: boolean }) => x.sent));
+    assert.deepEqual(after.all, { count: left.length, unsent: 0, line: `Sent ${left.length} to your agent` });
+    assert.equal((await ask(routes)("/api/watch/spotted/dismiss", "POST", { project: "portal", sig: left[0].sig })).code, 200, "still dismissible");
+    // Nothing left (all called not an issue): nothing to send, and the list has no Fix all.
+    for (const f of left.slice(1)) dismiss(root, f);
+    const empty = (await ask(routes)("/api/watch/spotted?project=portal")).json;
+    assert.deepEqual(empty.groups, []);
+    assert.equal(empty.all.count, 0);
+    const none = await ask(routes)("/api/watch/spotted/all", "POST", { project: "portal" });
+    assert.equal(none.code, 404);
+    assert.equal(queueLines().length, queued + 1, "nothing sent");
+  } finally { restore(); }
+});
+
+test("retake watch spot <project> --send-all: the list, then the same one request; without the flag nothing is sent", { timeout: 60_000 }, () => {
+  const restore = keepState();
+  try {
+    fs.writeFileSync(stateFile, JSON.stringify({ dismissed: {}, sent: {} }));
+    const n = portal().findings.length;
+    const tsx = createRequire(import.meta.url).resolve("tsx/cli");
+    const cli = (...a: string[]) => spawnSync(process.execPath, [tsx, path.resolve("src/cli.ts"), ...a], { cwd: root, encoding: "utf8", env: { ...process.env, RETAKE_ROOT: root, RETAKE_OUT: "" } });
+    const queued = queueLines().length;
+    const look = cli("watch", "spot", "portal");
+    assert.equal(look.status, 0, look.stderr);
+    assert.match(look.stdout, new RegExp(`${n} things spotted`));
+    assert.equal(queueLines().length, queued, "listing sends nothing");
+    const sent = cli("watch", "spot", "portal", "--send-all");
+    assert.equal(sent.status, 0, sent.stderr);
+    assert.match(sent.stdout, new RegExp(`Sent ${n} to your agent in one request: outputs/watch/[^\\s]+/fix-request[-\\d]*\\.md`));
+    const q = queueLines();
+    assert.equal(q.length, queued + 1, "one request");
+    assert.equal(q.at(-1)!.notes, n);
+    assert.ok(Object.keys(readSpotState(root).sent).length >= n, "each marked as sent");
+    const clean = cli("watch", "spot", "clean", "--send-all");
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.match(clean.stdout, /nothing left to send/);
+    assert.equal(queueLines().length, queued + 1);
+  } finally { restore(); }
+});
+
 async function windowWith(J: unknown, L: unknown) {
   const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
   const posts: { path: string; body: unknown }[] = [];
@@ -321,7 +436,7 @@ async function windowWith(J: unknown, L: unknown) {
     if (files[u.pathname]) return route.fulfill({ contentType: files[u.pathname][0], body: files[u.pathname][1] });
     if (u.pathname.startsWith("/watch-files/")) return route.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64") });
     if (u.pathname.startsWith("/watch")) return route.fulfill({ contentType: "text/html", body: read("watch.html").replace("</head>", `<script>window.__retakeToken="t"</script></head>`) });
-    if (route.request().method() === "POST") { posts.push({ path: u.pathname, body: route.request().postDataJSON() }); return route.fulfill({ contentType: "application/json", body: JSON.stringify(u.pathname.endsWith("/send") ? { sent: "x", request: "fix-request" } : { dismissed: "x" }) }); }
+    if (route.request().method() === "POST") { posts.push({ path: u.pathname, body: route.request().postDataJSON() }); return route.fulfill({ contentType: "application/json", body: JSON.stringify(u.pathname.endsWith("/send") ? { sent: "x", request: "fix-request" } : u.pathname.endsWith("/all") ? { sent: 2, request: "fix-request-2", line: "Sent 2 to your agent" } : { dismissed: "x" }) }); }
     if (u.pathname === "/api/watch/journeys") return route.fulfill({ contentType: "application/json", body: JSON.stringify(J) });
     if (u.pathname === "/api/watch/spotted") return route.fulfill({ contentType: "application/json", body: JSON.stringify(L) });
     return route.fulfill({ contentType: "application/json", body: "{}" });
@@ -371,5 +486,77 @@ test("the window: one quiet line until opened, then the list by kind, each with 
   await none.pg.goto("http://h.test/watch");
   await none.pg.waitForSelector(".jlist");
   assert.equal(await none.pg.locator("#spotline").count(), 0);
+  await none.pg.close();
+});
+
+test("the window: Fix all beside the count, the one accent; it asks first, in the page, and sends only on Send all; then it says what happened", { timeout: 60_000 }, async () => {
+  const run = [{ name: "portal", title: "Portal", short: "Portal", status: "unchanged", session: "s0", seconds: 20, chapter: null, reason: null }];
+  const J = { project: "portal", projects: [], journeys: [{ name: "portal" }], run, status: "Checked today at 03:00", checking: null,
+    story: { sentence: "All 1 passed. Nothing changed.", what: "", broke: [], different: [], closeup: null, each: {} }, spotted: { count: 2, line: "2 things spotted" } };
+  const place = { journey: "portal", title: "Portal", n: 1, intent: "Open Licences", page: "x/licences", note: null, t: 4, href: "/watch/s0?t=4", src: "/watch-files/s0/snapshots/step-01.png", width: 1280, height: 800, boxes: [{ x: 0.2, y: 0.5, width: 0.1, height: 0.03 }], crop: { x: 0.1, y: 0.4, width: 0.4, height: 0.25 } };
+  const item = (sig: string, kind: string, sent = false) => ({ sig, kind, title: `Finding ${sig}`, rule: "A rule.", ruleFrom: "built in", severity: "high", suggestion: "Do less.", evidence: ["counted"], provenance: "read-from-the-run", sent, more: 0, places: [place] });
+  const L = (sent = false, line: string | null = null) => ({ project: "portal", line: "2 things spotted", empty: "Nothing spotted by these checks", all: { count: 2, unsent: sent ? 0 : 2, line },
+    groups: [{ kind: "shown-twice", words: "Shown twice", items: [item("a1", "shown-twice", sent)] }, { kind: "live", words: "Refresh controls on a live page", items: [item("b2", "live", sent)] }] });
+  const { pg, posts } = await windowWith(J, L());
+  await pg.goto("http://h.test/watch");
+  await pg.waitForSelector("#spotline");
+  assert.equal(await pg.locator("#fixall").count(), 0, "closed: no Fix all");
+  await pg.click("#spotline");
+  await pg.waitForSelector("#fixall");
+  assert.equal((await pg.textContent("#fixall"))!.trim(), "Fix all");
+  assert.deepEqual(await pg.$$eval(".go", (els) => els.map((e) => e.textContent)), ["Fix all"], "the list open: Fix all is the one accent");
+  assert.ok(await pg.$eval(".spothead", (h) => !!h.querySelector("#spotline") && !!h.querySelector("#fixall")), "beside the count");
+  const focused = () => pg.evaluate(() => document.activeElement && document.activeElement.id);
+  // Pressing Fix all alone sends nothing: it asks.
+  await pg.click("#fixall");
+  await pg.waitForSelector("#allconfirm");
+  assert.equal((await pg.textContent("#allq"))!.trim(), "Send all 2 to your agent?");
+  assert.equal((await pg.textContent("#allwhat"))!.trim(), "Your agent gets one request with every finding below and decides how to fix each.");
+  assert.equal(await focused(), "allyes", "focus on Send all");
+  assert.deepEqual(await pg.$$eval(".go", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Send all 2"], "the accent moves to Send all");
+  assert.equal(await pg.getAttribute("#allno", "class"), "rt-quiet");
+  assert.deepEqual(posts, [], "nothing sent until confirmed");
+  await pg.keyboard.press("Escape");
+  await pg.waitForSelector("#allconfirm", { state: "detached" });
+  assert.equal(await focused(), "fixall", "Escape: back to Fix all");
+  await pg.click("#fixall");
+  await pg.waitForSelector("#allconfirm");
+  await pg.mouse.click(5, 300);
+  await pg.waitForSelector("#allconfirm", { state: "detached" });
+  await pg.click("#fixall");
+  await pg.click("#allno");
+  await pg.waitForSelector("#allconfirm", { state: "detached" });
+  assert.equal(await focused(), "fixall", "Cancel: back to Fix all");
+  assert.deepEqual(posts, [], "Escape, a click outside and Cancel send nothing");
+  // A finding called not an issue leaves the count.
+  await pg.click(".spot >> nth=1 >> [data-dismiss]");
+  await pg.waitForFunction(`document.querySelectorAll(".spot").length === 1`);
+  await pg.click("#fixall");
+  assert.equal((await pg.textContent("#allyes"))!.trim(), "Send all 1");
+  await pg.click("#allyes");
+  await pg.waitForSelector("#spotall .done");
+  assert.equal((await pg.textContent("#spotall .done"))!.trim(), "Sent 2 to your agent", "what happened, in the server's words");
+  assert.equal(await pg.locator("#fixall").count(), 0);
+  assert.equal(await pg.locator("#allconfirm").count(), 0);
+  assert.equal((await pg.textContent(".spot .done"))!.trim(), "Sent to your agent", "each finding says it was sent");
+  assert.equal(await pg.locator(".spot [data-dismiss]").count(), 1, "still dismissible");
+  assert.deepEqual(posts.map((x) => x.path), ["/api/watch/spotted/dismiss", "/api/watch/spotted/all"]);
+  assert.deepEqual(posts[1].body, { project: "portal" });
+  await pg.close();
+  // Everything already sent: no button, what happened instead.
+  const sent = await windowWith(J, L(true, "Sent 2 to your agent"));
+  await sent.pg.goto("http://h.test/watch");
+  await sent.pg.click("#spotline");
+  await sent.pg.waitForSelector(".spot");
+  assert.equal(await sent.pg.locator("#fixall").count(), 0);
+  assert.equal((await sent.pg.textContent("#spotall"))!.trim(), "Sent 2 to your agent");
+  await sent.pg.close();
+  // Nothing left: no button.
+  const none = await windowWith(J, { project: "portal", line: null, empty: "Nothing spotted by these checks", all: { count: 0, unsent: 0, line: null }, groups: [] });
+  await none.pg.goto("http://h.test/watch");
+  await none.pg.click("#spotline");
+  await none.pg.waitForSelector(".spotted .none");
+  assert.equal(await none.pg.locator("#fixall").count(), 0);
+  assert.equal((await none.pg.textContent("#spotall"))!.trim(), "");
   await none.pg.close();
 });

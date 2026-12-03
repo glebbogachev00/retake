@@ -2,6 +2,16 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.20.1",
+      "date": "2026-12-03",
+      "headline": "Fix everything Watch spotted in one go",
+      "notes": [
+        "Open what Watch spotted and press Fix all to send the whole list to your agent at once, instead of one at a time. It asks before it sends anything.",
+        "Your agent gets one request with every finding, the most serious first, each with its picture and where it was seen. Anything you said is not an issue stays out.",
+        "Afterwards the list says how many went, and each finding shows it was sent. You can still say one is not an issue."
+      ]
+    },
+    {
       "version": "0.20.0",
       "date": "2026-12-03",
       "headline": "Watch tells you what it spotted in your app",

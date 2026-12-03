@@ -156,7 +156,8 @@
   .jrow .seen { color:var(--muted); opacity:.6; font-size:12px; text-align:right; }
   @media (max-width: 560px) { .jrow { grid-template-columns:16px 1fr auto; } .jrow .seen { grid-column:2; text-align:left; } .jrow .seen:empty { display:none; } }
   /* ---------- what was spotted: one quiet line until opened ---------- */
-  .spotline { padding:0; font-size:var(--small); color:var(--muted); margin-top:-6px; }
+  .spothead { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-top:-6px; }
+  .spotline { padding:0; font-size:var(--small); color:var(--muted); }
   .spotline:hover, .spotline[aria-expanded="true"] { color:var(--ink); }
   .spotline::after { content:" ›"; color:var(--faint); }
   .spotline[aria-expanded="true"]::after { content:" ‹"; }
@@ -177,6 +178,17 @@
   .spot .btnrow { margin-top:10px; }
   .spot .done { color:var(--muted); font-size:var(--small); }
   @media (max-width: 640px) { .spot { grid-template-columns:minmax(0, 1fr); } }
+  /* Fix all: beside the count once the list is open, and asks first, right under itself. */
+  #spotall { position:relative; display:inline-flex; align-items:center; }
+  #spotall:empty { display:none; }
+  #spotall:not(:empty) { min-height:40px; }
+  #spotall .done { color:var(--muted); font-size:var(--small); }
+  .confirm { position:absolute; top:calc(100% + 8px); left:0; z-index:20; width:min(380px, 86vw); padding:16px; background:var(--panel); border:1px solid var(--line-dark); border-radius:10px; box-shadow:var(--shadow-sm); display:grid; gap:6px; }
+  .confirm p { margin:0; }
+  .confirm .q { font-weight:600; }
+  .confirm .err { color:var(--fail); font-size:var(--small); }
+  .confirm .err:empty { display:none; }
+  .confirm .btnrow { display:flex; gap:8px 12px; align-items:center; margin-top:8px; }
   #closeup { width:100%; justify-self:stretch; }
   .story #more:empty, .story #sent:empty, .story #said:empty, .story #closeup:empty, .story #sharebox:empty { display:none; }
   .crops { display:flex; flex-wrap:wrap; gap:22px; margin-top:6px; width:100%; }
@@ -586,7 +598,7 @@ async function home() {
   h += `<div class="moves"><button class="rt-btn go" id="move">${btn}</button>${move !== 'run' ? `<a class="rt-quiet" href="${runHref}">${runWord}</a>` : ''}${S.closeup ? '<button class="rt-quiet" id="showme">Show me</button>' : ''}</div>`;
   // What was spotted in the interface: one quiet line, or nothing at all.
   const SP = J.spotted;
-  if (SP && SP.line) h += `<button class="rt-quiet spotline" id="spotline" type="button" aria-expanded="false">${esc(SP.line)}</button>`;
+  if (SP && SP.line) h += `<div class="spothead"><button class="rt-quiet spotline" id="spotline" type="button" aria-expanded="false">${esc(SP.line)}</button><span id="spotall"></span></div>`;
   h += `<div id="spotted"></div>`;
   h += `<p class="small" id="said"></p><div id="closeup"></div><div id="sharebox"></div>`;
   // What is happening: when it was checked and when next, or how far a run going now has got.
@@ -690,6 +702,9 @@ async function spotted(projectId, el) {
     </article>`;
   };
   el.innerHTML = '<div class="spotted">' + D.groups.map(g => `<h2 class="chap"><span>${esc(g.words)}</span><span class="cnt">${g.items.length}</span></h2>` + g.items.map(item).join('')).join('') + '</div>';
+  // The list open: Fix all is its one next move, so the project's own button steps back until it closes.
+  const mv = document.getElementById('move'); if (mv) mv.classList.remove('go');
+  const all = fixAll(projectId, el, D.all && D.all.line);
   el.onclick = async e => {
     const b = e.target.closest('button'); const card = e.target.closest('.spot');
     if (!b || !card) return;
@@ -697,6 +712,7 @@ async function spotted(projectId, el) {
     if (b.hasAttribute('data-send')) {
       const r = await api('/api/watch/spotted/send', { project: projectId, sig: card.dataset.sig }).catch(() => null);
       b.outerHTML = `<span class="done">${r && r.sent ? 'Sent to your agent' : esc((r && r.error) || 'Could not send it.')}</span>`;
+      all.draw();
     } else if (b.hasAttribute('data-dismiss')) {
       await api('/api/watch/spotted/dismiss', { project: projectId, sig: card.dataset.sig }).catch(() => null);
       const group = card.previousElementSibling && card.previousElementSibling.matches('.chap') && (!card.nextElementSibling || card.nextElementSibling.matches('.chap')) ? card.previousElementSibling : null;
@@ -705,8 +721,59 @@ async function spotted(projectId, el) {
       const line = document.getElementById('spotline');
       if (line) line.textContent = left ? `${left} ${left === 1 ? 'thing' : 'things'} spotted` : D.empty;
       if (!left) el.innerHTML = `<div class="spotted"><p class="none">${esc(D.empty)}.</p></div>`;
+      all.draw();
     }
   };
+}
+/** Fix all, beside the count: while anything in the list has not gone to the agent. It asks first, in the page;
+    only Send all sends. Then it says what happened, and each finding says it was sent (still dismissible). */
+function fixAll(projectId, el, sentLine) {
+  const box = document.getElementById('spotall');
+  let said = sentLine || null, pop = null, off = () => {};
+  const count = () => el.querySelectorAll('.spot').length;
+  const close = (back = true) => {
+    off(); off = () => {};
+    if (pop) { pop.remove(); pop = null; }
+    const b = document.getElementById('fixall');
+    if (b) { b.classList.add('go'); b.setAttribute('aria-expanded', 'false'); if (back) b.focus(); }
+  };
+  const ask = () => {
+    const b = document.getElementById('fixall'), n = count();
+    if (pop) { close(); return; }
+    b.classList.remove('go'); b.setAttribute('aria-expanded', 'true');
+    pop = document.createElement('div');
+    pop.className = 'confirm'; pop.id = 'allconfirm';
+    pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-labelledby', 'allq'); pop.setAttribute('aria-describedby', 'allwhat');
+    pop.innerHTML = `<p class="q" id="allq">Send all ${n} to your agent?</p><p class="small" id="allwhat">Your agent gets one request with every finding below and decides how to fix each.</p><p class="err" id="allerr"></p>`
+      + `<div class="btnrow"><button class="rt-btn go" type="button" id="allyes">Send all ${n}</button><button class="rt-quiet" type="button" id="allno">Cancel</button></div>`;
+    box.appendChild(pop);
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+    const outside = e => { if (pop && !pop.contains(e.target) && e.target !== b) close(false); };
+    document.addEventListener('keydown', key); document.addEventListener('pointerdown', outside, true);
+    off = () => { document.removeEventListener('keydown', key); document.removeEventListener('pointerdown', outside, true); };
+    pop.querySelector('#allno').onclick = () => close();
+    pop.querySelector('#allyes').onclick = async () => {
+      pop.querySelectorAll('button').forEach(x => x.disabled = true);
+      const r = await api('/api/watch/spotted/all', { project: projectId }).catch(() => null);
+      if (!r || !r.sent) { pop.querySelector('#allerr').textContent = (r && r.error) || 'It could not be sent.'; pop.querySelectorAll('button').forEach(x => x.disabled = false); return; }
+      said = r.line;
+      el.querySelectorAll('.spot [data-send]').forEach(x => { x.outerHTML = '<span class="done">Sent to your agent</span>'; });
+      close(false);
+      draw();
+    };
+    pop.querySelector('#allyes').focus();
+  };
+  const draw = () => {
+    if (!box) return;
+    const n = count(), unsent = el.querySelectorAll('.spot [data-send]').length;
+    if (pop && n && unsent) { pop.querySelector('#allq').textContent = `Send all ${n} to your agent?`; pop.querySelector('#allyes').textContent = `Send all ${n}`; return; }
+    close(false);
+    box.innerHTML = !n ? '' : unsent ? '<button class="rt-btn go" id="fixall" type="button" aria-haspopup="dialog" aria-expanded="false">Fix all</button>'
+      : `<span class="done" role="status">${esc(said || `Sent ${n} to your agent`)}</span>`;
+    const b = document.getElementById('fixall'); if (b) b.onclick = ask;
+  };
+  draw();
+  return { draw };
 }
 /** A crop of the screenshot around the spot, the spot outlined. */
 function spotCrop(P, W) {

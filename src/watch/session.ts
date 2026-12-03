@@ -339,7 +339,7 @@ export const queueFile = (watchRoot: string) => path.join(watchRoot, "fix-queue.
  * went in, and one line on the queue an agent watches. Null when there is
  * nothing to send.
  */
-export function writeFixRequest(dir: string, o: { only?: number[] } = {}): { name: string; json: string; md: string; notes: number } | null {
+export function writeFixRequest(dir: string, o: { only?: number[]; brief?: string; extra?: Record<string, unknown> } = {}): { name: string; json: string; md: string; notes: number } | null {
   const meta = readMeta(dir);
   const flags = readFlagsIn(dir);
   // Send to agent sends that one note on its own, whatever else is waiting on the session.
@@ -349,8 +349,9 @@ export function writeFixRequest(dir: string, o: { only?: number[] } = {}): { nam
   const name = nextFixName(dir);
   const notes = fixNotes(dir, steps, todo);
   const json = path.join(dir, `${name}.json`), md = path.join(dir, `${name}.md`);
-  writeJson(json, { title: meta.title, dir, request: name, at: new Date().toISOString(), notes });
-  fs.writeFileSync(md, renderFixBrief(meta, dir, notes));
+  writeJson(json, { title: meta.title, dir, request: name, at: new Date().toISOString(), ...o.extra, notes });
+  // Fix all writes its own brief (every finding under its kind); everything else reads the same.
+  fs.writeFileSync(md, o.brief ?? renderFixBrief(meta, dir, notes));
   const sentNs = new Set(todo.map((f) => f.n));
   writeFlagsIn(dir, flags.map((f) => (sentNs.has(f.n) ? { ...f, fix: name } : f)));
   const line: QueueLine = { dir, request: name, notes: todo.length, at: new Date().toISOString(), status: "sent" };
