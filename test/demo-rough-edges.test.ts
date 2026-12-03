@@ -156,15 +156,15 @@ test("a live Watch session keeps its controls on screen at every recording prese
     };
     for (const [name, width, height] of sizes) {
       const page = await open(width, height);
-      const m = await page.evaluate(() => ({ act: document.querySelector(".act")!.getBoundingClientRect().bottom, now: document.getElementById("now")!.getBoundingClientRect().top, vh: innerHeight }));
+      const m = await page.evaluate(() => ({ act: document.querySelector(".sact")!.getBoundingClientRect().bottom, now: document.getElementById("now")!.getBoundingClientRect().top, vh: innerHeight }));
       assert.ok(m.act <= m.vh, `${name}: Next / Unclear end at ${Math.round(m.act)}px, below a ${m.vh}px page`);
       await page.close();
     }
     // A phone is tall, so its column never narrows: the full width, as #6 left it.
     const phone = await open(390, 844);
-    assert.equal(await phone.evaluate(() => Math.round(document.querySelector("main")!.getBoundingClientRect().width)), 390);
+    assert.equal(await phone.evaluate(() => Math.round(document.querySelector(".session-col")!.getBoundingClientRect().width)), 390);
     // A tall desktop window is not narrowed either.
     const desk = await open(1440, 1100);
-    assert.equal(await desk.evaluate(() => Math.round(document.querySelector("main")!.getBoundingClientRect().width)), 1180);
+    assert.equal(await desk.evaluate(() => Math.round(document.querySelector(".session-col")!.getBoundingClientRect().width)), 1160);
   } finally { await browser.close(); }
 });

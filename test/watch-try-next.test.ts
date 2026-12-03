@@ -106,18 +106,18 @@ test("the window: Next appears beside Try it yourself once you press it, takes y
     assert.equal((await page.textContent("#trynext"))!.trim(), "Next");
     assert.equal(await page.getAttribute("#trynext", "class"), "rt-quiet trybtn", "quiet: the accent is not for it");
     assert.equal(await page.getAttribute("#trynext", "title"), "Next test: Pay");
-    assert.equal(await page.isHidden("#nextj"), true, "never two Nexts doing the same thing in one place");
+    assert.equal(await page.isHidden("#nextv"), true, "never two Nexts doing the same thing in one place");
     await page.waitForFunction(`document.getElementById("trysent").textContent === "You’re trying “Shop – home” in the browser."`, null, { timeout: 5000 });
     await page.waitForFunction(`document.getElementById("trysent").textContent === "You’re trying “Pay” in the browser."`, null, { timeout: 8000 });
     await page.waitForFunction(`document.getElementById("trysent").textContent === "You tried “Shop – home” and “Pay”."`, null, { timeout: 8000 });
     // Next: the next test Try goes on to, passing over this one's phone variant.
     await page.click("#trynext");
-    await page.waitForFunction(`document.getElementById("ptxt").textContent === "3 of 3 · Pay"`, null, { timeout: 5000 });
+    await page.waitForFunction(`location.hash === "#3" && document.querySelector("#steps .nm").textContent === "Pay"`, null, { timeout: 5000 });
 
     // The journey's own page: a quiet Next beside Try it yourself, to the next test's page.
     await page.goto("http://r.test/watch/j/home");
     await page.waitForSelector("#tryit");
-    assert.deepEqual(await page.$$eval("#act > *", (els) => els.map((e) => [e.id, (e.textContent ?? "").trim(), e.className])), [["tryit", "Try it yourself", "rt-btn"], ["trynext", "Next", "rt-quiet"]]);
+    assert.deepEqual(await page.$$eval("#act > *", (els) => els.map((e) => [e.id, (e.textContent ?? "").trim(), e.className])), [["tryit", "Try it yourself", "rt-btn go"], ["trynext", "Next", "rt-quiet"]]);
     assert.equal(await page.getAttribute("#trynext", "href"), "/watch/j/pay");
   } finally {
     await browser.close();
@@ -145,7 +145,7 @@ test("pressing Try it yourself: the button waits, a line types while the browser
       await page.goto("http://r.test/watch/j/home");
       await page.click("#tryit");
       assert.equal(await page.isDisabled("#tryit"), true, "no second start while it opens");
-      assert.equal(await page.getAttribute("#sent", "class"), "sent wait");
+      assert.equal(await page.getAttribute("#sent", "class"), "said wait");
       if (reduced) {
         assert.equal(await page.textContent("#sent"), "Opening a browser…", "one phrase, still");
         await page.waitForTimeout(1200);
@@ -161,7 +161,7 @@ test("pressing Try it yourself: the button waits, a line types while the browser
       // The browser shows its first step: the typing stops and the line says where they are.
       step = true;
       await page.waitForFunction(`document.getElementById("sent").textContent === "You’re trying “Shop – home” in the browser."`, null, { timeout: 5000 });
-      assert.equal(await page.getAttribute("#sent", "class"), "sent");
+      assert.equal(await page.getAttribute("#sent", "class"), "said");
       assert.equal(await page.locator("#sent .cur").count(), 0);
       await ctx.close();
     }

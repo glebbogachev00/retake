@@ -482,9 +482,17 @@ function withStaleness(a: Activity): Activity & { stale?: boolean } {
 type SecretRequest = { id: string; names: string[]; why: string; filled: boolean; at: number };
 /** A demo needs to be signed in to a site. Answered once per site: a saved
     login (Keychain), or a session kept after signing in by hand. */
-type LoginRequest = { id: string; url: string; site: string; why: string; filled: false | "login" | "session"; at: number };
+/** A sign-in asked for. `asker` is who asked: the window itself (a form the person opened), or an
+    agent, which is waiting on the person — Watch's "Needs you", and the one Mac notification. */
+type LoginRequest = { id: string; url: string; site: string; why: string; filled: false | "login" | "session"; at: number; asker: "agent" | "window" };
 const loginRequests = new Map<string, LoginRequest>();
-const openLoginRequests = () => [...loginRequests.values()].filter((r) => !r.filled).map(({ id, url, site, why }) => ({ id, url, site, why, store: loginStoreName() }));
+const openLoginRequests = () => [...loginRequests.values()].filter((r) => !r.filled).map(({ id, url, site, why, at, asker }) => ({ id, url, site, why, at, asker, store: loginStoreName() }));
+/** "Needs you" reaches the person even with the window behind others: one notification per ask.
+    Never from a test run, nor with RETAKE_NO_NOTIFY set. */
+function notifyNeedsYou(site: string): void {
+  if (process.env.NODE_TEST_CONTEXT || process.env.RETAKE_NO_NOTIFY) return;
+  import("../schedule.js").then(({ notify }) => notify("Retake", `Your agent needs you: sign in to ${site}`)).catch(() => {});
+}
 const handSignIns = new Map<string, HandSignIn>();
 const secretRequests = new Map<string, SecretRequest>();
 const openSecretRequests = () => [...secretRequests.values()].filter((r) => !r.filled).map(({ id, names, why }) => ({ id, names, why }));
@@ -932,14 +940,15 @@ export function serve(port: number) {
 
       // ---------- logins: one per site, saved in the Keychain or kept as a session ----------
       if (p === "/api/logins/request" && req.method === "POST") {
-        const b = JSON.parse(await readBody(req)) as { url?: string; why?: string };
+        const b = JSON.parse(await readBody(req)) as { url?: string; why?: string; asker?: string };
         let url: URL;
         try { url = new URL(String(b.url ?? "")); if (!/^https?:$/.test(url.protocol)) throw new Error(); } catch { return json(res, 400, { error: "url must be an http(s) address" }); }
         const site = siteOf(url.href);
         const dup = [...loginRequests.values()].find((x) => !x.filled && x.site === site);
         if (dup) return json(res, 200, { id: dup.id });
-        const r: LoginRequest = { id: "l" + Date.now().toString(36), url: url.href, site, why: String(b.why ?? "").slice(0, 300), filled: false, at: Date.now() };
+        const r: LoginRequest = { id: "l" + Date.now().toString(36), url: url.href, site, why: String(b.why ?? "").slice(0, 300), filled: false, at: Date.now(), asker: b.asker === "window" ? "window" : "agent" };
         loginRequests.set(r.id, r);
+        if (r.asker === "agent") notifyNeedsYou(site);
         for (const w of activityWatchers) w({ type: "login", data: openLoginRequests().find((x) => x.id === r.id) });
         return json(res, 200, { id: r.id });
       }

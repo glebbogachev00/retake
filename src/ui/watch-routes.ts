@@ -64,8 +64,8 @@ import { execFile, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { ffmpegBin } from "../media-bin.js";
 import {
-  appendFlag, isSpeed, queueStatus, readFlagsIn, readMeta, readSteps, runFix, safeId, stepAt, unsent, updateFlag, writeFlagsIn,
-  writeFixRequest, writeReport, type FlagRecord, type Speed,
+  appendFlag, isSpeed, queueStatus, readFlagsIn, readMeta, readSteps, requestTimelines, runFix, safeId, stepAt, unsent, updateFlag, writeFlagsIn,
+  writeFixRequest, writeReport, type FlagRecord, type RequestTimeline, type Speed,
 } from "../watch/session.js";
 import { acceptLast, baselineDir, journeyNameOk, journeyStates, listJourneys, momentOf, problemOf, readBaseline, readLast, readSnapshots, shortDate, summaryLine, whenWord, type RunRecord } from "../watch/journey-store.js";
 import { describeChange, maskEmails, shownStep } from "../watch/compare.js";
@@ -73,7 +73,7 @@ import { groupName } from "../watch/names.js";
 import { listProjects, projectFolder, projectForSite, projectOfJourney } from "../watch/projects.js";
 import { aboutTime, chapterOf, checkedLine, declaredChapters, nextTryName, runOrder, watchSeconds } from "../watch/run.js";
 import { readSchedule } from "../schedule.js";
-import { tellStory } from "../watch/story.js";
+import { changedBoxes, tellStory } from "../watch/story.js";
 import { KIND_WORDS, NOTHING, cropOf, dismiss, homeSession, markedCrop, readSpotState, requestNote, sendAllSpotted, sentAllLine, spotProjectCached, spottedLine, writeSpotState, type Finding } from "../watch/spotted.js";
 import { groupByApp, nightlyOnlyLine, outcomeWords, ranLine, readLastRun, readProgress } from "../watch/deploys.js";
 import { alreadyWatched, gate, journeyMeta, markSpace, originOf, spaceAnswer, spaceQuestion, withScheme } from "../watch/spaces.js";
@@ -158,6 +158,49 @@ function glanceOf(last: RunRecord | null): { thumb: string | null; reason: strin
   return { thumb: file(c.after) ?? file(steps.find((s) => s.n === c.n)?.screenshot), reason: `“${c.intent}”: ${lower(describeChange(c))}.`, when, signIn: null, site: null };
 }
 
+/** A picture's size, read from its header: PNG or JPEG. */
+function picSize(file: string): { width: number; height: number } | null {
+  try {
+    const b = fs.readFileSync(file);
+    if (b.readUInt32BE(0) === 0x89504e47) return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+    for (let i = 2; i < b.length - 9;) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1], len = b.readUInt16BE(i + 2);
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
+      i += 2 + len;
+    }
+  } catch { /* no picture */ }
+  return null;
+}
+type Box = { x: number; y: number; width: number; height: number };
+/** A row's picture: a real frame from the run. */
+export type Pic = { src: string; width: number; height: number; boxes: Box[]; mark: "fail" | "changed" | null };
+/** A real frame of a session: the step that failed, else the last step with a picture. */
+function sessionPic(dir: string, id: string, steps = readSteps(dir)): Pic | null {
+  const ok = (rel: string | null | undefined) => !!rel && !rel.startsWith(".") && /^(?:shots\/|snapshots\/)?[A-Za-z0-9._-]+$/.test(rel) && fs.existsSync(path.join(dir, rel));
+  const f = steps.find((s) => s.result === "fail" && ok(s.screenshot));
+  const s = f ?? [...steps].reverse().find((x) => ok(x.screenshot));
+  if (!s?.screenshot) return null;
+  const size = picSize(path.join(dir, s.screenshot)) ?? { width: 1280, height: 800 };
+  return { src: `/watch-files/${id}/${s.screenshot}`, ...size, boxes: [], mark: f ? "fail" : null };
+}
+/** A journey's picture: the failed or changed step's own screenshot, with Retake's boxes where it has them; otherwise the last step's. */
+function journeyPic(last: RunRecord | null): Pic | null {
+  if (!last?.dir || !fs.existsSync(last.dir)) return null;
+  const steps = readSteps(last.dir);
+  if (last.status === "changed" && last.changes[0]) {
+    const c = last.changes[0];
+    const rel = c.after && fs.existsSync(path.join(last.dir, c.after)) ? c.after : steps.find((s) => s.n === c.n)?.screenshot ?? null;
+    if (rel && fs.existsSync(path.join(last.dir, rel))) {
+      const snaps = readSnapshots(last.dir);
+      const after = snaps.find((s) => s.n === c.n && s.shot === c.after) ?? snaps.find((s) => s.n === c.n);
+      const size = picSize(path.join(last.dir, rel)) ?? { width: 1280, height: 800 };
+      return { src: `/watch-files/${last.session}/${rel}`, ...size, boxes: changedBoxes(after, c), mark: "changed" };
+    }
+  }
+  return sessionPic(last.dir, last.session, steps);
+}
+
 export function watchRoutes(deps: WatchDeps) {
   const live = new Map<string, Live>();
   const watchers = new Map<string, Set<(state: unknown) => void>>();
@@ -176,6 +219,69 @@ export function watchRoutes(deps: WatchDeps) {
   /** The journey a session is the last run of, if any. */
   const journeyOfSession = (session: string) => journeyStates(deps.root).find((j) => j.session === session)?.name ?? null;
   const projectOfSession = (session: string) => { const j = journeyOfSession(session); return j ? projectOfJourney(listProjects(deps.root), j)?.id ?? null : null; };
+
+  /** Journey titles to names, kept a moment: the sessions list asks once per session. */
+  let titlesAt = 0, titles = new Map<string, string>();
+  const journeyTitles = () => {
+    if (Date.now() - titlesAt > 3000) { titles = new Map(journeyStates(deps.root).map((j) => [j.title, j.name])); titlesAt = Date.now(); }
+    return titles;
+  };
+  /** The journey a session folder ran: its journey.json, else (a test tried by hand) the journey with its title. */
+  function journeyOfDir(dir: string): string | null {
+    try { const j = JSON.parse(fs.readFileSync(path.join(dir, "journey.json"), "utf8")) as { journey?: string }; if (j?.journey) return String(j.journey); } catch { /* none */ }
+    const t = readMeta(dir)?.title?.replace(/ · tried by hand$/, "");
+    return t ? journeyTitles().get(t) ?? null : null;
+  }
+  /** A picture a note points at, when it is in its session's folder. */
+  const notePic = (id: string, file: string | null | undefined): Pic | null => {
+    const rel = file ? /(?:^|\/)((?:shots|snapshots)\/[A-Za-z0-9._-]+)$/.exec(file)?.[1] : null;
+    const dir = dirFor(id);
+    if (!rel || !dir || !fs.existsSync(path.join(dir, rel))) return null;
+    return { src: `/watch-files/${id}/${rel}`, ...(picSize(path.join(dir, rel)) ?? { width: 1280, height: 800 }), boxes: [], mark: null };
+  };
+  const clockSec = (t: string | null | undefined) => { const m = /^(\d+):(\d{2})$/.exec(String(t ?? "")); return m ? +m[1] * 60 + +m[2] : null; };
+  /** One request sent to the agent, as the window shows it: what it is about in a line, its four steps, its pictures and places. */
+  function requestView(t: RequestTimeline, spotTitles?: Map<string, string>) {
+    const id = path.basename(t.dir);
+    const dir = dirFor(id);
+    if (!dir) return null;
+    type Note = { note?: string; kind?: string; time?: string; at?: string; url?: string; screenshot?: string | null; step?: { n: number; intent: string } | null };
+    let brief: { title?: string; at?: string; notes?: Note[]; spotted?: { project?: string; all?: boolean } } = {};
+    try { brief = JSON.parse(fs.readFileSync(path.join(dir, `${t.request}.json`), "utf8")); } catch { /* the queue line alone */ }
+    const notes = brief.notes ?? [];
+    const journey = journeyOfDir(dir);
+    const project = brief.spotted?.project ?? (journey ? projectOfJourney(listProjects(deps.root), journey)?.id ?? null : null);
+    const sessionTitle = maskEmails(brief.title ?? readMeta(dir)?.title ?? id);
+    const firstLine = (s: string) => { const m = /^(.+?[.!?])(\s|$)/.exec(s); return (m ? m[1] : s).replace(/\.$/, ""); };
+    const said = (n: Note) => {
+      const x = n.note?.trim() ?? "";
+      const told = /^Step \d+, “(.+?)”, (failed|looks different)/.exec(x);
+      if (told) return `“${told[1]}” ${told[2]}`;
+      if (x) return firstLine(x);
+      return n.step ? `Unclear at “${n.step.intent}”` : "Unclear";
+    };
+    const spotTitle = spotTitles?.get(`${id}#${t.request}`) ?? null;
+    const what = brief.spotted?.all ? `All ${notes.length} things Watch spotted` : spotTitle ?? (notes.length === 1 ? said(notes[0]) : notes.length ? `${notes.length} notes on “${sessionTitle.replace(/ · tried by hand$/, "")}”` : sessionTitle);
+    const places = notes.map((n) => ({ text: maskEmails(said(n)), step: n.step?.n ?? null, intent: n.step ? maskEmails(n.step.intent) : null, time: n.time ?? null, href: fs.existsSync(path.join(dir, "session.json")) ? `/watch/${id}${clockSec(n.time) !== null ? `?t=${clockSec(n.time)}` : ""}` : null, pic: notePic(id, n.screenshot) }));
+    return {
+      session: id, request: t.request, what: maskEmails(what), sessionTitle, journey, project, notes: t.notes || notes.length, state: t.state,
+      times: [t.times[0] ?? brief.at ?? null, ...t.times.slice(1)], pr: t.pr, spotted: !!brief.spotted || !!spotTitle,
+      pic: places.find((x) => x.pic)?.pic ?? (journey ? journeyPic(readLast(deps.root, journey)) : null),
+      href: `/watch/request?s=${encodeURIComponent(id)}&r=${encodeURIComponent(t.request)}`, places,
+    };
+  }
+  /** The requests of a project, newest first, and which finding each single one was. */
+  function requestsOf(project: string | null) {
+    const pr = listProjects(deps.root).find((x) => x.id === project) ?? null;
+    const spotTitles = new Map<string, string>();
+    if (pr) {
+      try {
+        const st = readSpotState(deps.root), fs2 = spotProjectCached(deps.root, pr).findings;
+        for (const [sig, v] of Object.entries(st.sent)) { const f = fs2.find((x) => x.sig === sig); if (f && v && typeof v === "object" && "session" in v && "request" in v) spotTitles.set(`${v.session}#${v.request}`, f.title); }
+      } catch { /* none spotted */ }
+    }
+    return requestTimelines(watchRoot()).map((t) => requestView(t, spotTitles)).filter((r): r is NonNullable<typeof r> => !!r && r.project === project).reverse();
+  }
 
   /** One project as the list shows it: its line, its journeys, its sites, and the order Next walks.
       With no project asked for, the first that needs a look, else the first. */
@@ -223,7 +329,11 @@ export function watchRoutes(deps: WatchDeps) {
       const reason = r.status === "failed" ? r.reason : r.status === "skipped" ? ("why" in r ? r.why : null) : null;
       // The test Try it yourself goes on to from this one (Next on its last card, and Next beside Try it yourself).
       const tryNext = nextTryName(runNames, n, rows.map((x) => ({ name: x.name, title: x.title, status: x.status })), (k) => byName.get(k)?.status !== "skipped");
-      return { name: n, title: r.title, short: shortOf(n), status: r.status, session: has ? last!.session : null, seconds: has ? Math.round(watchSeconds(last!.dir)) : 0, chapter: chapters.get(n) ?? null, reason, tryNext };
+      // Its picture, when it started, how many steps it has and where it broke: the row and the card say these.
+      const steps = has ? readSteps(last!.dir) : [];
+      const failAt = r.status === "failed" ? steps.find((x) => x.result === "fail")?.n ?? null : null;
+      return { name: n, title: r.title, short: shortOf(n), status: r.status, session: has ? last!.session : null, seconds: has ? Math.round(watchSeconds(last!.dir)) : 0, chapter: chapters.get(n) ?? null, reason, tryNext,
+        at: has ? readMeta(last!.dir)?.startedAt ?? last!.at : null, steps: steps.length, failAt, pic: has && r.status !== "skipped" ? journeyPic(last) : null };
     });
     const order = run.map((x) => ({ name: x.name, href: x.status === "failed" || x.status === "changed" ? `/watch/j/${x.name}` : x.session ? `/watch/${x.session}` : `/watch/j/${x.name}`, loud: x.status === "failed" || x.status === "changed" }));
     const seconds = run.reduce((a, x) => a + x.seconds, 0);
@@ -261,8 +371,10 @@ export function watchRoutes(deps: WatchDeps) {
   }
 
   /** One finding as the window shows it: e-mail addresses never on screen, a picture only when it is there. */
-  function spottedView(f: Finding, sent: boolean) {
+  function spottedView(f: Finding, sent: boolean, request: ReturnType<typeof requestView> | null = null) {
     return {
+      // Where the request it went in stands: Sent, Seen, Working, Fixed.
+      request: request && { state: request.state, times: request.times, pr: request.pr, href: request.href },
       sig: f.sig, kind: f.kind, title: maskEmails(f.title), rule: f.rule, ruleFrom: f.ruleFrom, severity: f.severity, suggestion: maskEmails(f.suggestion),
       evidence: f.evidence.map(maskEmails), provenance: f.provenance, sent, more: f.more,
       places: f.places.map((p) => {
@@ -389,6 +501,8 @@ export function watchRoutes(deps: WatchDeps) {
         id, title: meta.title, startedAt: meta.startedAt, endedAt: meta.endedAt, video: meta.video,
         live: alive(l) && !meta.endedAt,
         steps: steps.length, passed: steps.filter((s) => s.result === "pass").length, failed: steps.filter((s) => s.result === "fail").length, flags: flags.length,
+        // A real frame from it for its row, and the journey it ran, when it was one.
+        pic: sessionPic(dir, id, steps), journey: journeyOfDir(dir),
       };
     }).filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   }
@@ -614,6 +728,26 @@ export function watchRoutes(deps: WatchDeps) {
       if (accepted.length) deps.activity("journey-accepted", { names: accepted });
       return json(res, 200, { accepted });
     }
+    // ---- what the computer and the agent are doing: the requests, the runs, the tests tried by hand ----
+    if (p === "/api/watch/activity" && req.method === "GET") {
+      const v = projectView(url.searchParams.get("project"));
+      const pr = listProjects(deps.root).find((x) => x.id === v.project) ?? null;
+      const sessions = list().filter((x) => !!x.journey && !!pr?.journeys.includes(x.journey)).map((x) => ({
+        id: x.id, title: maskEmails(x.title), startedAt: x.startedAt, endedAt: x.endedAt, steps: x.steps, passed: x.passed, failed: x.failed,
+        byHand: / · tried by hand$/.test(x.title), live: x.live, journey: x.journey, pic: x.pic,
+      }));
+      return json(res, 200, { project: v.project, requests: requestsOf(v.project).map(({ places: _p, ...r }) => r), sessions });
+    }
+    if (p === "/api/watch/request" && req.method === "GET") {
+      const s = url.searchParams.get("s") ?? "", r = url.searchParams.get("r") ?? "";
+      if (!safeId(s) || !/^fix-request(?:-\d+)?$/.test(r)) return json(res, 404, { error: "There is no such request." });
+      const t = requestTimelines(watchRoot()).find((x) => path.basename(x.dir) === s && x.request === r);
+      const dir = dirFor(s);
+      const journey = dir ? journeyOfDir(dir) : null;
+      const project = journey ? projectOfJourney(listProjects(deps.root), journey)?.id ?? null : null;
+      const found = t ? (requestsOf(project).find((x) => x.session === s && x.request === r) ?? requestView(t)) : null;
+      return found ? json(res, 200, found) : json(res, 404, { error: "There is no such request." });
+    }
     // ---- what was spotted in the interface ----
     if (p === "/api/watch/spotted" && req.method === "GET") {
       const r = spottedFor(url.searchParams.get("project") ?? projectView(null).project);
@@ -621,11 +755,12 @@ export function watchRoutes(deps: WatchDeps) {
       const st = readSpotState(deps.root);
       const kinds = [...new Set(r.sp.findings.map((f) => f.kind))];
       const n = r.sp.findings.length, unsent = r.sp.findings.filter((f) => !st.sent[f.sig]).length;
+      const reqs = n - unsent ? requestsOf(r.pr.id) : [];
       return json(res, 200, {
         project: r.pr.id, line: spottedLine(n), empty: NOTHING,
         // Fix all: there while something in the list has not gone to the agent; once all of it has, what happened.
         all: { count: n, unsent, line: n && !unsent ? sentAllLine(n) : null },
-        groups: (Object.keys(KIND_WORDS) as (keyof typeof KIND_WORDS)[]).filter((k) => kinds.includes(k)).map((k) => ({ kind: k, words: KIND_WORDS[k], items: r.sp.findings.filter((f) => f.kind === k).map((f) => spottedView(f, !!st.sent[f.sig])) })),
+        groups: (Object.keys(KIND_WORDS) as (keyof typeof KIND_WORDS)[]).filter((k) => kinds.includes(k)).map((k) => ({ kind: k, words: KIND_WORDS[k], items: r.sp.findings.filter((f) => f.kind === k).map((f) => { const s = st.sent[f.sig]; return spottedView(f, !!s, s ? reqs.find((x) => x.session === s.session && x.request === s.request) ?? null : null); }) })),
         rules: r.sp.rules.from, looked: r.sp.looked, older: r.sp.older, dismissed: r.sp.dismissed,
       });
     }
