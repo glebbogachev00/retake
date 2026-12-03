@@ -20,6 +20,7 @@
  * compared with.
  */
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Locator, Page } from "playwright";
@@ -277,7 +278,40 @@ function tracked(w: WatchInternal, page: Page, made: string[] = []): { w: Watch;
 const USER_SEL = 'input[autocomplete="username"], input[type="email"], input[name="loginName"], input[name="username"], input[name="email"], input[name="login"]';
 const PASS_SEL = 'input[type="password"]';
 const CODE_SEL = 'input[autocomplete="one-time-code"], input[name="code"], input[name="otp"], input[name="totp"], input#code';
-let lastCode = "";
+/**
+ * Each authenticator code works once. A code is spent for every run on this Mac, not only this
+ * process: two runs that sign in as the same account within one 30-second period would otherwise
+ * send the same code, and the second is refused ("This code was already used"). So the period
+ * each saved login last used is kept in a small file, and a sign-in that finds its period already
+ * spent waits for the next code. The wait is a real one, never a journey pause that Try it
+ * yourself shortens.
+ */
+const TOTP_PERIOD_MS = 30_000;
+const usedCodesFile = () => process.env.RETAKE_TOTP_USED_FILE ?? path.join(os.homedir(), ".retake", "totp-used.json");
+function readUsedPeriods(): Record<string, number> {
+  try { return JSON.parse(fs.readFileSync(usedCodesFile(), "utf8")) as Record<string, number>; } catch { return {}; }
+}
+/** The period this login's last code belongs to, or null when none was used. */
+export function lastUsedPeriod(login: string): number | null {
+  const v = readUsedPeriods()[login];
+  return typeof v === "number" ? v : null;
+}
+export function markCodeUsed(login: string, period: number): void {
+  try {
+    const all = readUsedPeriods();
+    all[login] = period;
+    // Old entries are dropped: only the current period can ever matter.
+    for (const [k, v] of Object.entries(all)) if (v < period - 2) delete all[k];
+    fs.mkdirSync(path.dirname(usedCodesFile()), { recursive: true });
+    fs.writeFileSync(usedCodesFile(), JSON.stringify(all), { mode: 0o600 });
+  } catch { /* a code is still refused at worst, and then waited for */ }
+}
+/** How long until a fresh code, when this login already spent the current one; 0 when it has not. */
+export function waitForFreshCode(login: string, now = Date.now()): number {
+  const period = Math.floor(now / TOTP_PERIOD_MS);
+  return lastUsedPeriod(login) === period ? (period + 1) * TOTP_PERIOD_MS - now + 500 : 0;
+}
+const realSleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 async function visible(page: Page, sel: string) {
   const l = page.locator(sel);
@@ -333,10 +367,11 @@ export async function signInOn(page: Page, url: string | undefined, o: SignInOpt
     }
     if (code) {
       if (++tries.code > 2) throw new Error("the authenticator code was refused twice — stopped, so the account is not locked");
-      let c = totp(key!);
-      // The same code twice is refused: wait for the next one.
-      if (c === lastCode) { await page.waitForTimeout(30_500 - (Date.now() % 30_000)); c = totp(key!); }
-      lastCode = c;
+      // A code this login already spent (in this run or another) is refused: wait for the next one.
+      const wait = waitForFreshCode(saved);
+      if (wait > 0) await realSleep(wait);
+      const c = totp(key!);
+      markCodeUsed(saved, Math.floor(Date.now() / TOTP_PERIOD_MS));
       await code.fill(c);
       await submit(code);
     } else if (pass) {
