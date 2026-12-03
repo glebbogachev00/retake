@@ -27,6 +27,7 @@
 <link rel="stylesheet" href="/watch-landing.css">
 <script src="/landing.js" defer></script>
 <script src="/split.js" defer></script>
+<script src="/clips.js" defer></script>
 </head>
 <body class="split-layout">
 <a class="skip" href="#main">Skip to content</a>
@@ -159,6 +160,20 @@
     <details><summary>Will the video update automatically?<span aria-hidden="true">+</span></summary><p>The flow is reusable, not self-healing. Ask your agent to rerun it after a change. If buttons, selectors, or the workflow have changed, it may need to update the steps first.</p></details>
     <details><summary>Is Retake free?<span aria-hidden="true">+</span></summary><p>Retake is open source under the MIT license. Recording uses your computer. Your coding agent and any optional model or narration services may have their own costs.</p></details>
   </div></div></section>
+  <section class="clips-section wrap" id="clips" aria-labelledby="clips-title">
+    <div class="section-marker"><span id="clips-title">Watch and Try it yourself</span></div>
+    <div class="clips">
+      <figure class="clip">
+        <div class="clip-frame"><video class="clip-video" muted loop playsinline controls preload="none" width="1280" height="960" poster="/media/watch-run-capture-v1.jpg" aria-label="Retake Watch replaying a test of Capture by itself: it searches the board for pricing and opens the Pricing thread, then says one line changed from “the two teams” to “the three teams”."><source src="/media/watch-run-capture-v1.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden aria-label="Pause the Watch clip"><span aria-hidden="true"></span></button></div>
+        <figcaption><strong>Watch:</strong> your app’s key flows run every night; you see what changed.</figcaption>
+      </figure>
+      <figure class="clip">
+        <div class="clip-frame"><video class="clip-video" muted loop playsinline controls preload="none" width="1280" height="960" poster="/media/try-it-yourself-capture-v1.jpg" aria-label="Try it yourself on Capture: the guide bar outlines the search field with the word to type, the person types it, presses Do it for me on the next step, and the last card says all 3 steps went as expected."><source src="/media/try-it-yourself-capture-v1.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden aria-label="Pause the Try it yourself clip"><span aria-hidden="true"></span></button></div>
+        <figcaption><strong>Try it yourself:</strong> do the test by hand, with every step and value ready.</figcaption>
+      </figure>
+    </div>
+    <p class="clips-note">Recorded with Retake on Capture.</p>
+  </section>
   <section class="closing wrap"><div class="closing-mark" aria-hidden="true"><svg class="mark" viewBox="0 0 64 64" width="38" height="38" aria-hidden="true" focusable="false"><rect class="mark-tile" width="64" height="64" rx="14"/><rect class="take t1" x="16" y="12" width="12" height="6" rx="3"/><rect class="take t2" x="16" y="21" width="20" height="6" rx="3"/><rect class="take t4" x="16" y="39" width="20" height="6" rx="3"/><rect class="take t5" x="16" y="48" width="12" height="6" rx="3"/><rect class="take keep" x="16" y="30" width="36" height="6" rx="3"/></svg></div><h2>What should your<br>agent record next?</h2><a class="button primary" href="#connect">Connect your agent <span aria-hidden="true">↗</span></a><p>Pick one flow. Start with a preview.</p></section>
 </main>
 <footer class="footer wrap"><a class="brand" href="#"><img src="/favicon.svg" width="23" height="23" alt=""><span>Retake</span></a><span>Built by <a href="https://x.com/Peaceful_HN">Gleb</a>. Used for real recordings.</span><div><a href="/docs/">Docs ↗</a><a href="https://github.com/glebbogachev00/retake">GitHub ↗</a><a href="https://github.com/glebbogachev00/retake/issues">Report a bug ↗</a><a href="https://github.com/glebbogachev00/retake/blob/main/LICENSE">MIT license</a></div></footer>
