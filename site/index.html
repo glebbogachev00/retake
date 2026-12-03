@@ -68,36 +68,30 @@
     <div class="section-marker"><span>Retake Watch</span><span class="mono marker-right">retake watch</span></div>
     <div class="watch-grid">
       <div class="watch-copy">
-        <h2 id="watch-title">Retake Watch<br><span>Testing you can watch.</span></h2>
-        <p class="watch-lede">Give it your app’s address. Retake suggests the flows worth checking, your agent runs them in a real browser, and you watch live or replay later. Every step is compared with the last good run.</p>
+        <h2 id="watch-title">Retake Watch<br><span>Watch your agent<br class="wide-only"> test your app.</span></h2>
+        <p class="watch-lede">Your agent goes through your app in a real browser, step by step. Watch it live or replay it later, and see exactly what it saw and what changed since the last good run.</p>
         <ul class="watch-points">
-          <li><strong>Nothing to write.</strong> Retake looks around your app and suggests what to check. Tick the ones you want.</li>
-          <li><strong>Watch live, or replay later.</strong> Pause at any step, or play the whole run at 2×.</li>
-          <li><strong>Catches what tests miss.</strong> Each step is checked against the last good run: the words and the picture.</li>
-          <li><strong>Your notes become fixes.</strong> Press Unclear, say why, and the note goes to your agent.</li>
-          <li><strong>Quiet until something changes.</strong> Checked after every deploy and every night. Send a run to your team as one link.</li>
+          <li><strong>It notices what reads wrong, not only what breaks.</strong> The same thing under two names, the same information shown twice, a screen of clutter. Each comes with its proof: the words counted, the spot outlined on the screenshot.</li>
+          <li><strong>Your note becomes the fix.</strong> Press Unclear on any moment, or Send to agent on something it spotted, and it reaches your agent as a fix request.</li>
+          <li><strong>Nothing to write.</strong> Give it your app’s address and it suggests the flows worth checking. Tick the ones you want.</li>
         </ul>
+        <p class="watch-quiet">Runs again after each deploy, once you switch it on. Silent unless something changed.</p>
         <div class="watch-start"><code>npx retake-demos https://your.app</code><span>Opens Retake on your machine and suggests what to watch. Nothing to set up. Free and open source.</span></div>
         <a class="setup-docs-link" href="/docs/watch">How Watch works ↗</a>
       </div>
       <figure class="watch-shot">
-        <div class="wscreen" role="img" aria-label="The Retake Watch window during a live test of Capture, a thought-catching app. The project switcher reads Capture. The session, Capture · Read a thread, is paused, so the button reads Play. The picture shows Capture’s Pricing thread: where it stands, and what is next. Under it: Open the Pricing thread, expecting where it stands and what is next, Passed. Then the Next and Unclear buttons and a note field, and the steps, where Open Threads carries the note: Which thread did I add to last?">
-          <div class="ws-chrome" aria-hidden="true"><span class="ws-dots"><i></i><i></i><i></i></span><span class="ws-url">localhost:4310/watch</span></div>
-          <div class="ws-top" aria-hidden="true"><span class="ws-brand"><svg viewBox="0 0 64 64" width="18" height="18"><rect width="64" height="64" rx="14" fill="#1a1c1e"/><g fill="#eceee9"><rect x="16" y="12" width="12" height="6" rx="3" opacity=".55"/><rect x="16" y="21" width="20" height="6" rx="3" opacity=".8"/><rect x="16" y="39" width="20" height="6" rx="3" opacity=".8"/><rect x="16" y="48" width="12" height="6" rx="3" opacity=".55"/></g><rect x="16" y="30" width="36" height="6" rx="3" fill="#e8b04b"/></svg>Retake</span><span class="ws-proj">Capture <i>▾</i></span><span class="ws-areas"><span class="on">Watch</span><span>Demos</span></span></div>
-          <div class="ws-main" aria-hidden="true">
-            <div class="ws-head"><span class="ws-back">‹</span><span class="ws-title">Capture · Read a thread</span><span class="ws-pp"><svg width="9" height="9" viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>Play</span></div>
-            <div class="ws-stage"><div class="ws-win-top"><span class="ws-dots"><i></i><i></i><i></i></span><span class="ws-rec"><span>[</span> <i></i>REC · LIVE <span>]</span></span><span class="ws-addr">localhost:3179/app</span></div><img src="/media/watch-capture-thread.jpg" alt="" width="1280" height="640" loading="lazy"></div>
-            <p class="ws-now">Open the Pricing thread <span class="ws-exp">— expecting where it stands, and what is next</span></p>
-            <p class="ws-verdict"><b>Passed</b> — Leaning towards seats; next, a one-page pricing outline</p>
-            <div class="ws-act"><span class="ws-btn go">Next</span><span class="ws-btn">Unclear<kbd>U</kbd></span><span class="ws-note">Note on this moment…</span></div>
-            <ol class="ws-steps">
-              <li class="pass"><span class="ws-h2">Read a thread</span><span class="row"><span class="m">✓</span><span>Open the board</span></span></li>
-              <li class="flagged"><span class="row"><span class="m">⚑</span><span>Open Threads<span class="n">“Which thread did I add to last?”</span></span></span></li>
-              <li class="pass"><span class="row"><span class="m">✓</span><span>Open the Pricing thread</span></span></li>
-            </ol>
-          </div>
-        </div>
+        <div class="wscreen"><div class="ws-chrome" aria-hidden="true"><span class="ws-dots"><i></i><i></i><i></i></span><span class="ws-url">localhost:4310/watch</span></div><div class="clip-frame"><video class="clip-video" muted loop playsinline controls preload="none" width="1280" height="960" poster="/media/watch-run-capture-v1.jpg" aria-label="The Retake Watch window replaying a test of Capture, recorded with Retake: by itself it searches the board for pricing and opens the Pricing thread while the steps tick off, then says one line changed from “the two teams” to “the three teams”."><source src="/media/watch-run-capture-v1.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden aria-label="Pause the Watch clip"><span aria-hidden="true"></span></button></div></div>
       </figure>
+    </div>
+    <div class="watch-grid watch-try">
+      <figure class="watch-shot">
+        <div class="wscreen"><div class="ws-chrome" aria-hidden="true"><span class="ws-dots"><i></i><i></i><i></i></span><span class="ws-url">localhost:3291/app</span></div><div class="clip-frame"><video class="clip-video" muted loop playsinline controls preload="none" width="1280" height="960" poster="/media/try-it-yourself-capture-v1.jpg" aria-label="Try it yourself on Capture, recorded with Retake: a bar along the bottom outlines the search field and has the word to type ready; the person types it, presses Do it for me on the next step, and the last card says all 3 steps went as expected."><source src="/media/try-it-yourself-capture-v1.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden aria-label="Pause the Try it yourself clip"><span aria-hidden="true"></span></button></div></div>
+      </figure>
+      <div class="watch-copy">
+        <h3 class="watch-beat" id="try-title">Try it yourself.<br><span>You do the clicking.</span></h3>
+        <p class="watch-lede">Run any test by hand. Retake opens your app, outlines each step and has every value ready. Do a step yourself or press Do it for me; each one is still checked.</p>
+        <a class="setup-docs-link" href="/docs/watch#try">How Try it yourself works ↗</a>
+      </div>
     </div>
   </section>
 
@@ -160,20 +154,6 @@
     <details><summary>Will the video update automatically?<span aria-hidden="true">+</span></summary><p>The flow is reusable, not self-healing. Ask your agent to rerun it after a change. If buttons, selectors, or the workflow have changed, it may need to update the steps first.</p></details>
     <details><summary>Is Retake free?<span aria-hidden="true">+</span></summary><p>Retake is open source under the MIT license. Recording uses your computer. Your coding agent and any optional model or narration services may have their own costs.</p></details>
   </div></div></section>
-  <section class="clips-section wrap" id="clips" aria-labelledby="clips-title">
-    <div class="section-marker"><span id="clips-title">Watch and Try it yourself</span></div>
-    <div class="clips">
-      <figure class="clip">
-        <div class="clip-frame"><video class="clip-video" muted loop playsinline controls preload="none" width="1280" height="960" poster="/media/watch-run-capture-v1.jpg" aria-label="Retake Watch replaying a test of Capture by itself: it searches the board for pricing and opens the Pricing thread, then says one line changed from “the two teams” to “the three teams”."><source src="/media/watch-run-capture-v1.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden aria-label="Pause the Watch clip"><span aria-hidden="true"></span></button></div>
-        <figcaption><strong>Watch:</strong> your app’s key flows run every night; you see what changed.</figcaption>
-      </figure>
-      <figure class="clip">
-        <div class="clip-frame"><video class="clip-video" muted loop playsinline controls preload="none" width="1280" height="960" poster="/media/try-it-yourself-capture-v1.jpg" aria-label="Try it yourself on Capture: the guide bar outlines the search field with the word to type, the person types it, presses Do it for me on the next step, and the last card says all 3 steps went as expected."><source src="/media/try-it-yourself-capture-v1.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden aria-label="Pause the Try it yourself clip"><span aria-hidden="true"></span></button></div>
-        <figcaption><strong>Try it yourself:</strong> do the test by hand, with every step and value ready.</figcaption>
-      </figure>
-    </div>
-    <p class="clips-note">Recorded with Retake on Capture.</p>
-  </section>
   <section class="closing wrap"><div class="closing-mark" aria-hidden="true"><svg class="mark" viewBox="0 0 64 64" width="38" height="38" aria-hidden="true" focusable="false"><rect class="mark-tile" width="64" height="64" rx="14"/><rect class="take t1" x="16" y="12" width="12" height="6" rx="3"/><rect class="take t2" x="16" y="21" width="20" height="6" rx="3"/><rect class="take t4" x="16" y="39" width="20" height="6" rx="3"/><rect class="take t5" x="16" y="48" width="12" height="6" rx="3"/><rect class="take keep" x="16" y="30" width="36" height="6" rx="3"/></svg></div><h2>What should your<br>agent record next?</h2><a class="button primary" href="#connect">Connect your agent <span aria-hidden="true">↗</span></a><p>Pick one flow. Start with a preview.</p></section>
 </main>
 <footer class="footer wrap"><a class="brand" href="#"><img src="/favicon.svg" width="23" height="23" alt=""><span>Retake</span></a><span>Built by <a href="https://x.com/Peaceful_HN">Gleb</a>. Used for real recordings.</span><div><a href="/docs/">Docs ↗</a><a href="https://github.com/glebbogachev00/retake">GitHub ↗</a><a href="https://github.com/glebbogachev00/retake/issues">Report a bug ↗</a><a href="https://github.com/glebbogachev00/retake/blob/main/LICENSE">MIT license</a></div></footer>
