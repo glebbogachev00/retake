@@ -9,6 +9,7 @@
  *   retake watch accept <journey>                 the last run is the new normal
  *   retake watch schedule on                      each night, and whenever the app has a new version
  *   retake watch suggest <url>                    journeys worth watching on an app; `watch add <url> --pick 1,3` writes them
+ *   retake watch spot <project|journey|all>       what Watch spotted in the interface, each with its proof
  *
  *   retake demo describe <name> <url> "<what>"    scout + model → demos/<name>.yaml
  *   retake demo validate | dry demos/x.yaml       schema check; every selector and wait, no camera
@@ -1907,7 +1908,9 @@ watchCmd
     let release = opts.scheduled ? takeRunLock(root) : null;
     for (let i = 0; opts.scheduled && !release && i < 180; i++) { await new Promise((ok) => setTimeout(ok, 10_000)); release = takeRunLock(root); }
     try {
-      const { runs } = await runBatch({ root, out: watchOut(root), journeys: chosen, trigger: opts.scheduled ? "nightly" : "hand", scheduled: opts.scheduled, headed: opts.headed, log: say, asked: !opts.scheduled && which !== "all" });
+      // A judge, when one is set up, looks at the screens that changed for what Watch spots in the interface.
+      const { spotLooker } = await import("./ext/spot-look.js");
+      const { runs } = await runBatch({ root, out: watchOut(root), journeys: chosen, trigger: opts.scheduled ? "nightly" : "hand", scheduled: opts.scheduled, headed: opts.headed, log: say, asked: !opts.scheduled && which !== "all", look: spotLooker().looker });
       if (runs.some((r) => r.status === "failed")) process.exitCode = 2;
       else if (runs.some((r) => r.status === "changed")) process.exitCode = 3;
       if (opts.scheduled) {
@@ -1982,6 +1985,40 @@ watchCmd
   });
 
 watchCmd
+  .command("spot")
+  .argument("<what>", "a project (watch/<project>/), a journey, or all")
+  .option("--look", "also have a model look at every screen of the latest runs against the picture checklist (needs the claude or codex CLI)", false)
+  .description("what Watch spotted in the interface after the journeys ran: the same thing named differently, data shown twice, walls of text, refresh controls, clutter; each with its proof, for the person to decide")
+  .action(async (what: string, opts: { look: boolean }) => {
+    const { listJourneys, pickJourneys } = await import("./watch/journey-store.js");
+    const { listProjects, projectOfJourney } = await import("./watch/projects.js");
+    const { latestSteps, lookAt, spotProject, spotReport } = await import("./watch/spotted.js");
+    const root = process.cwd();
+    const projects = listProjects(root);
+    const chosen = pickJourneys(listJourneys(root), what, (j) => projectOfJourney(projects, j.name)?.id ?? "");
+    const names = chosen.map((j) => j.name);
+    if (opts.look) {
+      const { spotLooker } = await import("./ext/spot-look.js");
+      const { looker, why } = spotLooker();
+      if (!looker) say(`· no model looked at the pictures: ${why}`);
+      else {
+        const steps = latestSteps(root, names);
+        say(`looking at ${steps.length} screen${steps.length === 1 ? "" : "s"} with ${looker.name}, one at a time (screens looked at before are answered from memory)…`);
+        const r = await lookAt(steps, looker, { log: say });
+        if (r.failed) say(`· ${r.failed} screen${r.failed === 1 ? " was" : "s were"} not looked at`);
+      }
+    }
+    let first = true;
+    for (const p of projects) {
+      const mine = p.journeys.filter((j) => names.includes(j));
+      if (!mine.length) continue;
+      if (!first) say("");
+      first = false;
+      for (const l of spotReport(spotProject(root, p, mine.length === p.journeys.length ? undefined : mine), { name: p.name, outRoot: watchOut(root), root })) say(l);
+    }
+  });
+
+watchCmd
   .command("check")
   .option("--scheduled", "started by `retake watch schedule`: quiet unless an app has a new version", false)
   .description("look at each app's live address for a new version; run that app's journeys when there is one (seen twice in a row)")
@@ -1990,7 +2027,8 @@ watchCmd
     const { notify } = await import("./schedule.js");
     const root = process.cwd();
     // By hand, the terminal is where the person is looking: the same sentence, no notification.
-    const results = await checkForDeploys({ root, out: watchOut(root), scheduled: opts.scheduled, log: say, notify: opts.scheduled ? notify : (_t, b) => say(b) });
+    const { spotLooker } = await import("./ext/spot-look.js");
+    const results = await checkForDeploys({ root, out: watchOut(root), scheduled: opts.scheduled, log: say, notify: opts.scheduled ? notify : (_t, b) => say(b), look: spotLooker().looker });
     if (results === null) { if (!opts.scheduled) say("a run is already going — this look can wait for the next one"); return; }
     const ran = results.flatMap((r) => r.runs ?? []);
     if (ran.some((r) => r.status === "failed")) process.exitCode = 2;

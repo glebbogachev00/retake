@@ -56,8 +56,9 @@ export type FlagRecord = {
   note: string;
   screenshot: string | null;
   url: string;
-  /** "hand": written on the card while the person did the test themselves. */
-  source: "live" | "replay" | "hand";
+  /** "hand": written on the card while the person did the test themselves.
+      "spotted": something Watch spotted in the interface, sent by the person with Send to agent. */
+  source: "live" | "replay" | "hand" | "spotted";
   /** The fix request this went out in, once it has. */
   fix?: string;
 };
@@ -301,7 +302,9 @@ export function renderFixBrief(meta: SessionMeta, dir: string, notes: FixNote[])
   const out = [
     `# Fix request: ${meta.title}`,
     "",
-    notes.length && notes.every((n) => n.source === "hand")
+    notes.length && notes.every((n) => n.source === "spotted")
+      ? `After the tests ran, Watch read what the app's screens say and spotted ${notes.length === 1 ? "something" : `${notes.length} things`} in the interface: an inconsistency, something shown twice, clutter or a wall of text. The person read ${notes.length === 1 ? "it" : "them"} and chose to send ${notes.length === 1 ? "it" : "them"} to you. Below is what was spotted, the rule it goes against, where, the evidence, and a suggestion. The suggestion is a starting point, not an order. Check each against the app first: decide whether it is a real problem, change only what it is about, and say plainly what you changed and what you left, and why.`
+      : notes.length && notes.every((n) => n.source === "hand")
       ? `A person did this test themselves, step by step, and wrote ${notes.length === 1 ? "a note" : `${notes.length} notes`} on what looked wrong or unclear. Each one below is the step they were on, what they saw and what they said. Check each note against the app first: decide whether it is a real problem, fix the ones that are, and say plainly which you left and why. Do not change anything else.`
       : `A person watched an AI test this app and flagged ${notes.length === 1 ? "one moment" : `${notes.length} moments`} that worked but did not look clear. Each one below is what they saw and what they said. Make each moment clear; do not change what the app does unless the note asks for it.`,
     "",
@@ -310,7 +313,11 @@ export function renderFixBrief(meta: SessionMeta, dir: string, notes: FixNote[])
     "",
   ];
   notes.forEach((n, i) => {
-    out.push(`## ${i + 1}. ${n.note ? `“${n.note}”` : "Unclear (no note written)"}`, "");
+    if (n.source === "spotted") {
+      // Watch's words, not the person's: the finding and its evidence, as Watch wrote them.
+      const [head, ...rest] = n.note.split("\n");
+      out.push(`## ${i + 1}. ${head}`, "", ...rest.map((l) => `- ${l}`), "");
+    } else out.push(`## ${i + 1}. ${n.note ? `“${n.note}”` : "Unclear (no note written)"}`, "");
     if (n.step) {
       out.push(`- Step ${n.step.n}${n.step.scenario ? ` (${n.step.scenario})` : ""}: ${n.step.intent}`);
       out.push(`- Expected: ${n.step.expect}`);
@@ -332,10 +339,11 @@ export const queueFile = (watchRoot: string) => path.join(watchRoot, "fix-queue.
  * went in, and one line on the queue an agent watches. Null when there is
  * nothing to send.
  */
-export function writeFixRequest(dir: string): { name: string; json: string; md: string; notes: number } | null {
+export function writeFixRequest(dir: string, o: { only?: number[] } = {}): { name: string; json: string; md: string; notes: number } | null {
   const meta = readMeta(dir);
   const flags = readFlagsIn(dir);
-  const todo = unsent(flags);
+  // Send to agent sends that one note on its own, whatever else is waiting on the session.
+  const todo = unsent(flags).filter((f) => !o.only || o.only.includes(f.n));
   if (!meta || !todo.length) return null;
   const steps = readSteps(dir);
   const name = nextFixName(dir);

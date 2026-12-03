@@ -45,6 +45,7 @@
           <a href="#changed">When something changed</a>
           <a href="#run">Watch the run</a>
           <a href="#share">Send a run to someone</a>
+          <a href="#spotted">What Watch spotted</a>
           <span class="docs-nav-label">FOR DEVELOPERS</span>
           <a href="#install">Install &amp; import</a>
           <a href="#script">A minimal script</a>
@@ -236,6 +237,15 @@ retake watch add https://your.app --pick 1,3 # add the ones you want</code></pre
 retake watch share all --notes       # every journey, with your notes
 retake watch share capture --serve   # serve it on this Mac (port 4790)</code></pre></div>
       </section>
+      <section id="spotted" data-doc-section>
+        <h2>What Watch spotted</h2>
+        <p>After the journeys run, Watch reads what every screen said and lists what it spotted in your app’s interface: the same thing called by different names (computer, machine, device), the same data shown twice on one page (two tables with the same licences, count cards that only repeat the list below them), the same sentence on several pages, dates written two ways, walls of explanation, Refresh buttons and countdowns on pages that could update themselves, counters, more than one main action, a theme picker.</p>
+        <p>It is never a pass or a fail. Under the one sentence on the project screen, one quiet line says “5 things spotted”, or nothing at all. Open it and each finding shows a crop of the screenshot with the spot outlined, a link that plays that moment of the run, the rule it goes against, what was counted, and a suggestion in plain words. You decide: <strong>Send to agent</strong> sends it to your coding agent as your request, with the evidence and the picture, and <strong>Not an issue</strong> puts it away for good, unless that screen changes.</p>
+        <p>Every finding says how it was found. <code>[read-from-the-run]</code> means it was counted from the words the run recorded; <code>[seen-in-a-frame]</code> means a model saw it in a screenshot, against the same ten-point checklist as a demo sweep, and only when one is set up. A finding without its box on the screenshot or its counted words is not shown. When nothing turns up it says “Nothing spotted by these checks”, never that all is well.</p>
+        <p>The rules are yours if you want them: write them in plain words in <code>watch/design.md</code>, one a line (“A live page updates by itself: no refresh button, no countdown.”, “Same thing, one name: seat, licence”). Lines under “Not yet decided” are never judged. Without the file, Watch uses a short set of its own.</p>
+        <div class="docs-code"><div class="docs-code-head"><span>Terminal · in your workspace</span></div><pre><code>retake watch spot capture            # what was spotted in a project's latest runs
+retake watch spot all --look         # a model looks at every screenshot too</code></pre></div>
+      </section>
       <section id="try" data-doc-section>
         <h2>Try one yourself</h2>
         <p><code>retake watch try &lt;journey&gt;</code> opens a browser and lets you do the journey. A card in the corner says what each step is, and the thing to press is outlined. Every value is ready to copy or fill in, and Retake signs you in, opens the pages and puts the test space back at the end. <strong>Do it for me</strong> does a step you would rather skip.</p>
@@ -389,7 +399,8 @@ retake watch schedule on             # every night, and soon after each new vers
 retake watch check                   # look for a new version now
 retake watch suggest &lt;url&gt;           # journeys Retake would add for an app
 retake watch add &lt;url&gt; --pick 1,3    # add the ones you pick
-retake watch share &lt;project|all&gt;     # one page to send someone</code></pre></div>
+retake watch share &lt;project|all&gt;     # one page to send someone
+retake watch spot &lt;project|all&gt;      # what was spotted in the interface</code></pre></div>
         <p><code>retake watch run</code> exits <code>0</code> when nothing changed, <code>3</code> when something changed and <code>2</code> when a journey failed, so it also fits a CI step. A journey that runs longer than 10 minutes has failed.</p>
         <p>The schedule uses launchd on a Mac and cron on Linux, under its own name, so it never replaces <code>retake routine schedule</code>. What the nightly runs printed is in <code>.retake/watch-schedule.log</code>. Quiet unchanged nights are tidied as the next one runs; nights that changed or failed, and any session with a note on it, are kept.</p>
         <p>Coding agents get a <code>watch</code> tool that lists the journeys and runs them. Accepting a change as normal and turning on the nightly run stay with the person: in the window, or at their own terminal.</p>

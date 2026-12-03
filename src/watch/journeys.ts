@@ -29,7 +29,7 @@ import { loginKey, readLogin, siteOf } from "../logins.js";
 import { totp } from "../manifest.js";
 import { startWatch, type Watch, type WatchInternal } from "../watch.js";
 import { readWindow } from "../ui/guard.js";
-import { compareSnapshots, keyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotItem } from "./compare.js";
+import { compareSnapshots, keyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotGroup, type SnapshotItem } from "./compare.js";
 import { acceptRun, adoptWaiting, baselineDir, listJourneys, loadPicture, pruneQuietRuns, readBaseline, readSnapshots, writeRun, type RunRecord } from "./journey-store.js";
 import { readSteps, writeJson } from "./session.js";
 import { gate, journeyMeta, withScheme } from "./spaces.js";
@@ -101,10 +101,12 @@ const TEXT_SCRIPT = `(() => {
   const out = []; let cur = ''; let last = null;
   // Where each line is: its box in the viewport, and the menu (nav or aside) it sits in, if any.
   const boxes = []; let box = null; let menu = -1; const menus = [];
+  // What each line is (a heading, a cell, a button…), and the table, list, form or dialog it sits in.
+  const firsts = []; const blockEls = []; const acts = []; let first = null; let act = null;
   const menuOf = (el) => { const m = el.closest('nav, aside, [role=navigation]'); if (!m) return -1; let i = menus.indexOf(m); if (i < 0) { menus.push(m); i = menus.length - 1; } return i; };
   const grow = (r) => { if (!r || (!r.width && !r.height)) return; box = box ? { l: Math.min(box.l, r.left), t: Math.min(box.t, r.top), r: Math.max(box.r, r.right), b: Math.max(box.b, r.bottom) } : { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
   const range = document.createRange();
-  const flush = () => { if (cur) { out.push(cur); boxes.push({ box, menu }); } cur = ''; box = null; menu = -1; };
+  const flush = () => { if (cur) { out.push(cur); boxes.push({ box, menu }); firsts.push(first); blockEls.push(last); acts.push(act); } cur = ''; box = null; menu = -1; first = null; act = null; };
   if (!document.body) return { lines: out, where: [], menus: [], vw: innerWidth, vh: innerHeight };
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let n;
@@ -118,14 +120,48 @@ const TEXT_SCRIPT = `(() => {
     const b = blockOf(el);
     if (b !== last) { flush(); last = b; }
     cur = cur ? cur + ' ' + t : t;
+    if (!first) first = el;
+    if (!act) act = el.closest('button, [role=button], a, summary, input[type=submit]');
     try { range.selectNodeContents(n); grow(range.getBoundingClientRect()); } catch {}
     if (menu < 0) menu = menuOf(el);
   }
   flush();
-  const where = boxes.map((x) => x.box ? { x: x.box.l, y: x.box.t, width: x.box.r - x.box.l, height: x.box.b - x.box.t, menu: x.menu } : { menu: x.menu });
+  const ROLE = { button: 'button', link: 'a', heading: 'h', columnheader: 'th', rowheader: 'th', cell: 'td', gridcell: 'td', alert: 'alert', status: 'alert', option: 'option', listitem: 'li' };
+  const KIND = 'h1, h2, h3, h4, h5, h6, button, a, summary, label, legend, caption, th, td, li, dt, dd, p, option, [role]';
+  const tagOf = (el) => {
+    for (let e = el; e && e !== document.body; e = e.parentElement) {
+      const r = e.getAttribute('role');
+      if (r && ROLE[r]) return ROLE[r];
+      if (e.matches(KIND) && !e.matches('[role]')) return e.tagName.toLowerCase();
+    }
+    return el ? el.tagName.toLowerCase() : '';
+  };
+  const rgb = (c) => { const m = /rgba?\\(([^)]+)\\)/.exec(c || ''); if (!m) return null; const v = m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number); return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 }; };
+  const behind = (el) => { for (let e = el && el.parentElement; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c && c.a > 0.5) return c; } return { r: 255, g: 255, b: 255, a: 1 }; };
+  const filled = (el) => { const c = rgb(getComputedStyle(el).backgroundColor); if (!c || c.a < 0.6) return false; const p = behind(el); return Math.abs(c.r - p.r) + Math.abs(c.g - p.g) + Math.abs(c.b - p.b) > 120; };
+  const groups = []; const GROUP = 'table, [role=table], [role=grid], ul, ol, dl, [role=list], [role=listbox], form, fieldset, dialog, [role=dialog]';
+  const groupOf = (el) => { const g = el && el.closest(GROUP); if (!g) return -1; let i = groups.indexOf(g); if (i < 0) { groups.push(g); i = groups.length - 1; } return i; };
+  const where = boxes.map((x, i) => {
+    const el = firsts[i], a = acts[i], tag = tagOf(el), group = groupOf(el);
+    const o = x.box ? { x: x.box.l, y: x.box.t, width: x.box.r - x.box.l, height: x.box.b - x.box.t, menu: x.menu } : { menu: x.menu };
+    o.tag = tag; if (group >= 0) o.group = group;
+    try { if (a && filled(a)) o.filled = true; } catch {}
+    return o;
+  });
+  const shown = (e) => e.checkVisibility ? e.checkVisibility({ checkOpacity: true, visibilityProperty: true }) : !!e.getClientRects().length;
+  const heads = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6, [role=heading], caption, legend')].filter((h) => shown(h) && !hidden(h));
+  const groupInfo = groups.map((g) => {
+    const kind = g.matches('table, [role=table], [role=grid]') ? 'table' : g.matches('form, fieldset') ? 'form' : g.matches('dialog, [role=dialog]') ? 'dialog' : 'list';
+    let head = null;
+    for (const h of heads) { if (g.contains(h) ? h.matches('caption, legend') : (h.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING)) head = h; }
+    const t = head ? (head.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80) : '';
+    return { kind, head: t || null };
+  });
+  const field = [...document.querySelectorAll('input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio]), select, textarea')].find((f) => shown(f) && !hidden(f));
+  const fieldAt = field ? blockEls.filter((b) => { const p = b.compareDocumentPosition(field); return (p & Node.DOCUMENT_POSITION_FOLLOWING) && !(p & Node.DOCUMENT_POSITION_CONTAINED_BY); }).length : -1;
   // Each menu is marked for a moment, so its picture can be taken if a line of it is out of view.
   menus.forEach((m, i) => m.setAttribute('data-retake-menu', String(i)));
-  return { lines: out, where, menus: menus.map((m) => { const r = m.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height, nav: m.matches('nav, [role=navigation]') }; }), vw: innerWidth, vh: innerHeight };
+  return { lines: out, where, groups: groupInfo, fieldAt, menus: menus.map((m) => { const r = m.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height, nav: m.matches('nav, [role=navigation]') }; }), vw: innerWidth, vh: innerHeight };
 })()`;
 
 /** Where the masks (and the cursor) are, in CSS pixels of the viewport. */
@@ -181,18 +217,18 @@ const SHOW_MADE = `() => {
 }`;
 const inFrames = (page: Page, fn: string, arg?: unknown) => Promise.all(page.frames().map((f) => f.evaluate(`(${fn})(${JSON.stringify(arg ?? null)})`).catch(() => {})));
 
-async function capture(page: Page, dir: string, n: number, settleMasks: () => Promise<void>, made: string[] = []): Promise<Pick<Snapshot, "text" | "shot" | "masks" | "width" | "height" | "items" | "menuShots" | "view">> {
+async function capture(page: Page, dir: string, n: number, settleMasks: () => Promise<void>, made: string[] = []): Promise<Pick<Snapshot, "text" | "shot" | "masks" | "width" | "height" | "items" | "menuShots" | "view" | "groups" | "fieldAt">> {
   await page.waitForLoadState("domcontentloaded", { timeout: 5000 }).catch(() => {});
   if (made.length) await inFrames(page, HIDE_MADE, made);
   try { return await captureNow(page, dir, n, settleMasks); }
   finally { if (made.length) await inFrames(page, SHOW_MADE); }
 }
 
-type Where = { x?: number; y?: number; width?: number; height?: number; menu: number };
-type Read = { lines: string[]; where: Where[]; menus: { x: number; y: number; width: number; height: number; nav: boolean }[]; vw: number; vh: number };
+type Where = { x?: number; y?: number; width?: number; height?: number; menu: number; tag?: string; group?: number; filled?: true };
+type Read = { lines: string[]; where: Where[]; groups?: SnapshotGroup[]; fieldAt?: number; menus: { x: number; y: number; width: number; height: number; nav: boolean }[]; vw: number; vh: number };
 const UNMARK_MENUS = `(() => { for (const m of document.querySelectorAll('[data-retake-menu]')) m.removeAttribute('data-retake-menu'); })()`;
 
-async function captureNow(page: Page, dir: string, n: number, settleMasks: () => Promise<void>): Promise<Pick<Snapshot, "text" | "shot" | "masks" | "width" | "height" | "items" | "menuShots" | "view">> {
+async function captureNow(page: Page, dir: string, n: number, settleMasks: () => Promise<void>): Promise<Pick<Snapshot, "text" | "shot" | "masks" | "width" | "height" | "items" | "menuShots" | "view" | "groups" | "fieldAt">> {
   let text: string[] = [], shot: string | null = null, masks: Rect[] = [], width = 0, height = 0;
   let read: Read | null = null;
   // Masks are marked again a few times a second; something that appeared since
@@ -222,6 +258,8 @@ async function captureNow(page: Page, dir: string, n: number, settleMasks: () =>
         ...(m ? { menu: w.menu, left: m.x + m.width / 2 < read!.vw / 2, ...(m.nav ? { nav: true } : {}) } : {}),
         // Where it is inside its menu, in CSS pixels, for a line the viewport does not show.
         ...(m && w.width !== undefined && !inView(w) ? { inMenu: { x: w.x! - m.x, y: w.y! - m.y, width: w.width!, height: w.height! } } : {}),
+        // What the line is and the table, list or form it sits in: what Watch spots in the interface reads these.
+        ...(w.tag ? { tag: w.tag } : {}), ...(w.group !== undefined && w.group >= 0 ? { group: w.group } : {}), ...(w.filled ? { filled: true as const } : {}),
       };
     });
     const outside = new Set(read.where.filter((w) => w.menu >= 0 && !inView(w)).map((w) => w.menu));
@@ -240,7 +278,10 @@ async function captureNow(page: Page, dir: string, n: number, settleMasks: () =>
     }
   }
   await page.evaluate(UNMARK_MENUS).catch(() => {});
-  return { text, shot, masks, width, height, ...(items ? { items, view: { width: read!.vw, height: read!.vh } } : {}), ...(menuShots ? { menuShots } : {}) };
+  return {
+    text, shot, masks, width, height, ...(items ? { items, view: { width: read!.vw, height: read!.vh } } : {}), ...(menuShots ? { menuShots } : {}),
+    ...(read?.groups?.length ? { groups: read.groups } : {}), ...(read && typeof read.fieldAt === "number" && read.fieldAt >= 0 ? { fieldAt: read.fieldAt } : {}),
+  };
 }
 
 /** The Watch the journey is given: the same calls, plus a capture at every
