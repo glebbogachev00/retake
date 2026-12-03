@@ -42,6 +42,9 @@
  *   GET  /api/watch/journeys/<name>           one journey: its last run and the moment
  *   POST /api/watch/journeys/<name>/accept    the last run is the new normal
  *   POST /api/watch/expected                  { project | journey }: every difference there becomes its normal
+ *   GET  /api/watch/spotted?project=          what was spotted in the interface, grouped by kind (src/watch/spotted.ts)
+ *   POST /api/watch/spotted/dismiss           { project, sig }: Not an issue, for good
+ *   POST /api/watch/spotted/send              { project, sig }: Send to agent, as the person's fix request
  *
  * Adding an app (src/watch/suggest.ts) and the safety gate (src/watch/spaces.ts):
  *
@@ -69,6 +72,7 @@ import { listProjects, projectFolder, projectForSite, projectOfJourney } from ".
 import { aboutTime, chapterOf, checkedLine, declaredChapters, runOrder, watchSeconds } from "../watch/run.js";
 import { readSchedule } from "../schedule.js";
 import { tellStory } from "../watch/story.js";
+import { KIND_WORDS, NOTHING, cropOf, dismiss, markedCrop, readSpotState, requestNote, spotProjectCached, spottedLine, writeSpotState, type Finding } from "../watch/spotted.js";
 import { groupByApp, nightlyOnlyLine, outcomeWords, ranLine, readLastRun, readProgress } from "../watch/deploys.js";
 import { alreadyWatched, gate, journeyMeta, markSpace, originOf, spaceAnswer, spaceQuestion, withScheme } from "../watch/spaces.js";
 import type { Added, Exploration, Suggestion } from "../watch/suggest.js";
@@ -243,8 +247,32 @@ export function watchRoutes(deps: WatchDeps) {
       seconds,
       about: aboutTime(seconds),
       story,
+      // What was spotted in the interface: one quiet line under the sentence, or nothing.
+      spotted: (() => { try { const n = chosen ? spotProjectCached(deps.root, chosen).findings.length : 0; return { count: n, line: spottedLine(n) }; } catch { return { count: 0, line: null }; } })(),
     };
   }
+
+  /** One finding as the window shows it: e-mail addresses never on screen, a picture only when it is there. */
+  function spottedView(f: Finding, sent: boolean) {
+    return {
+      sig: f.sig, kind: f.kind, title: maskEmails(f.title), rule: f.rule, ruleFrom: f.ruleFrom, severity: f.severity, suggestion: maskEmails(f.suggestion),
+      evidence: f.evidence.map(maskEmails), provenance: f.provenance, sent, more: f.more,
+      places: f.places.map((p) => {
+        const dir = path.join(watchRoot(), p.session);
+        const has = !!p.shot && fs.existsSync(path.join(dir, p.shot));
+        return {
+          journey: p.journey, title: p.title, n: p.n, intent: maskEmails(p.intent), page: p.page, note: p.note ? maskEmails(p.note) : null,
+          t: p.t, href: fs.existsSync(path.join(dir, "session.json")) ? `/watch/${p.session}${p.t !== null ? `?t=${p.t}` : ""}` : null,
+          src: has ? `/watch-files/${p.session}/${p.shot}` : null, width: p.width, height: p.height,
+          boxes: has ? p.boxes : [], crop: has ? cropOf(p) : null,
+        };
+      }),
+    };
+  }
+  const spottedFor = (project: string | null) => {
+    const pr = listProjects(deps.root).find((x) => x.id === project) ?? null;
+    return pr ? { pr, sp: spotProjectCached(deps.root, pr) } : null;
+  };
   const watchRoot = () => path.join(deps.outRoot(), "watch");
   const speedFile = path.join(deps.root, ".drafts", "watch-speed");
   let speed: Speed = (() => { try { const s = fs.readFileSync(speedFile, "utf8").trim(); return isSpeed(s) ? s : "watch"; } catch { return "watch"; } })();
@@ -547,6 +575,51 @@ export function watchRoutes(deps: WatchDeps) {
       }
       if (accepted.length) deps.activity("journey-accepted", { names: accepted });
       return json(res, 200, { accepted });
+    }
+    // ---- what was spotted in the interface ----
+    if (p === "/api/watch/spotted" && req.method === "GET") {
+      const r = spottedFor(url.searchParams.get("project") ?? projectView(null).project);
+      if (!r) return json(res, 200, { project: null, line: null, empty: NOTHING, groups: [] });
+      const st = readSpotState(deps.root);
+      const kinds = [...new Set(r.sp.findings.map((f) => f.kind))];
+      return json(res, 200, {
+        project: r.pr.id, line: spottedLine(r.sp.findings.length), empty: NOTHING,
+        groups: (Object.keys(KIND_WORDS) as (keyof typeof KIND_WORDS)[]).filter((k) => kinds.includes(k)).map((k) => ({ kind: k, words: KIND_WORDS[k], items: r.sp.findings.filter((f) => f.kind === k).map((f) => spottedView(f, !!st.sent[f.sig])) })),
+        rules: r.sp.rules.from, looked: r.sp.looked, older: r.sp.older, dismissed: r.sp.dismissed,
+      });
+    }
+    const msp = /^\/api\/watch\/spotted\/(dismiss|send)$/.exec(p);
+    if (msp && req.method === "POST") {
+      const b = await body<{ project?: string; sig?: string }>();
+      const r = spottedFor(b.project ?? null);
+      const f = r?.sp.findings.find((x) => x.sig === b.sig);
+      if (!r || !f) return json(res, 404, { error: "That is no longer spotted." });
+      if (msp[1] === "dismiss") { dismiss(deps.root, f); deps.activity("spotted-dismissed", { sig: f.sig }); return json(res, 200, { dismissed: f.sig }); }
+      // Send to agent: the person's request, on the session that shows it, with the evidence and a picture of the spot.
+      const place = f.places.find((x) => dirFor(x.session)) ?? null;
+      const dir = place ? dirFor(place.session) : null;
+      if (!place || !dir) return json(res, 409, { error: "The run it was seen in is gone." });
+      const sent = await serial(place.session, async () => {
+        const n = (readFlagsIn(dir).at(-1)?.n ?? 0) + 1;
+        let shot: string | null = null;
+        if (place.shot && place.boxes.length) {
+          try {
+            const png = markedCrop(fs.readFileSync(path.join(dir, place.shot)), place);
+            if (png) { shot = `shots/spotted-${String(n).padStart(2, "0")}.png`; fs.mkdirSync(path.join(dir, "shots"), { recursive: true }); fs.writeFileSync(path.join(dir, shot), png); }
+          } catch { /* the words still say it */ }
+        }
+        shot ??= place.shot;
+        appendFlag(dir, { kind: "note", step: place.n, time: place.t ?? 0, at: new Date().toISOString(), note: requestNote(f), screenshot: shot, url: place.url, source: "spotted" });
+        const w = writeFixRequest(dir, { only: [n] });
+        if (w) writeReport(dir);
+        return w;
+      });
+      if (!sent) return json(res, 409, { error: "It could not be sent." });
+      const st = readSpotState(deps.root);
+      st.sent[f.sig] = { at: new Date().toISOString(), session: place.session, request: sent.name };
+      writeSpotState(deps.root, st);
+      deps.activity("fix-request", { dir, request: sent.name, notes: sent.notes, brief: sent.md, json: sent.json });
+      return json(res, 200, { sent: f.sig, request: sent.name });
     }
     // ---- a page to send someone ----
     if (p === "/api/watch/share" && req.method === "POST") {

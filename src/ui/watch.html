@@ -155,6 +155,28 @@
   .jrow .len { color:var(--muted); font-variant-numeric:tabular-nums; }
   .jrow .seen { color:var(--muted); opacity:.6; font-size:12px; text-align:right; }
   @media (max-width: 560px) { .jrow { grid-template-columns:16px 1fr auto; } .jrow .seen { grid-column:2; text-align:left; } .jrow .seen:empty { display:none; } }
+  /* ---------- what was spotted: one quiet line until opened ---------- */
+  .spotline { padding:0; font-size:var(--small); color:var(--muted); margin-top:-6px; }
+  .spotline:hover, .spotline[aria-expanded="true"] { color:var(--ink); }
+  .spotline::after { content:" ›"; color:var(--faint); }
+  .spotline[aria-expanded="true"]::after { content:" ‹"; }
+  #spotted { justify-self:stretch; width:100%; }
+  .story #spotted:empty { display:none; }
+  .spotted .none { color:var(--muted); font-size:var(--small); margin:0; }
+  .spot { display:grid; grid-template-columns:minmax(0, 340px) minmax(0, 1fr); gap:20px; padding:16px 0 18px; border-bottom:1px solid var(--line); align-items:start; }
+  .spot.nopic { grid-template-columns:minmax(0, 1fr); }
+  .spot h3 { margin:0 0 6px; font-size:15px; font-weight:600; line-height:1.35; }
+  .spot .sev { font-size:12px; font-weight:400; color:var(--muted); margin-right:6px; }
+  .spot .sev.high { color:var(--amber-ink); }
+  .spot p { margin:0 0 6px; }
+  .spot ul.ev { margin:0 0 8px; padding:0; list-style:none; font-size:var(--small); color:var(--muted); }
+  .spot ul.ev li { overflow-wrap:anywhere; }
+  .spot .where a { text-decoration:underline; text-underline-offset:3px; }
+  .spot .where a:hover { color:var(--ink); }
+  .spot .crop { display:block; }
+  .spot .btnrow { margin-top:10px; }
+  .spot .done { color:var(--muted); font-size:var(--small); }
+  @media (max-width: 640px) { .spot { grid-template-columns:minmax(0, 1fr); } }
   #closeup { width:100%; justify-self:stretch; }
   .story #more:empty, .story #sent:empty, .story #said:empty, .story #closeup:empty, .story #sharebox:empty { display:none; }
   .crops { display:flex; flex-wrap:wrap; gap:22px; margin-top:6px; width:100%; }
@@ -562,6 +584,10 @@ async function home() {
   let h = `<section class="story"><h1 class="display">${esc(S.sentence)}</h1>`;
   if (J.ask) h += `<div class="ask"><p>${esc(J.ask.question)}</p><div class="btns"><button class="rt-btn go" data-test="yes">Yes, a test space</button><button class="rt-btn" data-test="no">No</button></div></div>`;
   h += `<div class="moves"><button class="rt-btn go" id="move">${btn}</button>${move !== 'run' ? `<a class="rt-quiet" href="${runHref}">${runWord}</a>` : ''}${S.closeup ? '<button class="rt-quiet" id="showme">Show me</button>' : ''}</div>`;
+  // What was spotted in the interface: one quiet line, or nothing at all.
+  const SP = J.spotted;
+  if (SP && SP.line) h += `<button class="rt-quiet spotline" id="spotline" type="button" aria-expanded="false">${esc(SP.line)}</button>`;
+  h += `<div id="spotted"></div>`;
   h += `<p class="small" id="said"></p><div id="closeup"></div><div id="sharebox"></div>`;
   // What is happening: when it was checked and when next, or how far a run going now has got.
   const C = J.checking;
@@ -572,6 +598,7 @@ async function home() {
   const $ = s => document.getElementById(s);
   app.querySelectorAll('[data-test]').forEach(b => b.onclick = async () => { await api('/api/watch/spaces', { url: J.ask.url, test: b.dataset.test === 'yes' }); home(); });
   if ($('showme')) $('showme').onclick = () => { const el = $('closeup'); if (el.innerHTML) { el.innerHTML = ''; sharing = false; return; } sharing = true; el.innerHTML = closeup(S.closeup, el.clientWidth || 860); };
+  if ($('spotline')) $('spotline').onclick = () => { const el = $('spotted'), b = $('spotline'); if (el.innerHTML) { el.innerHTML = ''; b.setAttribute('aria-expanded', 'false'); sharing = false; home(); return; } sharing = true; b.setAttribute('aria-expanded', 'true'); spotted(J.project, el); };
   $('move').onclick = async () => {
     const b = $('move'); b.disabled = true;
     if (move === 'run') { location.href = runHref; return; }
@@ -633,6 +660,61 @@ async function tellAbout(names) {
     n++;
   }
   return n;
+}
+
+// ---------- what was spotted in the interface ----------
+/** The list, grouped by kind: each with a picture of the spot, the moment in the run, the rule, a suggestion,
+    and the person's two choices. Nothing is a pass or a fail; nothing here is decided for them. */
+async function spotted(projectId, el) {
+  const D = await api('/api/watch/spotted?project=' + encodeURIComponent(projectId || '')).catch(() => null);
+  if (!D) return;
+  if (!D.groups.length) { el.innerHTML = `<div class="spotted"><p class="none">${esc(D.empty)}.</p></div>`; return; }
+  const clock = t => t == null ? '' : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  const where = P => `${esc(P.title)}, step ${P.n}${P.t != null ? ` · ${clock(P.t)}` : ''}`;
+  const item = F => {
+    const P = F.places.find(x => x.src && x.crop) || null;
+    const first = F.places[0];
+    const others = F.places.filter(x => x !== (P || first));
+    const link = x => x.href ? `<a href="${esc(x.href)}" title="${esc(x.intent)}">${where(x)}</a>` : where(x);
+    return `<article class="spot${P ? '' : ' nopic'}" data-sig="${esc(F.sig)}">
+      ${P ? spotCrop(P, 340) : ''}
+      <div>
+        <h3><span class="sev ${esc(F.severity)}">${esc(F.severity[0].toUpperCase() + F.severity.slice(1))}</span>${esc(F.title)}</h3>
+        <p class="small">Goes against “${esc(F.rule.replace(/\.$/, ''))}” · ${esc(F.ruleFrom)}</p>
+        <ul class="ev">${F.evidence.map(e => `<li>${esc(e)}</li>`).join('')}</ul>
+        <p>${esc(F.suggestion)}</p>
+        <p class="small where">Play the moment: ${link(P || first)}${P && P.note ? ` (${esc(P.note)})` : ''}${others.length ? ` · also ${others.map(link).join(', ')}` : ''}${F.more ? ` and ${F.more} more` : ''}</p>
+        <p class="small">[${esc(F.provenance)}] ${F.provenance === 'read-from-the-run' ? 'counted from the words the run recorded' : 'seen in the picture by a model'}</p>
+        <div class="btnrow">${F.sent ? '<span class="done">Sent to your agent</span>' : '<button class="rt-btn" type="button" data-send>Send to agent</button>'}<button class="rt-quiet" type="button" data-dismiss>Not an issue</button></div>
+      </div>
+    </article>`;
+  };
+  el.innerHTML = '<div class="spotted">' + D.groups.map(g => `<h2 class="chap"><span>${esc(g.words)}</span><span class="cnt">${g.items.length}</span></h2>` + g.items.map(item).join('')).join('') + '</div>';
+  el.onclick = async e => {
+    const b = e.target.closest('button'); const card = e.target.closest('.spot');
+    if (!b || !card) return;
+    b.disabled = true;
+    if (b.hasAttribute('data-send')) {
+      const r = await api('/api/watch/spotted/send', { project: projectId, sig: card.dataset.sig }).catch(() => null);
+      b.outerHTML = `<span class="done">${r && r.sent ? 'Sent to your agent' : esc((r && r.error) || 'Could not send it.')}</span>`;
+    } else if (b.hasAttribute('data-dismiss')) {
+      await api('/api/watch/spotted/dismiss', { project: projectId, sig: card.dataset.sig }).catch(() => null);
+      const group = card.previousElementSibling && card.previousElementSibling.matches('.chap') && (!card.nextElementSibling || card.nextElementSibling.matches('.chap')) ? card.previousElementSibling : null;
+      card.remove(); if (group) group.remove();
+      const left = el.querySelectorAll('.spot').length;
+      const line = document.getElementById('spotline');
+      if (line) line.textContent = left ? `${left} ${left === 1 ? 'thing' : 'things'} spotted` : D.empty;
+      if (!left) el.innerHTML = `<div class="spotted"><p class="none">${esc(D.empty)}.</p></div>`;
+    }
+  };
+}
+/** A crop of the screenshot around the spot, the spot outlined. */
+function spotCrop(P, W) {
+  const c = P.crop, cw = c.width * P.width, ch = c.height * P.height;
+  let k = Math.min(1, W / cw); if (ch * k > 240) k = 240 / ch;
+  const img = `<img src="${esc(P.src)}" alt="" style="width:${P.width * k}px;left:${-c.x * P.width * k}px;top:${-c.y * P.height * k}px">`;
+  const marks = P.boxes.map(b => `<span class="mark" style="left:${(b.x - c.x) * P.width * k - 4}px;top:${(b.y - c.y) * P.height * k - 3}px;width:${b.width * P.width * k + 8}px;height:${b.height * P.height * k + 6}px"></span>`).join('');
+  return `<a class="crop" href="${esc(P.href || P.src)}" style="width:${cw * k}px;height:${ch * k}px" title="Play the moment">${img}${marks}</a>`;
 }
 
 /** One close-up of a difference: the same crop of the normal and of this run, each changed line boxed. */

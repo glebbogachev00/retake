@@ -248,8 +248,22 @@ export type Snapshot = {
   menuShots?: MenuShot[];
   /** The viewport, in CSS pixels, when the picture was taken. */
   view?: { width: number; height: number };
+  /** The tables, lists, forms and dialogs the lines sit in (an item's `group`), each with the
+      heading just before it. Read by what Watch spots in the interface; older snapshots have none. */
+  groups?: SnapshotGroup[];
+  /** How many lines come before the first form field on the page, when there is one. */
+  fieldAt?: number;
 };
-export type SnapshotItem = { box: { x: number; y: number; width: number; height: number } | null; menu?: number; left?: boolean; nav?: boolean; inMenu?: { x: number; y: number; width: number; height: number } };
+export type SnapshotItem = {
+  box: { x: number; y: number; width: number; height: number } | null; menu?: number; left?: boolean; nav?: boolean; inMenu?: { x: number; y: number; width: number; height: number };
+  /** What the line is: h1–h6, p, li, td, th, button, a, label, legend, alert, option, or the block's own tag. */
+  tag?: string;
+  /** The table, list, form or dialog it sits in (an index into `groups`). */
+  group?: number;
+  /** A button or link drawn filled: what reads as a main action. */
+  filled?: true;
+};
+export type SnapshotGroup = { kind: "table" | "list" | "form" | "dialog"; head: string | null };
 export type MenuShot = { menu: number; shot: string; width: number; height: number };
 
 export type ChangeKind = "result" | "text" | "picture" | "new" | "missing";

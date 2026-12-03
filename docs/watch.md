@@ -170,6 +170,7 @@ retake watch                          each journey and where it stands
 retake watch run <journey|all>   run them now (--headed to see the browser)
 retake watch accept <journey>    the last run is the new normal
 retake watch schedule daily|weekdays|off [--at HH:MM]   the nightly run (03:00 unless said)
+retake watch spot <project|journey|all>   what Watch spotted in the interface (--look: a model looks too)
 ```
 
 `run` exits 0 when nothing changed, 3 when something changed, 2 when a
@@ -369,6 +370,86 @@ and its button: **That's expected** and **Tell your agent** for a change;
 it failed because no sign-in is saved (the window's own form, for a test
 account; `retake login` in a terminal). Past sessions are under Sessions.
 
+### What Watch spotted
+
+After the journeys run, Watch reads what every step's screen said (the text
+it kept, with where each line is) and lists what it spotted in the app's
+interface: inconsistencies, the same data shown twice, clutter, walls of
+text. It is never a pass or a fail. Each finding carries its proof, the
+counted words and the step's screenshot with the spot boxed, and says how it
+was found: `[read-from-the-run]` for what was counted from the text,
+`[seen-in-a-frame]` for what a model saw in a picture. A finding with neither
+a box nor counted words is not shown. With nothing found it says "Nothing
+spotted by these checks", never that all is well: these checks are a floor,
+not a ceiling.
+
+Three layers, the cheap and certain ones first:
+
+1. **Across the whole run** (always on): the same thing named differently
+   (computer / machine / device, Remove / Delete, Suspend / Deactivate,
+   Restore / Reactivate, sign in / log in, e-mail / email, settings /
+   preferences, plus any your rules add); two tables on one page that share
+   identifiers (`SUB-2026-0030` in "Licences" and in "Licence files") or
+   nearly all their columns; count cards that only restate the list below
+   ("Free 1" over a table with one row that says "free"); a sentence on
+   several pages, or twice on one; dates written two ways; a title said twice
+   (the page's and a card's).
+2. **Your design rules**, where they can be counted: `watch/design.md` (or
+   `watch/<project>/design.md`), plain words, one rule a line. A rule is
+   matched to a check by what it says: explanation and paragraphs ("at most
+   40 words of explanation on a page"), refresh buttons and countdowns on a
+   live page, badges and counters, one main action per screen, a theme
+   picker, and "Same thing, one name: seat, licence" for your own words.
+   Lines under a heading "Not yet decided", or ending in a question mark, are
+   never judged; a rule no check can count is named in the report as not
+   checked. With no file, a short built-in set:
+
+   ```markdown
+   - Explain by design, not by paragraphs: at most 40 words of explanation on a page.
+   - A live page updates by itself: no refresh button, no countdown.
+   - No badges or counters next to lists.
+   - One main action per screen.
+   - No theme picker: light and dark follow the system.
+   ```
+3. **What a model sees** (optional): each screenshot against the demo
+   sweep's closed ten-item checklist (clipped, overlap, contrast, cut off,
+   alignment, doubled, unfinished, broken media, not for the camera, empty),
+   only when a judge is set up (the `claude` or `codex` CLI, as for `retake
+   demo sweep`). A run looks only at the screens that changed, at most eight;
+   `retake watch spot <what> --look` looks at every screen. The model must
+   quote the words nearest the problem, which Watch finds on that screen and
+   boxes, or give a box; otherwise its finding is dropped. Answers are
+   remembered against the picture's bytes, so an unchanged screen is never
+   asked about twice.
+
+The same issue on five pages is one finding with five places. Each finding
+has a severity (high, medium, low), the rule it goes against in the rule's
+own words, where it was seen (journey, step, the moment in the run's video,
+the screenshot), and a suggestion in plain words.
+
+In the window, the project screen has one quiet line under the sentence, "5
+things spotted", or nothing at all when there is none. Opening it shows the
+list grouped by kind, each with a crop of the screenshot around the spot
+(outlined), a link that plays that moment in the run, the rule, the
+suggestion, and two choices:
+
+- **Send to agent**: the finding, its evidence and a picture of the spot go
+  out as the person's fix request on that run's session (`fix-request*.md`,
+  a line on `fix-queue.jsonl`), the same path as their notes.
+- **Not an issue**: never shown again. The finding's signature is kept in
+  `watch/.spotted.json`; it comes back only if what it is about changes (the
+  words of the explanation, the tables' items).
+
+`retake watch spot <project|journey|all>` prints the same list (MCP:
+`watch_spot`), and every run ends with one line per project when something
+was spotted. Spotting never fails a run.
+
+Runs recorded before this was built kept no note of which line is a heading,
+a button or a table cell. On those, the title and main-action checks do not
+run, and tables are found by their header row (short labels side by side on
+one line); a second table below the fold counts only when it shares three or
+more column names with one in view.
+
 ### Where it is kept
 
 | | |
@@ -376,6 +457,9 @@ account; `retake login` in a terminal). Past sessions are under Sessions.
 | `watch/.journeys/<name>/baseline/` | The run accepted as normal: `snapshots.json` and its pictures. A decision, kept with the journeys rather than in outputs/. |
 | `watch/.journeys/<name>/last.json` | What the newest run found. |
 | `watch/.journeys/<name>/runs.jsonl` | Every run, one line each. |
+| `watch/design.md`, `watch/<project>/design.md` | Your design rules, in plain words, for what Watch spots. Optional. |
+| `watch/.spotted.json` | What the person called not an issue, and what they sent to the agent. |
+| `outputs/watch/<session>/spotted-look.json` | What a model saw in that run's screenshots, when one looked. |
 | `outputs/watch/<session>/snapshots.json`, `snapshots/` | The run's own capture of each step. |
 | `outputs/watch/<session>/journey.json` | That run's verdict and every change. |
 | `.retake/window.json` | Where the window running for this workspace listens, while it runs. Runs and scripts look here after `$RETAKE_UI` and before port 4310. |

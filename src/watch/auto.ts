@@ -16,6 +16,7 @@ import {
 } from "./deploys.js";
 import { failureLine, type RunRecord } from "./journey-store.js";
 import { gate, journeyMeta } from "./spaces.js";
+import type { Looker } from "./spotted.js";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -29,6 +30,8 @@ export async function runBatch(o: {
       `export const onlyWhenAsked = true` are left out (the nightly run, a new version, `all`). */
   asked?: boolean;
   runner?: (j: { name: string; file: string }) => Promise<RunRecord>;
+  /** A judge to look at the screens that changed, handed in by a surface when one is set up. */
+  look?: Looker | null;
 }): Promise<{ runs: RunRecord[]; skipped: Skipped[] }> {
   const log = o.log ?? (() => {});
   const startedAt = new Date();
@@ -68,6 +71,15 @@ export async function runBatch(o: {
     }
   } finally { writeProgress(o.root, null); }
   writeLastRun(o.root, lastRunOf(runs, o.trigger, { host: o.host, skipped: skipped.length, at: startedAt }));
+  // What the runs show about the interface: one line per project, never a failure.
+  const ran = runs.filter((r) => r.dir).map((r) => r.journey);
+  if (ran.length) {
+    try {
+      const { spotAfterRun } = await import("./spotted.js");
+      const { listProjects } = await import("./projects.js");
+      for (const l of await spotAfterRun({ root: o.root, journeys: ran, projects: listProjects(o.root), look: o.look, log })) log(l);
+    } catch { /* what is spotted never fails a run */ }
+  }
   return { runs, skipped };
 }
 
@@ -85,6 +97,7 @@ export async function checkForDeploys(o: {
   observe?: (entry: string) => Promise<Fingerprint | null>;
   runner?: (j: { name: string; file: string }) => Promise<RunRecord>;
   now?: () => Date;
+  look?: Looker | null;
 }): Promise<CheckResult[] | null> {
   const log = o.log ?? (() => {});
   const release = takeRunLock(o.root);
@@ -104,7 +117,7 @@ export async function checkForDeploys(o: {
       const res: CheckResult = { origin, host, state: next, changed };
       if (changed) {
         log(`\n═══ ${host} has a new version · ${new Date().toLocaleString()}`);
-        const { runs, skipped } = await runBatch({ root: o.root, out: o.out, journeys, trigger: "deploy", host, scheduled: o.scheduled, log, runner: o.runner });
+        const { runs, skipped } = await runBatch({ root: o.root, out: o.out, journeys, trigger: "deploy", host, scheduled: o.scheduled, log, runner: o.runner, look: o.look });
         res.runs = runs; res.skipped = skipped;
         res.notice = deployNotice(host, runs);
         // Silent when nothing changed; the log says so either way.
