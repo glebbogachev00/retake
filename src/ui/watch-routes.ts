@@ -170,6 +170,7 @@ export function watchRoutes(deps: WatchDeps) {
   /** The test the person is on in that browser (it follows Next on the card), and the ones done since it opened. */
   let tryingNow: string | null = null;
   let tried: string[] = [];
+  let tryingSince = 0;
 
   /** The journey a session is the last run of, if any. */
   const journeyOfSession = (session: string) => journeyStates(deps.root).find((j) => j.session === session)?.name ?? null;
@@ -532,7 +533,10 @@ export function watchRoutes(deps: WatchDeps) {
     if (p === "/api/watch/try" && req.method === "GET") {
       const titleOf = (n: string) => projectView(projectOfJourney(listProjects(deps.root), n)?.id ?? null).run.find((x) => x.name === n)?.title ?? n;
       const open = !!trying && trying.exitCode === null && trying.signalCode === null;
-      return json(res, 200, { open, now: open && tryingNow ? { name: tryingNow, title: titleOf(tryingNow) } : null, tried: tried.map((n) => ({ name: n, title: titleOf(n) })) });
+      // Whether the browser shows a step yet: the newest session the test sent this window has one.
+      const mine = [...live.values()].filter((l) => l.startedAt >= tryingSince - 1000 && / · tried by hand$/.test(l.title)).sort((a, b) => b.startedAt - a.startedAt)[0];
+      const step = !!mine && readSteps(mine.dir).length > 0;
+      return json(res, 200, { open, now: open && tryingNow ? { name: tryingNow, title: titleOf(tryingNow), step } : null, tried: tried.map((n) => ({ name: n, title: titleOf(n) })) });
     }
     const mjr = /^\/api\/watch\/journeys\/([a-z0-9-]+)(\/accept|\/try)?$/.exec(p);
     if (mjr) {
@@ -543,7 +547,7 @@ export function watchRoutes(deps: WatchDeps) {
         // --next: the card at the end of each test offers the next one, in the same browser.
         const child = spawn(process.execPath, [...process.execArgv, process.argv[1], "watch", "try", name, "--next"], { cwd: deps.root, env: { ...process.env, RETAKE_UI: `http://localhost:${deps.port ?? 4310}` }, stdio: ["ignore", "pipe", "ignore"] });
         trying = child;
-        tryingNow = name; tried = [];
+        tryingNow = name; tried = []; tryingSince = Date.now();
         // "▶ <name>: …" as each test starts: the window's line follows the one the person is on.
         let buf = "";
         child.stdout?.on("data", (c: Buffer) => {

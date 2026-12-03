@@ -93,7 +93,7 @@ test("the window: Next appears beside Try it yourself once you press it, takes y
       if (u.pathname === "/api/watch/journeys") return json({ project: "shop", projects: [], journeys: [], run });
       if (u.pathname === "/api/watch/journeys/home/try") return json({ started: "home" });
       // The browser: on the first test, then Next on its card, then closed.
-      if (u.pathname === "/api/watch/try") { polls++; return json(polls < 2 ? { open: true, now: { name: "home", title: "Shop – home" }, tried: [] } : polls < 4 ? { open: true, now: { name: "pay", title: "Pay" }, tried: [] } : { open: false, now: null, tried: [{ name: "home", title: "Shop – home" }, { name: "pay", title: "Pay" }] }); }
+      if (u.pathname === "/api/watch/try") { polls++; return json(polls < 2 ? { open: true, now: { name: "home", title: "Shop – home", step: true }, tried: [] } : polls < 4 ? { open: true, now: { name: "pay", title: "Pay", step: true }, tried: [] } : { open: false, now: null, tried: [{ name: "home", title: "Shop – home" }, { name: "pay", title: "Pay" }] }); }
       if (u.pathname === "/api/watch/journeys/home") return json({ name: "home", title: "Shop – home", line: "Not run yet", status: null, story: null, tryNext: { name: "pay", title: "Pay", href: "/watch/j/pay" } });
       return json({});
     });
@@ -119,6 +119,52 @@ test("the window: Next appears beside Try it yourself once you press it, takes y
     await page.waitForSelector("#tryit");
     assert.deepEqual(await page.$$eval("#act > *", (els) => els.map((e) => [e.id, (e.textContent ?? "").trim(), e.className])), [["tryit", "Try it yourself", "rt-btn"], ["trynext", "Next", "rt-quiet"]]);
     assert.equal(await page.getAttribute("#trynext", "href"), "/watch/j/pay");
+  } finally {
+    await browser.close();
+  }
+});
+
+test("pressing Try it yourself: the button waits, a line types while the browser opens, and it goes the moment the first step shows; still, when motion is reduced", { timeout: 60_000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (const reduced of [false, true]) {
+      const ctx = await browser.newContext({ reducedMotion: reduced ? "reduce" : "no-preference" });
+      const page = await ctx.newPage();
+      let step = false;
+      const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+      await page.route("http://r.test/**", (route: Route) => {
+        const u = new URL(route.request().url());
+        const json = (v: unknown) => route.fulfill({ contentType: "application/json", body: JSON.stringify(v) });
+        if (files[u.pathname]) return route.fulfill({ contentType: files[u.pathname][0], body: files[u.pathname][1] });
+        if (u.pathname.startsWith("/watch")) return route.fulfill({ contentType: "text/html", body: read("watch.html").replace("</head>", `<script>window.__retakeToken="t"</script></head>`) });
+        if (u.pathname === "/api/watch/journeys/home/try") return json({ started: "home" });
+        if (u.pathname === "/api/watch/try") return json({ open: true, now: { name: "home", title: "Shop – home", step }, tried: [] });
+        if (u.pathname === "/api/watch/journeys/home") return json({ name: "home", title: "Shop – home", line: "Not run yet", status: null, story: null, tryNext: null });
+        return json({ project: "shop", projects: [], journeys: [], run: [] });
+      });
+      await page.goto("http://r.test/watch/j/home");
+      await page.click("#tryit");
+      assert.equal(await page.isDisabled("#tryit"), true, "no second start while it opens");
+      assert.equal(await page.getAttribute("#sent", "class"), "sent wait");
+      if (reduced) {
+        assert.equal(await page.textContent("#sent"), "Opening a browser…", "one phrase, still");
+        await page.waitForTimeout(1200);
+        assert.equal(await page.textContent("#sent"), "Opening a browser…");
+      } else {
+        // It types: the words grow, with the cursor after them.
+        await page.waitForFunction(`document.getElementById("sent").textContent.length > 3`);
+        const a = (await page.textContent("#sent"))!.length;
+        await page.waitForFunction(`document.getElementById("sent").textContent.length > ${a}`);
+        assert.equal(await page.locator("#sent .cur").count(), 1);
+        await page.waitForFunction(`document.getElementById("sent").textContent === "Opening a browser…"`, null, { timeout: 5000 });
+      }
+      // The browser shows its first step: the typing stops and the line says where they are.
+      step = true;
+      await page.waitForFunction(`document.getElementById("sent").textContent === "You’re trying “Shop – home” in the browser."`, null, { timeout: 5000 });
+      assert.equal(await page.getAttribute("#sent", "class"), "sent");
+      assert.equal(await page.locator("#sent .cur").count(), 0);
+      await ctx.close();
+    }
   } finally {
     await browser.close();
   }

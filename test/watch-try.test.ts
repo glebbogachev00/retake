@@ -270,3 +270,69 @@ test("the bar keeps one height through every step, so the page never jumps; a ne
     await browser.close();
   }
 });
+
+// ---------- the person's field, the person's choice ----------
+const FORM = `<!doctype html><body>
+<label for="kind">Kind of request</label><select id="kind"><option value="">Choose…</option><option value="q">Ask a question</option><option value="bug">Report a problem</option></select>
+<label for="summary">Summary</label><input id="summary" type="text">
+<label for="details">Details <small>Tell us what you want to achieve, and what happened instead</small></label><textarea id="details"></textarea>
+</body>`;
+
+test("a choice named as an object ({ label }) waits for the person, with the option's words on the card", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(FORM);
+    const guide = await startGuide(page, { onNote: () => {} });
+    let done = false;
+    const journey = (async () => { await guide.step("Say what kind", ""); await page.selectOption("#kind", { label: "Ask a question" }); done = true; })();
+    await until(page, async () => (await card(page)).includes("Choose “Ask a question” in “Kind of request”"));
+    await page.waitForTimeout(600);
+    assert.equal(done, false, "it waits");
+    assert.equal(await page.inputValue("#kind"), "", "nothing was chosen for them");
+    // The person chooses it.
+    await page.evaluate(() => { const s = document.getElementById("kind") as HTMLSelectElement; s.value = "q"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    await journey;
+    assert.equal(await page.inputValue("#kind"), "q");
+    // { value } and a list of one wait too; Do it for me chooses it.
+    const j2 = (async () => { await guide.step("Change it", ""); await page.selectOption("#kind", [{ value: "bug" }]); })();
+    await until(page, async () => (await card(page)).includes("Choose “Report a problem”"));
+    await press(page, "doit");
+    await j2;
+    assert.equal(await page.inputValue("#kind"), "bug");
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the caret goes to the field the card asks for, and back there after Copy; a label's help text is not its name", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(FORM);
+    const guide = await startGuide(page, { onNote: () => {} });
+    const journey = (async () => {
+      await guide.step("Write a summary", "");
+      await page.fill("#summary", "Licence for a second vessel");
+      await guide.step("Write the details", "");
+      await page.fill("#details", "We bought a second vessel in May.");
+    })();
+    await until(page, async () => (await card(page)).includes("Type in “Summary”"));
+    await until(page, async () => (await page.evaluate(() => document.activeElement?.id)) === "summary");
+    await press(page, "doit");
+    // Just its name, and the caret is in it, not left in Summary.
+    await until(page, async () => (await card(page)).includes("Type in “Details”."));
+    await until(page, async () => (await page.evaluate(() => document.activeElement?.id)) === "details");
+    // The person clicks elsewhere, then presses Copy: the caret goes back to Details.
+    await page.focus("#summary");
+    await press(page, "copy");
+    await until(page, async () => (await page.evaluate(() => document.activeElement?.id)) === "details");
+    // What they paste goes where the card said.
+    await page.keyboard.insertText("We bought a second vessel in May.");
+    await journey;
+    assert.equal(await page.inputValue("#summary"), "Licence for a second vessel");
+    assert.equal(await page.inputValue("#details"), "We bought a second vessel in May.");
+  } finally {
+    await browser.close();
+  }
+});

@@ -262,7 +262,9 @@ the journeys ran.
 `retake watch try <journey>` runs a journey with you doing the pressing and
 typing. A browser opens; a card in its corner says what each step is, in the
 journey's own words, and the thing to press is outlined on the page. Every
-value is ready: copy it, or press Fill it in. Retake signs you in, opens the
+value is ready: copy it, or press Fill it in. The caret is already in the
+field the card names, so what you type or paste lands there; a choice from a
+list waits for you however the journey names the option. Retake signs you in, opens the
 pages and puts a test space back at the end. If you would rather not do a
 step, Do it for me does it.
 
@@ -296,6 +298,12 @@ one before, and Retake signs you in again, as the nightly run would. A phone
 test after a laptop one needs a new window. Each test is its own recording, and its notes go to your agent as
 its own fix request when it ends. A data journey has the test space to itself
 for as long as it runs, test by test.
+
+While the browser opens, the line under **Try it yourself** types what is
+happening ("Opening a browser…", "Getting the test ready…", "Signing you
+in…"), in the same rhythm as the bar inside the browser, and goes the moment
+the browser shows the first step. The button waits meanwhile, so a test is
+never started twice.
 
 In the window, once you press **Try it yourself**, a quiet **Next** appears
 beside it (on the journey's own page it is always there) and takes you to the

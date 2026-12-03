@@ -135,7 +135,9 @@ export const GUIDE_SCRIPT = `(() => {
     .say.auto { font-weight: 500; color: #C9C4BA; }
     .say .typed, .say .cur, .say.auto .words, .none { display: none !important; }
     .say.auto .typed { display: inline !important; } .say.auto .cur { display: inline-block !important; }
-    .cur { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: #C9C4BA; animation: blink 1s steps(1) infinite; }
+    /* Waiting looks as it does in the Watch window: a faded monospaced line and a block cursor. */
+    .say.auto { font: 500 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .cur { display: inline-block; width: 7px; height: 15px; margin-left: 3px; vertical-align: -2px; background: #C9C4BA; animation: blink 1s steps(1) infinite; }
     @keyframes blink { 50% { opacity: 0; } }
     @media (prefers-reduced-motion: reduce) { .cur { animation: none; } }
     .expect { margin: 2px 0 0; font-size: 12.5px; color: #A8A39A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -168,19 +170,22 @@ export const GUIDE_SCRIPT = `(() => {
   // Waiting writes itself: one faded line types a short phrase, holds it, erases it, moves to the next.
   let typer = 0;
   const typeOut = (el, phrases) => {
-    clearInterval(typer);
+    clearTimeout(typer);
     if (!el) return;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = phrases[0]; return; }
-    let i = 0, j = 0, dir = 1, hold = 0;
-    typer = setInterval(() => {
-      if (!el.isConnected) { clearInterval(typer); return; }
-      if (hold > 0) { hold--; return; }
+    // The same rhythm as the Watch window's waiting line: typed at 45 ms a letter, held 1.6 s,
+    // erased at 18 ms a letter, 0.3 s before the next. A single phrase stays once typed.
+    let i = 0, j = 0, dir = 1;
+    const tick = () => {
+      if (!el.isConnected) return;
       const p = phrases[i % phrases.length];
       j += dir;
-      if (j >= p.length) { j = p.length; dir = -1; hold = phrases.length > 1 ? 40 : 1e9; }
-      else if (j <= 0) { j = 0; dir = 1; i++; hold = 6; }
       el.textContent = p.slice(0, j);
-    }, 40);
+      if (dir > 0 && j >= p.length) { if (phrases.length < 2) return; dir = -1; typer = setTimeout(tick, 1600); return; }
+      if (dir < 0 && j <= 0) { dir = 1; i++; typer = setTimeout(tick, 300); return; }
+      typer = setTimeout(tick, dir > 0 ? 45 : 18);
+    };
+    tick();
   };
   let room = null, roomFor = -1;
   const keepRoom = (h) => {
@@ -241,7 +246,7 @@ export const GUIDE_SCRIPT = `(() => {
     const step = a.kind === 'done' ? 'Done' : state.n ? 'Step ' + state.n : 'Getting ready';
     if (small) {
       paint('<button class="pill" data-act="max" title="Show the guide">' + (state.who ? esc(state.who) + ' · ' : '') + step + (state.n && a.kind !== 'done' ? ' · ' + esc(w.say) : '') + ' ▴</button>');
-      clearInterval(typer); typedEl = null;
+      clearTimeout(typer); typedEl = null;
       place(); return;
     }
     let html = '';
@@ -277,8 +282,8 @@ export const GUIDE_SCRIPT = `(() => {
     if (keep != null) { const ta = root.querySelector('textarea'); if (ta && ta.value !== keep) { ta.value = keep; ta.focus(); } }
     // The waiting line types on; it starts again only for a new line or a new element.
     const typed = a.kind === 'auto' || a.kind === 'idle' ? root.querySelector('.say.auto .typed') : null;
-    const phrases = a.kind === 'auto' ? [w.say] : ['Nothing to do. Retake is checking the page', 'The next step appears by itself'];
-    if (!typed) { clearInterval(typer); typedEl = null; }
+    const phrases = a.kind === 'auto' ? [w.say] : ['Nothing to do. Retake is checking the page…', 'The next step appears by itself…'];
+    if (!typed) { clearTimeout(typer); typedEl = null; }
     else if (typed !== typedEl || phrases.join('|') !== typedKey) { typedEl = typed; typedKey = phrases.join('|'); typeOut(typed, phrases); }
     place();
   };
@@ -334,6 +339,8 @@ class Controller {
   stopped = false;
   /** The journey has been told (once): from then on its remaining actions, its tidy-up, run by themselves. */
   stopSent = false;
+  /** Puts the caret back in the field the card asks for (after Copy, say). */
+  refocus: (() => Promise<void>) | null = null;
   constructor(readonly page: Page, readonly onNote: (text: string, n: number) => unknown) {}
 
   async render() {
@@ -356,7 +363,7 @@ class Controller {
 
   async from(kind: string, arg: unknown) {
     if (kind === "note" && typeof arg === "string") { await Promise.resolve(this.onNote(arg.slice(0, 2000), this.state.n)).catch(() => {}); return; }
-    if (kind === "copy" && this.state.action.kind === "type" && this.state.action.value) { copy(this.state.action.value); return; }
+    if (kind === "copy" && this.state.action.kind === "type" && this.state.action.value) { copy(this.state.action.value); await this.refocus?.(); return; }
     if (kind === "close" || kind === "next") { this.closing?.(kind); return; }
     if (kind === "stop") {
       this.stopped = true;
@@ -371,7 +378,17 @@ class Controller {
   async handOver(f: Frame, selector: string, o: Opts, realWait: AnyFn, done: () => Promise<boolean>): Promise<"them" | "doit"> {
     let got: string | null = null;
     const asked = this.state.action;
-    let missingSince = 0, lost = false;
+    let missingSince = 0, lost = false, focused = false;
+    // A value to type or a choice to make: the caret goes to that field, so what the person types or
+    // pastes lands there, not in the field the last step used.
+    const wantsFocus = asked.kind === "type" || asked.kind === "choose";
+    const focusIt = async (h: ElementHandle) => h.evaluate((el: Element) => {
+      const e = el as HTMLInputElement;
+      e.scrollIntoView({ block: "center", inline: "nearest" });
+      e.focus({ preventScroll: true });
+      try { if (typeof e.setSelectionRange === "function" && typeof e.value === "string") e.setSelectionRange(e.value.length, e.value.length); } catch { /* not a text field */ }
+    }).catch(() => {});
+    if (wantsFocus) this.refocus = async () => { const h = (await f.$(selector).catch(() => null)) as ElementHandle | null; if (h) { await focusIt(h); await h.dispose().catch(() => {}); } };
     this.waiting = (k) => { if (k === "clicked" || k === "doit" || k === "stop") got = k; if (k === "back") void this.page.goBack({ waitUntil: "domcontentloaded" }).catch(() => {}); };
     try {
       for (;;) {
@@ -380,7 +397,11 @@ class Controller {
         // Off the path (another button, another page): say so, and offer the way back. Back on it: carry on.
         if (!h) { missingSince ||= Date.now(); if (!lost && Date.now() - missingSince > 2500 && asked.kind !== "idle" && asked.kind !== "auto" && asked.kind !== "done" && asked.kind !== "lost") { lost = true; await this.set({ kind: "lost", label: asked.label }); } }
         else { missingSince = 0; if (lost) { lost = false; await this.set(asked); } }
-        if (h) { await h.evaluate((el: Node) => (window as unknown as { __retakeGuideMark?: { mark(e: Node): void } }).__retakeGuideMark?.mark(el)).catch(() => {}); await h.dispose().catch(() => {}); }
+        if (h) {
+          await h.evaluate((el: Node) => (window as unknown as { __retakeGuideMark?: { mark(e: Node): void } }).__retakeGuideMark?.mark(el)).catch(() => {});
+          if (wantsFocus && !focused) { focused = true; await focusIt(h); }
+          await h.dispose().catch(() => {});
+        } else if (lost) focused = false;   // back on the path later: the caret goes there again
         await this.page.evaluate(() => (window as unknown as { __retakeGuide?: { place(): void } }).__retakeGuide?.place()).catch(() => {});
         // For Retake's own checks: presses "Do it for me" at every step, with no browser shown.
         if (process.env.RETAKE_TRY_AUTOPILOT === "1") { await sleep(250); return "doit"; }
@@ -391,6 +412,7 @@ class Controller {
       }
     } finally {
       this.waiting = null;
+      this.refocus = null;
       if (lost) this.state = { ...this.state, action: asked };   // so the action that asked can close itself
       await f.evaluate(() => (window as unknown as { __retakeGuideMark?: { unmark(): void } }).__retakeGuideMark?.unmark()).catch(() => {});
     }
@@ -409,7 +431,16 @@ const NAME_OF = `(el) => {
   if (!label && field) {
     const byFor = el.id ? document.querySelector('label[for="' + CSS.escape(el.id) + '"]') : null;
     const lab = byFor || el.closest('label');
-    label = clean(lab && lab.textContent) || clean(el.placeholder) || clean(el.getAttribute('name'));
+    // The label's own words: not the help text inside it, nor the field (or a list's options) it wraps.
+    let own = '';
+    if (lab) {
+      const c = lab.cloneNode(true);
+      const hints = 'small, .help, .hint, [class*="help"], [class*="hint"], [id$="-help"], [id$="-hint"], input, select, textarea, button';
+      c.querySelectorAll(hints).forEach((n) => n.remove());
+      for (const id of (el.getAttribute('aria-describedby') || '').split(/\\s+/).filter(Boolean)) c.querySelectorAll('[id="' + CSS.escape(id) + '"]').forEach((n) => n.remove());
+      own = clean(c.textContent);
+    }
+    label = own || clean(el.placeholder) || clean(el.getAttribute('name'));
   }
   if (!label) label = clean(el.innerText) || clean(el.getAttribute('title')) || clean(el.value);
   const type = (el.getAttribute('type') || '').toLowerCase();
@@ -487,19 +518,24 @@ function install(page: Page) {
 
   proto.selectOption = async function (this: Frame, selector: string, values: unknown, o?: Opts) {
     const c = ctl(this);
-    if (!c || o?.force || typeof values !== "string") return real.selectOption.call(this, selector, values, o);
+    // One option, however it is named: "x" (its value or label), { label }, { value }, { index }, or a list of one.
+    // Several at once (a multi-select) or element handles are done as asked.
+    const one = Array.isArray(values) ? (values.length === 1 ? values[0] : undefined) : values;
+    type Want = { value?: string; label?: string; index?: number; any?: string };
+    const want: Want | null = typeof one === "string" ? { any: one }
+      : one && typeof one === "object" && !("asElement" in (one as object)) && (["value", "label", "index"] as const).some((k) => k in (one as object)) ? one as Want : null;
+    if (!c || o?.force || !want) return real.selectOption.call(this, selector, values, o);
     const { label } = await nameOf(this, selector, o, real.waitForSelector);
+    const match = `(s, w) => [...(s.options || [])].findIndex((x, i) => w.any != null ? (x.value === w.any || x.label === w.any) : (w.value == null || x.value === w.value) && (w.label == null || x.label === w.label) && (w.index == null || i === w.index))`;
     // The option's words, which is what a person sees in the list.
-    const shown = await this.$eval(selector, (el, v) => { const s = el as HTMLSelectElement; const opt = [...(s.options ?? [])].find((x) => x.value === v || x.label === v); return opt ? opt.label : v; }, values).catch(() => values);
+    const shown = await this.$eval(selector, new Function("el", "w", `const s = el; const i = (${match})(s, w); return i >= 0 ? s.options[i].label : (w.label ?? w.any ?? w.value ?? '');`) as (el: Element, w: Want) => string, want).catch(() => String(want.label ?? want.any ?? want.value ?? ""));
     const mine: GuideAction = { kind: "choose", label, value: shown };
     await c.set(mine);
-    const who = await c.handOver(this, selector, o, real.waitForSelector, async () => {
-      const now = await this.$eval(selector, (el) => { const s = el as HTMLSelectElement; return [s.value, s.selectedOptions?.[0]?.label ?? ""]; }).catch(() => ["", ""]);
-      return now.includes(values);
-    });
+    const who = await c.handOver(this, selector, o, real.waitForSelector, async () =>
+      this.$eval(selector, new Function("el", "w", `const s = el; const i = (${match})(s, w); return i >= 0 && s.selectedIndex === i;`) as (el: Element, w: Want) => boolean, want).catch(() => false));
     await c.finish(mine);
     if (who === "doit") return real.selectOption.call(this, selector, values, o);
-    return [values];
+    return [await this.$eval(selector, (el) => (el as HTMLSelectElement).value).catch(() => "")];
   };
 
   proto.fill = async function (this: Frame, selector: string, value: string, o?: Opts) {

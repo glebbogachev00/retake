@@ -1146,29 +1146,41 @@ async function journey(name) {
 
 /** Try it yourself: Retake opens a browser on this Mac with the guide; the person follows its card. */
 async function tryIt(name, btn, out) {
+  // No second start while this one is opening: the button waits with the line.
   btn.disabled = true;
+  out.classList.add('wait');
+  typeWait(out, TRY_WAIT);
   const r = await api('/api/watch/journeys/' + name + '/try', {}).catch(e => ({ error: String(e && e.message || e) }));
-  if (r && r.error) { out.textContent = r.error; btn.disabled = false; return; }
-  out.textContent = 'A browser is opening. Follow the card in its corner; Retake signs you in and opens the pages.';
-  setTimeout(() => { btn.disabled = false; }, 8000);
-  followTry(out);
+  if (r && r.error) { clearTimeout(waitTimer); out.classList.remove('wait'); out.textContent = r.error; btn.disabled = false; return; }
+  followTry(out, btn);
 }
 
-/** The line under Try it yourself follows the test the person is on in the browser, Next by Next, and says what they did at the end. */
-function followTry(out) {
+/** Waiting writes itself while the browser opens, in the same rhythm as the bar inside it. */
+const TRY_WAIT = ['Opening a browser', 'Getting the test ready', 'Signing you in'];
+
+/** The line under Try it yourself: it types while the browser opens, goes the moment the browser shows
+    the first step, then follows the test the person is on, Next by Next, and says what they did at the end. */
+function followTry(out, btn) {
   const quote = t => '“' + t + '”';
+  const t0 = Date.now();
+  let waiting = true;
+  const plain = text => { if (waiting) { clearTimeout(waitTimer); out.classList.remove('wait'); waiting = false; } out.textContent = text; };
   const tick = async () => {
-    if (!out.isConnected) return;
+    if (!out.isConnected) { clearTimeout(waitTimer); return; }
     const s = await api('/api/watch/try').catch(() => null);
     if (s && s.open) {
-      if (s.now) out.textContent = `You’re trying ${quote(s.now.title)} in the browser.`;
-      setTimeout(tick, 1500);
+      if (s.now && (s.now.step || !waiting)) plain(`You’re trying ${quote(s.now.title)} in the browser.`);
+      // Still nothing on screen after a minute: say so plainly, with what to look for.
+      else if (waiting && Date.now() - t0 > 60_000) plain('The browser hasn’t shown the test yet. It may be behind this window.');
+      setTimeout(tick, 1000);
       return;
     }
+    btn.disabled = false;
     const t = s && s.tried ? s.tried.map(x => quote(x.title)) : [];
-    if (t.length) out.textContent = `You tried ${t.length === 1 ? t[0] : t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1]}.`;
+    if (waiting && s && !s.open) { plain('The test stopped before its first step.'); return; }
+    if (t.length) plain(`You tried ${t.length === 1 ? t[0] : t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1]}.`);
   };
-  setTimeout(tick, 1500);
+  setTimeout(tick, 1000);
 }
 
 // ---------- every session, newest first ----------
