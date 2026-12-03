@@ -65,6 +65,21 @@ export function runOrder(rows: RunRow[], declared: Chapter[] | null): string[] {
   return out;
 }
 
+/** The test Try it yourself offers after this one: the next in the run's order that it can run.
+    Journeys `canTry` refuses (a data journey off a test space) are passed over, and so is the
+    phone variant of the journey just tried: the same test again, only narrower. Null at the end. */
+export function nextTryName(order: string[], current: string, rows: RunRow[], canTry: (name: string) => boolean): string | null {
+  const i = order.indexOf(current);
+  if (i < 0) return null;
+  for (const n of order.slice(i + 1)) {
+    if (!canTry(n)) continue;
+    const r = rows.find((x) => x.name === n);
+    if (r && laptopOf(r, rows) === current) continue;
+    return n;
+  }
+  return null;
+}
+
 const durations = new Map<string, { mtime: number; seconds: number }>();
 /** A session's video length, in seconds: read once per file, then remembered. */
 export function videoSeconds(dir: string): number {

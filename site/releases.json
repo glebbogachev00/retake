@@ -2,6 +2,19 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.20.1",
+      "date": "2026-12-03",
+      "headline": "Go straight on to the next test",
+      "notes": [
+        "At the end of Try it yourself, the card offers the next test in the project. Press Next and it starts in the same browser window; Close stops there. A test that sends real e-mail says so first, and after the last test the card tells you it was the last.",
+        "When you press Try it yourself, a line types what is happening while the browser opens, and goes the moment the test begins.",
+        "In the window, a Next sits beside Try it yourself and takes you to the next test, and the line under it follows the test you're on in the browser.",
+        "Close closes the browser at once. The recording is saved after.",
+        "The page under the guide no longer jumps as the steps change.",
+        "A step that asks you to pick from a list now waits for you, the cursor is already in the field the guide asks you to fill (so what you paste lands there), and fields are named without their help text."
+      ]
+    },
+    {
       "version": "0.20.0",
       "date": "2026-12-03",
       "headline": "Watch tells you what it spotted in your app",
