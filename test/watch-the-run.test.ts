@@ -375,13 +375,18 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   // What was checked: the run's span and count, chapters, and a line per test.
   assert.deepEqual(await text(".grp .gh"), ["Last night · 03:00–03:022 of 3 passed"]);
   assert.deepEqual(await text(".grp .day"), ["Browsing", "Paying"]);
-  assert.deepEqual(await text(".trow"), ["03:00✓HomePassed · watched›", "03:01△PayLooks different›", "03:02✕Pay, on a phoneBroke at step 1›"]);
+  const seen = (sel: string) => page.$$eval(sel, (els) => els.map((e) => ((e as HTMLElement).innerText ?? "").replace(/\s+/g, "").trim()));
+  assert.deepEqual(await seen(".trow"), ["03:00✓HomePassed·watched›", "03:01△PayLooksdifferent›", "03:02✕Pay,onaphoneBrokeatstep1›"]);
   assert.equal(await page.getAttribute(".trow >> nth=1", "href"), "/watch/run#2", "a line plays that test");
   assert.equal(await page.getAttribute(".trow >> nth=1", "title"), "Changed: “Included” now reads “£40”", "the whole line on hover");
   // A picture on every line: a real frame with Retake's box, or a soft tile where there is none.
   assert.equal(await page.locator(".trow .pv img").count(), 1);
   assert.equal(await page.locator(".trow .pv .bx").count(), 1);
   assert.equal(await page.locator(".trow .pv.ico").count(), 2);
+  // On a phone the time leaves its column and joins the status on the second line.
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.isVisible(".trow .w"), false);
+  assert.deepEqual(await page.$$eval(".trow .s", (els) => els.map((e) => (e as HTMLElement).innerText.trim())), ["Passed · watched · 03:00", "Looks different · 03:01", "Broke at step 1 · 03:02"]);
   await ctx.close();
 });
 

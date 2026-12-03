@@ -161,7 +161,12 @@ function glanceOf(last: RunRecord | null): { thumb: string | null; reason: strin
 /** A picture's size, read from its header: PNG or JPEG. */
 function picSize(file: string): { width: number; height: number } | null {
   try {
-    const b = fs.readFileSync(file);
+    // The size sits in the header: read only the start of the file, never the whole picture.
+    const fd = fs.openSync(file, "r");
+    const buf = Buffer.alloc(65536);
+    const got = fs.readSync(fd, buf, 0, buf.length, 0);
+    fs.closeSync(fd);
+    const b = buf.subarray(0, got);
     if (b.readUInt32BE(0) === 0x89504e47) return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
     for (let i = 2; i < b.length - 9;) {
       if (b[i] !== 0xff) { i++; continue; }
@@ -173,30 +178,41 @@ function picSize(file: string): { width: number; height: number } | null {
   return null;
 }
 type Box = { x: number; y: number; width: number; height: number };
-/** A row's picture: a real frame from the run. */
-export type Pic = { src: string; width: number; height: number; boxes: Box[]; mark: "fail" | "changed" | null };
-/** A real frame of a session: the step that failed, else the last step with a picture. */
-function sessionPic(dir: string, id: string, steps = readSteps(dir)): Pic | null {
-  const ok = (rel: string | null | undefined) => !!rel && !rel.startsWith(".") && /^(?:shots\/|snapshots\/)?[A-Za-z0-9._-]+$/.test(rel) && fs.existsSync(path.join(dir, rel));
-  const f = steps.find((s) => s.result === "fail" && ok(s.screenshot));
-  const s = f ?? [...steps].reverse().find((x) => ok(x.screenshot));
-  if (!s?.screenshot) return null;
-  const size = picSize(path.join(dir, s.screenshot)) ?? { width: 1280, height: 800 };
-  return { src: `/watch-files/${id}/${s.screenshot}`, ...size, boxes: [], mark: f ? "fail" : null };
+/** A row's picture: a real frame from the run, and the frames nearest it to fall back on if it will not load. */
+export type Pic = { src: string; width: number; height: number; boxes: Box[]; mark: "fail" | "changed" | null; alts?: string[] };
+const frameOk = (dir: string, rel: string | null | undefined): rel is string => !!rel && !rel.startsWith(".") && /^(?:shots\/|snapshots\/)?[A-Za-z0-9._-]+$/.test(rel) && fs.existsSync(path.join(dir, rel));
+/** The frames of a session that exist, nearest to step `n` first (an earlier one before a later one at the same distance). */
+function nearestFrames(dir: string, steps: { n: number; screenshot: string | null }[], n: number): string[] {
+  return steps.filter((s) => frameOk(dir, s.screenshot)).sort((a, b) => Math.abs(a.n - n) - Math.abs(b.n - n) || a.n - b.n).map((s) => s.screenshot!);
 }
-/** A journey's picture: the failed or changed step's own screenshot, with Retake's boxes where it has them; otherwise the last step's. */
+const picOf = (dir: string, id: string, rel: string, rest: string[], boxes: Box[], mark: Pic["mark"]): Pic => ({
+  src: `/watch-files/${id}/${rel}`, ...(picSize(path.join(dir, rel)) ?? { width: 1280, height: 800 }), boxes, mark,
+  alts: rest.filter((r) => r !== rel).slice(0, 3).map((r) => `/watch-files/${id}/${r}`),
+});
+/** A real frame of a session: the step that failed, else the last step; when that step has no frame, the nearest one that exists. */
+function sessionPic(dir: string, id: string, steps = readSteps(dir)): Pic | null {
+  if (!steps.length) return null;
+  const failed = steps.find((s) => s.result === "fail");
+  const want = failed ?? steps[steps.length - 1];
+  const frames = nearestFrames(dir, steps, want.n);
+  if (!frames.length) return null;
+  return picOf(dir, id, frames[0], frames, [], failed ? "fail" : null);
+}
+/** A journey's picture: the failed or changed step's own screenshot, with Retake's boxes where it has them; otherwise the last step's.
+    Boxes go only on the changed step's own frame: on another they would mark the wrong place. */
 function journeyPic(last: RunRecord | null): Pic | null {
   if (!last?.dir || !fs.existsSync(last.dir)) return null;
   const steps = readSteps(last.dir);
   if (last.status === "changed" && last.changes[0]) {
     const c = last.changes[0];
-    const rel = c.after && fs.existsSync(path.join(last.dir, c.after)) ? c.after : steps.find((s) => s.n === c.n)?.screenshot ?? null;
-    if (rel && fs.existsSync(path.join(last.dir, rel))) {
+    const own = frameOk(last.dir, c.after) ? c.after : steps.find((s) => s.n === c.n)?.screenshot ?? null;
+    const near = nearestFrames(last.dir, steps, c.n);
+    if (frameOk(last.dir, own)) {
       const snaps = readSnapshots(last.dir);
       const after = snaps.find((s) => s.n === c.n && s.shot === c.after) ?? snaps.find((s) => s.n === c.n);
-      const size = picSize(path.join(last.dir, rel)) ?? { width: 1280, height: 800 };
-      return { src: `/watch-files/${last.session}/${rel}`, ...size, boxes: changedBoxes(after, c), mark: "changed" };
+      return picOf(last.dir, last.session, own, near, changedBoxes(after, c), "changed");
     }
+    if (near.length) return picOf(last.dir, last.session, near[0], near, [], "changed");
   }
   return sessionPic(last.dir, last.session, steps);
 }

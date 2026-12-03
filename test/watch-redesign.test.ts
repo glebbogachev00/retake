@@ -59,14 +59,31 @@ test("every row's picture is a real frame from the run: the failed step's, the c
   const routes = watchRoutes({ root: w.root, outRoot: () => w.out, token: "t", activity: () => {} });
   const J = (await ask(routes)("/api/watch/journeys?project=shop")).json;
   const pic = (n: string) => J.run.find((x: { name: string }) => x.name === n);
-  assert.deepEqual(pic("home").pic, { src: `/watch-files/${w.home.id}/snapshots/step-02.png`, width: 1, height: 1, boxes: [], mark: null }, "passed: the last step");
-  assert.deepEqual(pic("pay").pic, { src: `/watch-files/${w.pay.id}/snapshots/step-02.png`, width: 1, height: 1, boxes: [], mark: "fail" }, "broke: the step that failed");
-  assert.deepEqual(pic("book").pic, { src: `/watch-files/${w.book.id}/snapshots/step-01.png`, width: 1, height: 1, boxes: [w.box], mark: "changed" }, "changed: that step, the new line boxed");
+  assert.deepEqual(pic("home").pic, { src: `/watch-files/${w.home.id}/snapshots/step-02.png`, width: 1, height: 1, boxes: [], mark: null, alts: [`/watch-files/${w.home.id}/snapshots/step-01.png`] }, "passed: the last step");
+  assert.deepEqual(pic("pay").pic, { src: `/watch-files/${w.pay.id}/snapshots/step-02.png`, width: 1, height: 1, boxes: [], mark: "fail", alts: [`/watch-files/${w.pay.id}/snapshots/step-01.png`, `/watch-files/${w.pay.id}/snapshots/step-03.png`] }, "broke: the step that failed");
+  assert.deepEqual(pic("book").pic, { src: `/watch-files/${w.book.id}/snapshots/step-01.png`, width: 1, height: 1, boxes: [w.box], mark: "changed", alts: [`/watch-files/${w.book.id}/snapshots/step-02.png`] }, "changed: that step, the new line boxed");
   assert.deepEqual([pic("pay").failAt, pic("pay").steps], [2, 3], "where it broke, of how many");
   assert.ok(pic("home").at, "when it started");
   const sessions = (await ask(routes)("/api/watch/sessions")).json as { id: string; pic: { src: string } | null; journey: string }[];
   assert.equal(sessions.find((s) => s.id === w.pay.id)!.pic!.src, `/watch-files/${w.pay.id}/snapshots/step-02.png`);
   assert.equal(sessions.find((s) => s.id === w.pay.id)!.journey, "pay");
+});
+
+test("a step with no frame falls back to the run's nearest frame that exists, an earlier one first; the next nearest travel with it", async () => {
+  const w = shop();
+  // The step that failed kept no picture, nor did the one after it.
+  fs.rmSync(path.join(w.pay.dir, "snapshots", "step-02.png"));
+  fs.rmSync(path.join(w.pay.dir, "snapshots", "step-03.png"));
+  const routes = watchRoutes({ root: w.root, outRoot: () => w.out, token: "t", activity: () => {} });
+  const J = (await ask(routes)("/api/watch/journeys?project=shop")).json;
+  const pay = J.run.find((x: { name: string }) => x.name === "pay").pic;
+  assert.deepEqual([pay.src, pay.mark, pay.alts], [`/watch-files/${w.pay.id}/snapshots/step-01.png`, "fail", []]);
+  const home = J.run.find((x: { name: string }) => x.name === "home").pic;
+  assert.deepEqual(home.alts, [`/watch-files/${w.home.id}/snapshots/step-01.png`], "the frame to try if the last step's will not load");
+  // No frame at all: no picture, and the row gets its tile.
+  fs.rmSync(path.join(w.pay.dir, "snapshots", "step-01.png"));
+  const again = (await ask(routes)("/api/watch/journeys?project=shop")).json;
+  assert.equal(again.run.find((x: { name: string }) => x.name === "pay").pic, null);
 });
 
 test("a request's steps are read off the queue: picked is Seen, pr <url> is Working with its pull request, done is Fixed, each with its time", () => {
@@ -173,5 +190,36 @@ test("Activity: what needs you first, each request on one line from Sent to Fixe
     assert.deepEqual(await text(".pmeta"), ["Pull request #24"]);
     assert.equal(await page.getAttribute(".pmeta", "href"), "https://github.com/o/r/pull/24");
     assert.equal(await page.getAttribute(".grp a.row", "href"), "/watch/s1?t=2", "where it happens plays the moment");
+  } finally { await browser.close(); }
+});
+
+test("a picture never shows Retake's marks without its frame: a frame that will not load gives way to the next nearest, without the marks, and then to a tile", { timeout: 60_000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const box = [{ x: 0.1, y: 0.2, width: 0.3, height: 0.05 }];
+    const run = [
+      { name: "a", title: "A", short: "A", status: "changed", session: "s0", seconds: 1, at: new Date().toISOString(), pic: { src: "/watch-files/s0/snapshots/gone.png", width: 1280, height: 800, boxes: box, mark: "changed", alts: ["/watch-files/s0/snapshots/step-02.png"] } },
+      { name: "b", title: "B", short: "B", status: "unchanged", session: "s1", seconds: 1, at: new Date().toISOString(), pic: { src: "/watch-files/s1/snapshots/gone.png", width: 1280, height: 800, boxes: [], mark: null, alts: [] } },
+      { name: "c", title: "C", short: "C", status: "changed", session: "s2", seconds: 1, at: new Date().toISOString(), pic: { src: "/watch-files/s2/snapshots/step-01.png", width: 1280, height: 800, boxes: box, mark: "changed", alts: [] } },
+    ];
+    const J = { project: "p", projects: [], journeys: run.map((x) => ({ name: x.name })), run, status: "", checking: null, story: { sentence: "", what: "", broke: [], different: ["a", "c"], closeup: null, each: {} } };
+    const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+    const page = await browser.newPage();
+    await page.route("http://p.test/**", (route: Route) => {
+      const u = new URL(route.request().url());
+      if (files[u.pathname]) return route.fulfill({ contentType: files[u.pathname][0], body: files[u.pathname][1] });
+      if (u.pathname.endsWith("/gone.png")) return route.fulfill({ status: 404, body: "" });
+      if (u.pathname.startsWith("/watch-files/")) return route.fulfill({ contentType: "image/png", body: PNG });
+      if (u.pathname.startsWith("/watch")) return route.fulfill({ contentType: "text/html", body: read("watch.html").replace("</head>", `<script>window.__retakeToken="t"</script></head>`) });
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify(u.pathname === "/api/watch/journeys" ? J : u.pathname === "/api/logins/pending" ? [] : {}) });
+    });
+    await page.goto("http://p.test/watch");
+    await page.waitForFunction(() => document.querySelectorAll(".trow .pv.ok").length === 2, null, { timeout: 10_000 });
+    const rows = await page.$$eval(".trow", (els) => els.map((r) => { const pv = r.querySelector(".pv")!; const im = pv.querySelector("img"); return { tile: pv.classList.contains("ico"), src: im ? new URL(im.src).pathname : null, marks: [...pv.querySelectorAll(".bx")].filter((b) => getComputedStyle(b).display !== "none").length }; }));
+    assert.deepEqual(rows, [
+      { tile: false, src: "/watch-files/s0/snapshots/step-02.png", marks: 0 },
+      { tile: true, src: null, marks: 0 },
+      { tile: false, src: "/watch-files/s2/snapshots/step-01.png", marks: 1 },
+    ]);
   } finally { await browser.close(); }
 });

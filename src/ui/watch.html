@@ -63,6 +63,8 @@
   .grp:first-child { margin-top:0; }
   .gh { display:flex; justify-content:space-between; align-items:baseline; gap:12px; font-size:var(--body); font-weight:600; padding:0 0 12px; border-bottom:1px solid var(--line-dark); }
   .gh .gx { font-weight:400; color:var(--muted); font-size:var(--small); }
+  .gh > span:first-child { flex:none; }
+  .gh .gx { text-align:right; min-width:0; }
   .day { font-size:var(--small); font-weight:600; color:var(--ink); padding:40px 6px 10px; border-bottom:1px solid var(--line); }
   .gh + .day, .gh + * > .day:first-child { padding-top:22px; }
   .rows.faded .day { color:var(--muted); }
@@ -96,13 +98,24 @@
     .vrow.nom { grid-template-columns:56px minmax(0,1fr) auto; grid-template-areas:"p t tm" "p s s"; }
   }
   .prow { grid-template-columns:72px minmax(0,1fr) auto 84px; grid-template-areas:"p t s tm"; }
-  @media (max-width: 600px) { .prow { grid-template-columns:56px minmax(0,1fr) 76px; grid-template-areas:"p t tm" "p s s"; } }
+  /* On a phone the time joins the status on the second line, and a title takes two lines before it is cut. */
+  .ph { display:none; }
+  @media (max-width: 600px) {
+    .ph { display:inline; }
+    .row .w, .row .tm:not(.chev) { display:none; }
+    .row .t { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; line-height:1.3; }
+    .trow { grid-template-columns:18px 56px minmax(0,1fr) 12px; grid-template-areas:"m p t tm" "m p s tm"; gap:3px 12px; }
+    .vrow { grid-template-columns:18px 56px minmax(0,1fr); grid-template-areas:"m p t" "m p s"; }
+    .vrow.nom, .prow { grid-template-columns:56px minmax(0,1fr); grid-template-areas:"p t" "p s"; }
+    .row .pv { grid-row:1 / span 2; align-self:center; }
+  }
 
   /* ---------- a picture on every row: a real frame from the run, growing under the pointer; a soft icon tile where there is no screen ---------- */
   .pv { grid-area:p; display:block; width:72px; height:45px; border-radius:6px; overflow:hidden; background:var(--soft); outline:1px solid var(--line); position:relative; transform-origin:left center;
     transition:transform .22s var(--ease) .08s, box-shadow .22s ease .08s; }
   .pv img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center top; display:block; }
-  .pv .bx { position:absolute; outline:1.5px solid var(--amber); border-radius:2px; pointer-events:none; }
+  .pv .bx { position:absolute; outline:1.5px solid var(--amber); border-radius:2px; pointer-events:none; display:none; }
+  .pv.ok .bx { display:block; }
   .pv.fail .bx { outline-color:var(--fail); }
   .pv:not(.ico):hover { transform:scale(2.8); z-index:10; box-shadow:0 18px 40px -12px rgba(0,0,0,.45); outline-color:var(--line-dark); }
   .rows.faded .pv { opacity:.7; }
@@ -153,6 +166,8 @@
   .confirm .err { color:var(--fail); font-size:var(--small); }
   .confirm .err:empty { display:none; }
   .confirm .btnrow { display:flex; gap:8px 12px; align-items:center; margin-top:8px; }
+  /* On a phone it asks from the bottom of the screen, where the thumb is, never off its edge. */
+  @media (max-width: 600px) { .confirm { position:fixed; left:12px; right:12px; bottom:12px; top:auto; width:auto; z-index:40; } }
   .spothead { position:relative; cursor:pointer; }
   .spothead:hover { background:var(--fill); }
   .spothead.open { background:var(--soft); }
@@ -206,7 +221,8 @@
   @media (max-width: 860px) { .fgrid { grid-template-columns:1fr; gap:36px; } }
   .shot { position:relative; border-radius:12px; overflow:hidden; outline:1px solid var(--line); background:var(--paper); }
   .shot img { display:block; width:100%; height:auto; }
-  .shot .bx { position:absolute; outline:2.5px solid var(--amber); outline-offset:3px; border-radius:4px; pointer-events:none; }
+  .shot .bx { position:absolute; outline:2.5px solid var(--amber); outline-offset:3px; border-radius:4px; pointer-events:none; display:none; }
+  .shot.ok .bx { display:block; }
   .parts { margin:0; background:var(--soft); border-radius:18px; padding:6px 28px; }
   .part { display:grid; gap:6px; padding:20px 0; border-bottom:1px solid var(--line); }
   .part:last-child { border-bottom:0; }
@@ -244,6 +260,7 @@
   .st4 i.cur.ok { color:var(--pass); }
   .st4 i.cur > b::before { content:""; display:inline-block; width:6px; height:6px; border-radius:50%; background:currentColor; margin-right:5px; vertical-align:1px; }
   .st4 b { font-weight:inherit; }
+  .st4 .ph { margin-left:4px; white-space:pre; }
   @media (max-width: 600px) { .st4 i:not(.cur) { display:none; } .st4 i + i::before { display:none; } }
 
   /* ---------- Activity: a little tighter than the rest ---------- */
@@ -263,7 +280,14 @@
   .act .needs .nr { padding:14px 0; }
   .act .row { min-height:58px; }
   .act .st4 i + i::before { width:14px; margin:0 7px; }
-  @media (max-width: 600px) { .act { padding-top:32px; } .act .row { min-height:0; } }
+  @media (max-width: 600px) {
+    .act { padding-top:32px; } .act .row { min-height:0; }
+    /* On a phone what needs you reads in full, its button under it. */
+    .needs .nr, .act .needs .nr { grid-template-columns:56px minmax(0,1fr); gap:4px 12px; }
+    .needs .nr .t .x { white-space:normal; }
+    .needs .nr .w { white-space:normal; padding-left:15px; }
+    .needs .nr > .rt-btn { grid-column:2; grid-row:auto; justify-self:start; margin-top:8px; }
+  }
 
   /* ---------- one session: live, or a replay ---------- */
   /* A session is one screen: the title, the picture, what it is doing, and Next / Unclear. On a short,
@@ -853,39 +877,54 @@ function runSpan(R) {
 // ---------- pieces: a picture on every row, the marks, a request's steps ----------
 /** A real frame from the run, small, with Retake's boxes where it has them. The picture is cropped
     to the row's 16:10 from the top; the boxes follow the crop. */
-function pv(pic, cls = '') {
+function pv(pic, cls = '', tileKind = 'night') {
   if (!pic || !pic.src) return '';
   const R = 1.6, a = (pic.width || 1280) / (pic.height || 800);
   const box = b => {
     if (a >= R) { const iw = a / R * 100, off = (iw - 100) / 2; return `left:${(b.x * iw - off).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.width * iw).toFixed(2)}%;height:${(b.height * 100).toFixed(2)}%`; }
     const ih = R / a * 100; return `left:${(b.x * 100).toFixed(2)}%;top:${(b.y * ih).toFixed(2)}%;width:${(b.width * 100).toFixed(2)}%;height:${(b.height * ih).toFixed(2)}%`;
   };
-  return `<span class="pv${pic.mark === 'fail' ? ' fail' : ''}${cls ? ' ' + cls : ''}" aria-hidden="true"><img loading="lazy" decoding="async" src="${esc(pic.src)}" alt="">${(pic.boxes || []).map(b => `<i class="bx" style="${box(b)}"></i>`).join('')}</span>`;
+  return `<span class="pv${pic.mark === 'fail' ? ' fail' : ''}${cls ? ' ' + cls : ''}" aria-hidden="true" data-tile="${tileKind}"><img loading="lazy" decoding="async" src="${esc(pic.src)}" alt="" data-alt="${esc((pic.alts || []).join(' '))}">${(pic.boxes || []).map(b => `<i class="bx" style="${box(b)}"></i>`).join('')}</span>`;
 }
 /** The full frame, with its boxes. */
 function bigShot(pic, alt, cls = 'shot') {
   if (!pic || !pic.src) return '';
   const pct = v => (v * 100).toFixed(2) + '%';
-  return `<div class="${cls}"><img src="${esc(pic.src)}" alt="${esc(alt || '')}">${(pic.boxes || []).map(b => `<i class="bx" style="left:${pct(b.x)};top:${pct(b.y)};width:${pct(b.width)};height:${pct(b.height)}"></i>`).join('')}</div>`;
+  return `<div class="${cls}"><img src="${esc(pic.src)}" alt="${esc(alt || '')}" data-alt="${esc((pic.alts || []).join(' '))}">${(pic.boxes || []).map(b => `<i class="bx" style="left:${pct(b.x)};top:${pct(b.y)};width:${pct(b.width)};height:${pct(b.height)}"></i>`).join('')}</div>`;
 }
 const ICO = {
   night: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   try: '<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-.5a5 5 0 0 1-4.2-2.3L5 15.5a1.6 1.6 0 0 1 2.6-1.8L9 15"/>',
   sent: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>',
   fixed: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  needs: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L19 4M16 7l2.5 2.5M13.5 9.5l2 2"/>',
   spot: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/>',
 };
-/** A soft icon tile where there is no screen to show: a run, a test tried by hand, a request sent, a fix, what was spotted. */
-const tile = kind => kind === 'needs' ? '<span class="pv ico needs" aria-hidden="true"><span class="dot"></span></span>' : `<span class="pv ico ${kind}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICO[kind]}</svg></span>`;
+/** A soft icon tile where there is no screen to show: a run, a test tried by hand, a request sent, a fix, what was spotted, a sign-in asked for. */
+const tile = kind => `<span class="pv ico ${kind}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICO[kind] || ICO.night}</svg></span>`;
+/* (On document: an image's load event never reaches window.)
+   A picture shows its boxes only over its own frame, once that frame has loaded. A frame that will not load
+   gives way to the nearest one that does (without the boxes: they belong to the first), and only then to a tile. */
+document.addEventListener('load', e => { const im = e.target; if (im && im.tagName === 'IMG' && im.parentNode && im.parentNode.matches && im.parentNode.matches('.pv, .shot, .bigshot')) im.parentNode.classList.add('ok'); }, true);
+document.addEventListener('error', e => {
+  const im = e.target; if (!im || im.tagName !== 'IMG' || !im.parentNode || !im.parentNode.matches || !im.parentNode.matches('.pv, .shot, .bigshot')) return;
+  const box = im.parentNode, alts = (im.dataset.alt || '').split(' ').filter(Boolean);
+  box.querySelectorAll('.bx').forEach(b => b.remove());
+  if (alts.length) { im.dataset.alt = alts.slice(1).join(' '); im.src = alts[0]; return; }
+  if (box.classList.contains('pv')) { const t = document.createElement('span'); t.innerHTML = tile(box.dataset.tile || 'night'); box.replaceWith(t.firstChild); } else box.remove();
+}, true);
+/** The time on a phone: the row's second line, after the status. */
+const ph = (t, lead = ' · ') => t ? `<span class="ph">${lead}${esc(t)}</span>` : '';
 /* ✓ passed · △ looks different · ✕ broke · – not run */
 const markOf = x => x.status === 'failed' ? ['✕', 'fail', 'Broke'] : x.status === 'changed' ? ['△', 'chg', 'Looks different'] : x.status === 'unchanged' ? ['✓', '', 'Passed'] : ['–', '', 'Not run'];
-function statusOf(x, seen) {
+function statusOf(x, seen, phone = '') {
   const w = x.session && seen && seen.has(x.session) ? ' · watched' : '';
-  if (x.status === 'failed') return `<span class="s fail">${x.failAt ? `Broke at step ${x.failAt}` : 'Broke'}</span>`;
-  if (x.status === 'changed') return `<span class="s">Looks different${w}</span>`;
-  if (x.status === 'unchanged') return `<span class="s">Passed${w}</span>`;
-  if (x.status === 'skipped') return '<span class="s">Skipped</span>';
-  return '<span class="s">Open to try it</span>';
+  const p = ph(phone);
+  if (x.status === 'failed') return `<span class="s fail">${x.failAt ? `Broke at step ${x.failAt}` : 'Broke'}${p}</span>`;
+  if (x.status === 'changed') return `<span class="s">Looks different${w}${p}</span>`;
+  if (x.status === 'unchanged') return `<span class="s">Passed${w}${p}</span>`;
+  if (x.status === 'skipped') return `<span class="s">Skipped${p}</span>`;
+  return `<span class="s">Open to try it${p}</span>`;
 }
 /** The whole line, for a hover: why it broke, what changed, why it was skipped. */
 const fullLine = (x, S) => x.status === 'failed' ? x.reason || '' : x.status === 'changed' ? (S && S.each && S.each[x.name] ? 'Changed: ' + S.each[x.name] : '') : x.status === 'skipped' ? x.reason || '' : '';
@@ -893,9 +932,9 @@ const sevWord = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const STEP_I = { sent: 0, seen: 1, working: 2, fixed: 3 };
 const STEP_W = { sent: 'Sent', seen: 'Seen', working: 'Working on it', fixed: 'Fixed' };
 /** A request's four steps on one line. */
-function st4(r) {
+function st4(r, phone = '') {
   const at = STEP_I[r.state] ?? 0;
-  return `<span class="st4 s">${['Sent', 'Seen', 'Working', 'Fixed'].map((w, k) => `<i class="${k < at ? 'done' : k === at ? 'cur' + (r.state === 'fixed' ? ' ok' : '') : ''}"><b>${w}</b></i>`).join('')}</span>`;
+  return `<span class="st4 s">${['Sent', 'Seen', 'Working', 'Fixed'].map((w, k) => `<i class="${k < at ? 'done' : k === at ? 'cur' + (r.state === 'fixed' ? ' ok' : '') : ''}"><b>${w}</b></i>`).join('')}${ph(phone)}</span>`;
 }
 const PR_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4" cy="3.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="4" cy="12.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="12" cy="12.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4 5.3v5.4M12 10.7V7a2.5 2.5 0 0 0-2.5-2.5H7.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 /** A request's progress on its own page: four dots on a line, a time under each, the current one in amber, Fixed in green; its pull request under it. */
@@ -962,8 +1001,8 @@ function drawHome() {
   const today = (A.requests || []).filter(r => r.state !== 'fixed' && r.times.some(t => t && daysAgo(t) === 0));
   if (needs.length || today.length) {
     h += `<section class="grp"><h2 class="gh"><span>Your agent</span><span class="gx">today</span></h2>`;
-    h += needs.map(n => `<a class="row trow need" href="/watch/activity"><span class="w">${hm(new Date(n.at).toISOString())}</span><span class="m"><span class="dot"></span></span>${tile('needs')}<span class="t">Sign in to ${esc(n.site)}</span><span class="s acc">Needs you</span><span class="tm chev">›</span></a>`).join('');
-    h += today.map(r => `<a class="row trow" href="${esc(r.href)}"><span class="w">${hm(r.times.filter(Boolean).at(-1))}</span><span class="m">→</span>${pv(r.pic) || tile('sent')}<span class="t">${esc(r.what)}</span><span class="s">${STEP_W[r.state]}</span><span class="tm chev">›</span></a>`).join('');
+    h += needs.map(n => `<a class="row trow need" href="/watch/activity"><span class="w">${hm(new Date(n.at).toISOString())}</span><span class="m"><span class="dot"></span></span>${tile('needs')}<span class="t">Sign in to ${esc(n.site)}</span><span class="s acc">Needs you${ph(hm(new Date(n.at).toISOString()))}</span><span class="tm chev">›</span></a>`).join('');
+    h += today.map(r => `<a class="row trow" href="${esc(r.href)}"><span class="w">${hm(r.times.filter(Boolean).at(-1))}</span><span class="m">→</span>${pv(r.pic, '', 'sent') || tile('sent')}<span class="t">${esc(r.what)}</span><span class="s">${STEP_W[r.state]}${ph(hm(r.times.filter(Boolean).at(-1)))}</span><span class="tm chev">›</span></a>`).join('');
     h += '</section>';
   }
   // The run, test by test, under its chapters; then what was not run; then what was spotted after it.
@@ -974,11 +1013,11 @@ function drawHome() {
     if (!x.status || x.status === 'skipped') { notRun.push([x, i]); return; }
     if ((x.chapter || '') !== ch) { ch = x.chapter || ''; if (ch) h += `<div class="day">${esc(ch.split(' · ')[0])}</div>`; }
     const [m, mc] = markOf(x);
-    h += `<a class="row trow" href="${x.session ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`}" title="${esc(fullLine(x, S))}"><span class="w">${hm(x.at)}</span><span class="m ${mc}">${m}</span>${pv(x.pic) || tile('night')}<span class="t">${esc(x.short || x.title)}</span>${statusOf(x, seen)}<span class="tm chev">›</span></a>`;
+    h += `<a class="row trow" href="${x.session ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`}" title="${esc(fullLine(x, S))}"><span class="w">${hm(x.at)}</span><span class="m ${mc}">${m}</span>${pv(x.pic) || tile('night')}<span class="t">${esc(x.short || x.title)}</span>${statusOf(x, seen, hm(x.at))}<span class="tm chev">›</span></a>`;
   });
   if (notRun.length) {
     h += '<div class="day">Not run</div>';
-    h += notRun.map(([x, i]) => `<a class="row trow" href="${x.session && x.status !== 'skipped' ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`}" title="${esc(fullLine(x, S))}"><span class="w"></span><span class="m">–</span>${pv(x.pic) || tile('try')}<span class="t">${esc(x.short || x.title)}</span>${statusOf(x, seen)}<span class="tm chev">›</span></a>`).join('');
+    h += notRun.map(([x, i]) => `<a class="row trow" href="${x.session && x.status !== 'skipped' ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`}" title="${esc(fullLine(x, S))}"><span class="w"></span><span class="m">–</span>${pv(x.pic, '', 'try') || tile('try')}<span class="t">${esc(x.short || x.title)}</span>${statusOf(x, seen)}<span class="tm chev">›</span></a>`).join('');
   }
   const SP = J.spotted;
   if (SP && SP.line) {
@@ -1033,7 +1072,7 @@ function earlierRuns(A, newest) {
   const rows = [...days.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 4).map(([k, list]) => {
     const per = new Map(); for (const s of list) { const p = per.get(s.journey); if (!p || p.startedAt < s.startedAt) per.set(s.journey, s); }
     const ran = per.size, broke = [...per.values()].filter(s => s.failed).length, at = list[0].startedAt;
-    return `<a class="row trow" href="/watch/sessions#d-${k}"><span class="w">${daysAgo(at) < 7 ? weekday(at, 'short') : dateWord(at)}</span><span class="m${broke ? ' fail' : ''}">${broke ? '✕' : '✓'}</span>${tile('night')}<span class="t">${broke ? `${ran - broke} of ${ran} passed, ${broke} broke` : `All ${ran} passed`}</span><span class="s"></span><span class="tm chev">›</span></a>`;
+    return `<a class="row trow" href="/watch/sessions#d-${k}"><span class="w">${daysAgo(at) < 7 ? weekday(at, 'short') : dateWord(at)}</span><span class="m${broke ? ' fail' : ''}">${broke ? '✕' : '✓'}</span>${tile('night')}<span class="t">${broke ? `${ran - broke} of ${ran} passed, ${broke} broke` : `All ${ran} passed`}</span><span class="s">${ph(daysAgo(at) < 7 ? weekday(at) : dateWord(at), '')}</span><span class="tm chev">›</span></a>`;
   });
   return rows.length ? `<section class="grp"><h2 class="gh"><span>Earlier runs</span><span class="gx"></span></h2><div class="rows faded">${rows.join('')}</div></section>` : '';
 }
@@ -1108,7 +1147,7 @@ function spotRows(D, projectId) {
     const P = F.places.find(x => x.src) || null;
     const pic = P ? { src: P.src, width: P.width, height: P.height, boxes: P.boxes, mark: null } : null;
     const state = F.request ? `<span class="s">${STEP_W[F.request.state] || 'Sent'}</span>` : F.sent ? '<span class="s">Sent</span>' : `<span class="s">${esc(sevWord(F.severity))}</span>`;
-    h += `<a class="row trow spot" data-sig="${esc(F.sig)}"${F.sent ? ' data-sent=""' : ''} href="/watch/finding?sig=${encodeURIComponent(F.sig)}&project=${encodeURIComponent(projectId || '')}" title="${esc(g.words)}"><span class="w"></span><span class="m"></span>${pv(pic) || tile('spot')}<span class="t">${esc(F.title)}</span>${state}<span class="tm chev">›</span></a>`;
+    h += `<a class="row trow spot" data-sig="${esc(F.sig)}"${F.sent ? ' data-sent=""' : ''} href="/watch/finding?sig=${encodeURIComponent(F.sig)}&project=${encodeURIComponent(projectId || '')}" title="${esc(g.words)}"><span class="w"></span><span class="m"></span>${pv(pic, '', 'spot') || tile('spot')}<span class="t">${esc(F.title)}</span>${state}<span class="tm chev">›</span></a>`;
   }
   return h + '</div>';
 }
@@ -1339,7 +1378,7 @@ async function testsPage() {
     h += g.items.map(([x, i]) => {
       const [m, mc] = markOf(x);
       const href = x.session && x.status !== 'skipped' ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
-      return `<a class="row vrow" href="${href}" title="${esc(fullLine(x, S))}"><span class="m ${mc}">${m}</span>${pv(x.pic) || tile(x.session ? 'night' : 'try')}<span class="t">${esc(x.short || x.title)}</span>${i === cur ? '<span class="s now">Watching</span>' : statusOf(x, seen)}<span class="tm lenw">${lenWords(x.seconds)}</span></a>`;
+      return `<a class="row vrow" href="${href}" title="${esc(fullLine(x, S))}"><span class="m ${mc}">${m}</span>${pv(x.pic) || tile(x.session ? 'night' : 'try')}<span class="t">${esc(x.short || x.title)}</span>${i === cur ? `<span class="s now">Watching${ph(lenWords(x.seconds))}</span>` : statusOf(x, seen, lenWords(x.seconds))}<span class="tm lenw">${lenWords(x.seconds)}</span></a>`;
     }).join('') + '</section>';
   }
   paint(h + '</div>');
@@ -1382,7 +1421,7 @@ async function activityPage() {
     `<div class="nr" data-id="${esc(n.id)}">${tile('needs')}<span class="t"><span class="dot"></span><span class="x"><b>Sign in to ${esc(n.site)}</b></span></span><span class="w">${esc(n.why || 'Your agent is waiting for a sign-in')} · ${hm(new Date(n.at).toISOString())}</span><button class="rt-btn go" type="button" data-signin="${esc(n.id)}">Sign in</button><div class="form" hidden></div></div>`).join('') + '</div></section>';
   const prog = (A.requests || []).filter(r => r.state !== 'fixed' || (r.times[3] && daysAgo(r.times[3]) <= 3));
   if (prog.length) h += `<section class="grp"><h2 class="gh"><span>In progress</span><span class="gx">each request on one line</span></h2>` +
-    prog.map(r => `<a class="row prow" href="${esc(r.href)}">${pv(r.pic) || tile('sent')}<span class="t">${esc(r.what)}</span>${st4(r)}<span class="tm">${whenShort(r.times.filter(Boolean).at(-1))}</span></a>`).join('') + '</section>';
+    prog.map(r => `<a class="row prow" href="${esc(r.href)}">${pv(r.pic, '', 'sent') || tile('sent')}<span class="t">${esc(r.what)}</span>${st4(r, whenShort(r.times.filter(Boolean).at(-1)))}<span class="tm">${whenShort(r.times.filter(Boolean).at(-1))}</span></a>`).join('') + '</section>';
   const shorts = new Map(((J && J.run) || []).map(x => [x.name, x.short || x.title]));
   const ev = earlierEvents(A, n => shorts.get(n) || null);
   if (ev.length) {
@@ -1391,7 +1430,7 @@ async function activityPage() {
     for (const e of ev) {
       const k = dayKey(e.at);
       if (k !== day) { day = k; h += `<div class="day">${esc(dayWord(e.at))}</div>`; }
-      h += `<a class="row prow" href="${esc(e.href)}">${tile(e.kind)}<span class="t">${esc(e.text)}</span><span class="s">${esc(e.s || '')}</span><span class="tm">${hm(e.at)}</span></a>`;
+      h += `<a class="row prow" href="${esc(e.href)}">${tile(e.kind)}<span class="t">${esc(e.text)}</span><span class="s">${esc(e.s || '')}${ph(hm(e.at), e.s ? ' · ' : '')}</span><span class="tm">${hm(e.at)}</span></a>`;
     }
     h += '</div></section>';
   }
@@ -1453,7 +1492,7 @@ async function findingPage() {
     : `<div class="actions"><button class="rt-btn go" type="button" id="send">Send to agent</button><button class="rt-quiet" type="button" id="dismiss">Not an issue</button></div><p class="small err" id="ferr" style="padding:0 4px"></p>`;
   const places = F.places.map(x => {
     const ppic = x.src ? { src: x.src, width: x.width, height: x.height, boxes: [] } : null;
-    const inner = `${pv(ppic, 'play') || tile('night')}<span class="t">${esc(x.title)}</span><span class="s">Step ${x.n}</span><span class="tm">${x.t != null ? clockOf(x.t) : ''}</span>`;
+    const inner = `${pv(ppic, 'play') || tile('night')}<span class="t">${esc(x.title)}</span><span class="s">Step ${x.n}${ph(x.t != null ? clockOf(x.t) : '')}</span><span class="tm">${x.t != null ? clockOf(x.t) : ''}</span>`;
     return x.href ? `<a class="row vrow nom" href="${esc(x.href)}" title="${esc(x.intent)}">${inner}</a>` : `<div class="row vrow nom">${inner}</div>`;
   }).join('');
   paint(`<div class="col wide"><a class="back" href="${back[0]}">‹ ${esc(back[1])}</a>
@@ -1484,7 +1523,7 @@ async function requestPage() {
   const kind = `${STEP_W[Q.state]} · sent ${sent ? (daysAgo(sent) === 0 ? 'today' : daysAgo(sent) === 1 ? 'yesterday' : 'on ' + (daysAgo(sent) < 7 ? weekday(sent) : dateWord(sent))) + ' at ' + hm(sent) : ''}`;
   const first = Q.places.find(x => x.pic);
   const places = Q.places.map(x => {
-    const inner = `${pv(x.pic, x.href ? 'play' : '') || tile('sent')}<span class="t">${esc(x.text)}</span><span class="s">${x.step ? 'Step ' + x.step : ''}</span><span class="tm">${esc(x.time || '')}</span>`;
+    const inner = `${pv(x.pic, x.href ? 'play' : '') || tile('sent')}<span class="t">${esc(x.text)}</span><span class="s">${x.step ? 'Step ' + x.step : ''}${ph(x.time || '', x.step ? ' · ' : '')}</span><span class="tm">${esc(x.time || '')}</span>`;
     return x.href ? `<a class="row vrow nom" href="${esc(x.href)}" title="${esc(x.intent || '')}">${inner}</a>` : `<div class="row vrow nom">${inner}</div>`;
   }).join('');
   paint(`<div class="col"><a class="back" href="/watch/activity">‹ Activity</a>
@@ -1836,7 +1875,7 @@ async function sessions() {
   const row = s => {
     const bits = [s.steps + (s.steps === 1 ? ' step' : ' steps'), s.failed ? s.failed + ' failed' : '', s.flags ? s.flags + ' flagged' : ''].filter(Boolean).join(' · ');
     const m = s.live ? '<span class="dot" aria-label="Live"></span>' : s.failed ? '✕' : '✓';
-    return `<a class="row vrow" href="/watch/${esc(s.id)}"><span class="m${s.failed && !s.live ? ' fail' : ''}">${m}</span>${pv(s.pic) || tile(/ · tried by hand$/.test(s.title) ? 'try' : 'night')}<span class="t">${esc(s.title)}</span><span class="s">${bits}</span><span class="tm">${hm(s.startedAt)}</span></a>`;
+    return `<a class="row vrow" href="/watch/${esc(s.id)}"><span class="m${s.failed && !s.live ? ' fail' : ''}">${m}</span>${pv(s.pic, '', / · tried by hand$/.test(s.title) ? 'try' : 'night') || tile(/ · tried by hand$/.test(s.title) ? 'try' : 'night')}<span class="t">${esc(s.title)}</span><span class="s">${bits}${ph(hm(s.startedAt))}</span><span class="tm">${hm(s.startedAt)}</span></a>`;
   };
   const part = (title, list) => {
     if (!list.length) return '';
