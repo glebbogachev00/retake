@@ -515,7 +515,7 @@ test("the window: Fix all beside the count, the one accent; it asks first, in th
   assert.equal(await focused(), "allyes", "focus on Send all");
   assert.deepEqual(await pg.$$eval(".go", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Send all 2"], "the accent moves to Send all");
   assert.equal(await pg.getAttribute("#allno", "class"), "rt-quiet");
-  assert.deepEqual(posts, [], "nothing sent until confirmed");
+  assert.equal(posts.length, 0, "nothing sent until confirmed");
   await pg.keyboard.press("Escape");
   await pg.waitForSelector("#allconfirm", { state: "detached" });
   assert.equal(await focused(), "fixall", "Escape: back to Fix all");
@@ -527,7 +527,7 @@ test("the window: Fix all beside the count, the one accent; it asks first, in th
   await pg.click("#allno");
   await pg.waitForSelector("#allconfirm", { state: "detached" });
   assert.equal(await focused(), "fixall", "Cancel: back to Fix all");
-  assert.deepEqual(posts, [], "Escape, a click outside and Cancel send nothing");
+  assert.equal(posts.length, 0, "Escape, a click outside and Cancel send nothing");
   // A finding called not an issue leaves the count.
   await pg.click(".spot >> nth=1 >> [data-dismiss]");
   await pg.waitForFunction(`document.querySelectorAll(".spot").length === 1`);
