@@ -32,7 +32,7 @@ import { readWindow } from "../ui/guard.js";
 import { compareSnapshots, keyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotGroup, type SnapshotItem } from "./compare.js";
 import { acceptRun, adoptWaiting, baselineDir, listJourneys, loadPicture, pruneQuietRuns, readBaseline, readSnapshots, writeRun, type RunRecord } from "./journey-store.js";
 import { readSteps, writeJson } from "./session.js";
-import { gate, journeyMeta, withScheme } from "./spaces.js";
+import { gate, journeyMeta, originOf, withScheme } from "./spaces.js";
 import { journeyOrigin } from "./deploys.js";
 
 export const DESKTOP = { width: 1280, height: 800 };
@@ -538,34 +538,109 @@ export async function runJourney(o: {
 
 // ---------- trying it by hand ----------
 
-/** `stopped`: the browser was closed before the end, at step `total`. */
-export type TryRecord = { journey: string; title: string; dir: string; total: number; passed: number; failed: number; notes: number; error: string | null; stopped: boolean };
+/** `stopped`: the browser was closed, or Stop test pressed, before the end, at step `total`.
+    `next`: the test the person went on to with Next, in the same browser. */
+export type TryRecord = { journey: string; title: string; dir: string; total: number; passed: number; failed: number; notes: number; error: string | null; stopped: boolean; next?: string };
+
+export type TryOptions = {
+  root: string; name: string; file: string; out: string; ui?: string | false; log?: (l: string) => void;
+  /** At the end of each test, offer the next one in its project: Next on the last card. */
+  next?: boolean;
+  /** How many times the autopilot (RETAKE_TRY_AUTOPILOT) presses Next. Never into a test that sends real e-mail. */
+  autoNext?: number;
+  /** A test is starting in the browser: the first, then each one Next went on to. */
+  onStart?: (j: { name: string; title: string }) => void;
+  /** One test is over and saved: its recording, and its notes as one fix request. */
+  onResult?: (r: TryRecord) => void;
+  /** The browser window is gone. What is left is saving the recording. */
+  onClosed?: () => void;
+};
 
 /** The journey with the person doing the pressing and typing (see guide.ts). It still
     checks each step and keeps a recording, but it is never compared with the normal
     and never becomes it: a run by hand is for the person, not for the nightly check. */
-export async function tryJourney(o: { root: string; name: string; file: string; out: string; ui?: string | false; log?: (l: string) => void }): Promise<TryRecord> {
+export async function tryJourney(o: TryOptions): Promise<TryRecord> {
+  const [r] = await tryJourneys({ ...o, next: false });
+  return r;
+}
+
+/** Try it yourself, one test after another in the same browser window when the person presses
+    Next. Each test is its own recording with its own notes (one fix request per test), starts
+    signed out with nothing kept from the last (a fresh tab in the same window, cookies and stored
+    data cleared; it signs in again as it would at night), and has the test
+    space to itself while it runs when it changes data. Close shuts the window at once; the
+    recordings are saved after. */
+export async function tryJourneys(o: TryOptions): Promise<TryRecord[]> {
   const { startGuide } = await import("./guide.js");
+  const { nextToTry } = await import("./try-next.js");
+  const { takeRunLock } = await import("./deploys.js");
   const { appendFlag, readMeta, writeMeta, writeFixRequest } = await import("./session.js");
-  const g = gate(o.root, { name: o.name, file: o.file });
-  if (!g.run) throw new Error(`not run — ${g.why}`);
-  const mtime = (() => { try { return fs.statSync(o.file).mtimeMs; } catch { return 0; } })();
-  const mod = (await import(`${pathToFileURL(o.file).href}?v=${mtime}`)) as JourneyModule;
-  if (typeof mod.default !== "function") throw new Error(`${path.relative(o.root, o.file)} has no default export`);
-  const viewport = mod.viewport && mod.viewport.width > 0 && mod.viewport.height > 0 ? { width: Math.round(mod.viewport.width), height: Math.round(mod.viewport.height) } : DESKTOP;
-  const phone = viewport.width <= 480;
-  const title = String(mod.title ?? o.name).trim() || o.name;
-  const browser = await launchChromium({ headless: process.env.RETAKE_TRY_AUTOPILOT === "1", args: [`--window-size=${viewport.width},${viewport.height + 140}`] });
-  const secrets = new Set<string>();
-  try {
-    const context = await browser.newContext({ viewport, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone });
-    const page = await context.newPage();
+  const autopilot = process.env.RETAKE_TRY_AUTOPILOT === "1";
+  let autoNext = o.autoNext ?? 0;
+  let browser: import("playwright").Browser | null = null;
+  let context: import("playwright").BrowserContext | null = null;
+  let page: Page | null = null;
+  let shape = "";
+  let closed = false;
+  const origins = new Set<string>();
+  const saving: Promise<TryRecord>[] = [];
+  const closeNow = async () => {
+    if (closed) return;
+    closed = true;
+    // The window first (closing the page takes it off the screen at once), then the browser behind it.
+    await page?.close().catch(() => {});
+    await browser?.close().catch(() => {});
+    o.onClosed?.();
+  };
+
+  /** A page for this test: the same window, with nothing kept from the test before. */
+  const pageFor = async (viewport: { width: number; height: number }, phone: boolean): Promise<Page> => {
+    const want = `${viewport.width}x${viewport.height}${phone ? ":phone" : ""}`;
+    if (!browser) browser = await launchChromium({ headless: autopilot, args: [`--window-size=${viewport.width},${viewport.height + 140}`] });
+    const old = page;
+    if (!context || shape !== want) {
+      // A phone test and a laptop test cannot share a context: a new one, and the old window goes once it is up.
+      const was = context;
+      context = await browser.newContext({ viewport, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone });
+      shape = want;
+      page = await context.newPage();
+      await was?.close().catch(() => {});
+      origins.clear();
+      return page;
+    }
+    // Same window: a fresh tab (its session storage is new), the last one closed, cookies and stored data cleared.
+    page = await context.newPage();
+    await old?.close().catch(() => {});
+    await context.clearCookies().catch(() => {});
+    try {
+      const cdp = await context.newCDPSession(page);
+      for (const origin of origins) await cdp.send("Storage.clearDataForOrigin", { origin, storageTypes: "all" }).catch(() => {});
+      await cdp.detach().catch(() => {});
+    } catch { /* cookies are cleared; that is the sign-in */ }
+    origins.clear();
+    return page;
+  };
+
+  /** One test, start to last card. "next" when the person pressed Next on it. */
+  const one = async (j: { name: string; file: string }): Promise<{ rec: Promise<TryRecord>; choice: "next" | "close" | "over"; offer: ReturnType<typeof nextToTry> | null }> => {
+    const g = gate(o.root, j);
+    if (!g.run) throw new Error(`not run — ${g.why}`);
+    const mtime = (() => { try { return fs.statSync(j.file).mtimeMs; } catch { return 0; } })();
+    const mod = (await import(`${pathToFileURL(j.file).href}?v=${mtime}`)) as JourneyModule;
+    if (typeof mod.default !== "function") throw new Error(`${path.relative(o.root, j.file)} has no default export`);
+    const viewport = mod.viewport && mod.viewport.width > 0 && mod.viewport.height > 0 ? { width: Math.round(mod.viewport.width), height: Math.round(mod.viewport.height) } : DESKTOP;
+    const phone = viewport.width <= 480;
+    const title = String(mod.title ?? j.name).trim() || j.name;
+    const page = await pageFor(viewport, phone);
+    page.on("framenavigated", (f) => { if (f === page.mainFrame()) { const og = originOf(f.url()); if (og) origins.add(og); } });
+    o.onStart?.({ name: j.name, title });
+    const secrets = new Set<string>();
     const ui = o.ui !== undefined ? o.ui : process.env.RETAKE_UI || readWindow(o.root) || undefined;
     const watch = await startWatch(page, { title: `${title} · tried by hand`, ui, out: o.out, byHand: true });
     const t0 = Date.now();
     // The test's file goes with every note, so whoever fixes it knows where it lives.
     const meta0 = readMeta(watch.dir);
-    if (meta0) writeMeta(watch.dir, { ...meta0, journey: o.file });
+    if (meta0) writeMeta(watch.dir, { ...meta0, journey: j.file });
     // A note is kept with the step, the page and a picture; all of them go to the agent at the end, together.
     const guide = await startGuide(page, {
       onNote: async (note, step) => {
@@ -601,52 +676,77 @@ export async function tryJourney(o: { root: string; name: string; file: string; 
       who: (label) => guide.who(label),
       end: () => watch.end(),
     };
-    const t = { w, open: () => open };
     const appUrl = typeof mod.url === "string" && /^https?:\/\//i.test(mod.url) ? mod.url : null;
-    const kit = makeKit(page, { ...t.w, mask: (x) => watch.mask(x), unmask: (x) => watch.unmask(x) }, phone, secrets, appUrl);
+    const kit = makeKit(page, { ...w, mask: (x) => watch.mask(x), unmask: (x) => watch.unmask(x) }, phone, secrets, appUrl);
     const handKit: JourneyKit = {
       ...kit,
       signIn: async (url, so = {}) => {
+        // Every test signs in afresh, as the nightly run does. Carrying the last test's session over
+        // was tried: a sign-in service that remembers the account then asks which one to use.
         await guide.auto("Retake is signing you in.", () => kit.signIn(url, so));
-        // Who they are now, by the journey's name for the account or the saved login's.
         if (so.until) return;
         const site = siteOf(withScheme(url ?? appUrl ?? page.url()));
+        // Who they are now, by the journey's name for the account or the saved login's.
         await guide.who(so.who ?? (so.as ? `${so.as[0].toUpperCase()}${so.as.slice(1)}` : readLogin(loginKey(site, undefined), "user") ?? "Signed in"));
       },
     };
     let error: string | null = null, stopped = false;
     try {
       await mod.default(page, w, handKit);
-      if (t.open()) await w.result(true, "");
+      if (open) await w.result(true, "");
     } catch (e) {
       error = scrub((e as Error)?.message ?? String(e), secrets);
       // Closing the browser, or pressing Stop test, is the person stopping, not the app failing.
       if (page.isClosed() || guide.stopped) { stopped = true; error = null; }
       if (!page.isClosed() && !stopped) {
-        try { if (!t.open()) await t.w.step("The test stopped", "It runs to its end"); total = Math.max(total, 1); await t.w.result(false, error ?? ""); } catch { /* the page may be gone */ }
+        try { if (!open) await w.step("The test stopped", "It runs to its end"); total = Math.max(total, 1); await w.result(false, error ?? ""); } catch { /* the page may be gone */ }
       }
     }
-    if (!page.isClosed()) {
-      // Stopped: the window goes at once, with nothing to read or press. Finished: the last card waits for Close.
-      if (!stopped) await guide.done({ passed: Math.max(0, total - failed), failed, total });
-      // Close means gone, now: the window leaves the screen while the recording is saved behind it.
-      try {
-        const cdp = await context.newCDPSession(page);
-        const { windowId } = await cdp.send("Browser.getWindowForTarget") as { windowId: number };
-        await cdp.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "minimized" } });
-      } catch { /* the window closes when the saving is done */ }
+    // Stopped: the window goes at once, with nothing to read or press. Finished: the last card waits for Close, or Next.
+    let choice: "next" | "close" | "over" = "over";
+    let offer: ReturnType<typeof nextToTry> | null = null;
+    if (!page.isClosed() && !stopped) {
+      offer = o.next ? nextToTry(o.root, j.name) : null;
+      const n = offer?.next ?? null;
+      // The autopilot is not a person asking: it never goes on to a test that sends real e-mail.
+      const auto = autoNext > 0 && !!n && !n.onlyWhenAsked;
+      choice = await guide.done({ passed: Math.max(0, total - failed), failed, total }, offer ? { next: n ? { title: n.title, mail: n.onlyWhenAsked } : null, project: offer.project, autoNext: auto } : undefined);
+      if (choice === "next" && auto) autoNext--;
+      if (choice === "next") await guide.moving(`Opening the next test: ${n!.title}.`).catch(() => {});
     }
-    // Once the test is over, never while it is going: one request with every note, for the agent to check.
-    const sent = writeFixRequest(watch.dir);
-    if (sent) o.log?.(`  ${sent.notes} note${sent.notes === 1 ? "" : "s"} went to your agent: ${sent.md}`);
-    const { dir, flags } = await watch.end();
-    const meta1 = readMeta(dir);
-    if (meta1 && !meta1.journey) writeMeta(dir, { ...meta1, journey: o.file });
-    await context.close().catch(() => {});
-    // A step left open when they stopped did not go as expected or not: it did not happen.
-    const passed = Math.max(0, total - failed - (stopped && open ? 1 : 0));
-    return { journey: o.name, title, dir, total, passed, failed, notes: flags.length, error, stopped };
+    // Saved after the window has moved on (or gone): the recording, then one request with every note, for the agent to check.
+    const rec = (async (): Promise<TryRecord> => {
+      const sent = writeFixRequest(watch.dir);
+      if (sent) o.log?.(`  ${sent.notes} note${sent.notes === 1 ? "" : "s"} went to your agent: ${sent.md}`);
+      const { dir, flags } = await watch.end();
+      const meta1 = readMeta(dir);
+      if (meta1 && !meta1.journey) writeMeta(dir, { ...meta1, journey: j.file });
+      // A step left open when they stopped did not go as expected or not: it did not happen.
+      const passed = Math.max(0, total - failed - (stopped && open ? 1 : 0));
+      return { journey: j.name, title, dir, total, passed, failed, notes: flags.length, error, stopped, ...(choice === "next" && offer?.next ? { next: offer.next.name } : {}) };
+    })();
+    return { rec, choice, offer };
+  };
+
+  try {
+    let j: { name: string; file: string } = { name: o.name, file: o.file };
+    for (;;) {
+      // A test that changes data has the test space to itself: no run starts over the top of it.
+      let changes = false;
+      try { changes = journeyMeta(fs.readFileSync(j.file, "utf8")).changesData; } catch { /* reads only */ }
+      const release = changes ? takeRunLock(o.root) : null;
+      if (changes && !release) throw new Error("Another run is using the test space right now. Try again once it has finished (a few minutes).");
+      let r: Awaited<ReturnType<typeof one>>;
+      try { r = await one(j); } finally { release?.(); }
+      // Close (or the last test) shuts the window now; the saving happens after, out of sight.
+      if (r.choice !== "next") await closeNow();
+      saving.push(r.rec.then((rec) => { o.onResult?.(rec); return rec; }));
+      if (r.choice !== "next" || !r.offer?.next) break;
+      j = { name: r.offer.next.name, file: r.offer.next.file };
+    }
   } finally {
-    await browser.close().catch(() => {});
+    await closeNow();
+    await Promise.allSettled(saving);
   }
+  return Promise.all(saving);
 }

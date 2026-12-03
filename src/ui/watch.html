@@ -774,13 +774,23 @@ async function runPage() {
     if (i >= R.length) return end();
     at = i; place(i);
     const x = R[i];
-    $('runbody').innerHTML = `<div class="shead"><h1>${esc(x.title)}</h1><button class="rt-quiet trybtn" id="tryit" type="button">Try it yourself</button></div><p class="sent" id="trysent"></p>
+    const tn = x.tryNext ? R.findIndex(y => y.name === x.tryNext) : -1;
+    $('runbody').innerHTML = `<div class="shead"><h1>${esc(x.title)}</h1><button class="rt-quiet trybtn" id="tryit" type="button">Try it yourself</button>${tn >= 0 ? `<button class="rt-quiet trybtn" id="trynext" type="button" title="Next test: ${esc(R[tn].title)}" hidden>Next</button>` : ''}</div><p class="sent" id="trysent"></p>
       <div class="rt-win"><div class="stage" id="stage"><span class="empty">No video for this one. <button class="rt-btn" id="nextj" type="button">Next</button></span><div class="nextup" id="nextup" hidden><span>Next:</span> <b></b></div></div></div>
       <ol class="steps" id="rsteps"></ol>`;
     // Next: the next journey, now, playing.
     const skip = () => { auto = true; go(at + 1); };
     $('nextj').onclick = skip;
-    $('tryit').onclick = () => { if (video) video.pause(); auto = false; tryIt(x.name, $('tryit'), $('trysent')); };
+    // Trying it: the video stops, and Next appears beside Try it yourself, where the person looks to go on.
+    // It stands in for the stage's own Next, so there is never two of the same in one place.
+    $('tryit').onclick = () => {
+      if (video) video.pause(); auto = false;
+      clearTimeout(timer); const card = $('nextup'); if (card) card.hidden = true;
+      if ($('trynext')) { $('trynext').hidden = false; const nj = $('nextj'); if (nj) nj.hidden = true; }
+      tryIt(x.name, $('tryit'), $('trysent'));
+    };
+    // The next test's place, held there with Try it yourself ready: trying, not watching, so nothing plays on by itself.
+    if ($('trynext')) $('trynext').onclick = () => { auto = false; go(tn); };
     video = null; pace = null;
     const st = x.session ? await api('/api/watch/' + x.session).catch(() => null) : null;
     if (at !== i) return;
@@ -797,7 +807,8 @@ async function runPage() {
       const ms = video.currentTime * 1000; let s = null; for (const y of steps) if (y.t <= ms + 1) s = y;
       $('rsteps').querySelectorAll('li').forEach(li => li.classList.toggle('here', !!s && +li.dataset.n === s.n));
     };
-    if (!st || !st.video) { $('rsteps').onclick = null; nextUp(); return; }
+    // No video: the run goes on by itself, unless the person came here to try it.
+    if (!st || !st.video) { $('rsteps').onclick = null; if (auto) nextUp(); return; }
     $('stage').insertAdjacentHTML('afterbegin', `<video id="vid" muted playsinline preload="auto" src="/watch-files/${esc(x.session)}/${esc(st.video)}"></video>`);
     $('stage').querySelector('.empty').remove();
     video = $('vid');
@@ -1101,7 +1112,7 @@ async function journey(name) {
   else if (failed && J.session) h += `<button class="rt-btn go" id="tell">Tell your agent</button>`;
   if (S && S.closeup) h += '<button class="rt-quiet" id="showme">Show me</button>';
   // A page that asks a decision keeps to it; trying it yourself is there when nothing is waiting on you.
-  if (!changed && !failed) h += '<button class="rt-btn" id="tryit">Try it yourself</button>';
+  if (!changed && !failed) h += '<button class="rt-btn" id="tryit">Try it yourself</button>' + (J.tryNext ? `<a class="rt-quiet" id="trynext" href="${esc(J.tryNext.href)}" title="Next test: ${esc(J.tryNext.title)}">Next</a>` : '');
   h += '</div><div id="more"></div><p class="sent" id="sent"></p><div id="closeup"></div></section>';
   app.innerHTML = h;
   const $ = s => document.getElementById(s);
@@ -1140,6 +1151,24 @@ async function tryIt(name, btn, out) {
   if (r && r.error) { out.textContent = r.error; btn.disabled = false; return; }
   out.textContent = 'A browser is opening. Follow the card in its corner; Retake signs you in and opens the pages.';
   setTimeout(() => { btn.disabled = false; }, 8000);
+  followTry(out);
+}
+
+/** The line under Try it yourself follows the test the person is on in the browser, Next by Next, and says what they did at the end. */
+function followTry(out) {
+  const quote = t => '“' + t + '”';
+  const tick = async () => {
+    if (!out.isConnected) return;
+    const s = await api('/api/watch/try').catch(() => null);
+    if (s && s.open) {
+      if (s.now) out.textContent = `You’re trying ${quote(s.now.title)} in the browser.`;
+      setTimeout(tick, 1500);
+      return;
+    }
+    const t = s && s.tried ? s.tried.map(x => quote(x.title)) : [];
+    if (t.length) out.textContent = `You tried ${t.length === 1 ? t[0] : t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1]}.`;
+  };
+  setTimeout(tick, 1500);
 }
 
 // ---------- every session, newest first ----------

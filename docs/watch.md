@@ -281,6 +281,35 @@ as someone else, the bar says who you are now and lights up for a moment:
 `signIn(url, { as: "staff", who: "Test Staff" })`, or `await w.who?.("Test
 Staff")` in a helper that switches accounts its own way.
 
+**One test after another.** From the window (and with `retake watch try
+<journey> --next`), the last card offers the next test: **Next: <its title>**
+is the button to press, and **Close** stays beside it, quietly, for stopping
+there. The next test is the next one in the project's run order (its chapters,
+as **Watch the run** plays them) that Try can run here: a journey that changes
+data on an app that is not a test space is passed over, and so is the phone
+variant of the test you just did. A journey that sends real e-mail
+(`onlyWhenAsked`) is still offered, since pressing Next is you asking, and the
+card says "Sends real e-mail." After the last test the card shows only Close
+and says "That was the last test in <project>." Next goes on in the same
+browser window, in a fresh tab: each test starts with nothing kept from the
+one before, and Retake signs you in again, as the nightly run would. A phone
+test after a laptop one needs a new window. Each test is its own recording, and its notes go to your agent as
+its own fix request when it ends. A data journey has the test space to itself
+for as long as it runs, test by test.
+
+In the window, once you press **Try it yourself**, a quiet **Next** appears
+beside it (on the journey's own page it is always there) and takes you to the
+next test's place; the line under the button follows the test you are on in
+the browser ("You're trying “Admin – licences” in the browser.") and says what
+you tried when the browser closes.
+
+**Close** shuts the browser at once. The recording is saved after, out of
+sight.
+
+The bar along the bottom keeps one height from step to step (one height on a
+laptop, another on a phone), so the page under it never jumps as the steps
+change.
+
 **Stop test** on the bar ends the test there. The journey's own tidy-up (its
 `finally`: cancelling what it made, putting a test space back) still runs, by
 itself, and the window goes. If the next thing to press never appears, the
