@@ -46,6 +46,7 @@
  *   GET  /api/watch/spotted?project=          what was spotted in the interface, grouped by kind (src/watch/spotted.ts)
  *   POST /api/watch/spotted/dismiss           { project, sig }: Not an issue, for good
  *   POST /api/watch/spotted/send              { project, sig }: Send to agent, as the person's fix request
+ *   POST /api/watch/spotted/all               { project }: Fix all, once the person confirmed: every finding in one fix request
  *
  * Adding an app (src/watch/suggest.ts) and the safety gate (src/watch/spaces.ts):
  *
@@ -73,7 +74,7 @@ import { listProjects, projectFolder, projectForSite, projectOfJourney } from ".
 import { aboutTime, chapterOf, checkedLine, declaredChapters, nextTryName, runOrder, watchSeconds } from "../watch/run.js";
 import { readSchedule } from "../schedule.js";
 import { tellStory } from "../watch/story.js";
-import { KIND_WORDS, NOTHING, cropOf, dismiss, markedCrop, readSpotState, requestNote, spotProjectCached, spottedLine, writeSpotState, type Finding } from "../watch/spotted.js";
+import { KIND_WORDS, NOTHING, cropOf, dismiss, homeSession, markedCrop, readSpotState, requestNote, sendAllSpotted, sentAllLine, spotProjectCached, spottedLine, writeSpotState, type Finding } from "../watch/spotted.js";
 import { groupByApp, nightlyOnlyLine, outcomeWords, ranLine, readLastRun, readProgress } from "../watch/deploys.js";
 import { alreadyWatched, gate, journeyMeta, markSpace, originOf, spaceAnswer, spaceQuestion, withScheme } from "../watch/spaces.js";
 import type { Added, Exploration, Suggestion } from "../watch/suggest.js";
@@ -619,8 +620,11 @@ export function watchRoutes(deps: WatchDeps) {
       if (!r) return json(res, 200, { project: null, line: null, empty: NOTHING, groups: [] });
       const st = readSpotState(deps.root);
       const kinds = [...new Set(r.sp.findings.map((f) => f.kind))];
+      const n = r.sp.findings.length, unsent = r.sp.findings.filter((f) => !st.sent[f.sig]).length;
       return json(res, 200, {
-        project: r.pr.id, line: spottedLine(r.sp.findings.length), empty: NOTHING,
+        project: r.pr.id, line: spottedLine(n), empty: NOTHING,
+        // Fix all: there while something in the list has not gone to the agent; once all of it has, what happened.
+        all: { count: n, unsent, line: n && !unsent ? sentAllLine(n) : null },
         groups: (Object.keys(KIND_WORDS) as (keyof typeof KIND_WORDS)[]).filter((k) => kinds.includes(k)).map((k) => ({ kind: k, words: KIND_WORDS[k], items: r.sp.findings.filter((f) => f.kind === k).map((f) => spottedView(f, !!st.sent[f.sig])) })),
         rules: r.sp.rules.from, looked: r.sp.looked, older: r.sp.older, dismissed: r.sp.dismissed,
       });
@@ -657,6 +661,20 @@ export function watchRoutes(deps: WatchDeps) {
       writeSpotState(deps.root, st);
       deps.activity("fix-request", { dir, request: sent.name, notes: sent.notes, brief: sent.md, json: sent.json });
       return json(res, 200, { sent: f.sig, request: sent.name });
+    }
+    // Fix all, after the person confirmed it in the window: every finding in the list, one request.
+    if (p === "/api/watch/spotted/all" && req.method === "POST") {
+      const b = await body<{ project?: string }>();
+      const r = spottedFor(b.project ?? null);
+      if (!r || !r.sp.findings.length) return json(res, 404, { error: "Nothing is left to send." });
+      const home = homeSession(deps.outRoot(), r.sp.findings);
+      if (!home || !dirFor(home)) return json(res, 409, { error: "The runs they were seen in are gone." });
+      let sent;
+      try { sent = await serial(home, async () => sendAllSpotted({ root: deps.root, outRoot: deps.outRoot(), project: { id: r.pr.id, name: r.pr.name }, findings: r.sp.findings, session: home })); }
+      catch (e) { return json(res, 409, { error: (e as Error).message }); }
+      if (!sent) return json(res, 409, { error: "It could not be sent." });
+      deps.activity("fix-request", { dir: sent.dir, request: sent.request, notes: sent.sent, brief: sent.md, json: sent.json });
+      return json(res, 200, { sent: sent.sent, request: sent.request, line: sentAllLine(sent.sent) });
     }
     // ---- a page to send someone ----
     if (p === "/api/watch/share" && req.method === "POST") {

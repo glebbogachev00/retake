@@ -170,7 +170,7 @@ retake watch                          each journey and where it stands
 retake watch run <journey|all>   run them now (--headed to see the browser)
 retake watch accept <journey>    the last run is the new normal
 retake watch schedule daily|weekdays|off [--at HH:MM]   the nightly run (03:00 unless said)
-retake watch spot <project|journey|all>   what Watch spotted in the interface (--look: a model looks too)
+retake watch spot <project|journey|all>   what Watch spotted in the interface (--look: a model looks too; --send-all: Fix all)
 ```
 
 `run` exits 0 when nothing changed, 3 when something changed, 2 when a
@@ -477,9 +477,27 @@ suggestion, and two choices:
   `watch/.spotted.json`; it comes back only if what it is about changes (the
   words of the explanation, the tables' items).
 
+At the top of the open list, beside the count, **Fix all** sends the whole
+list at once: every finding not called not an issue, as ONE fix request. It
+asks first, in the page: "Send all 18 to your agent?", what that means in one
+line, **Send all 18** and **Cancel** (Escape or a click elsewhere cancels too).
+The request reads as the person's ask ("I'd like you to fix these 18 things
+Watch spotted…"), grouped by kind with the most serious first, each finding
+with its rule, what was counted, every place it was seen (journey, step, the
+moment in the run) with a picture of the spot outlined, and the suggestion.
+It goes on the newest run's session the same way, one `fix-request*.md` and
+one line on `fix-queue.jsonl`. A finding already sent on its own is in it
+once, marked as sent before. Then the line says "Sent 18 to your agent" and
+each finding says it was sent, still with **Not an issue**. While everything
+in the list has gone, or nothing is left, there is no Fix all. Nothing is ever
+sent without the person pressing; no run sends anything.
+
 `retake watch spot <project|journey|all>` prints the same list (MCP:
 `watch_spot`), and every run ends with one line per project when something
-was spotted. Spotting never fails a run.
+was spotted. `--send-all` (MCP: `send_all`) is Fix all from the terminal or an
+agent, one request per project, with no question asked: passing it is the
+deliberate act, and an agent passes it only when the person asks. Spotting
+never fails a run.
 
 Runs recorded before this was built kept no note of which line is a heading,
 a button or a table cell. On those, the title and main-action checks do not

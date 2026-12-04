@@ -32,7 +32,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { decodePng, encodePng, maskEmails, type Snapshot, type SnapshotItem } from "./compare.js";
 import { journeysDir, readLast, readSnapshots } from "./journey-store.js";
-import { readJson, writeJson } from "./session.js";
+import { appendFlag, readFlagsIn, readJson, readMeta, writeFixRequest, writeJson, writeReport } from "./session.js";
 
 export type Box = { x: number; y: number; width: number; height: number };
 export type Severity = "high" | "medium" | "low";
@@ -936,17 +936,123 @@ export function markedCrop(png: Buffer, place: Pick<Place, "boxes" | "width" | "
   return encodePng({ width: w, height: h, data });
 }
 
-/** What goes to the agent when the person presses Send to agent: their request, with the evidence. */
-export function requestNote(f: Finding): string {
+/** A finding's facts, a line each: the rule, what was counted, every place, the suggestion, how it was found.
+    With pictures (one per place, or null), each place says where its outlined picture is. */
+export function findingLines(f: Finding, pictures?: (string | null)[]): string[] {
   return [
-    `Watch spotted this in the app's interface, and I'd like you to look at it: ${f.title}.`,
     `Rule: “${f.rule}” (${f.ruleFrom})`,
     ...f.evidence.map((e) => `Seen: ${e}`),
-    ...f.places.map((p) => `Where: ${p.title}, step ${p.n} “${maskEmails(p.intent)}”, ${p.url}${p.t !== null ? ` at ${clock(p.t)} in the run` : ""}${p.note ? ` (${p.note})` : ""}`),
+    ...f.places.map((p, i) => `Where: ${p.title}, step ${p.n} “${maskEmails(p.intent)}”, ${p.url}${p.t !== null ? ` at ${clock(p.t)} in the run` : ""}${p.note ? ` (${p.note})` : ""}${
+      !pictures ? "" : pictures[i] ? `. Picture, the spot outlined: ${pictures[i]}` : p.boxes.length ? "" : ". Below the fold: words only"}`),
     ...(f.more ? [`And ${plural(f.more, "more place")}.`] : []),
     `Suggestion: ${f.suggestion}`,
     `How it was found: [${f.provenance}] ${f.provenance === "read-from-the-run" ? "counted from the text the run recorded" : "seen in the screenshot by a model"}.`,
-  ].join("\n");
+  ];
+}
+
+/** What goes to the agent when the person presses Send to agent: their request, with the evidence. */
+export function requestNote(f: Finding): string {
+  return [`Watch spotted this in the app's interface, and I'd like you to look at it: ${f.title}.`, ...findingLines(f)].join("\n");
+}
+
+// ---------- Fix all ----------
+
+const sevWord = (s: Severity) => s[0].toUpperCase() + s.slice(1);
+
+/** The order Fix all sends them in: grouped by kind, the kind with the most serious finding first
+    (then the window's order), and the most serious first within each kind. */
+export function groupForAll(findings: Finding[]): { kind: Kind; words: string; items: Finding[] }[] {
+  const sev = (f: Finding) => SEVERITY_ORDER.indexOf(f.severity);
+  return KIND_ORDER.filter((k) => findings.some((f) => f.kind === k))
+    .map((k) => ({ kind: k, words: KIND_WORDS[k], items: findings.filter((f) => f.kind === k).sort((a, b) => sev(a) - sev(b)) }))
+    .sort((a, b) => sev(a.items[0]) - sev(b.items[0]) || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
+}
+
+/** What the window says once they have gone: "Sent 18 to your agent". */
+export const sentAllLine = (n: number) => `Sent ${n} to your agent`;
+
+/** Fix all's request, as the agent reads it: the person's ask, then every finding under its kind. */
+export function allRequestBrief(o: { project: string; dir: string; groups: { words: string; items: Finding[] }[]; pictures: Map<string, (string | null)[]>; earlier: Map<string, string> }): string {
+  const n = o.groups.reduce((a, g) => a + g.items.length, 0);
+  const out = [
+    `# Fix request: what Watch spotted in ${o.project}`,
+    "",
+    `I'd like you to fix ${n === 1 ? "this thing" : `these ${n} things`} Watch spotted in the app's interface.`,
+    "",
+    `After the tests ran, Watch read what every screen of the latest runs said and spotted ${n === 1 ? "it" : "them"}: inconsistencies, things shown twice, clutter, walls of text. The person read the list and sent all of it to you at once with Fix all, leaving out only what they called not an issue. ${n === 1 ? "It has" : "They are grouped by kind, the most serious first. Each has"} the rule it goes against, what was counted, every place it was seen (journey, step and the moment in the run's video) with a picture of the spot outlined, and a suggestion. The suggestion is a starting point, not an order. Check each against the app first: decide whether it is a real problem, change only what it is about, and say plainly what you changed and what you left, and why. Several may share one cause, and one change can answer them all.`,
+    "",
+    `Project: ${o.project}`,
+    `Session folder: ${o.dir}`,
+    "",
+  ];
+  let i = 0;
+  for (const g of o.groups) {
+    out.push(`## ${g.words} (${g.items.length})`, "");
+    for (const f of g.items) {
+      out.push(`### ${++i}. ${sevWord(f.severity)}: ${f.title}`, "", ...findingLines(f, o.pictures.get(f.sig)).map((l) => `- ${l}`));
+      const was = o.earlier.get(f.sig);
+      if (was) out.push(`- Sent before, on its own: ${was}. It is here once, so the list is whole.`);
+      out.push("");
+    }
+  }
+  return out.join("\n");
+}
+
+export type SentAll = { request: string; dir: string; session: string; md: string; json: string; sent: number };
+
+/** The session the one request goes on: the newest run any of the findings was seen in. */
+export function homeSession(outRoot: string, findings: Finding[]): string | null {
+  const ids = [...new Set(findings.flatMap((f) => f.places.map((p) => p.session)))];
+  const metas = ids.map((id) => readMeta(path.join(outRoot, "watch", id))).filter((m): m is NonNullable<typeof m> => !!m);
+  return metas.sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]?.id ?? null;
+}
+
+/**
+ * Fix all: every finding in the list (what the person called not an issue is
+ * already out of it) as ONE fix request, the same path as their notes: a note
+ * per finding on one session, one fix-request*.md/json, one line on
+ * fix-queue.jsonl. A finding sent on its own before is in it once, marked.
+ * Only ever called because the person pressed Fix all, or passed --send-all.
+ */
+export function sendAllSpotted(o: { root: string; outRoot: string; project: { id: string; name: string }; findings: Finding[]; session?: string }): SentAll | null {
+  if (!o.findings.length) return null;
+  const session = o.session ?? homeSession(o.outRoot, o.findings);
+  if (!session) throw new Error("The runs they were seen in are gone.");
+  const dir = path.join(o.outRoot, "watch", session);
+  const state = readSpotState(o.root);
+  const groups = groupForAll(o.findings);
+  const pictures = new Map<string, (string | null)[]>();
+  const earlier = new Map<string, string>();
+  const ns: number[] = [];
+  for (const f of groups.flatMap((g) => g.items)) {
+    const n = (readFlagsIn(dir).at(-1)?.n ?? 0) + 1;
+    const pics = f.places.map((p, k) => {
+      if (!p.shot || !p.boxes.length) return null;
+      try {
+        const png = markedCrop(fs.readFileSync(path.join(o.outRoot, "watch", p.session, p.shot)), p);
+        if (!png) return null;
+        const rel = `shots/spotted-${String(n).padStart(2, "0")}-${k + 1}.png`;
+        fs.mkdirSync(path.join(dir, "shots"), { recursive: true });
+        fs.writeFileSync(path.join(dir, rel), png);
+        return rel;
+      } catch { return null; }   // the words still say it
+    });
+    pictures.set(f.sig, pics.map((r) => (r ? path.join(dir, r) : null)));
+    const was = state.sent[f.sig];
+    if (was) earlier.set(f.sig, was.session === session ? was.request : `${was.request} on ${was.session}`);
+    // The step and moment belong to this session only when the finding was seen in it.
+    const here = f.places.find((p) => p.session === session) ?? null;
+    const note = [`${sevWord(f.severity)}: ${f.title}`, `Kind: ${KIND_WORDS[f.kind]}`, ...findingLines(f, pics), ...(was ? [`Sent before, on its own: ${earlier.get(f.sig)}.`] : [])].join("\n");
+    appendFlag(dir, { kind: "note", step: here?.n ?? null, time: here?.t ?? 0, at: new Date().toISOString(), note, screenshot: pics.find(Boolean) ?? here?.shot ?? null, url: (here ?? f.places[0])?.url ?? "", source: "spotted" });
+    ns.push(n);
+  }
+  const w = writeFixRequest(dir, { only: ns, brief: allRequestBrief({ project: o.project.name, dir, groups, pictures, earlier }), extra: { spotted: { project: o.project.id, all: true } } });
+  if (!w) return null;
+  writeReport(dir);
+  const at = new Date().toISOString();
+  for (const f of o.findings) state.sent[f.sig] = { at, session, request: w.name };
+  writeSpotState(o.root, state);
+  return { request: w.name, dir, session, md: w.md, json: w.json, sent: o.findings.length };
 }
 
 // ---------- by project ----------

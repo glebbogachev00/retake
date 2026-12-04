@@ -1994,11 +1994,12 @@ watchCmd
   .command("spot")
   .argument("<what>", "a project (watch/<project>/), a journey, or all")
   .option("--look", "also have a model look at every screen of the latest runs against the picture checklist (needs the claude or codex CLI)", false)
+  .option("--send-all", "Fix all: send every finding listed (not the ones called not an issue) to the agent as one fix request per project — only when the person asks", false)
   .description("what Watch spotted in the interface after the journeys ran: the same thing named differently, data shown twice, walls of text, refresh controls, clutter; each with its proof, for the person to decide")
-  .action(async (what: string, opts: { look: boolean }) => {
+  .action(async (what: string, opts: { look: boolean; sendAll: boolean }) => {
     const { listJourneys, pickJourneys } = await import("./watch/journey-store.js");
     const { listProjects, projectOfJourney } = await import("./watch/projects.js");
-    const { latestSteps, lookAt, spotProject, spotReport } = await import("./watch/spotted.js");
+    const { latestSteps, lookAt, sendAllSpotted, sentAllLine, spotProject, spotReport } = await import("./watch/spotted.js");
     const root = process.cwd();
     const projects = listProjects(root);
     const chosen = pickJourneys(listJourneys(root), what, (j) => projectOfJourney(projects, j.name)?.id ?? "");
@@ -2020,7 +2021,14 @@ watchCmd
       if (!mine.length) continue;
       if (!first) say("");
       first = false;
-      for (const l of spotReport(spotProject(root, p, mine.length === p.journeys.length ? undefined : mine), { name: p.name, outRoot: watchOut(root), root })) say(l);
+      const sp = spotProject(root, p, mine.length === p.journeys.length ? undefined : mine);
+      for (const l of spotReport(sp, { name: p.name, outRoot: watchOut(root), root })) say(l);
+      if (!opts.sendAll) continue;
+      // Fix all, asked for by name: the list just printed, as one request.
+      if (!sp.findings.length) { say(`${p.name}: nothing left to send.`); continue; }
+      const sent = sendAllSpotted({ root, outRoot: watchOut(root), project: p, findings: sp.findings });
+      if (sent) say(`${sentAllLine(sent.sent)} in one request: ${path.relative(root, sent.md) || sent.md}`);
+      else { say(`${p.name}: it could not be sent.`); process.exitCode = 1; }
     }
   });
 
