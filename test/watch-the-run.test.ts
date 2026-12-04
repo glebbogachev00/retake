@@ -293,21 +293,31 @@ async function runWindow(titles: string[], seconds = 1, steps: unknown[] = []) {
   });
   return page;
 }
-const progress = (page: Awaited<ReturnType<typeof runWindow>>) => page.textContent("#ptxt");
+/** The test playing now: the name heading its steps. */
+const progress = (page: Awaited<ReturnType<typeof runWindow>>) => page.textContent("#steps .nm");
 
-test("Watch the run plays one journey after another, says what is next for 2 s, and ends with “That’s the run.”", { timeout: 60_000 }, async () => {
+test("Watch the run plays one test after another: at the end Next names the next one and counts down 2 s; it ends with “That’s the run.”", { timeout: 60_000 }, async () => {
   const page = await runWindow(["Website", "Sign in"]);
   await page.goto("http://r.test/watch/run");
   await page.waitForSelector("#vid");
-  assert.equal(await progress(page), "1 of 2 · Website");
-  await page.waitForSelector("#nextup:not([hidden])", { timeout: 10_000 });
-  assert.equal(await page.textContent("#nextup b"), "Sign in");
+  assert.equal(await progress(page), "Website");
+  // One card under the video: what plays next, and the way to all of them.
+  assert.equal(await page.textContent(".upcard .uk"), "Up next · 2 of 2");
+  assert.equal(await page.textContent(".upcard .ut"), "Sign in");
+  assert.equal(await page.getAttribute(".upcard .ua", "href"), "/watch/tests");
+  // Next lives in the video; at the end it names the next test and counts down.
+  assert.equal((await page.textContent("#stage .vnext"))!.trim(), "Next");
+  await page.waitForSelector(".vnext.soon", { timeout: 10_000 });
+  assert.equal(await page.textContent(".vnext.soon b"), "Sign in");
   assert.equal(await page.getAttribute(".pl-pp", "aria-label"), "Pause", "while it is about to go on, the button stops it");
-  await page.waitForFunction(`document.getElementById("ptxt").textContent === "2 of 2 · Sign in"`, null, { timeout: 5_000 });
+  await page.waitForFunction(`document.querySelector("#steps .nm").textContent === "Sign in"`, null, { timeout: 5_000 });
+  assert.equal(new URL(page.url()).hash, "#2");
+  assert.equal(await page.textContent(".upcard .uk"), "2 of 2 · the last test");
   await page.waitForSelector(".theend", { timeout: 10_000 });
-  assert.equal((await page.textContent(".theend"))!.trim(), "That’s the run.");
+  assert.equal((await page.textContent(".theend h1"))!.trim(), "That’s the run.");
+  assert.equal(await page.getAttribute(".theend a", "href"), "/watch", "a way home");
   assert.equal(new URL(page.url()).hash, "#end");
-  assert.deepEqual(JSON.parse(await page.evaluate(`localStorage.getItem("retake-watched")`) as string), ["s0", "s1"], "each journey seen to its end is marked watched");
+  assert.deepEqual(JSON.parse(await page.evaluate(`localStorage.getItem("retake-watched")`) as string), ["s0", "s1"], "each test seen to its end is marked watched");
   await page.close();
 });
 
@@ -321,18 +331,21 @@ test("Pause stops the run going on by itself; Play lets it go on to the next", {
   await page.waitForSelector(".pl-big:not([hidden])", { timeout: 5_000 });
   assert.equal(await page.getAttribute(".pl-pp", "aria-label"), "Play");
   await page.waitForTimeout(4000);
-  assert.equal(await progress(page), "1 of 3 · Website", "paused: it stays");
-  assert.equal(await page.isHidden("#nextup"), true);
+  assert.equal(await progress(page), "Website", "paused: it stays");
+  assert.equal(await page.locator(".vnext.soon").count(), 0, "no countdown");
   await page.click(".pl-big");
-  await page.waitForFunction(`document.getElementById("ptxt").textContent === "2 of 3 · Sign in"`, null, { timeout: 15_000 });
+  await page.waitForFunction(`document.querySelector("#steps .nm").textContent === "Sign in"`, null, { timeout: 15_000 });
   await page.close();
 });
 
 test("the project screen answers at a glance: did it pass, what was checked, what is happening and when next, what to do next", { timeout: 60_000 }, async () => {
+  const d = new Date(); d.setHours(3, 0, 0, 0);
+  const at = (m: number) => new Date(d.getTime() + m * 60_000).toISOString();
+  const pic = { src: "/watch-files/s1/snapshots/step-01.png", width: 1280, height: 800, boxes: [{ x: 0.1, y: 0.2, width: 0.3, height: 0.05 }], mark: "changed" };
   const run = [
-    { name: "home", title: "Home", short: "Home", status: "unchanged", session: "s0", seconds: 22, chapter: "Browsing", reason: null },
-    { name: "pay", title: "Pay", short: "Pay", status: "changed", session: "s1", seconds: 75, chapter: "Paying", reason: null },
-    { name: "pay-phone", title: "Pay, on a phone", short: "Pay, on a phone", status: "failed", session: "s2", seconds: 30, chapter: "Paying", reason: "“Open the basket” failed: no basket." },
+    { name: "home", title: "Home", short: "Home", status: "unchanged", session: "s0", seconds: 22, chapter: "Browsing", reason: null, at: at(0), steps: 2, failAt: null, pic: null },
+    { name: "pay", title: "Pay", short: "Pay", status: "changed", session: "s1", seconds: 75, chapter: "Paying", reason: null, at: at(1), steps: 4, failAt: null, pic },
+    { name: "pay-phone", title: "Pay, on a phone", short: "Pay, on a phone", status: "failed", session: "s2", seconds: 30, chapter: "Paying", reason: "“Open the basket” failed: no basket.", at: at(2), steps: 3, failAt: 1, pic: null },
   ];
   const J = { project: "p", projects: [], journeys: run.map((x) => ({ name: x.name })), run, status: "Checked today at 03:00 · next check tonight at 03:00", checking: null,
     story: { sentence: "1 broke: Pay, on a phone. Also, 1 looks different.", what: "", broke: ["pay-phone"], different: ["pay"], closeup: null, each: { pay: "“Included” now reads “£40”" } } };
@@ -343,27 +356,37 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   await page.route("http://h.test/**", (route: Route) => {
     const u = new URL(route.request().url());
     if (files[u.pathname]) return route.fulfill({ contentType: files[u.pathname][0], body: files[u.pathname][1] });
+    if (u.pathname.startsWith("/watch-files/")) return route.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64") });
     if (u.pathname.startsWith("/watch")) return route.fulfill({ contentType: "text/html", body: read("watch.html").replace("</head>", `<script>window.__retakeToken="t"</script></head>`) });
-    return route.fulfill({ contentType: "application/json", body: JSON.stringify(u.pathname === "/api/watch/journeys" ? J : {}) });
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(u.pathname === "/api/watch/journeys" ? J : u.pathname === "/api/watch/activity" ? { requests: [], sessions: [] } : u.pathname === "/api/logins/pending" ? [] : {}) });
   });
   await page.goto("http://h.test/watch");
-  await page.waitForSelector(".jlist .jrow");
+  await page.waitForSelector(".trow");
   const text = (sel: string) => page.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
-  // What to do next: one button.
-  assert.deepEqual(await text("#move"), ["Tell your agent"]);
-  assert.deepEqual(await text(".moves a"), ["Continue watching (1 of 3)"], "part-watched: where to pick it up");
-  assert.equal(await page.getAttribute(".moves a", "href"), "/watch/run#2");
-  // What is happening and when next.
-  assert.deepEqual(await text(".checkline p"), ["Checked today at 03:00 · next check tonight at 03:00"]);
-  // What was checked, and whether it passed: chapters, each line, its length, watched, and why.
-  assert.deepEqual(await text(".chap"), ["Browsing1 of 1 passed", "Paying1 of 2 passed"]);
-  assert.deepEqual(await text(".jrow"), [
-    "✓Home0:22watched",
-    "✓Paychanged: “Included” now reads “£40”1:15",
-    "✕Pay, on a phone“Open the basket” failed: no basket.0:30",
-  ]);
-  assert.equal(await page.getAttribute(".jrow >> nth=1", "href"), "/watch/run#2", "a line plays that journey");
-  assert.equal(await page.locator("main img, main video").count(), 0, "no pictures unless asked");
+  // Did it pass: one line, and what is happening and when next beside it.
+  assert.equal(await page.textContent(".head .title"), "Last night: 1 broke, 1 looks different");
+  assert.deepEqual(await text(".head .check"), ["Checked today at 03:00 · next check tonight at 03:00"]);
+  // What to do next: one card, one ink button.
+  assert.deepEqual(await text(".card .lab"), ["Broke · Paying · step 1 of 3"]);
+  assert.deepEqual(await text(".card .ct"), ["Pay, on a phone"]);
+  assert.deepEqual(await text(".card .cw"), ["No basket."]);
+  assert.deepEqual(await page.$$eval(".go", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Tell your agent"], "the one accent");
+  assert.equal(await page.getAttribute(".card a.rt-quiet", "href"), "/watch/run#3", "Watch it plays the one that broke");
+  // What was checked: the run's span and count, chapters, and a line per test.
+  assert.deepEqual(await text(".grp .gh"), ["Last night · 03:00–03:022 of 3 passed"]);
+  assert.deepEqual(await text(".grp .day"), ["Browsing", "Paying"]);
+  const seen = (sel: string) => page.$$eval(sel, (els) => els.map((e) => ((e as HTMLElement).innerText ?? "").replace(/\s+/g, "").trim()));
+  assert.deepEqual(await seen(".trow"), ["03:00✓HomePassed·watched›", "03:01△PayLooksdifferent›", "03:02✕Pay,onaphoneBrokeatstep1›"]);
+  assert.equal(await page.getAttribute(".trow >> nth=1", "href"), "/watch/run#2", "a line plays that test");
+  assert.equal(await page.getAttribute(".trow >> nth=1", "title"), "Changed: “Included” now reads “£40”", "the whole line on hover");
+  // A picture on every line: a real frame with Retake's box, or a soft tile where there is none.
+  assert.equal(await page.locator(".trow .pv img").count(), 1);
+  assert.equal(await page.locator(".trow .pv .bx").count(), 1);
+  assert.equal(await page.locator(".trow .pv.ico").count(), 2);
+  // On a phone the time leaves its column and joins the status on the second line.
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.isVisible(".trow .w"), false);
+  assert.deepEqual(await page.$$eval(".trow .s", (els) => els.map((e) => (e as HTMLElement).innerText.trim())), ["Passed · watched · 03:00", "Looks different · 03:01", "Broke at step 1 · 03:02"]);
   await ctx.close();
 });
 
@@ -413,13 +436,16 @@ test("the run shows every step with its time and how it went; a step jumps the v
   await page.addInitScript(`(() => { const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "currentTime");
     window.__seeks = []; Object.defineProperty(HTMLMediaElement.prototype, "currentTime", { get() { return d.get.call(this); }, set(v) { window.__seeks.push(v); d.set.call(this, v); } }); })()`);
   await page.goto("http://r.test/watch/run");
-  await page.waitForSelector("#rsteps li");
+  await page.waitForSelector("#rsteps .row.step");
   await page.waitForFunction(`!document.getElementById("vid").paused`);
   await page.keyboard.press("Space");
   await page.waitForSelector(".pl-big:not([hidden])", { timeout: 5_000 });
-  const rows = await page.$$eval("#rsteps li", (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
-  assert.deepEqual(rows, ["✓Open the portal0:00", "✓Type the e-mail0:01", "✕Press NextNo code screen0:02"]);
-  assert.equal(await page.textContent(".pl-n"), "1 of 2");
+  const rows = await page.$$eval("#rsteps .row.step", (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
+  assert.deepEqual(rows, ["✓Open the portal0:00 ▸", "✓Type the e-mail0:01 ▸", "✕Press NextNo code screen0:02 ▸"]);
+  assert.equal(await page.textContent("#steps .res"), "Passed");
+  // The controls sit under the video, not on it.
+  assert.equal(await page.evaluate(`document.querySelector("#stage .pl-ctrl")`), null);
+  assert.ok(await page.evaluate(`document.querySelector(".pl-ctrl").getBoundingClientRect().top >= document.getElementById("stage").getBoundingClientRect().bottom`));
   // Each step is a mark on the timeline: its number and name on hover, and a click jumps there.
   await page.waitForSelector(".pl-mark");
   assert.deepEqual(await page.$$eval(".pl-mark", (els) => els.map((e) => (e as HTMLElement).dataset.tip)), ["1 · Open the portal", "2 · Type the e-mail", "3 · Press Next"]);
@@ -427,20 +453,19 @@ test("the run shows every step with its time and how it went; a step jumps the v
   assert.equal(await page.textContent(".pl-tip"), "2 · Type the e-mail");
   await page.click(".pl-mark >> nth=1");
   assert.equal((await page.evaluate("window.__seeks") as number[]).at(-1), 1, "a mark jumps the video to its step");
-  assert.equal(await page.getAttribute("#rsteps li.here", "data-n"), "1", "the step playing now is the one marked");
-  await page.click("#rsteps li[data-n='3']");
+  assert.equal(await page.getAttribute("#rsteps .row.step.playing", "data-n"), "1", "the step playing now is the one marked");
+  await page.click("#rsteps [data-n='3']");
   assert.equal((await page.evaluate("window.__seeks") as number[]).at(-1), 2, "a step jumps the video there");
-  // Full screen: the icon at the strip's end; Next keeps it, the step's name shows, F leaves.
+  // Full screen: the icon at the line's end; Next keeps it, the step's name shows, F leaves.
   await page.click(".pl-fs");
   await page.waitForFunction(`document.fullscreenElement && document.fullscreenElement.id === "runbody"`);
   // The label follows the fullscreenchange event, a moment after the element is set.
   await page.waitForFunction(`document.querySelector(".pl-fs").getAttribute("aria-label") === "Leave full screen"`, null, { timeout: 5_000 });
   assert.match((await page.textContent(".pl-now"))!, /^\d · /);
   await page.click("#nextv");
-  await page.waitForFunction(`document.getElementById("ptxt").textContent === "2 of 2 · Sign in"`, null, { timeout: 5_000 });
-  assert.equal(await page.textContent(".pl-n"), "2 of 2");
+  await page.waitForFunction(`document.querySelector("#steps .nm").textContent === "Sign in"`, null, { timeout: 5_000 });
   await page.waitForSelector(".pl-fs");
-  assert.equal(await page.evaluate(`document.fullscreenElement && document.fullscreenElement.id`), "runbody", "the next journey plays in full screen too");
+  assert.equal(await page.evaluate(`document.fullscreenElement && document.fullscreenElement.id`), "runbody", "the next test plays in full screen too");
   await page.keyboard.press("f");
   await page.waitForFunction(`!document.fullscreenElement`);
   // Out of full screen for good (the change has landed) before asking for it again.

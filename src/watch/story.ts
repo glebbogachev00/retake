@@ -70,6 +70,15 @@ function placeOf(snap: Snapshot | undefined, line: string): { box: Box | null; m
   return { box: it.box, menu: it.menu !== undefined && (!!it.nav || !!it.left), left: !!it.left, known: true };
 }
 
+/** Where a changed step's new lines sit in its picture, as shares of it (the
+    boxes Retake draws over a preview), else where the picture changed. */
+export function changedBoxes(after: Snapshot | undefined, c: StepChange): Box[] {
+  const out: Box[] = [];
+  for (const t of c.text?.added ?? []) { const p = placeOf(after, norm(t)); if (p.box) out.push(p.box); }
+  if (!out.length && c.picture?.box) out.push(c.picture.box);
+  return out.slice(0, 8);
+}
+
 /** For a run recorded before Retake kept where each line is: a narrow, tall strip of changed picture at the left. */
 const leftStrip = (c: StepChange) => { const b = c.picture?.box; return !!b && b.x < 0.3 && b.width < 0.3 && b.height > 0.2; };
 

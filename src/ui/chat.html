@@ -6,8 +6,6 @@
 <title>Retake</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="manifest" href="/manifest.webmanifest" />
-<!-- The theme the person picked, before anything is painted: no flash of the other one. -->
-<script>try { var t = localStorage.getItem('retake-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <link rel="stylesheet" href="/brand.css" />
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#151512" media="(prefers-color-scheme: dark)" />
@@ -456,7 +454,6 @@
     <button class="chip" id="routineBtn" title="How every recording here looks and sounds">Routine</button>
     <button class="chip" id="newsBtn" title="What changed in this version">What's new</button>
     <button class="chip" id="gremlinBtn" title="Something's off? Tell me.">Bug?</button>
-    <button class="rt-theme" id="theme" type="button"></button>
   </header>
   <script src="/brand.js"></script>
   <div class="wrap two">

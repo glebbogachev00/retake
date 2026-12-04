@@ -1,5 +1,5 @@
 /* The branded window: projects, names in words, Next in the list's order,
-   the theme button, the paced replay, the page you send someone, and Undo
+   no theme button, the paced replay, the page you send someone, and Undo
    that takes a note back. Pages are loaded from src/ui as the window serves
    them; the API answers come from the real routes or a stand-in. */
 import "../src/browser-home.js";
@@ -132,29 +132,21 @@ const serveWindow = (api: (u: URL) => unknown) => async (route: Route) => {
   return route.fulfill({ contentType: "application/json", body: JSON.stringify(api(u) ?? {}) });
 };
 
-test("the theme: System follows the Mac; Light and Dark override it, and the choice survives a reload", async () => {
+test("no theme button: light and dark follow the Mac, whatever an old choice in this window said", async () => {
   const ctx = await browser.newContext({ colorScheme: "dark" });
   const page = await ctx.newPage();
   await page.route("http://w.test/**", serveWindow(() => ({ journeys: [], projects: [] })));
   const paper = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--paper").trim());
-  const label = () => page.getAttribute("#theme", "aria-label");
   await page.goto("http://w.test/watch/sessions");
-  assert.equal(await label(), "Theme: System");
-  assert.equal(await paper(), "#151512", "System on a dark Mac is dark");
-  await page.click("#theme");
-  assert.equal(await label(), "Theme: Light");
-  assert.equal(await paper(), "#fbfaf7");
+  assert.equal(await page.locator("#theme").count(), 0, "nothing to set");
+  assert.equal(await paper(), "#151512", "a dark Mac is dark");
+  // A choice kept from the old theme button no longer overrides the Mac.
+  await page.evaluate(() => localStorage.setItem("retake-theme", "light"));
   await page.reload();
-  assert.equal(await label(), "Theme: Light", "remembered");
-  assert.equal(await paper(), "#fbfaf7", "applied before paint, from localStorage");
-  await page.click("#theme");
-  assert.equal(await label(), "Theme: Dark");
-  await page.click("#theme");
-  assert.equal(await label(), "Theme: System");
-  await page.emulateMedia({ colorScheme: "light" });
-  assert.equal(await paper(), "#fbfaf7", "System follows prefers-color-scheme");
-  await page.emulateMedia({ colorScheme: "dark" });
   assert.equal(await paper(), "#151512");
+  await page.emulateMedia({ colorScheme: "light" });
+  assert.equal(await paper(), "#fbfaf7", "follows prefers-color-scheme");
+  assert.ok(!read("chat.html").includes('id="theme"'), "Demos has none either");
   await ctx.close();
 });
 
@@ -171,7 +163,9 @@ test("a journey that changed: one sentence, That’s expected and Tell your agen
   });
   await page.goto("http://w.test/watch/j/book");
   await page.waitForSelector("#expected");
-  assert.equal(await page.textContent("h1"), "One thing looks different: on the page, “Included in your plan” now reads “£40 an hour”.");
+  assert.equal(await page.textContent("h1"), "Book a room");
+  assert.equal(await page.textContent(".card .cw"), "One thing looks different: on the page, “Included in your plan” now reads “£40 an hour”.");
+  assert.equal(await page.textContent(".fhead .kind"), "Looks different · step 2");
   assert.deepEqual(await page.$$eval("#act button", (bs) => bs.map((b) => b.textContent)), ["That’s expected", "Tell your agent"]);
   for (const gone of ["img", "video", "#nextJourney", "text=Also changed", "text=Open the session", "text=Share"]) assert.equal(await page.locator(`main >> ${gone}`).count(), 0, `no ${gone} on the page`);
   assert.equal(await page.locator("#showme").count(), 0, "no close-up to show: no Show me");

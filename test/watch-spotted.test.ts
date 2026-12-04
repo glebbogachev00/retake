@@ -427,7 +427,7 @@ test("retake watch spot <project> --send-all: the list, then the same one reques
   } finally { restore(); }
 });
 
-async function windowWith(J: unknown, L: unknown) {
+async function windowWith(J: unknown, L: unknown | (() => unknown)) {
   const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
   const posts: { path: string; body: unknown }[] = [];
   const pg = await browser.newPage();
@@ -438,58 +438,75 @@ async function windowWith(J: unknown, L: unknown) {
     if (u.pathname.startsWith("/watch")) return route.fulfill({ contentType: "text/html", body: read("watch.html").replace("</head>", `<script>window.__retakeToken="t"</script></head>`) });
     if (route.request().method() === "POST") { posts.push({ path: u.pathname, body: route.request().postDataJSON() }); return route.fulfill({ contentType: "application/json", body: JSON.stringify(u.pathname.endsWith("/send") ? { sent: "x", request: "fix-request" } : u.pathname.endsWith("/all") ? { sent: 2, request: "fix-request-2", line: "Sent 2 to your agent" } : { dismissed: "x" }) }); }
     if (u.pathname === "/api/watch/journeys") return route.fulfill({ contentType: "application/json", body: JSON.stringify(J) });
-    if (u.pathname === "/api/watch/spotted") return route.fulfill({ contentType: "application/json", body: JSON.stringify(L) });
+    if (u.pathname === "/api/watch/spotted") return route.fulfill({ contentType: "application/json", body: JSON.stringify(typeof L === "function" ? (L as () => unknown)() : L) });
+    if (u.pathname === "/api/logins/pending") return route.fulfill({ contentType: "application/json", body: "[]" });
     return route.fulfill({ contentType: "application/json", body: "{}" });
   });
   return { pg, posts };
 }
 
-test("the window: one quiet line until opened, then the list by kind, each with its picture, moment, rule, suggestion and the two choices", { timeout: 60_000 }, async () => {
+test("the window: one line until opened, then one row per finding with its real picture; each opens on its own page with What, Why it matters, Fix and Proof, the places, and the two choices", { timeout: 60_000 }, async () => {
   const run = [{ name: "portal", title: "Portal", short: "Portal", status: "unchanged", session: "s0", seconds: 20, chapter: null, reason: null }];
   const base = { project: "portal", projects: [], journeys: [{ name: "portal" }], run, status: "Checked today at 03:00 · no regular check set up", checking: null,
     story: { sentence: "All 1 passed. Nothing changed.", what: "", broke: [], different: [], closeup: null, each: {} } };
-  const place = { journey: "portal", title: "Portal – licences", n: 1, intent: "Open Licences", page: "x/licences", note: null, t: 12.3, href: "/watch/s0?t=12.3", src: "/watch-files/s0/snapshots/step-01.png", width: 1280, height: 800, boxes: [{ x: 0.2, y: 0.5, width: 0.1, height: 0.03 }], crop: { x: 0.1, y: 0.4, width: 0.4, height: 0.25 } };
-  const item = (sig: string, title: string, kind: string) => ({ sig, kind, title, rule: "Show each piece of information once.", ruleFrom: "built in", severity: "high", suggestion: "Keep one of the two tables.", evidence: ["SUB-2026-0030 is in “Licences” and in “Licence files”"], provenance: "read-from-the-run", sent: false, more: 0, places: [place] });
-  const L = { project: "portal", line: "2 things spotted", empty: "Nothing spotted by these checks", groups: [
+  // A session from 03:00 today: the proof says it was read "last night".
+  const d = new Date(), sid = `portal-licences-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-0300`;
+  const place = { journey: "portal", title: "Portal – licences", n: 1, intent: "Open Licences", page: "x/licences", note: null, t: 12.3, href: `/watch/${sid}?t=12.3`, src: `/watch-files/${sid}/snapshots/step-01.png`, width: 1280, height: 800, boxes: [{ x: 0.2, y: 0.5, width: 0.1, height: 0.03 }], crop: { x: 0.1, y: 0.4, width: 0.4, height: 0.25 } };
+  const item = (sig: string, title: string, kind: string, provenance = "read-from-the-run") => ({ sig, kind, title, rule: "Show each piece of information once.", ruleFrom: "built in", severity: "high", suggestion: "Keep one of the two tables.", evidence: ["SUB-2026-0030 is in “Licences” and in “Licence files”"], provenance, sent: false, more: 0, places: [place] });
+  const L = { project: "portal", line: "2 things spotted", empty: "Nothing spotted by these checks", all: { count: 2, unsent: 2, line: null }, groups: [
     { kind: "shown-twice", words: "Shown twice", items: [item("a1", "“Licences” and “Licence files” show the same items on one page", "shown-twice")] },
-    { kind: "live", words: "Refresh controls on a live page", items: [item("b2", "A Refresh button and “Updates every 10 s” on a page that could update itself", "live")] },
+    { kind: "live", words: "Refresh controls on a live page", items: [item("b2", "A Refresh button and “Updates every 10 s” on a page that could update itself", "live", "seen-in-a-frame")] },
   ] };
   const { pg, posts } = await windowWith({ ...base, spotted: { count: 2, line: "2 things spotted" } }, L);
   await pg.goto("http://h.test/watch");
   await pg.waitForSelector("#spotline");
   assert.equal((await pg.textContent("#spotline"))!.trim(), "2 things spotted");
-  assert.equal(await pg.locator(".spot").count(), 0, "closed: one quiet line, nothing else");
-  assert.equal(await pg.getAttribute("#spotline", "class"), "rt-quiet spotline", "quiet: never the accent button");
-  assert.deepEqual(await pg.$$eval(".moves .go", (els) => els.map((e) => e.textContent)), ["Watch the run"], "the next move is still the only accent");
+  assert.equal(await pg.locator("a.spot").count(), 0, "closed: one line, nothing else");
+  assert.deepEqual(await pg.$$eval(".go", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Watch the run"], "the next move is the only accent");
   await pg.click("#spotline");
-  await pg.waitForSelector(".spot");
+  await pg.waitForSelector("a.spot");
   const text = (sel: string) => pg.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
-  assert.deepEqual(await text(".spotted .chap"), ["Shown twice1", "Refresh controls on a live page1"]);
-  assert.deepEqual(await text(".spot h3"), ["High“Licences” and “Licence files” show the same items on one page", "HighA Refresh button and “Updates every 10 s” on a page that could update itself"]);
-  assert.equal(await pg.locator(".spot .crop img").count(), 2, "a crop of the screenshot each");
-  assert.equal(await pg.locator(".spot .crop .mark").count(), 2, "the spot outlined");
-  assert.equal(await pg.getAttribute(".spot .where a >> nth=0", "href"), "/watch/s0?t=12.3", "the moment in the run");
-  assert.match((await text(".spot >> nth=0"))[0], /Goes against “Show each piece of information once” · built in/);
-  assert.match((await text(".spot >> nth=0"))[0], /\[read-from-the-run\]/);
-  await pg.click(".spot >> nth=0 >> [data-send]");
-  await pg.waitForSelector(".spot >> nth=0 >> .done");
-  assert.equal((await pg.textContent(".spot >> nth=0 >> .done"))!.trim(), "Sent to your agent");
-  await pg.click(".spot >> nth=1 >> [data-dismiss]");
-  await pg.waitForFunction(`document.querySelectorAll(".spot").length === 1`);
-  assert.deepEqual(await text(".spotted .chap"), ["Shown twice1"], "its kind goes with it when it was the last");
-  assert.equal((await pg.textContent("#spotline"))!.trim(), "1 thing spotted");
-  assert.deepEqual(posts.map((p) => p.path), ["/api/watch/spotted/send", "/api/watch/spotted/dismiss"]);
-  assert.deepEqual(posts[0].body, { project: "portal", sig: "a1" });
+  assert.deepEqual(await text("a.spot"), ["“Licences” and “Licence files” show the same items on one pageHigh›", "A Refresh button and “Updates every 10 s” on a page that could update itselfHigh›"]);
+  assert.equal(await pg.locator("a.spot .pv img").count(), 2, "a real frame each");
+  assert.equal(await pg.locator("a.spot .pv .bx").count(), 2, "with Retake's box over the spot");
+  assert.equal(await pg.getAttribute("a.spot >> nth=0", "href"), "/watch/finding?sig=a1&project=portal");
+  assert.ok(!(await pg.textContent("main"))!.includes("[read-from-the-run]"), "no bracket tags in the window");
   await pg.close();
+  // The finding's own page.
+  const f = await windowWith({ ...base, spotted: { count: 2, line: "2 things spotted" } }, L);
+  await f.pg.goto("http://h.test/watch/finding?sig=a1&project=portal");
+  await f.pg.waitForSelector(".parts");
+  const ftext = (sel: string) => f.pg.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
+  assert.deepEqual(await ftext(".fhead .kind"), ["High · Shown twice"]);
+  assert.equal(await f.pg.textContent("h1"), "“Licences” and “Licence files” show the same items on one page");
+  assert.deepEqual(await ftext(".part dt"), ["What", "Why it matters", "Fix", "Proof · from the words on the page last night"], "one card, each label above its text");
+  assert.deepEqual(await ftext(".part dd"), ["SUB-2026-0030 is in “Licences” and in “Licence files”", "“Show each piece of information once”", "Keep one of the two tables.", "Step 1, “Open Licences”, in “Portal – licences”, boxed in the picture."]);
+  assert.equal(await f.pg.locator(".shot img").count(), 1, "the screen it was seen on");
+  assert.equal(await f.pg.locator(".shot .bx").count(), 1, "the spot marked");
+  assert.deepEqual(await ftext(".grp .gh"), ["Where it happensplay the moment"]);
+  assert.equal(await f.pg.getAttribute(".grp a.row", "href"), `/watch/${sid}?t=12.3`, "a place plays its moment");
+  assert.ok(!(await f.pg.textContent("main"))!.includes("[read-from-the-run]"));
+  assert.deepEqual(await f.pg.$$eval(".actions button", (els) => els.map((e) => [e.id, (e.textContent ?? "").trim(), e.className])), [["send", "Send to agent", "rt-btn go"], ["dismiss", "Not an issue", "rt-quiet"]]);
+  await f.pg.click("#send");
+  await f.pg.waitForFunction(() => document.querySelector(".parts") !== null);
+  await Promise.all([f.pg.waitForURL("**/watch?spotted=1"), f.pg.click("#dismiss")]);
+  assert.deepEqual(f.posts.map((p) => [p.path, p.body]), [["/api/watch/spotted/send", { project: "portal", sig: "a1" }], ["/api/watch/spotted/dismiss", { project: "portal", sig: "a1" }]]);
+  await f.pg.close();
+  // Seen in a picture: the proof says so in plain words.
+  const g = await windowWith({ ...base, spotted: { count: 2, line: "2 things spotted" } }, L);
+  await g.pg.goto("http://h.test/watch/finding?sig=b2&project=portal");
+  await g.pg.waitForSelector(".parts");
+  assert.equal((await g.pg.textContent(".part:last-child dt"))!.trim(), "Proof · from a look at last night’s pictures");
+  await g.pg.close();
   // Nothing spotted: no line at all.
   const none = await windowWith({ ...base, spotted: { count: 0, line: null } }, L);
   await none.pg.goto("http://h.test/watch");
-  await none.pg.waitForSelector(".jlist");
+  await none.pg.waitForSelector(".trow");
   assert.equal(await none.pg.locator("#spotline").count(), 0);
   await none.pg.close();
 });
 
-test("the window: Fix all beside the count, the one accent; it asks first, in the page, and sends only on Send all; then it says what happened", { timeout: 60_000 }, async () => {
+test("the window: Fix all beside the count once the list is open, the one accent; it asks first, in the page, and sends only on Send all; then it says what happened", { timeout: 60_000 }, async () => {
   const run = [{ name: "portal", title: "Portal", short: "Portal", status: "unchanged", session: "s0", seconds: 20, chapter: null, reason: null }];
   const J = { project: "portal", projects: [], journeys: [{ name: "portal" }], run, status: "Checked today at 03:00", checking: null,
     story: { sentence: "All 1 passed. Nothing changed.", what: "", broke: [], different: [], closeup: null, each: {} }, spotted: { count: 2, line: "2 things spotted" } };
@@ -497,7 +514,8 @@ test("the window: Fix all beside the count, the one accent; it asks first, in th
   const item = (sig: string, kind: string, sent = false) => ({ sig, kind, title: `Finding ${sig}`, rule: "A rule.", ruleFrom: "built in", severity: "high", suggestion: "Do less.", evidence: ["counted"], provenance: "read-from-the-run", sent, more: 0, places: [place] });
   const L = (sent = false, line: string | null = null) => ({ project: "portal", line: "2 things spotted", empty: "Nothing spotted by these checks", all: { count: 2, unsent: sent ? 0 : 2, line },
     groups: [{ kind: "shown-twice", words: "Shown twice", items: [item("a1", "shown-twice", sent)] }, { kind: "live", words: "Refresh controls on a live page", items: [item("b2", "live", sent)] }] });
-  const { pg, posts } = await windowWith(J, L());
+  let sentAll = false;
+  const { pg, posts } = await windowWith(J, () => { if (posts.some((p) => p.path === "/api/watch/spotted/all")) sentAll = true; return sentAll ? L(true) : L(); });
   await pg.goto("http://h.test/watch");
   await pg.waitForSelector("#spotline");
   assert.equal(await pg.locator("#fixall").count(), 0, "closed: no Fix all");
@@ -515,6 +533,7 @@ test("the window: Fix all beside the count, the one accent; it asks first, in th
   assert.equal(await focused(), "allyes", "focus on Send all");
   assert.deepEqual(await pg.$$eval(".go", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Send all 2"], "the accent moves to Send all");
   assert.equal(await pg.getAttribute("#allno", "class"), "rt-quiet");
+  assert.ok(await pg.$eval("#allconfirm", (c) => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll("p")].every((p) => p.getBoundingClientRect().right <= r.right + 1); }), "its words stay inside it");
   assert.equal(posts.length, 0, "nothing sent until confirmed");
   await pg.keyboard.press("Escape");
   await pg.waitForSelector("#allconfirm", { state: "detached" });
@@ -528,26 +547,21 @@ test("the window: Fix all beside the count, the one accent; it asks first, in th
   await pg.waitForSelector("#allconfirm", { state: "detached" });
   assert.equal(await focused(), "fixall", "Cancel: back to Fix all");
   assert.equal(posts.length, 0, "Escape, a click outside and Cancel send nothing");
-  // A finding called not an issue leaves the count.
-  await pg.click(".spot >> nth=1 >> [data-dismiss]");
-  await pg.waitForFunction(`document.querySelectorAll(".spot").length === 1`);
   await pg.click("#fixall");
-  assert.equal((await pg.textContent("#allyes"))!.trim(), "Send all 1");
   await pg.click("#allyes");
   await pg.waitForSelector("#spotall .done");
   assert.equal((await pg.textContent("#spotall .done"))!.trim(), "Sent 2 to your agent", "what happened, in the server's words");
   assert.equal(await pg.locator("#fixall").count(), 0);
   assert.equal(await pg.locator("#allconfirm").count(), 0);
-  assert.equal((await pg.textContent(".spot .done"))!.trim(), "Sent to your agent", "each finding says it was sent");
-  assert.equal(await pg.locator(".spot [data-dismiss]").count(), 1, "still dismissible");
-  assert.deepEqual(posts.map((x) => x.path), ["/api/watch/spotted/dismiss", "/api/watch/spotted/all"]);
-  assert.deepEqual(posts[1].body, { project: "portal" });
+  assert.deepEqual(await pg.$$eval("a.spot .s", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Sent", "Sent"], "each finding says it was sent");
+  assert.deepEqual(posts.map((x) => x.path), ["/api/watch/spotted/all"]);
+  assert.deepEqual(posts[0].body, { project: "portal" });
   await pg.close();
   // Everything already sent: no button, what happened instead.
   const sent = await windowWith(J, L(true, "Sent 2 to your agent"));
   await sent.pg.goto("http://h.test/watch");
   await sent.pg.click("#spotline");
-  await sent.pg.waitForSelector(".spot");
+  await sent.pg.waitForSelector("a.spot");
   assert.equal(await sent.pg.locator("#fixall").count(), 0);
   assert.equal((await sent.pg.textContent("#spotall"))!.trim(), "Sent 2 to your agent");
   await sent.pg.close();
@@ -560,3 +574,4 @@ test("the window: Fix all beside the count, the one accent; it asks first, in th
   assert.equal((await none.pg.textContent("#spotall"))!.trim(), "");
   await none.pg.close();
 });
+

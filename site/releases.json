@@ -2,6 +2,20 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.21.0",
+      "date": "2026-12-03",
+      "headline": "A calmer Watch window, with a picture on every line",
+      "notes": [
+        "The project's page opens on one line about the last run and one card for what matters most, with the one thing to do next. Below it: your agent's day, every test of the run under its chapter, what Watch spotted, and the runs before.",
+        "Every line has a small picture of the screen from the run itself, with Retake's marks on it. Point at it and it grows. Lines with no screen get a small icon instead.",
+        "Watching the run: the steps sit beside the video, Next sits in the video, and one card under it shows the test that plays next. All tests opens the whole list on its own page.",
+        "Each thing Watch spotted has its own page: the screen with the spot marked, then what it is, why it matters, how to fix it and how it was found, and every place it happens, ready to play. Fix all is still there, at the top of the list.",
+        "New: Activity. What needs you, each request to your agent on one line from Sent to Fixed, and what happened earlier, day by day.",
+        "When your agent is waiting for you to sign in, your Mac tells you, once.",
+        "Light and dark now follow your Mac, so the theme button is gone. Pages and buttons move a little when you use them, and keep still if your Mac is set to reduce motion."
+      ]
+    },
+    {
       "version": "0.20.2",
       "date": "2026-12-03",
       "headline": "Fix everything Watch spotted in one go",

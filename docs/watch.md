@@ -108,7 +108,9 @@ activity feed. Notes added after that go out as `fix-request-2`, and so on.
 
 An agent that takes a request can append a line to the queue with the same
 `dir` and `request` and a new `status` (`picked`, `pr <url>`, `done`). The
-window shows the latest status next to each note.
+window shows the latest status next to each note, and in Activity each
+request's steps: `picked` is Seen, `pr <url>` is Working (with its pull
+request), `done` is Fixed, each with the time of its line (`at`).
 
 ## The folder
 
@@ -341,36 +343,39 @@ further (Tailscale, a server) is your call.
 
 ### In the window
 
-The Watch area (`/watch`, next to Demos) shows one project, picked at the
-top, and says what happened in one short sentence: "All 24 passed. Nothing
-changed.", "All 24 passed. 17 look different.", or "2 broke: Sign-in &
-security, Request licences. Also, 3 look different." What changed is said
-in the list below, a few words per journey. Where it is, is said only as
-simply as Retake knows it: "the left menu" when the changed lines sit in a
-nav (or an aside at the left), otherwise "on the page". A journey's own page
-says it in full: "the left menu has 2 new items (Dependency graph, Sign-in &
-security)".
+The Watch area (`/watch`, next to Demos) shows one project, picked from the
+list at the top (a dot marks a project that needs a look; **Add an app…** is
+at the bottom of that list). Light and dark follow the Mac. The page opens on
+one line about the last run, "Last night: 1 broke, 2 look different" or
+"Today: all 24 passed", with when it was checked (and, while a run is going,
+how far it has got, with a thin bar) on the right.
 
-Under it there is one button:
+Under it, one card holds what matters most and the one thing to do next:
 
-- something broke: **Tell your agent**, which sends each failure as a note on
-  its session, the way Unclear does;
-- something looks different: **That's expected**, which makes this run the
-  normal for every journey that changed (what broke stays as it is);
-- otherwise: **Watch the run**.
+- something broke: the test, its chapter and step ("Broke · Signing in · step
+  5 of 9"), why in a line, and **Tell your agent**, which sends each failure
+  as a note on its session, the way Unclear does, with a ten-second Undo.
+  **Watch it** plays it; **Show me** shows the screen where it broke;
+- something looks different: what changed, and **That's expected**, which
+  makes this run the normal for every test that changed, with **Show me**
+  (one close-up of the difference) and **Watch the run**;
+- otherwise: **Watch the run**, or **Continue watching (5 of 24)** once part
+  of it has been watched.
 
-and at most two quiet links: **Show me**, one close-up of the difference, and
-**Watch the run** when it is not the button. Once part of the run has been
-watched, it says where to pick it up: **Continue watching (5 of 24)**.
+The question "Is <app> a test space?" takes the card's place when it has to
+be asked. Then, when there is any, **Your agent** for today: what needs you
+and each request it is working on. Then the run, under its chapters: the time
+each test started, ✓ passed · △ looks different · ✕ broke · – not run, a
+picture, its name, and a short status ("Broke at step 5", "Looks different ·
+watched"); the whole line is on hover. Tests not run sit under "Not run".
+After the run comes the line for what Watch spotted, then the earlier runs, a
+line a day.
 
-Under them, always there, one line says what is happening: "Checked today at
-03:00 · next check tonight at 03:00", or, while a run is going, "Checking now:
-7 of 24, Sign-in screens" with a thin bar. Then every journey, under its
-chapter ("Signing in · 6 of 6 passed"): a tick, or a cross with why it failed
-in plain words; its name; how long it takes to watch; a faint "watched" once
-seen to its end in Watch the run; and, when it changed, one short amber line
-("changed: 2 new items in the left menu"). A line plays that journey. Without
-chapters the journeys are one list.
+Every line has a picture: a real frame from the run, the failed or changed
+step's own screenshot (otherwise the last step's), with Retake's boxes on it
+where it has them. It grows under the pointer. Lines with no screen get a
+soft icon: a moon for a run, a hand for Try it yourself, a paper plane for a
+request sent, a tick for a fix, a sparkle for what was spotted.
 
 **Show me** crops the normal and this run the same way, about 80 px around
 the changed lines, side by side, with a box around each changed line and
@@ -380,22 +385,29 @@ the wrong thing. Retake keeps where each line is on the page at capture
 (`items` in `snapshots.json`) and a picture of a menu that runs past the
 viewport, masks applied; runs recorded before it did have no close-up.
 
-**Watch the run** (`/watch/run`) plays every journey of the project one after
-another, in its chapters' order. A thin line at the top says "6 of 24 ·
-Sign-in & security"; pressing it opens the list, to jump to any journey.
-Play and pause are on the video itself: a large play button in its middle
-while it is paused, a click anywhere on it, or Space. A strip over its bottom
-edge has a small play/pause, the timeline with a mark for each step (its
-number and name on hover, "3 · Press Request"; a click jumps there), the
-speed, **Next** (or →), "6 of 24", and full screen (or a double click, or F;
-Esc leaves). In full screen the strip, the marks and Next keep working, the
-run goes on from journey to journey, and the step playing now says its name
-above the strip. Under the video is the journey's every
-step, with its time in the video and a tick or cross; the step playing now is
-marked, and a step jumps the video there. The page you send plays the same
-way. When a journey ends, "Next: …" shows for 2 seconds and the
-next one starts; Pause then stops there, and Play goes on. The end says
-"That's the run."
+**Watch the run** (`/watch/run`) plays every test of the project one after
+another, in its chapters' order. The steps sit beside the video, headed by
+the test's name and how it went; each has its time ("0:38 ▸"), a tick or a
+cross, and jumps the video there; the step playing now is marked. Play and
+pause are on the video itself: a large play button in its middle while it is
+paused, a click anywhere on it, or Space. Under it, one quiet line: play and
+pause, the timeline with a mark for each step (its number and name on hover;
+a click jumps there), the clock, the speed, and full screen (or a double
+click, or F; Esc leaves). **Next** is a small pill inside the video (or →).
+When a test ends, the pill names the next one and counts down two seconds,
+then it starts; Pause stops there, and Play goes on. Under the video, one
+card shows the test that plays next ("Up next · 3 of 8") and **All tests**,
+which opens the run's whole list on its own page (`/watch/tests`). The end
+says "That's the run." **Try it yourself** is at the top right.
+
+**Activity** (`/watch/activity`, top right) says what the computer and your
+agent are doing: **Needs you** (an agent waiting for a sign-in it asked for,
+answered right there), **In progress** (each request to your agent on one
+line: Sent → Seen → Working → Fixed), and **Earlier**, day by day: the runs,
+the tests tried by hand, the requests sent, the fixes. A request opens on its
+own page with its four steps, the time of each, its pull request, the moment
+it is about and where to play it. When an agent asks for a sign-in, the Mac
+shows one notification; nothing else notifies.
 
 A line of changed text never shows an e-mail address, in the window or on a
 page you send: it reads "an e-mail address", even when the normal was kept
@@ -464,11 +476,14 @@ has a severity (high, medium, low), the rule it goes against in the rule's
 own words, where it was seen (journey, step, the moment in the run's video,
 the screenshot), and a suggestion in plain words.
 
-In the window, the project screen has one quiet line under the sentence, "5
-things spotted", or nothing at all when there is none. Opening it shows the
-list grouped by kind, each with a crop of the screenshot around the spot
-(outlined), a link that plays that moment in the run, the rule, the
-suggestion, and two choices:
+In the window, the project screen has one line after the run, "5 things
+spotted", or nothing at all when there is none. Opening it shows one line per
+finding, by kind, with a picture of the spot and where it stands. A finding
+opens on its own page: the screenshot with the spot marked, then **What**,
+**Why it matters** (the rule), **Fix** (the suggestion) and **Proof**, whose
+label says in plain words how it was found ("from the words on the page last
+night", "from a look at last night's pictures"); then **Where it happens**,
+each place ready to play. Two choices:
 
 - **Send to agent**: the finding, its evidence and a picture of the spot go
   out as the person's fix request on that run's session (`fix-request*.md`,
@@ -477,7 +492,7 @@ suggestion, and two choices:
   `watch/.spotted.json`; it comes back only if what it is about changes (the
   words of the explanation, the tables' items).
 
-At the top of the open list, beside the count, **Fix all** sends the whole
+On the opened line, beside the count, **Fix all** sends the whole
 list at once: every finding not called not an issue, as ONE fix request. It
 asks first, in the page: "Send all 18 to your agent?", what that means in one
 line, **Send all 18** and **Cancel** (Escape or a click elsewhere cancels too).

@@ -200,7 +200,7 @@ test("the window groups journeys by app, and a run going on is a line on the lis
   assert.ok("liveTitle" in J);
   const page = fs.readFileSync("src/ui/watch.html", "utf8");
   assert.ok(!/location\.replace\('\/watch\/' \+ J\.live\)/.test(page), "the list no longer jumps to the live session");
-  assert.match(page, /Running now: /);
+  assert.match(page, /<span class="dot"><\/span>Running now</, "a dot and two words in the header");
 });
 
 // ---------- 8. a run finds this workspace's window ----------

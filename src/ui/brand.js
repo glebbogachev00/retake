@@ -35,13 +35,14 @@ window.retakeProject = {
   get() { try { return localStorage.getItem('retake-project'); } catch (e) { return null; } },
   set(id) { try { if (id) localStorage.setItem('retake-project', id); } catch (e) {} },
   /** Draw the switcher from the projects Watch knows. `pick` is what choosing one does. */
-  draw(projects, current, pick) {
+  draw(projects, current, pick, opts) {
     const el = document.getElementById('proj');
     if (!el) return;
     const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const cur = projects.find(p => p.id === current) || projects[0];
     if (!cur) { el.innerHTML = ''; return; }
-    const one = projects.length < 2;
+    // Watch keeps the list even for one project: adding an app lives there, and only there.
+    const one = projects.length < 2 && !(opts && opts.always);
     document.body.classList.toggle('one-project', one);
     el.innerHTML = one
       ? `<span class="rt-proj">${esc(cur.name)}</span>`

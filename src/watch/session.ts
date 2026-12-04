@@ -373,6 +373,38 @@ export function queueStatus(watchRoot: string): Map<string, string> {
   return out;
 }
 
+/** A request's four steps as the window draws them: Sent, Seen (an agent
+    picked it up), Working (it opened a pull request), Fixed (done). */
+export type RequestState = "sent" | "seen" | "working" | "fixed";
+export type RequestTimeline = { dir: string; request: string; notes: number; state: RequestState; times: (string | null)[]; pr: string | null };
+
+/** Every request on the queue with its steps and when each was reached, in
+    the order they were sent. The agent's own words map onto the steps:
+    `picked` → Seen, `pr <url>` → Working, `done` → Fixed. A later step
+    reached without the earlier ones leaves their times empty. */
+export function requestTimelines(watchRoot: string): RequestTimeline[] {
+  const out = new Map<string, RequestTimeline>();
+  let text = "";
+  try { text = fs.readFileSync(queueFile(watchRoot), "utf8"); } catch { return []; }
+  const STEP: Record<RequestState, number> = { sent: 0, seen: 1, working: 2, fixed: 3 };
+  for (const raw of text.split("\n")) {
+    if (!raw.trim()) continue;
+    let l: QueueLine;
+    try { l = JSON.parse(raw) as QueueLine; } catch { continue; }
+    if (!l.dir || !l.request) continue;
+    const key = `${l.dir}#${l.request}`;
+    const word = String(l.status ?? "").trim();
+    const state: RequestState | null = /^sent$/i.test(word) ? "sent" : /^picked$/i.test(word) ? "seen" : /^pr\b/i.test(word) ? "working" : /^done$/i.test(word) ? "fixed" : null;
+    let r = out.get(key);
+    if (!r) { r = { dir: l.dir, request: l.request, notes: Number(l.notes) || 0, state: "sent", times: [null, null, null, null], pr: null }; out.set(key, r); }
+    if (!state) continue;
+    if (!r.times[STEP[state]]) r.times[STEP[state]] = l.at ?? null;
+    if (state === "working") { const u = /^pr\s+(\S+)/i.exec(word)?.[1]; if (u && /^https?:\/\//.test(u)) r.pr = u; }
+    if (STEP[state] >= STEP[r.state]) r.state = state;
+  }
+  return [...out.values()];
+}
+
 /** The optional fixer: the person's own command, in their repo, brief on stdin. */
 export function runFix(fix: { repo: string; command: string }, briefFile: string): void {
   try {
