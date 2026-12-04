@@ -19,7 +19,8 @@ test('split A is the homepage; centered B is kept separately for comparison', ()
     assert.doesNotMatch(html,/brief-section|recording-brief|brief-builder|What do you want<br>to show/);
     assert.match(html,/href="\/docs\/"/);
   }
-  assert.equal(a.match(/<source src="([^"]+)"/)[1],b.match(/<source src="([^"]+)"/)[1]);
+  const player = html => html.match(/id="example-video"[^>]*>\s*<source src="([^"]+)"/)[1];
+  assert.equal(player(a),player(b));
   assert.match(a,/aria-orientation="vertical"/);
   assert.match(b,/aria-orientation="vertical"/);
 });
