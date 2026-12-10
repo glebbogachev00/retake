@@ -13,5 +13,5 @@
   </g>
   <!-- word -->
   <text x="168" y="102" font-family="-apple-system, 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="78" font-weight="600" letter-spacing="-2" fill="#1a1c1e">retake</text>
-  <text x="170" y="138" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="18" letter-spacing="2" fill="#7a7f7a">RERUN THE DEMO. DON'T RE-RECORD IT.</text>
+  <text x="170" y="138" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="16" letter-spacing="1.6" fill="#7a7f7a">VIDEO RECORDING FOR YOUR CODING AGENT.</text>
 </svg>

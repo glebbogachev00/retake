@@ -592,7 +592,7 @@ export function serve(port: number) {
       }
       if (p === "/manifest.webmanifest") {
         res.writeHead(200, { "content-type": "application/manifest+json" });
-        return res.end(JSON.stringify({ name: "Retake", short_name: "Retake", description: "Rerun the demo, don't re-record it.", start_url: "/", scope: "/", display: "standalone", background_color: "#edefe8", theme_color: "#edefe8", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }] }));
+        return res.end(JSON.stringify({ name: "Retake", short_name: "Retake", description: "Video recording for your coding agent.", start_url: "/", scope: "/", display: "standalone", background_color: "#edefe8", theme_color: "#edefe8", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }] }));
       }
       if (p === "/sw.js") {
         res.writeHead(200, { "content-type": "application/javascript", "cache-control": "no-store" });
