@@ -46,6 +46,10 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
   something true that is changing. *(23 Dec 2026: "a timer that is just running for no reason")*
 - **Show the real thing.** A test, a take or a run is shown as its own picture and video, not as
   a line of its name. *(23 Dec 2026)*
+- **A card is a proper card.** One contained frame with even padding; the picture inside it, with
+  its own corners; the name, one line on what it checks, and the result with its real specs (how
+  it went, how long, how many steps). On hover the whole card lifts as one and the video plays
+  inside the picture's frame; nothing pokes out. *(23 Dec 2026)*
 - **Less text.** Names on hover, not lists of labels. *(23 Dec 2026: "so much text and I don't
   know what's going on")*
 - **Minimal but pleasant to look at.** Nothing crammed: no rows of buttons, no extra words, no
@@ -115,6 +119,9 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 - **Kept from the camera (round 1): its left side.** "I actually quite prefer the menu on the left
   that shows the time, it shows what is being recorded, and that recording part… I think we can
   keep it." The clock counts the run's own time, so it moves for a reason. *(23 Dec 2026)*
+- **The cards, round 5: "not good… it just looks very bare bones. And when it pops up, it looks
+  awful."** "If you wanted to pop up the whole card, you need to make a proper card for it. Each
+  video might have a card with some explanation." *(23 Dec 2026)*
 - **Next: Retake's look.** "Right now, retake, it looks okay, but it looks quite generic and easily
   repeatable." Three concepts from film-making, each built on B: the set (slate, takes, Print),
   the camera (monitor, tally light, timecode), the dailies (contact sheet, grease-pencil marks).
