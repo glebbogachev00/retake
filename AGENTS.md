@@ -102,24 +102,29 @@ watch run <project>` runs one; the window shows one project at a time; a new
 app goes into the project already watching its site. `project.json` may also
 list `chapters` (`[{ "name": "Signing in", "journeys": ["sign-in", …] }]`, file
 names): the order the window's **Watch the run** plays them in, each phone
-variant right after its laptop journey. The window's project screen is one
-sentence (`story` in `GET /api/watch/journeys`) and one button; **That's
+variant right after its laptop journey. The window's project screen is status beside
+the run: the sentence (`story` in `GET /api/watch/journeys`), the status line
+and the card with the next move on the left, the run beside them; **That's
 expected** (`POST /api/watch/expected { project }`) accepts every change in it.
 
 **Versions of one screen** (Retake Prototype, `docs/prototype.md`): when the
-person wants to choose between ways a screen could look, write at most two
-other views of that one screen in their app (`a`, `b`), sharing its data and
-logic, picked from `localStorage["retake.version"]` (`current`, `a`, `b`) and
-redrawn without a reload on the `retake:version` event; nothing set is the
-current screen, unchanged. Name each by its one idea, never "Option 1", in a
-prototype file next to the code: `{ "screen", "url", "versions": { "current":
-{ "idea", "try" }, "a": { "name", "idea", "try" }, "b": … } }`. Then
-`retake watch prototype <file> [url]` opens it for them: a strip along the
-foot names each version as a button (keys 1, 2 and 3 too), Watch's guide card
-on top of it says what this is and then what each version changes and what to
-try, and Done ends it. Their notes come back on the fix queue like any Watch
-notes, naming the version. Never pick a version for them; when they keep one, delete the
-others, the switch and the file.
+person wants to choose between ways a screen could look, write up to six other
+views of that one screen in their app, sharing its data and logic, picked from
+`localStorage["retake.version"]` (`current` or a version's id) and redrawn
+without a reload on the `retake:version` event; nothing set is the current
+screen, unchanged. Name each by its one idea, never "Option 1", with its place
+on the spectrum, in a prototype file next to the code: `{ "screen", "url",
+"versions": { "current": { "idea", "try" }, "<id>": { "name", "spectrum",
+"idea", "try" }, … } }`. Then `retake watch prototype <file> [url]` opens it
+for them, with Retake's panel beside the page: the versions, what each changes
+and what to try, Keep this one, notes, and Done. Their notes come back on the
+fix queue like any Watch notes, naming the version. Never pick a version for
+them; when they keep one, delete the others, the switch and the file.
+
+**Taste memory.** Before writing versions of any screen, read the workspace's
+`taste.md` (what the person called good, in their words, one entry per
+Prototype session) and `docs/design.md`, and build each version to them.
+Retake writes `taste.md`; never edit it yourself.
 
 **Send a run to someone** with `retake watch share <project|journey|session|all>`
 (MCP: `watch_share`): one page, one thing at a time with Next, what needs a

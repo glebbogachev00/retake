@@ -1966,9 +1966,11 @@ watchCmd
     const p = loadPrototype(path.resolve(file), url);
     const r = await openPrototype({
       root, out: watchOut(root), prototype: p, log: say,
-      onOpen: () => say(`▶ ${p.screen}: a browser opens on ${p.url}. Press 1, 2 or 3 to switch; the mark on the right names each version. Close the window when you are done.`),
+      onOpen: () => say(`▶ ${p.screen}: a browser opens on ${p.url}, with the versions in a panel beside it. Press Done there when you have tried them.`),
     });
-    say(r.notes ? `✓ ${r.notes} note${r.notes === 1 ? "" : "s"} from you, kept in ${path.relative(root, r.dir) || r.dir}` : "✓ Closed. No notes, so nothing was kept.");
+    const keptName = r.kept ? p.versions.find((v) => v.id === r.kept)?.name ?? r.kept : null;
+    say(r.notes ? `✓ ${r.notes} note${r.notes === 1 ? "" : "s"} from you${keptName ? `, and you kept ${keptName}` : ""}, in ${path.relative(root, r.dir) || r.dir}`
+      : keptName ? `✓ Closed. You kept ${keptName}.` : "✓ Closed. No notes and no pick, so nothing was kept.");
   });
 
 watchCmd

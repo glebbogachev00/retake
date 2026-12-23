@@ -15,9 +15,12 @@
  *   node scripts/prototype-sample.mjs            → http://localhost:4321/watch
  *   PORT=4330 node scripts/prototype-sample.mjs
  *   STATE=different node scripts/prototype-sample.mjs   nothing broke, one looks different
+ *   WORKING=1 node scripts/prototype-sample.mjs         a run going on, again and again, shown live in the
+ *                                                       window: the screen's "Checking now", its progress and
+ *                                                       Running now, then a minute at rest between runs
  *
  * Then, in another terminal, from this checkout:
- *   npm run retake -- watch prototype prototype/watch-home.json
+ *   npm run retake -- watch prototype prototype/watch-concepts.json http://localhost:<PORT>/watch
  *
  * Ctrl-C stops the window. The workspace stays in the printed folder.
  */
@@ -88,6 +91,21 @@ await run("the second run: the price changed" + (STATE === "broke" ? ", and a bo
 
 say(`workspace → ${root}`);
 const ui = spawn(TSX, [CLI, "ui", "--port", String(PORT)], { cwd: root, env, stdio: "inherit" });
-const stop = () => { ui.kill("SIGINT"); app.server.close(); process.exit(0); };
+let stopping = false, going = null;
+const stop = () => { stopping = true; going?.kill("SIGINT"); ui.kill("SIGINT"); app.server.close(); process.exit(0); };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
+
+// The working state: the same journeys again, shown live in this sample's own window (never another).
+if (process.env.WORKING === "1") {
+  const live = { ...env, RETAKE_UI: `http://localhost:${PORT}` };
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/watch`).then((r) => r.ok, () => false)); i++) await sleep(300);
+  for (let n = 1; !stopping; n++) {
+    say(`a run going on (${n}), shown live at http://localhost:${PORT}/watch`);
+    await new Promise((ok) => { going = spawn(TSX, [CLI, "watch", "run", "larkspur"], { cwd: root, env: live, stdio: "ignore" }); going.on("exit", ok); });
+    going = null;
+    say("at rest for a minute");
+    await sleep(60_000);
+  }
+}

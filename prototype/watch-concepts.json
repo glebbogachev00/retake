@@ -1,0 +1,46 @@
+{
+  "screen": "Watch’s project screen",
+  "url": "http://localhost:4322/watch",
+  "versions": {
+    "current": {
+      "idea": "Status beside the run: how it went and the next move on the left, the run beside them.",
+      "try": "Read how the run went, then press 2 to 7 to see the same screen in each concept."
+    },
+    "camera": {
+      "name": "The camera",
+      "spectrum": "minimal",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    },
+    "dailies": {
+      "name": "The dailies",
+      "spectrum": "minimal",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    },
+    "set": {
+      "name": "The set",
+      "spectrum": "balanced",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    },
+    "rehearsal": {
+      "name": "The rehearsal",
+      "spectrum": "balanced",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    },
+    "control": {
+      "name": "The control room",
+      "spectrum": "maximal",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    },
+    "bench": {
+      "name": "The test bench",
+      "spectrum": "maximal",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    }
+  }
+}

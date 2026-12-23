@@ -156,39 +156,21 @@
   .sheet .url { font-size:var(--small); text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere; }
   .sheet .err:empty { display:none; }
 
-  /* ---------- Retake Prototype: two other views of the project screen (data-version), the current one untouched ---------- */
-  /* A · every test as its picture: three frames to a row, each marked as it went */
-  [data-version="a"] .tiles { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:28px 20px; padding:24px 0 8px; }
-  [data-version="a"] .day + .tiles { padding-top:16px; }
-  [data-version="a"] .tl { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"p p" "t t" "s w"; gap:0 8px; color:var(--ink); border-radius:10px; }
-  [data-version="a"] .tl .pv { grid-area:p; width:100%; height:auto; aspect-ratio:16/10; border-radius:10px; margin-bottom:12px; transition:outline-color .16s ease; }
-  [data-version="a"] .tl .pv:not(.ico):hover { transform:none; box-shadow:none; }
-  [data-version="a"] .tl .pv.ico svg { width:28px; height:28px; }
-  [data-version="a"] .tl:hover .pv { outline-color:var(--ink); }
-  /* inside the frame, so every frame keeps the column's two edges */
-  [data-version="a"] .tl.fail .pv { outline:2px solid var(--fail); outline-offset:-2px; }
-  [data-version="a"] .tl.chg .pv { outline:2px solid var(--amber); outline-offset:-2px; }
-  [data-version="a"] .tk { position:absolute; top:10px; left:10px; width:24px; height:24px; border-radius:7px; display:grid; place-items:center; font-size:var(--small); font-weight:700; background:var(--panel); color:var(--muted); box-shadow:0 0 0 1px var(--line); }
-  [data-version="a"] .tk.fail { background:var(--fail); color:var(--on-ink); box-shadow:none; }
-  [data-version="a"] .tk.chg { background:var(--amber); color:#1d1c1a; box-shadow:none; }
-  [data-version="a"] .tt { grid-area:t; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  [data-version="a"] .tl .s { grid-area:s; font-size:var(--small); color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:2px; }
-  [data-version="a"] .tl .s.fail { color:var(--fail); font-weight:600; }
-  [data-version="a"] .tw { grid-area:w; font-size:var(--small); color:var(--muted); font-variant-numeric:tabular-nums; margin-top:2px; }
-  [data-version="a"] .tl .ph { display:none; }
-  @media (max-width: 760px) { [data-version="a"] .tiles { grid-template-columns:repeat(2, minmax(0,1fr)); gap:22px 14px; } }
-  /* B · status beside the run: the left side holds still while the run scrolls beside it */
-  [data-version="b"] .beside { display:grid; grid-template-columns:400px minmax(0,1fr); gap:72px; align-items:start; }
-  [data-version="b"] .side { position:sticky; top:130px; display:grid; gap:0; }   /* where it already sits (header 58 + 72): it never moves, only stays */
-  [data-version="b"] .side .head { display:grid; gap:10px; margin-bottom:24px; }
-  [data-version="b"] .segs { display:flex; gap:4px; margin:0 0 32px; }
-  [data-version="b"] .segs i { flex:1; height:6px; border-radius:3px; background:var(--line-dark); }
-  [data-version="b"] .segs i.ok { background:var(--muted); }
-  [data-version="b"] .segs i.chg { background:var(--amber); }
-  [data-version="b"] .segs i.fail { background:var(--fail); }
-  [data-version="b"] .card { padding:28px 30px; }
-  [data-version="b"] .main .grp:first-child { margin-top:0; }
-  @media (max-width: 1100px) { [data-version="b"] .beside { grid-template-columns:1fr; gap:56px; } [data-version="b"] .side { position:static; } }
+  /* ---------- the project screen: status beside the run ----------
+     How it went and the next move hold still on the left; the run is beside them. The screen is its own
+     container, so it fits the room it is given (beside Retake's panel, say), not the window. */
+  .home { container-type:inline-size; }
+  .home .beside { display:grid; grid-template-columns:400px minmax(0,1fr); gap:72px; align-items:start; }
+  .home .side { position:sticky; top:130px; display:grid; gap:0; }   /* where it already sits (header 58 + 72): it never moves, only stays */
+  .home .side .head { display:grid; gap:10px; margin-bottom:24px; }
+  .home .segs { display:flex; gap:4px; margin:0 0 32px; }
+  .home .segs i { flex:1; height:6px; border-radius:3px; background:var(--line-dark); }
+  .home .segs i.ok { background:var(--muted); }
+  .home .segs i.chg { background:var(--amber); }
+  .home .segs i.fail { background:var(--fail); }
+  .home .card { padding:28px 30px; }
+  .home .main .grp:first-child { margin-top:0; }
+  @container (max-width: 960px) { .home .beside { grid-template-columns:1fr; gap:56px; } .home .side { position:static; } }
 
   /* ---------- what was spotted: one row until opened; Fix all heads the list ---------- */
   .fixbar { display:flex; justify-content:space-between; align-items:center; gap:12px 16px; flex-wrap:wrap; padding:14px 6px; border-bottom:1px solid var(--line); font-size:var(--small); color:var(--muted); }
@@ -1017,7 +999,7 @@ async function home() {
   homeTimer = setTimeout(home, J.checking ? 3000 : 15000);
 }
 
-/** The project screen's parts, from one answer: every version of the screen draws from these. */
+/** The project screen's parts, from one answer. */
 function homeParts() {
   const { J, A, needs } = HOME;
   const S = J.story, R = J.run || [];
@@ -1029,13 +1011,13 @@ function homeParts() {
   const nb = S.broke.length, nd = S.different.length;
   const headline = !ran.length ? 'Nothing has run yet' : nb || nd ? `${word}: ${[nb ? `${nb} broke` : '', nd ? `${nd} look${nd === 1 ? 's' : ''} different` : ''].filter(Boolean).join(', ')}` : `${word}: all ${ran.length} passed`;
   const C = J.checking;
-  const check = `<span class="check">${esc(J.status || '')}${C ? `<span class="bar"><i style="width:${Math.round((C.n - 1) / C.total * 100)}%"></i></span>` : ''}</span>`;
+  const check = `<span class="check" data-part="status">${esc(J.status || '')}${C ? `<span class="bar" data-part="progress"><i style="width:${Math.round((C.n - 1) / C.total * 100)}%"></i></span>` : ''}</span>`;
   const card = homeCard(J, R, S, seen, word);
   // Your agent, today: what needs you, then what it is working on.
   const today = (A.requests || []).filter(r => r.state !== 'fixed' && r.times.some(t => t && daysAgo(t) === 0));
   let agent = '';
   if (needs.length || today.length) {
-    agent += `<section class="grp"><h2 class="gh"><span>Your agent</span><span class="gx">today</span></h2>`;
+    agent += `<section class="grp" data-part="agent"><h2 class="gh"><span>Your agent</span><span class="gx">today</span></h2>`;
     agent += needs.map(n => `<a class="row trow need" href="/watch/activity"><span class="w">${hm(new Date(n.at).toISOString())}</span><span class="m"><span class="dot"></span></span>${tile('needs')}<span class="t">Sign in to ${esc(n.site)}</span><span class="s acc">Needs you${ph(hm(new Date(n.at).toISOString()))}</span><span class="tm chev">›</span></a>`).join('');
     agent += today.map(r => `<a class="row trow" href="${esc(r.href)}"><span class="w">${hm(r.times.filter(Boolean).at(-1))}</span><span class="m">→</span>${pv(r.pic, '', 'sent') || tile('sent')}<span class="t">${esc(r.what)}</span><span class="s">${STEP_W[r.state]}${ph(hm(r.times.filter(Boolean).at(-1)))}</span><span class="tm chev">›</span></a>`).join('');
     agent += '</section>';
@@ -1050,97 +1032,85 @@ function homeParts() {
   for (const [x, i] of ranList) {
     if ((x.chapter || '') !== ch) { ch = x.chapter || ''; if (ch) rows += `<div class="day">${esc(ch.split(' · ')[0])}</div>`; }
     const [m, mc] = markOf(x);
-    rows += `<a class="row trow" href="${hrefOf(x, i)}" title="${esc(fullLine(x, S))}"><span class="w">${hm(x.at)}</span><span class="m ${mc}">${m}</span>${pv(x.pic) || tile('night')}<span class="t">${esc(x.short || x.title)}</span>${statusOf(x, seen, hm(x.at))}<span class="tm chev">›</span></a>`;
+    rows += `<a class="row trow" data-journey="${esc(x.name)}" data-status="${esc(x.status)}" href="${hrefOf(x, i)}" title="${esc(fullLine(x, S))}"><span class="w">${hm(x.at)}</span><span class="m ${mc}">${m}</span>${pv(x.pic) || tile('night')}<span class="t">${esc(x.short || x.title)}</span>${statusOf(x, seen, hm(x.at))}<span class="tm chev">›</span></a>`;
   }
-  const notRunRows = notRun.length ? '<div class="day">Not run</div>' + notRun.map(([x, i]) => `<a class="row trow" href="${notRunHref(x, i)}" title="${esc(fullLine(x, S))}"><span class="w"></span><span class="m">–</span>${pv(x.pic, '', 'try') || tile('try')}<span class="t">${esc(x.short || x.title)}</span>${statusOf(x, seen)}<span class="tm chev">›</span></a>`).join('') : '';
+  const notRunRows = notRun.length ? '<div class="day">Not run</div>' + notRun.map(([x, i]) => `<a class="row trow" data-journey="${esc(x.name)}" data-status="${esc(x.status || 'none')}" href="${notRunHref(x, i)}" title="${esc(fullLine(x, S))}"><span class="w"></span><span class="m">–</span>${pv(x.pic, '', 'try') || tile('try')}<span class="t">${esc(x.short || x.title)}</span>${statusOf(x, seen)}<span class="tm chev">›</span></a>`).join('') : '';
   // What was spotted after it: one line, opened in place.
   const SP = J.spotted;
   let spot = '';
   if (SP && SP.line) {
     spot += '<div class="day">After the run</div>';
-    spot += `<div class="row trow spothead${HS.spotOpen ? ' open' : ''}"><span class="w">${hm(newest)}</span><span class="m">◇</span>${tile('spot')}<button class="spotline t" id="spotline" type="button" aria-expanded="${HS.spotOpen}">${esc(HS.spot && HS.spot.line ? HS.spot.line : SP.line)}</button><span class="s"><span id="spotall"></span>${HS.spotOpen ? '' : 'Open'}</span><span class="tm chev">${HS.spotOpen ? '⌃' : '›'}</span></div>`;
+    spot += `<div data-part="spotted" class="row trow spothead${HS.spotOpen ? ' open' : ''}"><span class="w">${hm(newest)}</span><span class="m">◇</span>${tile('spot')}<button class="spotline t" id="spotline" type="button" aria-expanded="${HS.spotOpen}">${esc(HS.spot && HS.spot.line ? HS.spot.line : SP.line)}</button><span class="s"><span id="spotall"></span>${HS.spotOpen ? '' : 'Open'}</span><span class="tm chev">${HS.spotOpen ? '⌃' : '›'}</span></div>`;
     if (HS.spotOpen) spot += spotRows(HS.spot, J.project);
   }
   return { J, S, R, seen, word, range, newest, ran, passed, headline, check, card, agent, ranList, notRun, hrefOf, notRunHref, runHead, rows, notRunRows, spot, earlier: earlierRuns(A, newest) };
 }
 
-// ---------- Retake Prototype: which view of the project screen to draw ----------
-/* Retake sets localStorage["retake.version"] (current, a or b) and sends a retake:version event when it
-   changes. Nothing set is the current screen, drawn exactly as before. A and B draw from the same
-   answer, with the same controls and the same wiring (wireHome); only the arrangement differs. */
-const homeVersion = () => { try { const v = localStorage.getItem('retake.version'); return v === 'a' || v === 'b' ? v : 'current'; } catch (e) { return 'current'; } };
-addEventListener('retake:version', () => {
-  if (!HOME || id || journeyName) return;
-  // In place: no reload, no entrance motion; a close-up that was open opens again.
-  const open = document.getElementById('showme');
-  const wasOpen = !!open && open.getAttribute('aria-expanded') === 'true';
-  if (wasOpen) holdHome = false;
-  lastHtml = '';
-  drawHome();
-  const sm = document.getElementById('showme');
-  if (wasOpen && sm) sm.click();
-});
-
+/** The project screen: status beside the run. Every part a concept may restyle carries data-part (docs/prototype.md, "Concepts"). */
 function drawHome() {
-  const v = homeVersion();
   const P = homeParts();
-  let h;
-  if (v === 'a') h = homeTiles(P);
-  else if (v === 'b') h = homeBeside(P);
-  else {
-    h = `<div class="col"><div id="sharebox"></div><div class="head"><h1 class="title">${esc(P.headline)}</h1>${P.check}</div>`;
-    h += P.card;
-    h += P.agent;
-    // The run, test by test, under its chapters; then what was not run; then what was spotted after it.
-    h += `<section class="grp">${P.runHead}`;
-    h += P.rows + P.notRunRows + P.spot;
-    h += '</section>';
-    h += P.earlier;
-    h += '</div>';
-  }
+  // One mark per test, in the run's order: what was checked and how it went, before reading a word.
+  const segs = P.R.map(x => { const [, mc, w] = x.status ? markOf(x) : ['', '', 'Not run']; return `<i class="${x.status === 'unchanged' ? 'ok' : mc || 'none'}" data-status="${esc(x.status || 'none')}" title="${esc((x.short || x.title) + ': ' + (x.status === 'skipped' ? 'Skipped' : w))}"></i>`; }).join('');
+  let h = `<div class="col wide home" data-part="screen"><div id="sharebox" data-part="share"></div><div class="beside"><div class="side" data-part="side">`;
+  h += `<div class="head"><h1 class="title" data-part="headline">${esc(P.headline)}</h1>${P.check}</div>`;
+  h += `<div class="segs" data-part="marks" aria-hidden="true">${segs}</div>`;
+  h += P.card;
+  h += `</div><div class="main" data-part="main">`;
+  h += P.agent;
+  h += `<section class="grp" data-part="run">${P.runHead}${P.rows}${P.notRunRows}${P.spot}</section>`;
+  h += P.earlier;
+  h += '</div></div></div>';
+  // What the screen is showing, for a concept's look: a run going now, and how the last one went.
+  const C = P.J.checking, root = document.documentElement;
+  root.dataset.run = C || P.J.live ? 'working' : P.ran.length ? 'done' : 'none';
+  root.dataset.result = P.S.broke.length ? 'broke' : P.S.different.length ? 'different' : P.ran.length ? 'passed' : 'none';
   const changed = paint(h);
   if (changed) wireHome();
+  concept.paint(P);
 }
 
-/** A · Every test as its picture: the run is a grid of each test's own frame, marked as it went. */
-function homeTiles(P) {
-  const tileOf = (x, href, cls) => {
-    const [m, mc] = x.status ? markOf(x) : ['–', ''];
-    const frame = pv(x.pic, 'big', cls) || tile(cls);
-    return `<a class="tl${mc ? ' ' + mc : ''}" href="${href}" title="${esc(fullLine(x, P.S))}">${frame}<span class="tk ${mc}" aria-hidden="true">${m}</span><span class="tt">${esc(x.short || x.title)}</span>${statusOf(x, P.seen)}${x.at ? `<span class="tw">${hm(x.at)}</span>` : ''}</a>`;
+// ---------- Retake Prototype: a concept's look over the same screen ----------
+/* Retake sets localStorage["retake.version"] to `current` or a concept's id and sends a retake:version event
+   when it changes. A concept is a look, never other data or other wiring: src/ui/concepts/<id>.css (every rule
+   under html[data-concept="<id>"]) and, if it has one, <id>.js, which may add presentational elements and
+   registers itself with retakeConcept(id, { paint(screen, state), leave() }). Switching swaps them in place:
+   nothing is drawn again, so the scroll, an open close-up, a share box and anything ticked stay as they were. */
+const concept = (() => {
+  const looks = {}, loading = {};
+  let on = null;
+  const pick = () => { try { const v = localStorage.getItem('retake.version'); return v && v !== 'current' && /^[a-z][a-z0-9-]{0,23}$/.test(v) ? v : null; } catch (e) { return null; } };
+  const state = P => P && Object.freeze({
+    working: !!(P.J.checking || P.J.live), checking: P.J.checking ? { ...P.J.checking } : null, status: P.J.status || '', headline: P.headline,
+    ran: P.ran.length, passed: P.passed, broke: P.S.broke.length, different: P.S.different.length,
+    tests: P.R.map(x => Object.freeze({ title: x.short || x.title, status: x.status || null, at: x.at || null, chapter: x.chapter || null })),
+  });
+  let last = null;
+  const paintNow = () => { const L = on && looks[on]; if (L && L.paint && last) { try { L.paint(app, state(last)); } catch (e) { console.warn('concept', on, e); } } };
+  window.retakeConcept = (cid, look) => { looks[cid] = look || {}; if (cid === on) paintNow(); };
+  const apply = () => {
+    const want = location.pathname === '/watch' || location.pathname === '/watch/' ? pick() : null;
+    if (want === on) return;
+    if (on && looks[on] && looks[on].leave) { try { looks[on].leave(); } catch (e) {} }
+    document.getElementById('concept-css')?.remove();
+    on = want;
+    if (!on) { delete document.documentElement.dataset.concept; return; }
+    document.documentElement.dataset.concept = on;
+    const l = document.createElement('link');
+    l.id = 'concept-css'; l.rel = 'stylesheet'; l.href = `/concepts/${on}.css`;
+    document.head.appendChild(l);
+    if (looks[on]) paintNow();
+    else if (!loading[on]) { loading[on] = true; const sc = document.createElement('script'); sc.src = `/concepts/${on}.js`; document.head.appendChild(sc); }
   };
-  let h = `<div class="col" data-version="a"><div id="sharebox"></div><div class="head"><h1 class="title">${esc(P.headline)}</h1>${P.check}</div>`;
-  h += P.card;
-  h += P.agent;
-  h += `<section class="grp">${P.runHead}`;
-  if (P.ranList.length) h += `<div class="tiles">${P.ranList.map(([x, i]) => tileOf(x, P.hrefOf(x, i), 'night')).join('')}</div>`;
-  if (P.notRun.length) h += `<div class="day">Not run</div><div class="tiles">${P.notRun.map(([x, i]) => tileOf(x, P.notRunHref(x, i), 'try')).join('')}</div>`;
-  h += P.spot;
-  h += '</section>';
-  h += P.earlier;
-  return h + '</div>';
-}
-
-/** B · Status beside the run: how it went and the next move hold still on the left; the run is beside them. */
-function homeBeside(P) {
-  // One mark per test, in the run's order: what was checked and how it went, before reading a word.
-  const segs = P.R.map(x => { const [, mc, w] = x.status ? markOf(x) : ['', '', 'Not run']; return `<i class="${x.status === 'unchanged' ? 'ok' : mc || 'none'}" title="${esc((x.short || x.title) + ': ' + (x.status === 'skipped' ? 'Skipped' : w))}"></i>`; }).join('');
-  let h = `<div class="col wide" data-version="b"><div id="sharebox"></div><div class="beside"><div class="side">`;
-  h += `<div class="head"><h1 class="title">${esc(P.headline)}</h1>${P.check}</div>`;
-  h += `<div class="segs" aria-hidden="true">${segs}</div>`;
-  h += P.card;
-  h += `</div><div class="main">`;
-  h += P.agent;
-  h += `<section class="grp">${P.runHead}${P.rows}${P.notRunRows}${P.spot}</section>`;
-  h += P.earlier;
-  return h + '</div></div></div>';
-}
+  addEventListener('retake:version', apply);
+  apply();
+  return { paint(P) { last = P; apply(); paintNow(); }, get on() { return on; } };
+})();
 
 /** The night's one thing that matters, as its own card, with the one next move. */
 function homeCard(J, R, S, seen, word) {
   const told = toldKey(J.project);
   // The question that has to be answered first takes the card's place.
-  if (J.ask) return `<section class="card"><p class="lab">A question first</p><p class="ct">${esc(J.ask.question)}</p><div class="btns"><button class="rt-btn go" data-test="yes">Yes, a test space</button><button class="rt-btn" data-test="no">No</button></div></section>`;
+  if (J.ask) return `<section class="card" data-part="card"><p class="lab">A question first</p><p class="ct">${esc(J.ask.question)}</p><div class="btns"><button class="rt-btn go" data-test="yes">Yes, a test space</button><button class="rt-btn" data-test="no">No</button></div></section>`;
   const done = R.filter(x => x.session && seen.has(x.session)).length;
   const firstNew = R.findIndex(x => x.session && !seen.has(x.session));
   const part = done > 0 && firstNew >= 0;
@@ -1155,17 +1125,17 @@ function homeCard(J, R, S, seen, word) {
     const line = why ? why[0].toUpperCase() + why.slice(1).replace(/([^.!?])$/, '$1.') : x.reason || '';
     const watch = `/watch/run#${i + 1}`;
     const move = told ? `<a class="${quiet}" id="move" href="${watch}">Watch it</a>` : `<button class="${quiet}" id="move" type="button" data-move="tell">Tell your agent</button><a class="rt-quiet" href="${watch}">Watch it</a>`;
-    return `<section class="card"><p class="lab">${esc(lab)}</p><p class="ct">${esc(x.short || x.title || '')}</p>${line ? `<p class="cw">${esc(line)}</p>` : ''}
+    return `<section class="card" data-part="card"><p class="lab">${esc(lab)}</p><p class="ct">${esc(x.short || x.title || '')}</p>${line ? `<p class="cw">${esc(line)}</p>` : ''}
       <div class="btns">${move}${x.pic ? '<button class="rt-quiet" id="showme" type="button" aria-expanded="false">Show me</button>' : ''}</div><p class="said" id="said">${told ? 'Sent to your agent · <a href="/watch/activity">follow it in Activity</a>' : ''}</p><div id="more"></div></section>`;
   }
   if (S.different.length) {
     const n = S.different.length;
     const what = S.what ? S.what[0].toUpperCase() + S.what.slice(1) : `${n} test${n === 1 ? '' : 's'} look different`;
-    return `<section class="card"><p class="lab">Looks different · ${n} test${n === 1 ? '' : 's'}</p><p class="ct">${esc(what.replace(/([^.!?])$/, '$1.'))}</p>
+    return `<section class="card" data-part="card"><p class="lab">Looks different · ${n} test${n === 1 ? '' : 's'}</p><p class="ct">${esc(what.replace(/([^.!?])$/, '$1.'))}</p>
       <div class="btns"><button class="${quiet}" id="move" type="button" data-move="expected">That’s expected</button><a class="rt-quiet" href="${runHref}">${esc(runWordBtn)}</a>${S.closeup ? '<button class="rt-quiet" id="showme" type="button" aria-expanded="false">Show me</button>' : ''}</div><p class="said" id="said"></p><div id="more"></div></section>`;
   }
-  if (!ran.length) return `<section class="card"><p class="lab">Not run yet</p><p class="ct">Nothing has run yet.</p><p class="cw">Open a test below to try it yourself.</p></section>`;
-  return `<section class="card"><p class="lab">All ${ran.length} passed</p><p class="ct">Nothing broke, and nothing looks different.</p><div class="btns"><a class="${quiet}" id="move" href="${runHref}">${esc(runWordBtn)}</a></div></section>`;
+  if (!ran.length) return `<section class="card" data-part="card"><p class="lab">Not run yet</p><p class="ct">Nothing has run yet.</p><p class="cw">Open a test below to try it yourself.</p></section>`;
+  return `<section class="card" data-part="card"><p class="lab">All ${ran.length} passed</p><p class="ct">Nothing broke, and nothing looks different.</p><div class="btns"><a class="${quiet}" id="move" href="${runHref}">${esc(runWordBtn)}</a></div></section>`;
 }
 
 /** The runs before this one, a line a day. */
@@ -1178,7 +1148,7 @@ function earlierRuns(A, newest) {
     const ran = per.size, broke = [...per.values()].filter(s => s.failed).length, at = list[0].startedAt;
     return `<a class="row trow" href="/watch/sessions#d-${k}"><span class="w">${daysAgo(at) < 7 ? weekday(at, 'short') : dateWord(at)}</span><span class="m${broke ? ' fail' : ''}">${broke ? '✕' : '✓'}</span>${tile('night')}<span class="t">${broke ? `${ran - broke} of ${ran} passed, ${broke} broke` : `All ${ran} passed`}</span><span class="s">${ph(daysAgo(at) < 7 ? weekday(at) : dateWord(at), '')}</span><span class="tm chev">›</span></a>`;
   });
-  return rows.length ? `<section class="grp"><h2 class="gh"><span>Earlier runs</span><span class="gx"></span></h2><div class="rows faded">${rows.join('')}</div></section>` : '';
+  return rows.length ? `<section class="grp" data-part="earlier"><h2 class="gh"><span>Earlier runs</span><span class="gx"></span></h2><div class="rows faded">${rows.join('')}</div></section>` : '';
 }
 
 function wireHome() {

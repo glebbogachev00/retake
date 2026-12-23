@@ -613,6 +613,14 @@ export function serve(port: number) {
         res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store, must-revalidate" });
         return res.end(fs.readFileSync(path.join(HERE, "brand.js")));
       }
+      // Retake Prototype's concepts: a look over the project screen, one id each (docs/prototype.md, "Concepts").
+      // A concept named in a prototype file but not built yet is an empty file: the screen as it is.
+      const cm = /^\/concepts\/([a-z][a-z0-9-]{0,23})\.(css|js)$/.exec(p);
+      if (cm && req.method === "GET") {
+        const f = path.join(HERE, "concepts", `${cm[1]}.${cm[2]}`);
+        res.writeHead(200, { "content-type": cm[2] === "css" ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8", "cache-control": "no-store, must-revalidate" });
+        return res.end(fs.existsSync(f) ? fs.readFileSync(f) : "");
+      }
       if (p === "/favicon.svg") {
         const f = path.join(PKG_ROOT, "assets", "logo.svg");
         res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "max-age=86400" });
