@@ -1,0 +1,92 @@
+/* The dailies (minimal): the run as a contact sheet, every test's frame at a glance, and a grease-pencil mark
+   only on the frames that need a look. Everything else goes quiet. Every rule is under html[data-concept="dailies"]. */
+
+/* ---- the left: the sentence, the status, the marks, the card ---- */
+html[data-concept="dailies"] .home .side .head { gap:8px; margin-bottom:22px; justify-content:normal; }
+html[data-concept="dailies"] .home [data-part="headline"] { font-weight:500; letter-spacing:-.02em; }
+html[data-concept="dailies"] .home .dl-eta { margin:0; font-size:var(--small); color:var(--ink); font-variant-numeric:tabular-nums; }
+html[data-concept="dailies"] .home [data-part="status"] { display:block; justify-self:stretch; }
+html[data-concept="dailies"] .home [data-part="progress"] { width:100%; height:2px; margin-top:8px; background:var(--line); }
+
+/* the marks: a strip of frames in miniature; only what needs a look has colour */
+html[data-concept="dailies"] .home [data-part="marks"] { gap:3px; margin:0 0 36px; }
+html[data-concept="dailies"] .home [data-part="marks"] i { height:14px; border-radius:2px; background:var(--soft); box-shadow:inset 0 0 0 1px var(--line-dark); }
+html[data-concept="dailies"] .home [data-part="marks"] i.fail { background:var(--fail); box-shadow:none; }
+html[data-concept="dailies"] .home [data-part="marks"] i.chg { background:var(--amber); box-shadow:none; }
+html[data-concept="dailies"] .home [data-part="marks"] i[data-status="none"],
+html[data-concept="dailies"] .home [data-part="marks"] i[data-status="skipped"] { background:transparent; box-shadow:inset 0 0 0 1px var(--line); }
+
+/* the card: the note on the frame, a rule in the mark's colour instead of a box */
+html[data-concept="dailies"] .home .card { background:transparent; border-radius:0; padding:20px 0 0; border-top:2px solid var(--ink); gap:10px; }
+html[data-concept="dailies"][data-result="broke"] .home .card { border-top-color:var(--fail); }
+html[data-concept="dailies"][data-result="different"] .home .card { border-top-color:var(--amber); }
+html[data-concept="dailies"] .home .card .ct { font-size:19px; font-weight:600; letter-spacing:-.01em; }
+html[data-concept="dailies"] .home .card .btns { margin-top:12px; }
+
+/* ---- the right: the contact sheet ---- */
+html[data-concept="dailies"] .home [data-part="run"] { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:0 22px; align-items:start; }
+html[data-concept="dailies"] .home [data-part="run"] > :not(a.trow[data-journey]) { grid-column:1 / -1; }
+html[data-concept="dailies"] .home [data-part="run"] > .gh { border-bottom-color:var(--line); }
+html[data-concept="dailies"] .home [data-part="run"] > .day { border-bottom:0; padding:30px 0 12px; font-weight:500; color:var(--muted); }
+html[data-concept="dailies"] .home [data-part="run"] > .gh + .day { padding-top:22px; }
+
+/* a test is a frame with its caption under it */
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey] {
+  display:grid; grid-template-columns:auto auto minmax(0, 1fr); grid-template-areas:"p p p" "t t t" "m w s";
+  gap:1px 6px; align-items:baseline; min-height:0; padding:0 0 22px; border-bottom:0; background:none; container-type:inline-size;
+}
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey]:hover { background:none; }
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey]:active { background:none; }
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey] .pv {
+  grid-row:auto; width:100%; height:auto; aspect-ratio:16 / 10; margin:0 0 13px; border-radius:3px; overflow:hidden;
+  outline:1px solid var(--line); background:var(--soft); transition:outline-color .16s ease, opacity .16s ease;
+}
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey] .pv:not(.ico):hover { transform:none; box-shadow:none; }
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey]:hover .pv { outline-color:var(--ink); }
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey] .pv.ico { outline:1px dashed var(--line-dark); background:transparent; }
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey] .m { text-align:left; font-size:12px; width:auto; }
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey] .t { white-space:nowrap; display:block; font-size:14px; line-height:1.35; -webkit-line-clamp:unset; }
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey] .w { display:block; font-size:12px; font-variant-numeric:tabular-nums; }
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey] .s { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey] .ph,
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey] .tm { display:none; }
+/* passed frames sit back a little; the marked ones are the reason to look */
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-status="unchanged"] .pv img { opacity:.78; transition:opacity .16s ease; }
+html[data-concept="dailies"] .home [data-part="run"] a.trow[data-status="unchanged"]:hover .pv img { opacity:1; }
+
+/* the grease pencil */
+html[data-concept="dailies"] .home .dl-mark { position:absolute; left:-9px; top:-9px; width:calc(100% + 18px); height:calc(100cqw / 1.6 + 18px); overflow:visible; pointer-events:none; z-index:2; }
+html[data-concept="dailies"] .home .dl-mark path { fill:none; stroke-width:.95; stroke-linecap:round; stroke-linejoin:round; }
+html[data-concept="dailies"] .home .dl-mark.broke path { stroke:var(--fail); }
+html[data-concept="dailies"] .home .dl-mark.different path { stroke:var(--amber); stroke-width:1.15; }
+html[data-concept="dailies"] .home .dl-mark.fresh path { stroke-dasharray:1; stroke-dashoffset:1; animation:dl-draw .7s cubic-bezier(.4,.1,.3,1) .25s forwards; }
+html[data-concept="dailies"] .home .dl-mark.different.fresh path { animation-duration:.45s; }
+@keyframes dl-draw { to { stroke-dashoffset:0; } }
+
+/* ---- while a run goes: this run's frames printed, the one being checked lit, last run's still faint ---- */
+html[data-concept="dailies"] .home [data-dl="before"] { opacity:.38; }
+html[data-concept="dailies"] .home a.trow[data-dl="before"]:hover { opacity:.8; }
+html[data-concept="dailies"] .home a.trow[data-dl="now"] .pv { outline:2px solid var(--amber); outline-offset:3px; animation:dl-now 2.4s ease-in-out infinite; }
+html[data-concept="dailies"] .home a.trow[data-dl="now"] .pv img { opacity:1; }
+html[data-concept="dailies"] .home a.trow[data-dl="now"] .t { font-weight:600; }
+html[data-concept="dailies"] .home [data-part="marks"] i[data-dl="now"] { background:var(--amber); box-shadow:none; opacity:1; animation:dl-blink 2.4s ease-in-out infinite; }
+@keyframes dl-now { 0%, 100% { outline-color:var(--amber); } 50% { outline-color:color-mix(in srgb, var(--amber) 35%, transparent); } }
+@keyframes dl-blink { 0%, 100% { opacity:1; } 50% { opacity:.45; } }
+
+/* ---- narrower: the sheet goes to two frames a row ---- */
+@container (max-width: 960px) {
+  html[data-concept="dailies"] .home [data-part="run"] { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  html[data-concept="dailies"] .home [data-part="run"] { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 16px; }
+  html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey] { padding-bottom:18px; }
+  html[data-concept="dailies"] .home [data-part="run"] a.trow[data-journey] .t { font-size:13px; }
+  html[data-concept="dailies"] .home .card .ct { font-size:17px; }
+  html[data-concept="dailies"] .home .dl-mark { left:-6px; top:-6px; width:calc(100% + 12px); height:calc(100cqw / 1.6 + 12px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-concept="dailies"] .home .dl-mark path { animation:none; stroke-dasharray:none; stroke-dashoffset:0; }
+  html[data-concept="dailies"] .home a.trow[data-dl="now"] .pv,
+  html[data-concept="dailies"] .home [data-part="marks"] i[data-dl="now"] { animation:none; }
+}

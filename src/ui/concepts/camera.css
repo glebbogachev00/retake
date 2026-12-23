@@ -1,0 +1,67 @@
+/* The camera (minimal): the cinema camera's monitor. Calm paper, instrument precision: one line of readouts
+   (a tally light lit only while a run goes, and the time of day to the frame), frame marks around the one
+   thing that matters, and every number set in monospace so times line up and can be found again. */
+
+/* ---------- the instrument line: tally, REC, timecode, time left ---------- */
+html[data-concept="camera"] .cam-hud { display:flex; align-items:center; gap:10px; height:20px; margin:0 0 22px; font:500 12px/1 var(--mono); letter-spacing:.06em; color:var(--muted); font-variant-numeric:tabular-nums; }
+html[data-concept="camera"] .cam-tally { width:9px; height:9px; border-radius:50%; flex:none; box-shadow:inset 0 0 0 1.5px var(--line-dark); background:transparent; transition:background-color .25s ease, box-shadow .25s ease; }
+html[data-concept="camera"] .cam-rec { display:none; font-weight:700; color:var(--rec); letter-spacing:.12em; }
+html[data-concept="camera"] .cam-tc { color:var(--ink); min-width:11ch; }
+html[data-concept="camera"] .cam-left { margin-left:auto; color:var(--ink); letter-spacing:.02em; font-family:var(--sans); font-size:var(--small); }
+html[data-concept="camera"] .cam-left:empty { display:none; }
+html[data-concept="camera"] .cam-hud.on .cam-tally { background:var(--rec); box-shadow:0 0 0 3px color-mix(in srgb, var(--rec) 18%, transparent), 0 0 12px 1px color-mix(in srgb, var(--rec) 55%, transparent); animation:cam-glow 2s ease-in-out infinite; }
+html[data-concept="camera"] .cam-hud.on .cam-rec { display:inline; }
+@keyframes cam-glow { 50% { box-shadow:0 0 0 3px color-mix(in srgb, var(--rec) 8%, transparent), 0 0 6px 0 color-mix(in srgb, var(--rec) 35%, transparent); } }
+
+/* ---------- the headline and status: quiet, exact ---------- */
+html[data-concept="camera"] .home .side .head { margin-bottom:22px; grid-template-columns:minmax(0,1fr); }
+html[data-concept="camera"] [data-part="headline"] { font-weight:600; letter-spacing:-.02em; }
+html[data-concept="camera"] [data-part="status"] { font-variant-numeric:tabular-nums; }
+html[data-concept="camera"] [data-part="progress"] { width:100%; height:2px; margin-top:10px; background:var(--line); border-radius:0; }
+html[data-concept="camera"] [data-part="progress"] i { background:var(--rec); }
+
+/* ---------- the marks: one per test, fine as a lens scale; while a run goes, how far it got ---------- */
+html[data-concept="camera"] .home .segs { position:relative; gap:3px; margin-bottom:34px; }
+html[data-concept="camera"] .home .segs i { height:4px; border-radius:1px; transition:opacity .3s ease; }
+html[data-concept="camera"][data-run="working"] .home .segs i { opacity:.35; }
+html[data-concept="camera"][data-run="working"] .home .segs i.cam-done { opacity:1; }
+html[data-concept="camera"][data-run="working"] .home .segs i.cam-now { opacity:1; background:var(--rec); }
+html[data-concept="camera"] .home .segs .cam-head { position:absolute; top:-9px; height:5px; width:1.5px; margin-left:-.75px; background:var(--rec); pointer-events:none; }
+
+/* ---------- the card: no fill, framed by corner marks, as a monitor frames its picture ---------- */
+html[data-concept="camera"] .home .card {
+  --fl:var(--ink); --fs:14px; --fw:1.5px;
+  background:
+    linear-gradient(var(--fl), var(--fl)) top left / var(--fs) var(--fw),
+    linear-gradient(var(--fl), var(--fl)) top left / var(--fw) var(--fs),
+    linear-gradient(var(--fl), var(--fl)) top right / var(--fs) var(--fw),
+    linear-gradient(var(--fl), var(--fl)) top right / var(--fw) var(--fs),
+    linear-gradient(var(--fl), var(--fl)) bottom left / var(--fs) var(--fw),
+    linear-gradient(var(--fl), var(--fl)) bottom left / var(--fw) var(--fs),
+    linear-gradient(var(--fl), var(--fl)) bottom right / var(--fs) var(--fw),
+    linear-gradient(var(--fl), var(--fl)) bottom right / var(--fw) var(--fs);
+  background-repeat:no-repeat; border-radius:0; padding:30px 30px 28px;
+}
+html[data-concept="camera"][data-result="broke"] .home .card { --fl:var(--fail); }
+html[data-concept="camera"][data-result="different"] .home .card { --fl:var(--amber); }
+html[data-concept="camera"] .home .card .lab { font:500 11.5px/1.4 var(--mono); letter-spacing:.05em; text-transform:uppercase; }
+html[data-concept="camera"][data-result="broke"] .home .card .lab { color:var(--fail); }
+html[data-concept="camera"] .home .card .ct { font-size:18px; }
+html[data-concept="camera"] .home .card .rt-btn { border-radius:3px; }
+
+/* ---------- the run: hairlines, times in monospace on one edge ---------- */
+html[data-concept="camera"] .gh { border-bottom-color:var(--ink); }
+html[data-concept="camera"] .gh .gx, html[data-concept="camera"] .trow .w, html[data-concept="camera"] .row .tm:not(.chev) { font-family:var(--mono); font-size:12px; letter-spacing:.03em; font-variant-numeric:tabular-nums; }
+html[data-concept="camera"] .day { font-weight:500; letter-spacing:.01em; }
+html[data-concept="camera"] .pv { border-radius:2px; }
+html[data-concept="camera"] .trow { position:relative; }
+/* the test being checked right now carries the tally */
+html[data-concept="camera"] .trow.cam-live::before { content:""; position:absolute; left:0; top:12px; bottom:12px; width:2px; background:var(--rec); }
+html[data-concept="camera"] .trow.cam-live .pv { outline:1.5px solid var(--rec); }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-concept="camera"] .cam-hud.on .cam-tally { animation:none; }
+}
+
+/* the header's "Running now" is the same light */
+html[data-concept="camera"] .live-top .dot, html[data-concept="camera"] .subnav .dot { background:var(--rec); }

@@ -103,6 +103,8 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
   little things."** The camera's clock "is just running for no reason." And: "I want there to be
   the actual images, cards with videos, not a list… in the dailies… this is the proper way to do
   it." *(23 Dec 2026)*
+- **Of the six: "Maybe the camera and test bench are okay… other ones, and then the first one
+  that we have… are just meh."** *(23 Dec 2026)*
 - **Next: Retake's look.** "Right now, retake, it looks okay, but it looks quite generic and easily
   repeatable." Three concepts from film-making, each built on B: the set (slate, takes, Print),
   the camera (monitor, tally light, timecode), the dailies (contact sheet, grease-pencil marks).

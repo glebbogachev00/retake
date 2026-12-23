@@ -1,0 +1,125 @@
+/* The test bench (maximal): the run as a printed bench sheet. A measured trace on graph paper over the run's rows,
+   readouts as counts, the card as the verdict with its one next move. Loud, never confusing.
+   Every rule is under html[data-concept="bench"]. */
+
+/* ---- the left: the verdict ---- */
+html[data-concept="bench"] .home .side .head { gap:10px; margin-bottom:20px; justify-content:normal; }
+html[data-concept="bench"] .home [data-part="headline"] { font-size:32px; font-weight:700; letter-spacing:-.03em; line-height:1.1; }
+html[data-concept="bench"] .home [data-part="status"] { font:12.5px/1.5 var(--mono); color:var(--muted); letter-spacing:-.01em; }
+html[data-concept="bench"][data-run="working"] .home [data-part="status"] { color:var(--ink); }
+/* the progress: one cell a test, filled as they finish */
+html[data-concept="bench"] .home [data-part="progress"] {
+  width:calc(100% + 3px); max-width:none; height:8px; margin:10px -3px 0 0; border-radius:0;   /* the last cell's gap falls past the edge */
+  -webkit-mask:repeating-linear-gradient(90deg, #000 0 calc(100% / var(--bn-n, 8) - 3px), transparent calc(100% / var(--bn-n, 8) - 3px) calc(100% / var(--bn-n, 8)));
+          mask:repeating-linear-gradient(90deg, #000 0 calc(100% / var(--bn-n, 8) - 3px), transparent calc(100% / var(--bn-n, 8) - 3px) calc(100% / var(--bn-n, 8)));
+}
+/* filled to the cell: as many cells as tests finished, the one being checked in amber (from n and total) */
+html[data-concept="bench"] .home [data-part="progress"] { background:linear-gradient(90deg, var(--ink) calc(100% * var(--bn-d, 0) / var(--bn-n, 8)), var(--amber) 0 calc(100% * (var(--bn-d, 0) + 1) / var(--bn-n, 8)), var(--line) 0); }
+html[data-concept="bench"] .home [data-part="progress"] i { opacity:0; }
+
+/* the marks: a row of cells, as a meter reads */
+html[data-concept="bench"] .home [data-part="marks"] { gap:3px; margin:0 0 22px; padding:6px; border:1px solid var(--line-dark); border-radius:4px; }
+html[data-concept="bench"] .home [data-part="marks"] i { height:12px; border-radius:1px; background:var(--muted); }
+html[data-concept="bench"] .home [data-part="marks"] i.chg { background:var(--amber); }
+html[data-concept="bench"] .home [data-part="marks"] i.fail { background:var(--fail); }
+html[data-concept="bench"] .home [data-part="marks"] i[data-status="none"],
+html[data-concept="bench"] .home [data-part="marks"] i[data-status="skipped"] { background:transparent; box-shadow:inset 0 0 0 1px var(--line-dark); }
+
+/* readouts: four counts, read like gauges are read: the number first */
+html[data-concept="bench"] .home .bn-read { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); margin:0 0 22px; border:1px solid var(--line-dark); border-radius:4px; }
+html[data-concept="bench"] .home .bn-read > div { padding:10px 12px 11px; min-width:0; }
+html[data-concept="bench"] .home .bn-read > div + div { border-left:1px solid var(--line); }
+html[data-concept="bench"] .home .bn-read dt { font:600 10.5px/1.2 var(--sans); letter-spacing:.06em; text-transform:uppercase; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html[data-concept="bench"] .home .bn-read dd { margin:6px 0 0; font:600 24px/1 var(--mono); letter-spacing:-.03em; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
+html[data-concept="bench"] .home .bn-read dd small { font-size:13px; font-weight:500; color:var(--muted); letter-spacing:0; }
+html[data-concept="bench"] .home .bn-read .bn-c-fail dd { color:var(--fail); }
+html[data-concept="bench"] .home .bn-read .bn-c-chg dd { color:var(--amber-ink); }
+html[data-concept="bench"] .home .bn-read .bn-c-now dd { color:var(--amber-ink); }
+html[data-concept="bench"][data-run="working"] .home .bn-read { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+
+/* the card: the verdict box, ruled; its main button is the one loud control */
+html[data-concept="bench"] .home .card { background:var(--panel); border:1.5px solid var(--ink); border-radius:4px; padding:22px 24px 24px; gap:10px; }
+html[data-concept="bench"] .home .card .lab { font:600 11px/1.3 var(--mono); letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+html[data-concept="bench"][data-result="broke"] .home .card .lab { color:var(--fail); }
+html[data-concept="bench"][data-result="different"] .home .card .lab { color:var(--amber-ink); }
+html[data-concept="bench"] .home .card .ct { font-size:20px; font-weight:700; letter-spacing:-.015em; }
+html[data-concept="bench"] .home .card .btns { margin-top:10px; }
+html[data-concept="bench"] .home .card #move { min-height:44px; padding:10px 20px; border-radius:4px; font-size:14px; }
+
+/* ---- the right: the sheet ---- */
+html[data-concept="bench"] .home .bn-sheet { margin:0 0 26px; }
+/* its room is kept before it is drawn, so nothing below it moves when it arrives */
+html[data-concept="bench"] .home [data-part="run"]:not(:has(> .bn-sheet)) { padding-top:252px; }
+html[data-concept="bench"] .home .bn-plot { display:block; max-width:100%; overflow:visible; }
+html[data-concept="bench"] .home .bn-paper line { stroke:var(--line); stroke-width:.5; shape-rendering:crispEdges; }
+html[data-concept="bench"] .home .bn-paper line.m { stroke:var(--line-dark); stroke-width:1; }
+html[data-concept="bench"] .home .bn-frame { fill:none; stroke:var(--ink); stroke-width:1; shape-rendering:crispEdges; }
+html[data-concept="bench"] .home .bn-ideal { stroke:var(--muted); stroke-width:1.25; stroke-dasharray:5 4; }
+html[data-concept="bench"] .home .bn-ax { font:11px var(--mono); fill:var(--muted); }
+html[data-concept="bench"] .home .bn-ax.end { text-anchor:end; }
+html[data-concept="bench"] .home .bn-seg { stroke-width:3; stroke-linecap:round; }
+html[data-concept="bench"] .home .bn-seg.ok { stroke:var(--ink); }
+html[data-concept="bench"] .home .bn-seg.chg { stroke:var(--amber); }
+html[data-concept="bench"] .home .bn-seg.fail { stroke:var(--fail); }
+html[data-concept="bench"] .home .bn-seg.none { stroke:var(--faint); stroke-dasharray:2 4; stroke-width:2; }
+html[data-concept="bench"] .home .bn-x { stroke:var(--fail); stroke-width:2; stroke-linecap:round; fill:none; }
+html[data-concept="bench"] .home .bn-end { fill:var(--ink); }
+html[data-concept="bench"] .home .bn-pt { fill:var(--paper); stroke:var(--ink); stroke-width:1.5; }
+html[data-concept="bench"] .home .bn-pt.chg { stroke:var(--amber-ink); }
+html[data-concept="bench"] .home .bn-pt.fail { stroke:var(--fail); }
+html[data-concept="bench"] .home .bn-pt.none { stroke:var(--faint); }
+html[data-concept="bench"] .home .bn-val { font:700 15px var(--mono); fill:var(--ink); }
+html[data-concept="bench"] .home .bn-hit { fill:transparent; }
+html[data-concept="bench"] .home .bn-hit:hover { fill:color-mix(in srgb, var(--amber) 12%, transparent); }
+/* the trace draws itself across the sheet once, left to right */
+html[data-concept="bench"] .home .bn-trace.fresh { animation:bn-draw .9s cubic-bezier(.3,.1,.2,1) both; }
+@keyframes bn-draw { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0 0 0 0); } }
+/* while a run goes: last run, faint, ahead of the pen; the pen on the one being checked */
+html[data-concept="bench"] .home .bn-ghost .bn-seg { opacity:.32; stroke-width:2; stroke-dasharray:4 4; }
+html[data-concept="bench"] .home .bn-reach { stroke:var(--amber); stroke-width:2; stroke-dasharray:2 5; opacity:.8; }
+html[data-concept="bench"] .home .bn-needle { stroke:var(--amber); stroke-width:2; stroke-linecap:round; transform-box:fill-box; transform-origin:center; animation:bn-needle .5s ease-in-out infinite alternate; }
+html[data-concept="bench"] .home .bn-head { fill:var(--amber); stroke:var(--paper); stroke-width:2; }
+@keyframes bn-needle { from { transform:scaleY(.45); } to { transform:scaleY(1); } }
+
+/* the run head and the chapters, set as a sheet's headings */
+html[data-concept="bench"] .home [data-part="run"] > .gh { font:600 12px/1.3 var(--mono); letter-spacing:.04em; text-transform:uppercase; border-bottom:1.5px solid var(--ink); }
+html[data-concept="bench"] .home [data-part="run"] > .gh .gx { font:500 12px/1.3 var(--mono); text-transform:none; letter-spacing:0; color:var(--ink); }
+html[data-concept="bench"] .home .main .day { font:600 11px/1.3 var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:26px 8px 8px; border-bottom:1px solid var(--line-dark); }
+html[data-concept="bench"] .home .main .gh + .day { padding-top:18px; }
+
+/* the rows: measured lines on the sheet */
+html[data-concept="bench"] .home .main a.trow { min-height:58px; border-bottom-color:var(--line); box-shadow:inset 3px 0 0 transparent; }
+html[data-concept="bench"] .home .main .trow .w { font:12px var(--mono); color:var(--muted); }
+html[data-concept="bench"] .home .main .trow .pv { border-radius:2px; outline-color:var(--line-dark); }
+html[data-concept="bench"] .home .main .trow .t { font-weight:500; }
+html[data-concept="bench"] .home .main .trow .s { font:600 10.5px/1.2 var(--mono); letter-spacing:.06em; text-transform:uppercase; }
+html[data-concept="bench"] .home .main .trow .s.fail { color:var(--fail); }
+html[data-concept="bench"] .home .main a.trow[data-status="failed"] { background:color-mix(in srgb, var(--fail-soft) 70%, transparent); box-shadow:inset 3px 0 0 var(--fail); }
+html[data-concept="bench"] .home .main a.trow[data-status="changed"] { box-shadow:inset 3px 0 0 var(--amber); }
+html[data-concept="bench"] .home .main a.trow[data-status="changed"] .s { color:var(--amber-ink); }
+html[data-concept="bench"] .home .main a.trow:hover { background:var(--fill); }
+html[data-concept="bench"] .home .main a.trow[data-status="failed"]:hover { background:var(--fail-soft); }
+
+/* while a run goes: the one on the bench lit, last run's faint */
+html[data-concept="bench"] .home [data-bn="before"] { opacity:.45; }
+html[data-concept="bench"] .home a.trow[data-bn="before"]:hover { opacity:.85; }
+html[data-concept="bench"] .home .main a.trow[data-bn="now"] { background:var(--amber-soft); box-shadow:inset 3px 0 0 var(--amber); opacity:1; }
+html[data-concept="bench"] .home .main a.trow[data-bn="now"] .t { font-weight:700; }
+html[data-concept="bench"] .home [data-part="marks"] i[data-bn="now"] { background:var(--amber); animation:bn-cell 1s ease-in-out infinite alternate; }
+@keyframes bn-cell { from { opacity:1; } to { opacity:.35; } }
+
+/* ---- a phone ---- */
+@media (max-width: 600px) {
+  html[data-concept="bench"] .home [data-part="headline"] { font-size:26px; }
+  html[data-concept="bench"] .home [data-part="run"]:not(:has(> .bn-sheet)) { padding-top:212px; }
+  html[data-concept="bench"] .home .bn-read > div { padding:9px 10px 10px; }
+  html[data-concept="bench"] .home .bn-read dt { font-size:10px; letter-spacing:.04em; }
+  html[data-concept="bench"] .home .bn-read dd { font-size:21px; }
+  html[data-concept="bench"] .home .card { padding:20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-concept="bench"] .home .bn-trace,
+  html[data-concept="bench"] .home .bn-needle,
+  html[data-concept="bench"] .home [data-part="marks"] i[data-bn="now"] { animation:none; }
+}
