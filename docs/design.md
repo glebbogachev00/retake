@@ -36,6 +36,9 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 
 ## What is good
 
+- **His words, spelling fixed.** In the window, the person's own words show with typos corrected and
+  no word changed; the taste file keeps them exactly as typed. *(23 Dec 2026)*
+
 - **Never give the person homework.** Don't send them to find references, examples or answers the
   tool or the agent can find itself. Finding what "pleasant" means is the agent's job, from what is
   already known of the person. *(23 Dec 2026: "you create friction for me… this is friction for the
