@@ -42,6 +42,10 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
   What do I do here? It's very confusing.")*
 - **A control says what it does.** Words or an ordinary shape; a logo is never a control.
   *(23 Dec 2026)*
+- **Nothing moves without a reason.** A clock, a pulse or an animation runs only when it says
+  something true that is changing. *(23 Dec 2026: "a timer that is just running for no reason")*
+- **Show the real thing.** A test, a take or a run is shown as its own picture and video, not as
+  a line of its name. *(23 Dec 2026)*
 - **Less text.** Names on hover, not lists of labels. *(23 Dec 2026: "so much text and I don't
   know what's going on")*
 - **Minimal but pleasant to look at.** Nothing crammed: no rows of buttons, no extra words, no
@@ -71,6 +75,8 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 
 - A round of versions spans **minimal, balanced and maximal**, and each says where it sits.
   *(23 Dec 2026)*
+- **A version is bold:** it rebuilds the screen (layout, scale, hierarchy, how you move through
+  it), not just its colours and labels. "They change very little things." *(23 Dec 2026)*
 - Each version tests **one idea**, named by that idea. The ideas come from Gleb's own notes and
   reactions first, and from the agent second. *(23 Dec 2026, "protect the beginning")*
 - Every version passes the checklist above before he sees it. A version is a real candidate, not
@@ -90,6 +96,13 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
   And the side… doesn't need to have like a sidebar. It needs to be kind of incorporated… maybe
   there should be like a proper scroller that is incorporated… so much text and I don't know
   what's going on." *(23 Dec 2026)*
+- **Prototype's switcher, round 4: kept.** The stepper on the right edge and the bar at the
+  bottom: "the menu on the right, is really good. At the bottom is great. We cleaned up stuff."
+  *(23 Dec 2026)*
+- **The six concepts, first round: "I don't find any of them interesting. They change very
+  little things."** The camera's clock "is just running for no reason." And: "I want there to be
+  the actual images, cards with videos, not a list… in the dailies… this is the proper way to do
+  it." *(23 Dec 2026)*
 - **Next: Retake's look.** "Right now, retake, it looks okay, but it looks quite generic and easily
   repeatable." Three concepts from film-making, each built on B: the set (slate, takes, Print),
   the camera (monitor, tally light, timecode), the dailies (contact sheet, grease-pencil marks).
