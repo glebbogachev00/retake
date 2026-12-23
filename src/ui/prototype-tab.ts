@@ -95,14 +95,16 @@ export function triedOf(p: Prototype, watchDir: string): string | null {
   return newest;
 }
 
-export type Still = { id: string; name: string; idea: string; still: string | null };
+/** `card`: the picture's own line, 6 to 9 words, saying only what the picture shows (the file's "card", or none). */
+export type Still = { id: string; name: string; idea: string; card: string; still: string | null };
 
 /** What a round kept: a whole version (its frame says so), part of one ("the camera's left side"), or
     something that is no version at all ("the stepper on the right and the bar at the bottom"). */
 export type KeptItem = { text: string; versionId: string | null; whole: boolean };
 /** How a round ended, from his record: what it kept, and his words on it. `items` empty: nothing kept that
     the record says, so no "Kept" is claimed and only his words are shown. */
-export type Verdict = { date: string; items: KeptItem[]; words: string };
+/** `also`: when no version was kept whole, what he said of all of them, as a second line (or null). */
+export type Verdict = { date: string; items: KeptItem[]; words: string; also?: string | null };
 
 export type Screen = {
   file: string;
@@ -179,8 +181,18 @@ function shoot(outRoot: string, todo: { abs: string; url: string; ids: string[] 
             await ctx.addInitScript((v) => { try { localStorage.setItem("retake.version", v); } catch { /* storage off */ } }, id);
             const page = await ctx.newPage();
             await page.goto(t.url, { waitUntil: "load", timeout: 20_000 });
-            // The screen draws from its answers, then the version's own files: let both land.
-            await page.waitForTimeout(2500);
+            // The picture is taken once the version has drawn itself: its own look switched on, and the
+            // page gone quiet (nothing added or changed for a second), not after a guessed time.
+            if (id !== "current") await page.waitForFunction((v) => document.documentElement.dataset.concept === v, id, { timeout: 10_000 }).catch(() => {});
+            // Its pictures loaded, and nothing still fading or moving in.
+            await page.waitForFunction(() => [...document.images].every((i) => i.complete) && document.getAnimations().every((a) => a.playState !== "running" || (a.effect?.getTiming().iterations ?? 1) === Infinity), null, { timeout: 12_000 }).catch(() => {});
+            await page.evaluate(() => new Promise<void>((done) => {
+              let t = setTimeout(fin, 1000);
+              const mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(fin, 1000); });
+              const cap = setTimeout(fin, 12_000);
+              function fin() { mo.disconnect(); clearTimeout(cap); done(); }
+              mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+            })).catch(() => {});
             const tmp = path.join(dir, `.${id}.jpg`);
             fs.writeFileSync(tmp, await page.screenshot({ type: "jpeg", quality: 72 }));
             fs.renameSync(tmp, path.join(dir, `${id}.jpg`));
@@ -205,16 +217,18 @@ export async function listScreens(root: string, outRoot: string, port: number, p
     try { raw = JSON.parse(fs.readFileSync(abs, "utf8")); p = parsePrototype(raw, f); } catch (e) { problem = (e as Error).message; }
     // A file may say which project it belongs to; one that says none is of the whole workspace.
     const pr = raw && typeof raw === "object" && typeof (raw as { project?: unknown }).project === "string" ? (raw as { project: string }).project : null;
-    return { f, abs, p, problem, changedAt, project: pr };
+    return { f, abs, p, raw, problem, changedAt, project: pr };
   }).filter((x) => !project || !x.project || x.project === project);
   const todo: { abs: string; url: string; ids: string[] }[] = [];
-  const screens = await Promise.all(read.map(async ({ f, abs, p, problem, changedAt, project: pr }): Promise<Screen> => {
+  const screens = await Promise.all(read.map(async ({ f, abs, p, raw, problem, changedAt, project: pr }): Promise<Screen> => {
     const file = `prototype/${f}`;
     if (!p) return { file, screen: f, versions: [], verdict: null, tried: null, url: null, away: null, changedAt, problem, project: pr };
     const where = /^https?:\/\//i.test(p.url) ? await whereOf(p.url, port) : { url: null, away: p.url || null };
     // A placeholder is no idea: shown nowhere ("Not built yet: the screen as it is." under a real picture is false).
     const idea = (x: string) => /^not built yet\b/i.test(x) ? "" : x;
-    const versions = p.versions.map((v) => ({ id: v.id, name: v.id === "current" ? "Current" : v.name, idea: idea(v.idea), still: stillOf(outRoot, abs, v.id) }));
+    const rawV = (raw as { versions?: Record<string, { card?: unknown }> }).versions ?? {};
+    const card = (id: string) => { const c = rawV[id]?.card; return typeof c === "string" ? c.replace(/\s+/g, " ").trim() : ""; };
+    const versions = p.versions.map((v) => ({ id: v.id, name: v.id === "current" ? "Current" : v.name, idea: idea(v.idea), card: card(v.id), still: stillOf(outRoot, abs, v.id) }));
     const missing = versions.filter((v) => !v.still).map((v) => v.id);
     if (where.url && missing.length) todo.push({ abs, url: where.url, ids: missing });
     const e = taste.find((x) => aboutFile(p, x));
@@ -291,8 +305,11 @@ export function verdictOf(e: TasteEntry, p: Prototype | null, picks: Pick[] = []
     items.push({ text: k.part.replace(/^its /i, `${name}'s `), versionId: v ? v.id : null, whole: false });
     words = said.words;
   }
-  if (!words) words = (lines.find((l) => l.on && /^all\b/i.test(l.on) && l.words) ?? lines.find((l) => l.words) ?? lines[0])?.words ?? "";
-  return { date, items, words };
+  const onAll = lines.find((l) => l.on && /^all\b/i.test(l.on) && l.words) ?? null;
+  if (!words) words = (onAll ?? lines.find((l) => l.words) ?? lines[0])?.words ?? "";
+  // Nothing kept whole: what he said of all of them is how the round ended too, in a line of its own.
+  const also = !items.some((i) => i.whole) && onAll && onAll.words !== words ? onAll.words : null;
+  return { date, items, words, ...(also ? { also } : {}) };
 }
 
 /** The rounds whose files are gone: every taste entry about no file still here, newest first. The kept
@@ -386,7 +403,9 @@ export function prototypeRoutes(deps: Deps) {
         const screens = await listScreens(deps.root, deps.outRoot(), deps.port, project && /^[a-z0-9][a-z0-9-]*$/.test(project) ? project : null, { shoot: true });
         const earlier = earlierRounds(deps.root, deps.outRoot(), readTaste(deps.root), [...protosOf(deps.root).values()], readPicks(deps.root));
         // His words, shown with the spelling fixed and nothing else; taste.md keeps them as typed.
-        const spelt = (v: Verdict | null) => v ? { ...v, words: fixSpelling(v.words) } : v;
+        // A kept head as a person reads it: "the instrument as the left side", not "The instrument (maximal)…".
+        const tidy = (t: string) => t.replace(/\s*\((?:minimal|balanced|maximal)\)/gi, "").replace(/^The /, "the ");
+        const spelt = (v: Verdict | null) => v ? { ...v, words: fixSpelling(v.words), ...(v.also ? { also: fixSpelling(v.also) } : {}), items: v.items.map((i) => ({ ...i, text: tidy(i.text) })) } : v;
         json(res, 200, { screens: screens.map((x) => ({ ...x, verdict: spelt(x.verdict) })), earlier: earlier.map((r) => ({ ...r, verdict: spelt(r.verdict) })), open: open(), shooting: !!shooting });
         return true;
       }

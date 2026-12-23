@@ -2,7 +2,8 @@
  * His words in the window, with the spelling fixed and nothing else (Gleb, 23 Dec 2026: "Spelling fixed").
  * taste.md keeps them exactly as typed; this runs only when they are shown.
  *
- * It corrects only what is on the list below, each one a typo he really typed, and nothing it is unsure of:
+ * It corrects only what is on the list below, each one a typo he really typed whose meaning cannot change
+ * ("ad" may be "add" or "and", so it stays), and nothing it is unsure of:
  * a word not on the list stays as it is. It never changes a word for another, never adds or removes one
  * (a phrase fix only puts back the letter or space that slid between two words), and keeps his phrasing
  * and his punctuation.
@@ -17,7 +18,7 @@ export const WORDS: Record<string, string> = {
   infoaiton: "information", cllean: "clean", aksd: "asked", prootryeo: "prototype", miisng: "missing",
   fcuntioyy: "functionality", mroe: "more", firendlet: "friendly", anhy: "any", desing: "design", plaeast: "pleasant",
   kepe: "keep", rirction: "friction", friticeon: "friction", cna: "can", scrollabe: "scrollable", srocbal: "scrollable",
-  tisefl: "itself", reiding: "reading", seisng: "design", viuslas: "visuals", porpelt: "properly", oike: "like",
+  tisefl: "itself", reiding: "reading", viuslas: "visuals", porpelt: "properly", oike: "like",
   oging: "going", ajumbled: "a jumbled", i: "I",
 };
 
@@ -27,12 +28,9 @@ export const PHRASES: [RegExp, string][] = [
   [/\bi tdont\b/gi, "I don't"],
   [/\bwill se\b/gi, "will see"],
   [/\bneed o tmake\b/gi, "need to make"],
-  [/\bjust ad the\b/gi, "just add the"],
   [/\bare ou\b/gi, "are you"],
-  [/\bla theing\b/gi, "all the things"],
   [/\btelling bout\b/gi, "telling about"],
   [/\bthe re is\b/gi, "there is"],
-  [/\bof you design\b/gi, "of your designs"],
 ];
 
 const keepCase = (typed: string, meant: string) => /^[A-Z]/.test(typed) && meant !== "I" ? meant[0].toUpperCase() + meant.slice(1) : meant;

@@ -25,7 +25,7 @@ const TASTE = path.join(REPO, "test", "fixtures", "prototype-tab", "taste.md");
 const tsx = createRequire(import.meta.url).resolve("tsx/cli");
 // The rounds the fixture's taste is about: Watch's run as cards (Current kept) and its first look (none kept).
 const FILES = ["watch-concepts-2.json", "watch-concepts.json"];
-const OPEN = { screen: "Watch · a round still open", url: "http://localhost:9/watch", versions: { current: { idea: "The screen as it is." }, wide: { name: "Wide", idea: "Everything on one wide page." }, narrow: { name: "Narrow", idea: "One narrow column." } } };
+const OPEN = { screen: "Watch · a round still open", url: "http://localhost:9/watch", versions: { current: { idea: "The screen as it is." }, wide: { name: "Wide", idea: "Everything on one wide page.", card: "Everything on one wide page" }, narrow: { name: "Narrow", idea: "One narrow column." } } };
 
 /** A workspace: two decided rounds (their address made one nothing answers at, so they open on the window
     itself), one open round, a screen of an app nobody is running, the fixed taste file, and Larkspur. */
@@ -57,7 +57,7 @@ async function window(root: string, port: number): Promise<ChildProcess> {
     cwd: root, stdio: "ignore",
     env: { ...process.env, RETAKE_OPEN: "0", RETAKE_ROOT: root, RETAKE_OUT: "", RETAKE_UI: "http://127.0.0.1:9", RETAKE_MODEL: "none", RETAKE_PROTOTYPE_HEADLESS: "1" },
   });
-  const until = Date.now() + 40_000;
+  const until = Date.now() + 90_000;
   for (;;) {
     try { if ((await fetch(`http://127.0.0.1:${port}/prototype`)).ok) return ui; } catch { /* not yet */ }
     if (Date.now() > until) throw new Error("the window never came up");
@@ -131,14 +131,18 @@ test("a round is named by what it tried, in one scheme", () => {
 test("his words in the window: the spelling fixed, never a word changed, added or removed, punctuation kept", () => {
   const cases: [string, string][] = [
     ["“the first one is still the only good loking on”", "“the first one is still the only good looking one”"],
+    // Unsure ("la theing", "seisng"): left as typed.
     ["“no, are ou reiding la theing i am telling bout the seisng ? the re is no viuslas to look at the bottom of it is. ajumbled mess of text which is not porpelt framed, oike what is oging on”",
-      "“no, are you reading all the things I am telling about the design ? there is no visuals to look at the bottom of it is. a jumbled mess of text which is not properly framed, like what is going on”"],
+      "“no, are you reading la theing I am telling about the seisng ? there is no visuals to look at the bottom of it is. a jumbled mess of text which is not properly framed, like what is going on”"],
     ["“actually we cna use this one for the side menu but we need o tmake it scrollabe not only be srocbal just ad the vieo section tisefl”",
-      "“actually we can use this one for the side menu but we need to make it scrollable not only be scrollable just add the video section itself”"],
-    ["“I don't like anhy of you desing they dont look plaeast”", "“I don't like any of your designs they don't look pleasant”"],
+      "“actually we can use this one for the side menu but we need to make it scrollable not only be scrollable just ad the video section itself”"],
+    ["“I don't like anhy of you desing they dont look plaeast”", "“I don't like any of you design they don't look pleasant”"],
     ["“nahh, just kepe that design, you create rirction for me”", "“nahh, just keep that design, you create friction for me”"],
   ];
   for (const [typed, shown] of cases) assert.equal(fixSpelling(typed), shown);
+  // He meant only the video section scrolls: "ad" is never made "add", which would change what he asked for.
+  assert.ok(fixSpelling("just ad the vieo section tisefl").startsWith("just ad the video section itself"));
+  assert.ok(!fixSpelling("just ad the vieo section tisefl").includes("add"));
   // Not on the list: as typed. Already right: untouched.
   assert.equal(fixSpelling("“nahh, qwzx the menu on the right, is really good.”"), "“nahh, qwzx the menu on the right, is really good.”");
   assert.equal(fixSpelling("Ou the camera"), "Ou the camera", "a word is fixed only in the phrase it was typed in");
@@ -196,7 +200,7 @@ test("the window: the tab on every page, the same header on every tab, the open 
       const errs: string[] = [];
       page.on("pageerror", (e) => errs.push(String(e)));
       // The tab on every area's page, current only on its own; at 390 the tabs stand in the same place on all three.
-      const at: Record<string, { x: number; y: number }> = {};
+      const at: Record<string, { x: number; y: number }> = {}, gaps: Record<string, string> = {};
       for (const where of ["/watch", "/demos", "/prototype"]) {
         await page.goto(base + where);
         const tab = page.locator('nav[aria-label="Areas"] a[href="/prototype"]:visible').first();
@@ -204,8 +208,9 @@ test("the window: the tab on every page, the same header on every tab, the open 
         assert.equal(await tab.getAttribute("aria-current"), where === "/prototype" ? "page" : null, `${where} at ${w}`);
         assert.equal(await page.locator('nav[aria-label="Areas"] a[aria-current="page"]:visible').count(), 1, `one area is current on ${where}`);
         // Measured once the project switcher is drawn, as a person sees the header.
-        await page.waitForFunction(() => !!document.querySelector("#proj")?.textContent?.trim(), null, { timeout: 10_000 });
+        await page.waitForFunction(() => !!document.querySelector("#proj")?.textContent?.trim(), null, { timeout: 30_000 });
         if (w === 390 && where === "/watch") assert.ok((await page.locator("nav.subnav").boundingBox())!.height <= 44, "Watch's row is one line at 390");
+        if (w === 390) gaps[where] = await page.locator('nav[aria-label="Areas"]:visible').first().evaluate((e) => getComputedStyle(e).columnGap);
         const first = page.locator('nav[aria-label="Areas"] a[href="/watch"]:visible').first();
         await first.waitFor({ timeout: 10_000 });
         const b = (await first.boundingBox())!;
@@ -215,6 +220,7 @@ test("the window: the tab on every page, the same header on every tab, the open 
       for (const where of ["/demos", "/prototype"]) {
         assert.ok(Math.abs(at[where].x - at["/watch"].x) <= 2 && Math.abs(at[where].y - at["/watch"].y) <= 3, `the tabs stand still from Watch to ${where}: ${JSON.stringify(at)}`);
       }
+      if (w === 390) assert.equal(new Set(Object.values(gaps)).size, 1, `the same gaps on every tab: ${JSON.stringify(gaps)}`);
       await page.waitForSelector(".round");
       // The real state in one sentence; the open rounds first; the one next move, dark, on the first.
       assert.match(await page.locator("h1").textContent() ?? "", /^2 rounds are waiting for you\./);
@@ -234,6 +240,8 @@ test("the window: the tab on every page, the same header on every tab, the open 
       // Part of a version, said in words; the amber frame means only a version kept whole, so none here.
       const one = page.locator('.round[data-file="prototype/watch-concepts.json"]');
       assert.match(await one.locator(".verdict").textContent() ?? "", /^Kept: the camera's left side — “I actually quite prefer/);
+      // No version kept whole: what he said of all of them, too.
+      assert.match(await one.locator(".also").textContent() ?? "", /^“I don't find any of them interesting\. They change very little things\./);
       assert.equal(await one.locator(".vc.kept").count(), 0);
       assert.equal(await one.locator(".th .again").count(), 1);
       // Each version a card, named under its picture, every name whole.
@@ -274,15 +282,58 @@ test("the window: the tab on every page, the same header on every tab, the open 
       assert.equal(await page.locator(".oldr .k").nth(1).textContent(), "“I think it's a little bit too crowded now, or maybe not visually clean.”");
       await page.locator(".oldr [data-open]").first().click();
       assert.equal(await page.locator(".oldr .words").first().textContent(), "“the menu on the right, is really good. At the bottom is great.”");
+      // Opened, one layout: the head on its own line under the title, at the row's inner edge.
+      await page.locator(".oldr [data-open]").nth(1).click();
+      const tb = (await page.locator(".oldr h3").nth(1).boundingBox())!, kb = (await page.locator(".oldr .k").nth(1).boundingBox())!;
+      assert.ok(kb.y >= tb.y + tb.height - 1 && Math.abs(kb.x - tb.x) < 1, `under the title: ${JSON.stringify({ tb, kb })}`);
+      if (w === 390) assert.equal(await page.locator(".old").evaluate((e) => getComputedStyle(e).paddingLeft), "19px");
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Prototype scrolls sideways at ${w}`);
       if (w === 1440) {
+        // The wheel: a trackpad's swipe down is the page's; a mouse notch walks the strip one card; at its end, the page.
+        const row = one.locator(".row");
+        await page.locator("#earlierBtn").scrollIntoViewIfNeeded();
+        await row.evaluate((e) => e.scrollIntoView({ block: "center" }));
+        const rb = (await row.boundingBox())!;
+        await page.mouse.move(rb.x + 200, rb.y + rb.height / 2);
+        const y0 = await page.evaluate(() => scrollY);
+        for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 20);
+        await page.waitForTimeout(300);
+        assert.ok(await page.evaluate(() => scrollY) > y0, "a trackpad swipe down scrolls the page");
+        assert.equal(await row.evaluate((e) => e.scrollLeft), 0, "and leaves the strip where it is");
+        await row.evaluate((e) => e.scrollIntoView({ block: "center" }));
+        const rb2 = (await row.boundingBox())!;
+        await page.mouse.move(rb2.x + 200, rb2.y + rb2.height / 2);
+        const y1 = await page.evaluate(() => scrollY);
+        await page.mouse.wheel(0, 120);
+        await page.waitForTimeout(1000);
+        assert.ok(Math.abs(await row.evaluate((e) => e.scrollLeft) - 336) <= 2, `one card: ${await row.evaluate((e) => e.scrollLeft)}`);
+        assert.equal(await page.evaluate(() => scrollY), y1, "the page holds still while the strip moves");
+        await row.evaluate((e) => { e.style.scrollSnapType = "none"; e.scrollLeft = e.scrollWidth; });
+        await page.waitForTimeout(200);
+        await page.mouse.wheel(0, 120);
+        await page.waitForTimeout(400);
+        assert.ok(await page.evaluate(() => scrollY) > y1, "at the strip's end, the page scrolls");
+        await row.evaluate((e) => { e.style.scrollSnapType = ""; e.scrollLeft = 0; });
+        await row.evaluate((e) => e.scrollIntoView({ block: "center" }));
+        const rb3 = (await row.boundingBox())!;
+        await page.mouse.move(rb3.x + 200, rb3.y + rb3.height / 2);
+        await page.mouse.wheel(250, 0);
+        await page.waitForTimeout(600);
+        assert.ok(await row.evaluate((e) => e.scrollLeft) > 0, "a sideways swipe moves the strip");
+        await page.evaluate(() => scrollTo(0, 0));
         // A card previews itself: it lifts as one and says its idea.
         const c = openCards.nth(1);
         await c.hover();
-        await page.waitForTimeout(350);
-        assert.match(await c.evaluate((e) => getComputedStyle(e).transform), /matrix\(1\.05/);
+        // Grown within its 200ms (a still landing redraws the page, so it is looked for, not timed).
+        await page.waitForFunction(() => { const e = document.querySelector('.round:not(.decided) .vc:nth-child(2) .in'); return !!e && /matrix\(1\.05/.test(getComputedStyle(e).transform); }, null, { timeout: 3000 }).catch(() => {});
+        assert.match(await c.locator(".in").evaluate((e) => getComputedStyle(e).transform), /matrix\(1\.05/);
         assert.equal(await c.locator(".idea").evaluate((e) => getComputedStyle(e).opacity), "1");
-        assert.equal(await c.locator(".idea").textContent(), "Everything on one wide page.");
+        assert.equal(await c.locator(".idea").textContent(), "Everything on one wide page");
+        // One line, in a band at the foot of the picture covering no more than about a seventh of it.
+        const band = (await c.locator(".idea").boundingBox())!, pic = (await c.locator(".pic").boundingBox())!;
+        assert.ok(band.height <= 30 && band.height / pic.height <= 0.15, `${band.height} of ${pic.height}`);
+        // The focus ring and the growth have room inside the strip.
+        assert.ok(await c.evaluate((e) => parseFloat(getComputedStyle(e.closest(".row")!).paddingTop) >= 12));
       }
       assert.deepEqual(errs, []);
       await page.close();

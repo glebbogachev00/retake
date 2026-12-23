@@ -4,37 +4,43 @@
   "versions": {
     "current": {
       "idea": "Status beside the run, and every test as a card with its own picture; hover one to play its video.",
-      "try": "Hover a card to see its test play, then press 2 to 6 to see each concept."
+      "try": "Hover a card to see its test play, then press 2 to 6 to see each concept.",
+      "card": "Status beside the run, every test a card"
     },
     "camera2": {
       "name": "The camera",
       "spectrum": "minimal",
       "idea": "The camera's left side (tally, REC, the run's own clock, what is being recorded); the run becomes one big monitor playing the test that needs you, the other tests small under it.",
-      "try": "Read the left side, then hover a small take under the monitor to play it in place."
+      "try": "Read the left side, then hover a small take under the monitor to play it in place.",
+      "card": "A run clock, one big monitor, small takes"
     },
     "screening": {
       "name": "The screening room",
       "spectrum": "minimal",
       "idea": "One large screen in a dark room plays the test that needs you most; the rest of the run is a strip of frames under it.",
-      "try": "Press a frame's picture to put that test on the big screen; press its name to open its moment."
+      "try": "Press a frame's picture to put that test on the big screen; press its name to open its moment.",
+      "card": "A big screen in a dark room, frames below"
     },
     "both2": {
       "name": "Camera and bench",
       "spectrum": "balanced",
       "idea": "The camera's left side, a small trace of the run (climbing for each test that passed, flat where one broke) in place of the marks, and the run as cards on the right.",
-      "try": "Read the trace under the headline, then point at a card to play its video inside its frame."
+      "try": "Read the trace under the headline, then point at a card to play its video inside its frame.",
+      "card": "A run clock, a climbing trace, cards beside"
     },
     "timeline": {
       "name": "Hard Cut",
       "spectrum": "balanced",
       "idea": "The run as an editor's timeline: each test a clip as long as its real seconds, its own picture along it, chapters as bands; a big viewer plays the clip you hover from the moment that matters.",
-      "try": "Hover a clip to play its test in the viewer, then start a run and watch the red playhead move through the test being checked."
+      "try": "Hover a clip to play its test in the viewer, then start a run and watch the red playhead move through the test being checked.",
+      "card": "One viewer above, every test a timeline clip"
     },
     "bench2": {
       "name": "The test bench",
       "spectrum": "maximal",
-      "idea": "The run as one instrument in the middle: a trace that climbs for each test that passed against the line of all passing; every test a point on it, and every test as a card below.",
-      "try": "Point at a point on the trace to see its test's card play, then press it to open that test's moment."
+      "idea": "The run's count large, the verdict as one wide bar, and every test as a card below; on a finished run no trace is drawn.",
+      "try": "Read the large count, then the one wide bar under it.",
+      "card": "A large count, one wide bar, the cards"
     }
   }
 }
