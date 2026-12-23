@@ -498,9 +498,13 @@ test("a test's card is a proper card: one surface and one padding, its picture i
     await p2.goto(`${BASE}/watch`);
     await p2.waitForSelector(".tcard.now");
     assert.deepEqual(await p2.$eval(".tcard.now", (c) => [c.getAttribute("data-journey"), c.querySelector(".tmeta")!.textContent!.trim(), getComputedStyle(c).boxShadow.includes("inset")]), ["pay", "Checking now", false], "no result yet: no mark, no edge, the run's dot and its words");
-    assert.deepEqual(await p2.$$eval(".tcard.waiting", (els) => els.map((c) => [c.getAttribute("data-journey"), c.querySelector(".tmeta")!.textContent!.trim(), getComputedStyle(c).opacity])), [["later", "–Waiting · last time: Not run", "0.55"]], "what the run has not reached yet says so");
+    assert.deepEqual(await p2.$$eval(".tcard.waiting", (els) => els.map((c) => [c.getAttribute("data-journey"), c.querySelector(".tmeta")!.textContent!.trim(), getComputedStyle(c).opacity])), [["later", "Waiting · last time: not run", "0.55"]], "what the run has not reached yet says so");
     assert.match(await p2.textContent('[data-part="run"] > .gh') ?? "", /^Now · started \d\d:\d\d$/);
-    assert.equal(await p2.$eval(".tcard.now", (c) => { const n = c.previousElementSibling || c.nextElementSibling; return n ? Math.round(c.getBoundingClientRect().top - n.getBoundingClientRect().top) : 0; }), 0, "the card being checked sits level with its neighbour");
+    // Level with the card beside it, and the same height: the running card is the same shape as the others.
+    assert.deepEqual(await p2.$eval(".tcard.now", (c) => { const all = [...c.parentElement!.children]; const k = all.indexOf(c); const n = all[k % 2 ? k - 1 : k + 1]; const a = c.getBoundingClientRect(), b = n.getBoundingClientRect(); return [Math.round(a.top - b.top), Math.round(a.height - b.height)]; }), [0, 0], "the card being checked sits level with its neighbour, the same height");
+    // During a run the cards stand in the run's order: done, the one being checked, then what is waiting.
+    assert.deepEqual(await p2.$$eval(".tcard", (els) => els.map((e) => e.getAttribute("data-journey"))), ["sign-in", "book", "pay", "later"]);
+    assert.equal(await p2.$('[data-part="spotted"]'), null, "what was spotted waits until the run is over");
     assert.equal(await p2.textContent("#liveTop"), "", "the top bar does not say it twice on this screen");
     // A phone: one card a row, the same anatomy.
     const ph = await browser.newPage({ viewport: { width: 390, height: 844 } });

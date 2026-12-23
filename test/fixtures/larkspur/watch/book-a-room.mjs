@@ -1,3 +1,4 @@
+// Book a room: Juniper can be booked for this afternoon.
 import { signInAsMaya, viewport } from './_larkspur.mjs';
 export { viewport };
 export const title = 'Book a room';

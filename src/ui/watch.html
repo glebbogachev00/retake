@@ -45,7 +45,9 @@
     .subnav a, .subnav button { color:var(--muted); background:none; border:0; padding:0; font-size:var(--small); cursor:pointer; }
     .subnav [aria-current="page"] { color:var(--ink); font-weight:600; }
     .subnav .sp { flex:1; }
+    .subnav #hact2 { display:inline-flex; gap:5px; align-items:center; }
   }
+  @media (max-width: 430px) { body nav.subnav { column-gap:10px; } .subnav #liveSub:empty { display:none; } }
 
   /* ---------- pages: a column with wide margins ---------- */
   .col { max-width:800px; margin:0 auto; padding:72px 32px 140px; }
@@ -221,8 +223,11 @@
   @media (prefers-reduced-motion: reduce) { .home .ins-bar i { transition:none; } }
   .home .main .grp:first-child { margin-top:0; }
   .home .main .day { padding-left:0; padding-right:0; }
+  .home .main .row { padding-left:0; padding-right:0; }
   .home .main .spothead { grid-template-columns:48px minmax(0,1fr) auto; grid-template-areas:"w t s"; padding-left:0; }
+  .home .main .spothead:hover, .home .main .spothead.open { background:none; }
   .home .main .spothead .w { grid-area:w; font-size:var(--small); color:var(--muted); font-variant-numeric:tabular-nums; }
+  @media (max-width: 430px) { .home .main .spothead { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"t s"; } .home .main .spothead .w { display:none; } }
   /* each test a proper card: one surface, one padding all round, soft corners; its own picture inside, with
      smaller corners and a fixed ratio; then its name, what it checks, and how it went */
   .home .cards { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:20px; padding:20px 0 12px; align-items:stretch; }
@@ -237,7 +242,7 @@
   .home .tcard video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center top; background:var(--paper); }
   .home .tcard .tbody { display:flex; flex-direction:column; gap:4px; flex:1; min-width:0; padding:0 2px 2px; }
   .home .tcard .tt { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .home .tcard .tab { font-size:var(--small); color:var(--muted); line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:2.8em; }
+  .home .tcard .tab { font-size:var(--small); color:var(--muted); line-height:1.4; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; min-height:1.4em; }
   .home .tcard .tab:empty { display:none; }
   .home .tcard .tmeta { display:flex; align-items:baseline; gap:8px; margin-top:auto; padding-top:4px; font-size:var(--small); color:var(--muted); min-width:0; }
   .home .tcard .tmeta .m { font-size:var(--small); color:var(--muted); }
@@ -255,7 +260,7 @@
   .home .tcard.now { margin:0; min-height:0; }   /* (the session page's .now line has a margin of its own) */
   .home .tcard.waiting { opacity:.55; }
   .home .tcard.waiting:hover, .home .tcard.waiting:focus-visible { opacity:1; }
-  .home .tcard .tmeta .dot { align-self:center; }
+  .home .tcard .tmeta .dot { align-self:baseline; flex:none; transform:translateY(-1px); }
   .home .tcard.tall .pv img, .home .tcard.tall video { object-fit:contain; object-position:center; }
   /* the preview: under the pointer (or the keyboard) the whole card lifts as one and its video plays inside the picture */
   .home .tcard.playing { transform:scale(1.05); z-index:5; box-shadow:0 2px 6px -2px rgba(37,39,32,.10), 0 22px 44px -24px rgba(37,39,32,.32); }
@@ -265,7 +270,7 @@
   .home .tcard:focus-visible { outline:2px solid var(--amber-ink); outline-offset:4px; }
   @media (max-width: 600px) { .home .cards { grid-template-columns:1fr; gap:16px; } }
   @media (prefers-reduced-motion: reduce) { .home .tcard, .home .tcard.playing { transform:none; transition:none; } }
-  @container (max-width: 960px) { .home .beside { grid-template-columns:1fr; gap:56px; } }
+  @container (max-width: 960px) { .home .beside { grid-template-columns:1fr; gap:40px; } .home .side { padding-bottom:0; } }
 
   /* ---------- what was spotted: one row until opened; Fix all heads the list ---------- */
   .fixbar { display:flex; justify-content:space-between; align-items:center; gap:12px 16px; flex-wrap:wrap; padding:14px 6px; border-bottom:1px solid var(--line); font-size:var(--small); color:var(--muted); }
@@ -538,9 +543,9 @@
   <span id="proj"></span>
   <nav class="rt-areas" aria-label="Areas"><a href="/watch" aria-current="page">Watch</a><a href="/demos">Demos</a></nav>
   <span class="rt-sp"></span>
-  <span id="topRight"><span id="liveTop" class="wide"></span><button class="hl wide" id="hshare" type="button">Share</button><a class="hl wide" id="hsessions" href="/watch/sessions">Sessions</a><a class="hl" id="hact" href="/watch/activity">Activity<span class="dot" id="hactdot" hidden aria-label="Something needs you"></span></a></span>
+  <span id="topRight"><span id="liveTop" class="wide"></span><button class="hl wide" id="hshare" type="button">Share</button><a class="hl wide" id="hsessions" href="/watch/sessions">Sessions</a><a class="hl wide" id="hact" href="/watch/activity">Activity<span class="dot" id="hactdot" hidden aria-label="Something needs you"></span></a></span>
 </header>
-<nav class="subnav" aria-label="Areas"><a href="/watch" aria-current="page">Watch</a><a href="/demos">Demos</a><span class="sp"></span><span id="liveSub"></span><button type="button" id="hshare2">Share</button><a href="/watch/sessions" id="hsessions2">Sessions</a></nav>
+<nav class="subnav" aria-label="Areas"><a href="/watch" aria-current="page">Watch</a><a href="/demos">Demos</a><span class="sp"></span><span id="liveSub"></span><button type="button" id="hshare2">Share</button><a href="/watch/sessions" id="hsessions2">Sessions</a><a href="/watch/activity" id="hact2">Activity<span class="dot" id="hactdot2" hidden aria-label="Something needs you"></span></a></nav>
 <main id="app"></main>
 <script src="/brand.js"></script>
 <script id="pacer">
@@ -955,7 +960,7 @@ function header(J, current) {
   document.getElementById('liveTop').innerHTML = live;
   document.getElementById('liveSub').innerHTML = J && J.live && !onHome ? `<a href="/watch/${esc(J.live)}" style="color:var(--ink)"><span class="dot"></span> Running</a>` : '';
   for (const a of document.querySelectorAll('#liveTop a, #liveSub a')) if (J.liveProject) a.onclick = () => project.set(J.liveProject);
-  needsList().then(n => { document.getElementById('hactdot').hidden = !n.length; });
+  needsList().then(n => { document.getElementById('hactdot').hidden = !n.length; document.getElementById('hactdot2').hidden = !n.length; });
 }
 function listOf(p) { return api('/api/watch/journeys' + (p ? '?project=' + encodeURIComponent(p) : '')); }
 /** What needs the person: an agent waiting on a sign-in they asked for. */
@@ -1138,18 +1143,19 @@ function homeParts() {
     const wait = !now && waiting.has(x.name);
     const [m0, mc0, w0] = x.status ? markOf(x) : ['–', '', ''];
     // The one being checked has no result yet: no mark of the last run's, no edge, the run's dot and its words.
-    const [m, mc] = now ? ['', ''] : [m0, mc0];
+    const [m, mc] = now || wait ? ['', ''] : [m0, mc0];
+    const lastTime = (w0 || 'Not run').replace(/^./, (c) => c.toLowerCase());
     // A phone's screen is shown whole, upright, inside the same frame: never cropped.
     const tall = x.pic && x.pic.height > x.pic.width;
     const vid = x.video ? ` data-video="${esc(x.video)}"${x.moment != null ? ` data-moment="${x.moment}"` : ''}` : '';
     // How it went, with its real specs: the result, how long it took, how many steps.
     const specs = [lenWords(x.seconds), x.steps ? `${x.steps} step${x.steps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
-    const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(w0 || 'Not run')}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : statusOf(x, seen);
+    const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(lastTime)}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : statusOf(x, seen);
     return `<a class="tcard${mc ? ' ' + mc : ''}${now ? ' now' : ''}${wait ? ' waiting' : ''}${tall ? ' tall' : ''}" data-journey="${esc(x.name)}" data-status="${esc(x.status || 'none')}" href="${href}" title="${esc(fullLine(x, S))}"${vid}>`
       + `<span class="tframe">${pv(x.pic, 'big', kind) || tile(kind)}</span>`
       + `<span class="tbody"><span class="tt">${esc(x.short || x.title)}</span>`
       + `<span class="tab">${esc(x.about || '')}</span>`
-      + `<span class="tmeta">${now ? '<span class="dot" aria-hidden="true"></span>' : `<span class="m ${mc}" aria-hidden="true">${m}</span>`}${result}${now || wait ? '' : specs}</span></span></a>`;
+      + `<span class="tmeta">${now ? '<span class="dot" aria-hidden="true"></span>' : m ? `<span class="m ${mc}" aria-hidden="true">${m}</span>` : ''}${result}${now || wait ? '' : specs}</span></span></a>`;
   };
   let rows = '', ch = null, inCards = false;
   const close = () => { if (inCards) { rows += '</div>'; inCards = false; } };
@@ -1159,14 +1165,26 @@ function homeParts() {
     rows += testCard(x, hrefOf(x, i), 'night');
   }
   close();
-  const notRunRows = notRun.length ? '<div class="day">Not run</div><div class="cards">' + notRun.map(([x, i]) => testCard(x, notRunHref(x, i), 'try')).join('') + '</div>' : '';
+  let notRunRows = notRun.length ? '<div class="day">Not run</div><div class="cards">' + notRun.map(([x, i]) => testCard(x, notRunHref(x, i), 'try')).join('') + '</div>' : '';
+  // While a run goes, the cards stand in the order it checks them: what it has done, the one it is on, what is
+  // waiting. Read top to bottom, nothing waiting is above anything done. The chapters come back when it ends.
+  if (J.checking && order.length) {
+    const at = new Map(R.map((x, i) => [x.name, i]));
+    const href = (x, i) => x.status && x.status !== 'skipped' ? hrefOf(x, i) : notRunHref(x, i);
+    const seq = order.filter(n => at.has(n)).map(n => [R[at.get(n)], at.get(n)]);
+    const others = R.map((x, i) => [x, i]).filter(([x]) => !order.includes(x.name));
+    rows = '<div class="cards">' + seq.map(([x, i]) => testCard(x, href(x, i), x.status ? 'night' : 'try')).join('') + '</div>';
+    notRunRows = others.length ? '<div class="day">Not in this run</div><div class="cards">' + others.map(([x, i]) => testCard(x, href(x, i), 'try')).join('') + '</div>' : '';
+  }
   // What was spotted after it: one line, opened in place.
   const SP = J.spotted;
   let spot = '';
-  if (SP && SP.line) {
+  // Only after a run: while one goes, what was spotted belongs to a run that is being redone.
+  if (SP && SP.line && !J.checking) {
     spot += '<div class="day">After the run</div>';
-    // In words: what Watch spotted, its first finding by its own title; it opens in place.
-    const words = SP.first ? `Watch spotted: ${SP.first}${SP.count > 1 ? `, and ${SP.count - 1} more` : ''}` : (HS.spot && HS.spot.line ? HS.spot.line : SP.line);
+    // In words: closed, what Watch spotted, its first finding by its own title; open, the list says each once.
+    const many = SP.count > 1 ? ` and ${SP.count - 1} more` : '';
+    const words = HS.spotOpen ? `Watch spotted ${SP.count === 1 ? 'one thing' : `${SP.count} things`}` : SP.first ? `Watch spotted: ${SP.first}${many}` : (HS.spot && HS.spot.line ? HS.spot.line : SP.line);
     spot += `<div data-part="spotted" class="row spothead${HS.spotOpen ? ' open' : ''}"><span class="w">${hm(newest)}</span><button class="spotline t" id="spotline" type="button" aria-expanded="${HS.spotOpen}">${esc(words)}</button><span class="s"><span id="spotall"></span>${HS.spotOpen ? 'Close' : 'See it'}</span></div>`;
     if (HS.spotOpen) spot += spotRows(HS.spot, J.project);
   }
@@ -1378,7 +1396,7 @@ function homeCard(J, R, S, seen, word) {
     const n = S.different.length;
     const what = S.what ? S.what[0].toUpperCase() + S.what.slice(1) : `${n} test${n === 1 ? '' : 's'} look different`;
     return `<section class="card" data-part="card"><p class="ct"><span class="mk chg" aria-hidden="true">△</span>${esc(what.replace(/([^.!?])$/, '$1.'))}</p>
-      <div class="btns"><button class="${quiet}" id="move" type="button" data-move="expected">That’s expected</button><a class="rt-quiet" href="${runHref}">${esc(runWordBtn)}</a>${S.closeup ? '<button class="rt-quiet" id="showme" type="button" aria-expanded="false">Show me</button>' : ''}</div><p class="said" id="said"></p><div id="more"></div></section>`;
+      <div class="btns"><button class="${quiet}" id="move" type="button" data-move="expected">That’s expected</button><a class="rt-quiet" href="${runHref}">${esc(runWordBtn)}</a>${S.closeup ? '<button class="rt-quiet" id="showme" type="button" aria-expanded="false">See what changed</button>' : ''}</div><p class="said" id="said"></p><div id="more"></div></section>`;
   }
   if (!ran.length) return `<section class="card" data-part="card"><p class="ct">Nothing has run yet.</p><p class="cw">Open a test to try it yourself.</p></section>`;
   const next = (/ · next check (.+)$/.exec(J.status || '') || [])[1];
@@ -1406,7 +1424,7 @@ function wireHome() {
   if (HS.spotOpen && HS.spot) fixAll(J.project, HS.spot);
   const more = $('more'), sm = $('showme');
   if (sm) sm.onclick = () => {
-    if (more.innerHTML) { more.innerHTML = ''; sm.textContent = 'Show me'; sm.setAttribute('aria-expanded', 'false'); holdHome = false; return; }
+    if (more.innerHTML) { more.innerHTML = ''; sm.textContent = 'See what changed'; sm.setAttribute('aria-expanded', 'false'); holdHome = false; return; }
     holdHome = true; sm.textContent = 'Hide'; sm.setAttribute('aria-expanded', 'true');
     if (S.broke.length) { const x = R.find(r => r.name === S.broke[0]); more.innerHTML = bigShot(x && x.pic, 'The screen where it broke', 'bigshot'); }
     else if (S.closeup) more.innerHTML = closeup(S.closeup, more.clientWidth || 720);
@@ -1469,7 +1487,7 @@ function spotRows(D, projectId) {
   for (const g of D.groups) for (const F of g.items) {
     const P = F.places.find(x => x.src) || null;
     const pic = P ? { src: P.src, width: P.width, height: P.height, boxes: P.boxes, mark: null } : null;
-    const state = F.request ? `<span class="s">${STEP_W[F.request.state] || 'Sent'}</span>` : F.sent ? '<span class="s">Sent</span>' : `<span class="s">${esc(sevWord(F.severity))}</span>`;
+    const state = F.request ? `<span class="s">${STEP_W[F.request.state] || 'Sent'}</span>` : F.sent ? '<span class="s">Sent</span>' : '<span class="s"></span>';
     h += `<a class="row trow spot" data-sig="${esc(F.sig)}"${F.sent ? ' data-sent=""' : ''} href="/watch/finding?sig=${encodeURIComponent(F.sig)}&project=${encodeURIComponent(projectId || '')}" title="${esc(g.words)}"><span class="w"></span><span class="m"></span>${pv(pic, '', 'spot') || tile('spot')}<span class="t">${esc(F.title)}</span>${state}<span class="tm chev">›</span></a>`;
   }
   return h + '</div>';
@@ -1519,7 +1537,7 @@ function fixAll(projectId, D) {
     pop.querySelector('#allyes').focus();
   };
   const n = count(), left = unsent();
-  box.innerHTML = !n ? '' : left ? '<button class="rt-btn go" id="fixall" type="button" aria-haspopup="dialog" aria-expanded="false">Fix all</button>'
+  box.innerHTML = !n ? '' : left ? `<button class="rt-btn go" id="fixall" type="button" aria-haspopup="dialog" aria-expanded="false">${n === 1 ? 'Fix it' : `Fix all ${n}`}</button>`
     : `<span class="done" role="status">${esc((D.all && D.all.line) || `Sent ${n} to your agent`)}</span>`;
   const b = document.getElementById('fixall'); if (b) b.onclick = ask;
 }

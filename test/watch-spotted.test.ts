@@ -467,7 +467,7 @@ test("the window: one line until opened, then one row per finding with its real 
   await pg.click("#spotline");
   await pg.waitForSelector("a.spot");
   const text = (sel: string) => pg.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
-  assert.deepEqual(await text("a.spot"), ["“Licences” and “Licence files” show the same items on one pageHigh›", "A Refresh button and “Updates every 10 s” on a page that could update itselfHigh›"]);
+  assert.deepEqual(await text("a.spot"), ["“Licences” and “Licence files” show the same items on one page›", "A Refresh button and “Updates every 10 s” on a page that could update itself›"]);
   assert.equal(await pg.locator("a.spot .pv img").count(), 2, "a real frame each");
   assert.equal(await pg.locator("a.spot .pv .bx").count(), 2, "with Retake's box over the spot");
   assert.equal(await pg.getAttribute("a.spot >> nth=0", "href"), "/watch/finding?sig=a1&project=portal");
@@ -522,8 +522,8 @@ test("the window: Fix all beside the count once the list is open, the one accent
   assert.equal(await pg.locator("#fixall").count(), 0, "closed: no Fix all");
   await pg.click("#spotline");
   await pg.waitForSelector("#fixall");
-  assert.equal((await pg.textContent("#fixall"))!.trim(), "Fix all");
-  assert.deepEqual(await pg.$$eval(".go", (els) => els.map((e) => e.textContent)), ["Fix all"], "the list open: Fix all is the one accent");
+  assert.equal((await pg.textContent("#fixall"))!.trim(), "Fix all 2");
+  assert.deepEqual(await pg.$$eval(".go", (els) => els.map((e) => e.textContent)), ["Fix all 2"], "the list open: Fix all is the one accent, saying how many");
   assert.ok(await pg.$eval(".spothead", (h) => !!h.querySelector("#spotline") && !!h.querySelector("#fixall")), "beside the count");
   const focused = () => pg.evaluate(() => document.activeElement && document.activeElement.id);
   // Pressing Fix all alone sends nothing: it asks.

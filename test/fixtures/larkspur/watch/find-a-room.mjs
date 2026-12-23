@@ -1,3 +1,4 @@
+// Find a room for six: Rooms for six or more are listed.
 import { signInAsMaya, viewport } from './_larkspur.mjs';
 export { viewport };
 export const title = 'Find a room for six';

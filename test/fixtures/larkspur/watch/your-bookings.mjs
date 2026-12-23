@@ -1,3 +1,4 @@
+// Your bookings: Your bookings lists the four coming up.
 import { signInAsMaya, viewport } from './_larkspur.mjs';
 export { viewport };
 export const title = 'Your bookings';
