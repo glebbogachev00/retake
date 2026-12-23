@@ -141,6 +141,8 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 - **The left side, three versions: none pleasant; the current kept.** Asked for references of what
   looks pleasant, he said: "just keep that design, you create friction for me, I have to now go and
   look, this is friction for the user as well." *(23 Dec 2026)*
+- **The left side: the instrument, kept.** "we can use this one for the side menu", with the left
+  side staying still and only the video section (the cards) scrolling. *(23 Dec 2026)*
 - **Next: Retake's look.** "Right now, retake, it looks okay, but it looks quite generic and easily
   repeatable." Three concepts from film-making, each built on B: the set (slate, takes, Print),
   the camera (monitor, tally light, timecode), the dailies (contact sheet, grease-pencil marks).
