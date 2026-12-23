@@ -74,6 +74,9 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 ## Picks so far
 
 - **Watch's project screen: B, status beside the run.** "About 80% there." *(23 Dec 2026)*
+- **Prototype's switcher, round 2 (a strip along the bottom): too crowded.** "I think it's a little
+  bit too crowded now, or maybe not visually clean… experiment with something on the side, but
+  makes it way more apparent." *(23 Dec 2026)*
 - **Next: Retake's look.** "Right now, retake, it looks okay, but it looks quite generic and easily
   repeatable." Three concepts from film-making, each built on B: the set (slate, takes, Print),
   the camera (monitor, tally light, timecode), the dailies (contact sheet, grease-pencil marks).
