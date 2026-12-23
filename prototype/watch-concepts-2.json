@@ -25,10 +25,10 @@
       "try": "Its concept fills this in."
     },
     "timeline": {
-      "name": "The editing timeline",
+      "name": "Hard Cut",
       "spectrum": "balanced",
-      "idea": "Not built yet: the screen as it is.",
-      "try": "Its concept fills this in."
+      "idea": "The run as an editor's timeline: each test a clip as long as its real seconds, its own picture along it, chapters as bands; a big viewer plays the clip you hover from the moment that matters.",
+      "try": "Hover a clip to play its test in the viewer, then start a run and watch the red playhead move through the test being checked."
     },
     "bench2": {
       "name": "The test bench",
