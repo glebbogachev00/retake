@@ -111,15 +111,23 @@ this round of Watch's project screen), and it lives in its own files:
 
 ```
 { working, status, headline, ran, passed, broke, different,
+  checked, next,                 // at rest: "today at 15:50", "tonight at 02:00"; null while a run goes
+  card: { kind, journey },       // what the screen's card is about: broke (journey: the first that broke),
+                                 // different, passed, ask or none
   current,                       // the title of the test a run is on now, or null
   run: { startedAt },            // when the run on screen started
   checking: { n, total, title, order: [titles, in the order the run checks them], startedAt } | null,
   tests: [{ name, title, status, chapter, at, seconds, steps, failAt,
             about,                    // what it checks, in its own words, or null (never made up)
+            happened,                 // what happened, in Watch's words: why it broke, or what reads differently
             picture, video, moment,   // its frame, its session video, the second that matters in it
             href,                     // where it opens: the same moment its card opens
             now }] }                  // in the run's order
 ```
+
+**The screen's own actions** a concept may call from what it draws: `retakeScreen.expected(journey,
+button)` accepts one test's difference as expected, as that test's own page does. Nothing else is
+added: everything else a concept draws opens a test's `href`, or is the screen's own control.
 
 **It may** build its own view from that state: its own elements, cards, a big monitor, a timeline,
 a chart; and hide the screen's own run of cards when it draws a working equivalent. **It may not**

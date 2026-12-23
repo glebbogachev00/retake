@@ -1155,6 +1155,13 @@ const preview = (() => {
   return { stop, gone() { if (on && !on.isConnected) { if (vid) vid.pause(); on = null; vid = null; } }, get on() { return on; } };
 })();
 
+// ---------- the screen's own actions, for a concept that draws its own way to them ----------
+/* Only what the screen already does: accept one test's difference as expected (as its own page does), and
+   open a test's moment. Nothing new; a concept may call these from what it draws. */
+window.retakeScreen = Object.freeze({
+  async expected(journey, btn) { if (btn) btn.disabled = true; await api('/api/watch/expected', { journey }); lastHtml = null; home(); },
+});
+
 // ---------- Retake Prototype: a concept's look over the same screen ----------
 /* Retake sets localStorage["retake.version"] to `current` or a concept's id and sends a retake:version event
    when it changes. A concept is a look, never other data or other wiring: src/ui/concepts/<id>.css (every rule
@@ -1173,7 +1180,18 @@ const concept = (() => {
     P.ranList.forEach(([x, i]) => hrefs.set(x.name, P.hrefOf(x, i)));
     P.notRun.forEach(([x, i]) => hrefs.set(x.name, P.notRunHref(x, i)));
     const starts = P.R.map(x => x.at).filter(Boolean).sort();
+    // What happened to a test, in Watch's own words: why it broke, or what now reads differently.
+    const happened = x => {
+      if (x.status === 'failed') { const w = x.reason ? (/ failed: (.+)$/.exec(x.reason) || [])[1] || x.reason : ''; return w ? w[0].toUpperCase() + w.slice(1).replace(/([^.!?])$/, '$1.') : null; }
+      if (x.status === 'changed') { const w = P.S.each && P.S.each[x.name]; return w ? w[0].toUpperCase() + w.slice(1).replace(/([^.!?])$/, '$1.') : null; }
+      return null;
+    };
+    // When it was checked and when it is checked next, from the status line at rest ("Checked today at 15:50 · next check tonight at 02:00").
+    const at = /^Checked (.+?) · next check (.+)$/.exec(P.J.status || '');
     return F({
+      checked: at ? at[1] : null, next: at ? at[2] : null,
+      // What the screen's own card is about: the first test that broke (its next move sends every one that broke), or all that look different, or none.
+      card: F({ kind: P.J.ask ? 'ask' : P.S.broke.length ? 'broke' : P.S.different.length ? 'different' : P.ran.length ? 'passed' : 'none', journey: P.S.broke[0] || null }),
       working: !!(C || P.J.live), status: P.J.status || '', headline: P.headline,
       ran: P.ran.length, passed: P.passed, broke: P.S.broke.length, different: P.S.different.length,
       // A run going now: how far, the test it is on, and the order it checks them in (titles).
@@ -1185,7 +1203,7 @@ const concept = (() => {
       tests: F(P.R.map(x => F({
         name: x.name, title: x.short || x.title, status: x.status || null, chapter: x.chapter || null, at: x.at || null, seconds: x.seconds || 0,
         steps: x.steps || 0, failAt: x.failAt || null, picture: x.pic && x.pic.src ? x.pic.src : null, video: x.video || null, moment: x.moment ?? null,
-        href: hrefs.get(x.name) || null, now: !!(C && C.current === x.name), about: x.about || null,
+        href: hrefs.get(x.name) || null, now: !!(C && C.current === x.name), about: x.about || null, happened: happened(x),
       }))),
     });
   };

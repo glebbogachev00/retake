@@ -352,6 +352,16 @@ test("the project screen is status beside the run, with no version set; a concep
     assert.deepEqual(await page.evaluate("window.got2[2]"), ["pay", "Pay", "failed", "/watch-files/s3/snapshots/step-01.png", "/watch-files/s3/session.mp4", 1.5, "/watch/run#3", 6, true, false]);
     assert.deepEqual(await page.evaluate("window.got2[3]"), ["later", "Cancel a booking", null, null, null, null, "/watch/j/later", 0, false, false]);
     assert.deepEqual(await page.evaluate("window.run2"), ["at", null, null]);
+    // What happened, in Watch's own words; what the screen's card is about; when it was checked and is next.
+    await page.evaluate(`window.retakeConcept('probe', { paint(app, s) { window.got3 = [s.tests.map((t) => t.happened), s.card.kind, s.card.journey, s.checked, s.next]; }, leave() { window.left = true; } })`);
+    await page.evaluate("dispatchEvent(new CustomEvent('retake:version', { detail: 'probe' }))");
+    assert.deepEqual(await page.evaluate("window.got3"), [[null, null, "Failed at step 2: Press Pay — No button.", null], "broke", "pay", "today at 09:12", "tonight at 02:00"]);
+    // The screen's own actions, for what a concept draws: one test's difference accepted, as its own page does.
+    const posted: unknown[] = [];
+    page.on("request", (r) => { if (r.url().endsWith("/api/watch/expected")) posted.push(r.postDataJSON()); });
+    await page.evaluate("window.retakeScreen.expected('book')");
+    await until(page, async () => posted.length === 1);
+    assert.deepEqual(posted, [{ journey: "book" }]);
     await page.evaluate("localStorage.setItem('retake.version', 'current'); dispatchEvent(new CustomEvent('retake:version', { detail: 'current' }))");
     assert.equal(await page.evaluate("window.left"), true);
     // The working state: a run going now.

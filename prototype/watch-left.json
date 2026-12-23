@@ -1,0 +1,28 @@
+{
+  "screen": "Watch’s project screen",
+  "url": "http://localhost:4327/watch",
+  "versions": {
+    "current": {
+      "idea": "The left side as it is: the headline, the status line, the marks bar and one card.",
+      "try": "Read the left side, then press 2 to 4 to see it three other ways; the cards on the right stay."
+    },
+    "left1": {
+      "name": "The list",
+      "spectrum": "minimal",
+      "idea": "One line for what is happening, the verdict once, then every problem with its next move.",
+      "try": "Find everything that needs you without reading the cards."
+    },
+    "left2": {
+      "name": "One at a time",
+      "spectrum": "balanced",
+      "idea": "The problem that needs you most as a proper card; the others as small cards under it.",
+      "try": "Do the first thing on the card, then look at what else needs you."
+    },
+    "left3": {
+      "name": "The instrument",
+      "spectrum": "maximal",
+      "idea": "A calm panel of readings: how many need you, what passed, broke and looks different, then the problems.",
+      "try": "Read the numbers, then open what needs you."
+    }
+  }
+}
