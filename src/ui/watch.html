@@ -156,19 +156,56 @@
   .sheet .url { font-size:var(--small); text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere; }
   .sheet .err:empty { display:none; }
 
-  /* ---------- the project screen: status beside the run ----------
-     How it went and the next move hold still on the left; the run is beside them. The screen is its own
-     container, so it fits the room it is given (beside Retake's panel, say), not the window. */
+  /* ---------- the project screen: the instrument beside the run ----------
+     How it went and what needs you hold still on the left; only the run, the cards, scrolls beside it, on its
+     own. The screen is its own container, so it fits the room it is given, not the window. */
+  .col.home { padding-bottom:0; }
   .home { container-type:inline-size; }
   .home .beside { display:grid; grid-template-columns:400px minmax(0,1fr); gap:72px; align-items:start; }
-  .home .side { position:sticky; top:130px; display:grid; gap:0; }   /* where it already sits (header 58 + 72): it never moves, only stays */
-  .home .side .head { display:grid; gap:10px; margin-bottom:24px; }
-  .home .segs { display:flex; gap:4px; margin:0 0 32px; }
-  .home .segs i { flex:1; height:6px; border-radius:3px; background:var(--line-dark); }
-  .home .segs i.ok { background:var(--muted); }
-  .home .segs i.chg { background:var(--amber); }
-  .home .segs i.fail { background:var(--fail); }
-  .home .card { padding:28px 30px; }
+  .home .side { display:grid; gap:0; padding-bottom:48px; }
+  .home .main { padding-bottom:140px; }
+  /* the instrument: one calm panel, every number labelled */
+  .home .ins { padding:24px; border-radius:18px; background:var(--soft); }
+  .home .ins-whose { margin:0 0 14px; font-size:var(--small); font-weight:600; line-height:1.4; letter-spacing:0; }
+  .home .ins-k { margin:0; font-size:var(--small); color:var(--muted); }
+  .home .ins-big { margin:2px 0 0; font-size:64px; font-weight:600; line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+  .home .ins-big.fail { color:var(--fail); }
+  .home .ins-big.chg { color:var(--amber-ink); }
+  .home .ins-reads { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; margin:22px 0 0; padding-top:18px; border-top:1px solid var(--line-dark); }
+  .home .ins-reads.two { grid-template-columns:repeat(2, minmax(0,1fr)); margin-top:18px; }
+  .home .ins-reads > div { margin:0; }
+  .home .ins-reads dt { font-size:var(--small); color:var(--muted); }
+  .home .ins-reads dd { margin:2px 0 0; font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .home .ins-reads.two dd { font-size:var(--body); }
+  .home .ins-run { margin-top:18px; padding-top:18px; border-top:1px solid var(--line-dark); }
+  .home .ins-v { margin:2px 0 0; font-weight:600; font-variant-numeric:tabular-nums; }
+  .home .ins-v span { font-weight:400; color:var(--muted); }
+  .home .ins-bar { display:block; height:3px; margin-top:10px; border-radius:2px; background:var(--line); overflow:hidden; }
+  .home .ins-bar i { display:block; height:100%; background:var(--amber); transition:width .4s var(--ease); }
+  /* then each problem, one under another between fine lines: the card first, with its own moves */
+  .home .ins-list { margin-top:12px; }
+  .home .mk { display:inline-block; width:18px; margin-right:8px; font-size:var(--small); font-weight:700; color:var(--muted); }
+  .home .mk.fail { color:var(--fail); }
+  .home .mk.chg { color:var(--amber-ink); }
+  .home .card { background:none; border-radius:0; padding:18px 0; gap:0; border-top:1px solid var(--line-dark); }
+  .home .card .ct { font-weight:600; font-size:var(--body); }
+  .home .card .cw { margin-top:4px; color:var(--muted); font-size:14px; line-height:1.45; }
+  .home .card .btns { margin-top:12px; }
+  .home .card:has(.mk) .cw, .home .card:has(.mk) .btns, .home .card:has(.mk) .said { padding-left:26px; }
+  .home .ins-row { padding:18px 0; border-top:1px solid var(--line); }
+  .home .ins-row:last-child { border-bottom:1px solid var(--line); }
+  .home .ins-name { margin:0; font-weight:600; }
+  .home .ins-what { margin:4px 0 0; padding-left:26px; color:var(--muted); font-size:14px; line-height:1.45; }
+  .home .ins-moves { display:flex; align-items:center; gap:16px; margin-top:12px; padding-left:26px; }
+  .home .ins-moves .rt-quiet { padding:0; }
+  .home .ins-ok { min-height:36px; padding:6px 14px; }
+  /* Laptop: each side scrolls on its own, inside the window; the cards have room to lift without being clipped. */
+  @container (min-width: 961px) {
+    .home .beside { align-items:stretch; height:calc(100dvh - 58px - 72px - var(--retake-room, 0px)); }
+    .home .side, .home .main { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+    .home .main { padding:10px 16px 48px; margin:-10px -16px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .home .ins-bar i { transition:none; } }
   .home .main .grp:first-child { margin-top:0; }
   /* each test a proper card: one surface, one padding all round, soft corners; its own picture inside, with
      smaller corners and a fixed ratio; then its name, what it checks, and how it went */
@@ -208,7 +245,7 @@
   .home .tcard:focus-visible { outline:2px solid var(--amber-ink); outline-offset:4px; }
   @media (max-width: 600px) { .home .cards { grid-template-columns:1fr; gap:16px; } }
   @media (prefers-reduced-motion: reduce) { .home .tcard, .home .tcard.playing { transform:none; transition:none; } }
-  @container (max-width: 960px) { .home .beside { grid-template-columns:1fr; gap:56px; } .home .side { position:static; } }
+  @container (max-width: 960px) { .home .beside { grid-template-columns:1fr; gap:56px; } }
 
   /* ---------- what was spotted: one row until opened; Fix all heads the list ---------- */
   .fixbar { display:flex; justify-content:space-between; align-items:center; gap:12px 16px; flex-wrap:wrap; padding:14px 6px; border-bottom:1px solid var(--line); font-size:var(--small); color:var(--muted); }
@@ -1105,23 +1142,59 @@ function homeParts() {
 /** The project screen: status beside the run. Every part a concept may restyle carries data-part (docs/prototype.md, "Concepts"). */
 function drawHome() {
   const P = homeParts();
-  // One mark per test, in the run's order: what was checked and how it went, before reading a word.
-  const segs = P.R.map(x => { const [, mc, w] = x.status ? markOf(x) : ['', '', 'Not run']; return `<i class="${x.status === 'unchanged' ? 'ok' : mc || 'none'}" data-status="${esc(x.status || 'none')}" title="${esc((x.short || x.title) + ': ' + (x.status === 'skipped' ? 'Skipped' : w))}"></i>`; }).join('');
-  let h = `<div class="col wide home" data-part="screen"><div id="sharebox" data-part="share"></div><div class="beside"><div class="side" data-part="side">`;
-  h += `<div class="head"><h1 class="title" data-part="headline">${esc(P.headline)}</h1>${P.check}</div>`;
-  h += `<div class="segs" data-part="marks" aria-hidden="true">${segs}</div>`;
-  h += P.card;
+  const J = P.J, S = P.S, R = P.R, C = J.checking;
+  // ---- the left side, the instrument: how many need you, the readings, the run, then each problem ----
+  const counts = { passed: R.filter(x => x.status === 'unchanged').length, broke: S.broke.length, different: S.different.length };
+  const need = counts.broke + counts.different;
+  // Whose results these are, so they are never read as the run going now.
+  const whose = C || J.live ? 'Latest results' : !P.ran.length ? 'Not run yet' : /^(Today|Yesterday|Last night)$/.test(P.word) ? `${P.word}’s run` : `The run on ${P.word}`;
+  const at = /^Checked (.+?) · next check (.+)$/.exec(J.status || '');
+  let when;
+  if (C) {
+    // About how long is left, from this run's own pace so far.
+    let left = '';
+    if (C.startedAt && C.n > 1) { const ms = (Date.now() - Date.parse(C.startedAt)) / (C.n - 1) * (C.total - C.n + 1); if (Number.isFinite(ms) && ms > 0) left = ms < 60000 ? 'under a minute left' : `about ${Math.round(ms / 60000)} min left`; }
+    when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-v">${C.n} of ${C.total}${left ? ` <span>· ${esc(left)}</span>` : ''}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="${Math.round((C.n - 1) / C.total * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.round((C.n - 1) / C.total * 100)}%"></i></span></div>`;
+  } else if (at) {
+    when = `<dl class="check ins-reads two" data-part="status"><div><dt>Checked</dt><dd>${esc(at[1])}</dd></div><div><dt>Next check</dt><dd>${esc(at[2])}</dd></div></dl>`;
+  } else when = `<p class="check ins-k" data-part="status">${esc(J.status || '')}</p>`;
+  let side = `<section class="ins" aria-label="How the run went"><h1 class="ins-whose" data-part="headline">${esc(whose)}</h1>`
+    + `<p class="ins-k">${need ? 'Need you' : 'Nothing needs you'}</p><p class="ins-big${counts.broke ? ' fail' : counts.different ? ' chg' : ''}">${need}</p>`
+    + `<dl class="ins-reads" data-part="marks">${[['Passed', counts.passed], ['Broke', counts.broke], ['Look different', counts.different]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
+    + when + '</section>';
+  // The screen's card is the first problem (its next move sends every one that broke); then every other problem,
+  // in Watch's own words, with the moves the window has for it.
+  const happened = x => {
+    const w = x.status === 'failed' ? (x.reason ? (/ failed: (.+)$/.exec(x.reason) || [])[1] || x.reason : '') : x.status === 'changed' ? (S.each && S.each[x.name]) || '' : '';
+    return w ? w[0].toUpperCase() + w.slice(1).replace(/([^.!?])$/, '$1.') : '';
+  };
+  const first = S.broke.length ? R.find(x => x.name === S.broke[0]) : null;
+  const rest = R.filter(x => x.status === 'failed').concat(R.filter(x => x.status === 'changed')).filter(x => x !== first);
+  const rows = rest.map(x => {
+    const fail = x.status === 'failed', i = R.indexOf(x);
+    const accept = !fail && first ? `<button class="rt-btn ins-ok" type="button" data-accept="${esc(x.name)}">That’s expected</button>` : '';
+    return `<div class="ins-row ${fail ? 'fail' : 'chg'}"><p class="ins-name"><span class="mk ${fail ? 'fail' : 'chg'}" aria-hidden="true">${fail ? '✕' : '△'}</span>${esc(x.short || x.title)}</p>`
+      + (happened(x) ? `<p class="ins-what">${esc(happened(x))}</p>` : '')
+      + `<div class="ins-moves">${accept}<a class="rt-quiet" href="${P.hrefOf(x, i)}" data-journey="${esc(x.name)}">Watch it</a></div></div>`;
+  }).join('');
+  side += `<div class="ins-list">${P.card}${rows}</div>`;
+  let h = `<div class="col wide home" data-part="screen"><div class="beside"><div class="side" data-part="side"><div id="sharebox" data-part="share"></div>${side}`;
   h += `</div><div class="main" data-part="main">`;
   h += P.agent;
   h += `<section class="grp" data-part="run">${P.runHead}${P.rows}${P.notRunRows}${P.spot}</section>`;
   h += P.earlier;
   h += '</div></div></div>';
   // What the screen is showing, for a concept's look: a run going now, and how the last one went.
-  const C = P.J.checking, root = document.documentElement;
-  root.dataset.run = C || P.J.live ? 'working' : P.ran.length ? 'done' : 'none';
-  root.dataset.result = P.S.broke.length ? 'broke' : P.S.different.length ? 'different' : P.ran.length ? 'passed' : 'none';
+  const root = document.documentElement;
+  root.dataset.run = C || J.live ? 'working' : P.ran.length ? 'done' : 'none';
+  root.dataset.result = S.broke.length ? 'broke' : S.different.length ? 'different' : P.ran.length ? 'passed' : 'none';
+  // Each side scrolls on its own: a redraw keeps where each was.
+  const keep = [...app.querySelectorAll('.home .side, .home .main')].map(e => e.scrollTop);
   const changed = paint(h);
-  if (changed) { wireHome(); preview.gone(); }
+  if (changed) {
+    app.querySelectorAll('.home .side, .home .main').forEach((e, k) => { if (keep[k]) e.scrollTop = keep[k]; });
+    wireHome(); preview.gone();
+  }
   concept.paint(P);
 }
 
@@ -1249,17 +1322,18 @@ function homeCard(J, R, S, seen, word) {
     const line = why ? why[0].toUpperCase() + why.slice(1).replace(/([^.!?])$/, '$1.') : x.reason || '';
     const watch = `/watch/run#${i + 1}`;
     const move = told ? `<a class="${quiet}" id="move" href="${watch}">Watch it</a>` : `<button class="${quiet}" id="move" type="button" data-move="tell">Tell your agent</button><a class="rt-quiet" href="${watch}">Watch it</a>`;
-    return `<section class="card" data-part="card"><p class="lab">${esc(lab)}</p><p class="ct">${esc(x.short || x.title || '')}</p>${line ? `<p class="cw">${esc(line)}</p>` : ''}
+    return `<section class="card" data-part="card" title="${esc(lab)}"><p class="ct"><span class="mk fail" aria-hidden="true">✕</span>${esc(x.short || x.title || '')}</p>${line ? `<p class="cw">${esc(line)}</p>` : ''}
       <div class="btns">${move}${x.pic ? '<button class="rt-quiet" id="showme" type="button" aria-expanded="false">Show me</button>' : ''}</div><p class="said" id="said">${told ? 'Sent to your agent · <a href="/watch/activity">follow it in Activity</a>' : ''}</p><div id="more"></div></section>`;
   }
   if (S.different.length) {
     const n = S.different.length;
     const what = S.what ? S.what[0].toUpperCase() + S.what.slice(1) : `${n} test${n === 1 ? '' : 's'} look different`;
-    return `<section class="card" data-part="card"><p class="lab">Looks different · ${n} test${n === 1 ? '' : 's'}</p><p class="ct">${esc(what.replace(/([^.!?])$/, '$1.'))}</p>
+    return `<section class="card" data-part="card"><p class="ct"><span class="mk chg" aria-hidden="true">△</span>${esc(what.replace(/([^.!?])$/, '$1.'))}</p>
       <div class="btns"><button class="${quiet}" id="move" type="button" data-move="expected">That’s expected</button><a class="rt-quiet" href="${runHref}">${esc(runWordBtn)}</a>${S.closeup ? '<button class="rt-quiet" id="showme" type="button" aria-expanded="false">Show me</button>' : ''}</div><p class="said" id="said"></p><div id="more"></div></section>`;
   }
-  if (!ran.length) return `<section class="card" data-part="card"><p class="lab">Not run yet</p><p class="ct">Nothing has run yet.</p><p class="cw">Open a test below to try it yourself.</p></section>`;
-  return `<section class="card" data-part="card"><p class="lab">All ${ran.length} passed</p><p class="ct">Nothing broke, and nothing looks different.</p><div class="btns"><a class="${quiet}" id="move" href="${runHref}">${esc(runWordBtn)}</a></div></section>`;
+  if (!ran.length) return `<section class="card" data-part="card"><p class="ct">Nothing has run yet.</p><p class="cw">Open a test to try it yourself.</p></section>`;
+  const next = (/ · next check (.+)$/.exec(J.status || '') || [])[1];
+  return `<section class="card" data-part="card"><p class="ct">Nothing needs you.</p>${next ? `<p class="cw">The next check is ${esc(next)}.</p>` : ''}<div class="btns"><a class="${quiet}" id="move" href="${runHref}">${esc(runWordBtn)}</a></div></section>`;
 }
 
 /** The runs before this one, a line a day. */
@@ -1288,6 +1362,8 @@ function wireHome() {
     if (S.broke.length) { const x = R.find(r => r.name === S.broke[0]); more.innerHTML = bigShot(x && x.pic, 'The screen where it broke', 'bigshot'); }
     else if (S.closeup) more.innerHTML = closeup(S.closeup, more.clientWidth || 720);
   };
+  // One test's difference accepted, as its own page does.
+  app.querySelectorAll('[data-accept]').forEach(b => b.onclick = async () => { b.disabled = true; await api('/api/watch/expected', { journey: b.dataset.accept }); lastHtml = null; home(); });
   const mv = $('move');
   if (mv && mv.dataset.move === 'expected') mv.onclick = async () => { mv.disabled = true; await api('/api/watch/expected', { project: J.project }); lastHtml = null; home(); };
   if (mv && mv.dataset.move === 'tell') mv.onclick = () => tellFromHome(J.project, S.broke, mv);

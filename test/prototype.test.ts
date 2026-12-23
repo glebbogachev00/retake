@@ -374,7 +374,7 @@ test("the project screen is status beside the run, with no version set; a concep
     await p2.evaluate(`window.retakeConcept('probe2', { paint(app, s) { window.w = [s.current, s.checking.order.join('|'), s.checking.n, s.tests.filter((t) => t.now).map((t) => t.name)]; } })`);
     await p2.evaluate("localStorage.setItem('retake.version', 'probe2'); dispatchEvent(new CustomEvent('retake:version', { detail: 'probe2' }))");
     assert.deepEqual(await p2.evaluate("window.w"), ["Pay", "Sign in|Book a room|Pay|Cancel a booking", 3, ["pay"]]);
-    assert.match(await p2.textContent('[data-part="status"]') ?? "", /Checking now: 3 of 4, Pay/);
+    assert.match(await p2.textContent('[data-part="status"]') ?? "", /^Checking now3 of 4 · (under a minute|about \d+ min) left$/);
   } finally { await browser.close(); }
 });
 
@@ -505,5 +505,35 @@ test("a test's card is a proper card: one surface and one padding, its picture i
     await ph.waitForSelector(".tcard");
     assert.equal(await ph.$eval(".cards", (e) => getComputedStyle(e).gridTemplateColumns.split(" ").length), 1);
     assert.equal(await ph.$eval(".tcard", (c) => new Set([getComputedStyle(c).paddingTop, getComputedStyle(c).paddingLeft]).size), 1);
+  } finally { await browser.close(); }
+});
+
+test("the instrument holds still on the left while only the run scrolls, on its own; a redraw keeps the place; a phone scrolls as one page", { timeout: 120_000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 700 } });
+    await serveWindow(page);
+    await page.goto(`${BASE}/watch`);
+    await page.waitForSelector(".tcard");
+    await page.waitForTimeout(300);
+    const look = () => page.evaluate(`(() => { const m = document.querySelector('.home .main'), s = document.querySelector('.home .side'); return { page: document.documentElement.scrollHeight <= innerHeight + 1, mainScrolls: m.scrollHeight > m.clientHeight, main: Math.round(m.scrollTop), side: Math.round(document.querySelector('.ins').getBoundingClientRect().top), sideOwn: getComputedStyle(s).overflowY, wide: document.documentElement.scrollWidth <= innerWidth }; })()`) as Promise<Record<string, unknown>>;
+    const before = await look();
+    assert.deepEqual([before.page, before.mainScrolls, before.sideOwn, before.wide], [true, true, "auto", true], "the window does not scroll; the run does, and the left can on its own");
+    const r = await page.evaluate(`(() => { const b = document.querySelector('.home .main').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 200 }; })()`) as { x: number; y: number };
+    await page.mouse.move(r.x, r.y);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(300);
+    const after = await look();
+    assert.ok((after.main as number) > 0, "the run scrolled");
+    assert.equal(after.side, before.side, "the instrument did not move");
+    // A redraw (a run going on redraws every few seconds) keeps the place.
+    await page.evaluate("lastHtml = ''; drawHome()");
+    assert.equal((await look()).main, after.main);
+    // A phone: one column, the page scrolls as one.
+    const ph = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await serveWindow(ph);
+    await ph.goto(`${BASE}/watch`);
+    await ph.waitForSelector(".tcard");
+    assert.deepEqual(await ph.evaluate(`[getComputedStyle(document.querySelector('.home .main')).overflowY, document.documentElement.scrollHeight > innerHeight, document.documentElement.scrollWidth <= innerWidth]`), ["visible", true, true]);
   } finally { await browser.close(); }
 });

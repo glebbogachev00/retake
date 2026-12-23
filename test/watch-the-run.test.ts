@@ -363,12 +363,16 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   await page.goto("http://h.test/watch");
   await page.waitForSelector(".tcard");
   const text = (sel: string) => page.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
-  // Did it pass: one line, and what is happening and when next beside it.
-  assert.equal(await page.textContent(".head .title"), "Last night: 1 broke, 1 looks different");
-  assert.deepEqual(await text(".head .check"), ["Checked today at 03:00 · next check tonight at 03:00"]);
-  // What to do next: one card, one ink button.
-  assert.deepEqual(await text(".card .lab"), ["Broke · Paying · step 1 of 3"]);
-  assert.deepEqual(await text(".card .ct"), ["Pay, on a phone"]);
+  // Did it pass: the instrument. Whose results, how many need you, the readings, when it was checked and is next.
+  assert.equal(await page.textContent(".ins-whose"), "Last night’s run");
+  assert.deepEqual(await text(".ins .ins-k"), ["Need you"]);
+  assert.equal(await page.textContent(".ins-big"), "2");
+  assert.deepEqual(await text(".ins-reads:not(.two) > div"), ["Passed1", "Broke1", "Look different1"]);
+  assert.deepEqual(await text(".ins-reads.two > div"), ["Checkedtoday at 03:00", "Next checktonight at 03:00"]);
+  // What to do next: the problems, the first with the one ink button, the other with its own moves.
+  assert.deepEqual(await text(".card .ct"), ["✕Pay, on a phone"]);
+  assert.equal(await page.getAttribute(".card", "title"), "Broke · Paying · step 1 of 3", "where it broke, on a hover, not as a label line");
+  assert.deepEqual(await text(".ins-row .ins-name"), ["△Pay"]);
   assert.deepEqual(await text(".card .cw"), ["No basket."]);
   assert.deepEqual(await page.$$eval(".go", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Tell your agent"], "the one accent");
   assert.equal(await page.getAttribute(".card a.rt-quiet", "href"), "/watch/run#3", "Watch it plays the one that broke");

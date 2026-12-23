@@ -193,7 +193,8 @@ export function switcherScript(p: Prototype): string {
     if (!room || !root) return;
     const bar = root.querySelector('.bar');
     const h = bar ? Math.ceil(bar.getBoundingClientRect().height) : 0;
-    const css = 'html{padding-bottom:' + h + 'px!important;scroll-padding-bottom:' + (h + 12) + 'px!important}';
+    // (--retake-room: for a page whose parts scroll on their own, inside the window, above the bar.)
+    const css = ':root{--retake-room:' + h + 'px}html{padding-bottom:' + h + 'px!important;scroll-padding-bottom:' + (h + 12) + 'px!important}';
     if (css === roomFor) return;
     roomFor = css;
     room.replaceSync(css);
