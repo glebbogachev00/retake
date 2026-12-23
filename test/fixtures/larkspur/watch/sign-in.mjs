@@ -1,4 +1,4 @@
-// Sign in: Maya signs in and Today shows her next booking.
+// Sign in: Maya signs in and sees her next booking.
 import { signInAsMaya, viewport } from './_larkspur.mjs';
 export { viewport };
 export const title = 'Sign in';

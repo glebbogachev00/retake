@@ -15,6 +15,7 @@ import {
   writeDeploys, writeLastRun, writeProgress, type Fingerprint, type OriginState, type Trigger,
 } from "./deploys.js";
 import { failureLine, type RunRecord } from "./journey-store.js";
+import { checkOrder } from "./run.js";
 import { gate, journeyMeta } from "./spaces.js";
 import type { Looker } from "./spotted.js";
 import fs from "node:fs";
@@ -41,11 +42,13 @@ export async function runBatch(o: {
     const { runJourney } = await import("./journeys.js");
     return runJourney({ root: o.root, name: j.name, file: j.file, out: o.out, scheduled: o.scheduled, headed: o.headed, log });
   });
-  // Journeys that only read go first, so what a data journey makes is not there yet when they look.
+  // Journeys that only read go first (within the chapters' order), so what a data journey makes is not there yet when they look.
   const writes = (j: { file: string }) => { try { return journeyMeta(fs.readFileSync(j.file, "utf8")).changesData; } catch { return false; } };
   const waitsToBeAsked = (j: { file: string }) => { try { return journeyMeta(fs.readFileSync(j.file, "utf8")).onlyWhenAsked; } catch { return false; } };
   if (!o.asked) o = { ...o, journeys: o.journeys.filter((j) => !waitsToBeAsked(j)) };
-  const ordered = [...o.journeys.filter((j) => !writes(j)), ...o.journeys.filter((j) => writes(j))];
+  // The order the project screen shows them in (its chapters), so the page never reshuffles while a run goes.
+  const titleOf = (j: { name: string; file: string }) => { try { return journeyMeta(fs.readFileSync(j.file, "utf8")).title ?? j.name; } catch { return j.name; } };
+  const ordered = checkOrder(o.root, o.journeys, { title: titleOf, writes });
   // How far it has got, for the window: written before each journey, gone when the run ends.
   const progress = (done: number, current: string | null) => writeProgress(o.root, { pid: process.pid, startedAt: startedAt.toISOString(), total: ordered.length, done, current, names: ordered.map((j) => j.name) });
   try {

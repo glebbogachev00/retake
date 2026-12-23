@@ -259,6 +259,12 @@ ending ", on a phone") plays right after its laptop journey, and what the
 chapters leave out comes last. With no chapters, the run plays in the order
 the journeys ran.
 
+A run checks a project's journeys in that same order, so the project screen
+keeps one order at rest and while a run goes: nothing reshuffles. Journeys
+that only read still go before the ones that change data; a data journey that
+the chapters put before a read waits until the reads are done, and the screen
+shows it there too.
+
 ### Try one yourself
 
 `retake watch try <journey>` runs a journey with you doing the pressing and

@@ -13,7 +13,7 @@ import { spawnSync } from "node:child_process";
 import { chromium, type Route } from "playwright";
 import { baselineDir, readLast, writeRun, type Baseline, type RunRecord } from "../src/watch/journey-store.js";
 import { encodePng, type Snapshot, type StepChange } from "../src/watch/compare.js";
-import { chapterOf, checkedLine, declaredChapters, nextWhen, runOrder, type RunRow } from "../src/watch/run.js";
+import { chapterOf, checkedLine, checkOrder, declaredChapters, nextWhen, readsFirst, runOrder, type RunRow } from "../src/watch/run.js";
 import { runBatch } from "../src/watch/auto.js";
 import { readProgress } from "../src/watch/deploys.js";
 import { rewording, stop, tellStory, type StoryRow } from "../src/watch/story.js";
@@ -83,6 +83,31 @@ test("while a run of several journeys goes, how far it has got is kept; when it 
     runner: async (j) => { const p = readProgress(root); seen.push(p ? `${p.done + 1} of ${p.total}: ${p.current}` : null); return { journey: j.name, title: j.name, at: new Date().toISOString(), session: "", dir: "", status: "unchanged", scheduled: false, error: null, steps: 1, changes: [] }; } });
   assert.deepEqual(seen, ["1 of 3: one", "2 of 3: two", "3 of 3: three"]);
   assert.equal(readProgress(root), null);
+});
+
+test("a run checks a project's tests in the order its screen shows them: the chapters, each phone variant after its laptop test, reads before writes", async () => {
+  const root = workspace();
+  const proj = path.join(root, "watch", "larkspur");
+  fs.mkdirSync(proj, { recursive: true });
+  const w = (n: string, data = false) => fs.writeFileSync(path.join(proj, `${n}.mjs`), `export const title = ${JSON.stringify(n)};\n${data ? "export const changesData = true;\n" : ""}export default async () => {};\n`);
+  for (const n of ["book-a-room", "book-a-room-phone", "find-a-room", "find-a-room-phone", "sign-in", "sign-in-phone", "your-bookings"]) w(n);
+  w("cancel", true);
+  fs.writeFileSync(path.join(proj, "project.json"), JSON.stringify({ name: "Larkspur", chapters: [
+    { name: "Signing in", journeys: ["sign-in", "sign-in-phone"] }, { name: "Rooms", journeys: ["find-a-room", "find-a-room-phone", "book-a-room", "book-a-room-phone"] },
+    { name: "Bookings", journeys: ["cancel", "your-bookings"] },
+  ] }));
+  // In file-name order, as a folder lists them.
+  const files = fs.readdirSync(proj).filter((f) => f.endsWith(".mjs")).sort().map((f) => ({ name: f.replace(/\.mjs$/, ""), file: path.join(proj, f) }));
+  const ran: string[] = [];
+  await runBatch({ root, out: path.join(root, "outputs"), trigger: "hand", journeys: files, asked: true,
+    runner: async (j) => { ran.push(j.name); return { journey: j.name, title: j.name, at: new Date().toISOString(), session: "", dir: "", status: "unchanged", scheduled: false, error: null, steps: 1, changes: [] }; } });
+  // The data test comes before a read in the chapters, so it waits until the reads are done.
+  const want = ["sign-in", "sign-in-phone", "find-a-room", "find-a-room-phone", "book-a-room", "book-a-room-phone", "your-bookings", "cancel"];
+  assert.deepEqual(ran, want.filter((n) => ran.includes(n)));
+  assert.ok(ran.length >= 7, ran.join(", "));
+  assert.deepEqual(checkOrder(root, files, { title: (j) => j.name, writes: (j) => j.name === "cancel" }).map((j) => j.name), want);
+  // With no data test out of place, it is exactly the chapters.
+  assert.deepEqual(readsFirst(["a", "b", "c"], (n) => n === "c"), ["a", "b", "c"]);
 });
 
 // ---------- the sentence ----------
@@ -364,7 +389,7 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   await page.waitForSelector(".tcard");
   const text = (sel: string) => page.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
   // Did it pass: the instrument. Whose results, how many need you, the readings, when it was checked and is next.
-  assert.equal(await page.textContent(".ins-whose"), "Last night’s run");
+  assert.equal(await page.textContent(".ins-whose"), "Latest results", "one heading, at rest and during a run");
   assert.deepEqual(await text(".ins .ins-k"), ["Need you"]);
   assert.equal(await page.textContent(".ins-big"), "2");
   assert.deepEqual(await text(".ins-reads:not(.two) > div"), ["Passed1", "Broke1", "Look different1"]);

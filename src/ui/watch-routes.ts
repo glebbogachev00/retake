@@ -71,7 +71,7 @@ import { acceptLast, baselineDir, journeyNameOk, journeyStates, listJourneys, mo
 import { describeChange, maskEmails, shownStep } from "../watch/compare.js";
 import { groupName } from "../watch/names.js";
 import { listProjects, projectFolder, projectForSite, projectOfJourney } from "../watch/projects.js";
-import { aboutTime, chapterOf, checkedLine, declaredChapters, nextTryName, runOrder, watchSeconds } from "../watch/run.js";
+import { aboutTime, chapterOf, checkedLine, declaredChapters, nextTryName, readsFirst, runOrder, watchSeconds } from "../watch/run.js";
 import { readSchedule } from "../schedule.js";
 import { changedBoxes, tellStory } from "../watch/story.js";
 import { KIND_WORDS, NOTHING, cropOf, dismiss, homeSession, markedCrop, readSpotState, requestNote, sendAllSpotted, sentAllLine, spotProjectCached, spottedLine, writeSpotState, type Finding } from "../watch/spotted.js";
@@ -346,7 +346,9 @@ export function watchRoutes(deps: WatchDeps) {
     const lastOf = new Map(mine.map((j) => [j.name, j.last]));
     const baseOf = new Map(mine.map((j) => [j.name, j.baseline]));
     const declared = chosen && fs.existsSync(path.join(deps.root, "watch", chosen.id)) ? declaredChapters(deps.root, chosen.id) : null;
-    const runNames = runOrder(rows.map((r) => ({ name: r.name, title: r.title, status: r.status, at: lastOf.get(r.name)?.at ?? null })), declared);
+    // Reads before writes, as a run checks them (checkOrder), so the page has one order at rest and during a run.
+    const writesData = (n: string) => { try { return journeyMeta(fs.readFileSync(files.get(n)!, "utf8")).changesData; } catch { return false; } };
+    const runNames = readsFirst(runOrder(rows.map((r) => ({ name: r.name, title: r.title, status: r.status, at: lastOf.get(r.name)?.at ?? null })), declared), writesData);
     // A short name that says only "On a phone" says too little: the whole title then.
     const shortOf = (n: string) => { const sh = groups.find((g) => g.names.includes(n))?.short[n]; return sh && !/^,?\s*on a phone$/i.test(sh) ? sh : byName.get(n)?.title ?? n; };
     const chapters = chapterOf(rows.map((r) => ({ name: r.name, title: r.title, status: r.status })), declared);
@@ -390,6 +392,8 @@ export function watchRoutes(deps: WatchDeps) {
       project: chosen?.id ?? null,
       status,
       checking,
+      // When the last run started: the run's span on the screen begins there, the time "Now · started" said.
+      runStartedAt: readLastRun(deps.root)?.at ?? null,
       projects: projects.map((x) => ({ id: x.id, name: x.name, loud: loud(x.journeys) })),
       summary: summaryLine(mine.map((j) => j.last)),
       // What started the last run, and when (for agents and the CLI; the list itself says only the one line).

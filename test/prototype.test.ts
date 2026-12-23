@@ -502,9 +502,26 @@ test("a test's card is a proper card: one surface and one padding, its picture i
     assert.match(await p2.textContent('[data-part="run"] > .gh') ?? "", /^Now · started \d\d:\d\d$/);
     // Level with the card beside it, and the same height: the running card is the same shape as the others.
     assert.deepEqual(await p2.$eval(".tcard.now", (c) => { const all = [...c.parentElement!.children]; const k = all.indexOf(c); const n = all[k % 2 ? k - 1 : k + 1]; const a = c.getBoundingClientRect(), b = n.getBoundingClientRect(); return [Math.round(a.top - b.top), Math.round(a.height - b.height)]; }), [0, 0], "the card being checked sits level with its neighbour, the same height");
-    // During a run the cards stand in the run's order: done, the one being checked, then what is waiting.
-    assert.deepEqual(await p2.$$eval(".tcard", (els) => els.map((e) => e.getAttribute("data-journey"))), ["sign-in", "book", "pay", "later"]);
+    // Its words line is the same height as every other card's (the dot is drawn on the words, not beside them).
+    assert.deepEqual(await p2.evaluate(`[...new Set([...document.querySelectorAll('.tcard .tmeta')].map((e) => Math.round(e.getBoundingClientRect().height)))].length`), 1, "every card's last line one height");
+    // During a run the cards keep the page's order and its chapters (the run checks them in that order): nothing reshuffles.
+    const order = (p: Page) => p.$$eval(".tcard", (els) => els.map((e) => e.getAttribute("data-journey")));
+    const heads = (p: Page) => p.$$eval('[data-part="run"] .day', (els) => els.map((e) => (e.textContent ?? "").trim()));
+    assert.deepEqual(await order(p2), await order(page), "one order at rest and during a run");
+    assert.deepEqual(await heads(p2), (await heads(page)).filter((h) => h !== "After the run"), "the chapters stay");
     assert.equal(await p2.$('[data-part="spotted"]'), null, "what was spotted waits until the run is over");
+    // One heading in both states, and the left's list starts at the same place: the status block keeps one height.
+    assert.deepEqual([await p2.textContent(".ins-whose"), await page.textContent(".ins-whose")], ["Latest results", "Latest results"]);
+    const listTop = (p: Page) => p.evaluate(`Math.round(document.querySelector('.home .ins-list').getBoundingClientRect().top - document.querySelector('.home .ins').getBoundingClientRect().top)`);
+    assert.equal(await listTop(p2), await listTop(page), "the problems never move when a run starts or ends");
+    // The time left only counts down: once it has said under a minute, it never says more.
+    await p2.evaluate("RUNCLOCK.left = 30; lastHtml = ''; drawHome()");
+    assert.match(await p2.textContent('[data-part="status"]') ?? "", /under a minute left$/);
+    // That's expected waits while the run checks that test again; it is back once its new result is in.
+    const acceptOf = (p: Page) => p.$$eval(".ins-row [data-accept]", (els) => els.map((e) => e.getAttribute("data-accept")));
+    assert.deepEqual(await acceptOf(p2), ["book"], "already checked in this run: its new result is in");
+    await p2.evaluate("HOME.J = { ...HOME.J, checking: { ...HOME.J.checking, n: 2, current: 'book', title: 'Book a room' } }; drawHome()");
+    assert.deepEqual(await acceptOf(p2), [], "not beside a test being checked again");
     assert.equal(await p2.textContent("#liveTop"), "", "the top bar does not say it twice on this screen");
     // A phone: one card a row, the same anatomy.
     const ph = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -537,6 +554,13 @@ test("the instrument holds still on the left while only the run scrolls, on its 
     // A redraw (a run going on redraws every few seconds) keeps the place.
     await page.evaluate("lastHtml = ''; drawHome()");
     assert.equal((await look()).main, after.main);
+    // An update changes only what changed: the card under the pointer stays the same card, still lifted, its video still in it.
+    const card = page.locator(".tcard").first();
+    await card.hover();
+    await page.waitForTimeout(400);
+    await page.evaluate(`(() => { window.held = document.querySelector('.tcard.playing'); const v = document.createElement('video'); window.held.querySelector('.tframe').appendChild(v); window.heldV = v; })()`);
+    await page.evaluate("HOME.J = { ...HOME.J, run: HOME.J.run.map((x, i) => i === 1 ? { ...x, about: 'Something else.' } : x) }; drawHome()");
+    assert.deepEqual(await page.evaluate("[window.held.isConnected, window.held.classList.contains('playing'), window.heldV.isConnected, document.querySelectorAll('.tcard .tab')[1].textContent]"), [true, true, true, "Something else."]);
     // A phone: one column, the page scrolls as one.
     const ph = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await serveWindow(ph);

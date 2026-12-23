@@ -65,6 +65,29 @@ export function runOrder(rows: RunRow[], declared: Chapter[] | null): string[] {
   return out;
 }
 
+/** Journeys that only read before the ones that change data, each side in the order given,
+    so what a data journey makes is not there yet when the others look. */
+export const readsFirst = <T>(xs: T[], writes: (x: T) => boolean): T[] => [...xs.filter((x) => !writes(x)), ...xs.filter((x) => writes(x))];
+
+/** The order a run checks journeys in, which is the order the project screen shows them:
+    each project's chapters, each phone variant right after its laptop journey (runOrder),
+    what the chapters leave out after them in the order given; then reads before writes. */
+export function checkOrder<J extends { name: string; file: string }>(root: string, journeys: J[], o: { title: (j: J) => string; writes: (j: J) => boolean }): J[] {
+  const dir = journeysDir(root);
+  const folderOf = (j: J) => { const rel = path.relative(dir, path.dirname(j.file)); return rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? rel : ""; };
+  const groups = new Map<string, J[]>();
+  for (const j of journeys) { const f = folderOf(j); if (!groups.has(f)) groups.set(f, []); groups.get(f)!.push(j); }
+  const out: J[] = [];
+  for (const [f, js] of groups) {
+    const declared = f ? declaredChapters(root, f) : null;
+    if (!declared) { out.push(...js); continue; }
+    const byName = new Map(js.map((j) => [j.name, j]));
+    const rows = js.map((j, i) => ({ name: j.name, title: o.title(j), status: null, at: String(i).padStart(6, "0") }));
+    out.push(...runOrder(rows, declared).map((n) => byName.get(n)!));
+  }
+  return readsFirst(out, o.writes);
+}
+
 /** The test Try it yourself offers after this one: the next in the run's order that it can run.
     Journeys `canTry` refuses (a data journey off a test space) are passed over, and so is the
     phone variant of the journey just tried: the same test again, only narrower. Null at the end. */

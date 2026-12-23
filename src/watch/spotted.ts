@@ -250,6 +250,13 @@ const listOr = (xs: string[], joiner = "or") => xs.length <= 1 ? xs.join("") : `
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const ADDRESSY = /\S*[/\\]\S*|\bhttps?:\S+/g;
 const tagOf = (l: Line) => l.item?.tag;
+/** A page in words, for a sentence: its main heading, else the last part of its address ("Rooms"), else "the first page". */
+const pageWords = (s: SpotStep) => {
+  const h = s.lines.find((l) => tagOf(l) === "h1")?.text;
+  if (h && h.length <= 40) return maskEmails(norm(h));
+  const seg = (() => { try { return new URL(s.snap.url).pathname.split("/").filter((x) => x && !/^\d+$/.test(x)).at(-1); } catch { return undefined; } })();
+  return seg ? decodeURIComponent(seg).replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase()) : "the first page";
+};
 const knowsTags = (s: SpotStep) => !!s.snap.items?.some((i) => i.tag);
 const singular = (s: string) => s.toLowerCase().replace(/\s*\(.*?\)\s*/g, " ").trim().replace(/(?<=[a-z]{3})s$/, "");
 
@@ -656,7 +663,8 @@ function checkCounters(steps: SpotStep[], rule: Rule, from: Finding["ruleFrom"])
     out.push({
       draft: {
         key: `counters|${hits.map((h) => h.label.replace(/\d+/g, "#")).sort().join("|")}`, kind: "counters",
-        title: hits.length === 1 ? `A counter: ${q(hits[0].label, 40)}` : `${hits.length} counters: ${hits.slice(0, 3).map((h) => q(h.label, 30)).join(", ")}`,
+        // A sentence about what is on the screen, not the check's name: "“Seats 8” on Rooms looks like a counter".
+        title: hits.length === 1 ? `${q(hits[0].label, 40)} on ${pageWords(s)} looks like a counter` : `${listOr(hits.slice(0, 3).map((h) => q(h.label, 30)), "and")}${hits.length > 3 ? ` and ${hits.length - 3} more` : ""} on ${pageWords(s)} look like counters`,
         rule: rule.words, ruleFrom: from, severity: "low",
         suggestion: "Remove the counter; the list itself shows how many.",
         evidence: hits.map((h) => q(h.label)),
