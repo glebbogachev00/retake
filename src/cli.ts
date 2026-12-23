@@ -1955,6 +1955,23 @@ watchCmd
   });
 
 watchCmd
+  .command("prototype")
+  .argument("<file>", "the prototype file your agent wrote: the screen, its address, and each version's name, idea and what to try")
+  .argument("[url]", "the screen's address, when it is not the one in the file")
+  .description("try versions of one screen in place: a browser opens on it, keys 1, 2 and 3 switch, and your notes on each version go to your agent")
+  .action(async (file: string, url: string | undefined) => {
+    const { loadPrototype } = await import("./prototype/versions.js");
+    const { openPrototype } = await import("./prototype/open.js");
+    const root = process.cwd();
+    const p = loadPrototype(path.resolve(file), url);
+    const r = await openPrototype({
+      root, out: watchOut(root), prototype: p, log: say,
+      onOpen: () => say(`▶ ${p.screen}: a browser opens on ${p.url}. Press 1, 2 or 3 to switch; the mark on the right names each version. Close the window when you are done.`),
+    });
+    say(r.notes ? `✓ ${r.notes} note${r.notes === 1 ? "" : "s"} from you, kept in ${path.relative(root, r.dir) || r.dir}` : "✓ Closed. No notes, so nothing was kept.");
+  });
+
+watchCmd
   .command("accept")
   .argument("<journey>", "the journey whose last run is the new normal")
   .description("accept a journey's last run as normal: later runs are compared with it")

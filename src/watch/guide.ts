@@ -26,6 +26,8 @@ export type GuideAction =
   | { kind: "choose"; label: string; value: string }
   | { kind: "tick"; label: string; on: boolean }
   | { kind: "lost"; label: string }
+  /** Retake Prototype: a card that only points. What this version changes (say) and what to try in it (hint); nothing to press. */
+  | { kind: "look"; label: string; say: string; hint: string }
   | { kind: "done"; passed: number; failed: number; total: number; next?: NextOffer | null; project?: string | null };
 
 /** The test offered after this one, on the last card. `mail`: it sends real e-mail (onlyWhenAsked). */
@@ -56,6 +58,9 @@ export type Guide = {
   readonly n: number;
   /** Retake is between tests: one line on the bar while the next one is made ready. */
   moving(label: string): Promise<void>;
+  /** Retake Prototype: the card for the version shown, numbered `n` (its notes say which). The person
+      can turn the guide off on the card; turned on again, it shows the card for the version they are on. */
+  look(card: { n: number; label: string; say: string; hint: string }): Promise<void>;
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -70,6 +75,7 @@ export function cardWords(a: GuideAction): { say: string; button: string | null;
     case "tick": return { say: `${a.on ? "Tick" : "Untick"} “${a.label}”.`, button: "Do it for me" };
     case "auto": return { say: a.label, button: null };
     case "lost": return { say: `That left this step. Go back to press “${a.label}”.`, button: "Go back" };
+    case "look": return { say: a.say, button: null };
     case "done": {
       const say = a.failed ? `${a.passed} of ${a.total} steps went as expected. ${a.failed === 1 ? "One" : a.failed} didn’t.` : a.total === 1 ? "The one step went as expected." : `All ${a.total} steps went as expected.`;
       // The next test is the next move; Close stays, quietly, for stopping here.
@@ -110,6 +116,8 @@ export const GUIDE_SCRIPT = `(() => {
   if (window.top !== window) return;
 
   let host = null, root = null, state = null, noting = false, noted = false, sentAt = 0, small = false, top = false;
+  // A prototype's guide can be turned off by the person; it stays off across a reload until they turn it on.
+  const guideOff = () => { try { return localStorage.getItem('retake.guide') === 'off'; } catch (e) { return false; } };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // A slim bar along the bottom of the window, never a box over the page. The page gets the same
   // room at its end, so nothing is out of reach behind it.
@@ -238,10 +246,14 @@ export const GUIDE_SCRIPT = `(() => {
     if (k === 'note-cancel') { noting = false; draw(); return; }
     if (k === 'note-save') { const ta = root.querySelector('textarea'); const t = ta ? ta.value.trim() : ''; if (t) { act('note', t); noted = true; sentAt = state ? state.n : 0; } noting = false; draw(); return; }
     if (k === 'copy') { act('copy'); b.textContent = 'Copied'; return; }
+    if (k === 'guide-off') { try { localStorage.setItem('retake.guide', 'off'); } catch (er) {} noting = false; act('guide', 'off'); draw(); try { dispatchEvent(new CustomEvent('retake:guide', { detail: 'off' })); } catch (er) {} return; }
     act(k);
   }
   const draw = () => {
-    if (!state || !ensure()) return;
+    if (!state) return;
+    // Off: nothing of the guide on the page, and no room kept for it.
+    if (state.action.kind === 'look' && guideOff()) { if (host) host.remove(); host = null; keepRoom(0); clearTimeout(typer); typedEl = null; return; }
+    if (!ensure()) return;
     const a = state.action, w = state.words;
     const step = a.kind === 'done' ? 'Done' : state.n ? 'Step ' + state.n : 'Getting ready';
     if (small) {
@@ -256,7 +268,14 @@ export const GUIDE_SCRIPT = `(() => {
         // The accent is the next move: the next test when there is one, else Close.
         '<div class="acts">' + (w.quiet ? '<button class="btn amber" data-act="next">' + esc(w.button) + '</button><button class="quiet" data-act="close">' + esc(w.quiet) + '</button>' : '<button class="btn amber" data-act="close">' + esc(w.button) + '</button>') + '</div>';
     } else if (noting) {
-      html = '<div class="note"><textarea placeholder="What looks wrong or unclear on this step?"></textarea><div class="acts"><button class="btn" data-act="note-save">Save note</button><button class="quiet" data-act="note-cancel">Cancel</button></div></div>';
+      html = '<div class="note"><textarea placeholder="' + (a.kind === 'look' ? 'What do you think of this version?' : 'What looks wrong or unclear on this step?') + '"></textarea><div class="acts"><button class="btn" data-act="note-save">Save note</button><button class="quiet" data-act="note-cancel">Cancel</button></div></div>';
+    } else if (a.kind === 'look') {
+      // A version of a screen: its name, what it changes, what to try. The page is the person's to touch.
+      const saved = noted && sentAt === state.n ? ' · Note saved' : '';
+      html = '<div class="text"><p class="meta">' + esc(a.label) + '<span class="ok">' + saved + '</span></p><p class="say" title="' + esc(a.say) + '">' + esc(a.say) + '</p>' +
+        '<p class="expect" title="' + esc(a.hint) + '">' + (a.hint ? 'Try: ' + esc(a.hint) : '') + '</p></div>' +
+        '<div class="acts"><button class="quiet" data-act="note-open">' + (noted ? 'Add a note' : 'Leave a note') + '</button>' +
+        '<button class="quiet" data-act="guide-off">Turn the guide off</button></div>';
     } else {
       // Every step has the same parts, shown or hidden, so the next step changes words, not elements.
       const lastOn = !!(state.last && state.last.n !== state.n);
@@ -314,7 +333,8 @@ export const GUIDE_SCRIPT = `(() => {
     else root.innerHTML = markup;
   };
   let drawn = '';
-  window.__retakeGuide = { render(s) { const was = state; if (was && was.run !== s.run) { noting = false; noted = false; sentAt = 0; small = false; } state = s; if (noting && was && was.n === s.n && was.action.kind === s.action.kind) return; const k = JSON.stringify(s); if (k === drawn && host && host.isConnected) return; drawn = k; draw(); }, place };
+  const show = () => { drawn = ''; draw(); };
+  window.__retakeGuide = { show, render(s) { const was = state; if (was && was.run !== s.run) { noting = false; noted = false; sentAt = 0; small = false; } state = s; if (noting && was && was.n === s.n && was.action.kind === s.action.kind) return; const k = JSON.stringify(s); if (k === drawn && host && host.isConnected) return; drawn = k; draw(); }, place };
   addEventListener('scroll', place, { passive: true, capture: true });
   addEventListener('resize', place, { passive: true });
 })();`;
@@ -619,5 +639,9 @@ export async function startGuide(page: Page, o: { onNote(text: string, step: num
       });
     },
     async moving(label) { await c.set({ kind: "auto", label }); },
+    async look(card) {
+      c.state = { ...c.state, n: card.n, intent: card.label, expect: card.hint, last: null };
+      await c.set({ kind: "look", label: card.label, say: card.say, hint: card.hint });
+    },
   };
 }

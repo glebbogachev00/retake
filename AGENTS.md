@@ -106,6 +106,20 @@ variant right after its laptop journey. The window's project screen is one
 sentence (`story` in `GET /api/watch/journeys`) and one button; **That's
 expected** (`POST /api/watch/expected { project }`) accepts every change in it.
 
+**Versions of one screen** (Retake Prototype, `docs/prototype.md`): when the
+person wants to choose between ways a screen could look, write at most two
+other views of that one screen in their app (`a`, `b`), sharing its data and
+logic, picked from `localStorage["retake.version"]` (`current`, `a`, `b`) and
+redrawn without a reload on the `retake:version` event; nothing set is the
+current screen, unchanged. Name each by its one idea, never "Option 1", in a
+prototype file next to the code: `{ "screen", "url", "versions": { "current":
+{ "idea", "try" }, "a": { "name", "idea", "try" }, "b": … } }`. Then
+`retake watch prototype <file> [url]` opens it for them: keys 1, 2 and 3
+switch, Watch's guide card says what each version changes and what to try,
+and their notes come back on the fix queue like any Watch notes, naming the
+version. Never pick a version for them; when they keep one, delete the
+others, the switch and the file.
+
 **Send a run to someone** with `retake watch share <project|journey|session|all>`
 (MCP: `watch_share`): one page, one thing at a time with Next, what needs a
 look first. It holds only the runs' videos, pictures and words; the person's
