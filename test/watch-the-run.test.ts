@@ -373,7 +373,7 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   assert.deepEqual(await page.$$eval(".go", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Tell your agent"], "the one accent");
   assert.equal(await page.getAttribute(".card a.rt-quiet", "href"), "/watch/run#3", "Watch it plays the one that broke");
   // What was checked: the run's span and count, chapters, and a card per test: its picture, title, mark, time, how it went.
-  assert.deepEqual(await text(".grp .gh"), ["Last night · 03:00–03:022 of 3 passed"]);
+  assert.deepEqual(await text(".grp .gh"), ["Last night · 03:00–03:02"], "when it ran; how it went is said once, on the left");
   assert.deepEqual(await text(".grp .day"), ["Browsing", "Paying"]);
   const seen = (sel: string) => page.$$eval(sel, (els) => els.map((e) => ((e as HTMLElement).innerText ?? "").replace(/\s+/g, "").trim()));
   assert.deepEqual(await seen(".tcard"), ["Home✓Passed·watched22s2steps", "Pay△Looksdifferent1min15s4steps", "Pay,onaphone✕Brokeatstep130s3steps"], "each card: its name, how it went, how long it took, its steps");

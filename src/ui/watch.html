@@ -1065,7 +1065,8 @@ function homeParts() {
   R.forEach((x, i) => { if (!x.status || x.status === 'skipped') notRun.push([x, i]); else ranList.push([x, i]); });
   const hrefOf = (x, i) => x.session ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
   const notRunHref = (x, i) => x.session && x.status !== 'skipped' ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
-  const runHead = `<h2 class="gh"><span>${esc(word)}${range ? ' · ' + range : ''}</span><span class="gx">${ran.length ? `${passed} of ${ran.length} passed` : ''}</span></h2>`;
+  // When the run was, only: how it went is said once, on the left (a count here counted "looks different" as passed, and disagreed with it).
+  const runHead = `<h2 class="gh"><span>${esc(word)}${range ? ' · ' + range : ''}</span><span class="gx"></span></h2>`;
   // Each test as a card: its own picture, large, and its video playing in place under the pointer (the preview).
   const nowName = J.checking && J.checking.current;
   const testCard = (x, href, kind) => {
