@@ -15,9 +15,9 @@ export function answer(working = false) {
   const at = new Date().toISOString();
   const pic = (s: string) => ({ src: `/watch-files/${s}/snapshots/step-01.png`, width: 1280, height: 800, boxes: [], mark: null, alts: [] });
   const run = [
-    { name: "sign-in", title: "Sign in", short: "Sign in", status: "unchanged", session: "s1", seconds: 4, at, chapter: "Signing in", steps: 2, pic: pic("s1"), video: "/watch-files/s1/session.mp4", moment: null },
-    { name: "book", title: "Book a room", short: "Book a room", status: "changed", session: "s2", seconds: 9, at, chapter: "Rooms", steps: 5, pic: pic("s2"), video: "/watch-files/s2/session.mp4", moment: 3 },
-    { name: "pay", title: "Pay", short: "Pay", status: "failed", session: "s3", seconds: 6, at, chapter: "Rooms", steps: 3, failAt: 2, reason: "failed at step 2: Press Pay — No button", pic: pic("s3"), video: "/watch-files/s3/session.mp4", moment: 1.5 },
+    { name: "sign-in", title: "Sign in", short: "Sign in", status: "unchanged", session: "s1", seconds: 4, at, chapter: "Signing in", steps: 2, pic: pic("s1"), video: "/watch-files/s1/session.mp4", moment: null, about: "Signs in with the test account and lands on Today." },
+    { name: "book", title: "Book a room", short: "Book a room", status: "changed", session: "s2", seconds: 9, at, chapter: "Rooms", steps: 5, pic: pic("s2"), video: "/watch-files/s2/session.mp4", moment: 3, about: "Open Rooms, then open Juniper, then press Book Juniper." },
+    { name: "pay", title: "Pay", short: "Pay", status: "failed", session: "s3", seconds: 6, at, chapter: "Rooms", steps: 3, failAt: 2, reason: "failed at step 2: Press Pay — No button", pic: pic("s3"), video: "/watch-files/s3/session.mp4", moment: 1.5, about: null },
     { name: "later", title: "Cancel a booking", short: "Cancel a booking", status: null, session: null, seconds: 0, at: null, chapter: null, steps: 0, pic: null, video: null, moment: null },
   ];
   return {

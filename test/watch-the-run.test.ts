@@ -376,7 +376,7 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   assert.deepEqual(await text(".grp .gh"), ["Last night · 03:00–03:022 of 3 passed"]);
   assert.deepEqual(await text(".grp .day"), ["Browsing", "Paying"]);
   const seen = (sel: string) => page.$$eval(sel, (els) => els.map((e) => ((e as HTMLElement).innerText ?? "").replace(/\s+/g, "").trim()));
-  assert.deepEqual(await seen(".tcard"), ["Home✓03:00Passed·watched", "Pay△03:01Looksdifferent", "Pay,onaphone✕03:02Brokeatstep1"]);
+  assert.deepEqual(await seen(".tcard"), ["Home✓Passed·watched22s2steps", "Pay△Looksdifferent1min15s4steps", "Pay,onaphone✕Brokeatstep130s3steps"], "each card: its name, how it went, how long it took, its steps");
   assert.equal(await page.getAttribute(".tcard >> nth=1", "href"), "/watch/run#2", "a card plays that test");
   assert.equal(await page.getAttribute(".tcard >> nth=1", "title"), "Changed: “Included” now reads “£40”", "the whole line on hover");
   // A picture on every card: a real frame with Retake's box, or a soft tile where there is none.

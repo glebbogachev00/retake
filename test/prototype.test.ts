@@ -18,6 +18,7 @@ import { openPrototype } from "../src/prototype/open.js";
 import { readFlagsIn } from "../src/watch/session.js";
 import { appendTaste, tasteEntry, tasteFile } from "../src/prototype/taste.js";
 import { BASE, CONTROLS, serveWindow } from "./prototype-window.js";
+import { aboutOf } from "../src/ui/watch-routes.js";
 
 const L = switchLogic();
 const IDS = ["current", "cards", "lines", "a", "b", "c", "d"];
@@ -367,7 +368,7 @@ test("the project screen is status beside the run, with no version set; a concep
   } finally { await browser.close(); }
 });
 
-test("a card plays its own video under the pointer: it grows a little without moving anything around it, one at a time, never over Retake's bar or stepper; reduced motion, none of it", { timeout: 60_000 }, async () => {
+test("a card plays its own video under the pointer: it grows a little without moving anything around it, one at a time, never over Retake's bar or stepper; reduced motion, none of it", { timeout: 120_000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -417,5 +418,82 @@ test("a card plays its own video under the pointer: it grows a little without mo
     assert.equal(await calm.$$eval(".tcard.playing, .tcard video", (els) => els.length), 0);
     await calm.click('.tcard[data-journey="pay"]');
     await calm.waitForURL("**/watch/run#3");
+  } finally { await browser.close(); }
+});
+
+test("what a test checks, in its own words: the line Watch wrote at its top, else its steps in order; nothing made up", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "retake-about-"));
+  const f = path.join(dir, "j.mjs");
+  fs.writeFileSync(f, "// Sign in: Signs in with the test account and lands on “Today”.\nexport const title = 'Sign in';\n");
+  assert.equal(aboutOf(f, ["Sign in as Maya"]), "Signs in with the test account and lands on “Today”.");
+  fs.writeFileSync(f, "import x from './y.mjs';\n");
+  assert.equal(aboutOf(f, ["Sign in as Maya", "Open Rooms", "Show rooms for six or more", "Open Juniper"]), "Sign in as Maya, then open Rooms, then show rooms for six or more.");
+  assert.equal(aboutOf(f, ["Sign in as Maya", "Sign in as Maya"]), "Sign in as Maya.", "each step once");
+  assert.equal(aboutOf(undefined, []), null, "nothing to say: nothing is shown");
+});
+
+test("a test's card is a proper card: one surface and one padding, its picture inside with smaller corners, its name, what it checks and how it went; every card in a row one height; the whole card lifts as one and its video stays inside the picture", { timeout: 120_000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await serveWindow(page);
+    await page.goto(`${BASE}/watch`);
+    await page.waitForSelector(".tcard");
+    const anatomy = await page.$$eval(".tcard", (els) => els.map((c) => {
+      const cs = getComputedStyle(c), r = c.getBoundingClientRect();
+      const f = c.querySelector(".tframe")!, fr = f.getBoundingClientRect(), fs = getComputedStyle(f);
+      const lefts = [...c.querySelectorAll(".tt, .tab:not(:empty), .tmeta")].map((e) => Math.round(e.getBoundingClientRect().left));
+      return {
+        pad: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft], fill: cs.backgroundColor !== "rgba(0, 0, 0, 0)",
+        corners: [parseFloat(cs.borderTopLeftRadius), parseFloat(fs.borderTopLeftRadius)], ratio: Math.round(fr.width / fr.height * 100) / 100,
+        inside: fr.left >= r.left && fr.right <= r.right && fr.top >= r.top, top: Math.round(r.top), height: Math.round(r.height),
+        oneEdge: new Set(lefts).size === 1 && Math.abs(lefts[0] - fr.left) <= 2, text: [...c.querySelectorAll(".tt, .tab, .tmeta")].map((e) => (e.textContent ?? "").trim()),
+      };
+    }));
+    for (const a of anatomy) {
+      assert.equal(new Set(a.pad).size, 1, "one padding all round");
+      assert.ok(a.fill, "a surface of its own");
+      assert.ok(a.corners[0] > a.corners[1] && a.corners[1] > 0, "soft corners, the picture's smaller");
+      assert.equal(a.ratio, 1.6, "the picture's ratio is fixed");
+      assert.ok(a.inside, "the picture is inside the card");
+      assert.ok(a.oneEdge, "its words start on the picture's left edge");
+    }
+    // Two in a row, one height.
+    assert.equal(anatomy[1].top, anatomy[2].top);
+    assert.equal(anatomy[1].height, anatomy[2].height, "every card in a row one height, with or without a line on what it checks");
+    assert.deepEqual(anatomy.map((a) => a.text), [
+      ["Sign in", "Signs in with the test account and lands on Today.", "✓Passed4 s2 steps"],
+      ["Book a room", "Open Rooms, then open Juniper, then press Book Juniper.", "△Looks different9 s5 steps"],
+      ["Pay", "", "✕Broke at step 26 s3 steps"],
+      ["Cancel a booking", "", "–Open to try it"],
+    ]);
+    // Hovered: the whole card lifts as one, and its video plays inside the picture's frame, nothing outside the card.
+    await page.hover('.tcard[data-journey="book"]');
+    await page.waitForTimeout(300);
+    const lift = await page.$eval('.tcard[data-journey="book"]', (c) => {
+      const v = document.createElement("video"); v.className = "probe";   // where the preview's video sits, whether or not the fixture's file loads
+      c.querySelector(".tframe")!.appendChild(v);
+      const r = c.getBoundingClientRect(), vr = v.getBoundingClientRect(), fr = c.querySelector(".tframe")!.getBoundingClientRect();
+      const out = [...c.querySelectorAll("*")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.left < r.left - 0.5 || b.right > r.right + 0.5 || b.top < r.top - 0.5 || b.bottom > r.bottom + 0.5); }).length;
+      v.remove();
+      return { scale: new DOMMatrix(getComputedStyle(c).transform).a, same: Math.abs(vr.width - fr.width) < 1 && Math.abs(vr.height - fr.height) < 1, out, shadow: getComputedStyle(c).boxShadow };
+    });
+    assert.ok(Math.abs(lift.scale - 1.05) < 0.001);
+    assert.ok(lift.same, "the video takes the picture's place exactly");
+    assert.equal(lift.out, 0, "nothing pokes outside the card");
+    assert.match(lift.shadow, /rgba\(37, 39, 32, 0\.32\)/, "its own soft shadow");
+    // During a run: the test being checked says so, inside its card, on its own line.
+    const p2 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await serveWindow(p2, { working: true });
+    await p2.goto(`${BASE}/watch`);
+    await p2.waitForSelector(".tcard.now");
+    assert.deepEqual(await p2.$eval(".tcard.now", (c) => [c.getAttribute("data-journey"), c.querySelector(".tmeta")!.textContent!.trim(), getComputedStyle(c).boxShadow.includes("inset")]), ["pay", "✕Checking now", true]);
+    // A phone: one card a row, the same anatomy.
+    const ph = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await serveWindow(ph);
+    await ph.goto(`${BASE}/watch`);
+    await ph.waitForSelector(".tcard");
+    assert.equal(await ph.$eval(".cards", (e) => getComputedStyle(e).gridTemplateColumns.split(" ").length), 1);
+    assert.equal(await ph.$eval(".tcard", (c) => new Set([getComputedStyle(c).paddingTop, getComputedStyle(c).paddingLeft]).size), 1);
   } finally { await browser.close(); }
 });

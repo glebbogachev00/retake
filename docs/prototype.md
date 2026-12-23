@@ -115,6 +115,7 @@ this round of Watch's project screen), and it lives in its own files:
   run: { startedAt },            // when the run on screen started
   checking: { n, total, title, order: [titles, in the order the run checks them], startedAt } | null,
   tests: [{ name, title, status, chapter, at, seconds, steps, failAt,
+            about,                    // what it checks, in its own words, or null (never made up)
             picture, video, moment,   // its frame, its session video, the second that matters in it
             href,                     // where it opens: the same moment its card opens
             now }] }                  // in the run's order
@@ -138,7 +139,8 @@ changing; reduced motion respected.
   `run`, `spotted`, `earlier`.
 - Each test's card: `a.tcard[data-journey][data-status]` (`unchanged`, `changed`, `failed`,
   `skipped`, `none`), with `data-video` and `data-moment`, `.now` on the one being checked; its
-  picture in `.tframe`. The card's controls keep their ids: `#move`, `#showme`, `#said`, `#more`;
+  picture in `.tframe`, then `.tbody`: `.tt` (its name), `.tab` (what it checks), `.tmeta` (how it
+  went, how long, how many steps). The card's controls keep their ids: `#move`, `#showme`, `#said`, `#more`;
   the header's `#hshare`, `#hsessions`, `#hact`, `#proj`.
 
 **The check every concept passes**, after the last run and while a run is going:

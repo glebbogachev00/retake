@@ -217,6 +217,21 @@ function journeyPic(last: RunRecord | null): Pic | null {
   return sessionPic(last.dir, last.session, steps);
 }
 
+/** What a journey checks, in its own words: the line Watch writes at the top of a journey it adds
+    ("// Sign in: Signs in with the test account."), else its steps' intents, in order (three at most).
+    Null when it has neither: nothing is made up. */
+export function aboutOf(file: string | undefined, intents: string[]): string | null {
+  try {
+    const first = file ? fs.readFileSync(file, "utf8").split("\n").find((l) => l.trim()) ?? "" : "";
+    const m = /^\/\/\s*[^:]{1,80}:\s*(.{4,200}?)\.?\s*$/.exec(first.trim());
+    if (m) return m[1].replace(/^./, (c) => c.toUpperCase()) + ".";
+  } catch { /* no file: the steps */ }
+  const seen = new Set<string>();
+  const xs = intents.map((x) => String(x ?? "").trim()).filter((x) => x && !seen.has(x.toLowerCase()) && (seen.add(x.toLowerCase()), true)).slice(0, 3);
+  if (!xs.length) return null;
+  return xs.map((x, i) => (i ? x.replace(/^./, (c) => c.toLowerCase()) : x)).join(", then ") + ".";
+}
+
 export function watchRoutes(deps: WatchDeps) {
   const live = new Map<string, Live>();
   const watchers = new Map<string, Set<(state: unknown) => void>>();
@@ -348,13 +363,18 @@ export function watchRoutes(deps: WatchDeps) {
       // Its picture, when it started, how many steps it has and where it broke: the row and the card say these.
       const steps = has ? readSteps(last!.dir) : [];
       const failAt = r.status === "failed" ? steps.find((x) => x.result === "fail")?.n ?? null : null;
+      // What it checks, in its own words: the line Watch wrote at its top when it added it ("// Title: what it
+      // checks."), else the steps of its last run, in order. Nothing when it has neither.
+      // (An address a step typed is never shown: masked, as every line from a run is.)
+      const aboutRaw = aboutOf(files.get(n), steps.map((x) => x.intent));
+      const about = aboutRaw ? maskEmails(aboutRaw) : null;
       // Its video, and the moment in it that matters: where it broke, else where it first looks different.
       const meta = has ? readMeta(last!.dir) : null;
       const video = has && meta?.video && r.status !== "skipped" ? `/watch-files/${last!.session}/${meta.video}` : null;
       const momentMs = failAt ? steps.find((x) => x.n === failAt)?.t ?? null : r.status === "changed" ? last?.changes?.[0]?.t ?? null : null;
       return { name: n, title: r.title, short: shortOf(n), status: r.status, session: has ? last!.session : null, seconds: has ? Math.round(watchSeconds(last!.dir)) : 0, chapter: chapters.get(n) ?? null, reason, tryNext,
         at: has ? meta?.startedAt ?? last!.at : null, steps: steps.length, failAt, pic: has && r.status !== "skipped" ? journeyPic(last) : null,
-        video, moment: video && momentMs != null ? Math.max(0, momentMs / 1000 - 1) : null };
+        video, moment: video && momentMs != null ? Math.max(0, momentMs / 1000 - 1) : null, about };
     });
     const order = run.map((x) => ({ name: x.name, href: x.status === "failed" || x.status === "changed" ? `/watch/j/${x.name}` : x.session ? `/watch/${x.session}` : `/watch/j/${x.name}`, loud: x.status === "failed" || x.status === "changed" }));
     const seconds = run.reduce((a, x) => a + x.seconds, 0);
