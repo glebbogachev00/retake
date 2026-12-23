@@ -16,18 +16,18 @@ It follows `~/.claude/DESIGN-LANGUAGE.md`, and in particular three rules decided
 
 - A different **view** of the same screen. It shares the screen's logic and data, so every
   version really works. Not a separate app, not a mockup, not a video.
-- At most three: the current screen and two others. Each is named by its one idea
+- The current screen and up to six others (Gleb, 23 Dec 2026: "create all three of them. That's the reason for prototype to be there", then "5 or 6 different concepts"). Every version works fully: same data, every control working. Each is named by its one idea
   ("A · one list, details beside it"), never "Option 1".
 - Code on a branch of the person's app, written by their agent. Nothing of a version ships
   until the person keeps it.
 - Each version's name, idea and "what to try" live in a small prototype file next to the code:
   `{ "screen", "url", "versions": { "current": { "idea", "try" }, "a": { "name", "idea", "try" },
-  "b": … } }`. "Option 1" and more than three versions are refused. `retake watch prototype
+  "b": … } }`. "Option 1" and more than seven versions in all are refused. `retake watch prototype
   <file> [url]` opens it.
 
 ## The switch the app reads
 
-One name, `retake.version`, with the values `current`, `a` and `b`. The app decides which view to
+One name, `retake.version`, with the value `current` or a version's id from the prototype file. The app decides which view to
 draw from it, and redraws **without reloading**, so the place stays: same route, same scroll,
 same selection, same half-typed text.
 
@@ -44,7 +44,7 @@ The app's only extra code is: read the name, pick the view. Everything else is R
   marked. Not the Retake mark: tried first, and Gleb found it made no sense (2026-12-23).
 - **The first second says what this is:** several versions of this screen, try each, keep one.
   The first Prototype opened with no such line, and Gleb closed it, not knowing what to do.
-- Keys `1`, `2`, `3` switch. Hover shows each version's name and idea.
+- Keys `1` to `7` switch. With more than three versions the switcher shows where you are ("3 of 7 · The camera") with previous and next, and the full list one click away; never a crammed row. Hover shows each version's name and idea.
 - Switching keeps the place. If a version cannot show what the person was looking at, the app
   says so in one line and stays where it is (only the app can know this). It never jumps.
 - **Web:** Retake draws it over the page, the way Watch draws its guide card.
@@ -75,7 +75,7 @@ second one.
 
 ## Not in it
 
-No mockups or pictures; nothing drawn on a canvas from nothing. Never more than three versions.
+No mockups or pictures; nothing drawn on a canvas from nothing. Never more than seven versions in all.
 No score, and no "Retake recommends A". No settings.
 
 ## The two sides

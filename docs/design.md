@@ -72,6 +72,13 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 ## Picks so far
 
 - **Watch's project screen: B, status beside the run.** "About 80% there." *(23 Dec 2026)*
+- **Next: Retake's look.** "Right now, retake, it looks okay, but it looks quite generic and easily
+  repeatable." Three concepts from film-making, each built on B: the set (slate, takes, Print),
+  the camera (monitor, tally light, timecode), the dailies (contact sheet, grease-pencil marks).
+  Then six ("5 or 6 different concepts"), adding the control room (preview, program, on air),
+  the rehearsal (prompt book, cues, run-throughs) and the test bench (the dyno sheet as proof).
+  Borrow the behaviour, never the costume. "The functionality needs to be working properly."
+  *(23 Dec 2026)*
 
 ## Not yet decided
 
