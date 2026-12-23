@@ -62,6 +62,8 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 
 ## Versions of a screen (Retake Prototype)
 
+- A round of versions spans **minimal, balanced and maximal**, and each says where it sits.
+  *(23 Dec 2026)*
 - Each version tests **one idea**, named by that idea. The ideas come from Gleb's own notes and
   reactions first, and from the agent second. *(23 Dec 2026, "protect the beginning")*
 - Every version passes the checklist above before he sees it. A version is a real candidate, not
@@ -79,6 +81,12 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
   the rehearsal (prompt book, cues, run-throughs) and the test bench (the dyno sheet as proof).
   Borrow the behaviour, never the costume. "The functionality needs to be working properly."
   *(23 Dec 2026)*
+- **The whole spectrum, every time.** "Play around with both minimal and maximal and maybe a
+  balanced approach… it's important to have all the things in the spectrum." A round of versions
+  covers minimal, balanced and maximal, each version says where it sits, and maximal still works
+  fully and keeps one obvious next move. *(23 Dec 2026)*
+  This round: minimal, the camera and the dailies; balanced, the set and the rehearsal;
+  maximal, the control room and the test bench.
 
 ## Not yet decided
 
