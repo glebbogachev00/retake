@@ -88,6 +88,15 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
   This round: minimal, the camera and the dailies; balanced, the set and the rehearsal;
   maximal, the control room and the test bench.
 
+## Asked for, next
+
+- **See what every agent is doing, and when it will be done.** "For all the things that agents
+  are recording, we show a card that the agent is working on this one… a space where we can see
+  the overview of things, and also a space for demo too… showing the progress so that people
+  don't feel like, I don't know when it's going to be finished recording." *(23 Dec 2026)*
+- **Something to enjoy while waiting**, only if it fits the brand ("potentially we may not need").
+  *(23 Dec 2026)*
+
 ## Not yet decided
 
 Spacing and density; type sizes; voice. Ask; never fill in.
