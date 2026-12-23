@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Retake · Prototype</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="/brand.css" />
+<script>try { const t = localStorage.getItem('retake-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<style>
+  /* Prototype, the window's third area, in Retake's own look (brand.css). One thing on it: the screens that
+     have versions, each a card with its one next move, Try them. Below, quietly, the taste they left. */
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; }
+  main { width:100%; max-width:1040px; margin:0 auto; padding:64px 32px 96px; }
+  h1 { margin:0 0 32px; font-size:28px; line-height:1.2; letter-spacing:-.025em; font-weight:650; }
+
+  /* The screens: proper cards, one frame each, even padding. */
+  .shelf { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:20px; }
+  .pcard { display:flex; flex-direction:column; gap:6px; padding:22px 24px 24px; background:var(--soft); border:1px solid transparent; border-radius:14px; min-width:0; }
+  .pcard h2 { margin:0; font-size:17px; line-height:1.3; font-weight:620; letter-spacing:-.01em; }
+  .pcard .pv { margin:0; color:var(--ink); font-size:14px; }
+  .pcard .pm { margin:0; color:var(--muted); font-size:13px; }
+  /* The separators belong to the name before them, so a line never starts with one. */
+  .pcard .pv span, .pcard .pm span { white-space:nowrap; }
+  .pcard .pv span:not(:last-child)::after, .pcard .pm span:not(:last-child)::after { content:" ·"; color:var(--faint); margin-right:4px; }
+  .pcard .kept { margin:2px 0 0; font-size:13px; color:var(--pass); }
+  .pcard .btns { margin-top:auto; padding-top:18px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .pcard .why { color:var(--muted); font-size:13px; }
+  .pcard.open { border-color:var(--amber); }
+  .pcard.bad .pv { color:var(--fail); }
+
+  /* No screen has versions yet: what to say to an agent to get some. */
+  .none p { margin:0 0 14px; font-size:15px; }
+  .ask { display:flex; align-items:stretch; gap:10px; max-width:760px; }
+  .ask code { flex:1; min-width:0; padding:13px 15px; border-radius:10px; background:var(--soft); font:13px/1.55 var(--mono); color:var(--ink); user-select:all; overflow-wrap:anywhere; }
+  .ask .rt-btn { align-self:center; }
+
+  /* Taste memory: their words, newest first. Read-only, plain. */
+  .taste { margin-top:72px; border-top:1px solid var(--line); padding-top:28px; max-width:760px; }
+  .taste h2 { margin:0 0 4px; font-size:17px; font-weight:620; }
+  .taste .sub { margin:0 0 24px; color:var(--muted); font-size:13px; }
+  .entry { margin:0 0 24px; }
+  .entry h3 { margin:0 0 6px; font-size:13px; font-weight:600; color:var(--muted); }
+  .entry p { margin:0 0 8px; font-size:14.5px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .more { color:var(--muted); background:none; border:0; padding:4px 0; font:inherit; font-size:13px; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+  .more:hover { color:var(--ink); }
+
+  @media (max-width: 760px) {
+    /* The header's three areas fit beside the project when the word mark steps aside, as on Watch. */
+    .rt-top { gap:16px; }
+    .rt-brand > span { display:none; }
+    .rt-areas { gap:16px; }
+    main { padding:32px 16px 72px; }
+    h1 { font-size:23px; margin-bottom:22px; }
+    .shelf { grid-template-columns:minmax(0,1fr); gap:14px; }
+    .pcard { padding:18px 18px 20px; }
+    .ask { flex-direction:column; }
+    .ask .rt-btn { align-self:flex-start; }
+    .taste { margin-top:48px; }
+  }
+</style>
+</head>
+<body>
+<header class="rt-top">
+  <a class="rt-brand" href="/" aria-label="Retake"><svg class="rt-mark" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false"><rect class="tile" width="64" height="64" rx="14"/><rect class="take" x="16" y="12" width="12" height="6" rx="3" opacity=".55"/><rect class="take" x="16" y="21" width="20" height="6" rx="3" opacity=".8"/><rect class="keep" x="16" y="30" width="36" height="6" rx="3"/><rect class="take" x="16" y="39" width="20" height="6" rx="3" opacity=".8"/><rect class="take" x="16" y="48" width="12" height="6" rx="3" opacity=".55"/></svg><span>Retake</span></a>
+  <span id="proj"></span>
+  <nav class="rt-areas" id="areas" aria-label="Areas"><a href="/watch" id="toWatch" hidden>Watch</a><a href="/demos">Demos</a><a href="/prototype" aria-current="page">Prototype</a></nav>
+  <span class="rt-sp"></span>
+</header>
+<main>
+  <h1>Versions of a screen. Try them, keep one.</h1>
+  <div id="screens"></div>
+  <section class="taste" id="taste" hidden>
+    <h2>Your taste</h2>
+    <p class="sub">What you said about versions, in your words, newest first. Your agents build by it.</p>
+    <div id="entries"></div>
+  </section>
+</main>
+<script src="/brand.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function api(u, o) {
+  const opt = { ...(o || {}) };
+  opt.headers = { ...(opt.headers || {}), 'x-retake-token': window.__retakeToken || '' };
+  if (opt.body) opt.headers['content-type'] = 'application/json';
+  const r = await fetch(u, opt).catch(() => { throw new Error('Retake has stopped running.'); });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+// What to give an agent to get versions of a screen: the person names the screen at the end.
+const ASK = 'Use Retake Prototype: make three working versions of a screen of my app (minimal, balanced and maximal), each with every control working, and write its prototype file in prototype/. The screen: ';
+const when = (iso) => {
+  const d = new Date(iso), now = new Date();
+  const day = d.toDateString() === now.toDateString() ? 'today' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return `${day} at ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+};
+const hostOf = (u) => { try { return new URL(u).host; } catch (e) { return u; } };
+
+let project = null, last = '', note = '';
+function card(s, i, open) {
+  if (s.problem) return `<article class="pcard bad" data-file="${esc(s.file)}"><h2>${esc(s.screen)}</h2><p class="pv">${esc(s.problem)}</p></article>`;
+  const n = s.versions.length;
+  const specs = [`${n} version${n === 1 ? '' : 's'}`];
+  if (s.tried) specs.push(`Tried ${when(s.tried)}`);
+  else specs.push(`Made ${when(s.changedAt)}`);
+  const mine = open === s.file;
+  // The one next move: the newest screen's Try them, in ink. The others are the same move, quieter.
+  const btn = mine ? `<button class="rt-btn" type="button" disabled>Open in its own window</button><span class="why">Press Done there when you have tried them.</span>`
+    : !s.url ? `<button class="rt-btn" type="button" disabled>Try them</button><span class="why">Nothing is running at ${esc(hostOf(s.away))}.</span>`
+    : `<button class="rt-btn${i === 0 && !open ? ' go' : ''}" type="button" data-try="${esc(s.file)}"${open ? ' disabled title="Another screen\'s versions are open: press Done there first."' : ''}>Try them</button>`;
+  return `<article class="pcard${mine ? ' open' : ''}" data-file="${esc(s.file)}"><h2>${esc(s.screen)}</h2>`
+    + `<p class="pv">${s.versions.map((v) => `<span>${esc(v.name)}</span>`).join(' ')}</p>`
+    + `<p class="pm">${specs.map((x) => `<span>${esc(x)}</span>`).join(' ')}</p>`
+    + (s.kept ? `<p class="kept">✓ Kept: ${esc(s.kept)}</p>` : '')
+    + `<div class="btns">${btn}</div></article>`;
+}
+
+function drawScreens(d) {
+  const box = $('screens');
+  if (!d.screens.length) {
+    box.innerHTML = `<div class="none"><p>No screen has versions yet. Your agent writes them; give it this line, with the screen at the end:</p>`
+      + `<div class="ask"><code id="askLine">${esc(ASK)}</code><button class="rt-btn" type="button" id="copyAsk">Copy</button></div></div>`;
+    $('copyAsk').onclick = async () => {
+      try { await navigator.clipboard.writeText(ASK); $('copyAsk').textContent = 'Copied'; }
+      catch (e) { getSelection().selectAllChildren($('askLine')); $('copyAsk').textContent = 'Selected: press ⌘C'; }
+    };
+    return;
+  }
+  box.innerHTML = `<div class="shelf">${d.screens.map((s, i) => card(s, i, d.open)).join('')}</div>`
+    + (note ? `<p class="why" role="alert">${esc(note)}</p>` : '');
+  for (const b of box.querySelectorAll('[data-try]')) b.onclick = async () => {
+    b.disabled = true; note = '';
+    try { await api('/api/prototype/try', { method: 'POST', body: JSON.stringify({ file: b.dataset.try }) }); }
+    catch (e) { note = e.message; }
+    last = ''; load();
+  };
+}
+
+// Their words, as written: each entry's heading and its lines. The newest few first; the rest one click away.
+let allTaste = false;
+function drawTaste(entries) {
+  $('taste').hidden = !entries.length;
+  const shown = allTaste ? entries : entries.slice(0, 3);
+  $('entries').innerHTML = shown.map((e) => `<div class="entry"><h3>${esc(e.heading)}</h3>${e.lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`).join('')
+    + (entries.length > shown.length ? `<button class="more" type="button" id="moreTaste">The ${entries.length - shown.length} before</button>` : '');
+  const m = $('moreTaste');
+  if (m) m.onclick = () => { allTaste = true; drawTaste(entries); };
+}
+
+async function load() {
+  let d;
+  try { d = await api('/api/prototype' + (project ? '?project=' + encodeURIComponent(project) : '')); } catch (e) { return; }
+  const key = JSON.stringify(d) + note;
+  if (key === last) return;
+  last = key;
+  drawScreens(d);
+  drawTaste(d.taste);
+}
+
+// One project at a time, from the switcher at the top, as on Watch. Without Watch there are no projects.
+api('/api/watch/where').then(() => {
+  $('toWatch').hidden = false;
+  const p = window.retakeProject ? window.retakeProject.get() : null;
+  return api('/api/watch/journeys' + (p ? '?project=' + encodeURIComponent(p) : '')).then((J) => {
+    if (!J || !J.projects || !J.projects.length || !window.retakeProject) return;
+    const draw = (cur) => window.retakeProject.draw(J.projects, cur, (id) => { project = id; draw(id); last = ''; load(); });
+    project = J.project; draw(J.project);
+    last = ''; load();
+  });
+}).catch(() => {});
+load();
+// A try ends in its own window: the card follows it, and what it left (a pick, a note) shows when it does.
+setInterval(load, 4000);
+</script>
+</body>
+</html>

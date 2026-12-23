@@ -56,6 +56,7 @@ import { loadEnvSpec } from "../recording-env.js";
 import { describeSchedule, readSchedule, scheduleLoaded } from "../schedule.js";
 import { synthesize, voiceCachePath, LOCAL_VOICE, localModelReady } from "../voice.js";
 import type { watchRoutes } from "./watch-routes.js";
+import { prototypeRoutes } from "./prototype-tab.js";
 
 const ROOT = PROJECT_ROOT;
 const DEMOS = path.join(ROOT, "demos");
@@ -520,6 +521,8 @@ export function serve(port: number) {
   const watchP: Promise<ReturnType<typeof watchRoutes> | null> = import("./watch-routes.js")
     .then((m) => m.watchRoutes({ root: ROOT, outRoot, token: TOKEN, port, activity: (type, data) => { for (const w of activityWatchers) w({ type, data }); } }))
     .catch((e) => { process.stderr.write(`Watch is not available in this window: ${(e as Error).message.split("\n")[0]}\n`); return null; });
+  // Prototype: the screens with versions, and the taste they left (src/ui/prototype-tab.ts).
+  const proto = prototypeRoutes({ root: ROOT, outRoot, token: TOKEN, port });
   const chatPage = fs.readFileSync(path.join(HERE, "chat.html"), "utf8")
     .replace("</head>", `<script>window.__retakeToken=${JSON.stringify(TOKEN)}</script></head>`);
   const server = http.createServer(async (req, res) => {
@@ -533,7 +536,9 @@ export function serve(port: number) {
         if (no) return json(res, no.status, { error: no.error });
         const watch = p.startsWith("/api/watch") ? await watchP : null;
         if (watch && await watch.handleApi(req, res, url, p, () => readBody(req))) return;
+        if (p.startsWith("/api/prototype") && await proto.handleApi(req, res, url, p, () => readBody(req))) return;
       } else if (p.startsWith("/watch")) { const watch = await watchP; if (watch?.handlePage(req, res, p)) return; }
+      else if (p.startsWith("/prototype") && proto.handlePage(req, res, p)) return;
       // Watch is the front door: `/` opens it, and Demos lives at /demos.
       // Without Watch the window is Demos alone, at `/` as it always was.
       if (p === "/" && req.method === "GET" && await watchP) {

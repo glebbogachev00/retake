@@ -57,3 +57,19 @@ window.retakeProject = {
     document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   },
 };
+
+/* The window's third area, Prototype: versions of a screen, tried and kept here.
+   Every page's areas (the header's, and Watch's own row on a phone) get it after
+   Demos, so it is one click from anywhere; it is the current one on its own page. */
+(function () {
+  const here = location.pathname === '/prototype' || location.pathname.startsWith('/prototype/');
+  for (const nav of document.querySelectorAll('nav[aria-label="Areas"]')) {
+    if (nav.querySelector('a[href="/prototype"]')) continue;
+    const demos = nav.querySelector('a[href="/demos"]');
+    if (!demos) continue;
+    const a = document.createElement('a');
+    a.href = '/prototype'; a.textContent = 'Prototype';
+    if (here) { for (const o of nav.querySelectorAll('a[aria-current]')) o.removeAttribute('aria-current'); a.setAttribute('aria-current', 'page'); }
+    demos.after(a);
+  }
+})();

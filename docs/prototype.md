@@ -22,8 +22,27 @@ It follows `~/.claude/DESIGN-LANGUAGE.md`, and in particular three rules decided
   until the person keeps it.
 - Each version's name, idea and "what to try" live in a small prototype file next to the code:
   `{ "screen", "url", "versions": { "current": { "idea", "try" }, "a": { "name", "idea", "try" },
-  "b": … } }`. "Option 1" and more than seven versions in all are refused. `retake watch prototype
-  <file> [url]` opens it.
+  "b": … } }`. "Option 1" and more than seven versions in all are refused. `retake prototype
+  <file> [url]` (or `retake watch prototype`) opens it, and so does the window's Prototype tab.
+
+## In the window: the Prototype tab
+
+Retake's window has three areas, **Watch · Demos · Prototype** (Gleb, 23 Dec 2026: "I asked why the
+prototype tab is missing, this is a new functionality"). Nobody has to type a command to try versions.
+
+- The Prototype page lists every screen of the workspace that has versions (`prototype/*.json`), the
+  newest file first, each as a card: the screen's name, its versions by name, how many, what was kept
+  (from `taste.md`, only when the entry is about that file's versions), and when it was last tried (a try
+  with notes leaves a session) or else when the file was made. One button, **Try them**, runs
+  `retake prototype <file> <url>` for the person; one try at a time.
+- A screen of the window itself (`/watch`, `/demos`, `/prototype` on localhost) whose file names a window
+  that is no longer running opens on this window instead. Any other address nobody answers at is said in
+  one line, and its Try them is off.
+- A file may name its Watch project (`"project": "<id>"`); the page shows the project chosen at the top,
+  plus every file that names none.
+- No screen has versions yet: one sentence, and the line to give an agent, with Copy.
+- **Your taste** below: `taste.md`'s entries, newest first, every line as written. Read-only.
+- The command's own name is `retake prototype`; `retake watch prototype` still works.
 
 ## The switch the app reads
 
