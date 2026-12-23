@@ -29,6 +29,11 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 - **Every screen has a way out.** Something that opens has a visible way to finish or close it.
   *(23 Dec 2026, Prototype had none)*
 
+- **Adding never removes.** When something new is asked for, everything that was there stays
+  unless he asked for it to go. *(23 Dec 2026)*
+- **The screen's room is the screen's.** A tool's own controls never take a column away from the
+  screen; they sit inside it, small. *(23 Dec 2026: "precious real estate")*
+
 ## What is good
 
 - **The bar:** fast, looks great, feels great, solves a real problem, and gives a reason to
@@ -37,6 +42,8 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
   What do I do here? It's very confusing.")*
 - **A control says what it does.** Words or an ordinary shape; a logo is never a control.
   *(23 Dec 2026)*
+- **Less text.** Names on hover, not lists of labels. *(23 Dec 2026: "so much text and I don't
+  know what's going on")*
 - **Minimal but pleasant to look at.** Nothing crammed: no rows of buttons, no extra words, no
   decorative labels. *(11 Dec 2026)*
 - **Names, not codes.** Titles, never keys or ids, on anything a person reads. *(8 Dec 2026)*
@@ -77,6 +84,12 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 - **Prototype's switcher, round 2 (a strip along the bottom): too crowded.** "I think it's a little
   bit too crowded now, or maybe not visually clean… experiment with something on the side, but
   makes it way more apparent." *(23 Dec 2026)*
+- **Prototype's switcher, round 3 (a sidebar replacing the bottom strip): "way worse."** "You take
+  a precious real estate on the right, and you remove the stuff from the bottom, which I have
+  never asked you to do. I ask you to have two things, one at the bottom and then one on the side.
+  And the side… doesn't need to have like a sidebar. It needs to be kind of incorporated… maybe
+  there should be like a proper scroller that is incorporated… so much text and I don't know
+  what's going on." *(23 Dec 2026)*
 - **Next: Retake's look.** "Right now, retake, it looks okay, but it looks quite generic and easily
   repeatable." Three concepts from film-making, each built on B: the set (slate, takes, Print),
   the camera (monitor, tally light, timecode), the dailies (contact sheet, grease-pencil marks).
