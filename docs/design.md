@@ -100,6 +100,15 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 - **Something to enjoy while waiting**, only if it fits the brand ("potentially we may not need").
   *(23 Dec 2026)*
 
+- **AI that knows what is good, from a human point of view.** "Another really cool thing that I
+  think I would want AI to actually be better at is… what is good and what is not good… if I'm
+  the first time user, I'll be like, what I need to do this?" And the risk: "AI would
+  potentially think that this is bad and the human would think that this is good." Proposal: a
+  *newcomer*, a fresh reader told nothing, asked what this is, what it would do first and what
+  each control does; its answers set against the intent. The person is the judge; the newcomer
+  is an opinion, hidden until the person has picked, and its agreement with the person is
+  recorded over time. *(23 Dec 2026)*
+
 ## Not yet decided
 
 Spacing and density; type sizes; voice. Ask; never fill in.
