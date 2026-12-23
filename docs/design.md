@@ -36,6 +36,10 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 
 ## What is good
 
+- **Sense before cool.** A screen is first clear and usable; attitude may only sharpen what already
+  makes sense, never replace it. Being bold means a clearer idea, not a louder look.
+  *(23 Dec 2026: "trying to make them look cool and unusable")*
+
 - **The bar:** fast, looks great, feels great, solves a real problem, and gives a reason to
   come back. Missing one, it isn't done. *(23 Dec 2026)*
 - **The first second says what this is,** and what to do here. *(23 Dec 2026: "what is this?
@@ -122,6 +126,9 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 - **The cards, round 5: "not good… it just looks very bare bones. And when it pops up, it looks
   awful."** "If you wanted to pop up the whole card, you need to make a proper card for it. Each
   video might have a card with some explanation." *(23 Dec 2026)*
+- **Round 2 of the concepts: all rejected; the proper cards kept.** "all of them just either don't
+  make sense or bad… are you trying to make them look cool and unusable… the first one is still
+  the only good looking one." *(23 Dec 2026)*
 - **Next: Retake's look.** "Right now, retake, it looks okay, but it looks quite generic and easily
   repeatable." Three concepts from film-making, each built on B: the set (slate, takes, Print),
   the camera (monitor, tally light, timecode), the dailies (contact sheet, grease-pencil marks).
