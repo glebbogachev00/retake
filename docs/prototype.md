@@ -51,7 +51,15 @@ prototype tab is missing, this is a new functionality"). Nobody has to type a co
 - A file may name its Watch project (`"project": "<id>"`); the page shows the project chosen at the top,
   plus every file that names none.
 - No screen has versions yet: one sentence, and the line to give an agent, with Copy.
-- Their words are shown as written, typos too (whether to clean them for display is Gleb's call).
+- **His words in the window** are shown with the spelling fixed and nothing else (Gleb, 23 Dec 2026:
+  "Spelling fixed"): only the typos on a fixed list (`src/ui/spelling.ts`), never a word changed, added or
+  removed, his phrasing and punctuation kept; `taste.md` keeps them exactly as typed.
+- **How a round ended** comes from the round's own entry in `taste.md` and the picks of part of a version in
+  `docs/design.md`'s "Picks so far" (found in the round by his own words). The amber frame means one thing,
+  a version kept whole; part of one, or anything that is no version, is said in words. Nothing the record
+  does not say is claimed.
+- A version's still grows a little on a hover (about 1.05, 200ms) and shows its one-line idea over its foot
+  (Gleb, 23 Dec 2026: "Yes, grow"); reduced motion turns it off. A placeholder idea is never shown.
 - The command's own name is `retake prototype`; `retake watch prototype` still works.
 
 ## The switch the app reads

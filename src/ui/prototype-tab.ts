@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { parsePrototype, versionLabel, type Prototype } from "../prototype/versions.js";
 import { tasteFile } from "../prototype/taste.js";
 import { readMeta, readSteps, safeId } from "../watch/session.js";
+import { fixSpelling } from "./spelling.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -122,7 +123,7 @@ export type Screen = {
 };
 
 /** A round whose file is gone, from taste.md: its name, how it ended, and the kept version's picture if one was taken. */
-export type EarlierRound = { title: string; verdict: Verdict; still: string | null };
+export type EarlierRound = { title: string; verdict: Verdict; still: string | null; namedByKept?: boolean };
 
 /** Does anything answer at this address? A short look, so a stale port never holds the page up. */
 async function answers(url: string): Promise<boolean> {
@@ -211,7 +212,9 @@ export async function listScreens(root: string, outRoot: string, port: number, p
     const file = `prototype/${f}`;
     if (!p) return { file, screen: f, versions: [], verdict: null, tried: null, url: null, away: null, changedAt, problem, project: pr };
     const where = /^https?:\/\//i.test(p.url) ? await whereOf(p.url, port) : { url: null, away: p.url || null };
-    const versions = p.versions.map((v) => ({ id: v.id, name: v.id === "current" ? "Current" : v.name, idea: v.idea, still: stillOf(outRoot, abs, v.id) }));
+    // A placeholder is no idea: shown nowhere ("Not built yet: the screen as it is." under a real picture is false).
+    const idea = (x: string) => /^not built yet\b/i.test(x) ? "" : x;
+    const versions = p.versions.map((v) => ({ id: v.id, name: v.id === "current" ? "Current" : v.name, idea: idea(v.idea), still: stillOf(outRoot, abs, v.id) }));
     const missing = versions.filter((v) => !v.still).map((v) => v.id);
     if (where.url && missing.length) todo.push({ abs, url: where.url, ids: missing });
     const e = taste.find((x) => aboutFile(p, x));
@@ -311,7 +314,11 @@ export function earlierRounds(root: string, outRoot: string, entries: TasteEntry
     const keptId = verdict.items.find((i) => i.versionId)?.versionId ?? (gone ? "current" : null);
     const f = gone && keptId ? path.join(gone.dir, `${keptId}.jpg`) : null;
     const pic = f && fs.existsSync(f) ? `/prototype-stills/${path.basename(gone!.dir)}/${keptId}.jpg?v=${Math.round(mtime(f))}` : null;
-    return { title: gone ? gone.p.screen : roundName(e.heading), verdict, still: pic };
+    // A round named only by its count ("round 1", its versions listed as letters) is named by what it kept.
+    let title = gone ? gone.p.screen : roundName(e.heading);
+    const by = /· round \d+$/.test(title) ? verdict.items.map((i) => /^[A-Z] · (.+)$/.exec(i.text)?.[1]).find(Boolean) : null;
+    if (by) title = title.replace(/round \d+$/, by[0].toLowerCase() + by.slice(1));
+    return { title, verdict, still: pic, ...(by ? { namedByKept: true } : {}) };
   });
 }
 
@@ -328,7 +335,9 @@ export function roundName(heading: string): string {
   const before = (m ? m[1] : round).trim(), inside = m ? m[2].split(";")[0].trim() : "";
   // What it tried: the words before the brackets, unless they only count ("round 5"); then the words in
   // them, unless those are only a list of names.
-  const what = before && !/^round \d+$/i.test(before) ? before : inside && !inside.includes(",") ? inside : before;
+  // A list of names ("Current, A, B"; "camera, dailies, set") says nothing of what was tried; a phrase does.
+  const list = inside.includes(",") && inside.split(",").every((x) => x.trim().split(/\s+/).length <= 2);
+  const what = before && !/^round \d+$/i.test(before) ? before : inside && !list ? inside : before;
   return [area, [thing, what].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
 }
 
@@ -376,7 +385,9 @@ export function prototypeRoutes(deps: Deps) {
         const project = url.searchParams.get("project");
         const screens = await listScreens(deps.root, deps.outRoot(), deps.port, project && /^[a-z0-9][a-z0-9-]*$/.test(project) ? project : null, { shoot: true });
         const earlier = earlierRounds(deps.root, deps.outRoot(), readTaste(deps.root), [...protosOf(deps.root).values()], readPicks(deps.root));
-        json(res, 200, { screens, earlier, open: open(), shooting: !!shooting });
+        // His words, shown with the spelling fixed and nothing else; taste.md keeps them as typed.
+        const spelt = (v: Verdict | null) => v ? { ...v, words: fixSpelling(v.words) } : v;
+        json(res, 200, { screens: screens.map((x) => ({ ...x, verdict: spelt(x.verdict) })), earlier: earlier.map((r) => ({ ...r, verdict: spelt(r.verdict) })), open: open(), shooting: !!shooting });
         return true;
       }
       if (p === "/api/prototype/try" && req.method === "POST") {

@@ -122,7 +122,12 @@ button.rt-proj:hover, button.rt-proj[aria-expanded="true"] { border-color:var(--
    Three areas and the row's own links fit at 390 with a little less between them; a narrower phone
    wraps the row rather than scrolling it sideways. Nothing in it is dropped. */
 @media (max-width: 760px) { nav.subnav { flex-wrap:wrap; row-gap:8px; } }
-@media (max-width: 430px) { nav.subnav { gap:8px 12px; } }
+/* At a phone's width the row's words step down a little and stand closer, so Watch's row (its areas and its
+   Share, Sessions and Activity) stays one line, as every other page's does. */
+@media (max-width: 430px) {
+  nav.subnav, .rt-tabs:not([hidden]) { gap:8px 10px; }
+  nav.subnav a, nav.subnav button, nav.subnav span, .rt-tabs a { font-size:12.5px; }
+}
 
 /* ---------- the areas on a phone: a second row under the header, on every page ----------
    Watch draws its own (nav.subnav); brand.js gives every other page this one, in the same look, so the tabs
