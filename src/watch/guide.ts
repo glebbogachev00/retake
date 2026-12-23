@@ -59,7 +59,8 @@ export type Guide = {
   /** Retake is between tests: one line on the bar while the next one is made ready. */
   moving(label: string): Promise<void>;
   /** Retake Prototype: the card for the version shown, numbered `n` (its notes say which). The person
-      can turn the guide off on the card; turned on again, it shows the card for the version they are on. */
+      can turn the guide off (from the switcher, src/prototype/switcher.ts); turned on again, it shows the
+      card for the version they are on. */
   look(card: { n: number; label: string; say: string; hint: string }): Promise<void>;
 };
 
@@ -116,7 +117,7 @@ export const GUIDE_SCRIPT = `(() => {
   if (window.top !== window) return;
 
   let host = null, root = null, state = null, noting = false, noted = false, sentAt = 0, small = false, top = false;
-  // A prototype's guide can be turned off by the person; it stays off across a reload until they turn it on.
+  // A prototype's guide can be turned off by the person (from the switcher); it stays off across a reload until they turn it on.
   const guideOff = () => { try { return localStorage.getItem('retake.guide') === 'off'; } catch (e) { return false; } };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // A slim bar along the bottom of the window, never a box over the page. The page gets the same
@@ -216,7 +217,8 @@ export const GUIDE_SCRIPT = `(() => {
     const under = (b) => b ? r.top < h + 8 : r.bottom > innerHeight - h - 8;
     if (under(top)) { t.scrollIntoView({ block: 'center', inline: 'nearest' }); const r2 = t.getBoundingClientRect(); if (top ? r2.top < h + 8 : r2.bottom > innerHeight - h - 8) { top = !top; setSide(); } }
   };
-  const setSide = () => { if (!host) return; host.style.top = top ? '0' : ''; host.style.bottom = top ? '' : '0'; host.style.left = small ? '' : '0'; host.style.right = small ? '16px' : ''; if (small) { host.style.bottom = '16px'; host.style.top = ''; } };
+  // --retake-foot: room a strip of Retake's own keeps under the bar (Prototype's switcher); none otherwise.
+  const setSide = () => { if (!host) return; host.style.top = top ? '0' : ''; host.style.bottom = top ? '' : 'var(--retake-foot, 0px)'; host.style.left = small ? '' : '0'; host.style.right = small ? '16px' : ''; if (small) { host.style.bottom = '16px'; host.style.top = ''; } };
   const ensure = () => {
     if (host && host.isConnected) return true;
     const p = document.body || document.documentElement;
@@ -246,7 +248,6 @@ export const GUIDE_SCRIPT = `(() => {
     if (k === 'note-cancel') { noting = false; draw(); return; }
     if (k === 'note-save') { const ta = root.querySelector('textarea'); const t = ta ? ta.value.trim() : ''; if (t) { act('note', t); noted = true; sentAt = state ? state.n : 0; } noting = false; draw(); return; }
     if (k === 'copy') { act('copy'); b.textContent = 'Copied'; return; }
-    if (k === 'guide-off') { try { localStorage.setItem('retake.guide', 'off'); } catch (er) {} noting = false; act('guide', 'off'); draw(); try { dispatchEvent(new CustomEvent('retake:guide', { detail: 'off' })); } catch (er) {} return; }
     act(k);
   }
   const draw = () => {
@@ -274,8 +275,8 @@ export const GUIDE_SCRIPT = `(() => {
       const saved = noted && sentAt === state.n ? ' · Note saved' : '';
       html = '<div class="text"><p class="meta">' + esc(a.label) + '<span class="ok">' + saved + '</span></p><p class="say" title="' + esc(a.say) + '">' + esc(a.say) + '</p>' +
         '<p class="expect" title="' + esc(a.hint) + '">' + (a.hint ? 'Try: ' + esc(a.hint) : '') + '</p></div>' +
-        '<div class="acts"><button class="quiet" data-act="note-open">' + (noted ? 'Add a note' : 'Leave a note') + '</button>' +
-        '<button class="quiet" data-act="guide-off">Turn the guide off</button></div>';
+        // Turning the guide off and on is the switcher's, under the bar: it stays when the guide goes.
+        '<div class="acts"><button class="quiet" data-act="note-open">' + (noted ? 'Add a note' : 'Leave a note') + '</button></div>';
     } else {
       // Every step has the same parts, shown or hidden, so the next step changes words, not elements.
       const lastOn = !!(state.last && state.last.n !== state.n);

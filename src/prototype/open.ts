@@ -15,7 +15,7 @@ import { launchChromium } from "../browser-home.js";
 import { startGuide } from "../watch/guide.js";
 import { appendFlag, readFlagsIn, safeId, sessionId, writeFixRequest, writeMeta, writeSteps, type StepRecord } from "../watch/session.js";
 import { switcherScript } from "./switcher.js";
-import { cardFor, switchLogic, versionLabel, type Prototype, type VersionId } from "./versions.js";
+import { cardFor, doneWords, openingCard, switchLogic, versionLabel, type Prototype, type VersionId } from "./versions.js";
 
 export type PrototypeResult = { dir: string; notes: number; request: string | null };
 
@@ -42,6 +42,9 @@ export async function openPrototype(o: { root: string; out: string; prototype: P
   const ids = p.versions.map((v) => v.id);
   const L = switchLogic();
   let shown = ids[0] as VersionId;
+  // Until the first switch the card says what this is and what to do here; then what each version changes.
+  let opening = true;
+  let pressedDone: (() => void) | null = null;
 
   // A window the person uses: it follows the size they give it.
   // Ctrl-C is ours, not Playwright's: the notes already written still go to the agent before it exits.
@@ -49,10 +52,16 @@ export async function openPrototype(o: { root: string; out: string; prototype: P
   const context = await browser.newContext({ viewport: process.env.RETAKE_PROTOTYPE_HEADLESS === "1" ? { width: 1440, height: 900 } : null });
   const page: Page = await context.newPage();
   let guide: Awaited<ReturnType<typeof startGuide>> | null = null;
-  const show = async (v: VersionId) => { shown = v; await guide?.look(cardFor(p, v)).catch(() => {}); };
+  const show = async (v: VersionId) => {
+    if (v !== shown) opening = false;
+    shown = v;
+    await guide?.look(opening ? openingCard(p, v) : cardFor(p, v)).catch(() => {});
+  };
   await page.exposeBinding("__retakeProtoAct", (_src, kind: string, arg: unknown) => {
     // The switcher says which version is shown: on every switch, and as each page loads.
     if (kind === "version") void show(L.pick(arg, ids) as VersionId);
+    // Done: the same end as closing the window.
+    if (kind === "done") pressedDone?.();
   });
   await context.addInitScript(switcherScript(p));
   // Opened before the guide takes over the page's actions: opening it is Retake's part.
@@ -80,6 +89,12 @@ export async function openPrototype(o: { root: string; out: string; prototype: P
 
   // Until the person closes the window (or stops the command).
   await new Promise<void>((done) => {
+    pressedDone = () => {
+      // The last moment says what happened, then the window goes.
+      const words = doneWords(readFlagsIn(dir).length);
+      void page.evaluate((w) => (window as unknown as { __retakeSwitcher?: { finish(x: string): void } }).__retakeSwitcher?.finish(w), words)
+        .catch(() => {}).then(() => setTimeout(done, Number(process.env.RETAKE_PROTOTYPE_DONE_MS ?? 1800)));
+    };
     page.once("close", () => done());
     browser.once("disconnected", () => done());
     for (const sig of ["SIGINT", "SIGTERM"] as const) process.once(sig, () => done());

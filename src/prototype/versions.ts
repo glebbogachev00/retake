@@ -107,6 +107,24 @@ export function cardFor(p: Prototype, id: VersionId): { n: number; label: string
   return { n: i + 1, label: versionLabel(v), say: v.idea, hint: v.try };
 }
 
+const COUNT = ["", "One", "Two", "Three"];
+
+/** The first card, before any switch: what this is and what to do here, in the first second. */
+export function openingCard(p: Prototype, id: VersionId): { n: number; label: string; say: string; hint: string } {
+  const c = cardFor(p, id);
+  return {
+    n: c.n,
+    label: `${p.screen} · ${c.label}`,
+    say: `${COUNT[p.versions.length] ?? p.versions.length} versions of this screen. Try each one, then keep the one you like.`,
+    hint: "pick a version below, or press 1, 2 or 3. Write which to keep in a note, then press Done.",
+  };
+}
+
+/** What the last moment says, after Done: where the notes went, or that nothing was kept. */
+export const doneWords = (notes: number) => notes
+  ? `Done. Your ${notes === 1 ? "note goes" : `${notes} notes go`} to your agent. This window closes now.`
+  : "Done. You wrote no notes, so nothing is kept. This window closes now.";
+
 /**
  * The switcher's decisions, as page code: one source for the page and the
  * tests. A string, not functions, because what runs in the page is text (a
@@ -114,7 +132,6 @@ export function cardFor(p: Prototype, id: VersionId): { n: number; label: string
  *
  *   pick(raw, ids)        the stored value as a version; anything else is the current one
  *   forKey(e, ids)        the version a key press picks: 1, 2, 3, never while typing or with a modifier
- *   bars(ids, shown)      the mark's bars, top to bottom: the one shown is amber and the longest
  */
 export const SWITCH_LOGIC = `({
   pick(raw, ids) { return ids.indexOf(raw) >= 0 ? raw : ids[0]; },
@@ -123,16 +140,11 @@ export const SWITCH_LOGIC = `({
     var i = ['1', '2', '3'].indexOf(String(e.key));
     return i >= 0 && i < ids.length ? ids[i] : null;
   },
-  bars(ids, shown) {
-    var gap = 4, h = 7, top = (64 - (ids.length * h + (ids.length - 1) * gap)) / 2;
-    return ids.map(function (id, i) { var on = id === shown; return { id: id, on: on, x: 16, y: top + i * (h + gap), w: on ? 34 : 18, h: h }; });
-  },
 })`;
 
 export type SwitchLogic = {
   pick(raw: unknown, ids: string[]): string;
   forKey(e: { key: string; typing?: boolean; mods?: boolean; repeat?: boolean } | null, ids: string[]): string | null;
-  bars(ids: string[], shown: string): { id: string; on: boolean; x: number; y: number; w: number; h: number }[];
 };
 
 /** The same logic, here: for tests and for the Node side. */

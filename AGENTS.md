@@ -114,10 +114,11 @@ redrawn without a reload on the `retake:version` event; nothing set is the
 current screen, unchanged. Name each by its one idea, never "Option 1", in a
 prototype file next to the code: `{ "screen", "url", "versions": { "current":
 { "idea", "try" }, "a": { "name", "idea", "try" }, "b": … } }`. Then
-`retake watch prototype <file> [url]` opens it for them: keys 1, 2 and 3
-switch, Watch's guide card says what each version changes and what to try,
-and their notes come back on the fix queue like any Watch notes, naming the
-version. Never pick a version for them; when they keep one, delete the
+`retake watch prototype <file> [url]` opens it for them: a strip along the
+foot names each version as a button (keys 1, 2 and 3 too), Watch's guide card
+on top of it says what this is and then what each version changes and what to
+try, and Done ends it. Their notes come back on the fix queue like any Watch
+notes, naming the version. Never pick a version for them; when they keep one, delete the
 others, the switch and the file.
 
 **Send a run to someone** with `retake watch share <project|journey|session|all>`

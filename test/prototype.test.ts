@@ -11,7 +11,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { chromium, type Page, type Route } from "playwright";
-import { cardFor, loadPrototype, parsePrototype, switchLogic, versionLabel, type Prototype } from "../src/prototype/versions.js";
+import { cardFor, doneWords, loadPrototype, openingCard, parsePrototype, switchLogic, versionLabel, type Prototype } from "../src/prototype/versions.js";
 import { switcherScript } from "../src/prototype/switcher.js";
 import { openPrototype } from "../src/prototype/open.js";
 import { startGuide } from "../src/watch/guide.js";
@@ -49,23 +49,17 @@ test("keys 1, 2 and 3 pick the versions in order, never while typing, with a mod
   assert.equal(L.forKey({ key: "2", repeat: true }, IDS), null);
 });
 
-test("the mark has one bar per version; the one shown is amber and the longest, and the stack stays centred", () => {
-  for (const shown of IDS) {
-    const bars = L.bars(IDS, shown);
-    assert.deepEqual(bars.map((b) => b.id), IDS, "top to bottom: Current, A, B");
-    assert.deepEqual(bars.filter((b) => b.on).map((b) => b.id), [shown]);
-    const on = bars.find((b) => b.on)!;
-    assert.ok(bars.every((b) => b === on || b.w < on.w), "the shown one is the longest");
-    assert.equal(new Set(bars.map((b) => b.x)).size, 1, "every bar starts on one left edge");
-    const top = bars[0].y, bottom = bars.at(-1)!.y + bars.at(-1)!.h;
-    assert.equal(top, 64 - bottom, "as much room above as below");
-  }
-  assert.equal(L.bars(["current", "a"], "a").length, 2);
-});
-
 test("a prototype file: versions named by their idea, at most three, current first; a bad one says what is wrong", () => {
   assert.deepEqual(P.versions.map((v) => [v.id, versionLabel(v)]), [["current", "Current"], ["a", "A · Cards"], ["b", "B · One line each"]]);
   assert.deepEqual(cardFor(P, "a"), { n: 2, label: "A · Cards", say: "Each item as a card.", hint: "Find the second item." });
+  // The first second: what this is, and what to do here.
+  const first = openingCard(P, "current");
+  assert.equal(first.say, "Three versions of this screen. Try each one, then keep the one you like.");
+  assert.match(first.label, /^The list screen · Current$/);
+  assert.match(first.hint, /press Done/);
+  assert.match(doneWords(2), /^Done\. Your 2 notes go to your agent\./);
+  assert.match(doneWords(1), /^Done\. Your note goes to your agent\./);
+  assert.match(doneWords(0), /nothing is kept/);
   const only = parsePrototype({ screen: "S", versions: { a: { name: "Cards", idea: "x" } } });
   assert.deepEqual(only.versions.map((v) => v.id), ["current", "a"], "the current screen is always one of them");
   assert.throws(() => parsePrototype({ screen: "S", versions: { a: { name: "Option 1", idea: "x" } } }), /by its idea/);
@@ -131,23 +125,31 @@ test("switching redraws in place: the event and the stored name change, the page
     assert.equal(await page.textContent("#view"), "view:current");
     assert.deepEqual(said, ["current", "a", "b", "current"], "Retake is told the version on load and on every switch");
 
-    // The mark: three bars, the shown one amber; names only under the pointer.
-    const bars = () => page.evaluate(() => [...document.querySelector('[data-retake="prototype"]')!.shadowRoot!.querySelectorAll(".mark rect + rect")].map((r) => [r.getAttribute("fill"), Number(r.getAttribute("width"))]));
-    await page.evaluate(() => (window as unknown as { __retakeSwitcher: { set(v: string): void } }).__retakeSwitcher.set("b"));
-    assert.deepEqual((await bars()).map(([f]) => f), ["#ECEEE9", "#ECEEE9", "#E8B04B"]);
-    const panel = () => page.evaluate(() => { const p = document.querySelector('[data-retake="prototype"]')!.shadowRoot!.querySelector(".pw") as HTMLElement; return getComputedStyle(p).display; });
-    assert.equal(await panel(), "none", "nothing but the mark until the pointer is over it");
-    const box = await page.evaluate(() => { const r = document.querySelector('[data-retake="prototype"]')!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-    await page.mouse.move(box.x, box.y);
-    assert.equal(await panel(), "block");
-    const names = await page.evaluate(() => [...document.querySelector('[data-retake="prototype"]')!.shadowRoot!.querySelectorAll(".row")].map((r) => r.textContent));
-    assert.deepEqual(names, ["1CurrentThe list as it is now.", "2A · CardsEach item as a card.", "3B · One line eachEach item on one line."]);
+    // The strip, in words: every version by name, the one shown marked; its idea under the pointer.
+    const strip = (sel: string) => page.evaluate((q) => [...document.querySelector('[data-retake="prototype"]')!.shadowRoot!.querySelectorAll(q)].map((b) => [(b.textContent ?? "").trim(), b.getAttribute("aria-pressed")]), sel);
+    assert.deepEqual(await strip(".v"), [["Current", "true"], ["A · Cards", "false"], ["B · One line each", "false"]]);
+    assert.deepEqual((await strip(".acts button")).map(([t]) => t), ["Turn the guide off", "Done"], "the guide's one switch, and the way out");
+    assert.equal(await page.evaluate(() => document.querySelector('[data-retake="prototype"]')!.shadowRoot!.querySelector(".svg, svg, .mark")), null, "no logo as a control");
+    const centre = (i: number) => page.evaluate((k) => { const r = document.querySelector('[data-retake="prototype"]')!.shadowRoot!.querySelectorAll(".v")[k].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, i);
+    const tip = () => page.evaluate(() => { const t = document.querySelector('[data-retake="prototype"]')!.shadowRoot!.querySelector(".tip") as HTMLElement; return t.hidden ? null : t.textContent; });
+    assert.equal(await tip(), null, "nothing over the page until the pointer is on a version");
+    const b = await centre(2);
+    await page.mouse.move(b.x, b.y, { steps: 3 });
+    assert.equal(await tip(), "B · One line each · Each item on one line. (key 3)");
     // Clicking a name switches, and nothing on the page under it is clicked.
     await page.evaluate(() => { (window as unknown as { clicked: number }).clicked = 0; document.addEventListener("click", () => { (window as unknown as { clicked: number }).clicked++; }); });
-    const row = await page.evaluate(() => { const r = document.querySelector('[data-retake="prototype"]')!.shadowRoot!.querySelectorAll(".row")[1].getBoundingClientRect(); return { x: r.x + 40, y: r.y + r.height / 2 }; });
-    await page.mouse.move(row.x, row.y, { steps: 4 });
-    await page.mouse.click(row.x, row.y);
+    const a = await centre(1);
+    await page.mouse.click(a.x, a.y);
     assert.equal(await page.textContent("#view"), "view:a");
+    assert.deepEqual((await strip(".v")).map(([, on]) => on), ["false", "true", "false"]);
+    assert.equal(await page.evaluate(() => (window as unknown as { clicked: number }).clicked), 0);
+    // The button keeps its focus through the switch (the strip changes in place), so the keyboard can go on.
+    await page.evaluate(() => (document.querySelector('[data-retake="prototype"]')!.shadowRoot!.querySelectorAll(".v")[2] as HTMLElement).focus());
+    await page.keyboard.press("Enter");
+    assert.equal(await page.textContent("#view"), "view:b");
+    assert.equal(await page.evaluate(() => (document.querySelector('[data-retake="prototype"]')!.shadowRoot!.activeElement as HTMLElement | null)?.textContent), "B · One line each");
+    // The page keeps room for the strip at its end.
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).paddingBottom), "56px");
   } finally { await browser.close(); app.close(); }
 });
 
@@ -174,7 +176,6 @@ test("the guide: on by default with what the version changes and what to try; it
     assert.match(words, /A · Cards/);
     assert.match(words, /Try: Find the second item\./);
     assert.match(words, /Leave a note/);
-    assert.match(words, /Turn the guide off/);
     assert.doesNotMatch(words, /Stop test|Do it for me|Step \d/, "a version has nothing to press and no steps");
     assert.equal(focus, "q");
     assert.equal(await page.inputValue("#q"), "kept");
@@ -189,8 +190,9 @@ test("the guide: on by default with what the version changes and what to try; it
     assert.deepEqual(notes, [["Cards are easier to scan 123", 2]]);
     await until(page, async () => (await card(page)).includes("Note saved"));
 
-    // Off: nothing of it on the page, the page's room back; it stays off across a reload.
-    await btn("guide-off");
+    // Off, from the strip: nothing of the guide on the page, its room back; the strip stays; off across a reload.
+    const g = (state: string) => page.evaluate((x) => (document.querySelector('[data-retake="prototype"]')!.shadowRoot!.querySelector(`[data-g="${x}"]`) as HTMLElement).click(), state);
+    await g("off");
     await until(page, async () => !(await page.$('[data-retake="guide"]')));
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).paddingBottom), "0px");
     await page.keyboard.press("3");
@@ -198,25 +200,28 @@ test("the guide: on by default with what the version changes and what to try; it
     await page.waitForTimeout(400);
     assert.equal(await page.$('[data-retake="guide"]'), null, "still off after a reload");
     assert.equal(await page.textContent("#view"), "view:b", "and still on B");
-    // On again, from under the mark: it shows B, where the person is.
-    const on = await page.evaluate(() => !!document.querySelector('[data-retake="prototype"]')!.shadowRoot!.querySelector('[data-g="on"]'));
-    assert.equal(on, true, "the way back on is under the names");
-    await page.evaluate(() => (document.querySelector('[data-retake="prototype"]')!.shadowRoot!.querySelector('[data-g="on"]') as HTMLElement).click());
+    assert.ok(await page.$('[data-retake="prototype"]'), "switching is not guidance: the strip stays");
+    // On again, from the same place: it shows B, where the person is, sitting on top of the strip.
+    await g("on");
     await until(page, async () => (await card(page)).includes("Each item on one line."));
+    const [cardBottom, stripTop] = await page.evaluate(() => [document.querySelector('[data-retake="guide"]')!.getBoundingClientRect().bottom, document.querySelector('[data-retake="prototype"]')!.getBoundingClientRect().top]);
+    assert.equal(Math.round(cardBottom), Math.round(stripTop), "one bar: the card sits on the strip");
   } finally { await browser.close(); app.close(); }
 });
 
-test("retake watch prototype: a note goes to the agent as a Watch fix request, naming the version, its idea and the screen", { timeout: 90_000 }, async () => {
+test("retake watch prototype: it opens saying what it is; Done is the way out; a note goes to the agent as a Watch fix request, naming the version, its idea and the screen", { timeout: 90_000 }, async () => {
   const app = await serve();
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "retake-proto-run-"));
   const prev = process.env.RETAKE_PROTOTYPE_HEADLESS;
   process.env.RETAKE_PROTOTYPE_HEADLESS = "1";
+  process.env.RETAKE_PROTOTYPE_DONE_MS = "300";
   try {
     let opened!: (p: Page) => void;
     const ready = new Promise<Page>((ok) => { opened = ok; });
     const done = openPrototype({ root, out: path.join(root, "outputs"), prototype: { ...P, url: app.url }, onOpen: (pg) => opened(pg) });
     const p = await ready;
-    await until(p, async () => (await card(p)).includes("The list as it is now."));
+    // The first second: what this is and what to do here.
+    await until(p, async () => (await card(p)).includes("Three versions of this screen. Try each one, then keep the one you like."));
     await p.keyboard.press("3");
     await until(p, async () => (await card(p)).includes("Each item on one line."));
     await p.evaluate(() => (document.querySelector('[data-retake="guide"]')!.shadowRoot!.querySelector('[data-act="note-open"]') as HTMLElement).click());
@@ -224,8 +229,12 @@ test("retake watch prototype: a note goes to the agent as a Watch fix request, n
     await p.evaluate(() => (document.querySelector('[data-retake="guide"]')!.shadowRoot!.querySelector('[data-act="note-save"]') as HTMLElement).click());
     const dirOf = () => { const w = path.join(root, "outputs", "watch"); return fs.readdirSync(w).filter((x) => !x.endsWith(".jsonl")).map((x) => path.join(w, x))[0]; };
     await until(p, async () => readFlagsIn(dirOf()).length === 1);
-    await p.close();
+    // Done: the way out. The last moment says where the note went, then the window closes by itself.
+    await p.evaluate(() => (document.querySelector('[data-retake="prototype"]')!.shadowRoot!.querySelector("[data-done]") as HTMLElement).click());
+    await until(p, async () => (await p.evaluate(() => document.querySelector('[data-retake="prototype"]')!.shadowRoot!.textContent)) === "Done. Your note goes to your agent. This window closes now.");
+    assert.equal(await p.$('[data-retake="guide"]'), null, "nothing else in the last moment");
     const r = await done;
+    assert.equal(p.isClosed(), true);
     assert.equal(r.notes, 1);
     assert.equal(r.request, "fix-request");
     const md = fs.readFileSync(path.join(r.dir, "fix-request.md"), "utf8");
@@ -241,7 +250,7 @@ test("retake watch prototype: a note goes to the agent as a Watch fix request, n
     const q = fs.readFileSync(path.join(root, "outputs", "watch", "fix-queue.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     assert.deepEqual(q.map((l) => [l.request, l.notes, l.status]), [["fix-request", 1, "sent"]], "on the queue the agent watches");
 
-    // Opened and closed with nothing written: nothing is kept.
+    // Opened and the window closed with nothing written: the same end, and nothing is kept.
     let opened2!: (p: Page) => void;
     const ready2 = new Promise<Page>((ok) => { opened2 = ok; });
     const done2 = openPrototype({ root, out: path.join(root, "outputs"), prototype: { ...P, url: app.url }, onOpen: (pg) => opened2(pg) });
@@ -250,6 +259,7 @@ test("retake watch prototype: a note goes to the agent as a Watch fix request, n
     assert.deepEqual([r2.notes, r2.request, fs.existsSync(r2.dir)], [0, null, false]);
   } finally {
     if (prev === undefined) delete process.env.RETAKE_PROTOTYPE_HEADLESS; else process.env.RETAKE_PROTOTYPE_HEADLESS = prev;
+    delete process.env.RETAKE_PROTOTYPE_DONE_MS;
     app.close();
   }
 });
