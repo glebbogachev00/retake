@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { chromium, type Browser } from "playwright";
-import { keptOf, readTaste, triedOf } from "../src/ui/prototype-tab.js";
+import { keptOf, readLine, readTaste, triedOf } from "../src/ui/prototype-tab.js";
 import { loadPrototype, versionLabel } from "../src/prototype/versions.js";
 import { withAliases } from "../src/areas.js";
 
@@ -76,12 +76,16 @@ test("what was kept is read from taste.md only when it is about that file's vers
     const taste = readTaste(root);
     const load = (f: string) => loadPrototype(path.join(root, "prototype", f));
     // Round 2 (watch-concepts-2.json) kept the current screen; the six concepts' "Kept" was the switcher, not a version.
-    if (FILES.includes("watch-concepts-2.json")) assert.match(keptOf(load("watch-concepts-2.json"), taste, 3) ?? "", /^Current · /);
-    if (FILES.includes("watch-concepts.json")) assert.equal(keptOf(load("watch-concepts.json"), taste, 3), null);
+    if (FILES.includes("watch-concepts-2.json")) {
+      const k = keptOf(load("watch-concepts-2.json"), taste);
+      assert.equal(k?.id, "current");
+      assert.match(k?.words ?? "", /^Current · /);
+    }
+    if (FILES.includes("watch-concepts.json")) assert.equal(keptOf(load("watch-concepts.json"), taste), null);
     // A pick of a version by its name, as a try writes it.
     const p = load(FILES[0]);
     const v = p.versions[1];
-    assert.equal(keptOf(p, [{ heading: `24 Dec 2026, 10:00 · ${p.screen}`, lines: [`Kept: ${versionLabel(v)} (${v.spectrum}) — “yes”`] }], 3), `${versionLabel(v)} (${v.spectrum})`);
+    assert.deepEqual(keptOf(p, [{ heading: `24 Dec 2026, 10:00 · ${p.screen}`, lines: [`Kept: ${versionLabel(v)} (${v.spectrum}) — “yes”`] }]), { id: v.id, words: `${versionLabel(v)} (${v.spectrum})` });
     // Tried: a session folder of this file's versions, as src/prototype/open.ts leaves it when there were notes.
     const dir = path.join(root, "outputs", "watch", "s-1");
     fs.mkdirSync(dir, { recursive: true });
@@ -89,6 +93,21 @@ test("what was kept is read from taste.md only when it is about that file's vers
     fs.writeFileSync(path.join(dir, "steps.json"), JSON.stringify(p.versions.map((x, i) => ({ n: i + 1, intent: versionLabel(x) }))));
     assert.equal(triedOf(p, path.join(root, "outputs", "watch")), "2026-12-23T10:00:00.000Z");
     if (FILES[1]) assert.equal(triedOf(load(FILES[1]), path.join(root, "outputs", "watch")), null, "another file of the same screen was not tried");
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a taste line is read apart without changing a word: what it is on, what was kept, the words, where they were said", () => {
+  const root = workspace();
+  try {
+    for (const e of readTaste(root)) for (const raw of e.lines) {
+      const l = readLine(raw);
+      assert.ok(raw.includes(l.words), `the words as written: ${raw}`);
+      if (l.kept) assert.ok(raw.startsWith(`Kept: ${l.kept}`));
+      if (l.on) assert.ok(raw.startsWith(`On ${l.on}: `));
+      if (l.note) assert.ok(raw.endsWith(`(${l.note})`));
+    }
+    assert.deepEqual(readLine("Kept: Current · the run as proper cards — “the first one” (said in chat)"), { raw: "Kept: Current · the run as proper cards — “the first one” (said in chat)", on: null, kept: "Current · the run as proper cards", words: "“the first one”", note: "said in chat" });
+    assert.deepEqual(readLine("On the left side (headline, the card): “just here” (said in chat, with a screenshot)"), { raw: "On the left side (headline, the card): “just here” (said in chat, with a screenshot)", on: "the left side (headline, the card)", kept: null, words: "“just here”", note: "said in chat, with a screenshot" });
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -127,18 +146,36 @@ test("the window: the tab on every page, its screens as cards, Try them opens th
       assert.equal(await page.locator(".rt-btn.go").count(), 1, "one obvious next move");
       assert.equal(await page.locator(".rt-btn.go").textContent(), "Try them");
       const away = page.locator('.pcard[data-file="prototype/checkout.json"]');
-      assert.match(await away.textContent() ?? "", /Nothing is running at localhost:9/);
+      assert.match(await away.locator(".why").textContent() ?? "", /Nothing is running at localhost:9/);
       assert.ok(await away.locator("button").isDisabled());
-      // Each card's versions by name, and what was kept, from taste.md.
+      // Each card: a frame per version, named under it, the kept one marked; its stills as they land.
       const first = loadPrototype(path.join(root, "prototype", FILES[0]));
-      assert.equal(await page.locator(".pcard").first().locator(".pv").textContent(), first.versions.slice(1).map((v) => v.name).join(" "));
-      if (FILES.includes("watch-concepts-2.json")) assert.match(await page.locator('.pcard[data-file="prototype/watch-concepts-2.json"] .kept').textContent() ?? "", /Kept: Current · /);
-      // Your taste: the newest entries, each line exactly as written; the rest one click away.
+      const card1 = page.locator(".pcard").first();
+      assert.deepEqual(await card1.locator(".vf figcaption span").allTextContents(), first.versions.map((v) => v.id === "current" ? "Current" : v.name));
+      if (FILES.includes("watch-concepts-2.json")) {
+        const kept = page.locator('.pcard[data-file="prototype/watch-concepts-2.json"] .vf.kept');
+        assert.equal(await kept.count(), 1);
+        assert.equal(await kept.getAttribute("data-version"), "current");
+        assert.equal(await kept.locator("figcaption b").textContent(), "Kept");
+      }
+      // The stills are taken by the window itself, headless, the first time the page is shown.
+      await card1.locator(".vf .pic img").first().waitFor({ timeout: 90_000 });
+      const src = await card1.locator(".vf .pic img").first().getAttribute("src");
+      const r = await fetch(base + src);
+      assert.equal(r.headers.get("content-type"), "image/jpeg");
+      assert.ok((await r.arrayBuffer()).byteLength > 10_000, "a real picture of the screen");
+      // Your taste: a card per entry, the newest three; the first words exactly as written; more opens the rest in place.
       const taste = readTaste(root);
-      assert.equal(await page.locator(".entry").count(), Math.min(3, taste.length));
-      const shown = await page.locator(".entry").first().locator("p").allTextContents();
-      assert.deepEqual(shown, taste[0].lines);
-      if (taste.length > 3) { await page.locator("#moreTaste").click(); assert.equal(await page.locator(".entry").count(), taste.length); }
+      assert.equal(await page.locator(".tcard").count(), Math.min(3, taste.length));
+      const lines = taste[0].lines.map(readLine).sort((a, b) => Number(!!b.kept) - Number(!!a.kept));
+      const tc = page.locator(".tcard").first();
+      if (lines[0].words) assert.equal(await tc.locator(".q").first().textContent(), lines[0].words);
+      if (lines.length > 1) {
+        await tc.locator(".more").click();
+        assert.deepEqual(await tc.locator(".rest .q").allTextContents(), lines.slice(1).map((l) => l.words).filter(Boolean));
+      }
+      assert.equal(await page.locator(".tcard h3, .tcard .q, .tcard .note").filter({ hasText: /^#|\(said in chat\)/ }).count(), 0, "no raw headings or tags in the reading");
+      if (taste.length > 3) { await page.locator("#earlier").click(); assert.equal(await page.locator(".tcard").count(), taste.length); }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Prototype scrolls sideways at ${w}`);
       assert.deepEqual(errs, []);
       await page.close();

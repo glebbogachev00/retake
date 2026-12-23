@@ -46,28 +46,33 @@ export function readTaste(root: string): TasteEntry[] {
 const norm = (s: string) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
 const bare = (s: string) => norm(s).replace(/^the /, "");
 
-/**
- * What was kept of this file's versions, from taste.md, or null. An entry is about this file when it is
- * about its screen and either names most of its versions in its heading (as a round's heading does), or
- * its "Kept:" names one of the file's own versions. "Kept: Current" in an entry that names no versions
- * is about this file only when no other file is of the same screen: otherwise nobody can say which.
- */
-export function keptOf(p: Prototype, entries: TasteEntry[], sameScreen: number): string | null {
-  const screen = norm(p.screen);
+/** Is this taste entry about this file? Written by a try, its heading names the file's screen; written by
+    hand for a round, its heading names most of the round's versions. */
+export function aboutFile(p: Prototype, e: TasteEntry): boolean {
+  const h = norm(e.heading);
+  if (h.includes(norm(p.screen))) return true;
   const others = p.versions.filter((v) => v.id !== "current");
+  const named = others.filter((v) => h.includes(bare(v.name))).length;
+  return named >= 2 && named * 2 >= others.length;
+}
+
+/** Which of the file's versions a "Kept: …" line names, if any. */
+function versionNamed(p: Prototype, what: string) {
+  const w = norm(what);
+  return p.versions.find((x) => w.startsWith(norm(versionLabel(x))) || (x.id !== "current" && w.startsWith(bare(x.name)))) ?? null;
+}
+
+/**
+ * What was kept of this file's versions, from taste.md, or null: the newest entry about this file whose
+ * "Kept:" names one of its versions (a pick of something else, the switcher say, is not a version kept).
+ */
+export function keptOf(p: Prototype, entries: TasteEntry[]): { id: string; words: string } | null {
   for (const e of entries) {
-    const h = norm(e.heading);
-    if (!h.includes(screen)) continue;
-    const rest = h.slice(h.indexOf(screen) + screen.length);
-    const named = others.filter((v) => rest.includes(bare(v.name))).length;
-    const roundOfThis = named > 0 && named * 2 >= others.length;
+    if (!aboutFile(p, e)) continue;
     for (const l of e.lines) {
       const k = /^Kept: (.+?)(?: — | - |$)/.exec(l);
-      if (!k) continue;
-      const what = norm(k[1]);
-      const v = p.versions.find((x) => what.startsWith(norm(versionLabel(x))) || (x.id !== "current" && what.startsWith(bare(x.name))));
-      if (!v) continue;   // a pick of something else (the switcher, say), not of a version
-      if (v.id !== "current" || roundOfThis || (!/[(]/.test(rest) && sameScreen === 1)) return k[1].trim();
+      const v = k ? versionNamed(p, k[1]) : null;
+      if (k && v) return { id: v.id, words: k[1].trim() };
     }
   }
   return null;
@@ -89,14 +94,16 @@ export function triedOf(p: Prototype, watchDir: string): string | null {
   return newest;
 }
 
+export type Still = { id: string; name: string; still: string | null };
+
 export type Screen = {
   file: string;
   screen: string;
-  /** The versions besides the current one, by name, in the file's order. */
-  versions: { id: string; name: string; spectrum: string | null }[];
-  kept: string | null;
+  /** Every version, the current one first, each with its picture (null until it is taken, or when it cannot be). */
+  versions: Still[];
+  kept: { id: string; words: string } | null;
   tried: string | null;
-  /** Where Try them opens it, and where the card's picture shows it live; null when nothing answers there. */
+  /** Where Try them opens it; null when nothing answers there. */
   url: string | null;
   /** The file's own address, when nothing answers there. */
   away: string | null;
@@ -125,8 +132,54 @@ async function whereOf(url: string, port: number): Promise<{ url: string | null;
   return { url: null, away: url };
 }
 
+// ---------- the versions' pictures ----------
+/* A still of each version: the screen at a laptop's size with retake.version set to it, as the version
+   draws itself. Taken by the window, headless, the first time the page is shown, and again when the
+   prototype file or the version's concept files change. Kept in outputs/prototype/<file>/<id>.jpg: beside
+   the workspace's other generated pictures, never beside the code, so no picture lands in the repository. */
+export const stillsDir = (outRoot: string, file: string) => path.join(outRoot, "prototype", path.basename(file, ".json"));
+const mtime = (f: string) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
+/** The still of a version, when it is newer than everything it shows. */
+function stillOf(outRoot: string, abs: string, id: string): string | null {
+  const f = path.join(stillsDir(outRoot, abs), `${id}.jpg`);
+  const at = mtime(f);
+  if (!at) return null;
+  const concept = id === "current" ? 0 : Math.max(mtime(path.join(HERE, "concepts", `${id}.css`)), mtime(path.join(HERE, "concepts", `${id}.js`)));
+  return at >= mtime(abs) && at >= concept ? `/prototype-stills/${path.basename(abs, ".json")}/${id}.jpg?v=${Math.round(at)}` : null;
+}
+
+let shooting: Promise<void> | null = null;
+/** Take what is missing, one screen after another, in one headless browser. The page shows each as it lands. */
+function shoot(outRoot: string, todo: { abs: string; url: string; ids: string[] }[]) {
+  if (shooting || !todo.length) return;
+  shooting = (async () => {
+    const { launchChromium } = await import("../browser-home.js");
+    const browser = await launchChromium({ headless: true });
+    try {
+      for (const t of todo) {
+        const dir = stillsDir(outRoot, t.abs);
+        fs.mkdirSync(dir, { recursive: true });
+        for (const id of t.ids) {
+          const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+          try {
+            await ctx.addInitScript((v) => { try { localStorage.setItem("retake.version", v); } catch { /* storage off */ } }, id);
+            const page = await ctx.newPage();
+            await page.goto(t.url, { waitUntil: "load", timeout: 20_000 });
+            // The screen draws from its answers, then the version's own files: let both land.
+            await page.waitForTimeout(2500);
+            const tmp = path.join(dir, `.${id}.jpg`);
+            fs.writeFileSync(tmp, await page.screenshot({ type: "jpeg", quality: 72 }));
+            fs.renameSync(tmp, path.join(dir, `${id}.jpg`));
+          } catch { /* that one stays a quiet frame */ }
+          await ctx.close().catch(() => {});
+        }
+      }
+    } finally { await browser.close().catch(() => {}); }
+  })().catch(() => {}).finally(() => { shooting = null; });
+}
+
 /** Every screen with versions in the workspace, the newest file first; for one project when given. */
-export async function listScreens(root: string, outRoot: string, port: number, project?: string | null): Promise<Screen[]> {
+export async function listScreens(root: string, outRoot: string, port: number, project?: string | null, o: { shoot?: boolean } = {}): Promise<Screen[]> {
   const dir = path.join(root, "prototype");
   let files: string[] = [];
   try { files = fs.readdirSync(dir).filter((f) => f.endsWith(".json")); } catch { return []; }
@@ -138,20 +191,65 @@ export async function listScreens(root: string, outRoot: string, port: number, p
     try { raw = JSON.parse(fs.readFileSync(abs, "utf8")); p = parsePrototype(raw, f); } catch (e) { problem = (e as Error).message; }
     // A file may say which project it belongs to; one that says none is of the whole workspace.
     const pr = raw && typeof raw === "object" && typeof (raw as { project?: unknown }).project === "string" ? (raw as { project: string }).project : null;
-    return { f, p, problem, changedAt, project: pr };
+    return { f, abs, p, problem, changedAt, project: pr };
   }).filter((x) => !project || !x.project || x.project === project);
-  const screens = await Promise.all(read.map(async ({ f, p, problem, changedAt, project: pr }): Promise<Screen> => {
+  const todo: { abs: string; url: string; ids: string[] }[] = [];
+  const screens = await Promise.all(read.map(async ({ f, abs, p, problem, changedAt, project: pr }): Promise<Screen> => {
     const file = `prototype/${f}`;
     if (!p) return { file, screen: f, versions: [], kept: null, tried: null, url: null, away: null, changedAt, problem, project: pr };
-    const same = read.filter((x) => x.p && norm(x.p.screen) === norm(p.screen)).length;
     const where = /^https?:\/\//i.test(p.url) ? await whereOf(p.url, port) : { url: null, away: p.url || null };
-    return {
-      file, screen: p.screen, changedAt, problem: null, project: pr, ...where,
-      versions: p.versions.filter((v) => v.id !== "current").map((v) => ({ id: v.id, name: v.name, spectrum: v.spectrum ?? null })),
-      kept: keptOf(p, taste, same), tried: triedOf(p, path.join(outRoot, "watch")),
-    };
+    const versions = p.versions.map((v) => ({ id: v.id, name: v.id === "current" ? "Current" : v.name, still: stillOf(outRoot, abs, v.id) }));
+    const missing = versions.filter((v) => !v.still).map((v) => v.id);
+    if (where.url && missing.length) todo.push({ abs, url: where.url, ids: missing });
+    return { file, screen: p.screen, changedAt, problem: null, project: pr, ...where, versions, kept: keptOf(p, taste), tried: triedOf(p, path.join(outRoot, "watch")) };
   }));
+  if (o.shoot) shoot(outRoot, todo);
   return screens.sort((a, b) => b.changedAt.localeCompare(a.changedAt));
+}
+
+// ---------- taste, as cards ----------
+/** One line of an entry, read apart: what it is on ("all the others"), what was kept, the person's words,
+    and where they said it. The words are never touched; `raw` is the line as written. */
+export type TasteLine = { raw: string; on: string | null; kept: string | null; words: string; note: string | null };
+export type TasteCard = { date: string; title: string; lines: TasteLine[]; still: string | null; file: string | null };
+
+export function readLine(raw: string): TasteLine {
+  let rest = raw, note: string | null = null, on: string | null = null, kept: string | null = null;
+  const n = /\s*\(((?:said|written|from|in)\b[^()]*)\)\s*$/.exec(rest);
+  if (n) { note = n[1]; rest = rest.slice(0, n.index); }
+  const k = /^Kept: (.+?)(?: — (?=“)|$)/.exec(rest);
+  if (k) { kept = k[1].trim(); rest = rest.slice(k[0].length); }
+  else { const o = /^On (.+?): (?=“)/.exec(rest); if (o) { on = o[1]; rest = rest.slice(o[0].length); } }
+  return { raw, on, kept, words: rest.trim(), note };
+}
+
+/** The entries as cards: the screen they are about (a file's name when one is known), the day, their lines,
+    and the still of the version kept, when the entry is about a file whose versions have pictures. */
+export function tasteCards(entries: TasteEntry[], screens: Screen[], protos: Map<string, Prototype>): TasteCard[] {
+  return entries.map((e) => {
+    const seg = e.heading.split(" · ");
+    const date = seg[0] ?? "";
+    const s = screens.find((x) => { const p = protos.get(x.file); return !!p && aboutFile(p, e); }) ?? null;
+    const lines = e.lines.map(readLine);
+    // What was kept first: it is what the entry decided.
+    lines.sort((a, b) => Number(!!b.kept) - Number(!!a.kept));
+    const p = s ? protos.get(s.file)! : null;
+    const keptId = p ? lines.map((l) => (l.kept ? versionNamed(p, l.kept) : null)).find((v) => !!v)?.id ?? null : null;
+    const words = seg.slice(1).join(" · ").replace(/\s*\([^()]*\)\s*$/, "").trim();
+    const title = s ? s.screen : words ? words[0].toUpperCase() + words.slice(1) : e.heading;
+    return { date, title, lines, file: s?.file ?? null, still: keptId ? s!.versions.find((v) => v.id === keptId)?.still ?? null : null };
+  });
+}
+
+/** Each readable prototype file, by its place in the workspace ("prototype/<file>.json"). */
+function protosOf(root: string): Map<string, Prototype> {
+  const m = new Map<string, Prototype>();
+  try {
+    for (const f of fs.readdirSync(path.join(root, "prototype")).filter((x) => x.endsWith(".json"))) {
+      try { m.set(`prototype/${f}`, parsePrototype(JSON.parse(fs.readFileSync(path.join(root, "prototype", f), "utf8")), f)); } catch { /* shown as its problem */ }
+    }
+  } catch { /* no folder */ }
+  return m;
 }
 
 type Deps = { root: string; outRoot: () => string; token: string; port: number };
@@ -168,6 +266,15 @@ export function prototypeRoutes(deps: Deps) {
 
   return {
     handlePage(req: http.IncomingMessage, res: http.ServerResponse, p: string): boolean {
+      // A version's still, as the window took it.
+      const st = /^\/prototype-stills\/([A-Za-z0-9._-]+)\/([a-z][a-z0-9-]{0,23})\.jpg$/.exec(p);
+      if (st && req.method === "GET") {
+        const f = path.join(stillsDir(deps.outRoot(), `${st[1]}.json`), `${st[2]}.jpg`);
+        if (st[1].startsWith(".") || !fs.existsSync(f)) { res.writeHead(404); res.end(); return true; }
+        res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "max-age=31536000, immutable" });
+        res.end(fs.readFileSync(f));
+        return true;
+      }
       if ((p !== "/prototype" && p !== "/prototype/") || req.method !== "GET") return false;
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store, must-revalidate" });
       res.end(page());
@@ -176,8 +283,8 @@ export function prototypeRoutes(deps: Deps) {
     async handleApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL, p: string, body: () => Promise<string>): Promise<boolean> {
       if (p === "/api/prototype" && req.method === "GET") {
         const project = url.searchParams.get("project");
-        const screens = await listScreens(deps.root, deps.outRoot(), deps.port, project && /^[a-z0-9][a-z0-9-]*$/.test(project) ? project : null);
-        json(res, 200, { screens, taste: readTaste(deps.root), open: open() });
+        const screens = await listScreens(deps.root, deps.outRoot(), deps.port, project && /^[a-z0-9][a-z0-9-]*$/.test(project) ? project : null, { shoot: true });
+        json(res, 200, { screens, taste: tasteCards(readTaste(deps.root), screens, protosOf(deps.root)), open: open(), shooting: !!shooting });
         return true;
       }
       if (p === "/api/prototype/try" && req.method === "POST") {

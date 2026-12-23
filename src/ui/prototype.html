@@ -12,23 +12,27 @@
      have versions, each a card with its one next move, Try them. Below, quietly, the taste they left. */
   * { box-sizing:border-box; }
   html, body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; }
-  main { width:100%; max-width:1040px; margin:0 auto; padding:64px 32px 96px; }
+  main { width:100%; max-width:1120px; margin:0 auto; padding:64px 32px 96px; }
   h1 { margin:0 0 32px; font-size:28px; line-height:1.2; letter-spacing:-.025em; font-weight:650; }
 
-  /* The screens: proper cards, one frame each, even padding. */
-  .shelf { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:20px; }
-  .pcard { display:flex; flex-direction:column; gap:6px; padding:22px 24px 24px; background:var(--soft); border:1px solid transparent; border-radius:14px; min-width:0; }
-  .pcard h2 { margin:0; font-size:17px; line-height:1.3; font-weight:620; letter-spacing:-.01em; }
-  .pcard .pv { margin:0; color:var(--ink); font-size:14px; }
-  .pcard .pm { margin:0; color:var(--muted); font-size:13px; }
-  /* The separators belong to the name before them, so a line never starts with one. */
-  .pcard .pv span, .pcard .pm span { white-space:nowrap; }
-  .pcard .pv span:not(:last-child)::after, .pcard .pm span:not(:last-child)::after { content:" ·"; color:var(--faint); margin-right:4px; }
-  .pcard .kept { margin:2px 0 0; font-size:13px; color:var(--pass); }
-  .pcard .btns { margin-top:auto; padding-top:18px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
-  .pcard .why { color:var(--muted); font-size:13px; }
+  /* The screens: proper cards, one frame each, even padding; inside, a still of every version. */
+  .shelf { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
+  .pcard { display:flex; flex-direction:column; gap:18px; padding:24px; background:var(--soft); border:1px solid transparent; border-radius:14px; min-width:0; }
   .pcard.open { border-color:var(--amber); }
-  .pcard.bad .pv { color:var(--fail); }
+  .pcard h2 { margin:0; font-size:17px; line-height:1.3; font-weight:620; letter-spacing:-.01em; }
+  .pcard.bad .why { color:var(--fail); }
+  .strip { display:grid; grid-template-columns:repeat(var(--n), minmax(0, 1fr)); gap:14px; max-width:calc(var(--n) * 230px); }
+  .vf { margin:0; min-width:0; }
+  .pic { position:relative; aspect-ratio:16 / 10; border-radius:8px; overflow:hidden; background:var(--paper); border:1px solid var(--line-dark); }
+  .pic img { display:block; width:100%; height:100%; object-fit:cover; object-position:top left; }
+  .vf.kept .pic { border-color:var(--amber); box-shadow:0 0 0 2px var(--amber); }
+  .vf figcaption { display:flex; align-items:baseline; gap:6px; margin-top:8px; font-size:13px; line-height:1.35; min-width:0; }
+  .vf figcaption span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .vf figcaption b { flex:none; font-weight:600; font-size:11.5px; color:var(--amber-ink); }
+  .pfoot { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .pfoot .pm { color:var(--muted); font-size:13px; }
+  .pfoot .sp { flex:1; }
+  .why { color:var(--muted); font-size:13px; margin:0; }
 
   /* No screen has versions yet: what to say to an agent to get some. */
   .none p { margin:0 0 14px; font-size:15px; }
@@ -36,16 +40,29 @@
   .ask code { flex:1; min-width:0; padding:13px 15px; border-radius:10px; background:var(--soft); font:13px/1.55 var(--mono); color:var(--ink); user-select:all; overflow-wrap:anywhere; }
   .ask .rt-btn { align-self:center; }
 
-  /* Taste memory: their words, newest first. Read-only, plain. */
-  .taste { margin-top:72px; border-top:1px solid var(--line); padding-top:28px; max-width:760px; }
+  /* Taste memory: a card per entry, the person's words as a quote. Read-only. */
+  .taste { margin-top:64px; }
   .taste h2 { margin:0 0 4px; font-size:17px; font-weight:620; }
-  .taste .sub { margin:0 0 24px; color:var(--muted); font-size:13px; }
-  .entry { margin:0 0 24px; }
-  .entry h3 { margin:0 0 6px; font-size:13px; font-weight:600; color:var(--muted); }
-  .entry p { margin:0 0 8px; font-size:14.5px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
-  .more { color:var(--muted); background:none; border:0; padding:4px 0; font:inherit; font-size:13px; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+  .taste .sub { margin:0 0 20px; color:var(--muted); font-size:13px; }
+  .tgrid { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:20px; align-items:stretch; }
+  .tcard { display:flex; flex-direction:column; gap:10px; padding:20px; background:var(--soft); border-radius:14px; min-width:0; }
+  .tcard .th { display:flex; align-items:flex-start; gap:14px; }
+  .tcard .tt { flex:1; min-width:0; }
+  .tcard h3 { margin:0; font-size:15px; line-height:1.35; font-weight:620; }
+  .tcard .date { display:block; margin-top:2px; color:var(--muted); font-size:12px; }
+  .tcard .th .pic { flex:none; width:104px; }
+  .tcard .more { margin-top:auto; padding-top:4px; }
+  .tcard .kept { margin:0; font-size:13px; font-weight:600; color:var(--amber-ink); }
+  .q { margin:0; font-size:14.5px; line-height:1.55; color:var(--ink); overflow-wrap:anywhere; }
+  .q.clamp { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .tcard .note { margin:0; color:var(--muted); font-size:12px; }
+  .tcard .rest { display:flex; flex-direction:column; gap:10px; border-top:1px solid var(--line-dark); padding-top:12px; }
+  .tcard .on { margin:0 0 2px; color:var(--muted); font-size:12px; }
+  .more { align-self:flex-start; color:var(--muted); background:none; border:0; padding:0; font:inherit; font-size:13px; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
   .more:hover { color:var(--ink); }
+  #earlier { margin-top:20px; }
 
+  @media (max-width: 1000px) { .tgrid { grid-template-columns:repeat(2, minmax(0,1fr)); } }
   @media (max-width: 760px) {
     /* The header's three areas fit beside the project when the word mark steps aside, as on Watch. */
     .rt-top { gap:16px; }
@@ -53,11 +70,14 @@
     .rt-areas { gap:16px; }
     main { padding:32px 16px 72px; }
     h1 { font-size:23px; margin-bottom:22px; }
-    .shelf { grid-template-columns:minmax(0,1fr); gap:14px; }
-    .pcard { padding:18px 18px 20px; }
+    .shelf { gap:14px; }
+    .pcard { padding:18px; gap:16px; }
+    .strip { grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; max-width:none; }
     .ask { flex-direction:column; }
     .ask .rt-btn { align-self:flex-start; }
     .taste { margin-top:48px; }
+    .tgrid { grid-template-columns:minmax(0,1fr); gap:14px; }
+    .tcard { padding:18px; }
   }
 </style>
 </head>
@@ -74,7 +94,8 @@
   <section class="taste" id="taste" hidden>
     <h2>Your taste</h2>
     <p class="sub">What you said about versions, in your words, newest first. Your agents build by it.</p>
-    <div id="entries"></div>
+    <div class="tgrid" id="entries"></div>
+    <button class="more" type="button" id="earlier" hidden></button>
   </section>
 </main>
 <script src="/brand.js"></script>
@@ -102,21 +123,22 @@ const hostOf = (u) => { try { return new URL(u).host; } catch (e) { return u; } 
 
 let project = null, last = '', note = '';
 function card(s, i, open) {
-  if (s.problem) return `<article class="pcard bad" data-file="${esc(s.file)}"><h2>${esc(s.screen)}</h2><p class="pv">${esc(s.problem)}</p></article>`;
-  const n = s.versions.length;
-  const specs = [`${n} version${n === 1 ? '' : 's'}`];
-  if (s.tried) specs.push(`Tried ${when(s.tried)}`);
-  else specs.push(`Made ${when(s.changedAt)}`);
+  if (s.problem) return `<article class="pcard bad" data-file="${esc(s.file)}"><h2>${esc(s.screen)}</h2><p class="why">${esc(s.problem)}</p></article>`;
   const mine = open === s.file;
+  // A still of every version, the kept one framed in amber. A frame with no picture yet stays quiet.
+  const strip = `<div class="strip" style="--n:${s.versions.length}">` + s.versions.map((v) => {
+    const kept = s.kept && s.kept.id === v.id;
+    return `<figure class="vf${kept ? ' kept' : ''}" data-version="${esc(v.id)}"><div class="pic">${v.still ? `<img src="${esc(v.still)}" alt="${esc(v.name)}" loading="lazy">` : ''}</div>`
+      + `<figcaption><span title="${esc(v.name)}">${esc(v.name)}</span>${kept ? '<b>Kept</b>' : ''}</figcaption></figure>`;
+  }).join('') + '</div>';
+  const when2 = s.tried ? `Tried ${when(s.tried)}` : `Made ${when(s.changedAt)}`;
   // The one next move: the newest screen's Try them, in ink. The others are the same move, quieter.
-  const btn = mine ? `<button class="rt-btn" type="button" disabled>Open in its own window</button><span class="why">Press Done there when you have tried them.</span>`
-    : !s.url ? `<button class="rt-btn" type="button" disabled>Try them</button><span class="why">Nothing is running at ${esc(hostOf(s.away))}.</span>`
+  const btn = mine ? `<button class="rt-btn" type="button" disabled>Open in its own window</button>`
+    : !s.url ? `<button class="rt-btn" type="button" disabled>Try them</button>`
     : `<button class="rt-btn${i === 0 && !open ? ' go' : ''}" type="button" data-try="${esc(s.file)}"${open ? ' disabled title="Another screen\'s versions are open: press Done there first."' : ''}>Try them</button>`;
-  return `<article class="pcard${mine ? ' open' : ''}" data-file="${esc(s.file)}"><h2>${esc(s.screen)}</h2>`
-    + `<p class="pv">${s.versions.map((v) => `<span>${esc(v.name)}</span>`).join(' ')}</p>`
-    + `<p class="pm">${specs.map((x) => `<span>${esc(x)}</span>`).join(' ')}</p>`
-    + (s.kept ? `<p class="kept">✓ Kept: ${esc(s.kept)}</p>` : '')
-    + `<div class="btns">${btn}</div></article>`;
+  const why = mine ? 'Press Done there when you have tried them.' : !s.url ? `Nothing is running at ${hostOf(s.away)}.` : '';
+  return `<article class="pcard${mine ? ' open' : ''}" data-file="${esc(s.file)}"><h2>${esc(s.screen)}</h2>${strip}`
+    + `<div class="pfoot"><span class="pm">${esc(when2)}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}<span class="sp"></span>${btn}</div></article>`;
 }
 
 function drawScreens(d) {
@@ -131,7 +153,7 @@ function drawScreens(d) {
     return;
   }
   box.innerHTML = `<div class="shelf">${d.screens.map((s, i) => card(s, i, d.open)).join('')}</div>`
-    + (note ? `<p class="why" role="alert">${esc(note)}</p>` : '');
+    + (note ? `<p class="why" role="alert" style="margin-top:12px">${esc(note)}</p>` : '');
   for (const b of box.querySelectorAll('[data-try]')) b.onclick = async () => {
     b.disabled = true; note = '';
     try { await api('/api/prototype/try', { method: 'POST', body: JSON.stringify({ file: b.dataset.try }) }); }
@@ -140,15 +162,39 @@ function drawScreens(d) {
   };
 }
 
-// Their words, as written: each entry's heading and its lines. The newest few first; the rest one click away.
+// Their words, as written: one card per entry, the first thing it says (what it kept, first) cut after two
+// lines; "more" opens the rest of it in place. The newest three; "Earlier" the rest.
 let allTaste = false;
-function drawTaste(entries) {
-  $('taste').hidden = !entries.length;
-  const shown = allTaste ? entries : entries.slice(0, 3);
-  $('entries').innerHTML = shown.map((e) => `<div class="entry"><h3>${esc(e.heading)}</h3>${e.lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`).join('')
-    + (entries.length > shown.length ? `<button class="more" type="button" id="moreTaste">The ${entries.length - shown.length} before</button>` : '');
-  const m = $('moreTaste');
-  if (m) m.onclick = () => { allTaste = true; drawTaste(entries); };
+const opened = new Set();
+function line(l, first) {
+  const on = !first && (l.on || l.kept) ? `<p class="on">${esc(l.on ? 'On ' + l.on : 'Kept: ' + l.kept)}</p>` : '';
+  return on + (l.words ? `<p class="q${first ? ' clamp' : ''}">${esc(l.words)}</p>` : '') + (l.note ? `<p class="note">${esc(l.note[0].toUpperCase() + l.note.slice(1))}</p>` : '');
+}
+function tcard(c, k) {
+  const [first, ...rest] = c.lines;
+  const kept = first && first.kept ? `<p class="kept">Kept: ${esc(first.kept)}</p>` : first && first.on ? `<p class="on">On ${esc(first.on)}</p>` : '';
+  return `<article class="tcard" data-k="${k}">`
+    + `<div class="th"><div class="tt"><h3>${esc(c.title)}</h3><span class="date">${esc(c.date)}</span></div>${c.still ? `<div class="pic"><img src="${esc(c.still)}" alt="" loading="lazy"></div>` : ''}</div>${kept}`
+    + (first ? line(first, true) : '')
+    + (rest.length ? `<div class="rest" hidden>${rest.map((l) => line(l, false)).join('')}</div>` : '')
+    + `<button class="more" type="button" hidden>more</button></article>`;
+}
+function drawTaste(cards) {
+  $('taste').hidden = !cards.length;
+  const shown = allTaste ? cards : cards.slice(0, 3);
+  $('entries').innerHTML = shown.map(tcard).join('');
+  for (const el of $('entries').querySelectorAll('.tcard')) {
+    const q = el.querySelector('.q.clamp'), rest = el.querySelector('.rest'), more = el.querySelector('.more');
+    const open = (on) => { if (q) q.classList.toggle('clamp', !on); if (rest) rest.hidden = !on; more.textContent = on ? 'less' : 'more'; };
+    // "more" only when there is more: lines after the first, or a first one cut short.
+    more.hidden = !rest && !(q && q.scrollHeight > q.clientHeight + 1);
+    if (opened.has(el.dataset.k)) open(true);
+    more.onclick = () => { const on = !opened.has(el.dataset.k); on ? opened.add(el.dataset.k) : opened.delete(el.dataset.k); open(on); };
+  }
+  const e = $('earlier');
+  e.hidden = cards.length <= shown.length;
+  e.textContent = 'Earlier';
+  e.onclick = () => { allTaste = true; drawTaste(cards); };
 }
 
 async function load() {

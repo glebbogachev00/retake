@@ -31,17 +31,24 @@ Retake's window has three areas, **Watch · Demos · Prototype** (Gleb, 23 Dec 2
 prototype tab is missing, this is a new functionality"). Nobody has to type a command to try versions.
 
 - The Prototype page lists every screen of the workspace that has versions (`prototype/*.json`), the
-  newest file first, each as a card: the screen's name, its versions by name, how many, what was kept
-  (from `taste.md`, only when the entry is about that file's versions), and when it was last tried (a try
-  with notes leaves a session) or else when the file was made. One button, **Try them**, runs
-  `retake prototype <file> <url>` for the person; one try at a time.
+  newest file first, each as a proper card: the screen's name, a still of every version side by side with
+  its name under it (the kept one framed in amber, "Kept", from `taste.md` when the entry is about that
+  file's versions), when it was last tried (a try with notes leaves a session) or else made, and one
+  button, **Try them**, which runs `retake prototype <file> <url>` for the person; one try at a time.
+- **The stills** are taken by the window itself, headless, at 1440 × 900 with `retake.version` set to each
+  version, the first time the page is shown and again when the file or that version's concept files
+  change. They are kept in `outputs/prototype/<file>/<id>.jpg`, with the workspace's other generated
+  pictures and never beside the code, so no picture lands in the repository. Until one lands its frame
+  stays quiet and empty.
 - A screen of the window itself (`/watch`, `/demos`, `/prototype` on localhost) whose file names a window
   that is no longer running opens on this window instead. Any other address nobody answers at is said in
   one line, and its Try them is off.
 - A file may name its Watch project (`"project": "<id>"`); the page shows the project chosen at the top,
   plus every file that names none.
 - No screen has versions yet: one sentence, and the line to give an agent, with Copy.
-- **Your taste** below: `taste.md`'s entries, newest first, every line as written. Read-only.
+- **Your taste** below: a card per `taste.md` entry, newest three first (Earlier opens the rest): the
+  screen, the day, what was kept, and the person's words as a quote, cut after two lines with "more"
+  opening the rest in place; where it was said is a small note. Every word as written. Read-only.
 - The command's own name is `retake prototype`; `retake watch prototype` still works.
 
 ## The switch the app reads
