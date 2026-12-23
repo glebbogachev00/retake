@@ -78,7 +78,8 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 - **A version is bold:** it rebuilds the screen (layout, scale, hierarchy, how you move through
   it), not just its colours and labels. "They change very little things." *(23 Dec 2026)*
 - **Inspiration comes from outside software, from his world first.** Oakley and RED primary (the
-  underdogs and rebels, names with nerve), Apple and Dieter Rams as the counterweight, starting
+  underdogs and rebels, names with nerve), then Porsche and Ducati (the one reading that matters
+  in the centre; the structure shown, not hidden), Apple and Dieter Rams as the counterweight, starting
   from his own references in `~/Documents/fun-stuff/archive/references/`. Take behaviours (the
   spec label worn with pride, the named variant, the irreverent line), never a logo or a look.
   "We don't have to go full maximalistic." *(23 Dec 2026)*
