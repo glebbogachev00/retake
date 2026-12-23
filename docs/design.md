@@ -36,6 +36,10 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 
 ## What is good
 
+- **Each thing stands once.** An overview shows only enough to choose (the picture, the name, how
+  it went); the detail lives behind the click and is never repeated in front of it. No chart or
+  big screen for what one click already shows. *(23 Dec 2026: "why do [you] add a chart and a big
+  screen video when they will see [it] in that description when they click on it")*
 - **Sense before cool.** A screen is first clear and usable; attitude may only sharpen what already
   makes sense, never replace it. Being bold means a clearer idea, not a louder look.
   *(23 Dec 2026: "trying to make them look cool and unusable")*
