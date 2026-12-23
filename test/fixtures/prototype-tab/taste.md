@@ -14,6 +14,7 @@ move when a workspace's own taste.md grows.
 ## 23 Dec 2026 · Watch's project screen · six concepts (camera, dailies, set, rehearsal, control room, test bench)
 
 - Kept: the stepper on the right and the bar at the bottom — “the menu on the right, is really good. At the bottom is great.” (said in chat)
+- On the camera (minimal): “I actually quite prefer the menu on the left that shows the time. I think we can keep it.” (said in chat)
 - On all six: “I don't find any of them interesting. They change very little things. The camera one have a timer that is just running for no reason. And I just told you that I want there to be the actual images, cards with videos, not a list.” “But the options themselves, they just don't seem that interesting to me.” (said in chat)
 
 ## 23 Dec 2026 · Watch's project screen · round 2 (proper cards; camera, screening room, camera and bench, Hard Cut, test bench)

@@ -2052,7 +2052,7 @@ api('/api/watch/where').then(() => {
   $('areas').hidden = false;
   // The same header as Watch: the project switcher. Picking a project opens it in Watch.
   const p = window.retakeProject ? window.retakeProject.get() : null;
-  api('/api/watch/journeys' + (p ? '?project=' + encodeURIComponent(p) : '')).then((J) => { if (J && J.projects && J.projects.length && window.retakeProject) window.retakeProject.draw(J.projects, J.project, () => { location.href = '/watch'; }); }).catch(() => {});
+  api('/api/watch/journeys' + (p ? '?project=' + encodeURIComponent(p) : '')).then((J) => { if (J && J.projects && J.projects.length && window.retakeProject) window.retakeProject.draw(J.projects, J.project, () => { location.href = '/watch'; }, { always: true }); }).catch(() => {});
 }).catch(() => {});
 (async () => { settings = await api('/api/settings').catch(() => null); await drawDemos(); await newest(); watchActivity(); setInterval(drawDemos, 30000); })();
 </script>

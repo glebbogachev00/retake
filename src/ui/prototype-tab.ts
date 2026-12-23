@@ -96,8 +96,12 @@ export function triedOf(p: Prototype, watchDir: string): string | null {
 
 export type Still = { id: string; name: string; idea: string; still: string | null };
 
-/** How a round ended, from the newest taste entry about it: the version kept (or none), and their words. */
-export type Verdict = { date: string; kept: string | null; keptId: string | null; noneKept: boolean; words: string };
+/** What a round kept: a whole version (its frame says so), part of one ("the camera's left side"), or
+    something that is no version at all ("the stepper on the right and the bar at the bottom"). */
+export type KeptItem = { text: string; versionId: string | null; whole: boolean };
+/** How a round ended, from his record: what it kept, and his words on it. `items` empty: nothing kept that
+    the record says, so no "Kept" is claimed and only his words are shown. */
+export type Verdict = { date: string; items: KeptItem[]; words: string };
 
 export type Screen = {
   file: string;
@@ -192,7 +196,7 @@ export async function listScreens(root: string, outRoot: string, port: number, p
   const dir = path.join(root, "prototype");
   let files: string[] = [];
   try { files = fs.readdirSync(dir).filter((f) => f.endsWith(".json")); } catch { return []; }
-  const taste = readTaste(root);
+  const taste = readTaste(root), picks = readPicks(root);
   const read = files.map((f) => {
     const abs = path.join(dir, f);
     const changedAt = fs.statSync(abs).mtime.toISOString();
@@ -211,7 +215,7 @@ export async function listScreens(root: string, outRoot: string, port: number, p
     const missing = versions.filter((v) => !v.still).map((v) => v.id);
     if (where.url && missing.length) todo.push({ abs, url: where.url, ids: missing });
     const e = taste.find((x) => aboutFile(p, x));
-    return { file, screen: p.screen, changedAt, problem: null, project: pr, ...where, versions, verdict: e ? verdictOf(e, p) : null, tried: triedOf(p, path.join(outRoot, "watch")) };
+    return { file, screen: p.screen, changedAt, problem: null, project: pr, ...where, versions, verdict: e ? verdictOf(e, p, picks) : null, tried: triedOf(p, path.join(outRoot, "watch")) };
   }));
   if (o.shoot) shoot(outRoot, todo);
   // The rounds still open first (the one next move is there), then the decided ones; the newest first in each.
@@ -233,23 +237,64 @@ export function readLine(raw: string): TasteLine {
   return { raw, on, kept, words: rest.trim(), note };
 }
 
+/** A pick recorded in docs/design.md's "Picks so far" as part of a version: "Kept from the camera (round 1):
+    its left side." with his words. Matched to its round through those words, which taste.md has too. */
+export type Pick = { version: string; part: string; words: string };
+export function readPicks(root: string): Pick[] {
+  let text = "";
+  try { text = fs.readFileSync(path.join(root, "docs", "design.md"), "utf8"); } catch { return []; }
+  const at = text.indexOf("## Picks so far");
+  if (at < 0) return [];
+  const end = text.indexOf("\n## ", at + 5);
+  const bullets = text.slice(at, end < 0 ? undefined : end).split(/\n(?=- )/).map((b) => b.replace(/\s*\n\s*/g, " "));
+  const out: Pick[] = [];
+  for (const b of bullets) {
+    const m = /^- \*\*Kept from (.+?) \([^)]*\): (.+?)\.\*\*\s*"([^"]+)"/.exec(b);
+    if (m) out.push({ version: m[1], part: m[2], words: m[3] });
+  }
+  return out;
+}
+/** The first words of a quote, to find it again elsewhere: what he said, not how it was cut. */
+const opening = (s: string) => norm(s.replace(/[“”"…]/g, " ")).split(" ").filter(Boolean).slice(0, 7).join(" ");
+
 /**
- * How a round ended, in one line of the person's words. A round of a file: the version its "Kept:" names,
- * with the words said on it; or none kept, with what was said on all of them. Any other entry: what it kept,
- * or its first words. The words are theirs, as written.
+ * How a round ended, from his record: taste.md's entry about it, and design.md's picks of part of a
+ * version found in that entry by his own words. A version kept whole: the last one the entry names (a later
+ * pick in the same session replaces an earlier one). Anything else it kept, as written. His words: those
+ * on what was kept, last; or what he said on all of them; or the first thing he said. Never more than the
+ * record says: with nothing kept in it, no "Kept" is claimed.
  */
-export function verdictOf(e: TasteEntry, p: Prototype | null): Verdict {
+export function verdictOf(e: TasteEntry, p: Prototype | null, picks: Pick[] = []): Verdict {
   const lines = e.lines.map(readLine);
   const date = e.heading.split(" · ")[0] ?? "";
-  const keptLine = p ? lines.find((l) => l.kept && versionNamed(p, l.kept)) : lines.find((l) => l.kept);
-  if (keptLine) return { date, kept: keptLine.kept, keptId: p ? versionNamed(p, keptLine.kept!)!.id : null, noneKept: false, words: keptLine.words };
-  const said = lines.find((l) => l.on && /^all\b/i.test(l.on) && l.words) ?? lines.find((l) => l.words && !l.kept) ?? lines[0];
-  return { date, kept: null, keptId: null, noneKept: !!p, words: said?.words ?? "" };
+  const items: KeptItem[] = [];
+  let words = "";
+  const keptLines = lines.filter((l) => l.kept);
+  const asVersion = p ? keptLines.filter((l) => versionNamed(p, l.kept!)) : [];
+  const lastVersion = asVersion.at(-1) ?? null;
+  for (const l of keptLines) {
+    if (p && versionNamed(p, l.kept!)) { if (l === lastVersion) items.push({ text: l.kept!, versionId: versionNamed(p, l.kept!)!.id, whole: true }); continue; }
+    // Without its file, which line is a version cannot be told: the last pick stands, as written.
+    if (!p && l !== keptLines.at(-1)) continue;
+    items.push({ text: l.kept!, versionId: null, whole: false });
+  }
+  if (keptLines.length) words = (lastVersion ?? keptLines.at(-1)!).words;
+  // Part of a version, from design.md, when his words there are said in this entry too.
+  for (const k of picks) {
+    const said = lines.find((l) => l.words && norm(l.words.replace(/[“”"]/g, " ")).includes(opening(k.words)));
+    if (!said) continue;
+    const v = p ? versionNamed(p, k.version) : null;
+    const name = k.version.replace(/^the /i, "the ");
+    items.push({ text: k.part.replace(/^its /i, `${name}'s `), versionId: v ? v.id : null, whole: false });
+    words = said.words;
+  }
+  if (!words) words = (lines.find((l) => l.on && /^all\b/i.test(l.on) && l.words) ?? lines.find((l) => l.words) ?? lines[0])?.words ?? "";
+  return { date, items, words };
 }
 
 /** The rounds whose files are gone: every taste entry about no file still here, newest first. The kept
     version's picture comes from the copy of its file kept with the pictures, when it was ever shown. */
-export function earlierRounds(root: string, outRoot: string, entries: TasteEntry[], here: Prototype[]): EarlierRound[] {
+export function earlierRounds(root: string, outRoot: string, entries: TasteEntry[], here: Prototype[], picks: Pick[] = []): EarlierRound[] {
   const kept: { p: Prototype; dir: string }[] = [];
   try {
     for (const d of fs.readdirSync(path.join(outRoot, "prototype"))) {
@@ -258,13 +303,33 @@ export function earlierRounds(root: string, outRoot: string, entries: TasteEntry
       try { kept.push({ p: parsePrototype(JSON.parse(fs.readFileSync(path.join(dir, "prototype.json"), "utf8")), d), dir }); } catch { /* not a round's pictures */ }
     }
   } catch { /* none taken yet */ }
-  return entries.filter((e) => !here.some((p) => aboutFile(p, e))).map((e) => {
+  // A round is an entry that tried versions: it names what it tried, or kept something. A note on a page is not one.
+  const isRound = (e: TasteEntry) => /\(/.test(e.heading) || e.lines.some((l) => l.startsWith("Kept: "));
+  return entries.filter((e) => isRound(e) && !here.some((p) => aboutFile(p, e))).map((e) => {
     const gone = kept.find((k) => aboutFile(k.p, e)) ?? null;
-    const verdict = verdictOf(e, gone?.p ?? null);
-    const pic = gone && verdict.keptId && fs.existsSync(path.join(gone.dir, `${verdict.keptId}.jpg`)) ? `/prototype-stills/${path.basename(gone.dir)}/${verdict.keptId}.jpg?v=${Math.round(mtime(path.join(gone.dir, `${verdict.keptId}.jpg`)))}` : null;
-    const words = e.heading.split(" · ").slice(1).join(" · ").replace(/\s*\([^()]*\)\s*$/, "").trim();
-    return { title: gone ? gone.p.screen : words ? words[0].toUpperCase() + words.slice(1) : e.heading, verdict, still: pic };
+    const verdict = verdictOf(e, gone?.p ?? null, picks);
+    const keptId = verdict.items.find((i) => i.versionId)?.versionId ?? (gone ? "current" : null);
+    const f = gone && keptId ? path.join(gone.dir, `${keptId}.jpg`) : null;
+    const pic = f && fs.existsSync(f) ? `/prototype-stills/${path.basename(gone!.dir)}/${keptId}.jpg?v=${Math.round(mtime(f))}` : null;
+    return { title: gone ? gone.p.screen : roundName(e.heading), verdict, still: pic };
   });
+}
+
+/** A round's name from its heading, in the window's one scheme, "Watch · what it tried":
+    "Watch's project screen · round 5 (the run as cards with video)" is "Watch · the run as cards with video". */
+export function roundName(heading: string): string {
+  const seg = heading.split(" · ").slice(1);
+  const screen = seg[0] ?? heading;
+  const own = /^(.+?)'s (.+)$/.exec(screen.replace(/’/g, "'"));
+  const area = own ? own[1] : screen;
+  const thing = own && !/^project screen$/i.test(own[2]) ? own[2] : "";
+  const round = seg.slice(1).join(" · ");
+  const m = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(round);
+  const before = (m ? m[1] : round).trim(), inside = m ? m[2].split(";")[0].trim() : "";
+  // What it tried: the words before the brackets, unless they only count ("round 5"); then the words in
+  // them, unless those are only a list of names.
+  const what = before && !/^round \d+$/i.test(before) ? before : inside && !inside.includes(",") ? inside : before;
+  return [area, [thing, what].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
 }
 
 /** Each readable prototype file, by its place in the workspace ("prototype/<file>.json"). */
@@ -310,7 +375,7 @@ export function prototypeRoutes(deps: Deps) {
       if (p === "/api/prototype" && req.method === "GET") {
         const project = url.searchParams.get("project");
         const screens = await listScreens(deps.root, deps.outRoot(), deps.port, project && /^[a-z0-9][a-z0-9-]*$/.test(project) ? project : null, { shoot: true });
-        const earlier = earlierRounds(deps.root, deps.outRoot(), readTaste(deps.root), [...protosOf(deps.root).values()]);
+        const earlier = earlierRounds(deps.root, deps.outRoot(), readTaste(deps.root), [...protosOf(deps.root).values()], readPicks(deps.root));
         json(res, 200, { screens, earlier, open: open(), shooting: !!shooting });
         return true;
       }

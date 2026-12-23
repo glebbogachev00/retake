@@ -15,7 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { chromium, type Browser } from "playwright";
-import { earlierRounds, keptOf, readLine, readTaste, triedOf, verdictOf } from "../src/ui/prototype-tab.js";
+import { earlierRounds, keptOf, readLine, readPicks, readTaste, roundName, triedOf, verdictOf } from "../src/ui/prototype-tab.js";
 import { loadPrototype, parsePrototype, versionLabel } from "../src/prototype/versions.js";
 import { withAliases } from "../src/areas.js";
 
@@ -41,6 +41,8 @@ function workspace(o: { empty?: boolean } = {}) {
     put("open.json", OPEN, 3);
     put("checkout.json", { screen: "The checkout", url: "http://localhost:9/checkout", versions: { current: {}, a: { name: "One page", idea: "Everything on one page." } } }, 48);
     fs.copyFileSync(TASTE, path.join(root, "taste.md"));
+    fs.mkdirSync(path.join(root, "docs"));
+    fs.copyFileSync(path.join(REPO, "test", "fixtures", "prototype-tab", "design.md"), path.join(root, "docs", "design.md"));
   }
   const proj = path.join(root, "watch", "larkspur");
   fs.mkdirSync(proj, { recursive: true });
@@ -74,21 +76,28 @@ test("taste.md is read entry by entry, newest first, every line in the person's 
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("how a round ended: the version kept with the words on it, or none kept with what was said on all of them", () => {
+test("how a round ended, as his record says: a version kept whole, part of one, or something that is no version", () => {
   const root = workspace();
   try {
-    const taste = readTaste(root);
+    const taste = readTaste(root), picks = readPicks(root);
+    assert.deepEqual(picks, [{ version: "the camera", part: "its left side", words: "I actually quite prefer the menu on the left that shows the time… I think we can keep it." }]);
     const two = load(root, "watch-concepts-2.json"), one = load(root, "watch-concepts.json");
     assert.deepEqual(keptOf(two, taste), { id: "current", words: "Current · the run as proper cards" });
-    assert.equal(keptOf(one, taste), null, "the six concepts kept the switcher, not a version");
-    const v2 = verdictOf(taste.find((e) => e.heading.includes("round 2 (proper cards"))!, two);
-    assert.deepEqual(v2, { date: "23 Dec 2026", kept: "Current · the run as proper cards", keptId: "current", noneKept: false, words: "“the first one is still the only good looking one”" });
-    const v1 = verdictOf(taste.find((e) => e.heading.includes("six concepts"))!, one);
-    assert.equal(v1.noneKept, true);
-    assert.match(v1.words, /^“I don't find any of them interesting\./);
-    // An entry about no file: its words alone.
-    const sw = verdictOf(taste.find((e) => e.heading.includes("switcher"))!, null);
-    assert.deepEqual(sw, { date: "23 Dec 2026", kept: null, keptId: null, noneKept: false, words: "“I think it's a little bit too crowded now, or maybe not visually clean.”" });
+    assert.equal(keptOf(one, taste), null, "the six concepts kept no version whole");
+    assert.deepEqual(verdictOf(taste.find((e) => e.heading.includes("round 2 (proper cards"))!, two, picks),
+      { date: "23 Dec 2026", items: [{ text: "Current · the run as proper cards", versionId: "current", whole: true }], words: "“the first one is still the only good looking one”" });
+    // The stepper and the bar (taste.md), and the camera's left side (design.md, found by his own words).
+    const v1 = verdictOf(taste.find((e) => e.heading.includes("six concepts"))!, one, picks);
+    assert.deepEqual(v1.items, [{ text: "the stepper on the right and the bar at the bottom", versionId: null, whole: false }, { text: "the camera's left side", versionId: "camera", whole: false }]);
+    assert.match(v1.words, /^“I actually quite prefer the menu on the left/);
+    // Without the pick in design.md, nothing about the camera is claimed.
+    assert.deepEqual(verdictOf(taste.find((e) => e.heading.includes("six concepts"))!, one, []).items.map((i) => i.text), ["the stepper on the right and the bar at the bottom"]);
+    // A later pick in the same session replaces an earlier one.
+    const later = verdictOf({ heading: "24 Dec 2026 · x", lines: ["Kept: Current (as it is) — “keep that”", `Kept: ${one.versions[1].name} (${one.versions[1].spectrum}) as the left side — “this one”`] }, one, []);
+    assert.deepEqual(later.items, [{ text: `${one.versions[1].name} (${one.versions[1].spectrum}) as the left side`, versionId: one.versions[1].id, whole: true }]);
+    assert.equal(later.words, "“this one”");
+    // An entry about no file, and nothing kept: his words alone, no claim.
+    assert.deepEqual(verdictOf(taste.find((e) => e.heading.includes("switcher"))!, null, picks), { date: "23 Dec 2026", items: [], words: "“I think it's a little bit too crowded now, or maybe not visually clean.”" });
     // A pick of a version by its name, as a try writes it.
     const v = two.versions[1];
     assert.deepEqual(keptOf(two, [{ heading: `24 Dec 2026, 10:00 · ${two.screen}`, lines: [`Kept: ${versionLabel(v)} (${v.spectrum}) — “yes”`] }]), { id: v.id, words: `${versionLabel(v)} (${v.spectrum})` });
@@ -102,6 +111,13 @@ test("how a round ended: the version kept with the words on it, or none kept wit
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("a round is named by what it tried, in one scheme", () => {
+  assert.equal(roundName("23 Dec 2026 · Watch's project screen · round 5 (the run as cards with video)"), "Watch · the run as cards with video");
+  assert.equal(roundName("23 Dec 2026 · Watch's project screen · the left side (current, the list, one at a time, the instrument)"), "Watch · the left side");
+  assert.equal(roundName("23 Dec 2026 · Prototype's switcher · round 3 (a side panel replacing the bottom)"), "Prototype · switcher, a side panel replacing the bottom");
+  assert.equal(roundName("23 Dec 2026 · Watch's project screen · round 2 (proper cards; camera, screening room)"), "Watch · proper cards");
+});
+
 test("a round whose file is gone folds into Earlier rounds, with its kept picture from the copy kept with the pictures", () => {
   const root = workspace(), out = path.join(root, "outputs");
   try {
@@ -111,11 +127,11 @@ test("a round whose file is gone folds into Earlier rounds, with its kept pictur
     fs.renameSync(path.join(root, "prototype", "watch-concepts-2.json"), path.join(gone, "prototype.json"));
     fs.writeFileSync(path.join(gone, "current.jpg"), "jpeg");
     const here = ["watch-concepts.json", "open.json", "checkout.json"].map((f) => load(root, f));
-    const e = earlierRounds(root, out, readTaste(root), here);
-    assert.deepEqual(e.map((r) => r.title), ["The Prototype tab", "Watch · the run as cards", "Prototype's switcher · round 2"], "every entry about no file here, newest first, once");
-    assert.match(e[1].still ?? "", /^\/prototype-stills\/watch-concepts-2\/current\.jpg\?v=\d+$/);
-    assert.equal(e[1].verdict.kept, "Current · the run as proper cards");
-    assert.equal(e[0].still, null, "no round, no picture");
+    const e = earlierRounds(root, out, readTaste(root), here, readPicks(root));
+    assert.deepEqual(e.map((r) => r.title), ["Watch · the run as cards", "Prototype · switcher, a strip of versions along the bottom"], "every round about no file here, newest first, once; a note on a page is no round");
+    assert.match(e[0].still ?? "", /^\/prototype-stills\/watch-concepts-2\/current\.jpg\?v=\d+$/);
+    assert.deepEqual(e[0].verdict.items.map((i) => i.text), ["Current · the run as proper cards"]);
+    assert.equal(e[1].still, null, "no pictures were ever taken of it");
     assert.ok(parsePrototype(JSON.parse(fs.readFileSync(path.join(gone, "prototype.json"), "utf8"))));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
@@ -163,7 +179,7 @@ test("the window: the tab on every page, the same header on every tab, the open 
         at[where] = { x: Math.round(b.x), y: Math.round(b.y) };
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${where} scrolls sideways at ${w}`);
       }
-      if (w === 390) for (const where of ["/demos", "/prototype"]) {
+      for (const where of ["/demos", "/prototype"]) {
         assert.ok(Math.abs(at[where].x - at["/watch"].x) <= 2 && Math.abs(at[where].y - at["/watch"].y) <= 3, `the tabs stand still from Watch to ${where}: ${JSON.stringify(at)}`);
       }
       await page.waitForSelector(".round");
@@ -176,21 +192,38 @@ test("the window: the tab on every page, the same header on every tab, the open 
       assert.match(await page.locator('.round[data-file="prototype/checkout.json"] .why').textContent() ?? "", /Nothing is running at localhost:9/);
       // A decided round: its pictures, its verdict in their words, a quiet Try again; no button of its own.
       const two = page.locator('.round[data-file="prototype/watch-concepts-2.json"]');
-      assert.equal(await two.locator(".verdict").textContent(), "Kept: Current · the run as proper cards — “the first one is still the only good looking one”");
+      // Kept said once: the frame and its tag, and the line gives only his words.
+      assert.equal(await two.locator(".verdict").textContent(), "“the first one is still the only good looking one”");
       assert.equal(await two.locator(".vc.kept").getAttribute("data-version"), "current");
       assert.equal(await two.locator(".vc.kept .nm b").textContent(), "Kept");
-      assert.equal(await two.locator(".again").textContent(), "Try again");
+      assert.equal(await two.locator(".th .again").textContent(), "Try again", "Try again on the title row");
       assert.equal(await two.locator(".rt-btn").count(), 0);
-      assert.match(await page.locator('.round[data-file="prototype/watch-concepts.json"] .verdict').textContent() ?? "", /^None kept — “I don't find any of them interesting\./);
+      // Part of a version, and things that are no version, said in words; the camera framed, with no tag.
+      const one = page.locator('.round[data-file="prototype/watch-concepts.json"]');
+      assert.match(await one.locator(".verdict").textContent() ?? "", /^Kept: the stepper on the right and the bar at the bottom; the camera's left side — “I actually quite prefer/);
+      assert.equal(await one.locator(".vc.kept").getAttribute("data-version"), "camera");
+      assert.equal(await one.locator(".vc.kept .nm b").count(), 0);
+      assert.equal(await one.locator(".th .again").count(), 1);
       // Each version a card, named under its picture, every name whole.
       const ver = loadPrototype(path.join(root, "prototype", "watch-concepts-2.json"));
       assert.deepEqual(await two.locator(".vc .nm span").allTextContents(), ver.versions.map((v) => v.id === "current" ? "Current" : v.name));
       for (const el of await page.locator(".vc .nm span").all()) assert.ok(await el.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), "a name is never cut");
       // Big enough to choose between; one per row on a phone.
+      // One picture size on the whole page, never smaller on a laptop than on a phone; the rows scroll inside their card.
       const openCards = page.locator('.round[data-file="prototype/open.json"] .vc');
-      const boxes = await Promise.all((await openCards.all()).map((c) => c.boundingBox()));
-      if (w === 1440) assert.ok(boxes.every((b) => b!.width >= 320), "at least 320 wide");
-      else assert.ok(boxes.every((b) => Math.abs(b!.x - boxes[0]!.x) < 1 && b!.width > 300), "one per row, full width");
+      const widths = await page.locator(".round .vc").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
+      assert.equal(new Set(widths).size, 1, `one size: ${widths}`);
+      assert.ok(w === 1440 ? widths[0] === 320 : widths[0] >= 260 && widths[0] <= 320, `${widths[0]} wide at ${w}`);
+      // A cut verdict says it opens, opens, and closes again.
+      if (w === 390) {
+        const more = one.locator(".more");
+        assert.equal(await more.textContent(), "more");
+        await more.click();
+        assert.equal(await more.textContent(), "less");
+        assert.ok(!(await one.locator(".verdict").evaluate((e) => e.classList.contains("cut"))));
+        await more.click();
+        assert.equal(await more.textContent(), "more");
+      }
       // Nothing repeated, no tags or labels in the reading.
       const text = await page.locator("main").textContent() ?? "";
       for (const gone of ["Said in chat", "(said in chat", "Your taste", "Your agents build by it"]) assert.ok(!text.includes(gone), gone);
@@ -203,7 +236,9 @@ test("the window: the tab on every page, the same header on every tab, the open 
       // Earlier rounds: the entries about no file here, one line each, behind one link.
       assert.ok(await page.locator("#old").isHidden());
       await page.locator("#earlierBtn").click();
-      assert.deepEqual(await page.locator(".oldr h3").allTextContents(), ["The Prototype tab", "Prototype's switcher · round 2"]);
+      assert.deepEqual(await page.locator(".oldr h3").allTextContents(), ["Prototype · switcher, a strip of versions along the bottom"]);
+      await page.locator(".oldr [data-open]").click();
+      assert.equal(await page.locator(".oldr .words").textContent(), "“I think it's a little bit too crowded now, or maybe not visually clean.”");
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Prototype scrolls sideways at ${w}`);
       if (w === 1440) {
         // A card previews itself: it lifts as one and says its idea.

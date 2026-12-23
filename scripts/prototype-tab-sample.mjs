@@ -4,7 +4,8 @@
  * written: a new workspace in a temporary folder gets
  *
  *   - this checkout's prototype files (prototype/*.json), copied as they are;
- *   - a COPY of this checkout's taste.md (the real one is never written: a try's pick or notes land in the copy);
+ *   - a COPY of this checkout's taste.md (the real one is never written: a try's pick or notes land in the copy)
+ *     and of docs/design.md, whose "Picks so far" say what was kept of a version;
  *   - Larkspur (test/fixtures/larkspur, a made-up room-booking app) as its Watch project, run once,
  *     so the screen the versions are of has something on it when they are tried.
  *
@@ -38,6 +39,9 @@ if (process.env.EMPTY !== "1") {
     fs.utimesSync(dst, st.atime, st.mtime);
   }
   if (fs.existsSync(path.join(REPO, "taste.md"))) fs.copyFileSync(path.join(REPO, "taste.md"), path.join(root, "taste.md"));
+  // The picks recorded in the design rules ("Kept from the camera: its left side"), read with the taste.
+  fs.mkdirSync(path.join(root, "docs"), { recursive: true });
+  fs.copyFileSync(path.join(REPO, "docs", "design.md"), path.join(root, "docs", "design.md"));
 }
 
 const { serveLarkspur } = await import(path.join(REPO, "test", "fixtures", "larkspur", "serve.mjs"));
