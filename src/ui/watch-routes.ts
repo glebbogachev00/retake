@@ -218,18 +218,15 @@ function journeyPic(last: RunRecord | null): Pic | null {
 }
 
 /** What a journey checks, in its own words: the line Watch writes at the top of a journey it adds
-    ("// Sign in: Signs in with the test account."), else its steps' intents, in order (three at most).
-    Null when it has neither: nothing is made up. */
-export function aboutOf(file: string | undefined, intents: string[]): string | null {
+    ("// Sign in: Signs in with the test account."). Null when it has none: nothing is made up, and its
+    steps are not a description (the same "Sign in as …, then …" on every card is only noise). */
+export function aboutOf(file: string | undefined): string | null {
   try {
     const first = file ? fs.readFileSync(file, "utf8").split("\n").find((l) => l.trim()) ?? "" : "";
     const m = /^\/\/\s*[^:]{1,80}:\s*(.{4,200}?)\.?\s*$/.exec(first.trim());
     if (m) return m[1].replace(/^./, (c) => c.toUpperCase()) + ".";
-  } catch { /* no file: the steps */ }
-  const seen = new Set<string>();
-  const xs = intents.map((x) => String(x ?? "").trim()).filter((x) => x && !seen.has(x.toLowerCase()) && (seen.add(x.toLowerCase()), true)).slice(0, 3);
-  if (!xs.length) return null;
-  return xs.map((x, i) => (i ? x.replace(/^./, (c) => c.toLowerCase()) : x)).join(", then ") + ".";
+  } catch { /* no file: nothing */ }
+  return null;
 }
 
 export function watchRoutes(deps: WatchDeps) {
@@ -364,9 +361,8 @@ export function watchRoutes(deps: WatchDeps) {
       const steps = has ? readSteps(last!.dir) : [];
       const failAt = r.status === "failed" ? steps.find((x) => x.result === "fail")?.n ?? null : null;
       // What it checks, in its own words: the line Watch wrote at its top when it added it ("// Title: what it
-      // checks."), else the steps of its last run, in order. Nothing when it has neither.
-      // (An address a step typed is never shown: masked, as every line from a run is.)
-      const aboutRaw = aboutOf(files.get(n), steps.map((x) => x.intent));
+      // checks."). Nothing when it has none. (Masked, as every line shown from a run is.)
+      const aboutRaw = aboutOf(files.get(n));
       const about = aboutRaw ? maskEmails(aboutRaw) : null;
       // Its video, and the moment in it that matters: where it broke, else where it first looks different.
       const meta = has ? readMeta(last!.dir) : null;
@@ -408,7 +404,7 @@ export function watchRoutes(deps: WatchDeps) {
       about: aboutTime(seconds),
       story,
       // What was spotted in the interface: one quiet line under the sentence, or nothing.
-      spotted: (() => { try { const n = chosen ? spotProjectCached(deps.root, chosen).findings.length : 0; return { count: n, line: spottedLine(n) }; } catch { return { count: 0, line: null }; } })(),
+      spotted: (() => { try { const f = chosen ? spotProjectCached(deps.root, chosen).findings : []; return { count: f.length, line: spottedLine(f.length), first: f[0]?.title ? maskEmails(f[0].title) : null }; } catch { return { count: 0, line: null, first: null }; } })(),
     };
   }
 

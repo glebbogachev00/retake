@@ -75,7 +75,6 @@ export const CONTROLS = `(() => {
 export const CONTROL_SELECTORS: [what: string, selector: string][] = [
   ["the main button on the card", "#move"],
   ["Watch it on the card", ".card a.rt-quiet"],
-  ["Show me", "#showme"],
   ["what was spotted", "#spotline"],
   ["Share", "#hshare"],
   ["Sessions", "#hsessions"],

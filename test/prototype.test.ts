@@ -374,7 +374,7 @@ test("the project screen is status beside the run, with no version set; a concep
     await p2.evaluate(`window.retakeConcept('probe2', { paint(app, s) { window.w = [s.current, s.checking.order.join('|'), s.checking.n, s.tests.filter((t) => t.now).map((t) => t.name)]; } })`);
     await p2.evaluate("localStorage.setItem('retake.version', 'probe2'); dispatchEvent(new CustomEvent('retake:version', { detail: 'probe2' }))");
     assert.deepEqual(await p2.evaluate("window.w"), ["Pay", "Sign in|Book a room|Pay|Cancel a booking", 3, ["pay"]]);
-    assert.match(await p2.textContent('[data-part="status"]') ?? "", /^Checking now3 of 4 · (under a minute|about \d+ min) left$/);
+    assert.match(await p2.textContent('[data-part="status"]') ?? "", /^Checking nowPay3 of 4 · (under a minute|about \d+ min) left$/);
   } finally { await browser.close(); }
 });
 
@@ -416,7 +416,8 @@ test("a card plays its own video under the pointer: it grows a little without mo
     // A test with no video never grows.
     await page.hover('.tcard[data-journey="later"]');
     assert.deepEqual(await playing(), []);
-    // The keyboard: focusing a card plays it too.
+    // The keyboard: focusing a card plays it too. (The pointer away from the run, as when someone uses the keys.)
+    await page.mouse.move(300, 300);
     await page.focus('.tcard[data-journey="sign-in"]');
     assert.deepEqual(await playing(), ["sign-in"]);
     // Reduced motion: no growing, no preview; the card still opens its moment.
@@ -431,15 +432,14 @@ test("a card plays its own video under the pointer: it grows a little without mo
   } finally { await browser.close(); }
 });
 
-test("what a test checks, in its own words: the line Watch wrote at its top, else its steps in order; nothing made up", () => {
+test("what a test checks, in its own words: the line Watch wrote at its top; else nothing, never its steps", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "retake-about-"));
   const f = path.join(dir, "j.mjs");
   fs.writeFileSync(f, "// Sign in: Signs in with the test account and lands on “Today”.\nexport const title = 'Sign in';\n");
-  assert.equal(aboutOf(f, ["Sign in as Maya"]), "Signs in with the test account and lands on “Today”.");
+  assert.equal(aboutOf(f), "Signs in with the test account and lands on “Today”.");
   fs.writeFileSync(f, "import x from './y.mjs';\n");
-  assert.equal(aboutOf(f, ["Sign in as Maya", "Open Rooms", "Show rooms for six or more", "Open Juniper"]), "Sign in as Maya, then open Rooms, then show rooms for six or more.");
-  assert.equal(aboutOf(f, ["Sign in as Maya", "Sign in as Maya"]), "Sign in as Maya.", "each step once");
-  assert.equal(aboutOf(undefined, []), null, "nothing to say: nothing is shown");
+  assert.equal(aboutOf(f), null, "no line of its own: nothing, never its steps");
+  assert.equal(aboutOf(undefined), null, "nothing to say: nothing is shown");
 });
 
 test("a test's card is a proper card: one surface and one padding, its picture inside with smaller corners, its name, what it checks and how it went; every card in a row one height; the whole card lifts as one and its video stays inside the picture", { timeout: 120_000 }, async () => {
@@ -497,7 +497,11 @@ test("a test's card is a proper card: one surface and one padding, its picture i
     await serveWindow(p2, { working: true });
     await p2.goto(`${BASE}/watch`);
     await p2.waitForSelector(".tcard.now");
-    assert.deepEqual(await p2.$eval(".tcard.now", (c) => [c.getAttribute("data-journey"), c.querySelector(".tmeta")!.textContent!.trim(), getComputedStyle(c).boxShadow.includes("inset")]), ["pay", "✕Checking now", true]);
+    assert.deepEqual(await p2.$eval(".tcard.now", (c) => [c.getAttribute("data-journey"), c.querySelector(".tmeta")!.textContent!.trim(), getComputedStyle(c).boxShadow.includes("inset")]), ["pay", "Checking now", false], "no result yet: no mark, no edge, the run's dot and its words");
+    assert.deepEqual(await p2.$$eval(".tcard.waiting", (els) => els.map((c) => [c.getAttribute("data-journey"), c.querySelector(".tmeta")!.textContent!.trim(), getComputedStyle(c).opacity])), [["later", "–Waiting · last time: Not run", "0.55"]], "what the run has not reached yet says so");
+    assert.match(await p2.textContent('[data-part="run"] > .gh') ?? "", /^Now · started \d\d:\d\d$/);
+    assert.equal(await p2.$eval(".tcard.now", (c) => { const n = c.previousElementSibling || c.nextElementSibling; return n ? Math.round(c.getBoundingClientRect().top - n.getBoundingClientRect().top) : 0; }), 0, "the card being checked sits level with its neighbour");
+    assert.equal(await p2.textContent("#liveTop"), "", "the top bar does not say it twice on this screen");
     // A phone: one card a row, the same anatomy.
     const ph = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await serveWindow(ph);
@@ -516,9 +520,9 @@ test("the instrument holds still on the left while only the run scrolls, on its 
     await page.goto(`${BASE}/watch`);
     await page.waitForSelector(".tcard");
     await page.waitForTimeout(300);
-    const look = () => page.evaluate(`(() => { const m = document.querySelector('.home .main'), s = document.querySelector('.home .side'); return { page: document.documentElement.scrollHeight <= innerHeight + 1, mainScrolls: m.scrollHeight > m.clientHeight, main: Math.round(m.scrollTop), side: Math.round(document.querySelector('.ins').getBoundingClientRect().top), sideOwn: getComputedStyle(s).overflowY, wide: document.documentElement.scrollWidth <= innerWidth }; })()`) as Promise<Record<string, unknown>>;
+    const look = () => page.evaluate(`(() => { const m = document.querySelector('.home .main'), s = document.querySelector('.home .side'); return { page: document.documentElement.scrollHeight <= innerHeight + 1, mainScrolls: m.scrollHeight > m.clientHeight, main: Math.round(m.scrollTop), side: Math.round(document.querySelector('.ins').getBoundingClientRect().top), sideOwn: getComputedStyle(document.querySelector('.home .ins-list')).overflowY, wide: document.documentElement.scrollWidth <= innerWidth }; })()`) as Promise<Record<string, unknown>>;
     const before = await look();
-    assert.deepEqual([before.page, before.mainScrolls, before.sideOwn, before.wide], [true, true, "auto", true], "the window does not scroll; the run does, and the left can on its own");
+    assert.deepEqual([before.page, before.mainScrolls, before.sideOwn, before.wide], [true, true, "auto", true], "the window does not scroll; the run does, and the left's list can on its own");
     const r = await page.evaluate(`(() => { const b = document.querySelector('.home .main').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 200 }; })()`) as { x: number; y: number };
     await page.mouse.move(r.x, r.y);
     await page.mouse.wheel(0, 300);
@@ -536,4 +540,31 @@ test("the instrument holds still on the left while only the run scrolls, on its 
     await ph.waitForSelector(".tcard");
     assert.deepEqual(await ph.evaluate(`[getComputedStyle(document.querySelector('.home .main')).overflowY, document.documentElement.scrollHeight > innerHeight, document.documentElement.scrollWidth <= innerWidth]`), ["visible", true, true]);
   } finally { await browser.close(); }
+});
+
+test("retake watch prototype can open on one version (the Prototype tab's picture of it): that version from the first paint, the opening line still said; an unknown one opens on Current", { timeout: 120_000 }, async () => {
+  const app = await serve();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "retake-proto-start-"));
+  const prev = process.env.RETAKE_PROTOTYPE_HEADLESS;
+  process.env.RETAKE_PROTOTYPE_HEADLESS = "1";
+  try {
+    for (const [start, view, num] of [["lines", "view:lines", "3"], ["nope", "view:current", "1"]] as const) {
+      process.env.RETAKE_PROTOTYPE_START = start;
+      let opened!: (p: Page) => void;
+      const ready = new Promise<Page>((ok) => { opened = ok; });
+      const done = openPrototype({ root, out: path.join(root, "outputs"), prototype: { ...P, url: app.url }, onOpen: (pg) => opened(pg) });
+      const p = await ready;
+      await until(p, async () => (await p.$('[data-retake="prototype"]')) !== null);
+      assert.equal(await p.textContent("#view"), view, start);
+      assert.equal(await p.evaluate("window.loads"), 1, "from the first paint, no reload");
+      assert.equal(await text(p, ".stepper .num"), num);
+      assert.equal(await text(p, ".say"), "Versions of this screen. Try each one, keep one.", "the opening line still said");
+      await p.close();
+      await done;
+    }
+  } finally {
+    delete process.env.RETAKE_PROTOTYPE_START;
+    if (prev === undefined) delete process.env.RETAKE_PROTOTYPE_HEADLESS; else process.env.RETAKE_PROTOTYPE_HEADLESS = prev;
+    app.close();
+  }
 });

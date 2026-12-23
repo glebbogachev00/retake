@@ -282,9 +282,10 @@ test("the project screen says how many were spotted; Send to agent writes the pe
   const routes = watchRoutes({ root, outRoot: () => out, token: "t", activity: () => {} });
   const J = (await ask(routes)("/api/watch/journeys?project=portal")).json;
   const n = portal().findings.length;
-  assert.deepEqual(J.spotted, { count: n, line: `${n} things spotted` });
+  assert.deepEqual({ count: J.spotted.count, line: J.spotted.line }, { count: n, line: `${n} things spotted` });
+  assert.equal(typeof J.spotted.first, "string", "and the first finding by its own title, for the row to say it in words");
   const clean = (await ask(routes)("/api/watch/journeys?project=clean")).json;
-  assert.deepEqual(clean.spotted, { count: 0, line: null }, "nothing spotted: no line at all");
+  assert.deepEqual(clean.spotted, { count: 0, line: null, first: null }, "nothing spotted: no line at all");
   const L = (await ask(routes)("/api/watch/spotted?project=portal")).json;
   assert.equal(L.groups[0].words, "Shown twice");
   const dup = L.groups[0].items.find((x: { title: string }) => /Licence files/.test(x.title));

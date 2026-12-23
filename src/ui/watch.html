@@ -159,7 +159,7 @@
   /* ---------- the project screen: the instrument beside the run ----------
      How it went and what needs you hold still on the left; only the run, the cards, scrolls beside it, on its
      own. The screen is its own container, so it fits the room it is given, not the window. */
-  .col.home { padding-bottom:0; }
+  .col.home { padding-top:24px; padding-bottom:0; }
   .home { container-type:inline-size; }
   .home .beside { display:grid; grid-template-columns:400px minmax(0,1fr); gap:72px; align-items:start; }
   .home .side { display:grid; gap:0; padding-bottom:48px; }
@@ -178,35 +178,51 @@
   .home .ins-reads dd { margin:2px 0 0; font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
   .home .ins-reads.two dd { font-size:var(--body); }
   .home .ins-run { margin-top:18px; padding-top:18px; border-top:1px solid var(--line-dark); }
-  .home .ins-v { margin:2px 0 0; font-weight:600; font-variant-numeric:tabular-nums; }
-  .home .ins-v span { font-weight:400; color:var(--muted); }
+  .home .ins-what-now { margin:2px 0 0; font-weight:600; }
+  .home .ins-what-now a { color:var(--ink); text-decoration:none; }
+  .home .ins-what-now a:hover { text-decoration:underline; text-underline-offset:3px; }
+  .home .ins-v { margin:2px 0 0; font-size:var(--small); color:var(--muted); font-variant-numeric:tabular-nums; }
   .home .ins-bar { display:block; height:3px; margin-top:10px; border-radius:2px; background:var(--line); overflow:hidden; }
   .home .ins-bar i { display:block; height:100%; background:var(--amber); transition:width .4s var(--ease); }
   /* then each problem, one under another between fine lines: the card first, with its own moves */
   .home .ins-list { margin-top:12px; }
-  .home .mk { display:inline-block; width:18px; margin-right:8px; font-size:var(--small); font-weight:700; color:var(--muted); }
+  .home .mk { display:inline-block; width:16px; margin-right:8px; font-size:var(--small); font-weight:700; color:var(--muted); }
   .home .mk.fail { color:var(--fail); }
   .home .mk.chg { color:var(--amber-ink); }
   .home .card { background:none; border-radius:0; padding:18px 0; gap:0; border-top:1px solid var(--line-dark); }
   .home .card .ct { font-weight:600; font-size:var(--body); }
   .home .card .cw { margin-top:4px; color:var(--muted); font-size:14px; line-height:1.45; }
   .home .card .btns { margin-top:12px; }
-  .home .card:has(.mk) .cw, .home .card:has(.mk) .btns, .home .card:has(.mk) .said { padding-left:26px; }
+  .home .card:has(.mk) .cw, .home .card:has(.mk) .btns, .home .card:has(.mk) .said { padding-left:24px; }
+  /* one height and one gap for every move in the list */
+  .home .ins-list .rt-btn { min-height:36px; padding:6px 14px; }
+  .home .ins-list .btns { gap:16px; }
+  .home .ins-list .rt-quiet { padding:0; }
   .home .ins-row { padding:18px 0; border-top:1px solid var(--line); }
   .home .ins-row:last-child { border-bottom:1px solid var(--line); }
   .home .ins-name { margin:0; font-weight:600; }
-  .home .ins-what { margin:4px 0 0; padding-left:26px; color:var(--muted); font-size:14px; line-height:1.45; }
-  .home .ins-moves { display:flex; align-items:center; gap:16px; margin-top:12px; padding-left:26px; }
+  .home .ins-twin { font-weight:400; color:var(--muted); }
+  .home .ins-what { margin:4px 0 0; padding-left:24px; color:var(--muted); font-size:14px; line-height:1.45; }
+  .home .ins-moves { display:flex; align-items:center; gap:16px; margin-top:12px; padding-left:24px; }
   .home .ins-moves .rt-quiet { padding:0; }
   .home .ins-ok { min-height:36px; padding:6px 14px; }
   /* Laptop: each side scrolls on its own, inside the window; the cards have room to lift without being clipped. */
   @container (min-width: 961px) {
-    .home .beside { align-items:stretch; height:calc(100dvh - 58px - 72px - var(--retake-room, 0px)); }
-    .home .side, .home .main { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
-    .home .main { padding:10px 16px 48px; margin:-10px -16px 0; }
+    .home .beside { align-items:stretch; height:calc(100dvh - 58px - 24px - var(--retake-room, 0px)); }
+    .home .side { min-height:0; display:flex; flex-direction:column; padding-bottom:16px; overflow:hidden; }
+    .home .side > .ins, .home .side > #sharebox { flex:none; }
+    .home .ins-list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+    .home .ins-list.more { -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image:linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
+    .home .main { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:0 16px 48px; margin:0 -16px; }
+    /* the run stays named at the top of what scrolls, and what slides under it fades */
+    .home .main [data-part="run"] > .gh { position:sticky; top:0; z-index:6; background:var(--paper); }
+    .home .main [data-part="run"] > .gh::after { content:""; position:absolute; left:0; right:0; top:100%; height:24px; background:linear-gradient(var(--paper), transparent); pointer-events:none; }
   }
   @media (prefers-reduced-motion: reduce) { .home .ins-bar i { transition:none; } }
   .home .main .grp:first-child { margin-top:0; }
+  .home .main .day { padding-left:0; padding-right:0; }
+  .home .main .spothead { grid-template-columns:48px minmax(0,1fr) auto; grid-template-areas:"w t s"; padding-left:0; }
+  .home .main .spothead .w { grid-area:w; font-size:var(--small); color:var(--muted); font-variant-numeric:tabular-nums; }
   /* each test a proper card: one surface, one padding all round, soft corners; its own picture inside, with
      smaller corners and a fixed ratio; then its name, what it checks, and how it went */
   .home .cards { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:20px; padding:20px 0 12px; align-items:stretch; }
@@ -236,12 +252,16 @@
   /* what needs a look: an edge that belongs to the card */
   .home .tcard.fail { box-shadow:inset 0 0 0 1.5px var(--fail); }
   .home .tcard.chg { box-shadow:inset 0 0 0 1.5px var(--amber); }
-  .home .tcard.now { box-shadow:inset 0 0 0 2px var(--amber); }
+  .home .tcard.now { margin:0; min-height:0; }   /* (the session page's .now line has a margin of its own) */
+  .home .tcard.waiting { opacity:.55; }
+  .home .tcard.waiting:hover, .home .tcard.waiting:focus-visible { opacity:1; }
+  .home .tcard .tmeta .dot { align-self:center; }
+  .home .tcard.tall .pv img, .home .tcard.tall video { object-fit:contain; object-position:center; }
   /* the preview: under the pointer (or the keyboard) the whole card lifts as one and its video plays inside the picture */
   .home .tcard.playing { transform:scale(1.05); z-index:5; box-shadow:0 2px 6px -2px rgba(37,39,32,.10), 0 22px 44px -24px rgba(37,39,32,.32); }
   .home .tcard.playing.fail { box-shadow:inset 0 0 0 1.5px var(--fail), 0 2px 6px -2px rgba(37,39,32,.10), 0 22px 44px -24px rgba(37,39,32,.32); }
   .home .tcard.playing.chg { box-shadow:inset 0 0 0 1.5px var(--amber), 0 2px 6px -2px rgba(37,39,32,.10), 0 22px 44px -24px rgba(37,39,32,.32); }
-  .home .tcard.playing.now { box-shadow:inset 0 0 0 2px var(--amber), 0 2px 6px -2px rgba(37,39,32,.10), 0 22px 44px -24px rgba(37,39,32,.32); }
+
   .home .tcard:focus-visible { outline:2px solid var(--amber-ink); outline-offset:4px; }
   @media (max-width: 600px) { .home .cards { grid-template-columns:1fr; gap:16px; } }
   @media (prefers-reduced-motion: reduce) { .home .tcard, .home .tcard.playing { transform:none; transition:none; } }
@@ -929,9 +949,11 @@ function wave() { app.querySelectorAll('.row, .card, .needs, .upcard, .parts, .s
 /** The header from a list answer: the project list, and a run going now in any project. */
 function header(J, current) {
   if (J && J.projects) project.draw(J.projects, current, () => { if (location.pathname === '/watch') { lastHtml = null; HS.spotOpen = false; HS.spot = null; home(); } else location.href = '/watch'; }, { always: true });
-  const live = J && J.live ? `<a class="hl live-top" href="/watch/${esc(J.live)}" title="Watch it live: ${esc(J.liveTitle || 'a session')}"><span class="dot"></span>Running now</a>` : '';
+  // On the project screen the instrument already says what is being checked, and opens it: the top bar does not say it twice.
+  const onHome = location.pathname === '/watch' && !id && !journeyName;
+  const live = J && J.live && !onHome ? `<a class="hl live-top" href="/watch/${esc(J.live)}" title="Watch it live: ${esc(J.liveTitle || 'a session')}"><span class="dot"></span>Running now</a>` : '';
   document.getElementById('liveTop').innerHTML = live;
-  document.getElementById('liveSub').innerHTML = J && J.live ? `<a href="/watch/${esc(J.live)}" style="color:var(--ink)"><span class="dot"></span> Running</a>` : '';
+  document.getElementById('liveSub').innerHTML = J && J.live && !onHome ? `<a href="/watch/${esc(J.live)}" style="color:var(--ink)"><span class="dot"></span> Running</a>` : '';
   for (const a of document.querySelectorAll('#liveTop a, #liveSub a')) if (J.liveProject) a.onclick = () => project.set(J.liveProject);
   needsList().then(n => { document.getElementById('hactdot').hidden = !n.length; });
 }
@@ -1103,21 +1125,31 @@ function homeParts() {
   const hrefOf = (x, i) => x.session ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
   const notRunHref = (x, i) => x.session && x.status !== 'skipped' ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
   // When the run was, only: how it went is said once, on the left (a count here counted "looks different" as passed, and disagreed with it).
-  const runHead = `<h2 class="gh"><span>${esc(word)}${range ? ' · ' + range : ''}</span><span class="gx"></span></h2>`;
+  // While a run goes it is named by when it started (its end is not known yet); after, by its span.
+  const runHead = J.checking && J.checking.startedAt ? `<h2 class="gh"><span>Now · started ${hm(J.checking.startedAt)}</span><span class="gx"></span></h2>`
+    : `<h2 class="gh"><span>${esc(word)}${range ? ' · ' + range : ''}</span><span class="gx"></span></h2>`;
   // Each test as a card: its own picture, large, and its video playing in place under the pointer (the preview).
   const nowName = J.checking && J.checking.current;
+  // While a run goes: the tests it has not reached yet still show how they went last time, and say so.
+  const order = J.checking && Array.isArray(J.checking.names) ? J.checking.names : [];
+  const waiting = new Set(order.slice(J.checking ? J.checking.n : 0));
   const testCard = (x, href, kind) => {
-    const [m, mc] = x.status ? markOf(x) : ['–', ''];
     const now = nowName && x.name === nowName;
+    const wait = !now && waiting.has(x.name);
+    const [m0, mc0, w0] = x.status ? markOf(x) : ['–', '', ''];
+    // The one being checked has no result yet: no mark of the last run's, no edge, the run's dot and its words.
+    const [m, mc] = now ? ['', ''] : [m0, mc0];
+    // A phone's screen is shown whole, upright, inside the same frame: never cropped.
+    const tall = x.pic && x.pic.height > x.pic.width;
     const vid = x.video ? ` data-video="${esc(x.video)}"${x.moment != null ? ` data-moment="${x.moment}"` : ''}` : '';
     // How it went, with its real specs: the result, how long it took, how many steps.
     const specs = [lenWords(x.seconds), x.steps ? `${x.steps} step${x.steps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
-    const result = now ? '<span class="s now">Checking now</span>' : statusOf(x, seen);
-    return `<a class="tcard${mc ? ' ' + mc : ''}${now ? ' now' : ''}" data-journey="${esc(x.name)}" data-status="${esc(x.status || 'none')}" href="${href}" title="${esc(fullLine(x, S))}"${vid}>`
+    const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(w0 || 'Not run')}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : statusOf(x, seen);
+    return `<a class="tcard${mc ? ' ' + mc : ''}${now ? ' now' : ''}${wait ? ' waiting' : ''}${tall ? ' tall' : ''}" data-journey="${esc(x.name)}" data-status="${esc(x.status || 'none')}" href="${href}" title="${esc(fullLine(x, S))}"${vid}>`
       + `<span class="tframe">${pv(x.pic, 'big', kind) || tile(kind)}</span>`
       + `<span class="tbody"><span class="tt">${esc(x.short || x.title)}</span>`
       + `<span class="tab">${esc(x.about || '')}</span>`
-      + `<span class="tmeta"><span class="m ${mc}" aria-hidden="true">${m}</span>${result}${now ? '' : specs}</span></span></a>`;
+      + `<span class="tmeta">${now ? '<span class="dot" aria-hidden="true"></span>' : `<span class="m ${mc}" aria-hidden="true">${m}</span>`}${result}${now || wait ? '' : specs}</span></span></a>`;
   };
   let rows = '', ch = null, inCards = false;
   const close = () => { if (inCards) { rows += '</div>'; inCards = false; } };
@@ -1133,7 +1165,9 @@ function homeParts() {
   let spot = '';
   if (SP && SP.line) {
     spot += '<div class="day">After the run</div>';
-    spot += `<div data-part="spotted" class="row trow spothead${HS.spotOpen ? ' open' : ''}"><span class="w">${hm(newest)}</span><span class="m">◇</span>${tile('spot')}<button class="spotline t" id="spotline" type="button" aria-expanded="${HS.spotOpen}">${esc(HS.spot && HS.spot.line ? HS.spot.line : SP.line)}</button><span class="s"><span id="spotall"></span>${HS.spotOpen ? '' : 'Open'}</span><span class="tm chev">${HS.spotOpen ? '⌃' : '›'}</span></div>`;
+    // In words: what Watch spotted, its first finding by its own title; it opens in place.
+    const words = SP.first ? `Watch spotted: ${SP.first}${SP.count > 1 ? `, and ${SP.count - 1} more` : ''}` : (HS.spot && HS.spot.line ? HS.spot.line : SP.line);
+    spot += `<div data-part="spotted" class="row spothead${HS.spotOpen ? ' open' : ''}"><span class="w">${hm(newest)}</span><button class="spotline t" id="spotline" type="button" aria-expanded="${HS.spotOpen}">${esc(words)}</button><span class="s"><span id="spotall"></span>${HS.spotOpen ? 'Close' : 'See it'}</span></div>`;
     if (HS.spotOpen) spot += spotRows(HS.spot, J.project);
   }
   return { J, S, R, seen, word, range, newest, ran, passed, headline, check, card, agent, ranList, notRun, hrefOf, notRunHref, runHead, rows, notRunRows, spot, earlier: earlierRuns(A, newest) };
@@ -1154,7 +1188,8 @@ function drawHome() {
     // About how long is left, from this run's own pace so far.
     let left = '';
     if (C.startedAt && C.n > 1) { const ms = (Date.now() - Date.parse(C.startedAt)) / (C.n - 1) * (C.total - C.n + 1); if (Number.isFinite(ms) && ms > 0) left = ms < 60000 ? 'under a minute left' : `about ${Math.round(ms / 60000)} min left`; }
-    when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-v">${C.n} of ${C.total}${left ? ` <span>· ${esc(left)}</span>` : ''}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="${Math.round((C.n - 1) / C.total * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.round((C.n - 1) / C.total * 100)}%"></i></span></div>`;
+    const what = C.title ? (J.live ? `<a class="ins-now" href="/watch/${esc(J.live)}" title="Watch it live">${esc(C.title)}</a>` : `<span class="ins-now">${esc(C.title)}</span>`) : '';
+    when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">${what}</p><p class="ins-v">${C.n} of ${C.total}${left ? ` · ${esc(left)}` : ''}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="${Math.round((C.n - 1) / C.total * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.round((C.n - 1) / C.total * 100)}%"></i></span></div>`;
   } else if (at) {
     when = `<dl class="check ins-reads two" data-part="status"><div><dt>Checked</dt><dd>${esc(at[1])}</dd></div><div><dt>Next check</dt><dd>${esc(at[2])}</dd></div></dl>`;
   } else when = `<p class="check ins-k" data-part="status">${esc(J.status || '')}</p>`;
@@ -1169,11 +1204,22 @@ function drawHome() {
     return w ? w[0].toUpperCase() + w.slice(1).replace(/([^.!?])$/, '$1.') : '';
   };
   const first = S.broke.length ? R.find(x => x.name === S.broke[0]) : null;
-  const rest = R.filter(x => x.status === 'failed').concat(R.filter(x => x.status === 'changed')).filter(x => x !== first);
+  let rest = R.filter(x => x.status === 'failed').concat(R.filter(x => x.status === 'changed')).filter(x => x !== first);
+  // A laptop test and its phone twin ("…, on a phone") with the same result and the same words are one row.
+  const twinOf = new Map();
+  for (const x of rest) {
+    const base = (x.short || x.title || '').replace(/, on a phone$/, '');
+    if (base === (x.short || x.title)) continue;
+    const lap = rest.find(y => y !== x && (y.short || y.title) === base && y.status === x.status && happened(y) === happened(x));
+    if (lap) twinOf.set(lap, x);
+  }
+  const folded = new Set(twinOf.values());
+  rest = rest.filter(x => !folded.has(x));
   const rows = rest.map(x => {
-    const fail = x.status === 'failed', i = R.indexOf(x);
-    const accept = !fail && first ? `<button class="rt-btn ins-ok" type="button" data-accept="${esc(x.name)}">That’s expected</button>` : '';
-    return `<div class="ins-row ${fail ? 'fail' : 'chg'}"><p class="ins-name"><span class="mk ${fail ? 'fail' : 'chg'}" aria-hidden="true">${fail ? '✕' : '△'}</span>${esc(x.short || x.title)}</p>`
+    const fail = x.status === 'failed', i = R.indexOf(x), twin = twinOf.get(x);
+    const names = [x.name].concat(twin ? [twin.name] : []).join(' ');
+    const accept = !fail && first ? `<button class="rt-btn ins-ok" type="button" data-accept="${esc(names)}">That’s expected</button>` : '';
+    return `<div class="ins-row ${fail ? 'fail' : 'chg'}"><p class="ins-name"><span class="mk ${fail ? 'fail' : 'chg'}" aria-hidden="true">${fail ? '✕' : '△'}</span>${esc(x.short || x.title)}${twin ? '<span class="ins-twin"> · laptop and phone</span>' : ''}</p>`
       + (happened(x) ? `<p class="ins-what">${esc(happened(x))}</p>` : '')
       + `<div class="ins-moves">${accept}<a class="rt-quiet" href="${P.hrefOf(x, i)}" data-journey="${esc(x.name)}">Watch it</a></div></div>`;
   }).join('');
@@ -1189,10 +1235,13 @@ function drawHome() {
   root.dataset.run = C || J.live ? 'working' : P.ran.length ? 'done' : 'none';
   root.dataset.result = S.broke.length ? 'broke' : S.different.length ? 'different' : P.ran.length ? 'passed' : 'none';
   // Each side scrolls on its own: a redraw keeps where each was.
-  const keep = [...app.querySelectorAll('.home .side, .home .main')].map(e => e.scrollTop);
+  const keep = [...app.querySelectorAll('.home .side, .home .ins-list, .home .main')].map(e => e.scrollTop);
   const changed = paint(h);
   if (changed) {
-    app.querySelectorAll('.home .side, .home .main').forEach((e, k) => { if (keep[k]) e.scrollTop = keep[k]; });
+    app.querySelectorAll('.home .side, .home .ins-list, .home .main').forEach((e, k) => { if (keep[k]) e.scrollTop = keep[k]; });
+    // The list under the panel fades at its foot only when there is more of it to scroll to.
+    const list = app.querySelector('.home .ins-list');
+    if (list) { const more = () => list.classList.toggle('more', list.scrollHeight - list.scrollTop - list.clientHeight > 2); more(); list.addEventListener('scroll', more, { passive: true }); }
     wireHome(); preview.gone();
   }
   concept.paint(P);
@@ -1323,7 +1372,7 @@ function homeCard(J, R, S, seen, word) {
     const watch = `/watch/run#${i + 1}`;
     const move = told ? `<a class="${quiet}" id="move" href="${watch}">Watch it</a>` : `<button class="${quiet}" id="move" type="button" data-move="tell">Tell your agent</button><a class="rt-quiet" href="${watch}">Watch it</a>`;
     return `<section class="card" data-part="card" title="${esc(lab)}"><p class="ct"><span class="mk fail" aria-hidden="true">✕</span>${esc(x.short || x.title || '')}</p>${line ? `<p class="cw">${esc(line)}</p>` : ''}
-      <div class="btns">${move}${x.pic ? '<button class="rt-quiet" id="showme" type="button" aria-expanded="false">Show me</button>' : ''}</div><p class="said" id="said">${told ? 'Sent to your agent · <a href="/watch/activity">follow it in Activity</a>' : ''}</p><div id="more"></div></section>`;
+      <div class="btns">${move}</div><p class="said" id="said">${told ? 'Sent to your agent · <a href="/watch/activity">follow it in Activity</a>' : ''}</p><div id="more"></div></section>`;
   }
   if (S.different.length) {
     const n = S.different.length;
@@ -1363,7 +1412,7 @@ function wireHome() {
     else if (S.closeup) more.innerHTML = closeup(S.closeup, more.clientWidth || 720);
   };
   // One test's difference accepted, as its own page does.
-  app.querySelectorAll('[data-accept]').forEach(b => b.onclick = async () => { b.disabled = true; await api('/api/watch/expected', { journey: b.dataset.accept }); lastHtml = null; home(); });
+  app.querySelectorAll('[data-accept]').forEach(b => b.onclick = async () => { b.disabled = true; for (const journey of b.dataset.accept.split(' ').filter(Boolean)) await api('/api/watch/expected', { journey }); lastHtml = null; home(); });
   const mv = $('move');
   if (mv && mv.dataset.move === 'expected') mv.onclick = async () => { mv.disabled = true; await api('/api/watch/expected', { project: J.project }); lastHtml = null; home(); };
   if (mv && mv.dataset.move === 'tell') mv.onclick = () => tellFromHome(J.project, S.broke, mv);
