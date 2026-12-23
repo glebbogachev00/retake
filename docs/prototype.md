@@ -40,8 +40,10 @@ The app's only extra code is: read the name, pick the view. Everything else is R
 
 ## The switcher
 
-- **It is the Retake mark.** Stacked bars, one per version; the one shown is amber and the
-  longest. Nothing else is drawn until the pointer is over it.
+- **It says what it is, in words.** The versions' names are visible, and the one shown is
+  marked. Not the Retake mark: tried first, and Gleb found it made no sense (2026-12-23).
+- **The first second says what this is:** several versions of this screen, try each, keep one.
+  The first Prototype opened with no such line, and Gleb closed it, not knowing what to do.
 - Keys `1`, `2`, `3` switch. Hover shows each version's name and idea.
 - Switching keeps the place. If a version cannot show what the person was looking at, the app
   says so in one line and stays where it is (only the app can know this). It never jumps.

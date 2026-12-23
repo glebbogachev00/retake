@@ -1,0 +1,78 @@
+# Retake's design rules
+
+Status: started 23 Dec 2026, from Gleb's own words about Retake's screens. Every rule here came
+from something he said, with the date. An agent adds a rule only when Gleb decides one, in his
+words, and never invents one. When a screen and a rule disagree, the screen changes.
+
+These carry out `~/.claude/DESIGN-LANGUAGE.md` (the philosophy shared by all his products).
+Retake's look is its own: warm paper, ink and amber, as on the landing page (`src/brand.ts`,
+`site/landing.css`).
+
+---
+
+## Organization: where things go
+
+- **One project at a time.** The window shows the project chosen in the switcher at the top,
+  never every project on one page. *(26 Nov 2026)*
+- **One plain sentence for what happened, one button for the next move,** everything else
+  behind a quiet link. *(30 Nov 2026)*
+- **Minimal is not empty.** What is being done and how far it got stay visible at a glance,
+  without a click: the last and next check, live progress, what was checked, pass or fail.
+  *(30 Nov 2026)*
+- **Hidden counts as missing.** Simplifying never removes a way to do something people need. A
+  list to jump stays visible, next to Next for going in order. *(26 Nov 2026)*
+- **Never two controls that overlap.** Replay is one Play/Pause and a speed, not modes like
+  "Fast" beside 2×. Add no control he didn't ask for. *(26 Nov 2026)*
+- **Unchanged things fold to one line.** *(1 Dec 2026)*
+- **A journey reads as a person's own path.** Never "open the page you're already on", never a
+  step that only exists to reset the test. *(2 Dec 2026)*
+- **Every screen has a way out.** Something that opens has a visible way to finish or close it.
+  *(23 Dec 2026, Prototype had none)*
+
+## What is good
+
+- **The bar:** fast, looks great, feels great, solves a real problem, and gives a reason to
+  come back. Missing one, it isn't done. *(23 Dec 2026)*
+- **The first second says what this is,** and what to do here. *(23 Dec 2026: "what is this?
+  What do I do here? It's very confusing.")*
+- **A control says what it does.** Words or an ordinary shape; a logo is never a control.
+  *(23 Dec 2026)*
+- **Minimal but pleasant to look at.** Nothing crammed: no rows of buttons, no extra words, no
+  decorative labels. *(11 Dec 2026)*
+- **Names, not codes.** Titles, never keys or ids, on anything a person reads. *(8 Dec 2026)*
+- **Every problem a person sees comes with a button** that fixes it, never a command to run.
+  *(8 Dec 2026)*
+- **Touching beats watching.** To judge something, the person uses it; a video is a receipt.
+  *(23 Dec 2026)*
+- **Guided, not driven.** The guide points and never moves the person; one switch turns it off.
+  *(23 Dec 2026)*
+
+## Before showing Gleb a screen
+
+1. **Walk the whole flow as him:** the first open, the click after the first, the next item, the
+   way out, a phone width. *(11 Dec 2026: "Can you think things through, please?")*
+2. **List every control the old screen had** and check each one still exists. *(1 Dec 2026)*
+3. **Look at screenshots at double size:** everything starts on one left edge and ends on one
+   right edge, controls in a row are one height, one chevron style, no empty-state sentence where
+   an action could be. *(14 Dec 2026)*
+4. **Answer the first-second test:** could someone who has never seen it say what it is and what
+   to do?
+5. **Run the bar,** one line per word: fast, looks great, feels great, real problem, reason to
+   come back.
+
+## Versions of a screen (Retake Prototype)
+
+- Each version tests **one idea**, named by that idea. The ideas come from Gleb's own notes and
+  reactions first, and from the agent second. *(23 Dec 2026, "protect the beginning")*
+- Every version passes the checklist above before he sees it. A version is a real candidate, not
+  filler.
+- When he picks one, his reason goes into this file in his words, and it becomes a rule only if
+  he says so.
+
+## Picks so far
+
+- **Watch's project screen: B, status beside the run.** "About 80% there." *(23 Dec 2026)*
+
+## Not yet decided
+
+Spacing and density; type sizes; voice. Ask; never fill in.
