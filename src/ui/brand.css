@@ -123,3 +123,16 @@ button.rt-proj:hover, button.rt-proj[aria-expanded="true"] { border-color:var(--
    wraps the row rather than scrolling it sideways. Nothing in it is dropped. */
 @media (max-width: 760px) { nav.subnav { flex-wrap:wrap; row-gap:8px; } }
 @media (max-width: 430px) { nav.subnav { gap:8px 12px; } }
+
+/* ---------- the areas on a phone: a second row under the header, on every page ----------
+   Watch draws its own (nav.subnav); brand.js gives every other page this one, in the same look, so the tabs
+   stay where they are when you switch. */
+.rt-tabs { display:none; }
+@media (max-width: 760px) {
+  body.rt-rowed .rt-top .rt-areas, body.rt-rowed .rt-brand > span { display:none; }
+  body.rt-rowed .rt-top { gap:12px; }
+  .rt-tabs:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px 16px; padding:10px 16px; font-size:13px; border-bottom:1px solid var(--line); background:var(--paper); }
+  .rt-tabs a { color:var(--muted); text-decoration:none; }
+  .rt-tabs a[aria-current="page"] { color:var(--ink); font-weight:600; }
+  .rt-tabs a[hidden] { display:none; }
+}

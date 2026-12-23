@@ -30,11 +30,16 @@ It follows `~/.claude/DESIGN-LANGUAGE.md`, and in particular three rules decided
 Retake's window has three areas, **Watch · Demos · Prototype** (Gleb, 23 Dec 2026: "I asked why the
 prototype tab is missing, this is a new functionality"). Nobody has to type a command to try versions.
 
-- The Prototype page lists every screen of the workspace that has versions (`prototype/*.json`), the
-  newest file first, each as a proper card: the screen's name, a still of every version side by side with
-  its name under it (the kept one framed in amber, "Kept", from `taste.md` when the entry is about that
-  file's versions), when it was last tried (a try with notes leaves a session) or else made, and one
-  button, **Try them**, which runs `retake prototype <file> <url>` for the person; one try at a time.
+- The Prototype page is the rounds of versions (`prototype/*.json`), each one proper card, and one
+  sentence above them saying the real state ("One round is waiting for you…", or "Nothing is waiting for
+  you. Your agents make the next round."). A round **still open** (nothing about it in `taste.md`) comes
+  first, its versions as cards at least 320 wide in a row that scrolls inside the card, and the one dark
+  **Try them**. A **decided** round folds: all its pictures, smaller, the kept one framed in amber, one
+  line of how it ended in the person's words ("Kept: Current — “…”", or "None kept — “…”"), and a quiet
+  Try again. A version's card lifts on a hover and says its idea; pressing it opens the versions on it
+  (the window sends `RETAKE_PROTOTYPE_START=<id>`; the command still has to read it).
+- **Earlier rounds**: every `taste.md` entry about no file still here, one line each behind one link, with
+  the kept version's picture when one was ever taken (a copy of the file is kept with its pictures).
 - **The stills** are taken by the window itself, headless, at 1440 × 900 with `retake.version` set to each
   version, the first time the page is shown and again when the file or that version's concept files
   change. They are kept in `outputs/prototype/<file>/<id>.jpg`, with the workspace's other generated
@@ -46,9 +51,7 @@ prototype tab is missing, this is a new functionality"). Nobody has to type a co
 - A file may name its Watch project (`"project": "<id>"`); the page shows the project chosen at the top,
   plus every file that names none.
 - No screen has versions yet: one sentence, and the line to give an agent, with Copy.
-- **Your taste** below: a card per `taste.md` entry, newest three first (Earlier opens the rest): the
-  screen, the day, what was kept, and the person's words as a quote, cut after two lines with "more"
-  opening the rest in place; where it was said is a small note. Every word as written. Read-only.
+- Their words are shown as written, typos too (whether to clean them for display is Gleb's call).
 - The command's own name is `retake prototype`; `retake watch prototype` still works.
 
 ## The switch the app reads

@@ -8,77 +8,85 @@
 <link rel="stylesheet" href="/brand.css" />
 <script>try { const t = localStorage.getItem('retake-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <style>
-  /* Prototype, the window's third area, in Retake's own look (brand.css). One thing on it: the screens that
-     have versions, each a card with its one next move, Try them. Below, quietly, the taste they left. */
+  /* Prototype, the window's third area, in Retake's own look (brand.css). One thing on it: the rounds of
+     versions. A round still open comes first, large, with the one next move; a decided one folds to its
+     pictures and how it ended, in the person's words; rounds whose files are gone fold to a line each. */
   * { box-sizing:border-box; }
   html, body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; }
   main { width:100%; max-width:1120px; margin:0 auto; padding:64px 32px 96px; }
   h1 { margin:0 0 32px; font-size:28px; line-height:1.2; letter-spacing:-.025em; font-weight:650; }
 
-  /* The screens: proper cards, one frame each, even padding; inside, a still of every version. */
-  .shelf { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
-  .pcard { display:flex; flex-direction:column; gap:18px; padding:24px; background:var(--soft); border:1px solid transparent; border-radius:14px; min-width:0; }
-  .pcard.open { border-color:var(--amber); }
-  .pcard h2 { margin:0; font-size:17px; line-height:1.3; font-weight:620; letter-spacing:-.01em; }
-  .pcard.bad .why { color:var(--fail); }
-  .strip { display:grid; grid-template-columns:repeat(var(--n), minmax(0, 1fr)); gap:14px; max-width:calc(var(--n) * 230px); }
-  .vf { margin:0; min-width:0; }
+  /* A round: one proper card, even padding. */
+  .rounds { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
+  .round { display:flex; flex-direction:column; gap:18px; padding:24px; background:var(--soft); border:1px solid transparent; border-radius:14px; min-width:0; }
+  .round.open { border-color:var(--amber); }
+  .round h2 { margin:0; font-size:17px; line-height:1.3; font-weight:620; letter-spacing:-.01em; }
+  .round.bad .why { color:var(--fail); }
+
+  /* The versions: a row of proper cards that scrolls inside the round, never the page. */
+  .row { display:flex; gap:16px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; margin:-8px -10px; padding:8px 10px 12px; scroll-padding-inline:10px; scrollbar-width:thin; }
+  .vc { flex:none; width:320px; margin:0; padding:0; border:0; background:none; font:inherit; color:inherit; text-align:left; cursor:pointer; scroll-snap-align:start; transition:transform .2s ease; }
+  /* A decided round folds: all its pictures fit the card, smaller, nothing cut at its edge. */
+  .round.decided .row { display:grid; grid-template-columns:repeat(var(--n), minmax(0, 1fr)); max-width:calc(var(--n) * 200px); overflow:visible; margin:0; padding:0; gap:12px; }
+  .round.decided .vc { width:auto; min-width:0; }
+  .vc:disabled { cursor:default; }
   .pic { position:relative; aspect-ratio:16 / 10; border-radius:8px; overflow:hidden; background:var(--paper); border:1px solid var(--line-dark); }
   .pic img { display:block; width:100%; height:100%; object-fit:cover; object-position:top left; }
-  .vf.kept .pic { border-color:var(--amber); box-shadow:0 0 0 2px var(--amber); }
-  .vf figcaption { display:flex; align-items:baseline; gap:6px; margin-top:8px; font-size:13px; line-height:1.35; min-width:0; }
-  .vf figcaption span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
-  .vf figcaption b { flex:none; font-weight:600; font-size:11.5px; color:var(--amber-ink); }
-  .pfoot { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
-  .pfoot .pm { color:var(--muted); font-size:13px; }
-  .pfoot .sp { flex:1; }
-  .why { color:var(--muted); font-size:13px; margin:0; }
+  .vc.kept .pic { border-color:var(--amber); box-shadow:0 0 0 2px var(--amber); }
+  .vc .nm { display:flex; align-items:baseline; gap:6px; margin-top:8px; font-size:13.5px; line-height:1.35; }
+  .vc .nm b { font-weight:600; font-size:11.5px; color:var(--amber-ink); }
+  .vc .idea { margin-top:2px; font-size:12.5px; line-height:1.4; color:var(--muted); opacity:0; transition:opacity .2s ease; }
+  /* A card previews itself: it lifts as one, and says its idea. */
+  .vc:not(:disabled):hover, .vc:not(:disabled):focus-visible { transform:scale(1.05); }
+  .vc:not(:disabled):hover .idea, .vc:not(:disabled):focus-visible .idea { opacity:1; }
+  .vc:focus-visible { outline:2px solid var(--amber-ink); outline-offset:4px; border-radius:8px; }
 
-  /* No screen has versions yet: what to say to an agent to get some. */
+  /* How it ended, in their words: one line, all of it on a press. */
+  .verdict { margin:0; font-size:14.5px; line-height:1.55; overflow-wrap:anywhere; }
+  .verdict.cut { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; cursor:pointer; }
+  .verdict .k { font-weight:600; color:var(--amber-ink); }
+  .foot { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .foot .sp { flex:1; }
+  .foot .pm, .why { color:var(--muted); font-size:13px; margin:0; }
+  .again { color:var(--muted); background:none; border:0; padding:4px 0; font:inherit; font-size:13px; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+  .again:hover { color:var(--ink); }
+  .again:disabled { opacity:.5; cursor:default; text-decoration:none; }
+
+  /* Rounds whose files are gone: one line each, behind one link. */
+  .earlier { margin-top:36px; }
+  #earlierBtn { font-size:14px; }
+  .old { display:grid; gap:10px; margin-top:16px; }
+  .oldr { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:center; padding:14px 16px; background:var(--soft); border-radius:12px; }
+  .oldr.pictured { grid-template-columns:120px minmax(0,1fr); }
+  .oldr .pic { width:120px; }
+  .oldr h3 { margin:0 0 2px; font-size:14px; font-weight:620; line-height:1.35; }
+  .oldr .verdict { font-size:13.5px; }
+
+  /* No round yet: what to say to an agent to get one. */
   .none p { margin:0 0 14px; font-size:15px; }
   .ask { display:flex; align-items:stretch; gap:10px; max-width:760px; }
   .ask code { flex:1; min-width:0; padding:13px 15px; border-radius:10px; background:var(--soft); font:13px/1.55 var(--mono); color:var(--ink); user-select:all; overflow-wrap:anywhere; }
   .ask .rt-btn { align-self:center; }
 
-  /* Taste memory: a card per entry, the person's words as a quote. Read-only. */
-  .taste { margin-top:64px; }
-  .taste h2 { margin:0 0 4px; font-size:17px; font-weight:620; }
-  .taste .sub { margin:0 0 20px; color:var(--muted); font-size:13px; }
-  .tgrid { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:20px; align-items:stretch; }
-  .tcard { display:flex; flex-direction:column; gap:10px; padding:20px; background:var(--soft); border-radius:14px; min-width:0; }
-  .tcard .th { display:flex; align-items:flex-start; gap:14px; }
-  .tcard .tt { flex:1; min-width:0; }
-  .tcard h3 { margin:0; font-size:15px; line-height:1.35; font-weight:620; }
-  .tcard .date { display:block; margin-top:2px; color:var(--muted); font-size:12px; }
-  .tcard .th .pic { flex:none; width:104px; }
-  .tcard .more { margin-top:auto; padding-top:4px; }
-  .tcard .kept { margin:0; font-size:13px; font-weight:600; color:var(--amber-ink); }
-  .q { margin:0; font-size:14.5px; line-height:1.55; color:var(--ink); overflow-wrap:anywhere; }
-  .q.clamp { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-  .tcard .note { margin:0; color:var(--muted); font-size:12px; }
-  .tcard .rest { display:flex; flex-direction:column; gap:10px; border-top:1px solid var(--line-dark); padding-top:12px; }
-  .tcard .on { margin:0 0 2px; color:var(--muted); font-size:12px; }
-  .more { align-self:flex-start; color:var(--muted); background:none; border:0; padding:0; font:inherit; font-size:13px; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
-  .more:hover { color:var(--ink); }
-  #earlier { margin-top:20px; }
-
-  @media (max-width: 1000px) { .tgrid { grid-template-columns:repeat(2, minmax(0,1fr)); } }
   @media (max-width: 760px) {
-    /* The header's three areas fit beside the project when the word mark steps aside, as on Watch. */
-    .rt-top { gap:16px; }
-    .rt-brand > span { display:none; }
-    .rt-areas { gap:16px; }
-    main { padding:32px 16px 72px; }
+    main { padding:28px 16px 72px; }
     h1 { font-size:23px; margin-bottom:22px; }
-    .shelf { gap:14px; }
-    .pcard { padding:18px; gap:16px; }
-    .strip { grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; max-width:none; }
+    .rounds { gap:14px; }
+    .round { padding:18px; gap:16px; }
+    /* One picture per row, full width, names whole. */
+    .row { flex-direction:column; overflow:visible; margin:0; padding:0; gap:18px; }
+    .vc, .round.decided .vc { width:100%; }
+    /* A decided round keeps its strip, scrolling inside the card: no picture is left alone on a row. */
+    .round.decided .row { display:flex; flex-direction:row; overflow-x:auto; max-width:none; margin:-6px -8px; padding:6px 8px 10px; scroll-padding-inline:8px; gap:12px; }
+    .round.decided .vc { flex:none; width:168px; }
+    .vc .idea { opacity:1; }
     .ask { flex-direction:column; }
     .ask .rt-btn { align-self:flex-start; }
-    .taste { margin-top:48px; }
-    .tgrid { grid-template-columns:minmax(0,1fr); gap:14px; }
-    .tcard { padding:18px; }
+    .oldr { gap:12px; padding:12px 14px; }
+    .oldr.pictured { grid-template-columns:88px minmax(0,1fr); }
+    .oldr .pic { width:88px; }
   }
+  @media (prefers-reduced-motion: reduce) { .vc, .vc .idea { transition:none; } .vc:not(:disabled):hover, .vc:not(:disabled):focus-visible { transform:none; } }
 </style>
 </head>
 <body>
@@ -89,13 +97,11 @@
   <span class="rt-sp"></span>
 </header>
 <main>
-  <h1>Versions of a screen. Try them, keep one.</h1>
-  <div id="screens"></div>
-  <section class="taste" id="taste" hidden>
-    <h2>Your taste</h2>
-    <p class="sub">What you said about versions, in your words, newest first. Your agents build by it.</p>
-    <div class="tgrid" id="entries"></div>
-    <button class="more" type="button" id="earlier" hidden></button>
+  <h1 id="say">Versions of a screen. Try them, keep&nbsp;one.</h1>
+  <div id="rounds"></div>
+  <section class="earlier" id="earlier" hidden>
+    <button class="again" type="button" id="earlierBtn">Earlier rounds</button>
+    <div class="old" id="old" hidden></div>
   </section>
 </main>
 <script src="/brand.js"></script>
@@ -120,29 +126,52 @@ const when = (iso) => {
   return `${day} at ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 };
 const hostOf = (u) => { try { return new URL(u).host; } catch (e) { return u; } };
+// No word left alone on the last line.
+const keep = (s) => esc(s).replace(/ (\S+)$/, '&nbsp;$1');
 
-let project = null, last = '', note = '';
-function card(s, i, open) {
-  if (s.problem) return `<article class="pcard bad" data-file="${esc(s.file)}"><h2>${esc(s.screen)}</h2><p class="why">${esc(s.problem)}</p></article>`;
-  const mine = open === s.file;
-  // A still of every version, the kept one framed in amber. A frame with no picture yet stays quiet.
-  const strip = `<div class="strip" style="--n:${s.versions.length}">` + s.versions.map((v) => {
-    const kept = s.kept && s.kept.id === v.id;
-    return `<figure class="vf${kept ? ' kept' : ''}" data-version="${esc(v.id)}"><div class="pic">${v.still ? `<img src="${esc(v.still)}" alt="${esc(v.name)}" loading="lazy">` : ''}</div>`
-      + `<figcaption><span title="${esc(v.name)}">${esc(v.name)}</span>${kept ? '<b>Kept</b>' : ''}</figcaption></figure>`;
-  }).join('') + '</div>';
-  const when2 = s.tried ? `Tried ${when(s.tried)}` : `Made ${when(s.changedAt)}`;
-  // The one next move: the newest screen's Try them, in ink. The others are the same move, quieter.
-  const btn = mine ? `<button class="rt-btn" type="button" disabled>Open in its own window</button>`
-    : !s.url ? `<button class="rt-btn" type="button" disabled>Try them</button>`
-    : `<button class="rt-btn${i === 0 && !open ? ' go' : ''}" type="button" data-try="${esc(s.file)}"${open ? ' disabled title="Another screen\'s versions are open: press Done there first."' : ''}>Try them</button>`;
-  const why = mine ? 'Press Done there when you have tried them.' : !s.url ? `Nothing is running at ${hostOf(s.away)}.` : '';
-  return `<article class="pcard${mine ? ' open' : ''}" data-file="${esc(s.file)}"><h2>${esc(s.screen)}</h2>${strip}`
-    + `<div class="pfoot"><span class="pm">${esc(when2)}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}<span class="sp"></span>${btn}</div></article>`;
+/** How a round ended, in one line of their words: "Kept: X — “…”", "None kept — “…”", or the words alone. */
+function verdict(v) {
+  if (!v) return '';
+  const head = v.kept ? `<span class="k">Kept: ${esc(v.kept)}</span>${v.words ? ' — ' : ''}` : v.noneKept ? `<span class="k">None kept</span>${v.words ? ' — ' : ''}` : '';
+  return `<p class="verdict cut" title="${esc(v.date)}">${head}${esc(v.words)}</p>`;
 }
 
-function drawScreens(d) {
-  const box = $('screens');
+let project = null, last = '', note = '';
+function round(s, first, open) {
+  if (s.problem) return `<article class="round bad" data-file="${esc(s.file)}"><h2>${esc(s.screen)}</h2><p class="why">${esc(s.problem)}</p></article>`;
+  const decided = !!s.verdict, mine = open === s.file, can = !!s.url && !open;
+  // The versions as cards: its picture, its name; on a hover, its idea. Pressing one opens the versions on it.
+  const cards = s.versions.map((v) => {
+    const kept = decided && s.verdict.keptId === v.id;
+    return `<button class="vc${kept ? ' kept' : ''}" type="button" data-version="${esc(v.id)}"${can ? '' : ' disabled'} aria-label="${esc(v.name)}${kept ? ', kept' : ''}">`
+      + `<div class="pic">${v.still ? `<img src="${esc(v.still)}" alt="" loading="lazy">` : ''}</div>`
+      + `<div class="nm"><span>${esc(v.name)}</span>${kept ? '<b>Kept</b>' : ''}</div>`
+      + (decided ? '' : `<div class="idea">${esc(v.idea)}</div>`) + `</button>`;
+  }).join('');
+  // One next move: the open round's Try them, in ink. A decided round is tried again only by a quiet link.
+  const btn = mine ? `<span class="why">Open in its own window. Press Done there when you have tried them.</span>`
+    : !s.url ? `<span class="why">Nothing is running at ${esc(hostOf(s.away))}.</span>`
+    : decided ? `<button class="again" type="button" data-try="${esc(s.file)}"${open ? ' disabled' : ''}>Try again</button>`
+    : `<button class="rt-btn${first && !open ? ' go' : ''}" type="button" data-try="${esc(s.file)}"${open ? ' disabled' : ''}>Try them</button>`;
+  const foot = decided ? verdict(s.verdict) : `<p class="pm">${esc(s.tried ? `Tried ${when(s.tried)}` : `Made ${when(s.changedAt)}`)}</p>`;
+  return `<article class="round${decided ? ' decided' : ''}${mine ? ' open' : ''}" data-file="${esc(s.file)}"><h2>${esc(s.screen)}</h2>`
+    + `<div class="row" style="--n:${s.versions.length}">${cards}</div><div class="foot">${decided ? foot : foot}<span class="sp"></span>${btn}</div></article>`;
+}
+
+async function tryIt(file, version) {
+  note = '';
+  try { await api('/api/prototype/try', { method: 'POST', body: JSON.stringify({ file, version }) }); }
+  catch (e) { note = e.message; }
+  last = ''; load();
+}
+
+function draw(d) {
+  const box = $('rounds');
+  const waiting = d.screens.filter((s) => !s.problem && !s.verdict).length;
+  // The real state, in one sentence.
+  $('say').innerHTML = !d.screens.length && !d.earlier.length ? keep('Versions of a screen. Try them, keep one.')
+    : waiting ? keep(waiting === 1 ? 'One round is waiting for you. Try its versions, keep one.' : `${waiting} rounds are waiting for you. Try their versions, keep one.`)
+    : keep('Nothing is waiting for you. Your agents make the next round.');
   if (!d.screens.length) {
     box.innerHTML = `<div class="none"><p>No screen has versions yet. Your agent writes them; give it this line, with the screen at the end:</p>`
       + `<div class="ask"><code id="askLine">${esc(ASK)}</code><button class="rt-btn" type="button" id="copyAsk">Copy</button></div></div>`;
@@ -150,52 +179,31 @@ function drawScreens(d) {
       try { await navigator.clipboard.writeText(ASK); $('copyAsk').textContent = 'Copied'; }
       catch (e) { getSelection().selectAllChildren($('askLine')); $('copyAsk').textContent = 'Selected: press ⌘C'; }
     };
-    return;
+  } else {
+    box.innerHTML = `<div class="rounds">${d.screens.map((s, i) => round(s, i === 0, d.open)).join('')}</div>`
+      + (note ? `<p class="why" role="alert" style="margin-top:12px">${esc(note)}</p>` : '');
+    for (const b of box.querySelectorAll('[data-try]')) b.onclick = () => { b.disabled = true; tryIt(b.dataset.try); };
+    for (const b of box.querySelectorAll('.vc')) b.onclick = () => { b.disabled = true; tryIt(b.closest('.round').dataset.file, b.dataset.version); };
   }
-  box.innerHTML = `<div class="shelf">${d.screens.map((s, i) => card(s, i, d.open)).join('')}</div>`
-    + (note ? `<p class="why" role="alert" style="margin-top:12px">${esc(note)}</p>` : '');
-  for (const b of box.querySelectorAll('[data-try]')) b.onclick = async () => {
-    b.disabled = true; note = '';
-    try { await api('/api/prototype/try', { method: 'POST', body: JSON.stringify({ file: b.dataset.try }) }); }
-    catch (e) { note = e.message; }
-    last = ''; load();
-  };
+  // Rounds whose files are gone: one line each, the kept picture when one was taken.
+  $('earlier').hidden = !d.earlier.length;
+  $('old').innerHTML = d.earlier.map((r) => `<div class="oldr${r.still ? ' pictured' : ''}">${r.still ? `<div class="pic"><img src="${esc(r.still)}" alt="" loading="lazy"></div>` : ''}`
+    + `<div><h3>${esc(r.title)}</h3>${verdict(r.verdict)}</div></div>`).join('');
+  wireVerdicts();
 }
 
-// Their words, as written: one card per entry, the first thing it says (what it kept, first) cut after two
-// lines; "more" opens the rest of it in place. The newest three; "Earlier" the rest.
-let allTaste = false;
-const opened = new Set();
-function line(l, first) {
-  const on = !first && (l.on || l.kept) ? `<p class="on">${esc(l.on ? 'On ' + l.on : 'Kept: ' + l.kept)}</p>` : '';
-  return on + (l.words ? `<p class="q${first ? ' clamp' : ''}">${esc(l.words)}</p>` : '') + (l.note ? `<p class="note">${esc(l.note[0].toUpperCase() + l.note.slice(1))}</p>` : '');
+// A verdict cut short opens whole on a press, and stays open through a redraw.
+const whole = new Set();
+function wireVerdicts() {
+  document.querySelectorAll('.verdict').forEach((p, i) => {
+    const k = p.textContent;
+    if (whole.has(k)) { p.classList.remove('cut'); return; }
+    if (!p.offsetParent) return;   // not shown yet: measured when it is
+    if (p.scrollHeight <= p.clientHeight + 1) { p.classList.remove('cut'); return; }
+    p.onclick = () => { whole.add(k); p.classList.remove('cut'); };
+  });
 }
-function tcard(c, k) {
-  const [first, ...rest] = c.lines;
-  const kept = first && first.kept ? `<p class="kept">Kept: ${esc(first.kept)}</p>` : first && first.on ? `<p class="on">On ${esc(first.on)}</p>` : '';
-  return `<article class="tcard" data-k="${k}">`
-    + `<div class="th"><div class="tt"><h3>${esc(c.title)}</h3><span class="date">${esc(c.date)}</span></div>${c.still ? `<div class="pic"><img src="${esc(c.still)}" alt="" loading="lazy"></div>` : ''}</div>${kept}`
-    + (first ? line(first, true) : '')
-    + (rest.length ? `<div class="rest" hidden>${rest.map((l) => line(l, false)).join('')}</div>` : '')
-    + `<button class="more" type="button" hidden>more</button></article>`;
-}
-function drawTaste(cards) {
-  $('taste').hidden = !cards.length;
-  const shown = allTaste ? cards : cards.slice(0, 3);
-  $('entries').innerHTML = shown.map(tcard).join('');
-  for (const el of $('entries').querySelectorAll('.tcard')) {
-    const q = el.querySelector('.q.clamp'), rest = el.querySelector('.rest'), more = el.querySelector('.more');
-    const open = (on) => { if (q) q.classList.toggle('clamp', !on); if (rest) rest.hidden = !on; more.textContent = on ? 'less' : 'more'; };
-    // "more" only when there is more: lines after the first, or a first one cut short.
-    more.hidden = !rest && !(q && q.scrollHeight > q.clientHeight + 1);
-    if (opened.has(el.dataset.k)) open(true);
-    more.onclick = () => { const on = !opened.has(el.dataset.k); on ? opened.add(el.dataset.k) : opened.delete(el.dataset.k); open(on); };
-  }
-  const e = $('earlier');
-  e.hidden = cards.length <= shown.length;
-  e.textContent = 'Earlier';
-  e.onclick = () => { allTaste = true; drawTaste(cards); };
-}
+$('earlierBtn').onclick = () => { $('old').hidden = !$('old').hidden; $('earlierBtn').textContent = $('old').hidden ? 'Earlier rounds' : 'Hide earlier rounds'; wireVerdicts(); };
 
 async function load() {
   let d;
@@ -203,8 +211,7 @@ async function load() {
   const key = JSON.stringify(d) + note;
   if (key === last) return;
   last = key;
-  drawScreens(d);
-  drawTaste(d.taste);
+  draw(d);
 }
 
 // One project at a time, from the switcher at the top, as on Watch. Without Watch there are no projects.
@@ -213,13 +220,13 @@ api('/api/watch/where').then(() => {
   const p = window.retakeProject ? window.retakeProject.get() : null;
   return api('/api/watch/journeys' + (p ? '?project=' + encodeURIComponent(p) : '')).then((J) => {
     if (!J || !J.projects || !J.projects.length || !window.retakeProject) return;
-    const draw = (cur) => window.retakeProject.draw(J.projects, cur, (id) => { project = id; draw(id); last = ''; load(); });
-    project = J.project; draw(J.project);
+    const drawProj = (cur) => window.retakeProject.draw(J.projects, cur, (id) => { project = id; drawProj(id); last = ''; load(); });
+    project = J.project; drawProj(J.project);
     last = ''; load();
   });
 }).catch(() => {});
 load();
-// A try ends in its own window: the card follows it, and what it left (a pick, a note) shows when it does.
+// A try ends in its own window: the round follows it, and what it left (a pick, a note) shows when it does.
 setInterval(load, 4000);
 </script>
 </body>

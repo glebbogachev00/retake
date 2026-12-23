@@ -94,14 +94,18 @@ export function triedOf(p: Prototype, watchDir: string): string | null {
   return newest;
 }
 
-export type Still = { id: string; name: string; still: string | null };
+export type Still = { id: string; name: string; idea: string; still: string | null };
+
+/** How a round ended, from the newest taste entry about it: the version kept (or none), and their words. */
+export type Verdict = { date: string; kept: string | null; keptId: string | null; noneKept: boolean; words: string };
 
 export type Screen = {
   file: string;
   screen: string;
   /** Every version, the current one first, each with its picture (null until it is taken, or when it cannot be). */
   versions: Still[];
-  kept: { id: string; words: string } | null;
+  /** Null while the round is open: nothing about it in taste.md yet. */
+  verdict: Verdict | null;
   tried: string | null;
   /** Where Try them opens it; null when nothing answers there. */
   url: string | null;
@@ -112,6 +116,9 @@ export type Screen = {
   problem: string | null;
   project: string | null;
 };
+
+/** A round whose file is gone, from taste.md: its name, how it ended, and the kept version's picture if one was taken. */
+export type EarlierRound = { title: string; verdict: Verdict; still: string | null };
 
 /** Does anything answer at this address? A short look, so a stale port never holds the page up. */
 async function answers(url: string): Promise<boolean> {
@@ -159,6 +166,8 @@ function shoot(outRoot: string, todo: { abs: string; url: string; ids: string[] 
       for (const t of todo) {
         const dir = stillsDir(outRoot, t.abs);
         fs.mkdirSync(dir, { recursive: true });
+        // The file the pictures are of, kept with them: when the round is over and its file goes, its pictures still say what they were.
+        try { fs.copyFileSync(t.abs, path.join(dir, "prototype.json")); } catch { /* the pictures still come */ }
         for (const id of t.ids) {
           const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
           try {
@@ -196,22 +205,23 @@ export async function listScreens(root: string, outRoot: string, port: number, p
   const todo: { abs: string; url: string; ids: string[] }[] = [];
   const screens = await Promise.all(read.map(async ({ f, abs, p, problem, changedAt, project: pr }): Promise<Screen> => {
     const file = `prototype/${f}`;
-    if (!p) return { file, screen: f, versions: [], kept: null, tried: null, url: null, away: null, changedAt, problem, project: pr };
+    if (!p) return { file, screen: f, versions: [], verdict: null, tried: null, url: null, away: null, changedAt, problem, project: pr };
     const where = /^https?:\/\//i.test(p.url) ? await whereOf(p.url, port) : { url: null, away: p.url || null };
-    const versions = p.versions.map((v) => ({ id: v.id, name: v.id === "current" ? "Current" : v.name, still: stillOf(outRoot, abs, v.id) }));
+    const versions = p.versions.map((v) => ({ id: v.id, name: v.id === "current" ? "Current" : v.name, idea: v.idea, still: stillOf(outRoot, abs, v.id) }));
     const missing = versions.filter((v) => !v.still).map((v) => v.id);
     if (where.url && missing.length) todo.push({ abs, url: where.url, ids: missing });
-    return { file, screen: p.screen, changedAt, problem: null, project: pr, ...where, versions, kept: keptOf(p, taste), tried: triedOf(p, path.join(outRoot, "watch")) };
+    const e = taste.find((x) => aboutFile(p, x));
+    return { file, screen: p.screen, changedAt, problem: null, project: pr, ...where, versions, verdict: e ? verdictOf(e, p) : null, tried: triedOf(p, path.join(outRoot, "watch")) };
   }));
   if (o.shoot) shoot(outRoot, todo);
-  return screens.sort((a, b) => b.changedAt.localeCompare(a.changedAt));
+  // The rounds still open first (the one next move is there), then the decided ones; the newest first in each.
+  return screens.sort((a, b) => Number(!!a.verdict) - Number(!!b.verdict) || b.changedAt.localeCompare(a.changedAt));
 }
 
-// ---------- taste, as cards ----------
+// ---------- how each round ended, from taste.md ----------
 /** One line of an entry, read apart: what it is on ("all the others"), what was kept, the person's words,
     and where they said it. The words are never touched; `raw` is the line as written. */
 export type TasteLine = { raw: string; on: string | null; kept: string | null; words: string; note: string | null };
-export type TasteCard = { date: string; title: string; lines: TasteLine[]; still: string | null; file: string | null };
 
 export function readLine(raw: string): TasteLine {
   let rest = raw, note: string | null = null, on: string | null = null, kept: string | null = null;
@@ -223,21 +233,37 @@ export function readLine(raw: string): TasteLine {
   return { raw, on, kept, words: rest.trim(), note };
 }
 
-/** The entries as cards: the screen they are about (a file's name when one is known), the day, their lines,
-    and the still of the version kept, when the entry is about a file whose versions have pictures. */
-export function tasteCards(entries: TasteEntry[], screens: Screen[], protos: Map<string, Prototype>): TasteCard[] {
-  return entries.map((e) => {
-    const seg = e.heading.split(" · ");
-    const date = seg[0] ?? "";
-    const s = screens.find((x) => { const p = protos.get(x.file); return !!p && aboutFile(p, e); }) ?? null;
-    const lines = e.lines.map(readLine);
-    // What was kept first: it is what the entry decided.
-    lines.sort((a, b) => Number(!!b.kept) - Number(!!a.kept));
-    const p = s ? protos.get(s.file)! : null;
-    const keptId = p ? lines.map((l) => (l.kept ? versionNamed(p, l.kept) : null)).find((v) => !!v)?.id ?? null : null;
-    const words = seg.slice(1).join(" · ").replace(/\s*\([^()]*\)\s*$/, "").trim();
-    const title = s ? s.screen : words ? words[0].toUpperCase() + words.slice(1) : e.heading;
-    return { date, title, lines, file: s?.file ?? null, still: keptId ? s!.versions.find((v) => v.id === keptId)?.still ?? null : null };
+/**
+ * How a round ended, in one line of the person's words. A round of a file: the version its "Kept:" names,
+ * with the words said on it; or none kept, with what was said on all of them. Any other entry: what it kept,
+ * or its first words. The words are theirs, as written.
+ */
+export function verdictOf(e: TasteEntry, p: Prototype | null): Verdict {
+  const lines = e.lines.map(readLine);
+  const date = e.heading.split(" · ")[0] ?? "";
+  const keptLine = p ? lines.find((l) => l.kept && versionNamed(p, l.kept)) : lines.find((l) => l.kept);
+  if (keptLine) return { date, kept: keptLine.kept, keptId: p ? versionNamed(p, keptLine.kept!)!.id : null, noneKept: false, words: keptLine.words };
+  const said = lines.find((l) => l.on && /^all\b/i.test(l.on) && l.words) ?? lines.find((l) => l.words && !l.kept) ?? lines[0];
+  return { date, kept: null, keptId: null, noneKept: !!p, words: said?.words ?? "" };
+}
+
+/** The rounds whose files are gone: every taste entry about no file still here, newest first. The kept
+    version's picture comes from the copy of its file kept with the pictures, when it was ever shown. */
+export function earlierRounds(root: string, outRoot: string, entries: TasteEntry[], here: Prototype[]): EarlierRound[] {
+  const kept: { p: Prototype; dir: string }[] = [];
+  try {
+    for (const d of fs.readdirSync(path.join(outRoot, "prototype"))) {
+      const dir = path.join(outRoot, "prototype", d);
+      if (fs.existsSync(path.join(root, "prototype", `${d}.json`))) continue;
+      try { kept.push({ p: parsePrototype(JSON.parse(fs.readFileSync(path.join(dir, "prototype.json"), "utf8")), d), dir }); } catch { /* not a round's pictures */ }
+    }
+  } catch { /* none taken yet */ }
+  return entries.filter((e) => !here.some((p) => aboutFile(p, e))).map((e) => {
+    const gone = kept.find((k) => aboutFile(k.p, e)) ?? null;
+    const verdict = verdictOf(e, gone?.p ?? null);
+    const pic = gone && verdict.keptId && fs.existsSync(path.join(gone.dir, `${verdict.keptId}.jpg`)) ? `/prototype-stills/${path.basename(gone.dir)}/${verdict.keptId}.jpg?v=${Math.round(mtime(path.join(gone.dir, `${verdict.keptId}.jpg`)))}` : null;
+    const words = e.heading.split(" · ").slice(1).join(" · ").replace(/\s*\([^()]*\)\s*$/, "").trim();
+    return { title: gone ? gone.p.screen : words ? words[0].toUpperCase() + words.slice(1) : e.heading, verdict, still: pic };
   });
 }
 
@@ -284,11 +310,12 @@ export function prototypeRoutes(deps: Deps) {
       if (p === "/api/prototype" && req.method === "GET") {
         const project = url.searchParams.get("project");
         const screens = await listScreens(deps.root, deps.outRoot(), deps.port, project && /^[a-z0-9][a-z0-9-]*$/.test(project) ? project : null, { shoot: true });
-        json(res, 200, { screens, taste: tasteCards(readTaste(deps.root), screens, protosOf(deps.root)), open: open(), shooting: !!shooting });
+        const earlier = earlierRounds(deps.root, deps.outRoot(), readTaste(deps.root), [...protosOf(deps.root).values()]);
+        json(res, 200, { screens, earlier, open: open(), shooting: !!shooting });
         return true;
       }
       if (p === "/api/prototype/try" && req.method === "POST") {
-        let b: { file?: unknown } = {};
+        let b: { file?: unknown; version?: unknown } = {};
         try { b = JSON.parse((await body()) || "{}"); } catch { /* an empty body */ }
         const file = typeof b.file === "string" ? b.file : "";
         if (!/^prototype\/[A-Za-z0-9._-]+\.json$/.test(file)) { json(res, 400, { error: "no such prototype file" }); return true; }
@@ -297,7 +324,9 @@ export function prototypeRoutes(deps: Deps) {
         if (!s || s.problem) { json(res, 404, { error: s?.problem ?? "no such prototype file" }); return true; }
         if (!s.url) { json(res, 409, { error: `Nothing is running at ${s.away}.` }); return true; }
         // The command a person would type, run for them: `retake watch prototype <file> <url>`.
-        const child = spawn(process.execPath, [...process.execArgv, process.argv[1], "watch", "prototype", file, s.url], { cwd: deps.root, env: process.env, stdio: "ignore" });
+        // A picture pressed: the version to start on. Read by the command when it opens the browser (RETAKE_PROTOTYPE_START).
+        const start = typeof b.version === "string" && s.versions.some((v) => v.id === b.version) ? b.version : null;
+        const child = spawn(process.execPath, [...process.execArgv, process.argv[1], "watch", "prototype", file, s.url], { cwd: deps.root, env: { ...process.env, ...(start ? { RETAKE_PROTOTYPE_START: start } : {}) }, stdio: "ignore" });
         trying = child; tryingFile = file;
         child.on("error", () => { if (trying === child) { trying = null; tryingFile = null; } });
         json(res, 200, { open: file });

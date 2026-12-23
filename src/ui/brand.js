@@ -73,3 +73,19 @@ window.retakeProject = {
     demos.after(a);
   }
 })();
+
+/* On a phone the areas go to a second row under the header, the same on every page: Watch draws its own
+   (with Share and Sessions); any other page gets this one, kept in step with the header's areas (a page
+   may show or hide one later). The header itself then holds the mark and the project only. */
+(function () {
+  if (document.querySelector('nav.subnav')) return;
+  const top = document.querySelector('.rt-top'), areas = top && top.querySelector('nav.rt-areas');
+  if (!areas) return;
+  const row = document.createElement('nav');
+  row.className = 'rt-tabs'; row.setAttribute('aria-label', 'Areas');
+  const sync = () => { row.innerHTML = areas.innerHTML; row.hidden = areas.hidden; };
+  sync();
+  top.after(row);
+  document.body.classList.add('rt-rowed');
+  new MutationObserver(sync).observe(areas, { attributes: true, childList: true, subtree: true });
+})();
