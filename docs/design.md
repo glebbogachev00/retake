@@ -109,6 +109,12 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
   is an opinion, hidden until the person has picked, and its agreement with the person is
   recorded over time. *(23 Dec 2026)*
 
+- **Retake's one invention: taste memory.** Every pick in Prototype, every note in Watch and
+  every "that's confusing" becomes a growing record of what the person calls good, in their
+  words. Agents build by it, the newcomer judges by it, demos are cut by it. This file is its
+  first, hand-made form. *(Gleb chose it, 23 Dec 2026: "the clearest one is 1, which is the one
+  that I recommended you already.")*
+
 ## Not yet decided
 
 Spacing and density; type sizes; voice. Ask; never fill in.
