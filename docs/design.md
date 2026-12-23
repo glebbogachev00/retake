@@ -36,6 +36,11 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 
 ## What is good
 
+- **Never give the person homework.** Don't send them to find references, examples or answers the
+  tool or the agent can find itself. Finding what "pleasant" means is the agent's job, from what is
+  already known of the person. *(23 Dec 2026: "you create friction for me… this is friction for the
+  user as well")*
+
 - **Each thing stands once.** An overview shows only enough to choose (the picture, the name, how
   it went); the detail lives behind the click and is never repeated in front of it. No chart or
   big screen for what one click already shows. *(23 Dec 2026: "why do [you] add a chart and a big
@@ -133,6 +138,9 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 - **Round 2 of the concepts: all rejected; the proper cards kept.** "all of them just either don't
   make sense or bad… are you trying to make them look cool and unusable… the first one is still
   the only good looking one." *(23 Dec 2026)*
+- **The left side, three versions: none pleasant; the current kept.** Asked for references of what
+  looks pleasant, he said: "just keep that design, you create friction for me, I have to now go and
+  look, this is friction for the user as well." *(23 Dec 2026)*
 - **Next: Retake's look.** "Right now, retake, it looks okay, but it looks quite generic and easily
   repeatable." Three concepts from film-making, each built on B: the set (slate, takes, Print),
   the camera (monitor, tally light, timecode), the dailies (contact sheet, grease-pencil marks).
