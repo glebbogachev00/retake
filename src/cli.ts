@@ -1966,7 +1966,7 @@ watchCmd
     const p = loadPrototype(path.resolve(file), url);
     const r = await openPrototype({
       root, out: watchOut(root), prototype: p, log: say,
-      onOpen: () => say(`▶ ${p.screen}: a browser opens on ${p.url}, with the versions in a panel beside it. Press Done there when you have tried them.`),
+      onOpen: () => say(`▶ ${p.screen}: a browser opens on ${p.url}, with the versions on a stepper at its right edge. Press Done in the bar when you have tried them.`),
     });
     const keptName = r.kept ? p.versions.find((v) => v.id === r.kept)?.name ?? r.kept : null;
     say(r.notes ? `✓ ${r.notes} note${r.notes === 1 ? "" : "s"} from you${keptName ? `, and you kept ${keptName}` : ""}, in ${path.relative(root, r.dir) || r.dir}`

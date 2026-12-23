@@ -6,7 +6,8 @@
 
    A concept is a look over the project screen, never other data or other wiring. So, in it, after the last run
    and while a run is going: every control of the screen is there, visible and pressable; the main button and a
-   test's link do what they do on the screen as kept; nothing covers Retake's panel or slips under it; nothing
+   test's link do what they do on the screen as kept; nothing covers Retake's bar or stepper, and nothing of the
+   screen is under the stepper at a laptop's width; nothing
    scrolls sideways at 1440 or 390; switching to it and back keeps the place (the scroll, an open share box and
    what is ticked in it); its page throws nothing; and every rule in its stylesheet is scoped to it. */
 import "../src/browser-home.js";
@@ -27,6 +28,22 @@ const IDS = ONLY ? ALL.filter((id) => id === ONLY) : ALL;
 if (ONLY && !IDS.length) throw new Error(`there is no concept "${ONLY}" in ${path.relative(process.cwd(), FILE)}; it has ${ALL.join(", ")}`);
 const CSS_DIR = path.join(import.meta.dirname, "..", "src", "ui", "concepts");
 
+/** A selector list split at its own commas, never at those inside :is(…), :where(…) or [attr="a,b"]. */
+function topLevel(list: string): string[] {
+  const out: string[] = [];
+  let depth = 0, quote = "", cur = "";
+  for (const ch of list) {
+    if (quote) { if (ch === quote) quote = ""; cur += ch; continue; }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth--;
+    else if (ch === "," && depth === 0) { if (cur.trim()) out.push(cur.trim()); cur = ""; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
 /** Every style rule in a concept's stylesheet starts at html[data-concept="<id>"] (or [data-concept="<id>"]). */
 export function unscoped(css: string, id: string): string[] {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -40,7 +57,7 @@ export function unscoped(css: string, id: string): string[] {
       const prelude = text.slice(start, i).trim();
       if (/^@(media|supports|container|layer)\b/.test(prelude)) { i++; start = i; continue; }
       if (prelude.startsWith("@")) { i = skip(i); start = i; continue; }   // @keyframes, @font-face, @property: no selectors
-      for (const sel of prelude.split(",").map((x) => x.trim()).filter(Boolean)) if (!scope.some((s) => sel.startsWith(s))) bad.push(sel);
+      for (const sel of topLevel(prelude)) if (!scope.some((s) => sel.startsWith(s))) bad.push(sel);
       i = skip(i); start = i; continue;
     }
     if (c === "}" || c === ";") { i++; start = i; continue; }
@@ -74,7 +91,7 @@ for (const id of IDS) {
 
   for (const working of [false, true]) {
     const moment = working ? "while a run is going" : "after the last run";
-    test(`concept "${id}", ${moment}: every control is there, visible and pressable; nothing covers the panel or slips under it; nothing scrolls sideways`, { timeout: 90_000 }, async () => {
+    test(`concept "${id}", ${moment}: every control is there, visible and pressable; nothing covers the bar or the stepper, or sits under the stepper; nothing scrolls sideways`, { timeout: 90_000 }, async () => {
       const browser = await chromium.launch({ headless: true });
       try {
         // The kept screen's controls, by what they do: the concept must have the same.
@@ -103,21 +120,32 @@ for (const id of IDS) {
             }
           }
           assert.ok(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), `${width}: the page scrolls sideways`);
-          // Retake's panel is its own column (a sheet on a phone): nothing of the page is over it, or under it.
-          const clash = await page.evaluate(() => {
-            const host = document.querySelector('[data-retake="prototype"]')!;
-            const panel = host.shadowRoot!.querySelector(".panel")!.getBoundingClientRect();
-            for (const [fx, fy] of [[0.1, 0.1], [0.5, 0.5], [0.9, 0.9], [0.5, 0.95]]) {
-              const at = document.elementFromPoint(panel.left + panel.width * fx, panel.top + panel.height * fy);
-              if (at !== host) return `the page draws over the panel (${at ? at.tagName.toLowerCase() + "." + String(at.className) : "nothing"})`;
+          // Retake's bar along the foot and its stepper on the right edge: nothing of the page is drawn over
+          // either; and at a laptop's width the stepper stands in the margin, with nothing of the screen under it.
+          // (A string, not a function: the runner's helpers around named functions do not exist in the page.)
+          const clash = await page.evaluate(`(() => {
+            const host = document.querySelector('[data-retake="prototype"]');
+            const named = (e) => e ? \`\${e.tagName.toLowerCase()}.\${String(e.className)}\` : "nothing";
+            const parts = [...host.shadowRoot.querySelectorAll(".bar, .stepper")]
+              .filter((e) => e.getClientRects().length && getComputedStyle(e).display !== "none")
+              .map((e) => [e.classList.contains("bar") ? "the bar" : "the stepper", e.getBoundingClientRect()]);
+            for (const [what, r] of parts) for (const [fx, fy] of [[0.05, 0.5], [0.5, 0.1], [0.5, 0.5], [0.5, 0.9], [0.95, 0.5]]) {
+              const at = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+              if (at !== host) return \`the page draws over \${what} (\${named(at)})\`;
             }
-            if (innerWidth >= 900) for (const e of document.querySelectorAll("body *")) {
-              if (e === host || host.contains(e)) continue;
-              const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
-              if (r.width && r.height && cs.visibility !== "hidden" && cs.display !== "none" && r.right > panel.left + 1 && r.left < innerWidth) return `${e.tagName.toLowerCase()}.${String(e.className)} reaches under the panel (right edge ${Math.round(r.right)}, panel at ${Math.round(panel.left)})`;
+            const step = parts.find(([w]) => w === "the stepper");
+            if (step && innerWidth >= 1280) {
+              const s = step[1];
+              // What shows on the page: the smallest things (no element inside them), and every control.
+              for (const e of document.querySelectorAll("body *")) {
+                if (e === host || host.contains(e) || (e.firstElementChild && !e.matches("a, button"))) continue;
+                const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+                if (!r.width || !r.height || cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) === 0) continue;
+                if (r.right > s.left && r.left < s.right && r.bottom > s.top && r.top < s.bottom) return \`\${named(e)} is under the stepper (it spans \${Math.round(r.left)}–\${Math.round(r.right)}, the stepper starts at \${Math.round(s.left)})\`;
+              }
             }
             return "";
-          });
+          })()`) as string;
           assert.equal(clash, "", `${width}: ${clash}`);
           assert.deepEqual(errors, [], `${width}: the concept's page threw`);
           await page.close();

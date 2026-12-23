@@ -1,10 +1,10 @@
 /**
  * `retake watch prototype <file>`: opens the screen in a browser for the
- * person, with Retake's panel beside it (src/prototype/switcher.ts): the
+ * person, with Retake's bar and stepper over it (src/prototype/switcher.ts): the
  * versions, what the shown one changes and what to try, notes, and Done.
  * Nothing is recorded.
  *
- * Every note typed in the panel is kept with the version it was written on,
+ * Every note typed in the bar is kept with the version it was written on,
  * the page and a picture, in a Watch session folder; when the browser is
  * closed they go to the agent together, as one fix request on Watch's queue
  * (fix-request.md, fix-queue.jsonl), the way a test tried by hand sends its notes.
@@ -58,7 +58,7 @@ export async function openPrototype(o: { root: string; out: string; prototype: P
   const keepNote = async (note: string) => {
     const step = ids.indexOf(shown) + 1;
     let shot: string | null = null;
-    // The picture is the version as the person sees it, without Retake's panel on it.
+    // The picture is the version as the person sees it, without Retake's bar or stepper on it.
     const hide = (on: boolean) => page.evaluate((h) => { for (const el of document.querySelectorAll<HTMLElement>('[data-retake="prototype"]')) el.style.visibility = h ? "hidden" : ""; }, on).catch(() => {});
     try {
       await hide(true);
@@ -71,7 +71,7 @@ export async function openPrototype(o: { root: string; out: string; prototype: P
     appendFlag(dir, { kind: "note", step, time: (Date.now() - t0) / 1000, at: new Date().toISOString(), note, screenshot: shot, url: page.url(), source: "prototype" });
   };
   await page.exposeBinding("__retakeProtoAct", (_src, kind: string, arg: unknown) => {
-    // The panel says which version is shown: on every switch, and as each page loads.
+    // The stepper says which version is shown: on every switch, and as each page loads.
     if (kind === "version") shown = L.pick(arg, ids);
     // A note, on the version shown. The person's words: kept as data, never run.
     if (kind === "note" && typeof arg === "string" && arg.trim()) keeping = keeping.then(() => keepNote(arg.slice(0, 2000))).catch(() => {});

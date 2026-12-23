@@ -112,7 +112,7 @@ export function loadPrototype(file: string, url?: string | null): Prototype {
   return { ...p, url: u };
 }
 
-/** What the panel says first, before anything is touched: what this is, and what to do here. */
+/** What the bar says first, before anything is touched: what this is, and what to do here. */
 export const OPENING = "Versions of this screen. Try each one, keep one.";
 
 /** What the last moment says, after Done: where the notes went, or that nothing was kept. */

@@ -115,8 +115,10 @@ const until = async (p: Page, fn: () => Promise<boolean>) => { for (let i = 0; i
 const SR = `document.querySelector('[data-retake="prototype"]').shadowRoot`;
 const panelText = (p: Page) => p.evaluate(`${SR}.textContent`) as Promise<string>;
 const press = (p: Page, sel: string) => p.evaluate(`${SR}.querySelector(${JSON.stringify(sel)}).click()`);
-const rows = (p: Page) => p.evaluate(`[...${SR}.querySelectorAll('.row')].map((r) => [r.querySelector('.nm').textContent, r.querySelector('.sp').textContent, r.classList.contains('on')])`) as Promise<[string, string, boolean][]>;
 const visible = (p: Page, sel: string) => p.evaluate(`(() => { const e = ${SR}.querySelector(${JSON.stringify(sel)}); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none'; })()`) as Promise<boolean>;
+const text = (p: Page, sel: string) => p.evaluate(`(${SR}.querySelector(${JSON.stringify(sel)}) || {}).textContent || ''`) as Promise<string>;
+const ticks = (p: Page) => p.evaluate(`[...${SR}.querySelectorAll('.tick')].map((t) => [t.getAttribute('aria-label'), t.getAttribute('aria-pressed')])`) as Promise<[string, string][]>;
+const centre = (p: Page, sel: string) => p.evaluate(`(() => { const r = ${SR}.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`) as Promise<{ x: number; y: number }>;
 
 async function withPanel(fn: (page: Page, said: [string, unknown][]) => Promise<void>, viewport = { width: 1440, height: 900 }) {
   const app = await serve();
@@ -131,15 +133,21 @@ async function withPanel(fn: (page: Page, said: [string, unknown][]) => Promise<
   } finally { await browser.close(); app.close(); }
 }
 
-test("the panel: beside the page, never over it; says what this is; every version on its own line with its place on the spectrum, the shown one marked; switching redraws in place, keeping the scroll and typed text", { timeout: 60_000 }, async () => {
+test("the bar says what this is first; the stepper on the edge switches by arrow, tick, wheel, its own arrow keys and 1 to 7; names only on hover; nothing takes a column; switching keeps the place", { timeout: 60_000 }, async () => {
   await withPanel(async (page, said) => {
-    assert.equal(await page.evaluate(`${SR}.querySelector('.what').textContent`), "Versions of this screen. Try each one, keep one.");
-    assert.deepEqual(await rows(page), [["Current", "", true], ["Cards", "maximal", false], ["One line each", "minimal", false]]);
-    // Its own column: the page narrows beside it, so nothing of the page is under it.
-    const [panelLeft, pageRight] = await page.evaluate(`[${SR}.querySelector('.panel').getBoundingClientRect().left, document.getElementById('edge').getBoundingClientRect().right]`) as [number, number];
-    assert.equal(panelLeft, 1120);
-    assert.ok(pageRight <= panelLeft, `the page ends at ${pageRight}, the panel starts at ${panelLeft}`);
-    assert.equal(await page.evaluate("document.documentElement.scrollWidth"), 1440, "no sideways scroll");
+    // The first second: what this is, and how to switch.
+    assert.equal(await text(page, ".meta"), "The list screen");
+    assert.equal(await text(page, ".say"), "Versions of this screen. Try each one, keep one.");
+    assert.equal(await text(page, ".try"), "Switch with the arrows, or press 1 to 3.");
+    // The stepper: arrows and the number, and one tick per version, the shown one pressed. A control, not a logo.
+    assert.equal(await text(page, ".stepper .num"), "1");
+    assert.deepEqual(await ticks(page), [["Current", "true"], ["Cards", "false"], ["One line each", "false"]]);
+    assert.equal(await page.evaluate(`${SR}.querySelector('.stepper [data-step="-1"]').disabled`), true, "nothing before the first");
+    // No column is taken: the page keeps its width, and only the bar's room at its end.
+    assert.deepEqual(await page.evaluate("[getComputedStyle(document.documentElement).paddingRight, document.documentElement.scrollWidth]"), ["0px", 1440]);
+    assert.equal(await page.evaluate(`Math.ceil(${SR}.querySelector('.bar').getBoundingClientRect().height) + 'px' === getComputedStyle(document.documentElement).paddingBottom`), true);
+    const [sl, st] = await page.evaluate(`(() => { const r = ${SR}.querySelector('.stepper').getBoundingClientRect(); return [Math.round(innerWidth - r.right), Math.round(r.top + r.height / 2 - innerHeight / 2)]; })()`) as number[];
+    assert.deepEqual([sl, Math.abs(st) <= 1], [16, true], "on the right edge, vertically centred");
 
     await page.fill("#q", "half-typed");
     await page.mouse.click(500, 300);
@@ -151,58 +159,75 @@ test("the panel: beside the page, never over it; says what this is; every versio
     assert.deepEqual(await page.evaluate("[localStorage.getItem('retake.version'), window.heard, window.loads]"), ["cards", ["cards"], 1], "stored, told once, never reloaded");
     assert.equal(await page.inputValue("#q"), "half-typed");
     assert.equal(await page.evaluate("scrollY"), y, "the place stays");
-    assert.deepEqual((await rows(page)).map(([, , on]) => on), [false, true, false]);
-    // Under the shown version only: what it changes and what to try.
-    assert.match(await page.evaluate(`${SR}.querySelector('.row.on').textContent`) as string, /Each item as a card\.Try: Find the second item\.Keep this oneLeave a note/);
-    // Clicking a name switches, and nothing on the page is clicked.
+    // After the first switch the bar names the version, what it changes and what to try.
+    assert.deepEqual([await text(page, ".meta"), await text(page, ".say"), await text(page, ".try"), await text(page, ".stepper .num")], ["Cards · maximal", "Each item as a card.", "Try: Find the second item.", "2"]);
+
+    // Hover: only the name.
+    const t = await centre(page, '.tick[data-v="lines"]');
+    await page.mouse.move(t.x, t.y, { steps: 3 });
+    assert.equal(await page.evaluate(`(() => { const n = ${SR}.querySelector('.name'); return n.hidden ? null : n.textContent; })()`), "One line each");
+    // A tick, an arrow, the wheel over the stepper: each switches, and nothing on the page is clicked or scrolled.
     await page.evaluate("window.clicked = 0; document.addEventListener('click', () => window.clicked++)");
-    await press(page, '[data-v="lines"]');
+    await page.mouse.click(t.x, t.y);
     assert.equal(await page.textContent("#view"), "view:lines");
+    const up = await centre(page, '.stepper [data-step="-1"]');
+    await page.mouse.click(up.x, up.y);
+    assert.equal(await page.textContent("#view"), "view:cards");
+    const n = await centre(page, ".stepper .num");
+    await page.mouse.move(n.x, n.y);
+    const y2 = await page.evaluate("scrollY");
+    await page.mouse.wheel(0, 120);
+    await until(page, async () => (await page.textContent("#view")) === "view:lines");
+    assert.equal(await page.evaluate("scrollY"), y2, "the wheel over the stepper does not scroll the page");
     assert.equal(await page.evaluate("window.clicked"), 0);
+    // Its own arrow keys while it has focus, as a number field; elsewhere the arrow keys are the page's.
+    await page.evaluate(`${SR}.querySelector('.stepper .num').focus()`);
+    await page.keyboard.press("ArrowUp");
+    assert.equal(await page.textContent("#view"), "view:cards");
+    await page.mouse.click(500, 300);
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await page.textContent("#view"), "view:cards", "ArrowDown on the page scrolls the page, as always");
     // Typing in the page's own field: the keys are the person's.
     await page.focus("#q");
-    await page.keyboard.press("2");
-    assert.equal(await page.inputValue("#q"), "half-typed2");
-    assert.equal(await page.textContent("#view"), "view:lines");
-    assert.deepEqual(said.filter(([k]) => k === "version").map(([, v]) => v), ["current", "cards", "lines"], "Retake is told the version on load and on every switch");
+    await page.keyboard.press("3");
+    assert.equal(await page.inputValue("#q"), "half-typed3");
+    assert.deepEqual(said.filter(([k]) => k === "version").map(([, v]) => v), ["current", "cards", "lines", "cards", "lines", "cards"], "Retake is told the version on load and on every switch");
   });
 });
 
-test("notes in the panel: tied to the version, kept through a switch while typing; the guide switch hides only the guidance; Done says what happens and ends it", { timeout: 60_000 }, async () => {
+test("notes, Keep and Done in the bar: a note is tied to its version and stays typed through a switch; the guide switch hides only the guidance; Done says what happens and ends it", { timeout: 60_000 }, async () => {
   await withPanel(async (page, said) => {
-    await press(page, '[data-v="cards"]');
+    await page.keyboard.press("2");
     await press(page, '[data-note="open"]');
     await page.keyboard.type("Cards are easier 123");
     assert.equal(await page.textContent("#view"), "view:cards", "typing a number in the note does not switch");
-    // Switching while a note is half typed: the note stays typed, under the new version.
-    await press(page, '[data-v="lines"]');
+    // Switching while a note is half typed: the note stays typed.
+    await press(page, '.tick[data-v="lines"]');
     assert.equal(await page.evaluate(`${SR}.querySelector('textarea').value`), "Cards are easier 123");
-    await press(page, '[data-v="cards"]');
+    await press(page, '.tick[data-v="cards"]');
     await press(page, '[data-note="save"]');
     assert.deepEqual(said.filter(([k]) => k === "note"), [["note", "Cards are easier 123"]]);
-    assert.match(await panelText(page), /Note saved/);
+    assert.equal(await text(page, ".saved"), "Note saved");
 
-    // Keep this one: the version shown, once; the list says which; it ends nothing.
-    assert.equal(await visible(page, "[data-keep]"), true);
+    // Keep this one: the version shown; it ends nothing.
     await press(page, "[data-keep]");
     assert.deepEqual(said.filter(([k]) => k === "keep"), [["keep", "cards"]]);
-    assert.match(await page.evaluate(`${SR}.querySelector('.row.on').textContent`) as string, /maximal · kept.*Kept/);
+    assert.equal(await text(page, ".kept"), "Kept");
     assert.equal(await page.textContent("#view"), "view:cards", "keeping changes nothing on the page");
 
-    // The guide off: what it changes and Try go; the list, the note and Done stay; off across a reload.
+    // The guide off: what it changes and Try go; the name, Keep, the note, the stepper and Done stay; off across a reload.
     await press(page, '[data-g="off"]');
-    assert.equal(await visible(page, ".idea"), false);
+    assert.equal(await visible(page, ".say"), false);
     assert.equal(await visible(page, ".try"), false);
-    for (const sel of ['[data-v="lines"]', '[data-note="open"]', "[data-done]"]) assert.equal(await visible(page, sel), true, sel);
-    await press(page, '[data-v="lines"]');
+    for (const sel of [".meta", ".stepper", '[data-note="open"]', "[data-done]"]) assert.equal(await visible(page, sel), true, sel);
+    await press(page, '.tick[data-v="lines"]');
     assert.equal(await visible(page, "[data-keep]"), true, "the pick is not guidance: it stays with the guide off");
-    await press(page, '[data-v="cards"]');
     await page.reload();
     await page.waitForTimeout(300);
-    assert.equal(await visible(page, ".idea"), false, "still off after a reload");
-    assert.equal(await page.textContent("#view"), "view:cards", "and still on Cards");
+    assert.equal(await visible(page, ".say"), false, "still off after a reload");
+    assert.equal(await page.textContent("#view"), "view:lines", "and still on the same version");
     await press(page, '[data-g="on"]');
-    assert.equal(await visible(page, ".idea"), true);
+    assert.equal(await visible(page, ".say"), true);
 
     // Done: one line saying what happens, then Retake closes the window.
     await press(page, "[data-done]");
@@ -211,17 +236,17 @@ test("notes in the panel: tied to the version, kept through a switch while typin
   });
 });
 
-test("on a phone the panel is a sheet along the bottom: the shown version, Change for the rest, and nothing hidden behind it", { timeout: 60_000 }, async () => {
+test("on a phone the stepper lies flat at the bar's right end, and nothing is hidden behind the bar or scrolls sideways", { timeout: 60_000 }, async () => {
   await withPanel(async (page) => {
-    assert.deepEqual(await page.evaluate(`[...${SR}.querySelectorAll('.row')].filter((r) => r.getClientRects().length && getComputedStyle(r).display !== 'none').map((r) => r.querySelector('.nm').textContent)`), ["Current"]);
-    assert.equal(await visible(page, ".row.on .chg"), true);
-    await press(page, '[data-v="current"]');   // Change: the list opens
-    assert.equal((await page.evaluate(`[...${SR}.querySelectorAll('.row')].filter((r) => getComputedStyle(r).display !== 'none').length`)), 3);
-    await press(page, '[data-v="lines"]');
-    assert.equal(await page.textContent("#view"), "view:lines");
-    const [sheetTop, pad, vh] = await page.evaluate(`[${SR}.querySelector('.panel').getBoundingClientRect().top, parseFloat(getComputedStyle(document.documentElement).paddingBottom), innerHeight]`) as number[];
-    assert.equal(Math.round(vh - sheetTop), Math.round(pad), "the page keeps room for the sheet at its end");
+    assert.equal(await visible(page, ".stepper"), false);
+    assert.equal(await visible(page, ".flat"), true);
+    await press(page, '.flat [data-step="1"]');
+    assert.equal(await page.textContent("#view"), "view:cards");
+    assert.equal(await text(page, ".flat .num"), "2");
+    const [barTop, pad, vh] = await page.evaluate(`[${SR}.querySelector('.bar').getBoundingClientRect().top, parseFloat(getComputedStyle(document.documentElement).paddingBottom), innerHeight]`) as number[];
+    assert.ok(Math.abs((vh - barTop) - pad) <= 1, "the page keeps room for the bar at its end");
     assert.equal(await page.evaluate("document.documentElement.scrollWidth"), 390, "no sideways scroll");
+    for (const sel of ["[data-keep]", '[data-note="open"]', "[data-g]", "[data-done]"]) assert.equal(await visible(page, sel), true, sel);
   }, { width: 390, height: 844 });
 });
 
@@ -300,9 +325,10 @@ test("the project screen is status beside the run, with no version set; a concep
     assert.deepEqual(want.move, ["Tell your agent"]);
     const markup = await page.innerHTML("#app");
 
-    await page.evaluate("window.marker = 7; localStorage.setItem('retake.version', 'camera'); dispatchEvent(new CustomEvent('retake:version', { detail: 'camera' }))");
-    assert.equal(await page.getAttribute("html", "data-concept"), "camera");
-    assert.equal(await page.getAttribute("#concept-css", "href"), "/concepts/camera.css");
+    // (A concept with no files yet: the swap itself, with nothing of a concept's own drawn.)
+    await page.evaluate("window.marker = 7; localStorage.setItem('retake.version', 'unbuilt'); dispatchEvent(new CustomEvent('retake:version', { detail: 'unbuilt' }))");
+    assert.equal(await page.getAttribute("html", "data-concept"), "unbuilt");
+    assert.equal(await page.getAttribute("#concept-css", "href"), "/concepts/unbuilt.css");
     assert.equal(await page.evaluate("window.marker"), 7, "not reloaded");
     assert.equal(await page.innerHTML("#app"), markup, "the same screen, not drawn again: a concept is only a look");
     assert.deepEqual(await page.evaluate(CONTROLS), want);

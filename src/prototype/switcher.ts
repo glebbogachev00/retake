@@ -1,29 +1,26 @@
 /**
- * The panel Retake puts beside a page being prototyped: its own column on
- * the right edge. The screen narrows beside it; the panel never covers it.
- * Below 900px wide it is a sheet along the bottom instead, and the page keeps
- * room for it there.
+ * What Retake puts over a page being prototyped: two small things, and no column taken from the
+ * screen (docs/design.md: "the screen's room is the screen's").
  *
- * Top to bottom, each thing on its own line:
- *   - what this is, in one line ("Versions of this screen. Try each one, keep one.");
- *   - the versions, one per line: key, name, where it sits on the spectrum; the one
- *     shown marked in amber; each one a button (keys 1 to 7 too, never while typing);
- *   - under the shown version only: what it changes, "Try: …", Keep this one (the pick,
- *     for the taste file; it ends nothing) and Leave a note (the note box opens there);
- *   - at the foot, the guide's one switch and Done, the way out.
+ * The bar along the foot, in Watch's guide-bar look. On first open it says what this is ("Versions of
+ * this screen. Try each one, keep one."); after the first switch, the shown version's name, what it
+ * changes and "Try: …". On the right: Keep this one and Leave a note (the note box opens in the bar),
+ * then Turn the guide off and Done. "Turn the guide off" hides only what it changes and Try.
  *
- * "Turn the guide off" hides only the guidance (what it changes, Try). The list,
- * the notes and Done stay: switching is not guidance.
+ * The stepper, floating on the right edge, vertically centred: an up arrow, the shown version's
+ * number, a down arrow, and a thin track with one tick per version (the shown one amber). Hovering or
+ * focusing any part of it shows only that version's name. The arrows, a tick, the mouse wheel over it,
+ * ArrowUp/ArrowDown while it has focus, and keys 1 to 7 anywhere (never while typing) all switch. It sits
+ * in the page's margin on a quiet backing of its own. Below 900px wide there is no margin, so it moves
+ * into the bar instead, at its right end, lying flat: ‹ 3 ›.
  *
- * Switching writes localStorage["retake.version"] and sends a `retake:version`
- * event on window with the new value. The app redraws from it, without
- * reloading, so the scroll, the selection and any half-typed text stay. The
- * panel changes in place: a note being typed stays typed through a switch.
+ * Switching writes localStorage["retake.version"] and sends a `retake:version` event on window with the
+ * new value. The app redraws from it, without reloading, so the scroll, the selection and any half-typed
+ * text stay. Both change in place: a note being typed stays typed through a switch.
  */
 import { GUIDE_KEY, OPENING, SWITCH_LOGIC, VERSION_EVENT, VERSION_KEY, versionLabel, type Prototype } from "./versions.js";
 
-/** The panel's width beside the page; below NARROW_PX it is a sheet along the bottom. */
-export const PANEL_PX = 320;
+/** Below this width the stepper lies flat in the bar instead of standing on the edge. */
 export const NARROW_PX = 900;
 
 /** Put on the page before it paints, in the top frame only. */
@@ -35,25 +32,29 @@ export function switcherScript(p: Prototype): string {
   if (window.top !== window || window.__retakeSwitcher) return;
   const P = ${json};
   const L = ${SWITCH_LOGIC};
-  const KEY = ${JSON.stringify(VERSION_KEY)}, GKEY = ${JSON.stringify(GUIDE_KEY)}, EVENT = ${JSON.stringify(VERSION_EVENT)}, W = ${PANEL_PX}, NARROW = ${NARROW_PX};
+  const KEY = ${JSON.stringify(VERSION_KEY)}, GKEY = ${JSON.stringify(GUIDE_KEY)}, EVENT = ${JSON.stringify(VERSION_EVENT)}, NARROW = ${NARROW_PX};
   const ids = P.versions.map((v) => v.id);
   const read = () => { try { return L.pick(localStorage.getItem(KEY), ids); } catch (e) { return ids[0]; } };
   const guideOff = () => { try { return localStorage.getItem(GKEY) === 'off'; } catch (e) { return false; } };
   const act = (k, a) => { try { window.__retakeProtoAct(k, a == null ? null : a); } catch (e) {} };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  let shown = read(), host = null, root = null, ending = null, open = false, noting = false, kept = null;
+  const opened = (() => { try { return sessionStorage.getItem('retake.switched') === '1'; } catch (e) { return false; } })();
+  let shown = read(), host = null, root = null, ending = null, noting = false, kept = null, first = !opened;
   const saved = new Set();
+  const at = (id) => P.versions.find((v) => v.id === id) || P.versions[0];
 
   const set = (v) => {
     if (ids.indexOf(v) < 0 || ending) return;
     const was = shown;
-    shown = v; open = false;
+    shown = v;
     try { localStorage.setItem(KEY, v); } catch (e) {}
+    if (v !== was) { first = false; try { sessionStorage.setItem('retake.switched', '1'); } catch (e) {} }
     draw();
     if (v === was) return;
     window.dispatchEvent(new CustomEvent(EVENT, { detail: v }));
     act('version', v);
   };
+  const step = (d) => { const i = ids.indexOf(shown) + d; if (i >= 0 && i < ids.length) set(ids[i]); };
   // The last moment, after Done: one line saying what happened, then Retake closes the window.
   const finish = (words) => { ending = String(words || 'Done.'); draw(); };
   window.__retakeSwitcher = { set, finish, get shown() { return shown; } };
@@ -61,114 +62,138 @@ export function switcherScript(p: Prototype): string {
   const CSS = \`
     :host { all: initial; }
     * { box-sizing: border-box; }
-    .panel { position: fixed; top: 0; right: 0; bottom: 0; width: \${W}px; display: flex; flex-direction: column; background: #1D1C1A; color: #F4F1EA;
-      font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; border-left: 1px solid #2B2A27; }
+    [hidden] { display: none !important; }
     button { all: unset; box-sizing: border-box; cursor: pointer; font: inherit; }
-    button:focus-visible, textarea:focus-visible { outline: 2px solid #E8A33D; outline-offset: 2px; }
-    .top { padding: 24px 20px 16px; }
-    .what { margin: 0; font-size: 15px; font-weight: 600; color: #FFFFFF; }
-    .list { list-style: none; margin: 0; padding: 0 12px; flex: 1; min-height: 0; overflow-y: auto; }
-    .row { border-radius: 10px; margin: 0 0 2px; }
-    .row.on { background: #2B2A27; }
-    .v { width: 100%; min-height: 44px; padding: 0 8px; display: grid; grid-template-columns: 22px minmax(0,1fr) auto; align-items: center; gap: 12px; border-radius: 10px; color: #E4E0D7; }
-    .row:not(.on) .v:hover { background: #262522; color: #FFFFFF; }
-    .v kbd { width: 22px; height: 22px; border-radius: 6px; background: #2B2A27; color: #C9C4BA; display: inline-flex; align-items: center; justify-content: center; font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .row.on .v kbd { background: #E8A33D; color: #1D1C1A; }
-    .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .row.on .nm { font-weight: 600; color: #FFFFFF; }
-    .sp { font-size: 12px; color: #A8A39A; }
-    .chg { display: none; font-size: 12px; color: #C9C4BA; }
-    /* Under the shown version: what it changes, what to try, and the note. Lined up with its name. */
-    .more { padding: 0 12px 14px 42px; display: grid; gap: 6px; }
-    .idea { margin: 0; color: #E4E0D7; }
-    .try { margin: 0; font-size: 13px; color: #A8A39A; }
-    .off .idea, .off .try { display: none; }
-    .quiet { height: 30px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 500; color: #C9C4BA; }
+    button:focus-visible, textarea:focus-visible, .num:focus-visible { outline: 2px solid #E8A33D; outline-offset: 2px; }
+    button:disabled { cursor: default; opacity: .35; }
+    .font { font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+
+    /* ---- the bar, along the foot, as Watch's guide bar ---- */
+    .bar { position: fixed; left: 0; right: 0; bottom: 0; min-height: 84px; display: flex; align-items: center; gap: 24px; padding: 12px 20px;
+      background: #1D1C1A; color: #F4F1EA; }
+    .bar.slim { min-height: 56px; }
+    .text { flex: 1; min-width: 0; }
+    .meta { margin: 0 0 2px; font-size: 12px; color: #A8A39A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .slim .meta { margin: 0; font-size: 14px; font-weight: 600; color: #FFFFFF; }
+    .say { margin: 0; font-size: 15px; font-weight: 600; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .try { margin: 2px 0 0; font-size: 12.5px; color: #A8A39A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .slim .say, .slim .try { display: none; }
+    .acts { flex: none; display: flex; align-items: center; gap: 32px; }
+    .grp { display: flex; align-items: center; gap: 16px; }
+    .quiet { height: 34px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 500; color: #C9C4BA; white-space: nowrap; }
     .quiet:hover { color: #FFFFFF; }
-    .ok { margin: 0; font-size: 13px; color: #9CC58F; }
-    .pick { display: flex; align-items: center; gap: 16px; margin-top: 2px; }
-    .pick .note { flex: 1; min-width: 0; }
-    .keep { height: 30px; padding: 0 12px; border-radius: 7px; display: inline-flex; align-items: center; background: #F4F1EA; color: #1D1C1A; font-size: 13px; font-weight: 600; }
-    .kept { height: 30px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; color: #E8A33D; }
-    .kt { font-size: 12px; font-weight: 600; color: #E8A33D; }
-    .kt:empty { display: none; }
-    .ok:empty { display: none; }
-    .nbox { display: grid; gap: 8px; }
-    textarea { width: 100%; height: 84px; padding: 8px 10px; border: 0; border-radius: 8px; resize: none; background: #1D1C1A; color: #FFFFFF;
-      font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
-    .nact { display: flex; align-items: center; gap: 14px; }
-    .btn { height: 30px; padding: 0 12px; border-radius: 7px; display: inline-flex; align-items: center; background: #F4F1EA; color: #1D1C1A; font-size: 13px; font-weight: 600; }
-    .foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; border-top: 1px solid #2B2A27; }
-    .foot .quiet { height: 34px; }
-    .done { height: 34px; padding: 0 16px; border-radius: 8px; display: inline-flex; align-items: center; background: #F4F1EA; color: #1D1C1A; font-weight: 600; font-size: 13px; }
-    .end { margin: 0; padding: 24px 20px; font-weight: 600; color: #FFFFFF; }
-    /* Narrow: a sheet along the bottom. Only the shown version until "Change" opens the list. */
+    .keep { height: 34px; padding: 0 14px; border-radius: 8px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; color: #F4F1EA; box-shadow: inset 0 0 0 1px #4A4843; white-space: nowrap; }
+    .keep:hover { box-shadow: inset 0 0 0 1px #A8A39A; }
+    .kept { height: 34px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; color: #E8A33D; white-space: nowrap; }
+    .saved { font-size: 13px; color: #9CC58F; white-space: nowrap; }
+    .done { height: 34px; padding: 0 16px; border-radius: 8px; display: inline-flex; align-items: center; background: #F4F1EA; color: #1D1C1A; font-size: 13px; font-weight: 600; }
+    .note { flex: 1; display: flex; align-items: center; gap: 16px; }
+    textarea { flex: 1; height: 56px; padding: 8px 10px; border: 0; border-radius: 8px; resize: none; background: #2B2A27; color: #FFFFFF; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+    .save { height: 34px; padding: 0 14px; border-radius: 8px; display: inline-flex; align-items: center; background: #F4F1EA; color: #1D1C1A; font-size: 13px; font-weight: 600; }
+    .end { margin: 0; font-size: 15px; font-weight: 600; color: #FFFFFF; }
+
+    /* ---- the stepper, standing in the right margin, on a quiet backing of its own ---- */
+    .stepper { position: fixed; right: 16px; top: 50%; transform: translateY(-50%); width: 40px; padding: 4px 0 8px; border-radius: 12px; display: flex; flex-direction: column; align-items: center;
+      background: #1D1C1A; color: #F4F1EA; }
+    .arrow { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: #C9C4BA; }
+    .arrow:not(:disabled):hover { background: #2B2A27; color: #FFFFFF; }
+    .arrow svg { width: 14px; height: 14px; }
+    .num { width: 32px; height: 26px; display: grid; place-items: center; font: 600 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #FFFFFF; border-radius: 6px; }
+    .track { margin-top: 6px; display: flex; flex-direction: column; align-items: center; }
+    .tick { width: 32px; height: 18px; display: grid; place-items: center; border-radius: 6px; }
+    .tick i { display: block; width: 14px; height: 3px; border-radius: 2px; background: #5A5852; }
+    .tick:hover i { background: #C9C4BA; }
+    .tick[aria-pressed="true"] i { background: #E8A33D; width: 20px; }
+    .name { position: fixed; padding: 6px 10px; border-radius: 7px; background: #1D1C1A; color: #FFFFFF; font: 600 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      white-space: nowrap; pointer-events: none; box-shadow: 0 0 0 1px #2B2A27; }
+
+    /* ---- narrow: the stepper lies flat at the bar's right end; the bar wraps, nothing is cut ---- */
+    .flat { display: none; align-items: center; gap: 2px; }
+    .flat .num { width: auto; min-width: 24px; padding: 0 2px; }
     @media (max-width: \${NARROW - 1}px) {
-      .panel { top: auto; left: 0; width: auto; max-height: 72vh; border-left: 0; border-top: 1px solid #2B2A27; }
-      .top { padding: 14px 16px 8px; }
-      .list { padding: 0 8px; }
-      .panel:not(.open) .row:not(.on) { display: none; }
-      .row.on .chg { display: inline; }
-      .row.on .sp { display: none; }
-      .foot { padding: 10px 16px; }
+      .stepper { display: none; }
+      .bar { flex-wrap: wrap; gap: 8px 16px; padding: 10px 14px; }
+      .text { flex: 1 1 calc(100% - 120px); }
+      .say, .try, .meta { white-space: normal; }
+      .flat { display: flex; order: 2; }
+      .acts { order: 3; flex: 1 1 100%; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; }
+      .acts .grp:last-child { margin-left: auto; }
+      .note { flex: 1 1 100%; order: 4; flex-wrap: wrap; }
     }
   \`;
+  const UP = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const DOWN = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const LEFT = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M9 3L5 7l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const RIGHT = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-  let built = false;
+  let built = false, nameEl = null;
   const draw = () => {
     if (!ensure()) return;
-    if (ending) { root.innerHTML = '<aside class="panel" role="status"><p class="end">' + esc(ending) + '</p></aside>'; built = false; fit(); return; }
+    if (ending) {
+      root.innerHTML = '<div class="bar font" role="status"><p class="end">' + esc(ending) + '</p></div>';
+      built = false; nameEl = null; fit(); return;
+    }
     if (!built) {
-      const rows = P.versions.map((v, i) => '<li class="row" data-row="' + esc(v.id) + '"><button class="v" type="button" data-v="' + esc(v.id) + '" aria-pressed="false" title="' + esc(v.idea) + '"><kbd>' + (i + 1) + '</kbd><span class="nm">' + esc(v.label) + '</span><span class="sp">' + esc(v.spectrum) + '<span class="kt"></span></span><span class="chg">Change</span></button></li>').join('');
-      root.innerHTML = '<aside class="panel" aria-label="' + esc('Versions of ' + P.screen) + '"><div class="top"><p class="what">' + esc(P.opening) + '</p></div>' +
-        '<ol class="list">' + rows + '</ol>' +
-        '<div class="more"><p class="idea"></p><p class="try"></p><div class="pick"><span class="kp"></span><div class="note"></div></div><p class="ok"></p></div>' +
-        '<div class="foot"><button class="quiet" type="button" data-g=""></button><button class="done" type="button" data-done="">Done</button></div></aside>';
+      const ticks = P.versions.map((v) => '<button class="tick" type="button" data-v="' + esc(v.id) + '" aria-label="' + esc(v.label) + '" aria-pressed="false"><i></i></button>').join('');
+      root.innerHTML =
+        '<div class="stepper font" role="group" aria-label="' + esc('Versions of ' + P.screen) + '">' +
+          '<button class="arrow" type="button" data-step="-1" aria-label="Previous version">' + UP + '</button>' +
+          '<span class="num" tabindex="0" role="status"></span>' +
+          '<button class="arrow" type="button" data-step="1" aria-label="Next version">' + DOWN + '</button>' +
+          '<div class="track">' + ticks + '</div>' +
+        '</div>' +
+        '<div class="bar font"><div class="text"><p class="meta"></p><p class="say"></p><p class="try"></p></div><div class="note" hidden></div>' +
+          '<div class="flat"><button class="arrow" type="button" data-step="-1" aria-label="Previous version">' + LEFT + '</button><span class="num"></span><button class="arrow" type="button" data-step="1" aria-label="Next version">' + RIGHT + '</button></div>' +
+          '<div class="acts"><div class="grp"><span class="kp"></span><button class="quiet" type="button" data-note="open"></button><span class="saved"></span></div>' +
+          '<div class="grp"><button class="quiet" type="button" data-g=""></button><button class="done" type="button" data-done="" title="End here. Your notes go to your agent, and this window closes.">Done</button></div></div>' +
+        '</div>' +
+        '<div class="name" hidden></div>';
+      nameEl = root.querySelector('.name');
       built = true;
-      drawNote();
     }
-    const panel = root.querySelector('.panel');
-    panel.classList.toggle('open', open);
-    const v = P.versions.find((x) => x.id === shown) || P.versions[0];
-    for (const li of root.querySelectorAll('.row')) {
-      const on = li.getAttribute('data-row') === shown;
-      li.classList.toggle('on', on);
-      li.querySelector('.v').setAttribute('aria-pressed', String(on));
-    }
-    // The guidance and the note sit under the shown version, moved there, not drawn again.
-    const more = root.querySelector('.more');
-    const row = root.querySelector('.row.on');
-    if (row && more.parentNode !== row) row.appendChild(more);
-    more.classList.toggle('off', guideOff());
-    more.querySelector('.idea').textContent = v.idea;
-    const t = more.querySelector('.try');
-    t.textContent = v.try ? 'Try: ' + v.try : '';
-    t.hidden = !v.try;
-    more.querySelector('.ok').textContent = saved.has(shown) ? 'Note saved' : '';
-    // Keep this one: the version shown, once; the list says which one is kept.
-    more.querySelector('.kp').innerHTML = kept === shown ? '<span class="kept">Kept</span>' : noting ? '' : '<button class="keep" type="button" data-keep="">Keep this one</button>';
-    for (const li of root.querySelectorAll('.row')) { const x = P.versions.find((y) => y.id === li.getAttribute('data-row')); li.querySelector('.kt').textContent = x && x.id === kept ? (x.spectrum ? ' · kept' : 'kept') : ''; }
+    const v = at(shown), i = ids.indexOf(shown);
+    // The stepper.
+    for (const n of root.querySelectorAll('.num')) { n.textContent = String(i + 1); n.setAttribute('aria-label', 'Version ' + (i + 1) + ' of ' + ids.length + ': ' + v.label); }
+    for (const b of root.querySelectorAll('[data-step]')) b.disabled = (Number(b.getAttribute('data-step')) < 0 ? i <= 0 : i >= ids.length - 1);
+    for (const t of root.querySelectorAll('.tick')) t.setAttribute('aria-pressed', String(t.getAttribute('data-v') === shown));
+    // The bar: what this is, first; then the version's name, what it changes, and what to try.
+    const bar = root.querySelector('.bar'), off = guideOff();
+    bar.classList.toggle('slim', off && !noting);
+    root.querySelector('.meta').textContent = first && !off ? P.screen : v.label + (v.spectrum ? ' · ' + v.spectrum : '');
+    root.querySelector('.say').textContent = first ? P.opening : v.idea;
+    root.querySelector('.try').textContent = first ? 'Switch with the arrows, or press 1 to ' + ids.length + '.' : v.try ? 'Try: ' + v.try : '';
+    root.querySelector('.text').hidden = noting;
+    const note = root.querySelector('.note');
+    note.hidden = !noting;
+    if (noting && !note.firstChild) note.innerHTML = '<textarea aria-label="Your note on this version" placeholder="What do you think of this version?"></textarea><button class="save" type="button" data-note="save">Save note</button><button class="quiet" type="button" data-note="cancel">Cancel</button>';
+    if (!noting) note.innerHTML = '';
+    root.querySelector('.acts').hidden = noting;
+    root.querySelector('.kp').innerHTML = kept === shown ? '<span class="kept">Kept</span>' : '<button class="keep" type="button" data-keep="">Keep this one</button>';
+    root.querySelector('[data-note="open"]').textContent = saved.size ? 'Add a note' : 'Leave a note';
+    root.querySelector('.saved').textContent = saved.has(shown) ? 'Note saved' : '';
     const g = root.querySelector('[data-g]');
-    g.setAttribute('data-g', guideOff() ? 'on' : 'off');
-    g.textContent = guideOff() ? 'Turn the guide on' : 'Turn the guide off';
+    g.setAttribute('data-g', off ? 'on' : 'off');
+    g.textContent = off ? 'Turn the guide on' : 'Turn the guide off';
     fit();
   };
-  const drawNote = () => {
-    const box = root.querySelector('.note');
-    if (!box) return;
-    box.innerHTML = noting
-      ? '<div class="nbox"><textarea aria-label="Your note on this version" placeholder="What do you think of this version?"></textarea><div class="nact"><button class="btn" type="button" data-note="save">Save note</button><button class="quiet" type="button" data-note="cancel">Cancel</button></div></div>'
-      : '<button class="quiet" type="button" data-note="open">' + (saved.size ? 'Add a note' : 'Leave a note') + '</button>';
+  // Only the version's name, beside what the pointer or the keyboard is on.
+  const tip = (b) => {
+    if (!nameEl) return;
+    const id = !b ? null : b.hasAttribute('data-v') ? b.getAttribute('data-v') : b.hasAttribute('data-step') ? ids[ids.indexOf(shown) + Number(b.getAttribute('data-step'))] : b.classList.contains('num') ? shown : null;
+    if (!id || (b.disabled)) { nameEl.hidden = true; return; }
+    nameEl.textContent = at(id).label;
+    nameEl.hidden = false;
+    const r = b.getBoundingClientRect(), w = nameEl.getBoundingClientRect();
+    if (b.closest('.stepper')) { nameEl.style.left = Math.round(r.left - w.width - 10) + 'px'; nameEl.style.top = Math.round(r.top + r.height / 2 - w.height / 2) + 'px'; }
+    else { nameEl.style.left = Math.round(Math.min(r.left, innerWidth - w.width - 8)) + 'px'; nameEl.style.top = Math.round(r.top - w.height - 8) + 'px'; }
   };
-  // The page keeps room for the panel: beside it when wide, under it when narrow.
+  // The page keeps room at its end for the bar, as tall as the bar is. Nothing is kept beside it.
   let room = null, roomFor = '';
   const fit = () => {
-    if (!room || !host) return;
-    const narrow = innerWidth < NARROW;
-    const panel = root && root.querySelector('.panel');
-    const h = narrow && panel ? Math.ceil(panel.getBoundingClientRect().height) : 0;
-    // And when the page brings something into view (a jump, the keyboard), it stops above the sheet, not under it.
-    const css = ending ? '' : narrow ? 'html{padding-bottom:' + h + 'px!important;scroll-padding-bottom:' + (h + 12) + 'px!important}' : 'html{padding-right:' + W + 'px!important}';
+    if (!room || !root) return;
+    const bar = root.querySelector('.bar');
+    const h = bar ? Math.ceil(bar.getBoundingClientRect().height) : 0;
+    const css = 'html{padding-bottom:' + h + 'px!important;scroll-padding-bottom:' + (h + 12) + 'px!important}';
     if (css === roomFor) return;
     roomFor = css;
     room.replaceSync(css);
@@ -185,33 +210,51 @@ export function switcherScript(p: Prototype): string {
     try { room = new CSSStyleSheet(); document.adoptedStyleSheets = [...document.adoptedStyleSheets, room]; } catch (e) {}
     root.addEventListener('click', (e) => {
       const b = e.target && e.target.closest ? e.target.closest('button') : null;
-      if (!b) return;
+      if (!b || b.disabled) return;
       e.preventDefault(); e.stopPropagation();
-      if (b.hasAttribute('data-v')) {
-        const v = b.getAttribute('data-v');
-        // Narrow: the shown version opens the list; any other one is picked.
-        if (v === shown && innerWidth < NARROW) { open = !open; draw(); return; }
-        set(v); return;
-      }
+      if (b.hasAttribute('data-v')) { set(b.getAttribute('data-v')); tip(b); return; }
+      if (b.hasAttribute('data-step')) { step(Number(b.getAttribute('data-step'))); tip(b); return; }
       if (b.hasAttribute('data-g')) {
         try { if (b.getAttribute('data-g') === 'on') localStorage.removeItem(GKEY); else localStorage.setItem(GKEY, 'off'); } catch (er) {}
         act('guide', guideOff() ? 'off' : 'on'); draw(); return;
       }
+      if (b.hasAttribute('data-keep')) { kept = shown; act('keep', shown); draw(); return; }
       if (b.hasAttribute('data-note')) {
         const k = b.getAttribute('data-note');
-        if (k === 'open') { noting = true; drawNote(); draw(); const ta = root.querySelector('textarea'); if (ta) ta.focus(); return; }
-        if (k === 'cancel') { noting = false; drawNote(); draw(); return; }
-        if (k === 'save') { const ta = root.querySelector('textarea'); const t = ta ? ta.value.trim() : ''; if (t) { act('note', t.slice(0, 2000)); saved.add(shown); } noting = false; drawNote(); draw(); return; }
+        if (k === 'open') { noting = true; draw(); const ta = root.querySelector('textarea'); if (ta) ta.focus(); return; }
+        if (k === 'cancel') { noting = false; draw(); return; }
+        if (k === 'save') { const ta = root.querySelector('textarea'); const t = ta ? ta.value.trim() : ''; if (t) { act('note', t.slice(0, 2000)); saved.add(shown); } noting = false; draw(); return; }
       }
-      if (b.hasAttribute('data-keep')) { kept = shown; act('keep', shown); draw(); return; }
       if (b.hasAttribute('data-done')) { finish('Done. Sending your notes to your agent…'); act('done'); }
     });
     // Typing a note never reaches the app's own shortcuts; Escape puts the note away.
     for (const k of ['keydown', 'keyup', 'keypress', 'input']) root.addEventListener(k, (e) => {
-      if (k === 'keydown' && e.key === 'Escape' && noting) { noting = false; drawNote(); draw(); }
+      if (k === 'keydown' && e.key === 'Escape' && noting) { noting = false; draw(); }
+      // On the stepper, the arrow keys step through the versions, as a number field does.
+      if (k === 'keydown' && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.composedPath()[0] && e.composedPath()[0].closest && e.composedPath()[0].closest('.stepper, .flat')) {
+        e.preventDefault(); step(e.key === 'ArrowUp' ? -1 : 1); const f = root.activeElement; if (f) tip(f);
+      }
       e.stopPropagation();
     });
+    // The wheel over the stepper steps through the versions, one notch at a time; the page does not scroll.
+    let wheelAt = 0;
+    host.addEventListener('wheel', (e) => {
+      const t = e.composedPath()[0];
+      if (!(t && t.closest && t.closest('.stepper'))) return;
+      e.preventDefault();
+      const now = Date.now();
+      if (now - wheelAt < 220 || Math.abs(e.deltaY) < 1) return;
+      wheelAt = now;
+      step(e.deltaY > 0 ? 1 : -1);
+      const n = root.querySelector('.stepper .num'); if (n) tip(n);
+    }, { passive: false });
+    const near = (e) => { const b = e.target && e.target.closest ? e.target.closest('button, .num') : null; return b && root.contains(b) ? b : null; };
+    root.addEventListener('pointerover', (e) => tip(near(e)));
+    host.addEventListener('pointerleave', () => tip(null));
+    root.addEventListener('focusin', (e) => tip(near(e)));
+    root.addEventListener('focusout', () => tip(null));
     p.appendChild(host);
+    try { new ResizeObserver(() => fit()).observe(host); } catch (e) {}
     return true;
   };
   // 1 to 7 switch, but never while the person is typing into the page (or into the note).

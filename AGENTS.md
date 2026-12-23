@@ -116,8 +116,9 @@ screen, unchanged. Name each by its one idea, never "Option 1", with its place
 on the spectrum, in a prototype file next to the code: `{ "screen", "url",
 "versions": { "current": { "idea", "try" }, "<id>": { "name", "spectrum",
 "idea", "try" }, … } }`. Then `retake watch prototype <file> [url]` opens it
-for them, with Retake's panel beside the page: the versions, what each changes
-and what to try, Keep this one, notes, and Done. Their notes come back on the
+for them: a bar along the foot (what this is, then what each version changes and
+what to try, Keep this one, notes, Done) and a small stepper on the right edge
+to switch. Their notes come back on the
 fix queue like any Watch notes, naming the version. Never pick a version for
 them; when they keep one, delete the others, the switch and the file.
 

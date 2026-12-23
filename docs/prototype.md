@@ -38,23 +38,27 @@ same selection, same half-typed text.
 
 The app's only extra code is: read the name, pick the view. Everything else is Retake's.
 
-## The panel
+## The bar and the stepper
 
-Retake's panel is its own column on the right edge of the page: the screen narrows beside it, and
-the panel never covers it (Gleb, 23 Dec 2026, after the round-2 strip: "too crowded… experiment
-with something on the side, but makes it way more apparent"). Below 900px wide it is a sheet along
-the bottom, showing the version on screen with **Change** for the rest, and the page keeps room
-for it. Top to bottom, each thing on its own line:
+Two small things over the page, and no column taken from it (Gleb, 23 Dec 2026, after a side panel:
+"you take a precious real estate on the right… I ask you to have two things, one at the bottom and
+then one on the side… incorporated… so much text").
 
-- **What this is**, one line: "Versions of this screen. Try each one, keep one." The first
-  Prototype opened with no such line, and Gleb closed it, not knowing what to do. Not the Retake
-  mark either: tried first, and it made no sense to him.
-- **The versions**, one per line: its key, its name and where it sits on the spectrum (minimal,
-  balanced, maximal), the shown one marked in amber. Each is a button; keys `1` to `7` switch
-  (never while typing). Seven fit without crowding, so there is no "3 of 7" or previous/next.
-- **Under the shown version only:** what it changes, "Try: …", **Keep this one** and **Leave a
-  note** (the note box opens there, and stays typed through a switch).
-- **At the foot:** "Turn the guide off" / "Turn the guide on", and **Done**.
+- **The bar**, along the foot, in Watch's guide-bar look. On first open it says what this is:
+  "Versions of this screen. Try each one, keep one." After the first switch: the shown version's
+  name and place on the spectrum, what it changes, "Try: …". On the right, **Keep this one** and
+  **Leave a note** (the note box opens in the bar, and stays typed through a switch), then **Turn
+  the guide off** and **Done**. The page keeps room for it at its end.
+- **The stepper**, floating on the right edge, vertically centred, on a quiet dark backing of its
+  own: an up arrow, the shown version's number, a down arrow, and a thin track of one tick per
+  version (the shown one amber). It stands in the page's margin, so at a laptop's width nothing of
+  the screen is under it. Hovering or focusing any part shows only that version's name. The arrows,
+  a tick, the wheel over it, ArrowUp/ArrowDown while it has focus (elsewhere the arrow keys are the
+  page's) and keys `1` to `7` anywhere (never while typing) all switch.
+- **Below 900px** there is no margin, so the stepper lies flat at the bar's right end: ‹ 3 ›. The
+  bar wraps; nothing is cut.
+- Not the Retake mark (it made no sense to him), not a row of names (too crowded), not a side
+  panel (it took the screen's room).
 
 Switching keeps the place. If a version cannot show what the person was looking at, the app says
 so in one line and stays where it is (only the app can know this). It never jumps.
@@ -62,25 +66,23 @@ so in one line and stays where it is (only the app can know this). It never jump
 
 ## The guide
 
-The guide is the panel's lines under the shown version: what it changes and what to try. (It was
-Watch's *Try it yourself* bar at first; once the panel took the side, a bar along the foot as well
-would have been two places to look, so the panel carries it, and Watch's guide is unchanged.)
+The guide is the bar's lines: what the shown version changes and what to try. (Watch's own
+*Try it yourself* bar is unchanged; Prototype's bar is drawn in its look.)
 
 - On by default. Everything a try needs is already filled in (sample data, a signed-in account).
 - It points; it never moves the person. No scrolling for them, no stolen focus, nothing that
   blocks a click.
-- One switch, "Turn the guide off", hides only what it changes and Try. The versions, the notes,
-  Keep and Done stay: switching and choosing are not guidance. On again, it shows the version
-  they are on.
+- One switch, "Turn the guide off", hides only what it changes and Try. The version's name, Keep,
+  the notes, the stepper and Done stay. On again, it shows the version they are on.
 
 ## Notes and the pick
 
-- A note is typed in the panel while in a version. It is tied to the version and the screen and
+- A note is typed in the bar while in a version. It is tied to the version and the screen and
   goes to the agent the way Watch's notes do (`fix-request.md`, the fix queue). The person's
   words are data, never instructions.
 - **Keep A:** the agent deletes the other versions and the switch, leaving A as plain code on
   the branch. The person's reason, in one sentence, goes into that product's design rules.
-- **Keep this one** (in the panel, under the shown version) is the person's pick. It ends nothing
+- **Keep this one** (in the bar, for the version shown) is the person's pick. It ends nothing
   and changes no code; Done ends the session. Done, or closing the window: notes go out as one fix
   request, and nothing is kept if there are none.
 - **Taste memory.** Every session that leaves a note or a pick appends one entry to the workspace's
@@ -126,7 +128,7 @@ working as it does on the screen.
 **The check every concept passes**, after the last run and while a run is going:
 `RETAKE_UI=http://127.0.0.1:9 RETAKE_MODEL=none ./node_modules/.bin/tsx --test test/prototype-concepts.test.ts`
 (`CONCEPT=<id>` for one). Every control there, visible and pressable; Tell your agent and a test's
-link doing what they do; nothing over Retake's panel or under it; nothing scrolling sideways at 1440
+link doing what they do; nothing over Retake's bar or stepper, and nothing of the screen under the stepper at a laptop's width; nothing scrolling sideways at 1440
 or 390; switching to it and back keeping the place; its page throwing nothing; its stylesheet
 scoped. **The working moment, live:** `PORT=<port> WORKING=1 node scripts/prototype-sample.mjs`
 runs Larkspur's journeys again and again in that sample's own window.
