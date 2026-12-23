@@ -80,6 +80,12 @@ export async function openPrototype(o: { root: string; out: string; prototype: P
     // Done: the same end as closing the window.
     if (kind === "done") pressedDone?.();
   });
+  // Opened on one version (the Prototype tab's picture of it): that version from the first paint; anything else, Current.
+  const start = process.env.RETAKE_PROTOTYPE_START?.trim();
+  if (start && start !== "current" && ids.includes(start)) {
+    await context.addInitScript(({ key, id }) => { try { if (!sessionStorage.getItem("retake.started")) { localStorage.setItem(key, id); sessionStorage.setItem("retake.started", "1"); } } catch { /* no storage */ } }, { key: "retake.version", id: start });
+    shown = start;
+  }
   await context.addInitScript(switcherScript(p));
   await page.goto(p.url, { waitUntil: "domcontentloaded" });
   o.onOpen?.(page);
