@@ -348,8 +348,13 @@ export function watchRoutes(deps: WatchDeps) {
       // Its picture, when it started, how many steps it has and where it broke: the row and the card say these.
       const steps = has ? readSteps(last!.dir) : [];
       const failAt = r.status === "failed" ? steps.find((x) => x.result === "fail")?.n ?? null : null;
+      // Its video, and the moment in it that matters: where it broke, else where it first looks different.
+      const meta = has ? readMeta(last!.dir) : null;
+      const video = has && meta?.video && r.status !== "skipped" ? `/watch-files/${last!.session}/${meta.video}` : null;
+      const momentMs = failAt ? steps.find((x) => x.n === failAt)?.t ?? null : r.status === "changed" ? last?.changes?.[0]?.t ?? null : null;
       return { name: n, title: r.title, short: shortOf(n), status: r.status, session: has ? last!.session : null, seconds: has ? Math.round(watchSeconds(last!.dir)) : 0, chapter: chapters.get(n) ?? null, reason, tryNext,
-        at: has ? readMeta(last!.dir)?.startedAt ?? last!.at : null, steps: steps.length, failAt, pic: has && r.status !== "skipped" ? journeyPic(last) : null };
+        at: has ? meta?.startedAt ?? last!.at : null, steps: steps.length, failAt, pic: has && r.status !== "skipped" ? journeyPic(last) : null,
+        video, moment: video && momentMs != null ? Math.max(0, momentMs / 1000 - 1) : null };
     });
     const order = run.map((x) => ({ name: x.name, href: x.status === "failed" || x.status === "changed" ? `/watch/j/${x.name}` : x.session ? `/watch/${x.session}` : `/watch/j/${x.name}`, loud: x.status === "failed" || x.status === "changed" }));
     const seconds = run.reduce((a, x) => a + x.seconds, 0);
@@ -361,8 +366,9 @@ export function watchRoutes(deps: WatchDeps) {
     const sched = readSchedule(deps.root, "watch");
     const prog = readProgress(deps.root);
     const inRun = prog ? prog.names.filter((n) => runNames.includes(n)) : [];
+    // A run going now: how far it has got, the test it is on, and the order it checks them in.
     const checking = prog && prog.current && inRun.includes(prog.current)
-      ? { n: inRun.indexOf(prog.current) + 1, total: inRun.length, title: shortOf(prog.current) } : null;
+      ? { n: inRun.indexOf(prog.current) + 1, total: inRun.length, title: shortOf(prog.current), current: prog.current, order: inRun.map((k) => shortOf(k)), names: inRun, startedAt: prog.startedAt } : null;
     const status = checking ? `Checking now: ${checking.n} of ${checking.total}, ${checking.title}` : checkedLine(lastAt, sched ? { every: sched.every, at: sched.at } : null);
     return {
       project: chosen?.id ?? null,

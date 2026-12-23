@@ -15,15 +15,15 @@ export function answer(working = false) {
   const at = new Date().toISOString();
   const pic = (s: string) => ({ src: `/watch-files/${s}/snapshots/step-01.png`, width: 1280, height: 800, boxes: [], mark: null, alts: [] });
   const run = [
-    { name: "sign-in", title: "Sign in", short: "Sign in", status: "unchanged", session: "s1", seconds: 4, at, chapter: "Signing in", steps: 2, pic: pic("s1") },
-    { name: "book", title: "Book a room", short: "Book a room", status: "changed", session: "s2", seconds: 9, at, chapter: "Rooms", steps: 5, pic: pic("s2") },
-    { name: "pay", title: "Pay", short: "Pay", status: "failed", session: "s3", seconds: 6, at, chapter: "Rooms", steps: 3, failAt: 2, reason: "failed at step 2: Press Pay — No button", pic: pic("s3") },
-    { name: "later", title: "Cancel a booking", short: "Cancel a booking", status: null, session: null, seconds: 0, at: null, chapter: null, steps: 0, pic: null },
+    { name: "sign-in", title: "Sign in", short: "Sign in", status: "unchanged", session: "s1", seconds: 4, at, chapter: "Signing in", steps: 2, pic: pic("s1"), video: "/watch-files/s1/session.mp4", moment: null },
+    { name: "book", title: "Book a room", short: "Book a room", status: "changed", session: "s2", seconds: 9, at, chapter: "Rooms", steps: 5, pic: pic("s2"), video: "/watch-files/s2/session.mp4", moment: 3 },
+    { name: "pay", title: "Pay", short: "Pay", status: "failed", session: "s3", seconds: 6, at, chapter: "Rooms", steps: 3, failAt: 2, reason: "failed at step 2: Press Pay — No button", pic: pic("s3"), video: "/watch-files/s3/session.mp4", moment: 1.5 },
+    { name: "later", title: "Cancel a booking", short: "Cancel a booking", status: null, session: null, seconds: 0, at: null, chapter: null, steps: 0, pic: null, video: null, moment: null },
   ];
   return {
     project: "p", projects: [{ id: "p", name: "Larkspur", loud: 1 }], journeys: run.map((x) => ({ name: x.name })), run,
     status: working ? "Checking now: 3 of 4, Pay" : "Checked today at 09:12 · next check tonight at 02:00",
-    checking: working ? { n: 3, total: 4, title: "Pay" } : null,
+    checking: working ? { n: 3, total: 4, title: "Pay", current: "pay", order: ["Sign in", "Book a room", "Pay", "Cancel a booking"], names: ["sign-in", "book", "pay", "later"], startedAt: at } : null,
     live: working ? "pay-20261223-0912" : null, liveTitle: working ? "Pay" : null, liveProject: working ? "p" : null,
     story: { sentence: "", what: "the price now says £40 an hour", broke: ["pay"], different: ["book"], closeup: null, each: {} },
     spotted: { line: "Watch spotted 2 things after the run" },
@@ -66,7 +66,7 @@ export const CONTROLS = `(() => {
   const href = (s) => [...document.querySelectorAll(s)].map((a) => a.getAttribute("href")).sort();
   return {
     headline: t("h1"), status: t(".check"), move: t("#move"), showme: t("#showme"), said: document.querySelectorAll("#said").length, more: document.querySelectorAll("#more").length,
-    watchIt: href(".card a.rt-quiet"), tests: href("a[href^='/watch/run#'], a[href^='/watch/j/']"), spotted: t("#spotline"), sharebox: document.querySelectorAll("#sharebox").length,
+    watchIt: href(".card a.rt-quiet"), tests: [...new Set(href("a[href^='/watch/run#'], a[href^='/watch/j/']"))], spotted: t("#spotline"), sharebox: document.querySelectorAll("#sharebox").length,
     header: t(".rt-top a, .rt-top button").filter(Boolean),
   };
 })()`;
@@ -76,10 +76,13 @@ export const CONTROL_SELECTORS: [what: string, selector: string][] = [
   ["the main button on the card", "#move"],
   ["Watch it on the card", ".card a.rt-quiet"],
   ["Show me", "#showme"],
-  ["each test", "a.trow[data-journey]"],
   ["what was spotted", "#spotline"],
   ["Share", "#hshare"],
   ["Sessions", "#hsessions"],
   ["Activity", "#hact"],
   ["the project", "#proj .rt-proj"],
 ];
+
+/** Each test opens its moment: some visible, pressable element carrying data-journey="<name>" links there.
+    On the kept screen that is its card; a concept may draw its own (a point, a clip, a card) and hide the card. */
+export const TEST_LINKS: [journey: string, href: string][] = [["sign-in", "/watch/run#1"], ["book", "/watch/run#2"], ["pay", "/watch/run#3"], ["later", "/watch/j/later"]];

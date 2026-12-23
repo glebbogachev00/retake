@@ -170,6 +170,34 @@
   .home .segs i.fail { background:var(--fail); }
   .home .card { padding:28px 30px; }
   .home .main .grp:first-child { margin-top:0; }
+  /* each test a card: its own picture, large; its title; its mark, time and how it went */
+  .home .cards { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:28px 24px; padding:20px 0 12px; }
+  .home .day + .cards { padding-top:16px; }
+  .home .tcard { position:relative; display:grid; gap:4px; color:var(--ink); border-radius:12px; transform-origin:center;
+    transition:transform .2s var(--ease), box-shadow .2s var(--ease); }
+  .home .tcard .tframe { position:relative; display:block; aspect-ratio:16/10; margin-bottom:10px; border-radius:10px; overflow:hidden; background:var(--soft); outline:1px solid var(--line); }
+  .home .tcard .pv { position:absolute; inset:0; width:100%; height:100%; border-radius:0; outline:0; }
+  .home .tcard .pv:not(.ico):hover { transform:none; box-shadow:none; }
+  .home .tcard .pv.ico svg { width:28px; height:28px; }
+  .home .tcard video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center top; background:var(--soft); }
+  .home .tcard.fail .tframe { outline:2px solid var(--fail); outline-offset:-2px; }
+  .home .tcard.chg .tframe { outline:2px solid var(--amber); outline-offset:-2px; }
+  .home .tcard.now .tframe { outline:2px solid var(--amber); outline-offset:2px; }
+  .home .tcard .tt { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .home .tcard .tmeta { display:flex; align-items:baseline; gap:8px; font-size:var(--small); color:var(--muted); min-width:0; }
+  .home .tcard .tmeta .m { font-size:var(--small); color:var(--muted); }
+  .home .tcard .tmeta .m.fail { color:var(--fail); font-weight:700; }
+  .home .tcard .tmeta .m.chg { color:var(--amber-ink); }
+  .home .tcard .tw { font-variant-numeric:tabular-nums; }
+  .home .tcard .s { font-size:var(--small); color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .home .tcard .s.fail { color:var(--fail); font-weight:600; }
+  .home .tcard .s.now { color:var(--amber-ink); font-weight:600; }
+  .home .tcard .ph { display:none; }
+  /* the preview: under the pointer (or the keyboard) a card grows a little and plays its own video, muted, in place */
+  .home .tcard.playing { transform:scale(1.05); z-index:5; box-shadow:0 18px 40px -22px rgba(0,0,0,.45); }
+  .home .tcard:focus-visible { outline:2px solid var(--amber-ink); outline-offset:6px; }
+  @media (max-width: 600px) { .home .cards { grid-template-columns:1fr; gap:24px; } }
+  @media (prefers-reduced-motion: reduce) { .home .tcard, .home .tcard.playing { transform:none; transition:none; } }
   @container (max-width: 960px) { .home .beside { grid-template-columns:1fr; gap:56px; } .home .side { position:static; } }
 
   /* ---------- what was spotted: one row until opened; Fix all heads the list ---------- */
@@ -1028,13 +1056,26 @@ function homeParts() {
   const hrefOf = (x, i) => x.session ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
   const notRunHref = (x, i) => x.session && x.status !== 'skipped' ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
   const runHead = `<h2 class="gh"><span>${esc(word)}${range ? ' · ' + range : ''}</span><span class="gx">${ran.length ? `${passed} of ${ran.length} passed` : ''}</span></h2>`;
-  let rows = '', ch = null;
+  // Each test as a card: its own picture, large, and its video playing in place under the pointer (the preview).
+  const nowName = J.checking && J.checking.current;
+  const testCard = (x, href, kind) => {
+    const [m, mc] = x.status ? markOf(x) : ['–', ''];
+    const now = nowName && x.name === nowName;
+    const vid = x.video ? ` data-video="${esc(x.video)}"${x.moment != null ? ` data-moment="${x.moment}"` : ''}` : '';
+    return `<a class="tcard${mc ? ' ' + mc : ''}${now ? ' now' : ''}" data-journey="${esc(x.name)}" data-status="${esc(x.status || 'none')}" href="${href}" title="${esc(fullLine(x, S))}"${vid}>`
+      + `<span class="tframe">${pv(x.pic, 'big', kind) || tile(kind)}</span>`
+      + `<span class="tt">${esc(x.short || x.title)}</span>`
+      + `<span class="tmeta"><span class="m ${mc}" aria-hidden="true">${m}</span>${x.at ? `<span class="tw">${hm(x.at)}</span>` : ''}${now ? '<span class="s now">Checking now</span>' : statusOf(x, seen)}</span></a>`;
+  };
+  let rows = '', ch = null, inCards = false;
+  const close = () => { if (inCards) { rows += '</div>'; inCards = false; } };
   for (const [x, i] of ranList) {
-    if ((x.chapter || '') !== ch) { ch = x.chapter || ''; if (ch) rows += `<div class="day">${esc(ch.split(' · ')[0])}</div>`; }
-    const [m, mc] = markOf(x);
-    rows += `<a class="row trow" data-journey="${esc(x.name)}" data-status="${esc(x.status)}" href="${hrefOf(x, i)}" title="${esc(fullLine(x, S))}"><span class="w">${hm(x.at)}</span><span class="m ${mc}">${m}</span>${pv(x.pic) || tile('night')}<span class="t">${esc(x.short || x.title)}</span>${statusOf(x, seen, hm(x.at))}<span class="tm chev">›</span></a>`;
+    if ((x.chapter || '') !== ch) { close(); ch = x.chapter || ''; if (ch) rows += `<div class="day">${esc(ch.split(' · ')[0])}</div>`; }
+    if (!inCards) { rows += '<div class="cards">'; inCards = true; }
+    rows += testCard(x, hrefOf(x, i), 'night');
   }
-  const notRunRows = notRun.length ? '<div class="day">Not run</div>' + notRun.map(([x, i]) => `<a class="row trow" data-journey="${esc(x.name)}" data-status="${esc(x.status || 'none')}" href="${notRunHref(x, i)}" title="${esc(fullLine(x, S))}"><span class="w"></span><span class="m">–</span>${pv(x.pic, '', 'try') || tile('try')}<span class="t">${esc(x.short || x.title)}</span>${statusOf(x, seen)}<span class="tm chev">›</span></a>`).join('') : '';
+  close();
+  const notRunRows = notRun.length ? '<div class="day">Not run</div><div class="cards">' + notRun.map(([x, i]) => testCard(x, notRunHref(x, i), 'try')).join('') + '</div>' : '';
   // What was spotted after it: one line, opened in place.
   const SP = J.spotted;
   let spot = '';
@@ -1065,9 +1106,40 @@ function drawHome() {
   root.dataset.run = C || P.J.live ? 'working' : P.ran.length ? 'done' : 'none';
   root.dataset.result = P.S.broke.length ? 'broke' : P.S.different.length ? 'different' : P.ran.length ? 'passed' : 'none';
   const changed = paint(h);
-  if (changed) wireHome();
+  if (changed) { wireHome(); preview.gone(); }
   concept.paint(P);
 }
+
+// ---------- the preview: a card plays its own video, under the pointer ----------
+/* One card at a time: hovering or focusing a card that has a video grows it a little and plays that video, muted, in
+   place, from the moment that matters (where it broke, or where it first looks different); leaving shrinks it back and
+   stops it. With reduced motion there is no growing and no preview: a click opens the moment, where the video plays. */
+const preview = (() => {
+  let on = null, vid = null;
+  const stop = () => { if (on) on.classList.remove('playing'); if (vid) { vid.pause(); vid.removeAttribute('src'); vid.remove(); } on = null; vid = null; };
+  const start = (c) => {
+    if (c === on) return;
+    stop();
+    if (!c || reduced() || !c.dataset.video) return;
+    on = c; c.classList.add('playing');
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.setAttribute('aria-hidden', 'true');
+    const from = Number(c.dataset.moment || 0);
+    v.addEventListener('loadedmetadata', () => { try { v.currentTime = Math.min(from, Math.max(0, (v.duration || 0) - 0.5)); } catch (e) {} v.play().catch(() => {}); }, { once: true });
+    // A preview, not the whole take: a few seconds from that moment, again while the pointer stays.
+    v.addEventListener('timeupdate', () => { if (v.currentTime > from + 8) v.currentTime = from; });
+    v.addEventListener('error', () => { if (vid === v) { v.remove(); vid = null; } }, { once: true });
+    v.src = c.dataset.video;
+    c.querySelector('.tframe').appendChild(v);
+    vid = v;
+  };
+  const cardOf = (t) => t && t.closest ? t.closest('.tcard') : null;
+  app.addEventListener('pointerover', e => start(cardOf(e.target)));
+  app.addEventListener('pointerleave', () => stop());
+  app.addEventListener('focusin', e => { const c = cardOf(e.target); if (c) start(c); });
+  app.addEventListener('focusout', e => { if (on && !on.contains(e.relatedTarget)) stop(); });
+  return { stop, gone() { if (on && !on.isConnected) { if (vid) vid.pause(); on = null; vid = null; } }, get on() { return on; } };
+})();
 
 // ---------- Retake Prototype: a concept's look over the same screen ----------
 /* Retake sets localStorage["retake.version"] to `current` or a concept's id and sends a retake:version event
@@ -1079,11 +1151,30 @@ const concept = (() => {
   const looks = {}, loading = {};
   let on = null;
   const pick = () => { try { const v = localStorage.getItem('retake.version'); return v && v !== 'current' && /^[a-z][a-z0-9-]{0,23}$/.test(v) ? v : null; } catch (e) { return null; } };
-  const state = P => P && Object.freeze({
-    working: !!(P.J.checking || P.J.live), checking: P.J.checking ? { ...P.J.checking } : null, status: P.J.status || '', headline: P.headline,
-    ran: P.ran.length, passed: P.passed, broke: P.S.broke.length, different: P.S.different.length,
-    tests: P.R.map(x => Object.freeze({ title: x.short || x.title, status: x.status || null, at: x.at || null, chapter: x.chapter || null })),
-  });
+  // What the screen shows, for a concept to build its own view from. Frozen: a look reads it, never changes it.
+  const F = Object.freeze;
+  const state = P => {
+    if (!P) return null;
+    const C = P.J.checking, hrefs = new Map();
+    P.ranList.forEach(([x, i]) => hrefs.set(x.name, P.hrefOf(x, i)));
+    P.notRun.forEach(([x, i]) => hrefs.set(x.name, P.notRunHref(x, i)));
+    const starts = P.R.map(x => x.at).filter(Boolean).sort();
+    return F({
+      working: !!(C || P.J.live), status: P.J.status || '', headline: P.headline,
+      ran: P.ran.length, passed: P.passed, broke: P.S.broke.length, different: P.S.different.length,
+      // A run going now: how far, the test it is on, and the order it checks them in (titles).
+      checking: C ? F({ n: C.n, total: C.total, title: C.title, order: F([...(C.order || [])]), startedAt: C.startedAt || null }) : null,
+      current: C ? C.title : null,
+      // The run on screen: when its first test started.
+      run: F({ startedAt: C && C.startedAt ? C.startedAt : starts[0] || null }),
+      // Each test, in the run's order: its own picture and video, and where it opens.
+      tests: F(P.R.map(x => F({
+        name: x.name, title: x.short || x.title, status: x.status || null, chapter: x.chapter || null, at: x.at || null, seconds: x.seconds || 0,
+        steps: x.steps || 0, failAt: x.failAt || null, picture: x.pic && x.pic.src ? x.pic.src : null, video: x.video || null, moment: x.moment ?? null,
+        href: hrefs.get(x.name) || null, now: !!(C && C.current === x.name),
+      }))),
+    });
+  };
   let last = null;
   const paintNow = () => { const L = on && looks[on]; if (L && L.paint && last) { try { L.paint(app, state(last)); } catch (e) { console.warn('concept', on, e); } } };
   window.retakeConcept = (cid, look) => { looks[cid] = look || {}; if (cid === on) paintNow(); };

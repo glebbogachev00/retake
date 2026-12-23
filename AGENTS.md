@@ -104,7 +104,8 @@ list `chapters` (`[{ "name": "Signing in", "journeys": ["sign-in", …] }]`, fil
 names): the order the window's **Watch the run** plays them in, each phone
 variant right after its laptop journey. The window's project screen is status beside
 the run: the sentence (`story` in `GET /api/watch/journeys`), the status line
-and the card with the next move on the left, the run beside them; **That's
+and the card with the next move on the left, the run beside them, each test as
+a card with its own picture (hovering one plays its video in place); **That's
 expected** (`POST /api/watch/expected { project }`) accepts every change in it.
 
 **Versions of one screen** (Retake Prototype, `docs/prototype.md`): when the

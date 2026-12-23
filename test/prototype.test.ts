@@ -68,6 +68,8 @@ test("a prototype file: up to seven versions in the file's order, current first,
   // The concepts' own file is well formed: the current screen and six concepts, minimal to maximal.
   const c = loadPrototype(path.join(import.meta.dirname, "..", "prototype", "watch-concepts.json"));
   assert.deepEqual(c.versions.map((v) => v.spectrum ?? "current"), ["current", "minimal", "minimal", "balanced", "balanced", "maximal", "maximal"]);
+  const c2 = loadPrototype(path.join(import.meta.dirname, "..", "prototype", "watch-concepts-2.json"));
+  assert.deepEqual(c2.versions.map((v) => [v.id, v.spectrum ?? "current"]), [["current", "current"], ["camera2", "minimal"], ["screening", "minimal"], ["both2", "balanced"], ["timeline", "balanced"], ["bench2", "maximal"]]);
   assert.equal(OPENING, "Versions of this screen. Try each one, keep one.");
   assert.match(doneWords(2), /^Done\. Your 2 notes go to your agent\./);
   assert.match(doneWords(1), /^Done\. Your note goes to your agent\./);
@@ -318,7 +320,11 @@ test("the project screen is status beside the run, with no version set; a concep
     await page.waitForSelector(".card");
     // The kept screen: the status and the next move on the left, the run beside them, each part named for a concept to target.
     for (const part of ["screen", "share", "side", "headline", "status", "marks", "card", "main", "run", "spotted"]) assert.ok(await page.$(`[data-part="${part}"]`), part);
-    assert.deepEqual(await page.$$eval("a.trow[data-journey]", (els) => els.map((e) => [e.getAttribute("data-journey"), e.getAttribute("data-status")])), [["sign-in", "unchanged"], ["book", "changed"], ["pay", "failed"], ["later", "none"]]);
+    // The run as cards: each test's own picture, its video to preview, its moment to open.
+    assert.deepEqual(await page.$$eval("a.tcard[data-journey]", (els) => els.map((e) => [e.getAttribute("data-journey"), e.getAttribute("data-status"), e.getAttribute("href"), e.getAttribute("data-video"), e.getAttribute("data-moment"), !!e.querySelector(".tframe img")])),
+      [["sign-in", "unchanged", "/watch/run#1", "/watch-files/s1/session.mp4", null, true], ["book", "changed", "/watch/run#2", "/watch-files/s2/session.mp4", "3", true], ["pay", "failed", "/watch/run#3", "/watch-files/s3/session.mp4", "1.5", true], ["later", "none", "/watch/j/later", null, null, false]]);
+    assert.equal(await page.$$eval(".tcard", (els) => els.filter((e) => e.closest(".cards")).length), 4, "laid out as cards");
+    assert.equal(await page.$("a.trow[data-journey]"), null, "no list of names");
     assert.equal(await page.getAttribute("html", "data-run"), "done");
     assert.equal(await page.getAttribute("html", "data-result"), "broke");
     const want = await page.evaluate(CONTROLS) as Record<string, unknown>;
@@ -339,6 +345,12 @@ test("the project screen is status beside the run, with no version set; a concep
     await page.evaluate(`window.retakeConcept('probe', { paint(app, s) { window.got = [s.working, s.ran, s.broke, s.tests.length, Object.isFrozen(s)]; }, leave() { window.left = true; } })`);
     await page.evaluate("localStorage.setItem('retake.version', 'probe'); dispatchEvent(new CustomEvent('retake:version', { detail: 'probe' }))");
     assert.deepEqual(await page.evaluate("window.got"), [false, 3, 1, 4, true]);
+    // The state carries the real thing: each test's picture, video, moment and link, in the run's order.
+    await page.evaluate(`window.retakeConcept('probe', { paint(app, s) { window.got2 = s.tests.map((t) => [t.name, t.title, t.status, t.picture, t.video, t.moment, t.href, t.seconds, !!t.at, t.now]); window.run2 = [s.run.startedAt ? 'at' : null, s.current, s.checking]; }, leave() { window.left = true; } })`);
+    await page.evaluate("dispatchEvent(new CustomEvent('retake:version', { detail: 'probe' }))");
+    assert.deepEqual(await page.evaluate("window.got2[2]"), ["pay", "Pay", "failed", "/watch-files/s3/snapshots/step-01.png", "/watch-files/s3/session.mp4", 1.5, "/watch/run#3", 6, true, false]);
+    assert.deepEqual(await page.evaluate("window.got2[3]"), ["later", "Cancel a booking", null, null, null, null, "/watch/j/later", 0, false, false]);
+    assert.deepEqual(await page.evaluate("window.run2"), ["at", null, null]);
     await page.evaluate("localStorage.setItem('retake.version', 'current'); dispatchEvent(new CustomEvent('retake:version', { detail: 'current' }))");
     assert.equal(await page.evaluate("window.left"), true);
     // The working state: a run going now.
@@ -347,6 +359,63 @@ test("the project screen is status beside the run, with no version set; a concep
     await p2.goto(`${BASE}/watch`);
     await p2.waitForSelector('[data-part="progress"]');
     assert.equal(await p2.getAttribute("html", "data-run"), "working");
+    assert.equal(await p2.getAttribute('a.tcard.now', "data-journey"), "pay", "the card being checked says so");
+    await p2.evaluate(`window.retakeConcept('probe2', { paint(app, s) { window.w = [s.current, s.checking.order.join('|'), s.checking.n, s.tests.filter((t) => t.now).map((t) => t.name)]; } })`);
+    await p2.evaluate("localStorage.setItem('retake.version', 'probe2'); dispatchEvent(new CustomEvent('retake:version', { detail: 'probe2' }))");
+    assert.deepEqual(await p2.evaluate("window.w"), ["Pay", "Sign in|Book a room|Pay|Cancel a booking", 3, ["pay"]]);
     assert.match(await p2.textContent('[data-part="status"]') ?? "", /Checking now: 3 of 4, Pay/);
+  } finally { await browser.close(); }
+});
+
+test("a card plays its own video under the pointer: it grows a little without moving anything around it, one at a time, never over Retake's bar or stepper; reduced motion, none of it", { timeout: 60_000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await serveWindow(page);
+    await page.exposeBinding("__retakeProtoAct", () => {});
+    await page.addInitScript(switcherScript(P));
+    await page.goto(`${BASE}/watch`);
+    await page.waitForSelector(".tcard");
+    // Where each card sits, from the first one: a card growing must not move any other (a page settling moves them all alike).
+    const where = () => page.$$eval(".tcard", (els) => els.map((e) => [(e as HTMLElement).offsetLeft - (els[0] as HTMLElement).offsetLeft, (e as HTMLElement).offsetTop - (els[0] as HTMLElement).offsetTop, (e as HTMLElement).offsetWidth]));
+    await page.waitForFunction(() => [...document.querySelectorAll(".tcard .pv")].every((e) => e.classList.contains("ok") || e.classList.contains("ico")));
+    // (The fixture's videos are not real files, so each one fails to load after it is asked for: asked for is what counts.)
+    const asked: string[] = [];
+    page.on("request", (r) => { if (r.url().endsWith(".mp4")) asked.push(new URL(r.url()).pathname); });
+    const before = await where();
+    await page.hover('.tcard[data-journey="pay"]');
+    const playing = () => page.$$eval(".tcard", (els) => els.filter((e) => e.classList.contains("playing")).map((e) => e.getAttribute("data-journey")));
+    assert.deepEqual(await playing(), ["pay"]);
+    await until(page, async () => asked.includes("/watch-files/s3/session.mp4"));
+    await page.waitForTimeout(300);
+    const scale = await page.$eval('.tcard[data-journey="pay"]', (e) => new DOMMatrix(getComputedStyle(e).transform).a);
+    assert.ok(Math.abs(scale - 1.05) < 0.001, `grows a little (${scale})`);
+    assert.deepEqual(await where(), before, "nothing around it moves: it grows, it does not take room");
+    // One at a time: the next card takes the preview over.
+    await page.hover('.tcard[data-journey="book"]');
+    assert.deepEqual(await playing(), ["book"]);
+    await until(page, async () => asked.includes("/watch-files/s2/session.mp4"));
+    // Never over Retake's bar or stepper.
+    const over = await page.evaluate(`(() => { const host = document.querySelector('[data-retake="prototype"]'); return [...host.shadowRoot.querySelectorAll('.bar, .stepper')].every((e) => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === host; }); })()`);
+    assert.equal(over, true);
+    // Leaving stops it and puts it back.
+    await page.mouse.move(200, 120);
+    assert.deepEqual(await playing(), []);
+    assert.equal(await page.$$eval(".tcard video", (els) => els.length), 0, "and its video goes");
+    // A test with no video never grows.
+    await page.hover('.tcard[data-journey="later"]');
+    assert.deepEqual(await playing(), []);
+    // The keyboard: focusing a card plays it too.
+    await page.focus('.tcard[data-journey="sign-in"]');
+    assert.deepEqual(await playing(), ["sign-in"]);
+    // Reduced motion: no growing, no preview; the card still opens its moment.
+    const calm = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    await serveWindow(calm);
+    await calm.goto(`${BASE}/watch`);
+    await calm.waitForSelector(".tcard");
+    await calm.hover('.tcard[data-journey="pay"]');
+    assert.equal(await calm.$$eval(".tcard.playing, .tcard video", (els) => els.length), 0);
+    await calm.click('.tcard[data-journey="pay"]');
+    await calm.waitForURL("**/watch/run#3");
   } finally { await browser.close(); }
 });

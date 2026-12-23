@@ -1,0 +1,40 @@
+{
+  "screen": "Watch’s project screen",
+  "url": "http://localhost:4325/watch",
+  "versions": {
+    "current": {
+      "idea": "Status beside the run, and every test as a card with its own picture; hover one to play its video.",
+      "try": "Hover a card to see its test play, then press 2 to 6 to see each concept."
+    },
+    "camera2": {
+      "name": "The camera",
+      "spectrum": "minimal",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    },
+    "screening": {
+      "name": "The screening room",
+      "spectrum": "minimal",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    },
+    "both2": {
+      "name": "Camera and bench",
+      "spectrum": "balanced",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    },
+    "timeline": {
+      "name": "The editing timeline",
+      "spectrum": "balanced",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    },
+    "bench2": {
+      "name": "The test bench",
+      "spectrum": "maximal",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    }
+  }
+}

@@ -501,7 +501,7 @@ test("the window: one line until opened, then one row per finding with its real 
   // Nothing spotted: no line at all.
   const none = await windowWith({ ...base, spotted: { count: 0, line: null } }, L);
   await none.pg.goto("http://h.test/watch");
-  await none.pg.waitForSelector(".trow");
+  await none.pg.waitForSelector(".tcard");
   assert.equal(await none.pg.locator("#spotline").count(), 0);
   await none.pg.close();
 });

@@ -93,26 +93,41 @@ The guide is the bar's lines: what the shown version changes and what to try. (W
 - Retake's checks (`sweep`) may report defects in a version, as facts. They never choose.
 - No recording unless the person asks for one; a recording is a receipt.
 
-## Concepts: a look over the screen
+## Concepts: a rebuild of the screen
 
-A concept is a version that changes only how the screen looks, so several can be built side by
-side without touching each other. Its id is in the prototype file (`prototype/watch-concepts.json`
-for Watch's project screen), and its look lives in its own files:
+A concept is a version of the screen with its own idea, built side by side with the others without
+touching them. "A version is bold": it may rebuild the screen (layout, scale, how you move through
+it), not just its colours. Its id is in the prototype file (`prototype/watch-concepts-2.json` for
+this round of Watch's project screen), and it lives in its own files:
 
 - `src/ui/concepts/<id>.css`: loaded only while `retake.version` is that id. Every rule starts with
   `html[data-concept="<id>"]`.
 - `src/ui/concepts/<id>.js`, if it needs one: `retakeConcept("<id>", { paint(screen, state),
-  leave() })`. `paint` runs after every redraw of the screen (it is redrawn while a run goes), with
-  a frozen state: `working`, `checking` ({ n, total, title }), `status`, `headline`, `ran`,
-  `passed`, `broke`, `different`, `tests` ([{ title, status, at, chapter }]). `leave` removes what
-  it added outside the screen and stops its timers.
-- Switching swaps the files in place. The screen is not drawn again, so the scroll, an open close-up
-  and a share box stay.
+  leave() })`. `paint` runs after every redraw of the screen (it is redrawn while a run goes);
+  `leave` removes what it added and stops its timers. Switching swaps the files in place; the screen
+  is not drawn again, so the scroll, an open close-up and a share box stay.
 
-**It may** restyle and rearrange the screen's markup and add elements that only show things
-(a live timecode, a slate, marks). **It may not** change data, wording or links, hide or cover a
-control, or add one: every button, link, Show me, sending to the agent and each test's link keeps
-working as it does on the screen.
+**The state** `paint` gets (frozen; read it, never change it):
+
+```
+{ working, status, headline, ran, passed, broke, different,
+  current,                       // the title of the test a run is on now, or null
+  run: { startedAt },            // when the run on screen started
+  checking: { n, total, title, order: [titles, in the order the run checks them], startedAt } | null,
+  tests: [{ name, title, status, chapter, at, seconds, steps, failAt,
+            picture, video, moment,   // its frame, its session video, the second that matters in it
+            href,                     // where it opens: the same moment its card opens
+            now }] }                  // in the run's order
+```
+
+**It may** build its own view from that state: its own elements, cards, a big monitor, a timeline,
+a chart; and hide the screen's own run of cards when it draws a working equivalent. **It may not**
+change data, or lose a control. Every one still exists and works: the card's next move, Watch it,
+Show me, the send countdown and Undo, the test-space question, the agent rows, each test's link to
+its moment, Not run, what was spotted with Fix all, Earlier runs, the share box, the header.
+Whatever it draws for a test (a card, a point, a clip) carries `data-journey="<name>"` and opens
+`href`, exactly as the test's card does. **Motion** only when it says something true that is
+changing; reduced motion respected.
 
 **Hook points**, stable to target:
 
@@ -121,17 +136,21 @@ working as it does on the screen.
 - `data-part` on the screen's parts: `screen`, `share`, `side`, `headline`, `status`, `progress`
   (the bar while a run goes), `marks` (one `<i data-status>` per test), `card`, `main`, `agent`,
   `run`, `spotted`, `earlier`.
-- Each test: `a.trow[data-journey][data-status]` (`unchanged`, `changed`, `failed`, `skipped`,
-  `none`). The card's controls keep their ids: `#move` (the next move), `#showme`, `#said`, `#more`;
+- Each test's card: `a.tcard[data-journey][data-status]` (`unchanged`, `changed`, `failed`,
+  `skipped`, `none`), with `data-video` and `data-moment`, `.now` on the one being checked; its
+  picture in `.tframe`. The card's controls keep their ids: `#move`, `#showme`, `#said`, `#more`;
   the header's `#hshare`, `#hsessions`, `#hact`, `#proj`.
 
 **The check every concept passes**, after the last run and while a run is going:
 `RETAKE_UI=http://127.0.0.1:9 RETAKE_MODEL=none ./node_modules/.bin/tsx --test test/prototype-concepts.test.ts`
-(`CONCEPT=<id>` for one). Every control there, visible and pressable; Tell your agent and a test's
-link doing what they do; nothing over Retake's bar or stepper, and nothing of the screen under the stepper at a laptop's width; nothing scrolling sideways at 1440
-or 390; switching to it and back keeping the place; its page throwing nothing; its stylesheet
-scoped. **The working moment, live:** `PORT=<port> WORKING=1 node scripts/prototype-sample.mjs`
-runs Larkspur's journeys again and again in that sample's own window.
+(`CONCEPT=<id>` for one; `PROTOTYPE=prototype/<file>.json` for another round). Every control
+there, visible and pressable; each test openable from something visible carrying its
+`data-journey`, linking to its moment; Tell your agent and a test's link doing what they do; nothing
+over Retake's bar or stepper, and nothing of the screen under the stepper at a laptop's width;
+nothing scrolling sideways at 1440 or 390; switching to it and back keeping the place; its page
+throwing nothing; its stylesheet scoped. **The working moment, live:**
+`PORT=<port> WORKING=1 node scripts/prototype-sample.mjs` runs Larkspur's journeys again and again
+in that sample's own window.
 
 ## Not in it
 

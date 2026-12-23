@@ -214,8 +214,8 @@ test("a picture never shows Retake's marks without its frame: a frame that will 
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(u.pathname === "/api/watch/journeys" ? J : u.pathname === "/api/logins/pending" ? [] : {}) });
     });
     await page.goto("http://p.test/watch");
-    await page.waitForFunction(() => document.querySelectorAll(".trow .pv.ok").length === 2, null, { timeout: 10_000 });
-    const rows = await page.$$eval(".trow", (els) => els.map((r) => { const pv = r.querySelector(".pv")!; const im = pv.querySelector("img"); return { tile: pv.classList.contains("ico"), src: im ? new URL(im.src).pathname : null, marks: [...pv.querySelectorAll(".bx")].filter((b) => getComputedStyle(b).display !== "none").length }; }));
+    await page.waitForFunction(() => document.querySelectorAll(".tcard .pv.ok").length === 2, null, { timeout: 10_000 });
+    const rows = await page.$$eval(".tcard", (els) => els.map((r) => { const pv = r.querySelector(".pv")!; const im = pv.querySelector("img"); return { tile: pv.classList.contains("ico"), src: im ? new URL(im.src).pathname : null, marks: [...pv.querySelectorAll(".bx")].filter((b) => getComputedStyle(b).display !== "none").length }; }));
     assert.deepEqual(rows, [
       { tile: false, src: "/watch-files/s0/snapshots/step-02.png", marks: 0 },
       { tile: true, src: null, marks: 0 },

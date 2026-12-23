@@ -1,8 +1,8 @@
 /* The check every concept must pass (docs/prototype.md, "Concepts"). It runs over every concept named in
-   prototype/watch-concepts.json, or only CONCEPT=<id>:
+   prototype/watch-concepts-2.json (or PROTOTYPE=prototype/<file>.json), or only CONCEPT=<id>:
 
      RETAKE_UI=http://127.0.0.1:9 RETAKE_MODEL=none ./node_modules/.bin/tsx --test test/prototype-concepts.test.ts
-     CONCEPT=camera RETAKE_UI=http://127.0.0.1:9 RETAKE_MODEL=none ./node_modules/.bin/tsx --test test/prototype-concepts.test.ts
+     CONCEPT=camera2 RETAKE_UI=http://127.0.0.1:9 RETAKE_MODEL=none ./node_modules/.bin/tsx --test test/prototype-concepts.test.ts
 
    A concept is a look over the project screen, never other data or other wiring. So, in it, after the last run
    and while a run is going: every control of the screen is there, visible and pressable; the main button and a
@@ -18,9 +18,10 @@ import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { loadPrototype } from "../src/prototype/versions.js";
 import { switcherScript } from "../src/prototype/switcher.js";
-import { BASE, CONTROLS, CONTROL_SELECTORS, serveWindow } from "./prototype-window.js";
+import { BASE, CONTROLS, CONTROL_SELECTORS, TEST_LINKS, serveWindow } from "./prototype-window.js";
 
-const FILE = path.join(import.meta.dirname, "..", "prototype", "watch-concepts.json");
+// The round being built: prototype/watch-concepts-2.json, or another file with PROTOTYPE=prototype/<file>.json.
+const FILE = path.resolve(import.meta.dirname, "..", process.env.PROTOTYPE?.trim() || "prototype/watch-concepts-2.json");
 const P = loadPrototype(FILE, `${BASE}/watch`);
 const ALL = P.versions.map((v) => v.id).filter((id) => id !== "current");
 const ONLY = process.env.CONCEPT?.trim();
@@ -119,6 +120,27 @@ for (const id of IDS) {
               assert.equal(hit, "", `${width}: ${what} #${k + 1}: ${hit}`);
             }
           }
+          // Each test opens its moment: on the kept screen through its card, in a concept through whatever it draws
+          // for that test (a card, a point, a clip) carrying data-journey="<name>"; at least one, visible and pressable.
+          for (const [journey, href] of TEST_LINKS) {
+            const all = page.locator(`[data-journey="${journey}"]`);
+            const n = await all.count();
+            let ok = "", why = n ? "" : "nothing carries its data-journey";
+            for (let k = 0; k < n && !ok; k++) {
+              const el = all.nth(k);
+              const own = await el.getAttribute("href");
+              if (own !== null && own !== href) { why = `it links to ${own}, not to ${href}`; continue; }
+              await el.evaluate((e) => e.scrollIntoView({ block: "center", inline: "nearest" }));
+              const hit = await el.evaluate((e) => {
+                const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+                if (!r.width || !r.height || cs.visibility === "hidden" || Number(cs.opacity) < 0.1) return "it is not visible";
+                const at = document.elementFromPoint(Math.min(Math.max(r.left + r.width / 2, 1), innerWidth - 1), Math.min(Math.max(r.top + r.height / 2, 1), innerHeight - 1));
+                return at && (at === e || e.contains(at)) ? "" : "something else is on top of it";
+              });
+              if (hit) why = hit; else ok = "yes";
+            }
+            assert.ok(ok, `${width}: the test "${journey}" cannot be opened: ${why}`);
+          }
           assert.ok(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), `${width}: the page scrolls sideways`);
           // Retake's bar along the foot and its stepper on the right edge: nothing of the page is drawn over
           // either; and at a laptop's width the stepper stands in the margin, with nothing of the screen under it.
@@ -161,8 +183,9 @@ for (const id of IDS) {
         await page.waitForTimeout(400);
         assert.ok(posts.includes("/api/watch/s3/flag") && posts.includes("/api/watch/s3/fix"), `Tell your agent sent the failure to the agent (it posted ${posts.join(", ") || "nothing"})`);
         assert.match(await page.textContent("#said") ?? "", /Sending to your agent/);
-        const row = page.locator('a.trow[data-journey="book"]');
-        const href = await row.getAttribute("href");
+        // What the concept draws for a test opens that test's moment, as its card does on the kept screen.
+        const href = "/watch/run#2";
+        const row = page.locator('[data-journey="book"]:visible').first();
         await row.click({ timeout: 5000 }).catch(() => assert.fail("a test's link cannot be pressed"));
         await page.waitForURL(`**${href}`);
         await page.close();

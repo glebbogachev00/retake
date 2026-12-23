@@ -265,7 +265,7 @@ test("the project screen's list: chapters from project.json, why a journey faile
   assert.equal(J.checking, null);
   fs.writeFileSync(path.join(root, ".retake", "watch-progress.json"), JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString(), total: 3, done: 1, current: "pay", names: ["home", "pay", "pay-phone"] }));
   const now = (await ask(routes)("/api/watch/journeys")).json;
-  assert.deepEqual(now.checking, { n: 2, total: 3, title: now.run[1].short });
+  assert.deepEqual(now.checking, { n: 2, total: 3, title: now.run[1].short, current: now.run[1].name, order: now.run.map((x: { short: string }) => x.short), names: now.run.map((x: { name: string }) => x.name), startedAt: now.checking.startedAt });
   assert.equal(now.status, `Checking now: 2 of 3, ${now.run[1].short}`);
 });
 
@@ -361,7 +361,7 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(u.pathname === "/api/watch/journeys" ? J : u.pathname === "/api/watch/activity" ? { requests: [], sessions: [] } : u.pathname === "/api/logins/pending" ? [] : {}) });
   });
   await page.goto("http://h.test/watch");
-  await page.waitForSelector(".trow");
+  await page.waitForSelector(".tcard");
   const text = (sel: string) => page.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
   // Did it pass: one line, and what is happening and when next beside it.
   assert.equal(await page.textContent(".head .title"), "Last night: 1 broke, 1 looks different");
@@ -372,21 +372,21 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   assert.deepEqual(await text(".card .cw"), ["No basket."]);
   assert.deepEqual(await page.$$eval(".go", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Tell your agent"], "the one accent");
   assert.equal(await page.getAttribute(".card a.rt-quiet", "href"), "/watch/run#3", "Watch it plays the one that broke");
-  // What was checked: the run's span and count, chapters, and a line per test.
+  // What was checked: the run's span and count, chapters, and a card per test: its picture, title, mark, time, how it went.
   assert.deepEqual(await text(".grp .gh"), ["Last night · 03:00–03:022 of 3 passed"]);
   assert.deepEqual(await text(".grp .day"), ["Browsing", "Paying"]);
   const seen = (sel: string) => page.$$eval(sel, (els) => els.map((e) => ((e as HTMLElement).innerText ?? "").replace(/\s+/g, "").trim()));
-  assert.deepEqual(await seen(".trow"), ["03:00✓HomePassed·watched›", "03:01△PayLooksdifferent›", "03:02✕Pay,onaphoneBrokeatstep1›"]);
-  assert.equal(await page.getAttribute(".trow >> nth=1", "href"), "/watch/run#2", "a line plays that test");
-  assert.equal(await page.getAttribute(".trow >> nth=1", "title"), "Changed: “Included” now reads “£40”", "the whole line on hover");
-  // A picture on every line: a real frame with Retake's box, or a soft tile where there is none.
-  assert.equal(await page.locator(".trow .pv img").count(), 1);
-  assert.equal(await page.locator(".trow .pv .bx").count(), 1);
-  assert.equal(await page.locator(".trow .pv.ico").count(), 2);
-  // On a phone the time leaves its column and joins the status on the second line.
+  assert.deepEqual(await seen(".tcard"), ["Home✓03:00Passed·watched", "Pay△03:01Looksdifferent", "Pay,onaphone✕03:02Brokeatstep1"]);
+  assert.equal(await page.getAttribute(".tcard >> nth=1", "href"), "/watch/run#2", "a card plays that test");
+  assert.equal(await page.getAttribute(".tcard >> nth=1", "title"), "Changed: “Included” now reads “£40”", "the whole line on hover");
+  // A picture on every card: a real frame with Retake's box, or a soft tile where there is none.
+  assert.equal(await page.locator(".tcard .pv img").count(), 1);
+  assert.equal(await page.locator(".tcard .pv .bx").count(), 1);
+  assert.equal(await page.locator(".tcard .pv.ico").count(), 2);
+  // On a phone the cards stand one above the other, each with its time and how it went.
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.equal(await page.isVisible(".trow .w"), false);
-  assert.deepEqual(await page.$$eval(".trow .s", (els) => els.map((e) => (e as HTMLElement).innerText.trim())), ["Passed · watched · 03:00", "Looks different · 03:01", "Broke at step 1 · 03:02"]);
+  assert.equal(await page.$eval(".cards", (e) => getComputedStyle(e).gridTemplateColumns.split(" ").length), 1);
+  assert.deepEqual(await page.$$eval(".tcard .s", (els) => els.map((e) => (e as HTMLElement).innerText.trim())), ["Passed · watched", "Looks different", "Broke at step 1"]);
   await ctx.close();
 });
 
