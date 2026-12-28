@@ -181,6 +181,24 @@ function glanceOf(last: RunRecord | null): { thumb: string | null; reason: strin
   return { thumb: file(c.after) ?? file(steps.find((s) => s.n === c.n)?.screenshot), reason: `“${c.intent}”: ${lower(describeChange(c))}.`, when, signIn: null, site: null };
 }
 
+/** Where a test's replay opens: two steps before the one that broke or changed (signing in folded away), else
+    past the sign-in; and the still of the screen there (the kept result of the step before), shown from the first
+    paint while the video loads. The window works out the same itself once it has the steps. */
+function openOf(dir: string, session: string, steps: { n: number; intent: string; result: string | null; t: number; screenshot: string | null }[], problem: number | null): { from: number; still: string | null } | null {
+  const lead: typeof steps = [];
+  for (const y of steps) { if (/^sign(?:ed)?[ -]?in\b/i.test(y.intent) && y.result === "pass" && y.n !== problem) lead.push(y); else break; }
+  const folded = lead.length && lead.length < steps.length ? lead : [];
+  const shown = steps.filter((y) => !folded.includes(y));
+  const mi = problem !== null ? shown.findIndex((y) => y.n === problem) : -1;
+  const first = mi >= 0 ? shown[Math.max(0, mi - 2)] : shown[0];
+  if (!first) return null;
+  const from = problem !== null || folded.length ? Math.max(0, first.t / 1000 - 0.3) : 0;
+  const before = steps.filter((y) => y.n < first.n).at(-1);
+  const snap = before ? `snapshots/step-${String(before.n).padStart(2, "0")}.png` : null;
+  const rel = snap && fs.existsSync(path.join(dir, snap)) ? snap : before?.screenshot && fs.existsSync(path.join(dir, before.screenshot)) ? before.screenshot : first.screenshot && !before && fs.existsSync(path.join(dir, first.screenshot)) ? first.screenshot : null;
+  return { from, still: rel ? `/watch-files/${session}/${rel}` : null };
+}
+
 /** A JSON file, or null. */
 const readJsonFile = <T>(f: string): T | null => { try { return JSON.parse(fs.readFileSync(f, "utf8")) as T; } catch { return null; } };
 
@@ -477,6 +495,8 @@ export function watchRoutes(deps: WatchDeps) {
         at: has ? meta?.startedAt ?? last!.at : null, steps: steps.length, of, failAt, pic: has && r.status !== "skipped" ? journeyPic(last) : null,
         video, moment: video && momentMs != null ? Math.max(0, momentMs / 1000 - 1) : null, about, firstRun,
         mark: has && r.status !== "skipped" ? markOf(last, baseOf.get(n) ?? null) : null,
+        // Where its replay opens, and the still of that moment, for the very first paint.
+        open: has && r.status !== "skipped" ? openOf(last!.dir, last!.session, steps, r.status === "failed" ? failAt : r.status === "changed" ? last?.changes?.[0]?.n ?? null : null) : null,
         // A fix, or (`recovered`) only the app back after it could not be reached: that fixed nothing, and is never called a fix.
         fixed: fixed && { since: fixed.since, at: hmOf(fixed.since), when: whenWord(fixed.since), recovered: fixOf(deps.root, n, fixed.failedAt, r.title).recovered },
         error: r.status === "failed" && last?.error ? maskEmails(last.error) : null,

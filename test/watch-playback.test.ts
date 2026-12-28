@@ -385,7 +385,8 @@ test("on a phone: the camera follows the action a little in, and the problem's b
     const k = Math.min(r.width / v.videoWidth, r.height / v.videoHeight), fy = (r.height - v.videoHeight * k) / 2, m = new DOMMatrix(getComputedStyle(v).transform);
     return r.top + (fy + ${heading.y + heading.height} * v.videoHeight * k) * m.a + m.f; })()`) as number;
   assert.ok(ringTop >= headBottom - 0.5, `the ring (${ringTop}) clears the heading (${headBottom})`);
-  assert.equal(await w.pg.locator(".mk-foot").count(), 1, "the sentence along the foot, its own size");
+  assert.equal(await w.pg.locator(".mk-foot").count(), 1, "the sentence, its own size");
+  assert.equal(await w.pg.locator("#stage .mk-foot").count(), 0, "under the picture, outside it: it covers nothing of the app");
   await w.close();
 });
 
@@ -401,5 +402,68 @@ test("on a laptop the sentence is placed where it covers no words", { timeout: 6
     return ${JSON.stringify(rows)}.filter(b => { const x = r.left + fx + b.x * v.videoWidth * k, y = r.top + fy + b.y * v.videoHeight * k, w = b.width * v.videoWidth * k, h = b.height * v.videoHeight * k;
       return say.left < x + w && say.right > x && say.top < y + h && say.bottom > y; }).length; })()`);
   assert.equal(clash, 0, "the label covers none of the rows");
+  await w.close();
+});
+
+// ---------- the third review: never a press on a blank page; the still from the first paint ----------
+
+test("a press that opens a new page plays on the screen it was made on until the new page has drawn, never on the blank page between", { timeout: 60_000 }, async () => {
+  const steps = [
+    { n: 1, intent: "Sign in", result: "pass", note: "", t: 0, tEnd: 1500 },
+    { n: 2, intent: "Open Rooms", result: "pass", note: "", t: 2500, tEnd: 5500, acts: [{ kind: "click", x: 0.3, y: 0.05, url: "http://x/today", t: 3400, painted: 4600 }] },
+  ];
+  const J = { project: "p", projects: [], journeys: [{ name: "a" }, { name: "b" }], run: [row("a", { session: "s1" }), row("b", { session: "s2" })], story: story(), status: "" };
+  const w = await windowOn(J, { sessions: { s1: { video: "v.webm", steps }, s2: { video: "v.webm", steps } } });
+  await w.pg.goto("http://p.test/watch/run#1");
+  await w.pg.waitForSelector("#vid");
+  // Covered from the press, with the press on it…
+  await w.pg.waitForFunction(`(() => { const c = document.querySelector("canvas.mk-cover"); return c && !c.hidden; })()`, null, { timeout: 10_000 });
+  const t = await w.pg.evaluate(`document.getElementById("vid").currentTime`) as number;
+  assert.ok(t * 1000 < 4600, `covered before the new page drew (${t})`);
+  assert.equal(await w.pg.locator(".mk-cur").count(), 1, "the press shows on the screen it was made on");
+  // …and the video shows again once the new page has drawn.
+  await w.pg.waitForFunction(`document.querySelector("canvas.mk-cover").hidden`, null, { timeout: 10_000 });
+  assert.ok((await w.pg.evaluate(`document.getElementById("vid").currentTime`) as number) * 1000 >= 4600);
+  await w.close();
+});
+
+test("each press that opens a new page records when that page first drew", { timeout: 60_000 }, async () => {
+  const { startWatch } = await import("../src/watch.js");
+  const http = await import("node:http");
+  const server = http.createServer((req, res) => { res.setHeader("content-type", "text/html"); res.end(req.url === "/" ? `<a id="go" href="/next" style="display:block;width:120px;height:40px">Next</a>` : `<h1>Next page</h1>`); }).listen(0, "127.0.0.1");
+  await new Promise((ok) => server.once("listening", ok));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "retake-painted-"));
+  const page = await browser.newPage({ viewport: { width: 600, height: 400 } });
+  try {
+    const w = await startWatch(page, { title: "Painted", ui: "http://127.0.0.1:9", out });
+    await page.goto(base + "/");
+    await w.step("Open Next", "The next page");
+    await page.click("#go");
+    await page.waitForSelector("h1");
+    await page.waitForTimeout(300);
+    await w.result(true, "there");
+    const { dir } = await w.end();
+    const act = JSON.parse(fs.readFileSync(path.join(dir, "steps.json"), "utf8"))[0].acts?.[0];
+    assert.ok(act, "the press is recorded");
+    assert.equal(typeof act.painted, "number", JSON.stringify(act));
+    assert.ok(act.painted > act.t, "the new page drew after the press");
+  } finally { await page.close(); server.close(); }
+});
+
+test("the opening still is there from the very first paint, before the steps arrive, and no time or controls show until the video knows its length", { timeout: 60_000 }, async () => {
+  const J = { project: "p", projects: [], journeys: [{ name: "book" }], run: [row("book", { status: "failed", failAt: 2, session: "s1", mark: MARK, open: { from: 2.7, still: "/watch-files/s1/snapshots/step-01.png" } })], story: story({ broke: ["book"] }), status: "" };
+  const w = await windowOn(J, { sessions: { s1: { video: "v.webm", steps: STEPS } } });
+  // The steps and the video, both slow.
+  await w.pg.route("http://p.test/api/watch/s1", async (r) => { await new Promise((ok) => setTimeout(ok, 1200)); return r.fulfill({ contentType: "application/json", body: JSON.stringify({ video: "v.webm", steps: STEPS }) }); });
+  await w.pg.route("http://p.test/**/*.webm", async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); return r.fulfill({ contentType: "video/webm", body: fs.readFileSync(VIDEO) }); });
+  await w.pg.goto("http://p.test/watch/run#1");
+  await w.pg.waitForSelector("#poster");
+  assert.equal(await w.pg.getAttribute("#poster", "src"), "/watch-files/s1/snapshots/step-01.png", "from the first paint");
+  assert.equal(await w.pg.isVisible("#poster"), true);
+  await w.pg.waitForSelector("#vid", { timeout: 5000 });
+  assert.equal(await w.pg.$eval("#player", (e) => e.classList.contains("loading")), true);
+  assert.equal(await w.pg.locator(".pl-ctrl:visible").count(), 0, "no 0:00 / 0:00");
+  await w.pg.waitForFunction(`!document.getElementById("player").classList.contains("loading")`, null, { timeout: 10_000 });
   await w.close();
 });

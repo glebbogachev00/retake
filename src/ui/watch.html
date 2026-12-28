@@ -208,8 +208,10 @@
   .row.step.ahead .m { visibility:hidden; }
   /* What a replay marks over the picture: the part that is wrong brought forward, the rest dimmed a little. */
   .mk-layer { position:absolute; inset:0; pointer-events:none; z-index:2; }
+  .screen canvas.mk-cover { position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none; background:var(--soft); transition:transform .5s var(--ease); }
   /* While the reason shows, nothing else sits on the picture: Play is the button under it. */
   .screen.mk-on .pl-big, .screen.beat .pl-big, .screen.starting .pl-big { display:none !important; }
+  #player.loading .pl-ctrl { visibility:hidden; }
   .screen img.poster { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; z-index:1; background:var(--soft); }
   .runcap { margin:8px 2px 0; min-height:1.4em; font-size:var(--small); font-weight:600; color:var(--ink); }
   .mk-layer .mk-box { position:absolute; box-sizing:border-box; border:2px solid var(--fail); border-radius:8px; }
@@ -218,8 +220,8 @@
   .mk-layer .mk-dim { position:absolute; inset:0; background:rgba(22,23,19,.22); }
   .mk-layer .mk-say { position:absolute; margin:0; max-width:min(420px, 86%); padding:9px 13px; border-radius:10px; background:var(--fail); color:#fff; font:600 15px/1.35 var(--sans); box-shadow:0 10px 28px -12px rgba(0,0,0,.55); }
   .mk-layer.chg .mk-say { background:#1D1C1A; color:#fff; }
-  .screen .mk-say.mk-foot { position:absolute; left:8px; right:8px; bottom:8px; z-index:3; margin:0; padding:8px 11px; border-radius:9px; background:var(--fail); color:#fff; font:600 14px/1.35 var(--sans); pointer-events:none; }
-  .screen .mk-say.mk-foot.chg { background:#1D1C1A; }
+  .mk-say.mk-foot { display:block; margin:8px 0 0; padding:9px 12px; border-radius:10px; background:var(--fail); color:#fff; font:600 14px/1.35 var(--sans); }
+  .mk-say.mk-foot.chg { background:#1D1C1A; }
   .mk-layer .mk-cur { position:absolute; width:28px; height:32px; margin:-2px 0 0 -3px; opacity:0; transition:left .55s cubic-bezier(.3,.7,.2,1), top .55s cubic-bezier(.3,.7,.2,1), opacity .2s; filter:drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
   .mk-layer .mk-cur.on { opacity:1; }
   .mk-layer .mk-cur svg { width:28px; height:32px; display:block; position:relative; z-index:1; }
@@ -1811,9 +1813,11 @@ function markLayer(stage, media) {
     cam = { k, tx, ty };
     media.style.transformOrigin = '0 0';
     media.style.transform = k === 1 ? '' : `translate(${tx}px, ${ty}px) scale(${k})`;
+    if (coverEl) { coverEl.style.transformOrigin = '0 0'; coverEl.style.transform = media.style.transform; }
     stage.classList.toggle('mk-zoomed', k > 1);
   };
-  const clearMarks = () => { L.querySelectorAll('.mk-box, .mk-dim, .mk-say').forEach(e => e.remove()); stage.querySelectorAll('.mk-foot').forEach(e => e.remove()); };
+  let coverEl = null;
+  const clearMarks = () => { L.querySelectorAll('.mk-box, .mk-dim, .mk-say').forEach(e => e.remove()); (stage.parentElement || stage).querySelectorAll('.mk-foot').forEach(e => e.remove()); };
   /** The marks, drawn on the screen as the camera now has it. */
   const draw = () => {
     clearMarks();
@@ -1836,7 +1840,8 @@ function markLayer(stage, media) {
     if (!boxes.length) { const d = document.createElement('span'); d.className = 'mk-dim'; L.appendChild(d); }
     const say = document.createElement('p'); say.textContent = m.words;
     // On a phone the sentence sits along the foot, under the picture's own words.
-    if (narrow()) { say.className = 'mk-say mk-foot ' + (m.kind === 'chg' ? 'chg' : 'fail'); stage.appendChild(say); return; }
+    // On a phone the sentence sits under the picture, outside it: it covers nothing of the app.
+    if (narrow()) { say.className = 'mk-say mk-foot ' + (m.kind === 'chg' ? 'chg' : 'fail'); stage.after(say); return; }
     say.className = 'mk-say'; L.appendChild(say);
     // Where it covers no text: above the box, below it, to its right, to its left, else the free corner.
     const W = stage.clientWidth, H = stage.clientHeight;
@@ -1896,6 +1901,20 @@ function markLayer(stage, media) {
       setTimeout(() => { if (c.isConnected) { void c.offsetWidth; c.classList.add('click'); } }, 650);
     },
     unpress() { const c = L.querySelector('.mk-cur'); if (c) c.remove(); },
+    /** The screen as it is now, held over the video: a press that opens a new page plays on the page it was
+        made on, never on the blank one the video shows while the next page loads. */
+    cover() {
+      if (media.tagName !== 'VIDEO' || !media.videoWidth) return false;
+      if (!coverEl) { coverEl = document.createElement('canvas'); coverEl.className = 'mk-cover'; media.after(coverEl); }
+      const W = stage.clientWidth, H = stage.clientHeight, f = frame(), r = devicePixelRatio || 1;
+      coverEl.width = Math.round(W * r); coverEl.height = Math.round(H * r);
+      const g = coverEl.getContext('2d');
+      try { g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H); g.drawImage(media, f.x, f.y, f.w, f.h); } catch (e) { return false; }
+      coverEl.style.transformOrigin = '0 0'; coverEl.style.transform = media.style.transform; coverEl.hidden = false;
+      return true;
+    },
+    uncover() { if (coverEl) coverEl.hidden = true; },
+    covered: () => !!coverEl && !coverEl.hidden,
     /** On a phone, the camera's starting place while a test plays: a little in, on the top of the page. */
     follow() { if (narrow()) look(0.5, 0.3, 1.35); else look(0.5, 0.5, 1); },
     shown: () => !!mark,
@@ -1972,7 +1991,7 @@ async function runPage() {
     const tn = x.tryNext ? R.findIndex(y => y.name === x.tryNext) : -1;
     const tnb = $('trynext'); tnb.hidden = true; tnb.title = tn >= 0 ? `Next test: ${R[tn].title}` : '';
     $('trysent').textContent = '';
-    $('runbody').innerHTML = `<div class="watch"><div><div id="player"><div class="screen starting" id="stage"><img class="still poster" id="poster" alt="" hidden>${pill()}</div><p class="runcap" id="runcap" aria-live="polite"></p></div>${upcard(i)}</div>
+    $('runbody').innerHTML = `<div class="watch"><div><div id="player"><div class="screen starting" id="stage"><img class="still poster" id="poster" alt=""${x.open && x.open.still ? ` src="${esc(x.open.still)}"` : ' hidden'}>${pill()}</div><p class="runcap" id="runcap" aria-live="polite"></p></div>${upcard(i)}</div>
       <section class="grp chapter" id="steps"><h2 class="gh"><span class="nm">${esc(x.short || x.title)}</span><span class="res" id="rres"></span></h2><div id="rsteps"></div></section></div>`;
     $('nextv').onclick = skip;
     if ($('upnext')) $('upnext').onclick = skip;
@@ -2044,10 +2063,13 @@ async function runPage() {
     const shotSrc = before && before.screenshot ? `/watch-files/${encodeURIComponent(x.session)}/${before.screenshot}` : first && first.screenshot && !before ? `/watch-files/${encodeURIComponent(x.session)}/${first.screenshot}` : '';
     const posterSrc = before ? `/watch-files/${encodeURIComponent(x.session)}/snapshots/step-${pad2(before.n)}.png` : shotSrc;
     // The still of where it opens shows at once, in place, until the video's own frame is there.
-    if (posterSrc && $('poster')) { const pz = $('poster'); pz.onerror = () => { pz.onerror = null; if (shotSrc && pz.getAttribute('src') !== shotSrc) pz.src = shotSrc; else pz.hidden = true; }; pz.src = posterSrc; pz.hidden = false; }
+    if (posterSrc && $('poster') && !(x.open && x.open.still)) { const pz = $('poster'); pz.onerror = () => { pz.onerror = null; if (shotSrc && pz.getAttribute('src') !== shotSrc) pz.src = shotSrc; else pz.hidden = true; }; pz.src = posterSrc; pz.hidden = false; }
     $('stage').insertAdjacentHTML('afterbegin', `<video id="vid" muted playsinline preload="auto" src="/watch-files/${esc(x.session)}/${esc(st.video)}"></video>`);
     video = $('vid');
     video.playbackRate = rate;
+    // No time or controls until the video knows its length: never a 0:00 / 0:00.
+    $('player').classList.add('loading');
+    video.addEventListener('loadedmetadata', () => { const pl2 = $('player'); if (pl2) pl2.classList.remove('loading'); }, { once: true });
     // "No video" only once the video itself could not be had.
     video.addEventListener('error', noVideo);
     // Playing for real: the still steps aside, and the play icon (kept hidden while it starts on its own) is back.
@@ -2056,7 +2078,9 @@ async function runPage() {
     video.addEventListener(from > 0 ? 'seeked' : 'loadeddata', () => { const pz = $('poster'); if (pz) pz.remove(); }, { once: true });
     // A calm pace: each step's result holds three seconds before the next. Never a hold before playback has begun:
     // the folded sign-in, and anything ending before where it opens, never hold.
-    pace = pacer(video, () => shown.filter(y => y.tEnd == null || y.tEnd / 1000 > from + 0.05), { onHold: () => { draw(); line(); }, holdMs: 3000 });
+    // And no hold on the step just before the problem: the problem is the next thing to see, and it is not kept waiting.
+    const justBefore = mi > 0 ? shown[mi - 1] : null;
+    pace = pacer(video, () => shown.filter(y => (y.tEnd == null || y.tEnd / 1000 > from + 0.05) && y !== justBefore), { onHold: () => { draw(); line(); }, holdMs: 3000 });
     const layer = markLayer($('stage'), video);
     layer.follow();
     let stopped = false;
@@ -2083,6 +2107,8 @@ async function runPage() {
       for (const a of acts) {
         if (shownActs.has(a) || ms < a.t - 700 || ms > a.t + 400) continue;
         shownActs.add(a);
+        // A press that opens a new page: the screen it was made on stays up until the new page has drawn.
+        if (typeof a.painted === 'number' && a.painted - a.t > 80) { if (layer.cover()) coverTill = a.painted + 150; }
         clearTimeout(gone); layer.press(a); gone = setTimeout(() => layer.unpress(), 2400);
         // The beat on the press itself.
         const wait = Math.max(0, a.t - ms);
@@ -2093,9 +2119,14 @@ async function runPage() {
         }, wait / Math.max(0.25, video.playbackRate));
       }
     };
-    const actLoop = () => { watchActs(); if (video.isConnected) requestAnimationFrame(actLoop); };
+    let coverTill = 0;
+    const actLoop = () => {
+      watchActs();
+      if (coverTill && video.currentTime * 1000 >= coverTill) { coverTill = 0; layer.uncover(); }
+      if (video.isConnected) requestAnimationFrame(actLoop);
+    };
     requestAnimationFrame(actLoop);
-    video.addEventListener('seeking', () => { clearTimeout(beat); beat = null; $('stage').classList.remove('beat'); layer.unpress(); for (const a of acts) if (a.t >= video.currentTime * 1000 - 50) shownActs.delete(a); });
+    video.addEventListener('seeking', () => { clearTimeout(beat); beat = null; coverTill = 0; layer.uncover(); $('stage').classList.remove('beat'); layer.unpress(); for (const a of acts) if (a.t >= video.currentTime * 1000 - 50) shownActs.delete(a); });
     video.addEventListener('ended', () => { if (M && !stopped) stopHere(); });
     video.addEventListener('loadedmetadata', () => { if (from > 0 && video.currentTime < from) video.currentTime = Math.min(from, Math.max(0, video.duration - 0.1)); }, { once: true });
     if (from > 0 && video.readyState >= 1) video.currentTime = from;

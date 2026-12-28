@@ -52,7 +52,10 @@ export type StepRecord = {
 };
 
 /** x, y and box are in the viewport at the moment of the press; scroll is how far the page was scrolled then. */
-export type StepAct = { kind: "click" | "choose"; x: number; y: number; box?: { x: number; y: number; width: number; height: number }; scroll?: { x: number; y: number }; url: string; t: number };
+export type StepAct = { kind: "click" | "choose"; x: number; y: number; box?: { x: number; y: number; width: number; height: number }; scroll?: { x: number; y: number }; url: string; t: number;
+  /** When the press opened a new page: the moment that page first drew, on the video's clock. Until then the
+      video shows a blank page. */
+  painted?: number };
 
 export type FlagRecord = {
   n: number;

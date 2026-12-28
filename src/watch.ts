@@ -292,10 +292,20 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
   if (!opts.byHand) await addMask(SIGN_IN_FIELDS);
   await context.addInitScript(CURSOR_SCRIPT);
   await page.evaluate(CURSOR_SCRIPT).catch(() => {});
+  // A press that opens a new page: when that page first drew, on the video's clock. Between the press and then the
+  // video shows a blank page, which a replay covers with the screen the press happened on.
+  // Read off the video's own frames: the first one after the navigation that is not a near-empty picture (a blank
+  // page compresses to a fraction of the size of a drawn one).
+  let lastAct: StepAct | null = null;
+  page.on("framenavigated", (f) => {
+    const a = lastAct;
+    if (f !== page.mainFrame() || !a || a.painted !== undefined || now() - a.t > 8000) return;
+    waitPaint = { a, ref: lastFrameBytes, since: Date.now() };
+  });
   // What each step touches, kept with the step: where it was pressed, the box of what was pressed,
   // and when, on the video's clock. The replay shows the action there; nothing is ever guessed.
   try {
-    await context.exposeBinding("__retakeAct", (_src, a: unknown) => { const act = cleanAct(a, now()); if (act && current && (current.acts ??= []).length < 12) current.acts.push(act); });
+    await context.exposeBinding("__retakeAct", (_src, a: unknown) => { const act = cleanAct(a, now()); if (act && current && (current.acts ??= []).length < 12) { current.acts.push(act); lastAct = act; } });
     await context.addInitScript(ACT_SCRIPT);
     await page.evaluate(ACT_SCRIPT).catch(() => {});
   } catch { /* another watch on this browser already listens */ }
@@ -309,6 +319,9 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
   const frames: { file: string; t: number }[] = [];
   const writing = new Set<Promise<void>>();
   let latest: Buffer | null = null;
+  /** A press's new page being waited for in the frames, and the size of the last frame before it. */
+  let waitPaint: { a: StepAct; ref: number; since: number } | null = null;
+  let lastFrameBytes = 0;
   let lastFrameAt = 0;
   let frameCount = 0;
   let sending = false;
@@ -335,6 +348,9 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
       writing.add(w);
       void w.finally(() => writing.delete(w));
       latest = buf; lastFrameAt = Date.now(); frameCount++;
+      // The first frame of the new page that has something drawn on it: when its press's page is there.
+      if (waitPaint && (buf.length >= waitPaint.ref * 0.45 || Date.now() - waitPaint.since > 8000)) { waitPaint.a.painted = now(); waitPaint = null; if (steps.length) writeSteps(dir, steps); }
+      if (!waitPaint) lastFrameBytes = buf.length;
       void sendFrame({ data: ev.data, url: page.url() });
     });
     await cdp.send("Page.startScreencast", { format: "jpeg", quality: 60, maxWidth: 1600, maxHeight: 1000, everyNthFrame: 1 });
