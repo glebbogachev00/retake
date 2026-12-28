@@ -13,9 +13,9 @@ import os from "node:os";
 import path from "node:path";
 import { chromium, type Page } from "playwright";
 import { encodePng, type Snapshot } from "../src/watch/compare.js";
-import { writeRun, type RunRecord } from "../src/watch/journey-store.js";
+import { acceptRun, writeRun, type RunRecord } from "../src/watch/journey-store.js";
 import { writeMeta, writeSteps, writeFlagsIn, type StepRecord } from "../src/watch/session.js";
-import { actsOn, outageRun, buildFixShare, changeMarks, doingOf, fixesIn, fixRuns, fixShareReport, NO_BEFORE, PUT_IT_ONLINE, twoTimes } from "../src/watch/fix-share.js";
+import { actsOn, outageRun, pointerIn, buildFixShare, changeMarks, doingOf, fixesIn, fixRuns, fixShareReport, NO_BEFORE, PUT_IT_ONLINE, twoTimes } from "../src/watch/fix-share.js";
 import { watchRoutes } from "../src/ui/watch-routes.js";
 
 const workspace = () => {
@@ -321,6 +321,44 @@ test("an outage is no before: Share offers no fix when the app was only down, an
   assert.ok(!outageRun(path.join(out(root), "watch", "book-4")));
   assert.deepEqual(await fixes(), [{ journey: "book", title: "Book a room" }]);
   assert.equal(fixRuns(root, out(root), "book").before?.session, "book-4", "the before is the real failure, not the outage after it");
+});
+
+test("with no before, a failing step is marked where it differs from the run accepted as normal", () => {
+  const root = workspace();
+  const good = run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "pass"]);
+  acceptRun(root, "book", good.dir, good.session);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "fail"]);
+  const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
+  assert.equal(s.view.before, null, "a passing earlier run is no before");
+  const side = s.view.steps[1].after as { marks: { gap?: boolean }[]; spot: unknown };
+  assert.ok(side.marks.some((m) => m.gap), "the slot where the normal's line is missing, as a ghost");
+  assert.ok(side.spot, "and it is brought forward like the moment of difference");
+  assert.ok(s.view.againstNormal);
+  assert.match(fs.readFileSync(path.join(s.dir, "index.html"), "utf8"), /where it differs from the run accepted as normal/);
+  // Without a normal for that step, nothing is marked (the red frame says where it stopped).
+  const bare = workspace();
+  run(bare, "book-1", "2026-12-21T10:00:00.000Z", ["pass", "fail"]);
+  const t = buildFixShare({ root: bare, outRoot: out(bare), journey: "book" });
+  assert.deepEqual((t.view.steps[1].after as { marks: unknown[] }).marks, []);
+});
+
+test("no cursor is drawn over a picture that already has Watch's own pointer in it", () => {
+  const prev: StepRecord = { n: 1, scenario: null, intent: "x", expect: "", result: "pass", note: "", startedAt: "", endedAt: "", t: 0, tEnd: 0, url: "http://a/one", screenshot: null };
+  const next = { ...prev, n: 2, url: "http://a/two", acts: [{ kind: "click", x: 0.5, y: 0.5, url: "http://a/one", t: 1 }] } as StepRecord;
+  const snap = (masks: { x: number; y: number; width: number; height: number }[]): Snapshot => ({ n: 1, scenario: null, intent: "x", result: "pass", url: "", text: ["a"], shot: "s.png", masks, width: 2000, height: 1250, view: { width: 1000, height: 625 }, t: 0, tEnd: 0, items: [{ box: { x: 0, y: 0, width: 1, height: 0.1 } }] });
+  // Watch keeps its pointer out of the comparison as a mask: the arrow's box with 6px of room, here at 2× pixels.
+  assert.ok(pointerIn(snap([{ x: 100, y: 100, width: 80, height: 88 }])));
+  assert.deepEqual(actsOn(next, [prev, next], [snap([{ x: 100, y: 100, width: 80, height: 88 }])]), []);
+  // With the picture to hand, a pointer's box that the picture shows empty is no pointer (Watch now takes its stills without it).
+  const root = workspace();
+  const r = run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "pass"]);
+  const plain: Snapshot = { ...snap([{ x: 4, y: 4, width: 40, height: 44 }]), width: 64, height: 40, view: { width: 64, height: 40 }, shot: "snapshots/step-01.png" };
+  assert.ok(pointerIn(plain), "by its size alone");
+  assert.ok(!pointerIn(plain, r.dir), "but the picture there is the page's own");
+  assert.equal(actsOn(next, [prev, next], [plain], r.dir).length, 1);
+  // A real mask (a password field) is not a pointer.
+  assert.ok(!pointerIn(snap([{ x: 100, y: 100, width: 600, height: 90 }])));
+  assert.equal(actsOn(next, [prev, next], [snap([{ x: 100, y: 100, width: 600, height: 90 }])]).length, 1);
 });
 
 /** A static server for the folder, as any host would be: files, nothing else. */

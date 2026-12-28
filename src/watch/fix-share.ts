@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 import { brandCss, markFavicon, markSvg } from "../brand.js";
 import { shareRoot } from "../share.js";
 import { compareSnapshots, keyOf, maskEmails, normLine, textDiff, type Snapshot, type StepChange } from "./compare.js";
-import { listJourneys, loadPicture, problemOf, readRuns, readSnapshots, type RunRecord } from "./journey-store.js";
+import { baselineDir, listJourneys, loadPicture, problemOf, readBaseline, readRuns, readSnapshots, type RunRecord } from "./journey-store.js";
 import { readFlagsIn, readJson, readMeta, readSteps, safeId, type StepRecord } from "./session.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -76,6 +76,8 @@ export type FixSide =
 export type FixStep = { name: string; changed: boolean; before: FixSide | null; after: FixSide };
 export type FixRun = { session: string; dir: string; at: string; failed: boolean; record: RunRecord | null };
 export type FixView = {
+  /** With no before: a failing step was marked against the run accepted as normal. */
+  againstNormal?: boolean;
   /** How much of each picture's height holds anything: the lowest line across every step of both
       runs, with a little room, as a share of the picture. The frame shows that much, no empty page. */
   extent: number;
@@ -157,7 +159,7 @@ export function fixRuns(root: string, outRoot: string, journey: string, o: { bef
 
 /** What the page says and shows, from the two runs alone. `copy` puts a
     picture in the page's folder and returns its address there. */
-export function fixView(o: { journey: string; before: FixRun | null; after: FixRun; notes?: boolean; copy: (from: string, as: string) => string | null }): FixView {
+export function fixView(o: { journey: string; before: FixRun | null; after: FixRun; notes?: boolean; copy: (from: string, as: string) => string | null; root?: string }): FixView {
   const { before, after } = o;
   const title = maskEmails(readMeta(after.dir)?.title ?? after.record?.title ?? o.journey);
   const aSteps = readSteps(after.dir), bSteps = before ? readSteps(before.dir) : [];
@@ -190,7 +192,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
       pic, ratio: snap?.width && snap.height ? snap.width / snap.height : null,
       notes: flagsOf(run).filter((f) => f.step === s.n).map((f) => maskEmails(f.note.trim())),
       marks, spot,
-      acts: actsOn(s, all, snaps),
+      acts: actsOn(s, all, snaps, run.dir),
     };
   };
   // Where the before run stopped short: the first step that did not pass.
@@ -261,12 +263,29 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   const sure = headline !== "Did the fix hold?";
   const okReply = `${quoted(title)}: looks right.${before && fixed.length && !stillBroken && sure ? ` ${headline}` : ""}`;
   const fixedAt = before && fixed.length && !stillBroken && sure ? at(fixed[0]) : -1;
+  // With no run from before: a step that fails now is set against the run accepted as normal,
+  // where that step passed, so its picture marks what differs (what is missing, what reads
+  // otherwise) the way the moment of difference does. Without a normal for it, nothing is marked.
+  let againstNormal = false;
+  const base = !before && o.root ? readBaseline(o.root, o.journey) : null;
+  if (base) steps.forEach((st, i) => {
+    const a = pairs[i][1], side = st.after;
+    if (!a || a.result === "pass" || !("n" in side)) return;
+    const sa = snapOf(aSnaps, a.n), sb = base.steps.find((x) => keyOf(x) === keyOf(a) && x.result === "pass");
+    if (!sa || !sb) return;
+    const ch = compareSnapshots([sa], [sb], (x, w) => loadPicture(w === "before" ? after.dir : baselineDir(o.root!, o.journey), x))[0];
+    if (!ch) return;
+    // The run now in the role of "before": what it lacks of the normal, and what it shows otherwise.
+    const m = changeMarks(sa, sb, ch);
+    if (!m.before.length) return;
+    side.marks = m.before; side.spot = m.spot.before; st.changed = true; againstNormal = true;
+  });
   // The frame holds what the pages show, not the empty page under it: the lowest line any step of
   // either run shows, and 32 pixels of room. A picture without line positions keeps it whole.
   const all = [...aSnaps, ...bSnaps].filter((x) => x.shot);
   const lowest = all.map((x) => x.items?.length ? Math.max(...x.items.map((it) => (it.box ? it.box.y + it.box.height : 0))) + 32 / (x.view?.height || x.height || 625) : 1);
   const extent = all.length ? Math.min(1, Math.max(0.35, ...lowest)) : 1;
-  return { journey: o.journey, title, headline, line, sub, before, after, steps, start, okReply, fixedAt, extent };
+  return { journey: o.journey, title, headline, line, sub, before, after, steps, start, okReply, fixedAt, extent, againstNormal };
 }
 
 /** What a step's run recorded it touched, as shares of the viewport, when the session has it:
@@ -274,14 +293,41 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
     sessions say so in steps.json (`acts`) once Watch records them; older ones have none. */
 export type StepAct = { kind: "click" | "choose"; x: number; y: number; box?: Box; url: string; scroll?: { x: number; y: number } };
 
+/** Watch's own drawn pointer was in a still. Watch leaves the pointer out of the comparison as one
+    of the still's masks (its box with 6px of room each side, journeys.ts), whether or not it is in
+    the picture (since 15053b7 stills are taken without it), so a mask of its size (the arrow,
+    28 × 32; the older dot, 18, and press ring, 36) is where to look. With the picture to hand
+    (`dir`), it counts only when that box is dark with the arrow's fill; without, its size alone. */
+const POINTERS: [number, number][] = [[40, 44], [30, 30], [48, 48]];
+export function pointerIn(s: Snapshot, dir?: string): boolean {
+  const k = s.width && s.view?.width ? s.width / s.view.width : 1;
+  const at = s.masks.filter((m) => POINTERS.some(([w, h]) => Math.abs(m.width / k - w) <= 2.5 && Math.abs(m.height / k - h) <= 2.5));
+  if (!at.length) return false;
+  const pic = dir ? loadPicture(dir, s) : null;
+  if (!dir) return true;
+  if (!pic) return false;
+  return at.some((m) => {
+    const x0 = Math.max(0, Math.round(m.x + 6 * k)), y0 = Math.max(0, Math.round(m.y + 6 * k));
+    const x1 = Math.min(pic.width, Math.round(m.x + m.width - 6 * k)), y1 = Math.min(pic.height, Math.round(m.y + m.height - 6 * k));
+    let dark = 0, all = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const o = (y * pic.width + x) * 4; all++;
+      if (pic.data[o] < 60 && pic.data[o + 1] < 60 && pic.data[o + 2] < 60) dark++;
+    }
+    return all > 0 && dark / all > 0.12;
+  });
+}
+
 /** What a step touched on the screen before it: its recorded presses and choices, kept only
     where they happened on the page the previous step ended on, which is the picture they are
     shown on. A step with nothing recorded, or acts on a screen that is not pictured, shows none. */
-export function actsOn(s: StepRecord & { acts?: StepAct[] }, all: StepRecord[], snaps: Snapshot[]): { x: number; y: number; click: boolean; box?: Box; stays?: boolean }[] {
+export function actsOn(s: StepRecord & { acts?: StepAct[] }, all: StepRecord[], snaps: Snapshot[], dir?: string): { x: number; y: number; click: boolean; box?: Box; stays?: boolean }[] {
   const prev = all[all.indexOf(s) - 1];
   if (!prev || !Array.isArray(s.acts) || !s.acts.length) return [];
   const snap = snaps.find((x) => x.n === prev.n && x.shot) ?? null;
   if (!snap && !prev.screenshot) return [];
+  // Watch's own pointer was on the screen when that picture was taken: a second one is not drawn over it.
+  if (snap && pointerIn(snap, dir)) return [];
   const page = (u: string) => u.replace(/#.*$/, "");
   // A press is placed on the picture only where it is sure to be true. The browser scrolls a
   // control into view before pressing it, so on a page that runs past the screen a press may have
@@ -466,7 +512,7 @@ export function buildFixShare(o: { root: string; outRoot: string; journey: strin
     fs.copyFileSync(from, path.join(dir, "v", file));
     return `v/${file}`;
   };
-  const view = fixView({ journey: o.journey, before: runs.before, after: runs.after, notes: o.notes, copy });
+  const view = fixView({ journey: o.journey, before: runs.before, after: runs.after, notes: o.notes, copy, root: o.root });
   fs.writeFileSync(path.join(dir, "index.html"), fixPage(view, { by: o.by }));
   return { name, dir, view };
 }
@@ -540,7 +586,7 @@ export function fixPage(v: FixView, o: { by?: string } = {}): string {
   const frame = (k: "before" | "after", label: string) => `<div class="rt-win frame" id="${k}Shell"><div class="rt-win-top"><div class="rt-dots" aria-hidden="true"><i></i><i></i><i></i></div><span class="rt-label">${label}</span><span class="status" id="${k}Status"></span></div><div class="appbody"><button class="shot" id="${k}View" type="button"><span class="zoomer" id="${k}Zoom"><img class="capture" alt="" id="${k}Pic"><img class="capture next" alt="" id="${k}Next" aria-hidden="true"><span class="spot" id="${k}Spot" aria-hidden="true"></span><span class="marks" id="${k}Marks" aria-hidden="true"></span><span class="cursor" id="${k}Cursor" aria-hidden="true"><img alt="" src="${cursorArrow()}"><i class="ripple"></i></span></span></button><span class="failframe" id="${k}Fail" hidden><span class="failwhy"></span></span><p class="absent" id="${k}Absent" hidden></p></div><ul class="notes" id="${k}Notes" hidden></ul></div>`;
   const checked = v.before
     ? (() => { const t = twoTimes(v.before.at, v.after.at); return `Retake Watch ran the same test, ${quoted(v.title)}, in a real browser twice${t.sameDay ? ` on ${t.day}: before the fix at ${t.before} and after it at ${t.after}` : `: before the fix on ${t.before} and after it on ${t.after}`}. It compared every step of the two runs: whether it passed, the words on the page and the picture. ${v.sub.replace(/^Retake Watch compared both runs of “[^”]*”\. /, "")}`; })()
-    : `Retake Watch ran the test ${quoted(v.title)} in a real browser on ${when(v.after.at)}. ${NO_BEFORE}`;
+    : `Retake Watch ran the test ${quoted(v.title)} in a real browser on ${when(v.after.at)}. ${NO_BEFORE}${v.againstNormal ? " What is marked is where it differs from the run accepted as normal, when that step passed." : ""}`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -661,7 +707,7 @@ function frames(i) {
       $(k + 'View').setAttribute('aria-label', 'See larger: ' + (k === 'before' ? 'before the fix, ' : V.before ? 'after the fix, ' : '') + s.name);
       // With no run to compare, where it failed is the whole screen it stopped on: framed, and why.
       const fail = $(k + 'Fail');
-      fail.hidden = !(!V.before && d.result === 'fail');
+      fail.hidden = !(!V.before && d.result === 'fail' && !(d.marks && d.marks.length));
       if (!fail.hidden) fail.firstChild.textContent = d.status;
       for (const m of d.marks || []) {
         const e = document.createElement('span');
