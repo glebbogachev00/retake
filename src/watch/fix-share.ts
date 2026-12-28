@@ -48,8 +48,10 @@ export type FixSide =
       n: number; of: number; result: "pass" | "fail" | null;
       /** The whole sentence: "Failed. The new booking is not in the list." */
       line: string;
-      /** The few words in the frame's corner: "The new booking is not in the list". */
+      /** The words in the frame's corner: "The new booking is not in the list". */
       status: string;
+      /** The same, short enough for a phone's top bar: the run's words when they are short, else Failed or Passed. */
+      short: string;
       /** fail; pass where the step changed to passing; changed where it passes and looks different; "" otherwise. */
       tone: "pass" | "fail" | "changed" | "";
       pic: string | null; ratio: number | null; notes: string[];
@@ -150,6 +152,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
       n: s.n, of: all.length, result: s.result,
       line: maskEmails(`${word}${different}${said ? ` ${said}` : ""}`),
       status: maskEmails(different ? "Looks different" : said ? said.replace(/\.$/, "") : word.replace(/\.$/, "")),
+      short: maskEmails(different ? "Looks different" : said && said.replace(/\.$/, "").length <= 20 ? said.replace(/\.$/, "") : word.replace(/\.$/, "")),
       tone: s.result === "pass" ? (different ? "changed" : changed ? "pass" : "") : "fail",
       pic, ratio: snap?.width && snap.height ? snap.width / snap.height : null,
       notes: flagsOf(run).filter((f) => f.step === s.n).map((f) => maskEmails(f.note.trim())),
@@ -215,7 +218,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   };
   const line = before && focus && focus[0] && focus[1] && focus[0].result !== focus[1].result || before && stillBroken && focus?.[0] && focus[1]
     ? `Before the fix: ${did(focus![0], before)}. After it: ${did(focus![1], after)}.`
-    : null;
+    : !before && stillBroken && focus?.[1] ? `In this run: ${did(focus[1], after)}.` : null;
   const sub = !before ? NO_BEFORE
     : `Retake Watch compared both runs of ${quoted(title)}. ${!changedNs.length ? "Nothing changed between them." : changedNs.length === 1 ? `Only step ${changedNs[0]} changed.` : `Steps ${list(changedNs)} changed.`}`;
   // It opens on the step the fix is about: the one fixed, else the first that changed, else the one failing.
@@ -330,10 +333,10 @@ export function changeMarks(b: Snapshot, a: Snapshot, change: StepChange): { bef
   return { before, after };
 }
 
-/** A box padded outwards by 8 CSS pixels, or by half the way to the nearest other line, whichever is less. */
+/** A box padded outwards, 12 CSS pixels at the sides and 8 above and below, or by half the way to the nearest other line, whichever is less. */
 function pad(r: Box, s: Snapshot, others: Box[]): Box {
   const vw = s.view?.width || s.width || 1000, vh = s.view?.height || s.height || 625;
-  const px = 8 / vw, py = 8 / vh;
+  const px = 12 / vw, py = 8 / vh;
   const overlapsX = (o: Box) => o.x < r.x + r.width + px && o.x + o.width > r.x - px;
   const overlapsY = (o: Box) => o.y < r.y + r.height + py && o.y + o.height > r.y - py;
   const room = (gaps: number[], full: number) => Math.max(Math.min(full, ...gaps.filter((g) => g >= 0).map((g) => g / 2)), 0);
@@ -443,7 +446,7 @@ ${PAGE_CSS}
 <header class="rt-top"><div class="rt-brand">${markSvg(27)}<span>Retake</span></div><div class="rt-areas"><span class="watch">Watch</span></div><span class="rt-sp"></span><div class="nav"><span class="rt-label">Client review</span><button class="icon" id="more" type="button" aria-label="More options" aria-expanded="false" aria-controls="menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg></button><div class="menu" id="menu" hidden><button id="method" type="button"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9v5" stroke-linecap="round"/><circle cx="10" cy="6.3" r=".6" fill="currentColor"/></svg>How it works</button><button class="rt-theme" id="theme" type="button" aria-label="Theme"></button></div></div></header>
 <main>
 <noscript><p class="no-js">Turn on JavaScript to step through the runs.</p></noscript>
-<div class="intro"><h1 id="headline">${esc(v.headline)}</h1>${v.before ? (v.line ? `<p class="sub">${esc(v.line)}</p>` : "") : `<p class="sub">${esc(NO_BEFORE)}</p>`}</div>
+<div class="intro"><h1 id="headline">${esc(v.headline)}</h1>${v.before ? (v.line ? `<p class="sub">${esc(v.line)}</p>` : "") : `<p class="sub">${esc(NO_BEFORE)}${v.line ? ` ${esc(v.line)}` : ""}</p>`}</div>
 <div id="player" role="group" aria-label="${v.before ? "Play both runs together" : "Play the run"}"><button id="play" class="rt-btn go" type="button" aria-controls="pair"></button><div class="rail" id="rail" aria-label="Choose a step"></div></div>
 <p class="stepname" id="stepName" aria-hidden="true"></p>
 <section class="pair" id="pair" aria-label="${v.before ? "The run before the fix and the run after it" : "How it works now"}">${v.before ? frame("before", "Before the fix") + frame("after", "After the fix") : frame("after", "Now")}</section>
@@ -510,7 +513,7 @@ function show(i) {
     const shell = $(k + 'Shell'), st = $(k + 'Status'), marks = $(k + 'Marks'), absent = $(k + 'Absent'), notes = $(k + 'Notes');
     shell.dataset.result = d && !d.absent ? d.tone : '';
     st.innerHTML = '';
-    if (d && !d.absent) { if (d.result === 'pass' || d.result === 'fail') st.innerHTML = ICON[d.result]; const w = document.createElement('span'); w.textContent = d.status; st.appendChild(w); st.title = d.line; }
+    if (d && !d.absent) { if (d.result === 'pass' || d.result === 'fail') st.innerHTML = ICON[d.result]; const w = document.createElement('span'); w.className = 'long'; w.textContent = d.status; st.appendChild(w); const sh = document.createElement('span'); sh.className = 'short'; sh.textContent = d.short; st.appendChild(sh); st.title = d.line; }
     $(k + 'View').hidden = !has; absent.hidden = !!has;
     if (has) {
       $(k + 'Pic').src = d.pic;
@@ -520,6 +523,7 @@ function show(i) {
       for (const m of d.marks || []) {
         const e = document.createElement('span');
         e.className = (m.gap ? 'gap ' : 'bracket ') + (d.tone || 'changed');
+        if (m.gap) { const t = document.createElement('span'); t.className = 'gaplabel'; t.textContent = 'Missing here'; e.appendChild(t); }
         Object.assign(e.style, { left: m.x * 100 + '%', top: m.y * 100 + '%', width: m.width * 100 + '%', height: m.gap ? '0' : m.height * 100 + '%' });
         marks.appendChild(e);
       }
@@ -640,12 +644,16 @@ main{margin:0 auto;width:min(var(--wrap),calc(100% - 56px));padding:clamp(28px,6
 .rt-win{border-radius:11px;box-shadow:var(--shadow-sm);overflow:hidden;background:var(--panel)}.rt-win-top{height:40px;padding:0 16px;gap:11px}
 .rt-dots i{width:7px;height:7px}.rt-win-top .rt-label{font-size:11px;letter-spacing:.055em;color:var(--ink);flex:none}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}.alone .pair{grid-template-columns:minmax(0,680px)}
-.alone #player,.alone .actions,.alone .stepname{max-width:680px}
+.alone .actions,.alone .stepname{max-width:680px}
 .appbody{position:relative;background:var(--soft);overflow:hidden;width:100%}
 .shot{cursor:zoom-in;position:relative;display:block;width:100%}.shot:focus-visible{outline-offset:-3px}.capture{display:block;width:100%;height:auto;pointer-events:none}
 .marks{position:absolute;inset:0;pointer-events:none}
 .bracket{position:absolute;pointer-events:none;border:2px solid var(--amber);border-radius:7px;z-index:3}.bracket.pass{border-color:var(--pass)}.bracket.fail{border-color:var(--fail)}
-.gap{position:absolute;pointer-events:none;border-top:2px dashed var(--amber);z-index:3}.gap.fail{border-top-color:var(--fail)}
+/* Over the app's own (light) picture, so in the light theme's colours whatever the page's theme. */
+.gap{position:absolute;pointer-events:none;border-top:2px dashed #8a601e;z-index:3}.gap.fail{border-top-color:#b5432f}
+.gaplabel{position:absolute;left:50%;top:-1px;transform:translate(-50%,-50%);padding:0 6px;background:#fffefa;color:#8a601e;font:600 10px/1.3 var(--sans);letter-spacing:.01em;white-space:nowrap;border-radius:3px}
+.gap.fail .gaplabel{color:#b5432f}
+.status .short{display:none}
 .absent{margin:0;display:grid;place-items:center;min-height:140px;aspect-ratio:16/10;padding:24px;text-align:center;color:var(--muted);font-size:14px}
 .notes{margin:0;padding:8px 16px 10px;list-style:none;font-size:13px;color:var(--amber-ink);border-top:1px solid var(--line)}
 .status{margin-left:auto;min-width:0;font-size:13px;line-height:1.2;font-weight:550;letter-spacing:-.1px;display:inline-flex;align-items:center;gap:6px;color:var(--muted);white-space:nowrap}
@@ -686,7 +694,7 @@ dialog::backdrop{background:rgba(22,24,19,.36)}.dialoghead{display:flex;align-it
  #player{gap:15px;margin-bottom:14px}.rail{gap:6px}.stop{font-size:12.5px;gap:6px}.stop .pip{width:7px;height:7px}.stop[aria-current=step] .pip{box-shadow:0 0 0 2.5px var(--amber-soft)}
  #play{width:88px;padding:0 9px;font-size:13px;height:41px;min-height:41px;gap:4px}#play svg{width:15px;height:15px}
  .actions{margin-top:14px;gap:9px}.actions>.rt-btn.go,.actions>.quiet{padding:0 12px;font-size:14px;min-height:44px;min-width:0}
- .dialoghead{padding:12px 15px 7px 19px}.dialogbody{padding:1px 19px 19px}.rt-btn{padding:0 15px}.replyrow{flex-direction:column;align-items:stretch;gap:13px}.replyrow .rt-btn{width:100%}.bracket{border-width:1.6px;border-radius:5px}.gap{border-top-width:1.6px}.absent{min-height:110px;font-size:13px}}
+ .dialoghead{padding:12px 15px 7px 19px}.dialogbody{padding:1px 19px 19px}.rt-btn{padding:0 15px}.replyrow{flex-direction:column;align-items:stretch;gap:13px}.replyrow .rt-btn{width:100%}.bracket{border-width:1.6px;border-radius:5px}.gap{border-top-width:1.6px}.gaplabel{font-size:8.5px;padding:0 4px}.status .long{display:none}.status .short{display:inline}.absent{min-height:110px;font-size:13px}}
 @media(max-width:370px){.rt-top{padding-inline:12px;gap:12px;height:44px}.nav .rt-label{font-size:8.5px}.rt-brand{font-size:16px}main{width:calc(100% - 24px);padding:11px 0}.intro h1{font-size:24px}.pair{gap:8px}.actions{gap:5px;margin-top:9px}.rt-win-top{height:28px}.rt-dots{display:none}#player{gap:11px;margin-bottom:8px}#play{width:76px;height:39px;min-height:39px;font-size:12.5px;padding:0 5px;gap:2px}.rail{gap:4px}.stop{font-size:12px;gap:4px;min-height:40px}.status{font-size:11.5px}}
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important}}
 `;

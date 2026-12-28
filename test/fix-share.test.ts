@@ -202,6 +202,7 @@ test("a failing run with no before names its step in words, and Still an issue i
   run(root, "book-1", "2026-12-21T10:00:00.000Z", ["pass", "fail"]);
   const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
   assert.equal(s.view.headline, "In “Book a room”, saving the booking fails.");
+  assert.equal(s.view.line, "In this run: the new booking is not in the list.", "the whole sentence under the headline");
   const html = fs.readFileSync(path.join(s.dir, "index.html"), "utf8");
   assert.match(html, /id="ok" type="button">Looks right<\/button><button class="rt-btn go" id="issue"/);
 });
@@ -266,6 +267,7 @@ test("each window marks its own lines: what is new after, what is gone before, a
   assert.equal(m.before.filter((x) => !x.gap).length, 1);
   const gap = m.before.find((x) => x.gap)!;
   assert.ok(gap && gap.y > 0.40 && gap.y < 0.45, "between the two rows it would sit between");
+  assert.match(fs.readFileSync(path.join(import.meta.dirname, "..", "src", "watch", "fix-share.ts"), "utf8"), /t\.textContent = 'Missing here'/, "the line says what it is");
   // Padded, never into the line above: the count's box stops short of the heading.
   const count = m.after[0];
   assert.ok(count.y > 0.15 + 0.03 && count.y < 0.2, "padded outwards, but not as far as the heading");
@@ -303,10 +305,12 @@ test("the page works from disk and over http: pictures load, nothing outside is 
       const name = () => page.$eval(".stop[aria-current=step]", (e) => e.getAttribute("title"));
       assert.equal(await name(), "Save the booking", "it opens on the step that changed");
       assert.deepEqual(await page.$$eval(".stop", (els) => els.map((e) => e.textContent)), ["Open Rooms", "Save the booking"], "the steps by name");
-      assert.equal(await page.textContent("#beforeStatus"), "The new booking is not in the list");
+      assert.equal(await page.textContent("#beforeStatus .long"), "The new booking is not in the list");
+      assert.equal(await page.textContent("#beforeStatus .short"), "Failed", "short enough for a phone's top bar");
       assert.equal(await page.getAttribute("#beforeShell", "data-result"), "fail");
       assert.equal(await page.getAttribute("#beforeStatus", "title"), "Failed. The new booking is not in the list.");
-      assert.equal(await page.textContent("#afterStatus"), "Saved and listed");
+      assert.equal(await page.textContent("#afterStatus .long"), "Saved and listed");
+      assert.equal(await page.textContent("#afterStatus .short"), "Saved and listed", "short words stay as they are");
       assert.equal(await page.getAttribute("#afterShell", "data-result"), "pass");
       assert.ok(await page.$eval("#beforePic", (i) => (i as HTMLImageElement).naturalWidth > 0), "the before picture loads under the page's own rules");
       assert.equal((await page.textContent("#play"))?.trim(), "Play", "opening on the last step earns no Replay");
@@ -314,7 +318,7 @@ test("the page works from disk and over http: pictures load, nothing outside is 
       const depth = await page.evaluate("history.length");
       await page.keyboard.press("ArrowLeft");
       assert.equal(await name(), "Open Rooms");
-      assert.equal(await page.textContent("#afterStatus"), "9 rooms listed");
+      assert.equal(await page.textContent("#afterStatus .long"), "9 rooms listed");
       assert.equal(await page.getAttribute("#afterShell", "data-result"), "", "an unchanged step is not marked");
       assert.match(page.url(), /#step-1$/);
       await page.keyboard.press("ArrowRight");
@@ -358,8 +362,11 @@ test("the page works from disk and over http: pictures load, nothing outside is 
       const base = url.replace(/index\.html$/, "");
       assert.deepEqual(asked.filter((u) => !u.startsWith(base)), [], `nothing outside the folder (${url})`);
       assert.deepEqual(errors, []);
-      // A phone: one column, no sideways scroll.
+      // On a laptop every step is named on the rail.
+      assert.equal(await page.evaluate("document.body.classList.contains('compact')"), false);
+      // A phone: one column, no sideways scroll, the short status in the top bar.
       await page.setViewportSize({ width: 390, height: 844 });
+      assert.equal(await page.$eval("#beforeStatus .long", (e) => getComputedStyle(e).display), "none");
       assert.equal(await page.$eval(".pair", (e) => getComputedStyle(e).gridTemplateColumns.split(" ").length), 1);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390));
       await ctx.close();
