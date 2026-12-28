@@ -320,3 +320,86 @@ test("a request is answered by the first pass after it was saved, even if a late
   assert.equal(passedAfter(root, "book", "2026-12-28T10:05:00Z"), "2026-12-28T10:20:00Z");
   assert.equal(passedAfter(root, "book", "2026-12-28T10:30:00Z"), null, "saved after its last pass: still open");
 });
+
+// ---------- the second review: no flicker, a ring that never jumps, how it got there ----------
+
+test("opening Watch it shows the moment's still, never “No video” while the video loads, and no play icon while it starts by itself; “No video” only when the video cannot be had", { timeout: 60_000 }, async () => {
+  const J = { project: "p", projects: [], journeys: [{ name: "book" }], run: [row("book", { status: "failed", failAt: 2, session: "s1", mark: MARK, pic: { src: "/watch-files/s1/shots/step-02.jpg", width: 10, height: 6, boxes: [], mark: "fail" } })], story: story({ broke: ["book"] }), status: "" };
+  const steps = STEPS.map((y) => ({ ...y, screenshot: `shots/step-0${y.n}.jpg` }));
+  const w = await windowOn(J, { sessions: { s1: { video: "v.webm", steps } } });
+  // Slow to arrive, as a real one can be.
+  await w.pg.route("http://p.test/**/*.webm", async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); return r.fulfill({ contentType: "video/webm", body: fs.readFileSync(VIDEO) }); });
+  await w.pg.goto("http://p.test/watch/run#1");
+  await w.pg.waitForSelector("#stage");
+  assert.equal(await w.pg.locator("#stage .empty").count(), 0, "never “No video” while it loads");
+  await w.pg.waitForSelector("#vid");
+  // The kept screen of the step before where it opens (its result), at once, never the end first.
+  assert.equal(await w.pg.getAttribute("#poster", "src"), "/watch-files/s1/snapshots/step-01.png");
+  assert.equal(await w.pg.$eval("#stage", (e) => e.classList.contains("starting")), true);
+  assert.equal(await w.pg.locator(".pl-big:visible").count(), 0, "no play icon while it starts by itself");
+  await w.close();
+
+  const gone = await windowOn(J, { sessions: { s1: { video: "missing.webm", steps } } });
+  await gone.pg.route("http://p.test/**/missing.webm", (r) => r.fulfill({ status: 404, body: "" }));
+  await gone.pg.goto("http://p.test/watch/run#1");
+  await gone.pg.waitForSelector("#stage .empty", { timeout: 10_000 });
+  assert.equal(await gone.pg.textContent("#stage .empty"), "No video for this one.");
+  await gone.close();
+});
+
+test("it opens two steps before the problem (the sign-in still folded), and nothing holds before it starts to play", { timeout: 60_000 }, async () => {
+  const steps = [
+    { n: 1, intent: "Sign in", result: "pass", note: "", t: 0, tEnd: 1500 },
+    { n: 2, intent: "Open Rooms", result: "pass", note: "", t: 1800, tEnd: 2600 },
+    { n: 3, intent: "Open Juniper", result: "pass", note: "", t: 3000, tEnd: 3800 },
+    { n: 4, intent: "Press Book", result: "pass", note: "", t: 4200, tEnd: 5000 },
+    { n: 5, intent: "Save", result: "pass", note: "", t: 5400, tEnd: 6200 },
+  ];
+  const mark = { n: 5, t: 5400, tEnd: 6200, kind: "chg", words: "“Included” now reads “£40”.", boxes: [{ x: 0.5, y: 0.5, width: 0.1, height: 0.05 }] };
+  const J = { project: "p", projects: [], journeys: [{ name: "book" }], run: [row("book", { status: "changed", session: "s1", mark })], story: story({ different: ["book"] }), status: "" };
+  const w = await windowOn(J, { sessions: { s1: { video: "v.webm", steps } } });
+  await w.pg.goto("http://p.test/watch/run#1");
+  await w.pg.waitForFunction(`window.__seeks.length > 0`);
+  assert.equal(await w.pg.evaluate(`window.__seeks[0]`), 2.7, "Open Juniper's start, a moment before: two steps before Save");
+  assert.equal(await w.pg.evaluate(`document.querySelector("#rsteps .row.step.fold .t").textContent`), "Signed in");
+  await w.close();
+});
+
+test("on a phone: the camera follows the action a little in, and the problem's box is drawn only once the zoom has settled, with a thin line that clears the heading above it", { timeout: 60_000 }, async () => {
+  const heading = { x: 0.1, y: 0.2, width: 0.3, height: 0.06 };
+  const marked = { x: 0.1, y: 0.268, width: 0.35, height: 0.04 };
+  const mark = { ...MARK, boxes: [marked], lines: [heading, marked] };
+  const J = { project: "p", projects: [], journeys: [{ name: "book" }], run: [row("book", { status: "failed", failAt: 2, session: "s1", mark })], story: story({ broke: ["book"] }), status: "" };
+  const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps: STEPS } } });
+  await w.pg.goto("http://p.test/watch/run#1");
+  await w.pg.waitForSelector("#vid");
+  assert.match(await w.pg.$eval("#vid", (e) => (e as HTMLElement).style.transform), /scale\(1\.35\)/, "a gentle camera while it plays");
+  await w.pg.waitForSelector(".mk-layer.on", { timeout: 10_000 });
+  assert.equal(await w.pg.locator(".mk-box").count(), 0, "no box while the camera moves");
+  await w.pg.waitForSelector(".mk-box", { timeout: 2000 });
+  assert.match(await w.pg.$eval("#vid", (e) => (e as HTMLElement).style.transform), /scale\((?!1\.35\))[\d.]+\)/, "zoomed further on the problem");
+  assert.equal(await w.pg.$eval(".mk-box", (e) => getComputedStyle(e).borderTopWidth), "2px", "a thin line, whatever the zoom");
+  // The heading's bottom, on the screen through the same camera, is above the ring.
+  const ringTop = await w.pg.$eval(".mk-box", (e) => e.getBoundingClientRect().top);
+  const headBottom = await w.pg.evaluate(`(() => { const v = document.getElementById("vid"), s = document.getElementById("stage"), r = s.getBoundingClientRect();
+    const k = Math.min(r.width / v.videoWidth, r.height / v.videoHeight), fy = (r.height - v.videoHeight * k) / 2, m = new DOMMatrix(getComputedStyle(v).transform);
+    return r.top + (fy + ${heading.y + heading.height} * v.videoHeight * k) * m.a + m.f; })()`) as number;
+  assert.ok(ringTop >= headBottom - 0.5, `the ring (${ringTop}) clears the heading (${headBottom})`);
+  assert.equal(await w.pg.locator(".mk-foot").count(), 1, "the sentence along the foot, its own size");
+  await w.close();
+});
+
+test("on a laptop the sentence is placed where it covers no words", { timeout: 60_000 }, async () => {
+  const rows = Array.from({ length: 6 }, (_, k) => ({ x: 0.1, y: 0.42 + k * 0.08, width: 0.8, height: 0.05 }));
+  const mark = { ...MARK, boxes: [{ x: 0.1, y: 0.3, width: 0.3, height: 0.05 }], lines: [{ x: 0.1, y: 0.3, width: 0.3, height: 0.05 }, ...rows] };
+  const J = { project: "p", projects: [], journeys: [{ name: "book" }], run: [row("book", { status: "failed", failAt: 2, session: "s1", mark })], story: story({ broke: ["book"] }), status: "" };
+  const w = await windowOn(J, { sessions: { s1: { video: "v.webm", steps: STEPS } } });
+  await w.pg.goto("http://p.test/watch/run#1");
+  await w.pg.waitForSelector(".mk-layer.on .mk-say", { timeout: 10_000 });
+  const clash = await w.pg.evaluate(`(() => { const v = document.getElementById("vid"), s = document.getElementById("stage"), r = s.getBoundingClientRect(), say = document.querySelector(".mk-say").getBoundingClientRect();
+    const k = Math.min(r.width / v.videoWidth, r.height / v.videoHeight), fx = (r.width - v.videoWidth * k) / 2, fy = (r.height - v.videoHeight * k) / 2;
+    return ${JSON.stringify(rows)}.filter(b => { const x = r.left + fx + b.x * v.videoWidth * k, y = r.top + fy + b.y * v.videoHeight * k, w = b.width * v.videoWidth * k, h = b.height * v.videoHeight * k;
+      return say.left < x + w && say.right > x && say.top < y + h && say.bottom > y; }).length; })()`);
+  assert.equal(clash, 0, "the label covers none of the rows");
+  await w.close();
+});

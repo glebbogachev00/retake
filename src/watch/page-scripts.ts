@@ -134,10 +134,11 @@ export const CURSOR_SCRIPT = `(() => {
     // The press, unmistakable: an amber ring that opens out from the point, then fades.
     const ring = document.createElement("div");
     ring.setAttribute("data-retake", "cursor");
-    set(ring, { position: "fixed", left: e.clientX + "px", top: e.clientY + "px", width: "56px", height: "56px", margin: "-28px 0 0 -28px", "border-radius": "50%", border: "3px solid #E8A33D", background: "rgba(232,163,61,.18)", "box-sizing": "border-box", "pointer-events": "none", "z-index": "2147483646", transition: "transform .7s ease-out, opacity .7s ease-out", transform: "scale(.3)", opacity: "1" });
+    // A filled amber dot that opens out with its ring, holds, then fades.
+    set(ring, { position: "fixed", left: e.clientX + "px", top: e.clientY + "px", width: "56px", height: "56px", margin: "-28px 0 0 -28px", "border-radius": "50%", border: "3px solid #E8A33D", background: "rgba(232,163,61,.55)", "box-sizing": "border-box", "pointer-events": "none", "z-index": "2147483646", transition: "transform .4s ease-out, opacity .5s ease-out .5s", transform: "scale(.2)", opacity: "1" });
     root.appendChild(ring);
-    requestAnimationFrame(() => requestAnimationFrame(() => set(ring, { transform: "scale(1.15)", opacity: "0" })));
-    setTimeout(() => ring.remove(), 900);
+    requestAnimationFrame(() => requestAnimationFrame(() => set(ring, { transform: "scale(1)", opacity: "0" })));
+    setTimeout(() => ring.remove(), 1200);
   };
   addEventListener("mousemove", move, { capture: true, passive: true });
   addEventListener("mousedown", press, { capture: true, passive: true });

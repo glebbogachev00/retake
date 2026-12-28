@@ -209,8 +209,10 @@
   /* What a replay marks over the picture: the part that is wrong brought forward, the rest dimmed a little. */
   .mk-layer { position:absolute; inset:0; pointer-events:none; z-index:2; }
   /* While the reason shows, nothing else sits on the picture: Play is the button under it. */
-  .screen.mk-on .pl-big, .screen.beat .pl-big { display:none !important; }
-  .mk-layer .mk-box { position:absolute; box-sizing:content-box; border:3px solid var(--fail); border-radius:8px; margin:-9px 0 0 -9px; padding:6px; }
+  .screen.mk-on .pl-big, .screen.beat .pl-big, .screen.starting .pl-big { display:none !important; }
+  .screen img.poster { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; z-index:1; background:var(--soft); }
+  .runcap { margin:8px 2px 0; min-height:1.4em; font-size:var(--small); font-weight:600; color:var(--ink); }
+  .mk-layer .mk-box { position:absolute; box-sizing:border-box; border:2px solid var(--fail); border-radius:8px; }
   .mk-layer.chg .mk-box { border-color:var(--amber); }
   .mk-layer .mk-box.first { box-shadow:0 0 0 9999px rgba(22,23,19,.34); }
   .mk-layer .mk-dim { position:absolute; inset:0; background:rgba(22,23,19,.22); }
@@ -221,9 +223,10 @@
   .mk-layer .mk-cur { position:absolute; width:28px; height:32px; margin:-2px 0 0 -3px; opacity:0; transition:left .55s cubic-bezier(.3,.7,.2,1), top .55s cubic-bezier(.3,.7,.2,1), opacity .2s; filter:drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
   .mk-layer .mk-cur.on { opacity:1; }
   .mk-layer .mk-cur svg { width:28px; height:32px; display:block; position:relative; z-index:1; }
-  .mk-layer .mk-cur i { position:absolute; left:3px; top:2px; width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%; border:3px solid #E8A33D; background:rgba(232,163,61,.18); opacity:0; transform:scale(.3); }
-  .mk-layer .mk-cur.click i { animation:mkring .8s ease-out; }
-  @keyframes mkring { 0% { opacity:1; transform:scale(.3); } 100% { opacity:0; transform:scale(1.2); } }
+  .mk-layer .mk-cur i { position:absolute; left:3px; top:2px; width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%; border:3px solid #E8A33D; background:rgba(232,163,61,.55); box-sizing:border-box; opacity:0; transform:scale(.2); }
+  /* The press, unmistakable: a filled amber dot opens out with its ring, holds a moment, then fades. */
+  .mk-layer .mk-cur.click i { animation:mkring 1.1s ease-out forwards; }
+  @keyframes mkring { 0% { opacity:1; transform:scale(.2); } 45% { opacity:1; transform:scale(1); } 100% { opacity:0; transform:scale(1.15); } }
   @media (prefers-reduced-motion: reduce) { .mk-layer .mk-cur { transition:none; } .mk-layer .mk-cur.click i { animation:none; opacity:.9; transform:scale(1); } }
   .screen video, .screen img.still { transition:transform .5s var(--ease); }
   .row.step.fold .t { color:var(--muted); }
@@ -1776,68 +1779,125 @@ function closeup(C, room = 720) {
 // ---------- the run: every test, one after another ----------
 /** Retake's drawn arrow (the same shape as its demos' and the recorded cursor), for a press shown over a picture. */
 const ARROW = '<svg viewBox="0 0 28 32" aria-hidden="true"><path d="M3 2 L3 26 L9.5 20 L14 30 L18.5 28 L14 18.5 L23 18.5 Z" fill="#1D1C1A" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>';
-/** What a replay marks over the app's own picture, in a layer of its own: the boxes around what is wrong (the
-    first brought forward, the rest of the frame dimmed a little), the one sentence that says it, and a press
-    where a step touched the screen. Positions are shares of the frame, laid over where the picture really is
-    inside its box. On a phone the picture zooms to the part that matters while the reason shows. */
+/** What a replay marks over the app's own picture, in a layer of its own that is never zoomed: the box around
+    what is wrong (a thin line of a fixed width, the rest of the frame dimmed a little), the one sentence that
+    says it, placed where it covers no text, and a press where a step touched the screen. Positions are shares
+    of the frame, laid over where the picture really is inside its box. On a phone a gentle camera follows
+    each press (about 1.35×), and the stop zooms further onto the problem; the box is drawn only once the
+    camera has settled, in its coordinates, so it never jumps. */
 function markLayer(stage, media) {
   const L = document.createElement('div');
   L.className = 'mk-layer'; L.setAttribute('aria-hidden', 'true');
   stage.appendChild(L);
-  let mark = null, zoomed = false;
+  let mark = null, cam = { k: 1, tx: 0, ty: 0 }, settle = null, token = 0;
+  const narrow = () => stage.clientWidth < 560;
   const size = () => media.tagName === 'VIDEO' ? [media.videoWidth, media.videoHeight] : [media.naturalWidth, media.naturalHeight];
-  /** Where the picture sits in the stage (it is fitted whole). */
+  /** Where the picture sits in the stage, unzoomed (it is fitted whole). */
   const frame = () => {
     const W = stage.clientWidth, H = stage.clientHeight, [w, h] = size();
     if (!w || !h) return { x: 0, y: 0, w: W, h: H };
     const k = Math.min(W / w, H / h);
     return { x: (W - w * k) / 2, y: (H - h * k) / 2, w: w * k, h: h * k };
   };
-  const place = (el, b) => { const f = frame(); el.style.left = (f.x + b.x * f.w) + 'px'; el.style.top = (f.y + b.y * f.h) + 'px'; el.style.width = (b.width * f.w) + 'px'; el.style.height = (b.height * f.h) + 'px'; };
-  const zoom = on => {
-    const boxes = mark && mark.boxes || [];
-    const narrow = stage.clientWidth < 560 && boxes.length;
-    if (!on || !narrow) { media.style.transform = L.style.transform = ''; stage.classList.remove('mk-zoomed'); zoomed = false; return; }
-    const f = frame(), x0 = Math.min(...boxes.map(b => b.x)), y0 = Math.min(...boxes.map(b => b.y)), x1 = Math.max(...boxes.map(b => b.x + b.width)), y1 = Math.max(...boxes.map(b => b.y + b.height));
-    const bw = (x1 - x0) * f.w, bh = (y1 - y0) * f.h, W = stage.clientWidth, H = stage.clientHeight;
-    const k = Math.max(1, Math.min(3, (W * 0.86) / Math.max(bw, 1), (H * 0.62) / Math.max(bh, 1)));
-    const cx = f.x + (x0 + x1) / 2 * f.w, cy = f.y + (y0 + y1) / 2 * f.h;
-    // Centred on what matters, never past the picture's own edges.
-    const tx = Math.min(0, Math.max(W - W * k, W / 2 - cx * k)), ty = Math.min(0, Math.max(H - H * k, H * 0.42 - cy * k));
-    media.style.transformOrigin = L.style.transformOrigin = '0 0';
-    media.style.transform = L.style.transform = `translate(${tx}px, ${ty}px) scale(${k})`;
-    stage.classList.add('mk-zoomed'); zoomed = true;
+  /** A point of the frame (shares) on the screen, through the camera. */
+  const at = (x, y) => { const f = frame(); return [(f.x + x * f.w) * cam.k + cam.tx, (f.y + y * f.h) * cam.k + cam.ty]; };
+  const rect = b => { const [x0, y0] = at(b.x, b.y), [x1, y1] = at(b.x + b.width, b.y + b.height); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
+  /** Point the camera at a part of the frame (shares), at a zoom; never past the picture's edges. */
+  const look = (cx, cy, k) => {
+    const W = stage.clientWidth, H = stage.clientHeight, f = frame();
+    k = Math.max(1, k);
+    const px = f.x + cx * f.w, py = f.y + cy * f.h;
+    const tx = Math.min(0, Math.max(W - W * k, W / 2 - px * k)), ty = Math.min(0, Math.max(H - H * k, H / 2 - py * k));
+    cam = { k, tx, ty };
+    media.style.transformOrigin = '0 0';
+    media.style.transform = k === 1 ? '' : `translate(${tx}px, ${ty}px) scale(${k})`;
+    stage.classList.toggle('mk-zoomed', k > 1);
+  };
+  const clearMarks = () => { L.querySelectorAll('.mk-box, .mk-dim, .mk-say').forEach(e => e.remove()); stage.querySelectorAll('.mk-foot').forEach(e => e.remove()); };
+  /** The marks, drawn on the screen as the camera now has it. */
+  const draw = () => {
+    clearMarks();
+    const m = mark; if (!m) return;
+    const boxes = m.boxes || [];
+    const PAD = 6;
+    const others = (m.lines || []).map(rect);
+    boxes.forEach((b, i) => {
+      const r = rect(b), el = document.createElement('span');
+      // Room around the words it marks, but never onto the words beside it (a heading just above).
+      const apart = (t) => !(t.x < r.x + r.w && t.x + t.w > r.x && t.y < r.y + r.h && t.y + t.h > r.y);
+      const near = others.filter(apart).filter(t => t.x < r.x + r.w + PAD && t.x + t.w > r.x - PAD);
+      const above = Math.min(PAD, ...near.filter(t => t.y + t.h <= r.y).map(t => (r.y - (t.y + t.h)) / 2 - 1));
+      const below = Math.min(PAD, ...near.filter(t => t.y >= r.y + r.h).map(t => (t.y - (r.y + r.h)) / 2 - 1));
+      const pu = Math.max(1, above), pd = Math.max(1, below);
+      el.className = 'mk-box' + (i ? '' : ' first');
+      el.style.left = (r.x - PAD) + 'px'; el.style.top = (r.y - pu) + 'px'; el.style.width = (r.w + PAD * 2) + 'px'; el.style.height = (r.h + pu + pd) + 'px';
+      L.appendChild(el);
+    });
+    if (!boxes.length) { const d = document.createElement('span'); d.className = 'mk-dim'; L.appendChild(d); }
+    const say = document.createElement('p'); say.textContent = m.words;
+    // On a phone the sentence sits along the foot, under the picture's own words.
+    if (narrow()) { say.className = 'mk-say mk-foot ' + (m.kind === 'chg' ? 'chg' : 'fail'); stage.appendChild(say); return; }
+    say.className = 'mk-say'; L.appendChild(say);
+    // Where it covers no text: above the box, below it, to its right, to its left, else the free corner.
+    const W = stage.clientWidth, H = stage.clientHeight;
+    const text = (m.lines || []).map(rect), b = boxes[0] ? rect(boxes[0]) : { x: 14, y: 14, w: 0, h: 0 };
+    const G = PAD + 8;
+    // Near the box first, on one line, then wrapped narrower; a corner of the picture only when nothing near is free.
+    const near = (sw, sh) => [[b.x, b.y - G - sh], [b.x + b.w - sw, b.y - G - sh], [b.x + b.w + G, b.y + b.h / 2 - sh / 2], [b.x - G - sw, b.y + b.h / 2 - sh / 2], [b.x, b.y + b.h + G], [b.x + b.w - sw, b.y + b.h + G], [b.x + b.w + G, b.y - G - sh], [b.x + b.w + G, b.y + b.h + G]];
+    const corners = (sw, sh) => [[8, 8], [W - sw - 8, 8], [8, H - sh - 8], [W - sw - 8, H - sh - 8]];
+    let free = null;
+    for (const mw of [420, 260, 190]) {
+      say.style.maxWidth = mw + 'px';
+      const sw = Math.min(say.offsetWidth, W - 16), sh = say.offsetHeight;
+      const ok = ([x, y]) => x >= 6 && y >= 6 && x + sw <= W - 6 && y + sh <= H - 6 && !(x < b.x + b.w + PAD && x + sw > b.x - PAD && y < b.y + b.h + PAD && y + sh > b.y - PAD) && !text.some(t => x < t.x + t.w && x + sw > t.x && y < t.y + t.h && y + sh > t.y);
+      free = near(sw, sh).find(ok);
+      if (!free) {
+        // The nearest free place around it: searched outward, so the sentence stays by what it is about.
+        const cx = b.x + b.w / 2, cy = b.y + b.h / 2; let best = null, bd = Infinity;
+        for (let y = 6; y + sh <= H - 6; y += 10) for (let x = 6; x + sw <= W - 6; x += 16) {
+          const d = Math.hypot(x + sw / 2 - cx, y + sh / 2 - cy);
+          if (d < bd && d < 260 && ok([x, y])) { bd = d; best = [x, y]; }
+        }
+        free = best;
+      }
+      if (free) break;
+    }
+    if (!free) { say.style.maxWidth = '420px'; const sw = Math.min(say.offsetWidth, W - 16), sh = say.offsetHeight; free = corners(sw, sh).find(([x, y]) => !text.some(t => x < t.x + t.w && x + sw > t.x && y < t.y + t.h && y + sh > t.y)) || [8, 8]; }
+    say.style.left = free[0] + 'px'; say.style.top = free[1] + 'px';
   };
   const api = {
-    /** The reason and its boxes, brought forward. */
+    /** The reason and its box, brought forward; on a phone, once the camera has settled on it. */
     show(m) {
-      mark = m; L.innerHTML = ''; L.className = 'mk-layer on ' + (m.kind === 'chg' ? 'chg' : 'fail'); stage.classList.add('mk-on');
+      mark = m; L.className = 'mk-layer on ' + (m.kind === 'chg' ? 'chg' : 'fail'); stage.classList.add('mk-on');
+      clearMarks(); clearTimeout(settle);
       const boxes = m.boxes || [];
-      boxes.forEach((b, i) => { const el = document.createElement('span'); el.className = 'mk-box' + (i ? '' : ' first'); place(el, b); L.appendChild(el); });
-      if (!boxes.length) { const d = document.createElement('span'); d.className = 'mk-dim'; L.appendChild(d); }
-      const say = document.createElement('p'); say.className = 'mk-say'; say.textContent = m.words; L.appendChild(say);
-      zoom(true);
-      // Zoomed, the sentence stays its own size: it sits along the foot of the picture, outside the zoom.
-      if (zoomed) { say.remove(); say.className = 'mk-say mk-foot ' + (m.kind === 'chg' ? 'chg' : 'fail'); stage.appendChild(say); return; }
-      // The sentence sits by the first box, where there is room: under it, else above it; with no box, along the top.
-      const f = frame(), b = boxes[0];
-      if (b) {
-        const sh = say.offsetHeight || 40, below = f.y + (b.y + b.height) * f.h + 10, above = f.y + b.y * f.h - sh - 10;
-        say.style.top = (below + sh < stage.clientHeight / (zoomed ? 1 : 1) - 4 || above < 4 ? below : above) + 'px';
-        say.style.left = Math.max(8, Math.min(f.x + b.x * f.w, f.x + f.w - say.offsetWidth - 8)) + 'px';
-      } else { say.style.top = (f.y + 14) + 'px'; say.style.left = (f.x + 14) + 'px'; }
+      if (narrow() && boxes.length) {
+        const f = frame(), W = stage.clientWidth, H = stage.clientHeight;
+        const x0 = Math.min(...boxes.map(b => b.x)), y0 = Math.min(...boxes.map(b => b.y)), x1 = Math.max(...boxes.map(b => b.x + b.width)), y1 = Math.max(...boxes.map(b => b.y + b.height));
+        // Room around it, so the words next to it (a heading just above) clear the line.
+        const bw = (x1 - x0) * f.w + 48, bh = (y1 - y0) * f.h + 56;
+        const k = Math.max(1, Math.min(2.6, (W * 0.9) / bw, (H * 0.55) / bh));
+        look((x0 + x1) / 2, (y0 + y1) / 2, k);
+        const mine = ++token;
+        // Drawn once the camera has stopped moving (its glide is half a second).
+        settle = setTimeout(() => { if (mine === token && mark === m) draw(); }, 560);
+      } else draw();
     },
-    hide() { mark = null; L.innerHTML = ''; L.className = 'mk-layer'; stage.classList.remove('mk-on'); stage.querySelectorAll('.mk-foot').forEach(e => e.remove()); zoom(false); },
-    /** A press where a step touched the screen: the arrow goes there, then the ring opens out from the point. */
+    hide() { mark = null; token++; clearTimeout(settle); clearMarks(); L.className = 'mk-layer'; stage.classList.remove('mk-on'); if (!narrow()) look(0.5, 0.5, 1); },
+    /** A press where a step touched the screen: on a phone the camera goes there first; the arrow arrives, then
+        the ring opens out from the point. */
     press(a) {
+      if (narrow()) look(a.x, a.y, 1.35);
       let c = L.querySelector('.mk-cur');
       if (!c) { c = document.createElement('span'); c.className = 'mk-cur'; c.innerHTML = ARROW + '<i></i>'; L.appendChild(c); }
-      const f = frame();
+      const [x, y] = at(a.x, a.y);
       c.classList.remove('click'); c.classList.add('on');
-      c.style.left = (f.x + a.x * f.w) + 'px'; c.style.top = (f.y + a.y * f.h) + 'px';
+      c.style.left = x + 'px'; c.style.top = y + 'px';
       setTimeout(() => { if (c.isConnected) { void c.offsetWidth; c.classList.add('click'); } }, 650);
     },
     unpress() { const c = L.querySelector('.mk-cur'); if (c) c.remove(); },
+    /** On a phone, the camera's starting place while a test plays: a little in, on the top of the page. */
+    follow() { if (narrow()) look(0.5, 0.3, 1.35); else look(0.5, 0.5, 1); },
     shown: () => !!mark,
   };
   addEventListener('resize', () => { if (mark && L.isConnected) api.show(mark); });
@@ -1912,7 +1972,7 @@ async function runPage() {
     const tn = x.tryNext ? R.findIndex(y => y.name === x.tryNext) : -1;
     const tnb = $('trynext'); tnb.hidden = true; tnb.title = tn >= 0 ? `Next test: ${R[tn].title}` : '';
     $('trysent').textContent = '';
-    $('runbody').innerHTML = `<div class="watch"><div><div id="player"><div class="screen" id="stage"><span class="empty">No video for this one.</span>${pill()}</div></div>${upcard(i)}</div>
+    $('runbody').innerHTML = `<div class="watch"><div><div id="player"><div class="screen starting" id="stage"><img class="still poster" id="poster" alt="" hidden>${pill()}</div><p class="runcap" id="runcap" aria-live="polite"></p></div>${upcard(i)}</div>
       <section class="grp chapter" id="steps"><h2 class="gh"><span class="nm">${esc(x.short || x.title)}</span><span class="res" id="rres"></span></h2><div id="rsteps"></div></section></div>`;
     $('nextv').onclick = skip;
     if ($('upnext')) $('upnext').onclick = skip;
@@ -1958,27 +2018,47 @@ async function runPage() {
       if (!video) return;
       const ms = video.currentTime * 1000; let s = null; for (const y of steps) if (y.t <= ms + 1) s = y;
       if (s && folded.includes(s)) s = folded[0];
+      const cap = $('runcap');
+      if (cap) { const done = s && s.tEnd != null && ms >= s.tEnd - 1; const w = !s ? '' : folded.includes(s) ? 'Signing in' : `${stepWords(s.intent)}${done ? (s.result === 'fail' ? ' · broke' : ' ✓') : ''}`; if (cap.textContent !== w) cap.textContent = w; }
       $('rsteps').querySelectorAll('.row.step').forEach(r => {
         r.classList.toggle('playing', !!s && +r.dataset.n === s.n);
-        r.classList.toggle('ahead', r.dataset.end != null && video.currentTime < Number(r.dataset.end) && !video.ended);
+        r.classList.toggle('ahead', r.dataset.end != null && video.currentTime < Number(r.dataset.end) - 0.1 && !video.ended);
       });
     };
     // No video, but a picture of each step: the run still plays, step by step, picture by picture, each with its name.
     const shots = steps.filter(y => y.screenshot);
     if ((!st || !st.video) && shots.length && x.session) { stills(i, x.session, shots.filter(y => !folded.includes(y) || y === folded.at(-1)), steps, M, folded.map(y => y.n)); return; }
-    // Nothing to show at all: the run goes on by itself, unless the person came here to try it.
-    if (!st || !st.video) { $('rsteps').onclick = null; if (auto) nextUp(); return; }
+    // Nothing to show at all: said only now that it is known, and the run goes on by itself, unless the person came here to try it.
+    const noVideo = () => { const sg = $('stage'); if (!sg) return; sg.classList.remove('starting'); sg.querySelectorAll('video, .poster').forEach(e => e.remove()); if (!sg.querySelector('.empty')) sg.insertAdjacentHTML('afterbegin', '<span class="empty">No video for this one.</span>'); };
+    if (!st || !st.video) { noVideo(); $('rsteps').onclick = null; if (auto) nextUp(); return; }
+    // Where it opens: two steps before the one that broke or changed (the sign-in still folded), so the person
+    // sees how it got there; else past the sign-in.
+    const shown = steps.filter(y => !folded.includes(y));
+    const mi = M ? shown.findIndex(y => y.n === M.n) : -1;
+    const first = mi >= 0 ? shown[Math.max(0, mi - 2)] : shown[0];
+    const from = first && (M || folded.length) ? Math.max(0, first.t / 1000 - 0.3) : 0;
+    // The still of the moment it opens on, as the video's poster while it loads: never a blank or a grey box.
+    // The screen as the step before it ended (its kept result), else that step's own picture.
+    const before = steps.filter(y => first && y.n < first.n).at(-1) || null;
+    const pad2 = n => String(n).padStart(2, '0');
+    const shotSrc = before && before.screenshot ? `/watch-files/${encodeURIComponent(x.session)}/${before.screenshot}` : first && first.screenshot && !before ? `/watch-files/${encodeURIComponent(x.session)}/${first.screenshot}` : '';
+    const posterSrc = before ? `/watch-files/${encodeURIComponent(x.session)}/snapshots/step-${pad2(before.n)}.png` : shotSrc;
+    // The still of where it opens shows at once, in place, until the video's own frame is there.
+    if (posterSrc && $('poster')) { const pz = $('poster'); pz.onerror = () => { pz.onerror = null; if (shotSrc && pz.getAttribute('src') !== shotSrc) pz.src = shotSrc; else pz.hidden = true; }; pz.src = posterSrc; pz.hidden = false; }
     $('stage').insertAdjacentHTML('afterbegin', `<video id="vid" muted playsinline preload="auto" src="/watch-files/${esc(x.session)}/${esc(st.video)}"></video>`);
-    $('stage').querySelector('.empty').remove();
     video = $('vid');
     video.playbackRate = rate;
-    // A calm pace: each step's result holds three seconds before the next.
-    // The folded sign-in never holds: only the steps a person reads.
-    pace = pacer(video, () => steps.filter(y => !folded.includes(y)), { onHold: () => { draw(); line(); }, holdMs: 3000 });
+    // "No video" only once the video itself could not be had.
+    video.addEventListener('error', noVideo);
+    // Playing for real: the still steps aside, and the play icon (kept hidden while it starts on its own) is back.
+    video.addEventListener('playing', () => { const sg = $('stage'); if (sg) { sg.classList.remove('starting'); const pz = $('poster'); if (pz) pz.remove(); } }, { once: true });
+    // Its own frame at the place it opens is there: the still is no longer needed, playing or not.
+    video.addEventListener(from > 0 ? 'seeked' : 'loadeddata', () => { const pz = $('poster'); if (pz) pz.remove(); }, { once: true });
+    // A calm pace: each step's result holds three seconds before the next. Never a hold before playback has begun:
+    // the folded sign-in, and anything ending before where it opens, never hold.
+    pace = pacer(video, () => shown.filter(y => y.tEnd == null || y.tEnd / 1000 > from + 0.05), { onHold: () => { draw(); line(); }, holdMs: 3000 });
     const layer = markLayer($('stage'), video);
-    // Where it opens: at the step that broke or changed (a moment before it), else past the sign-in.
-    const after = steps.find(y => !folded.includes(y));
-    const from = M ? Math.max(0, M.t / 1000 - 1.2) : folded.length && after ? Math.max(0, after.t / 1000 - 0.2) : 0;
+    layer.follow();
     let stopped = false;
     const stopAt = M ? (M.tEnd != null ? M.tEnd / 1000 : null) : null;
     // On the problem: the video stops at its result, boxes what is wrong with the reason on it, and waits for the person.
@@ -2033,7 +2113,7 @@ async function runPage() {
     drawNow = draw; draw();
     // Only a browser that will not play on its own stops the run; a play cut short by a hold does not.
     // Opening further in, it plays once it is there, never from 0:00 first.
-    const playNow = () => { if (auto && at === i) video.play().catch(e => { if (e && e.name === 'NotAllowedError') { auto = false; draw(); } }); };
+    const playNow = () => { if (auto && at === i) video.play().catch(e => { if (e && e.name === 'NotAllowedError') { auto = false; const sg = $('stage'); if (sg) sg.classList.remove('starting'); draw(); } }); else { const sg = $('stage'); if (sg) sg.classList.remove('starting'); } };
     if (from > 0 && Math.abs(video.currentTime - from) > 0.3) { let went = false; const once = () => { if (!went) { went = true; playNow(); } }; video.addEventListener('seeked', once, { once: true }); setTimeout(once, 4000); }
     else playNow();
   }
@@ -2043,7 +2123,7 @@ async function runPage() {
       different it stops, with what is wrong boxed and said, until the person goes on. */
   function stills(i, session, shots, steps, M, foldNs = []) {
     const stage = $('stage');
-    stage.querySelector('.empty')?.remove();
+    stage.querySelector('.empty')?.remove(); stage.querySelector('.poster')?.remove(); stage.classList.remove('starting');
     stage.insertAdjacentHTML('afterbegin', `<img class="still" id="still" alt="">`);
     stage.insertAdjacentHTML('afterend', `<div class="stillbar"><button class="pl-ic" id="stillpp" type="button" aria-label="Pause"></button><p class="stillcap" id="stillcap" aria-live="polite"></p><span class="stillnote">Pictures only: this run kept no video</span></div>`);
     let k = 0, t = null, playing = auto, pt = null;

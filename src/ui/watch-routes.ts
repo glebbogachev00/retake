@@ -189,7 +189,10 @@ const readJsonFile = <T>(f: string): T | null => { try { return JSON.parse(fs.re
     (shares of the frame) around what it is about. A changed line is boxed where it is now; a failure is
     boxed on what was there in the normal and is gone, else on the line its check is about. No box when
     none is known: nothing is ever guessed. Null for a run with nothing wrong, or none recorded. */
-export type Mark = { n: number; t: number; tEnd: number | null; kind: "fail" | "chg"; words: string; boxes: Box[]; outage?: boolean };
+export type Mark = { n: number; t: number; tEnd: number | null; kind: "fail" | "chg"; words: string; boxes: Box[]; outage?: boolean;
+  /** Where the frame's own words are (shares), so the sentence is placed where it covers none. */
+  lines?: Box[] };
+const linesOf = (snap: Snapshot | undefined): Box[] => (snap?.items ?? []).flatMap((it) => it?.box ? [it.box] : []).slice(0, 160);
 function markOf(last: RunRecord | null, baseline: Baseline | null): Mark | null {
   if (!last?.dir || !fs.existsSync(last.dir) || (last.status !== "failed" && last.status !== "changed")) return null;
   const steps = readSteps(last.dir), snaps = readSnapshots(last.dir);
@@ -200,7 +203,7 @@ function markOf(last: RunRecord | null, baseline: Baseline | null): Mark | null 
     const st = c ? steps.find((x) => x.n === c.n) : undefined;
     if (!c || !st) return null;
     const after = snaps.find((x) => x.n === c.n && x.shot === c.after) ?? snaps.find((x) => x.n === c.n);
-    return { n: c.n, t: st.t, tEnd: st.tEnd, kind: "chg", words: full(describeChange(c)), boxes: changedBoxes(after, c).slice(0, 3) };
+    return { n: c.n, t: st.t, tEnd: st.tEnd, kind: "chg", words: full(describeChange(c)), boxes: changedBoxes(after, c).slice(0, 3), lines: linesOf(after) };
   }
   const f = steps.find((x) => x.result === "fail");
   if (!f) return null;
@@ -228,7 +231,7 @@ function markOf(last: RunRecord | null, baseline: Baseline | null): Mark | null 
     });
     if (best >= 0) about = [boxOf(after, best)!];
   }
-  return { n: f.n, t: f.t, tEnd: f.tEnd, kind: "fail", words: full(p.broke || "It broke here."), boxes: gone.length ? gone : about };
+  return { n: f.n, t: f.t, tEnd: f.tEnd, kind: "fail", words: full(p.broke || "It broke here."), boxes: gone.length ? gone : about, lines: linesOf(after) };
 }
 
 /** A picture's size, read from its header: PNG or JPEG. */
