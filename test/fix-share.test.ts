@@ -420,7 +420,7 @@ test("the page works from disk and over http: pictures load, nothing outside is 
       // Then the difference comes forward: dimmed around, zoomed in, and it holds.
       await page.waitForSelector("#afterShell.spotlit", { timeout: 3000 });
       const t1 = Date.now();
-      assert.match((await page.$eval("#afterZoom", (e) => (e as HTMLElement).style.transform)), /scale\(1\.[5-9]|scale\(2\)/);
+      assert.match((await page.$eval("#afterZoom", (e) => (e as HTMLElement).style.transform)), /scale\((1\.[2-9]|2)/);
       assert.ok(await page.$eval("#afterSpot", (e) => e.classList.contains("on")));
       await page.waitForFunction(() => document.getElementById("play")!.textContent!.trim() === "Replay", null, { timeout: 9000 });
       const held = Date.now() - t1;

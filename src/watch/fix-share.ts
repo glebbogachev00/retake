@@ -70,12 +70,15 @@ export type FixSide =
       /** What the step touched on the screen before it (the previous step's picture), as Watch
          recorded it: where it was pressed, or the list chosen from. Empty when nothing was
          recorded or it happened on a screen that is not pictured. Never made up. */
-      acts: { x: number; y: number; click: boolean }[];
+      acts: { x: number; y: number; click: boolean; box?: Box }[];
     }
   | { absent: string };
 export type FixStep = { name: string; changed: boolean; before: FixSide | null; after: FixSide };
 export type FixRun = { session: string; dir: string; at: string; failed: boolean; record: RunRecord | null };
 export type FixView = {
+  /** How much of each picture's height holds anything: the lowest line across every step of both
+      runs, with a little room, as a share of the picture. The frame shows that much, no empty page. */
+  extent: number;
   journey: string; title: string; headline: string;
   /** The line under the headline, when there is one: what the step did before the fix and after. */
   line: string | null;
@@ -258,7 +261,12 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   const sure = headline !== "Did the fix hold?";
   const okReply = `${quoted(title)}: looks right.${before && fixed.length && !stillBroken && sure ? ` ${headline}` : ""}`;
   const fixedAt = before && fixed.length && !stillBroken && sure ? at(fixed[0]) : -1;
-  return { journey: o.journey, title, headline, line, sub, before, after, steps, start, okReply, fixedAt };
+  // The frame holds what the pages show, not the empty page under it: the lowest line any step of
+  // either run shows, and 32 pixels of room. A picture without line positions keeps it whole.
+  const all = [...aSnaps, ...bSnaps].filter((x) => x.shot);
+  const lowest = all.map((x) => x.items?.length ? Math.max(...x.items.map((it) => (it.box ? it.box.y + it.box.height : 0))) + 32 / (x.view?.height || x.height || 625) : 1);
+  const extent = all.length ? Math.min(1, Math.max(0.35, ...lowest)) : 1;
+  return { journey: o.journey, title, headline, line, sub, before, after, steps, start, okReply, fixedAt, extent };
 }
 
 /** What a step's run recorded it touched, as shares of the viewport, when the session has it:
@@ -269,7 +277,7 @@ export type StepAct = { kind: "click" | "choose"; x: number; y: number; box?: Bo
 /** What a step touched on the screen before it: its recorded presses and choices, kept only
     where they happened on the page the previous step ended on, which is the picture they are
     shown on. A step with nothing recorded, or acts on a screen that is not pictured, shows none. */
-export function actsOn(s: StepRecord & { acts?: StepAct[] }, all: StepRecord[], snaps: Snapshot[]): { x: number; y: number; click: boolean }[] {
+export function actsOn(s: StepRecord & { acts?: StepAct[] }, all: StepRecord[], snaps: Snapshot[]): { x: number; y: number; click: boolean; box?: Box }[] {
   const prev = all[all.indexOf(s) - 1];
   if (!prev || !Array.isArray(s.acts) || !s.acts.length) return [];
   const snap = snaps.find((x) => x.n === prev.n && x.shot) ?? null;
@@ -287,7 +295,12 @@ export function actsOn(s: StepRecord & { acts?: StepAct[] }, all: StepRecord[], 
     return wholePage ? { x: a.x, y: a.y } : null;
   };
   return s.acts.filter((a) => a && (a.kind === "click" || a.kind === "choose") && typeof a.url === "string" && typeof a.x === "number" && typeof a.y === "number" && page(a.url) === page(prev.url))
-    .flatMap((a) => { const at = placed(a); return at && at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1 ? [{ x: at.x, y: at.y, click: a.kind === "click" }] : []; })
+    .flatMap((a) => {
+      const at = placed(a);
+      if (!at || at.x < 0 || at.x > 1 || at.y < 0 || at.y > 1) return [];
+      const box = a.box ? { x: a.box.x + (at.x - a.x), y: a.box.y + (at.y - a.y), width: a.box.width, height: a.box.height } : undefined;
+      return [{ x: at.x, y: at.y, click: a.kind === "click", ...(box ? { box } : {}) }];
+    })
     .slice(0, 6);
 }
 
@@ -518,7 +531,7 @@ function themeSource(): string {
     runs or this file: it goes in as JSON and onto the page as text, never
     as markup. */
 export function fixPage(v: FixView, o: { by?: string } = {}): string {
-  const data = JSON.stringify({ title: v.title, headline: v.headline, okReply: v.okReply, steps: v.steps, start: v.start, before: !!v.before, fixedAt: v.fixedAt, failing: v.after.failed, diffAt: diffAt(v) })
+  const data = JSON.stringify({ title: v.title, headline: v.headline, okReply: v.okReply, steps: v.steps, start: v.start, before: !!v.before, fixedAt: v.fixedAt, failing: v.after.failed, diffAt: diffAt(v), extent: v.extent })
     .replace(/</g, "\\u003c").replace(/[\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0).toString(16));
   const x = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 10M5 15L15 5"/></svg>';
   const close = (what: string) => `<button class="icon" type="button" aria-label="Close ${what}" data-dismiss>${x}</button>`;
@@ -629,6 +642,9 @@ function picture(k, d, soft) {
 // The rest of a window for a step: its words, its marks, or why there is nothing.
 function frames(i) {
   const s = V.steps[i], said = [];
+  // Each frame is as tall as the pages' content, the empty page under it cropped.
+  const shown = slots.map((x) => s[x]).find((x) => x && x.ratio);
+  for (const k of slots) { const ab = $(k + 'Shell').querySelector('.appbody'); if (shown) ab.style.setProperty('--frame', String(shown.ratio / (V.extent || 1))); else ab.style.removeProperty('--frame'); }
   for (const k of slots) {
     const d = s[k], has = d && !d.absent && d.pic;
     const shell = $(k + 'Shell'), st = $(k + 'Status'), marks = $(k + 'Marks'), absent = $(k + 'Absent'), notes = $(k + 'Notes');
@@ -643,14 +659,17 @@ function frames(i) {
       for (const m of d.marks || []) {
         const e = document.createElement('span');
         e.className = (m.gap ? 'ghost ' : 'bracket ') + (d.tone || 'changed') + (m.main ? ' main' : '');
-        if (m.gap) { const t = document.createElement('span'); t.className = 'gaplabel'; t.textContent = 'Missing here'; e.appendChild(t); const z = d.spot && d.spot.zoom; if (z && m.width) e.style.setProperty('--at', Math.max(1, (z.x - m.x) * 100) + '%'); }
+        const z = d.spot && d.spot.zoom;
+        if (z && m.width) e.style.setProperty('--at', Math.max(1, (z.x - m.x) * 100) + '%');
+        if (m.gap) { const t = document.createElement('span'); t.className = 'gaplabel'; t.textContent = 'Missing here'; e.appendChild(t); }
+        else if (m.main && d.tone === 'pass') { const t = document.createElement('span'); t.className = 'addlabel'; t.textContent = 'Added'; e.appendChild(t); }
         Object.assign(e.style, { left: m.x * 100 + '%', top: m.y * 100 + '%', width: m.width * 100 + '%', height: m.height * 100 + '%' });
         marks.appendChild(e);
       }
     } else {
       absent.textContent = d && d.absent ? d.absent : 'No picture was kept of this step.';
       const other = slots.map((x) => s[x]).find((x) => x && x.ratio);
-      absent.style.aspectRatio = other ? String(other.ratio) : '';
+      absent.style.aspectRatio = other ? String(other.ratio / (V.extent || 1)) : '';
     }
     notes.hidden = !(d && d.notes && d.notes.length); notes.innerHTML = '';
     if (d && d.notes) for (const t of d.notes) { const li = document.createElement('li'); li.textContent = 'Note: ' + t; notes.appendChild(li); }
@@ -666,11 +685,12 @@ function frames(i) {
 // centred on what it looks at, never shows past a picture's edge, and keeps all of it in the frame.
 function camera(box, most, instant) {
   let t = '';
+  const E = V.extent || 1;
   if (box) {
-    const f = Math.max(1, Math.min(most, 0.96 / box.width, 0.9 / box.height));
+    const f = Math.max(1, Math.min(most, 0.96 / box.width, 0.9 * E / box.height));
     const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-    const clamp = (v) => Math.max(1 - f, Math.min(0, v));
-    if (f > 1.001) t = 'translate(' + clamp(0.5 - f * cx) * 100 + '%,' + clamp(0.5 - f * cy) * 100 + '%) scale(' + f + ')';
+    const tx = Math.max(1 - f, Math.min(0, 0.5 - f * cx)), ty = Math.max(E - f, Math.min(0, E / 2 - f * cy));
+    if (f > 1.001) t = 'translate(' + tx * 100 + '%,' + ty * 100 + '%) scale(' + f + ')';
   }
   for (const k of slots) { const z = $(k + 'Zoom'); z.classList.toggle('instant', !!instant); if (instant) void z.offsetWidth; z.style.transform = t; }
 }
@@ -683,8 +703,11 @@ function pressArea(i) {
   if (!s) return null;
   const d = (s.after && !s.after.absent && s.after.acts.length ? s.after : s.before && !s.before.absent ? s.before : null);
   if (!d || !d.acts || !d.acts.length) return null;
+  // The point pressed and the start of the control it was on, so the words it starts with are never
+  // cut: on a wide control (a whole row) that means less zoom, never a cropped name.
   const pad = 0.14;
-  return union(d.acts.map((a) => ({ x: a.x - pad, y: a.y - pad, width: pad * 2, height: pad * 2 })));
+  return union(d.acts.flatMap((a) => [{ x: a.x - pad, y: a.y - pad, width: pad * 2, height: pad * 2 },
+    a.box ? { x: Math.max(0, a.box.x - 0.02), y: a.box.y, width: Math.max(0.01, a.x - a.box.x + 0.02), height: a.box.height } : null]));
 }
 // The moment of difference: the rest of each picture recedes, the change stays bright, and both
 // windows come in onto the whole changed row. Any other step: no dimming.
@@ -699,9 +722,14 @@ function spot(i, on, instant) {
     const b = s.bright;
     Object.assign(sp.style, { left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.width * 100 + '%', height: b.height * 100 + '%' });
     sp.classList.add('on');
-    zoom.push(b);
+    zoom.push(s.zoom);
   }
-  if (on) camera(union(zoom), ZOOM, instant);
+  if (on) {
+    // The row's own leading lines (its time, its title, the New tag), wide enough to read the
+    // "Missing here" and "Added" beside them; its far end may be cropped.
+    const z = union(zoom);
+    camera(z && { x: Math.max(0, z.x - 0.02), y: z.y - 0.03, width: Math.max(z.width + 0.04, 0.42), height: z.height + 0.06 }, ZOOM, instant);
+  }
 }
 let spotTimer = null;
 // A step, at once: what pressing it on the rail, the arrows, or a link does.
@@ -735,7 +763,7 @@ async function cursor(k, acts, tok) {
     if (a.click) { c.classList.remove('click'); void c.offsetWidth; c.classList.add('click'); await wait(CLICK, tok); }
   }
 }
-const FADE = 260, MOVE = 650, CLICK = 420, HOLD = 3800, DIFF = 6000, ZOOM = 1.8, CAM = 1.35;
+const FADE = 260, MOVE = 650, CLICK = 420, HOLD = 3800, DIFF = 6000, ZOOM = 2, CAM = 1.35;
 let run = 0;
 const wait = (ms, tok) => new Promise((ok, no) => setTimeout(() => (tok === run ? ok() : no(new Error('stopped'))), ms));
 // One step, played: the cursor does what the step did on the screen before it, the result fades in,
@@ -843,7 +871,7 @@ const PAGE_CSS = `
 button,textarea{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation;border:0;background:none;padding:0}
 button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--amber-ink);outline-offset:3px}button:disabled{cursor:default;opacity:.42}button:active:not(:disabled){transform:translateY(1px)}
 figure,h1,h2,p{margin:0}svg{flex:none;display:block}p{text-wrap:pretty}h1{text-wrap:balance}a{color:inherit}
-body{--wrap:1000px;--ctrl:44px}
+body{--wrap:1000px;--ctrl:44px}@media(min-width:1440px){body{--wrap:1280px}}
 .rt-top{height:66px;position:relative;gap:23px;padding:0 max(28px,calc((100% - var(--wrap))/2))}.rt-brand{font-size:20px;gap:9px}
 .watch{font-size:14px;font-weight:550;border-bottom:2px solid var(--amber);display:flex;align-items:center;margin-bottom:-1px;padding-top:2px}
 .nav{display:flex;align-items:center;gap:7px;position:relative}.nav .rt-label{font-size:10px;color:var(--muted)}
@@ -859,7 +887,7 @@ main{margin:0 auto;width:min(var(--wrap),calc(100% - 56px));padding:clamp(28px,6
 .rt-dots i{width:7px;height:7px}.rt-win-top .rt-label{font-size:11px;letter-spacing:.055em;color:var(--ink);flex:none}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}.alone .pair{grid-template-columns:minmax(0,680px)}
 .alone .actions,.alone .stepname{max-width:680px}
-.appbody{position:relative;background:var(--soft);overflow:hidden;width:100%}
+.appbody{position:relative;background:var(--soft);overflow:hidden;width:100%;aspect-ratio:var(--frame,auto)}
 .shot{cursor:zoom-in;position:relative;display:block;width:100%}.shot:focus-visible{outline-offset:-3px}.capture{display:block;width:100%;height:auto;pointer-events:none}
 /* Each picture sits in a layer that can ease in onto the change; the next picture fades in over it. */
 .zoomer{position:relative;display:block;transform-origin:0 0;transition:transform .65s cubic-bezier(.3,.7,.2,1)}.zoomer.instant{transition:none}
@@ -873,7 +901,8 @@ main{margin:0 auto;width:min(var(--wrap),calc(100% - 56px));padding:clamp(28px,6
 .marks{position:absolute;inset:0;pointer-events:none}
 .bracket{position:absolute;pointer-events:none;border:2px solid var(--amber);border-radius:7px;z-index:3}.bracket.pass{border-color:var(--pass)}.bracket.fail{border-color:var(--fail)}
 /* Over the app's own (light) picture, so in the light theme's colours whatever the page's theme. */
-.bracket.main.pass{background:rgba(93,111,72,.13)}.bracket.main.fail{background:rgba(181,67,47,.10)}
+.bracket.main.pass{background:rgba(93,111,72,.18)}
+.addlabel{position:absolute;left:var(--at,10%);top:0;transform:translateY(-118%);padding:0 5px;border-radius:3px;background:#fffefa;color:#4a5c37;font:650 10px/1.3 var(--sans);letter-spacing:.01em;white-space:nowrap}.bracket.main.fail{background:rgba(181,67,47,.10)}
 .ghost{position:absolute;pointer-events:none;z-index:3;border:1.5px dashed #b5432f;border-radius:6px;background:rgba(181,67,47,.09);display:flex;align-items:center;padding-left:var(--at,10%)}
 .ghost:not(.fail){border-color:#8a601e;background:rgba(221,165,71,.12)}
 .gaplabel{color:#b5432f;font:650 10px/1.1 var(--sans);letter-spacing:.01em;white-space:nowrap}
