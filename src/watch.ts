@@ -34,7 +34,7 @@ import {
   type FlagRecord, type SessionMeta, type Speed, type StepAct, type StepRecord,
 } from "./watch/session.js";
 import { CURSOR_SCRIPT, maskScript } from "./watch/page-scripts.js";
-import { humanPace } from "./watch/pace.js";
+import { humanPace, onPress } from "./watch/pace.js";
 import { readWindow } from "./ui/guard.js";
 
 export type WatchOptions = {
@@ -297,6 +297,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
   // Read off the video's own frames: the first one after the navigation that is not a near-empty picture (a blank
   // page compresses to a fraction of the size of a drawn one).
   let lastAct: StepAct | null = null;
+  let pendingPress: { t: number; still: string | null; at: number } | null = null;
   page.on("framenavigated", (f) => {
     const a = lastAct;
     if (f !== page.mainFrame() || !a || a.painted !== undefined || now() - a.t > 8000) return;
@@ -305,12 +306,31 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
   // What each step touches, kept with the step: where it was pressed, the box of what was pressed,
   // and when, on the video's clock. The replay shows the action there; nothing is ever guessed.
   try {
-    await context.exposeBinding("__retakeAct", (_src, a: unknown) => { const act = cleanAct(a, now()); if (act && current && (current.acts ??= []).length < 12) { current.acts.push(act); lastAct = act; } });
+    await context.exposeBinding("__retakeAct", (_src, a: unknown) => {
+      // The time and still kept just before the action, when Retake made the press: the screen it was made on.
+      const pre = pendingPress && Date.now() - pendingPress.at < 4000 ? pendingPress : null;
+      pendingPress = null;
+      const act = cleanAct(a, pre ? pre.t : now());
+      if (act && pre?.still) act.still = pre.still;
+      if (act && current && (current.acts ??= []).length < 12) { current.acts.push(act); lastAct = act; }
+    });
     await context.addInitScript(ACT_SCRIPT);
     await page.evaluate(ACT_SCRIPT).catch(() => {});
   } catch { /* another watch on this browser already listens */ }
   // A person's pace: the cursor reaches a thing before it is pressed, and text is typed, not pasted.
-  if (!opts.byHand) humanPace(page);
+  if (!opts.byHand) {
+    humanPace(page);
+    // A still of the screen just before each press (without the drawn cursor), and the time just before it.
+    let pressN = 0;
+    onPress(page, async () => {
+      const t = now();
+      if (ended || !current || pressN >= 60) { pendingPress = { t, still: null, at: Date.now() }; return; }
+      const rel = `shots/press-${String(++pressN).padStart(3, "0")}.jpg`;
+      try { fs.mkdirSync(path.join(dir, "shots"), { recursive: true }); fs.writeFileSync(path.join(dir, rel), await page.screenshot({ type: "jpeg", quality: 70, timeout: 3000, style: NO_CURSOR })); }
+      catch { pendingPress = { t, still: null, at: Date.now() }; return; }
+      pendingPress = { t: now(), still: rel, at: Date.now() };
+    });
+  }
   // A page that navigates gets its locator masks marked again as soon as it has a DOM.
   const onLoad = () => { void markLocators(); };
   page.on("domcontentloaded", onLoad);
@@ -386,6 +406,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
     const rel = `shots/step-${String(s.n).padStart(2, "0")}.jpg`;
     fs.writeFileSync(path.join(dir, rel), buf);
     s.screenshot = rel;
+    s.shotAt = now();
     writeSteps(dir, steps);
     void event("shot", { step: s.n, screenshot: rel });
   };

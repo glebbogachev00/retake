@@ -407,23 +407,40 @@ test("on a laptop the sentence is placed where it covers no words", { timeout: 6
 
 // ---------- the third review: never a press on a blank page; the still from the first paint ----------
 
-test("a press that opens a new page plays on the screen it was made on until the new page has drawn, never on the blank page between", { timeout: 60_000 }, async () => {
+test("a press plays on the screen it was made on, the recording's own still of it, for as long as the video shows a blank page after it; then the video, never sought past", { timeout: 60_000 }, async () => {
+  // A video with a blank page in it, as a slow machine records one: the app, 1.2 s of white, the app again.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "retake-blank-"));
+  const blank = path.join(dir, "blank.webm");
+  const r = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=duration=3.4:size=320x200:rate=25", "-f", "lavfi", "-i", "color=white:duration=1.2:size=320x200:rate=25", "-f", "lavfi", "-i", "testsrc=duration=3.4:size=320x200:rate=25",
+    "-filter_complex", "[0][1][2]concat=n=3:v=1:a=0", "-c:v", "libvpx", "-b:v", "200k", blank]);
+  assert.equal(r.status, 0, String(r.stderr));
   const steps = [
-    { n: 1, intent: "Sign in", result: "pass", note: "", t: 0, tEnd: 1500 },
-    { n: 2, intent: "Open Rooms", result: "pass", note: "", t: 2500, tEnd: 5500, acts: [{ kind: "click", x: 0.3, y: 0.05, url: "http://x/today", t: 3400, painted: 4600 }] },
+    { n: 1, intent: "Open Today", result: "pass", note: "", t: 0, tEnd: 3000 },
+    { n: 2, intent: "Open Rooms", result: "pass", note: "", t: 3100, tEnd: 7500, acts: [{ kind: "click", x: 0.3, y: 0.05, url: "http://x/today", t: 3400, still: "shots/press-001.jpg" }] },
   ];
   const J = { project: "p", projects: [], journeys: [{ name: "a" }, { name: "b" }], run: [row("a", { session: "s1" }), row("b", { session: "s2" })], story: story(), status: "" };
-  const w = await windowOn(J, { sessions: { s1: { video: "v.webm", steps }, s2: { video: "v.webm", steps } } });
+  const w = await windowOn(J, { sessions: { s1: { video: "blank.webm", steps }, s2: { video: "blank.webm", steps } } });
+  await w.pg.route("http://p.test/**/blank.webm", (rt) => rt.fulfill({ contentType: "video/webm", body: fs.readFileSync(blank) }));
   await w.pg.goto("http://p.test/watch/run#1");
   await w.pg.waitForSelector("#vid");
-  // Covered from the press, with the press on it…
-  await w.pg.waitForFunction(`(() => { const c = document.querySelector("canvas.mk-cover"); return c && !c.hidden; })()`, null, { timeout: 10_000 });
-  const t = await w.pg.evaluate(`document.getElementById("vid").currentTime`) as number;
-  assert.ok(t * 1000 < 4600, `covered before the new page drew (${t})`);
-  assert.equal(await w.pg.locator(".mk-cur").count(), 1, "the press shows on the screen it was made on");
-  // …and the video shows again once the new page has drawn.
-  await w.pg.waitForFunction(`document.querySelector("canvas.mk-cover").hidden`, null, { timeout: 10_000 });
-  assert.ok((await w.pg.evaluate(`document.getElementById("vid").currentTime`) as number) * 1000 >= 4600);
+  const seeks0 = await w.pg.evaluate(`window.__seeks.length`) as number;
+  // Covered with the still from the press…
+  await w.pg.waitForFunction(`(() => { const c = document.querySelector(".mk-cover"); return c && !c.hidden; })()`, null, { timeout: 15_000 });
+  assert.equal(await w.pg.getAttribute(".mk-cover", "src"), "/watch-files/s1/shots/press-001.jpg");
+  await w.pg.waitForSelector(".mk-cur.on", { timeout: 6000 });
+  assert.equal(await w.pg.evaluate(`!document.querySelector(".mk-cover").hidden`), true, "the press shows on the screen it was made on");
+  // …all through the blank part of the video…
+  const seen: [number, boolean][] = [];
+  for (let k = 0; k < 40; k++) {
+    seen.push(await w.pg.evaluate(`[document.getElementById("vid").currentTime, !document.querySelector(".mk-cover").hidden]`) as [number, boolean]);
+    if (seen.at(-1)![0] > 5.2) break;
+    await w.pg.waitForTimeout(100);
+  }
+  const bare = seen.filter(([t, on]) => t > 3.55 && t < 4.55 && !on);
+  assert.deepEqual(bare, [], `never the blank page uncovered: ${JSON.stringify(seen)}`);
+  // …then the video again, once its own frame has the app drawn.
+  assert.ok(seen.some(([t, on]) => t > 4.75 && !on), `the video again after the blank: ${JSON.stringify(seen)}`);
+  assert.equal(await w.pg.evaluate(`window.__seeks.length`), seeks0, "nothing was sought to skip the gap");
   await w.close();
 });
 
@@ -448,6 +465,11 @@ test("each press that opens a new page records when that page first drew", { tim
     assert.ok(act, "the press is recorded");
     assert.equal(typeof act.painted, "number", JSON.stringify(act));
     assert.ok(act.painted > act.t, "the new page drew after the press");
+    // The screen the press was made on, kept just before it, and the time just before the action.
+    assert.match(act.still ?? "", /^shots\/press-\d{3}\.jpg$/);
+    assert.ok(fs.existsSync(path.join(dir, act.still)), "the still is in the session");
+    const startedAt = JSON.parse(fs.readFileSync(path.join(dir, "steps.json"), "utf8"))[0].t;
+    assert.ok(act.t >= startedAt, "inside its step");
   } finally { await page.close(); server.close(); }
 });
 

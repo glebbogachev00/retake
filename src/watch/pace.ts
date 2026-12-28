@@ -27,6 +27,10 @@ export function keyDelay(length: number): number {
 }
 
 const paced = new WeakSet<Page>();
+/** What a recording does the moment before each press, once the cursor is there: keep a still of the screen it
+    is made on, and the time, on the video's clock, just before the action. */
+const pressHooks = new WeakMap<Page, () => Promise<void>>();
+export function onPress(page: Page, fn: () => Promise<void>): void { pressHooks.set(page, fn); }
 let installed = false;
 
 type Opts = { strict?: boolean; timeout?: number; force?: boolean; noWaitAfter?: boolean; [k: string]: unknown } | undefined;
@@ -57,6 +61,7 @@ export function humanPace(page: Page): void {
       await orig.hover.call(f, selector, { strict: o?.strict, timeout: Math.min(Number(o?.timeout ?? 5000) || 5000, 5000) });
       await sleep(ARRIVE_MS);
     } catch { /* the action itself will say what is wrong */ }
+    try { await pressHooks.get(f.page())?.(); } catch { /* the press goes ahead without its still */ }
   };
 
   for (const name of ["click", "dblclick", "tap", "check", "uncheck"] as const) {

@@ -47,6 +47,8 @@ export type StepRecord = {
       (`choose`), as shares of the viewport, the box of the control, and when, on the video's
       clock. Recorded since 28 Dec 2026; older steps have none, and nothing is ever made up. */
   acts?: StepAct[];
+  /** When the step's picture was taken, on the video's clock: by then the page it shows had drawn. */
+  shotAt?: number;
   /** How far the page was scrolled when the step's picture was taken, as shares of the viewport. */
   scroll?: { x: number; y: number };
 };
@@ -55,7 +57,10 @@ export type StepRecord = {
 export type StepAct = { kind: "click" | "choose"; x: number; y: number; box?: { x: number; y: number; width: number; height: number }; scroll?: { x: number; y: number }; url: string; t: number;
   /** When the press opened a new page: the moment that page first drew, on the video's clock. Until then the
       video shows a blank page. */
-  painted?: number };
+  painted?: number;
+  /** A still of the screen just before the press, taken by the recording (no cursor in it): the screen the press
+      was made on, which the replay shows while the video's own frames are blank. */
+  still?: string };
 
 export type FlagRecord = {
   n: number;

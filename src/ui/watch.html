@@ -208,7 +208,8 @@
   .row.step.ahead .m { visibility:hidden; }
   /* What a replay marks over the picture: the part that is wrong brought forward, the rest dimmed a little. */
   .mk-layer { position:absolute; inset:0; pointer-events:none; z-index:2; }
-  .screen canvas.mk-cover { position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none; background:var(--soft); transition:transform .5s var(--ease); }
+  .screen .mk-cover { object-fit:contain; }
+  .screen canvas.mk-cover, .screen img.mk-cover { position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none; background:var(--soft); transition:transform .5s var(--ease); }
   /* While the reason shows, nothing else sits on the picture: Play is the button under it. */
   .screen.mk-on .pl-big, .screen.beat .pl-big, .screen.starting .pl-big { display:none !important; }
   #player.loading .pl-ctrl { visibility:hidden; }
@@ -1816,7 +1817,7 @@ function markLayer(stage, media) {
     if (coverEl) { coverEl.style.transformOrigin = '0 0'; coverEl.style.transform = media.style.transform; }
     stage.classList.toggle('mk-zoomed', k > 1);
   };
-  let coverEl = null;
+  let coverEl = null, sampler = null;
   const clearMarks = () => { L.querySelectorAll('.mk-box, .mk-dim, .mk-say').forEach(e => e.remove()); (stage.parentElement || stage).querySelectorAll('.mk-foot').forEach(e => e.remove()); };
   /** The marks, drawn on the screen as the camera now has it. */
   const draw = () => {
@@ -1891,30 +1892,61 @@ function markLayer(stage, media) {
     hide() { mark = null; token++; clearTimeout(settle); clearMarks(); L.className = 'mk-layer'; stage.classList.remove('mk-on'); if (!narrow()) look(0.5, 0.5, 1); },
     /** A press where a step touched the screen: on a phone the camera goes there first; the arrow arrives, then
         the ring opens out from the point. */
-    press(a) {
+    press(a, o = {}) {
       if (narrow()) look(a.x, a.y, 1.35);
       let c = L.querySelector('.mk-cur');
       if (!c) { c = document.createElement('span'); c.className = 'mk-cur'; c.innerHTML = ARROW + '<i></i>'; L.appendChild(c); }
       const [x, y] = at(a.x, a.y);
       c.classList.remove('click'); c.classList.add('on');
       c.style.left = x + 'px'; c.style.top = y + 'px';
-      setTimeout(() => { if (c.isConnected) { void c.offsetWidth; c.classList.add('click'); } }, 650);
+      // The ring at the press itself; a caller on the video's clock rings it when the video gets there.
+      if (o.ringNow !== false) setTimeout(() => api.ring(), 650);
     },
+    ring() { const c = L.querySelector('.mk-cur'); if (c) { c.classList.remove('click'); void c.offsetWidth; c.classList.add('click'); } },
     unpress() { const c = L.querySelector('.mk-cur'); if (c) c.remove(); },
-    /** The screen as it is now, held over the video: a press that opens a new page plays on the page it was
-        made on, never on the blank one the video shows while the next page loads. */
-    cover() {
-      if (media.tagName !== 'VIDEO' || !media.videoWidth) return false;
-      if (!coverEl) { coverEl = document.createElement('canvas'); coverEl.className = 'mk-cover'; media.after(coverEl); }
-      const W = stage.clientWidth, H = stage.clientHeight, f = frame(), r = devicePixelRatio || 1;
-      coverEl.width = Math.round(W * r); coverEl.height = Math.round(H * r);
-      const g = coverEl.getContext('2d');
-      try { g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H); g.drawImage(media, f.x, f.y, f.w, f.h); } catch (e) { return false; }
+    /** The screen a press was made on, held over the video from the press until the video's own frame has the
+        next page drawn: `src`, the still the recording kept just before the press; else the frame showing now,
+        when that has the app on it. Never a seek: the video plays on underneath. */
+    cover(src) {
+      if (media.tagName !== 'VIDEO') return false;
+      if (coverEl && coverEl.tagName !== (src ? 'IMG' : 'CANVAS')) { coverEl.remove(); coverEl = null; }
+      if (src) {
+        if (!coverEl) { coverEl = document.createElement('img'); coverEl.className = 'mk-cover'; coverEl.alt = ''; media.after(coverEl); }
+        if (coverEl.getAttribute('src') !== src) coverEl.src = src;
+      } else {
+        if (!media.videoWidth || !api.drawn()) return false;
+        if (!coverEl) { coverEl = document.createElement('canvas'); coverEl.className = 'mk-cover'; media.after(coverEl); }
+        const W = stage.clientWidth, H = stage.clientHeight, f = frame(), r = devicePixelRatio || 1;
+        coverEl.width = Math.round(W * r); coverEl.height = Math.round(H * r);
+        const g = coverEl.getContext('2d');
+        try { g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H); g.drawImage(media, f.x, f.y, f.w, f.h); } catch (e) { return false; }
+      }
       coverEl.style.transformOrigin = '0 0'; coverEl.style.transform = media.style.transform; coverEl.hidden = false;
       return true;
     },
     uncover() { if (coverEl) coverEl.hidden = true; },
     covered: () => !!coverEl && !coverEl.hidden,
+    /** Whether the video's frame now has the app drawn on it: at 96 by 60, enough sharp edges (text, borders,
+        controls: at least 40) that it is a page, not a blank or a nearly blank one. Tuned on the recordings
+        themselves: a blank page has none, the plainest real page (a white form) well over a hundred. */
+    drawn() {
+      if (media.tagName !== 'VIDEO' || !media.videoWidth || media.readyState < 2) return false;
+      const w = 96, h = 60;
+      sampler = sampler || Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const g = sampler.getContext('2d', { willReadFrequently: true });
+      let d;
+      try { g.drawImage(media, 0, 0, w, h); d = g.getImageData(0, 0, w, h).data; } catch (e) { return true; }
+      let edges = 0;
+      for (let y = 0; y < h; y++) {
+        let prev = -1;
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4, l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          if (prev >= 0 && Math.abs(l - prev) > 24) edges++;
+          prev = l;
+        }
+      }
+      return edges >= 40;
+    },
     /** On a phone, the camera's starting place while a test plays: a little in, on the top of the page. */
     follow() { if (narrow()) look(0.5, 0.3, 1.35); else look(0.5, 0.5, 1); },
     shown: () => !!mark,
@@ -2099,34 +2131,37 @@ async function runPage() {
     // Each recorded press, shown where and when it happened: the arrow arrives a moment before, the ring opens
     // at the press, and the video waits a beat on it so it can be seen (a page that changes at once would hide it).
     const acts = steps.filter(y => !folded.includes(y)).flatMap(y => Array.isArray(y.acts) ? y.acts : []).filter(a => a && typeof a.t === 'number' && typeof a.x === 'number' && typeof a.y === 'number').sort((a, b) => a.t - b.t);
-    const shownActs = new Set();
-    let beat = null, gone = null;
+    // All on the video's clock, so a hold or a pause never loses one: the arrow arrives 0.7 s before the press,
+    // the ring opens at the press and the video waits 0.9 s on it, and the arrow goes 1.6 s after.
+    let beat = null;
     const watchActs = () => {
-      if (!acts.length || video.paused || stopped) return;
+      if (!acts.length || stopped) return;
       const ms = video.currentTime * 1000;
       for (const a of acts) {
-        if (shownActs.has(a) || ms < a.t - 700 || ms > a.t + 400) continue;
-        shownActs.add(a);
-        // A press that opens a new page: the screen it was made on stays up until the new page has drawn.
-        if (typeof a.painted === 'number' && a.painted - a.t > 80) { if (layer.cover()) coverTill = a.painted + 150; }
-        clearTimeout(gone); layer.press(a); gone = setTimeout(() => layer.unpress(), 2400);
-        // The beat on the press itself.
-        const wait = Math.max(0, a.t - ms);
-        setTimeout(() => {
-          if (video.paused || at !== i) return;
+        if (!a.arrived && ms >= a.t - 700 && ms < a.t + 400) { a.arrived = true; layer.press(a, { ringNow: false }); }
+        if (a.arrived && !a.rung && ms >= a.t && !video.paused) {
+          a.rung = true; layer.ring();
           const st = $('stage'); st.classList.add('beat');
           video.pause(); beat = setTimeout(() => { beat = null; st.classList.remove('beat'); if (at === i && !stopped && auto !== false) video.play().catch(() => {}); }, 900);
-        }, wait / Math.max(0.25, video.playbackRate));
+        }
+        if (a.arrived && !a.left && ms >= a.t + 1600) { a.left = true; if (!acts.some(b => b !== a && b.arrived && !b.left)) layer.unpress(); }
       }
     };
-    let coverTill = 0;
+    // From the press until the video's own frame has the app drawn again, the press plays on the screen it was made
+    // on (the still the recording kept just before it). The video plays on underneath; nothing is skipped or sought.
+    let coverFor = null;
+    const endOf = a => { const y = steps.find(z => Array.isArray(z.acts) && z.acts.includes(a)); return Math.max(a.t + 1500, y && y.tEnd != null ? y.tEnd + 300 : a.t + 4000); };
     const actLoop = () => {
       watchActs();
-      if (coverTill && video.currentTime * 1000 >= coverTill) { coverTill = 0; layer.uncover(); }
+      const ms = video.currentTime * 1000;
+      if (!coverFor) {
+        const a = acts.find(z => !z.covered && ms >= z.t - 60 && ms < z.t + 600);
+        if (a) { a.covered = true; const src = a.still ? `/watch-files/${encodeURIComponent(x.session)}/${a.still}` : null; if (layer.cover(src)) coverFor = a; }
+      } else if ((ms >= coverFor.t + 150 && layer.drawn()) || ms >= endOf(coverFor) || video.ended) { coverFor = null; layer.uncover(); }
       if (video.isConnected) requestAnimationFrame(actLoop);
     };
     requestAnimationFrame(actLoop);
-    video.addEventListener('seeking', () => { clearTimeout(beat); beat = null; coverTill = 0; layer.uncover(); $('stage').classList.remove('beat'); layer.unpress(); for (const a of acts) if (a.t >= video.currentTime * 1000 - 50) shownActs.delete(a); });
+    video.addEventListener('seeking', () => { clearTimeout(beat); beat = null; coverFor = null; layer.uncover(); $('stage').classList.remove('beat'); layer.unpress(); for (const a of acts) if (a.t >= video.currentTime * 1000 - 50) { a.arrived = a.rung = a.left = a.covered = false; } });
     video.addEventListener('ended', () => { if (M && !stopped) stopHere(); });
     video.addEventListener('loadedmetadata', () => { if (from > 0 && video.currentTime < from) video.currentTime = Math.min(from, Math.max(0, video.duration - 0.1)); }, { once: true });
     if (from > 0 && video.readyState >= 1) video.currentTime = from;
