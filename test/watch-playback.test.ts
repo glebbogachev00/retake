@@ -18,6 +18,10 @@ import { SIGN_IN_FIELDS } from "../src/watch.js";
 import { passedAfter } from "../src/watch/outcome.js";
 
 const UI = path.join(import.meta.dirname, "..", "src", "ui");
+/** The window's tests run on one fixed clock, never the wall clock: noon on 28 Dec 2026, local time, given to the
+    pages too (Playwright's clock), so "today" and "yesterday" mean the same at any hour. */
+const NOON = new Date(2026, 11, 28, 12, 0, 0);
+const ago = (min: number) => new Date(NOON.getTime() - min * 60_000).toISOString();
 const read = (f: string) => fs.readFileSync(path.join(UI, f), "utf8");
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAoAAAAGCAYAAAD68A/GAAAAEklEQVR42mP8z8DwnwEJMNJXAQAJcwf5gq9lfgAAAABJRU5ErkJggg==", "base64");
 
@@ -36,6 +40,7 @@ test.after(() => browser.close());
 async function windowOn(J: unknown, o: { sessions?: Record<string, unknown>; activity?: unknown; width?: number } = {}) {
   const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
   const ctx = await browser.newContext({ viewport: { width: o.width ?? 1440, height: o.width && o.width < 600 ? 844 : 900 } });
+  await ctx.clock.install({ time: NOON });
   // The stand-in video is served whole, without ranges, so a seek may not land: the seeks asked for are kept.
   await ctx.addInitScript(`(() => { const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "currentTime");
     window.__seeks = []; Object.defineProperty(HTMLMediaElement.prototype, "currentTime", { get() { return d.get.call(this); }, set(v) { window.__seeks.push(v); d.set.call(this, v); } }); })()`);
@@ -54,7 +59,7 @@ async function windowOn(J: unknown, o: { sessions?: Record<string, unknown>; act
   });
   return { pg, posts, close: () => ctx.close() };
 }
-const row = (name: string, o: Record<string, unknown> = {}) => ({ name, title: name, short: name, status: "unchanged", session: `s-${name}`, seconds: 8, chapter: null, reason: null, at: new Date().toISOString(), steps: 2, of: 2, failAt: null, pic: null, ...o });
+const row = (name: string, o: Record<string, unknown> = {}) => ({ name, title: name, short: name, status: "unchanged", session: `s-${name}`, seconds: 8, chapter: null, reason: null, at: ago(1), steps: 2, of: 2, failAt: null, pic: null, ...o });
 const story = (o: Record<string, unknown> = {}) => ({ sentence: "", what: "", broke: [], different: [], closeup: null, each: {}, ...o });
 const texts = (pg: Page, sel: string) => pg.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
 
@@ -155,7 +160,7 @@ test("a run kept as pictures: about four seconds each, the press each step made,
 
 test("the project screen: through a run the problem stays the sentence; nothing needing you has no big 0; Check again is a button; an outage's cards say they couldn't start; each fix by its own time", { timeout: 60_000 }, async () => {
   const hm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  const t1 = new Date(Date.now() - 10 * 60_000), t2 = new Date(Date.now() - 3 * 60_000);
+  const t1 = new Date(ago(10)), t2 = new Date(ago(3));
   const fixedJ = { project: "p", projects: [], journeys: [{ name: "a" }, { name: "b" }], status: "Checked today at 10:00 · no regular check set up", checking: null, story: story(), outage: null,
     run: [row("a", { fixed: { since: t1.toISOString(), at: hm(t1) } }), row("b", { fixed: { since: t2.toISOString(), at: hm(t2) } })] };
   let w = await windowOn(fixedJ);
@@ -164,8 +169,7 @@ test("the project screen: through a run the problem stays the sentence; nothing 
   assert.equal(await w.pg.locator(".ins-big").count(), 0, "no giant 0");
   assert.equal(await w.pg.textContent(".ins-none"), "Nothing needs you");
   // Several fixed: one plain line, how many and the last; the names are on the cards.
-  const sameDay = new Date().toDateString() === t2.toDateString();
-  assert.deepEqual(await texts(w.pg, ".card .ct"), [`✓Fixed: 2 tests pass again, the last ${sameDay ? "at" : "yesterday at"} ${hm(t2)}.`]);
+  assert.deepEqual(await texts(w.pg, ".card .ct"), [`✓Fixed: 2 tests pass again, the last at ${hm(t2)}.`]);
   assert.deepEqual(await texts(w.pg, ".tcard .s"), [`Fixed at ${hm(t1)}`, `Fixed at ${hm(t2)}`]);
   assert.equal(await w.pg.getAttribute("[data-checkagain]", "class"), "rt-btn", "a real button, quiet");
   await w.close();
@@ -184,7 +188,7 @@ test("the project screen: through a run the problem stays the sentence; nothing 
     lastGood: n === "b" ? { src: "/watch-files/s0/shots/good.jpg", width: 10, height: 6, boxes: [], mark: null } : null });
   const outJ = { project: "p", projects: [], journeys: [{ name: "a" }, { name: "b" }], status: "Checked today at 10:00 · no regular check set up", story: story({ broke: ["a", "b"] }),
     outage: { broke: "The app wasn’t running at shop.test, so no test could start.", host: "shop.test", names: ["a", "b"] }, run: [down("a"), down("b")],
-    checking: { n: 1, total: 2, title: "a", current: "a", names: ["a", "b"], startedAt: new Date().toISOString() } };
+    checking: { n: 1, total: 2, title: "a", current: "a", names: ["a", "b"], startedAt: ago(0) } };
   w = await windowOn(outJ);
   await w.pg.goto("http://p.test/watch");
   await w.pg.waitForSelector(".home");
@@ -202,7 +206,7 @@ test("the project screen: through a run the problem stays the sentence; nothing 
 });
 
 test("Activity: what is fixed is history, once per test; nothing says what a row already shows; a run is counted as the project screen counts it", { timeout: 60_000 }, async () => {
-  const at = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+  const at = (m: number) => ago(m);
   const req = (r: string, sent: number) => ({ session: "s1", request: r, journey: "book", passesAgain: true, sessionTitle: "Your bookings", what: "“Your bookings” failed at “Open Bookings”", state: "fixed", times: [at(sent), null, null, at(2)], pr: null, pic: null, href: `/watch/request?s=s1&r=${r}` });
   const sessions = ["a", "b", "c", "d"].map((j, i) => ({ id: `x${i}`, title: j, journey: j, startedAt: at(5), endedAt: at(4), steps: 2, passed: 2, failed: i === 3 ? 1 : 0, byHand: false, live: false, status: i === 3 ? "failed" : i === 2 ? "changed" : "unchanged" }));
   const J = { project: "p", projects: [], journeys: [], run: [row("book")], story: story(), status: "" };
@@ -514,5 +518,25 @@ test("the problem's mark waits for a frame that shows the step's result; a video
   assert.match((await w.pg.textContent(".stillnote"))!, /could not keep up/);
   await w.pg.waitForSelector(".mk-layer.on", { timeout: 10_000 });
   assert.equal(await w.pg.textContent("#stillcap"), "Step 2 of 2: Open Bookings · broke here");
+  await w.close();
+});
+
+test("on a phone the camera starts where the first press will be, set at once: nothing pans before the video plays", { timeout: 60_000 }, async () => {
+  const steps = [
+    { n: 1, intent: "Sign in", result: "pass", note: "", t: 0, tEnd: 1500 },
+    { n: 2, intent: "Open Rooms", result: "pass", note: "", t: 2500, tEnd: 6000, acts: [{ kind: "click", x: 0.8, y: 0.1, url: "http://x/today", t: 4500 }] },
+  ];
+  const J = { project: "p", projects: [], journeys: [{ name: "a" }], run: [row("a", { session: "s1" })], story: story(), status: "" };
+  const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps } } });
+  await w.pg.goto("http://p.test/watch/run#1");
+  await w.pg.waitForSelector("#vid");
+  await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1`);
+  const first = await w.pg.$eval("#vid", (e) => (e as HTMLElement).style.transform);
+  assert.match(first, /scale\(1\.35\)/);
+  // Aimed at the press on the right, not the middle of the page.
+  const tx = Number(/translate\((-?[\d.]+)px/.exec(first)![1]);
+  assert.ok(tx < -50, `the camera starts toward the first press (${first})`);
+  await w.pg.waitForTimeout(700);
+  assert.equal(await w.pg.$eval("#vid", (e) => (e as HTMLElement).style.transform), first, "no pan before the first press");
   await w.close();
 });

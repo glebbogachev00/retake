@@ -232,6 +232,7 @@
   @keyframes mkring { 0% { opacity:1; transform:scale(.2); } 45% { opacity:1; transform:scale(1); } 100% { opacity:0; transform:scale(1.15); } }
   @media (prefers-reduced-motion: reduce) { .mk-layer .mk-cur { transition:none; } .mk-layer .mk-cur.click i { animation:none; opacity:.9; transform:scale(1); } }
   .screen video, .screen img.still { transition:transform .5s var(--ease); }
+  .screen.mk-instant video, .screen.mk-instant img.still, .screen.mk-instant .mk-cover { transition:none !important; }
   .row.step.fold .t { color:var(--muted); }
   /* Out of full screen the card under the video is Next: nothing sits on the app's own picture. */
   .screen .vnext { display:none !important; }
@@ -1948,7 +1949,14 @@ function markLayer(stage, media) {
       return edges >= 40;
     },
     /** On a phone, the camera's starting place while a test plays: a little in, on the top of the page. */
-    follow() { if (narrow()) look(0.5, 0.3, 1.35); else look(0.5, 0.5, 1); },
+    /** Where the camera starts, set at once with no glide: on a phone, a little in on the first press it will
+        show (else the top of the page), so nothing pans before the video plays. */
+    follow(first) {
+      stage.classList.add('mk-instant');
+      if (narrow()) look(first ? first.x : 0.5, first ? first.y : 0.3, 1.35); else look(0.5, 0.5, 1);
+      void media.offsetWidth;
+      requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove('mk-instant')));
+    },
     shown: () => !!mark,
   };
   addEventListener('resize', () => { if (mark && L.isConnected) api.show(mark); });
@@ -2114,7 +2122,11 @@ async function runPage() {
     const justBefore = mi > 0 ? shown[mi - 1] : null;
     pace = pacer(video, () => shown.filter(y => (y.tEnd == null || y.tEnd / 1000 > from + 0.05) && y !== justBefore), { onHold: () => { draw(); line(); }, holdMs: 3000 });
     const layer = markLayer($('stage'), video);
-    layer.follow();
+    // The camera's first place is where the first press it shows will be, set before anything plays, and set again
+    // once the video knows its size (the picture's place in the stage depends on it).
+    const firstPress = () => steps.filter(y => !folded.includes(y) && (y.tEnd == null || y.tEnd / 1000 > from)).flatMap(y => Array.isArray(y.acts) ? y.acts : []).find(a => a && typeof a.x === 'number' && a.t / 1000 >= from - 0.1) || null;
+    layer.follow(firstPress());
+    video.addEventListener('loadedmetadata', () => layer.follow(firstPress()), { once: true });
     let stopped = false;
     const stopAt = M ? (M.tEnd != null ? M.tEnd / 1000 : null) : null;
     // Everything drawn over the video follows the frame actually on screen (requestVideoFrameCallback's mediaTime),
