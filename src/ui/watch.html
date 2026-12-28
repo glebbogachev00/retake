@@ -1553,7 +1553,7 @@ function fixedLine(R, J) {
   const fx = recent.filter(x => !x.fixed.recovered), back = recent.filter(x => x.fixed.recovered);
   // A real fix, one plain line: by name for one test; for several, how many and the last, with the names on the cards.
   if (fx.length === 1) return `Fixed: “${fx[0].short || fx[0].title}” passes again since ${when(fx[0].fixed)}.`;
-  if (fx.length > 1) { const last = fx.map(x => x.fixed).sort((a, b) => a.since.localeCompare(b.since)).at(-1); return `Fixed: ${fx.length} tests pass again, the last at ${when(last)}.`; }
+  if (fx.length > 1) { const last = fx.map(x => x.fixed).sort((a, b) => a.since.localeCompare(b.since)).at(-1); return `Fixed: ${fx.length} tests pass again, the last ${daysAgo(last.since) === 0 ? 'at ' + last.at : 'yesterday at ' + last.at}.`; }
   // Only the app back after it could not be reached: that fixed nothing, and is said as what it is.
   const ran = R.filter(x => x.status && x.status !== 'skipped'), ok = ran.filter(x => x.status === 'unchanged' || x.status === 'changed');
   const app = (J && J.appName) || 'The app';
@@ -2117,52 +2117,83 @@ async function runPage() {
     layer.follow();
     let stopped = false;
     const stopAt = M ? (M.tEnd != null ? M.tEnd / 1000 : null) : null;
-    // On the problem: the video stops at its result, boxes what is wrong with the reason on it, and waits for the person.
+    // Everything drawn over the video follows the frame actually on screen (requestVideoFrameCallback's mediaTime),
+    // never the clock or currentTime: when the video stalls, the overlays wait with it. shownT is that frame's time.
+    let shownT = -1, lastFrameAt = 0, gaps = 0, fellBack = false, pendingStop = false, progressAt = performance.now();
+    const acts = steps.filter(y => !folded.includes(y)).flatMap(y => Array.isArray(y.acts) ? y.acts : []).filter(a => a && typeof a.t === 'number' && typeof a.x === 'number' && typeof a.y === 'number').sort((a, b) => a.t - b.t);
+    // Each press's still decoded ahead of time, so the cover is up on the very next frame.
+    for (const a of acts) if (a.still) { const im = new Image(); im.src = `/watch-files/${encodeURIComponent(x.session)}/${a.still}`; a.decoded = false; im.decode().then(() => { a.decoded = true; }, () => {}); }
+    // On the problem: once a frame at its result is on screen, the box and the reason, and it waits for the person.
     const stopHere = () => {
       if (stopped || !M) return;
-      stopped = true; auto = false;
+      stopped = true; pendingStop = false; auto = false;
       if (pace.holding()) pace.toggle(); else video.pause();
       layer.show(M); line(); draw();
     };
-    const watchStop = () => { if (M && !stopped && stopAt !== null && video.currentTime >= stopAt - 0.05) stopHere(); };
-    video.addEventListener('timeupdate', watchStop);
-    video.addEventListener('pause', watchStop);
-    video.addEventListener('play', () => { if (layer.shown()) layer.hide(); });
-    // Each recorded press, shown where and when it happened: the arrow arrives a moment before, the ring opens
-    // at the press, and the video waits a beat on it so it can be seen (a page that changes at once would hide it).
-    const acts = steps.filter(y => !folded.includes(y)).flatMap(y => Array.isArray(y.acts) ? y.acts : []).filter(a => a && typeof a.t === 'number' && typeof a.x === 'number' && typeof a.y === 'number').sort((a, b) => a.t - b.t);
-    // All on the video's clock, so a hold or a pause never loses one: the arrow arrives 0.7 s before the press,
-    // the ring opens at the press and the video waits 0.9 s on it, and the arrow goes 1.6 s after.
-    let beat = null;
-    const watchActs = () => {
-      if (!acts.length || stopped) return;
-      const ms = video.currentTime * 1000;
+    // The video itself stops at the result; the mark comes only with a frame that shows it.
+    const reachStop = () => {
+      if (!M || stopped || stopAt === null || video.currentTime < stopAt - 0.05) return;
+      if (!video.paused) { if (pace.holding()) pace.toggle(); else video.pause(); }
+      pendingStop = true;
+      if (shownT >= stopAt * 1000 - 120) stopHere();
+    };
+    video.addEventListener('timeupdate', reachStop);
+    video.addEventListener('pause', reachStop);
+    video.addEventListener('play', () => { if (layer.shown()) layer.hide(); lastFrameAt = 0; progressAt = performance.now(); });
+    let beat = null, coverFor = null;
+    const endOf = a => { const y = steps.find(z => Array.isArray(z.acts) && z.acts.includes(a)); return Math.max(a.t + 1500, y && y.tEnd != null ? y.tEnd + 300 : a.t + 4000); };
+    // Per frame shown: each press's arrow (0.7 s before), its ring and a 0.9 s beat (at the press), the still it was
+    // made on over the video from the press until a frame at or after its new page's first paint has the app drawn
+    // on it, and the arrow gone 1.6 s after; then the problem's mark once its result is on screen.
+    const onShown = () => {
+      const ms = shownT;
       for (const a of acts) {
         if (!a.arrived && ms >= a.t - 700 && ms < a.t + 400) { a.arrived = true; layer.press(a, { ringNow: false }); }
+        if (!a.covered && !coverFor && ms >= a.t - 60 && ms < a.t + 600) {
+          a.covered = true;
+          if (layer.cover(a.still && a.decoded ? `/watch-files/${encodeURIComponent(x.session)}/${a.still}` : null)) coverFor = a;
+        }
         if (a.arrived && !a.rung && ms >= a.t && !video.paused) {
           a.rung = true; layer.ring();
           const st = $('stage'); st.classList.add('beat');
-          video.pause(); beat = setTimeout(() => { beat = null; st.classList.remove('beat'); if (at === i && !stopped && auto !== false) video.play().catch(() => {}); }, 900);
+          video.pause(); beat = setTimeout(() => { beat = null; st.classList.remove('beat'); if (at === i && !stopped && !pendingStop && auto !== false) video.play().catch(() => {}); }, 900);
         }
         if (a.arrived && !a.left && ms >= a.t + 1600) { a.left = true; if (!acts.some(b => b !== a && b.arrived && !b.left)) layer.unpress(); }
       }
+      if (coverFor && ((ms >= Math.max(coverFor.t + 150, typeof coverFor.painted === 'number' ? coverFor.painted : 0) && layer.drawn()) || ms >= endOf(coverFor))) { coverFor = null; layer.uncover(); }
+      if (pendingStop && stopAt !== null && ms >= stopAt * 1000 - 120) stopHere();
     };
-    // From the press until the video's own frame has the app drawn again, the press plays on the screen it was made
-    // on (the still the recording kept just before it). The video plays on underneath; nothing is skipped or sought.
-    let coverFor = null;
-    const endOf = a => { const y = steps.find(z => Array.isArray(z.acts) && z.acts.includes(a)); return Math.max(a.t + 1500, y && y.tEnd != null ? y.tEnd + 300 : a.t + 4000); };
-    const actLoop = () => {
-      watchActs();
-      const ms = video.currentTime * 1000;
-      if (!coverFor) {
-        const a = acts.find(z => !z.covered && ms >= z.t - 60 && ms < z.t + 600);
-        if (a) { a.covered = true; const src = a.still ? `/watch-files/${encodeURIComponent(x.session)}/${a.still}` : null; if (layer.cover(src)) coverFor = a; }
-      } else if ((ms >= coverFor.t + 150 && layer.drawn()) || ms >= endOf(coverFor) || video.ended) { coverFor = null; layer.uncover(); }
-      if (video.isConnected) requestAnimationFrame(actLoop);
+    // A video that cannot keep up (three frames late by more than a quarter of a second while it plays) is not
+    // shown stalled: this test goes on as its pictures, the way the client page plays them.
+    const fallBack = () => {
+      if (fellBack) return; fellBack = true;
+      const ms = shownT, y = shown.find(z => z.tEnd == null || z.tEnd > ms) || shown.at(-1);
+      try { video.pause(); } catch (e) {}
+      layer.hide(); layer.uncover(); layer.unpress();
+      $('stage').querySelectorAll('video, .poster, canvas.mk-cover, img.mk-cover').forEach(e => e.remove());
+      const pc = $('player').querySelector('.pl-ctrl'); if (pc) pc.remove();
+      stills(i, x.session, steps.filter(z => z.screenshot && (!folded.includes(z) || z === folded.at(-1))), steps, stopped ? null : M, folded.map(z => z.n), { startN: y ? y.n : null, note: 'The video could not keep up here, so this test plays as its pictures' });
     };
-    requestAnimationFrame(actLoop);
+    const frame = (now, meta) => {
+      if (!video.isConnected || at !== i || fellBack) return;
+      if (lastFrameAt && !video.paused && !pace.holding() && !beat && now - lastFrameAt > 250 && ++gaps >= 3) { fallBack(); return; }
+      lastFrameAt = now;
+      const t = meta && typeof meta.mediaTime === 'number' ? meta.mediaTime * 1000 : video.currentTime * 1000;
+      if (t !== shownT) progressAt = performance.now();
+      shownT = t;
+      onShown();
+      video.requestVideoFrameCallback(frame);
+    };
+    if (typeof video.requestVideoFrameCallback === 'function') video.requestVideoFrameCallback(frame);
+    else { const tick = () => { if (!video.isConnected || at !== i) return; shownT = video.currentTime * 1000; onShown(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+    // And a video whose picture does not move on while it plays (no frame at all, or the same one) is stalled too.
+    const watchdog = setInterval(() => {
+      if (!video.isConnected || at !== i || fellBack) { clearInterval(watchdog); return; }
+      if (video.paused || pace.holding() || beat || video.readyState < 2) { progressAt = performance.now(); return; }
+      if (performance.now() - progressAt > 600) { progressAt = performance.now(); if (++gaps >= 3) { clearInterval(watchdog); fallBack(); } }
+    }, 200);
     video.addEventListener('seeking', () => { clearTimeout(beat); beat = null; coverFor = null; layer.uncover(); $('stage').classList.remove('beat'); layer.unpress(); for (const a of acts) if (a.t >= video.currentTime * 1000 - 50) { a.arrived = a.rung = a.left = a.covered = false; } });
-    video.addEventListener('ended', () => { if (M && !stopped) stopHere(); });
+    video.addEventListener('ended', () => { if (M && !stopped) { pendingStop = true; if (stopAt === null || shownT >= stopAt * 1000 - 120) stopHere(); } });
     video.addEventListener('loadedmetadata', () => { if (from > 0 && video.currentTime < from) video.currentTime = Math.min(from, Math.max(0, video.duration - 0.1)); }, { once: true });
     if (from > 0 && video.readyState >= 1) video.currentTime = from;
     pl = runPlayer($('player'), $('stage'), video, () => steps, {
@@ -2187,11 +2218,11 @@ async function runPage() {
       at 1×, Pause and Play as for a video; a step in the list shows its picture. Where the next step pressed
       something on this picture, the cursor goes there and the press rings. On the picture that broke or looks
       different it stops, with what is wrong boxed and said, until the person goes on. */
-  function stills(i, session, shots, steps, M, foldNs = []) {
+  function stills(i, session, shots, steps, M, foldNs = [], o = {}) {
     const stage = $('stage');
     stage.querySelector('.empty')?.remove(); stage.querySelector('.poster')?.remove(); stage.classList.remove('starting');
     stage.insertAdjacentHTML('afterbegin', `<img class="still" id="still" alt="">`);
-    stage.insertAdjacentHTML('afterend', `<div class="stillbar"><button class="pl-ic" id="stillpp" type="button" aria-label="Pause"></button><p class="stillcap" id="stillcap" aria-live="polite"></p><span class="stillnote">Pictures only: this run kept no video</span></div>`);
+    stage.insertAdjacentHTML('afterend', `<div class="stillbar"><button class="pl-ic" id="stillpp" type="button" aria-label="Pause"></button><p class="stillcap" id="stillcap" aria-live="polite"></p><span class="stillnote">${esc(o.note || 'Pictures only: this run kept no video')}</span></div>`);
     let k = 0, t = null, playing = auto, pt = null;
     const PER = 4000;
     const layer = markLayer(stage, $('still'));
@@ -2223,7 +2254,7 @@ async function runPage() {
     $('stillpp').onclick = () => { playing = !playing; auto = playing; clearTimeout(t); pp(); if (playing) { if (M && shots[k] && shots[k].n === M.n) { M = null; layer.hide(); } t = setTimeout(tick, PER / rate); } };
     $('rsteps').onclick = e => { const r = e.target.closest('[data-n]'); if (!r) return; const n = r.classList.contains('fold') ? foldNs.at(-1) : +r.dataset.n; const j = shots.findIndex(y => y.n === n); if (j < 0) return; playing = false; auto = false; clearTimeout(t); pp(); show(j); };
     // It opens on the problem when there is one, else on the first picture.
-    const start = M ? Math.max(0, shots.findIndex(y => y.n === M.n)) : 0;
+    const start = o.startN != null && shots.some(y => y.n >= o.startN) ? shots.findIndex(y => y.n >= o.startN) : M ? Math.max(0, shots.findIndex(y => y.n === M.n)) : 0;
     pp(); show(start);
     if (playing) t = setTimeout(tick, PER / rate);
   }

@@ -164,7 +164,8 @@ test("the project screen: through a run the problem stays the sentence; nothing 
   assert.equal(await w.pg.locator(".ins-big").count(), 0, "no giant 0");
   assert.equal(await w.pg.textContent(".ins-none"), "Nothing needs you");
   // Several fixed: one plain line, how many and the last; the names are on the cards.
-  assert.deepEqual(await texts(w.pg, ".card .ct"), [`✓Fixed: 2 tests pass again, the last at ${hm(t2)}.`]);
+  const sameDay = new Date().toDateString() === t2.toDateString();
+  assert.deepEqual(await texts(w.pg, ".card .ct"), [`✓Fixed: 2 tests pass again, the last ${sameDay ? "at" : "yesterday at"} ${hm(t2)}.`]);
   assert.deepEqual(await texts(w.pg, ".tcard .s"), [`Fixed at ${hm(t1)}`, `Fixed at ${hm(t2)}`]);
   assert.equal(await w.pg.getAttribute("[data-checkagain]", "class"), "rt-btn", "a real button, quiet");
   await w.close();
@@ -487,5 +488,31 @@ test("the opening still is there from the very first paint, before the steps arr
   assert.equal(await w.pg.$eval("#player", (e) => e.classList.contains("loading")), true);
   assert.equal(await w.pg.locator(".pl-ctrl:visible").count(), 0, "no 0:00 / 0:00");
   await w.pg.waitForFunction(`!document.getElementById("player").classList.contains("loading")`, null, { timeout: 10_000 });
+  await w.close();
+});
+
+// ---------- the fourth review: everything on the frame actually shown ----------
+
+test("the problem's mark waits for a frame that shows the step's result; a video whose picture stalls plays on as its pictures instead, and the mark is drawn on the true picture", { timeout: 60_000 }, async () => {
+  const steps = STEPS.map((y) => ({ ...y, screenshot: `shots/step-0${y.n}.jpg` }));
+  const J = { project: "p", projects: [], journeys: [{ name: "book" }], run: [row("book", { status: "failed", failAt: 2, session: "s1", mark: MARK })], story: story({ broke: ["book"] }), status: "" };
+  const w = await windowOn(J, { sessions: { s1: { video: "v.webm", steps } } });
+  // A browser whose decoder cannot keep up: the video's clock runs on, but no frame is ever presented.
+  await w.pg.addInitScript(() => { (HTMLVideoElement.prototype as unknown as { requestVideoFrameCallback: () => number }).requestVideoFrameCallback = () => 0; });
+  await w.pg.goto("http://p.test/watch/run#1");
+  await w.pg.waitForSelector("#vid");
+  const marked: { t: number; mark: boolean; vid: boolean }[] = [];
+  for (let k = 0; k < 100; k++) {
+    const r = await w.pg.evaluate(`({ t: document.getElementById("vid") ? document.getElementById("vid").currentTime : -1, mark: !!document.querySelector(".mk-layer.on"), vid: !!document.getElementById("vid") })`) as { t: number; mark: boolean; vid: boolean };
+    marked.push(r);
+    if (!r.vid) break;
+    await w.pg.waitForTimeout(40);
+  }
+  assert.deepEqual(marked.filter((r) => r.vid && r.mark), [], "never a mark over a video frame that is not the result");
+  // It goes on as its pictures, and the mark is drawn there, on the step's own result.
+  await w.pg.waitForSelector("#still", { timeout: 10_000 });
+  assert.match((await w.pg.textContent(".stillnote"))!, /could not keep up/);
+  await w.pg.waitForSelector(".mk-layer.on", { timeout: 10_000 });
+  assert.equal(await w.pg.textContent("#stillcap"), "Step 2 of 2: Open Bookings · broke here");
   await w.close();
 });
