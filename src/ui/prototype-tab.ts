@@ -58,23 +58,37 @@ export function triedAt(heading: string): number | null {
   const mo = m ? MONTH.indexOf(m[2]) : -1;
   return m && mo >= 0 ? new Date(Number(m[3]), mo, Number(m[1]), Number(m[4]), Number(m[5])).getTime() : null;
 }
+/** The latest moment an entry can be from: its try's time (a minute's grace: the try may have started on the
+    file a moment before it was saved), or the end of the day it names; null when its heading names no day. */
+export function entryAt(heading: string): number | null {
+  const t = triedAt(heading);
+  if (t !== null) return t + 60_000;
+  const m = /^(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})\b/.exec(heading);
+  const mo = m ? MONTH.indexOf(m[2]) : -1;
+  return m && mo >= 0 ? new Date(Number(m[3]), mo, Number(m[1]) + 1).getTime() - 1 : null;
+}
+/** When a round was made: the file's own `"made": "YYYY-MM-DD"` when it says (the start of that day), else when
+    the file last changed. A file renamed or tidied after its round was decided says `made` to keep its ending. */
+export function madeAt(raw: unknown, mtimeMs: number): number {
+  const m = raw && typeof raw === "object" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(String((raw as { made?: unknown }).made ?? "")) : null;
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() : mtimeMs;
+}
 
 /**
  * Is this taste entry about this round? A decision belongs to the round it was made on, never to a version's
- * name alone. An entry a try wrote names its round (`roundKey`): only that round. One written before entries
- * named their round says when: not a round whose file changed after it (a new round reusing the names). One
- * written by hand: its heading names the file's screen, or most of the round's versions.
- * `changedAt`: when the round's file last changed (ms), when known.
+ * name alone. An entry a try wrote names its round (`roundKey`): only that round. An entry without one (written
+ * by hand, or before entries named their round) is about a round whose heading names its screen or most of its
+ * versions, and never about a round made after the entry was written: a new round reusing the names starts
+ * undecided. `made`: when the round was made (`madeAt`, ms), when known.
  */
-export function aboutFile(p: Prototype, e: TasteEntry, changedAt?: number | null): boolean {
+export function aboutFile(p: Prototype, e: TasteEntry, made?: number | null): boolean {
   if (e.round) return e.round === roundKey(p);
   const h = norm(e.heading);
   const others = p.versions.filter((v) => v.id !== "current");
   const named = others.filter((v) => h.includes(bare(v.name))).length;
   if (!h.includes(norm(p.screen)) && !(named >= 2 && named * 2 >= others.length)) return false;
-  const at = triedAt(e.heading);
-  // A minute's grace: the try that wrote it may have been started on the file a moment before it was saved.
-  return !(at !== null && changedAt && changedAt > at + 60_000);
+  const at = entryAt(e.heading);
+  return !(at !== null && made && made > at);
 }
 
 /** Which of the file's versions a "Kept: …" line names, if any. */
@@ -87,9 +101,9 @@ function versionNamed(p: Prototype, what: string) {
  * What was kept of this file's versions, from taste.md, or null: the newest entry about this file whose
  * "Kept:" names one of its versions (a pick of something else, the switcher say, is not a version kept).
  */
-export function keptOf(p: Prototype, entries: TasteEntry[], changedAt?: number | null): { id: string; words: string } | null {
+export function keptOf(p: Prototype, entries: TasteEntry[], made?: number | null): { id: string; words: string } | null {
   for (const e of entries) {
-    if (!aboutFile(p, e, changedAt)) continue;
+    if (!aboutFile(p, e, made)) continue;
     for (const l of e.lines) {
       const k = /^Kept: (.+?)(?: — | - |$)/.exec(l);
       const v = k ? versionNamed(p, k[1]) : null;
@@ -337,15 +351,15 @@ export async function listScreens(root: string, outRoot: string, port: number, p
   const taste = readTaste(root), picks = readPicks(root);
   const read = files.map((f) => {
     const abs = path.join(dir, f);
-    const st = fs.statSync(abs), changedAt = st.mtime.toISOString(), changedMs = st.mtimeMs;
+    const st = fs.statSync(abs), changedAt = st.mtime.toISOString();
     let raw: unknown = null, p: Prototype | null = null, problem: string | null = null;
     try { raw = JSON.parse(fs.readFileSync(abs, "utf8")); p = parsePrototype(raw, f); } catch (e) { problem = (e as Error).message; }
     // A file may say which project it belongs to; one that says none is of the whole workspace.
     const pr = raw && typeof raw === "object" && typeof (raw as { project?: unknown }).project === "string" ? (raw as { project: string }).project : null;
-    return { f, abs, p, raw, problem, changedAt, changedMs, project: pr };
+    return { f, abs, p, raw, problem, changedAt, made: madeAt(raw, st.mtimeMs), project: pr };
   }).filter((x) => !project || !x.project || x.project === project);
   const todo: { abs: string; url: string; ids: string[]; all: string[] }[] = [];
-  const screens = await Promise.all(read.map(async ({ f, abs, p, raw, problem, changedAt, changedMs, project: pr }): Promise<Screen> => {
+  const screens = await Promise.all(read.map(async ({ f, abs, p, raw, problem, changedAt, made, project: pr }): Promise<Screen> => {
     const file = `prototype/${f}`;
     if (!p) return { file, screen: f, versions: [], verdict: null, tried: null, url: null, away: null, changedAt, problem, project: pr, fresh: false };
     const where = /^https?:\/\//i.test(p.url) ? await whereOf(p.url, port) : { url: null, away: p.url || null };
@@ -360,7 +374,7 @@ export async function listScreens(root: string, outRoot: string, port: number, p
     const missing = versions.filter((v) => !v.still).map((v) => v.id);
     const unfocused = versions.some((v) => v.still && v.id !== "current" && focusOf(outRoot, abs, v.id) === undefined);
     if (where.url && (missing.length || unfocused)) todo.push({ abs, url: where.url, ids: missing, all: versions.map((v) => v.id) });
-    const e = taste.find((x) => aboutFile(p, x, changedMs));
+    const e = taste.find((x) => aboutFile(p, x, made));
     const round = roundKey(p), verdict = e ? verdictOf(e, p, picks) : null, tried = triedOf(p, path.join(outRoot, "watch"));
     return { file, screen: p.screen, changedAt, problem: null, project: pr, ...where, versions, verdict, tried, round, fresh: !verdict && !tried && openedRound(outRoot, abs) !== round };
   }));
@@ -444,7 +458,7 @@ export function verdictOf(e: TasteEntry, p: Prototype | null, picks: Pick[] = []
 
 /** The rounds whose files are gone: every taste entry about no file still here, newest first. The kept
     version's picture comes from the copy of its file kept with the pictures, when it was ever shown. */
-export function earlierRounds(root: string, outRoot: string, entries: TasteEntry[], here: Prototype[], picks: Pick[] = [], changedAt: (p: Prototype) => number | null = () => null): EarlierRound[] {
+export function earlierRounds(root: string, outRoot: string, entries: TasteEntry[], here: Prototype[], picks: Pick[] = [], madeOf: (p: Prototype) => number | null = () => null): EarlierRound[] {
   const kept: { p: Prototype; dir: string }[] = [];
   try {
     for (const d of fs.readdirSync(path.join(outRoot, "prototype"))) {
@@ -455,7 +469,7 @@ export function earlierRounds(root: string, outRoot: string, entries: TasteEntry
   } catch { /* none taken yet */ }
   // A round is an entry that tried versions: it names what it tried, or kept something. A note on a page is not one.
   const isRound = (e: TasteEntry) => /\(/.test(e.heading) || e.lines.some((l) => l.startsWith("Kept: "));
-  return entries.filter((e) => isRound(e) && !here.some((p) => aboutFile(p, e, changedAt(p)))).map((e) => {
+  return entries.filter((e) => isRound(e) && !here.some((p) => aboutFile(p, e, madeOf(p)))).map((e) => {
     const gone = kept.find((k) => aboutFile(k.p, e)) ?? null;
     const verdict = verdictOf(e, gone?.p ?? null, picks);
     const keptId = verdict.items.find((i) => i.versionId)?.versionId ?? (gone ? "current" : null);
@@ -488,12 +502,13 @@ export function roundName(heading: string): string {
   return [area, [thing, what].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
 }
 
-/** Each readable prototype file, by its place in the workspace ("prototype/<file>.json"). */
-function protosOf(root: string): Map<string, Prototype> {
-  const m = new Map<string, Prototype>();
+/** Each readable prototype file, by its place in the workspace ("prototype/<file>.json"), with when its round was made. */
+function protosOf(root: string): Map<string, { p: Prototype; made: number }> {
+  const m = new Map<string, { p: Prototype; made: number }>();
   try {
     for (const f of fs.readdirSync(path.join(root, "prototype")).filter((x) => x.endsWith(".json"))) {
-      try { m.set(`prototype/${f}`, parsePrototype(JSON.parse(fs.readFileSync(path.join(root, "prototype", f), "utf8")), f)); } catch { /* shown as its problem */ }
+      const abs = path.join(root, "prototype", f);
+      try { const raw = JSON.parse(fs.readFileSync(abs, "utf8")); m.set(`prototype/${f}`, { p: parsePrototype(raw, f), made: madeAt(raw, mtime(abs)) }); } catch { /* shown as its problem */ }
     }
   } catch { /* no folder */ }
   return m;
@@ -539,8 +554,8 @@ export function prototypeRoutes(deps: Deps) {
       if (p === "/api/prototype" && req.method === "GET") {
         const project = url.searchParams.get("project");
         const screens = await listScreens(deps.root, deps.outRoot(), deps.port, project && /^[a-z0-9][a-z0-9-]*$/.test(project) ? project : null, { shoot: true });
-        const here = protosOf(deps.root), mtimes = new Map([...here].map(([f, x]) => [x, mtime(path.join(deps.root, f))]));
-        const earlier = earlierRounds(deps.root, deps.outRoot(), readTaste(deps.root), [...here.values()], readPicks(deps.root), (x) => mtimes.get(x) ?? null);
+        const here = [...protosOf(deps.root).values()], made = new Map(here.map((x) => [x.p, x.made]));
+        const earlier = earlierRounds(deps.root, deps.outRoot(), readTaste(deps.root), here.map((x) => x.p), readPicks(deps.root), (x) => made.get(x) ?? null);
         // His words, shown with the spelling fixed and nothing else; taste.md keeps them as typed.
         // A kept head as a person reads it: "the instrument as the left side", not "The instrument (maximal)…".
         const tidy = (t: string) => t.replace(/\s*\((?:minimal|balanced|maximal)\)/gi, "").replace(/^The /, "the ");

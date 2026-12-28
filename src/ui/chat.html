@@ -124,7 +124,9 @@
   .review > summary .tri { font-size:9px; transition:transform .15s; display:inline-block; }
   .review[open] > summary .tri { transform:rotate(90deg); }
   .review[open] > summary .marks { display:none; }
-  .review .marks { display:inline-flex; gap:12px; flex-wrap:wrap; }
+  .review .marks { display:inline-flex; gap:8px; flex-wrap:wrap; }
+  .review .marks > span + span::before { content:"·"; margin-right:8px; color:var(--faint); }
+  .review .marks .ran { color:var(--ink); }
   .review .marks b { font-weight:500; color:var(--ink); }
   .review .marks .bad b, .review .marks .bad { color:var(--bad); }
   .review .body { padding:6px 0 4px; }
@@ -334,7 +336,8 @@
   /* First run. One question at a time; the next action is always the largest
      object on screen. Icons are text glyphs, so the local window has no icon
      package, remote asset, or decorative SVG to load. */
-  body.first-run .top .chip:not(#guideBtn) { display:none; }
+  body.first-run .top .chip:not(#guideBtn), body.first-run .rt-tabs [data-for]:not([data-for="guideBtn"]) { display:none; }
+  .rt-tabs .ndot { display:inline-block; width:6px; height:6px; border-radius:99px; background:var(--amber); margin-left:2px; vertical-align:middle; }
   .wrap.onboarding-only { grid-template-columns:minmax(0,1fr); }
   .onboarding { width:min(100%,620px); margin:10px auto 0; }
   .ob-card { background:var(--card); border:1px solid var(--rule2); border-radius:22px; padding:30px; box-shadow:0 18px 45px rgba(24,28,24,.08); }
@@ -506,10 +509,10 @@
     <!-- The window's two areas, Watch first. Without Watch there is one area, and no nav. -->
     <nav class="rt-areas" id="areas" aria-label="Areas" hidden><a href="/watch">Watch</a><a href="/demos" aria-current="page">Demos</a></nav>
     <span class="sp"></span>
-    <button class="chip" id="guideBtn" title="How to ask an agent for a good recording">Guide</button>
-    <button class="chip" id="routineBtn" title="How every recording here looks and sounds">Routine</button>
-    <button class="chip" id="newsBtn" title="What changed in this version">What's new</button>
-    <button class="chip" id="gremlinBtn" title="Something's off? Tell me.">Bug?</button>
+    <button class="chip" data-rt-row id="guideBtn" title="How to ask an agent for a good recording">Guide</button>
+    <button class="chip" data-rt-row id="routineBtn" title="How every recording here looks and sounds">Routine</button>
+    <button class="chip" data-rt-row id="newsBtn" title="What changed in this version">What's new</button>
+    <button class="chip" data-rt-row id="gremlinBtn" title="Something's off? Tell me.">Bug?</button>
   </header>
   <script src="/brand.js"></script>
   <div class="wrap two">
@@ -546,7 +549,7 @@
         </div>
         <div id="editCaps"></div>
         <div class="erow" id="editEnds"><span>Cut</span><span class="ends"><input type="number" id="trimHead" min="0" step="0.1" aria-label="Seconds cut from the start"> s from the start · <input type="number" id="trimTail" min="0" step="0.1" aria-label="Seconds cut from the end"> s from the end</span></div>
-        <div class="erow"><span>Poster</span><div><div class="coverrow" id="coverrow"></div><div class="stills" id="stills"></div><p class="phint">Click a frame to make it the poster. It changes at once. <button class="chip" id="vidCover" type="button" title="Make the frame showing right now the poster">Use the frame showing now</button></p></div></div>
+        <div class="erow"><span>Poster</span><div><div class="coverrow" id="coverrow"></div><div class="stills" id="stills"></div><p class="phint"><span id="posterSay"></span><button class="chip" id="vidCover" type="button" title="Make the frame showing right now the poster">Use the frame showing now</button></p></div></div>
         <div class="efoot"><span class="say" id="editSay">Change a line or the ends, then make the new video.</span><span class="sp"></span><button class="rt-btn go" id="editMake" type="button" disabled>Make the new video</button></div>
       </section>
       <details class="review" id="review" style="display:none">
@@ -856,7 +859,7 @@ $('onboard-next').onclick = () => {
   if (onboardingStep === 2) (onboardingState.app ? checkNative() : readBrand(onboardingState.url));
   renderOnboarding();
 };
-$('onboard-cancel').onclick = () => { creating = false; $('onboarding').style.display = 'none'; $('pin').classList.remove('away'); drawDemos(); };
+$('onboard-cancel').onclick = () => { creating = false; $('newDemo').disabled = false; $('onboarding').style.display = 'none'; $('pin').classList.remove('away'); drawDemos(); };
 $('onboard-submit').onclick = submitOnboarding;
 }
 wireOnboarding();
@@ -1361,7 +1364,7 @@ async function loadReleases() {
 (async () => {
   const rs = await loadReleases();
   const btn = $('newsBtn');
-  if (!rs.length) { btn.style.display = 'none'; return; }
+  if (!rs.length) { btn.hidden = true; return; }
   if (localStorage.getItem(SEEN_KEY) !== rs[0].version) btn.insertAdjacentHTML('beforeend', '<span class="ndot"></span>');
 })();
 $('newsBtn').onclick = async () => {
@@ -1514,6 +1517,8 @@ async function pin(name) {
     covers.map((f) => `<img src="/out/${name}/${f}${q}" title="${f === 'cover.png' ? 'The title card' : 'This frame, with the title on it'}" data-file="${f}">`).join('') +
     st.map((f) => `<img src="/out/${name}/${f}${q}" title="Make this the poster — ${esc(f.slice(7, -4))}" loading="lazy" data-still="${esc(f.slice(7))}">`).join('') +
     `<label class="up">Upload an image<input type="file" accept="image/png,image/jpeg,image/webp" hidden id="coverUp"></label>`;
+  // Said only when there are frames to click.
+  $('posterSay').textContent = st.length || covers.length ? 'Click a frame to make it the poster. It changes at once.' : 'No frames from this recording yet.';
   for (const img of $('stills').querySelectorAll('img[data-still]')) img.onclick = () => setCover({ still: img.dataset.still }, img);
   for (const img of $('stills').querySelectorAll('img[data-file]')) img.onclick = () => setCover({ file: img.dataset.file }, img);
   $('coverUp').onchange = (e) => {
@@ -1536,11 +1541,12 @@ async function pin(name) {
 // Has anyone actually looked at this take, or was it only recorded? The
 // checks write a line each when they run; this reads it back. Anything
 // answering an older recording is dimmed rather than counted.
+// In plain words: what each optional check looks at, never the tool's name.
 const CHECKS = [
-  ['verify', 'verify', 'the questions written on the scenes'],
-  ['sweep',  'sweep',  'every frame, against the ten ways a picture goes wrong'],
-  ['sense',  'sense',  'whether what went in matches what came out'],
-  ['fixed',  'fixed',  'the things you flagged'],
+  ['verify', 'looked right', 'the questions written on the scenes, put to the picture'],
+  ['sweep',  'every frame',  'every frame, against the ten ways a picture goes wrong'],
+  ['sense',  'adds up',      'whether what went in matches what came out'],
+  ['fixed',  'what you flagged', 'the things you flagged'],
 ];
 function drawChecked(checks, take) {
   const box = $('checked');
@@ -1549,11 +1555,14 @@ function drawChecked(checks, take) {
   // optional checks against a finished recording, not parts of it.
   $('review').style.display = '';
   // The folded line: each check's name and its mark, nothing more. Opened, each says what it found.
-  $('checkMarks').innerHTML = CHECKS.map(([key, label]) => {
-    const r = checks && checks[key];
-    const mark = !r ? '—' : r.ok === false ? '✗' : r.ok === true ? '✓' : '·';
-    return `<span class="${r && r.ok === false ? 'bad' : ''}">${label} <b>${mark}</b></span>`;
-  }).join('');
+  // What was flagged is said on its own (below), so the line names the three checks that look at the recording.
+  const looks = CHECKS.filter(([key]) => key !== 'fixed');
+  const ran = looks.filter(([key]) => checks && checks[key]), not = looks.filter(([key]) => !(checks && checks[key]));
+  // Run: its name, with ✓ or ✗ when it gave a verdict. Not run: said so, once, quietly.
+  $('checkMarks').innerHTML = ran.map(([key, label, title]) => {
+    const r = checks[key], mark = r.ok === false ? '✗' : r.ok === true ? '✓' : '';
+    return `<span class="${r.ok === false ? 'bad' : 'ran'}" title="${esc(title)}">${label}${mark ? ` <b>${mark}</b>` : ''}</span>`;
+  }).join('') + (not.length ? `<span class="none">not run: ${not.map(([, label]) => label).join(', ')}</span>` : '');
   box.innerHTML = CHECKS.map(([key, label, title]) => {
     const r = checks && checks[key];
     if (!r) return `<span class="c none" title="${esc(title)} — not run on this take. Optional; the recording is complete without it.">${label} <b>—</b></span>`;
@@ -1650,7 +1659,8 @@ async function drawDemos() {
   $('onboarding').style.display = onboardingOpen ? '' : 'none';
   $('pin').classList.toggle('away', onboardingOpen);
   $('lib').style.display = has ? '' : 'none';
-  $('newDemo').setAttribute('aria-pressed', String(creating && has));
+  // While the wizard is open, it is the thing already chosen.
+  $('newDemo').disabled = creating && has;
   document.querySelector('.wrap').classList.toggle('onboarding-only', !has);
   document.body.classList.toggle('rail', has);
   document.body.classList.toggle('first-run', !has);
@@ -1933,6 +1943,7 @@ $('newDemo').onclick = () => {
     nativeCheck = { state: 'idle', data: null };
   }
   creating = true;
+  $('newDemo').disabled = true;
   closeEdit();
   $('vid').pause();
   $('pin').classList.add('away');

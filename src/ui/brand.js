@@ -76,16 +76,45 @@ window.retakeProject = {
 
 /* On a phone the areas go to a second row under the header, the same on every page: Watch draws its own
    (with Share and Sessions); any other page gets this one, kept in step with the header's areas (a page
-   may show or hide one later). The header itself then holds the mark and the project only. */
+   may show or hide one later). The header itself then holds the mark and the project only. A page's own
+   header buttons marked `data-rt-row` (Demos: Guide, Routine, What's new, Bug?) come along at the row's
+   right end behind one More, in the project menu's look: four words do not fit beside the areas at a
+   phone's width, and a row that wraps one word onto a line of its own reads as broken. */
 (function () {
   if (document.querySelector('nav.subnav')) return;
   const top = document.querySelector('.rt-top'), areas = top && top.querySelector('nav.rt-areas');
   if (!areas) return;
+  const extras = [...top.querySelectorAll('[data-rt-row]')];
   const row = document.createElement('nav');
   row.className = 'rt-tabs'; row.setAttribute('aria-label', 'Areas');
-  const sync = () => { row.innerHTML = areas.innerHTML; row.hidden = areas.hidden; };
+  let open = false;
+  const sync = () => {
+    row.innerHTML = areas.hidden ? '' : areas.innerHTML;
+    if (extras.length) {
+      const sp = document.createElement('span'); sp.className = 'rt-sp'; row.append(sp);
+      const wrap = document.createElement('span'); wrap.className = 'rt-morew';
+      const dot = extras.some((el) => !el.hidden && el.querySelector('.ndot'));
+      wrap.innerHTML = `<button type="button" class="rt-more" aria-haspopup="true" aria-expanded="${open}">More<span class="rt-caret" aria-hidden="true">▾</span>${dot ? '<i class="ndot" aria-hidden="true"></i>' : ''}</button><div class="rt-menu" role="menu"${open ? '' : ' hidden'}></div>`;
+      const menu = wrap.querySelector('.rt-menu'), more = wrap.querySelector('.rt-more');
+      for (const el of extras) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.setAttribute('role', 'menuitem'); b.innerHTML = el.innerHTML; b.dataset.for = el.id; b.hidden = el.hidden;
+        if (el.title) b.title = el.title;
+        b.onclick = () => { open = false; sync(); el.click(); };
+        menu.append(b);
+      }
+      more.onclick = (e) => { e.stopPropagation(); open = !open; menu.hidden = !open; more.setAttribute('aria-expanded', String(open)); };
+      row.append(wrap);
+    }
+    row.hidden = areas.hidden && !extras.length;
+  };
   sync();
   top.after(row);
   document.body.classList.add('rt-rowed');
-  new MutationObserver(sync).observe(areas, { attributes: true, childList: true, subtree: true });
+  const close = () => { if (open) { open = false; sync(); } };
+  document.addEventListener('click', (e) => { if (!row.contains(e.target)) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  const watch = new MutationObserver(sync);
+  watch.observe(areas, { attributes: true, childList: true, subtree: true });
+  for (const el of extras) watch.observe(el, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
 })();

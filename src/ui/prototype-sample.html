@@ -92,7 +92,7 @@
 <body>
 <header><b><i></i>Larkspur</b><nav><span aria-current="page">Rooms</span><span>Your bookings</span><span>Floors</span></nav><span class="who">Maya Chen</span></header>
 <main>
-  <div class="top"><h1 id="title">Rooms</h1><span class="sub" id="count"></span><span class="sp"></span><input type="search" id="q" placeholder="Search rooms or what they have" aria-label="Search rooms" autocomplete="off"></div>
+  <div class="top"><h1 id="title">Rooms</h1><span class="sub" id="count"></span><span class="sp"></span><input type="search" id="q" placeholder="Search rooms" aria-label="Search rooms" autocomplete="off"></div>
   <div id="view"></div>
 </main>
 <script>
@@ -110,7 +110,8 @@ const booked = new Set();
 let version = 'current', all = false;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const at = (h) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
-const freeNow = (r) => !r.busy.some(([a, b]) => a <= NOW && NOW < b);
+// A room you booked is yours, not free: every count and every pick says so.
+const freeNow = (r) => !booked.has(r.name) && !r.busy.some(([a, b]) => a <= NOW && NOW < b);
 const freeUntil = (r) => { const n = r.busy.filter(([a]) => a > NOW).map(([a]) => a).sort((a, b) => a - b)[0]; return n ?? END; };
 const shown = () => { const q = document.getElementById('q').value.trim().toLowerCase(); return ROOMS.filter((r) => !q || r.name.toLowerCase().includes(q) || r.has.some((h) => h.toLowerCase().includes(q))); };
 const tags = (r) => r.has.map((h) => `<span class="tag">${esc(h)}</span>`).join('');
@@ -167,7 +168,7 @@ addEventListener('retake:version', (e) => { version = VIEWS[e.detail] ? e.detail
 // The sample's own end: Retake's bar says what a sample's Done means, then the round starts again.
 window.__retakeProtoAct = (kind) => {
   if (kind !== 'done') return;
-  setTimeout(() => window.__retakeSwitcher && window.__retakeSwitcher.finish('That was a sample. The versions your agent makes of your own screens open the same way.'), 0);
+  setTimeout(() => window.__retakeSwitcher && window.__retakeSwitcher.finish('That was the sample. It starts again in a moment.'), 0);
   setTimeout(() => location.reload(), 4200);
 };
 draw();

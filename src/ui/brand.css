@@ -132,7 +132,14 @@ button.rt-proj:hover, button.rt-proj[aria-expanded="true"] { border-color:var(--
   body.rt-rowed .rt-top .rt-areas, body.rt-rowed .rt-brand > span { display:none; }
   body.rt-rowed .rt-top { gap:12px; }
   .rt-tabs:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px 16px; padding:10px 16px; font-size:13px; border-bottom:1px solid var(--line); background:var(--paper); }
-  .rt-tabs a { color:var(--muted); text-decoration:none; }
+  .rt-tabs a, .rt-tabs button { color:var(--muted); text-decoration:none; background:none; border:0; padding:0; font:inherit; cursor:pointer; }
+  .rt-tabs .rt-sp { flex:1; }
+  .rt-morew { position:relative; display:inline-flex; }
+  .rt-more { display:inline-flex; align-items:center; gap:5px; }
+  .rt-more[aria-expanded="true"] { color:var(--ink); }
+  .rt-morew .rt-menu { left:auto; right:-6px; top:calc(100% + 10px); }
+  .rt-morew .rt-menu > button { color:var(--ink); font-size:14px; padding:8px 10px; }
+  body.rt-rowed .rt-top [data-rt-row] { display:none; }
   .rt-tabs a[aria-current="page"] { color:var(--ink); font-weight:600; }
   .rt-tabs a[hidden] { display:none; }
 }
@@ -141,5 +148,5 @@ button.rt-proj:hover, button.rt-proj[aria-expanded="true"] { border-color:var(--
    Share, Sessions and Activity) stays one line, as every other page's does. */
 @media (max-width: 430px) {
   nav.subnav, .rt-tabs:not([hidden]) { gap:8px 10px; }
-  nav.subnav a, nav.subnav button, nav.subnav span, .rt-tabs a { font-size:12.5px; }
+  nav.subnav a, nav.subnav button, nav.subnav span, .rt-tabs a, .rt-tabs button { font-size:12.5px; }
 }

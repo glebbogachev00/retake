@@ -196,7 +196,12 @@ test("a demo's screen: the recording first, Edit and Download beside it, the opt
     // Folded: one line with each check's mark; what they found only when opened. Never the poster tray up front.
     assert.equal(await p.locator("#review").evaluate((d) => (d as HTMLDetailsElement).open), false);
     assert.ok(await p.locator("#checked").isHidden());
-    assert.match(await p.locator("#checkMarks").innerText(), /verify ✓/);
+    // In plain words, never the tools' names: what ran, with its mark, and what did not.
+    const marks = await p.locator("#checkMarks").innerText();
+    assert.match(marks, /looked right ✓/);
+    assert.match(marks, /every frame/);
+    assert.match(marks, /not run: adds up/);
+    assert.doesNotMatch(marks, /\b(verify|sweep|sense|fixed)\b/);
     assert.ok(await p.locator("#stills").isHidden(), "the frames are behind Edit");
     await p.locator("#review summary").click();
     assert.match(await p.locator("#checked").innerText(), /1 answered yes/);
@@ -208,6 +213,7 @@ test("a demo's screen: the recording first, Edit and Download beside it, the opt
     assert.ok(await p.locator("#edit").isVisible());
     assert.equal(await p.locator("#vidEdit").getAttribute("aria-expanded"), "true");
     assert.ok(await p.locator("#stills img").first().isVisible(), "the poster's frames are in Edit");
+    assert.match(await p.locator("#posterSay").innerText(), /Click a frame to make it the poster/, "said because there are frames");
     assert.ok(await p.locator("#editMake").isDisabled(), "nothing changed, nothing to make");
     await p.locator("#trimHead").fill("0.5");
     assert.ok(await p.locator("#editMake").isEnabled());
@@ -224,6 +230,7 @@ test("New demo opens the first-recording wizard beside the library, on the app b
     assert.ok(await p.locator("#newDemo").isVisible(), "a demo can always be made from the library");
     await p.locator("#newDemo").click();
     assert.ok(await p.locator("#onboarding").isVisible());
+    assert.ok(await p.locator("#newDemo").isDisabled(), "while the wizard is open, New demo is the thing already chosen");
     assert.ok(await p.locator("#lib").isVisible(), "the library stays beside it");
     assert.ok(await p.locator("#pin").isHidden(), "one thing at a time: the wizard, not the recording under it");
     assert.equal(await p.locator("#onboard-url").inputValue(), "https://example.com", "the address of the demo being looked at, already filled in");
@@ -348,6 +355,22 @@ test("nothing scrolls sideways on a phone, and the pills keep their shape", asyn
   const h = await p.locator(".chip").first().evaluate((e) => e.getBoundingClientRect().height);
   assert.ok(h <= 40, `a header pill wrapped inside itself (${Math.round(h)}px tall)`);
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false);
+  // The header's buttons stay in reach: on a phone they sit behind one More in the row under the header, inside the screen.
+  const more = p.locator(".rt-tabs .rt-more");
+  assert.ok(await more.isVisible(), "More is on the phone's row");
+  const mb = (await more.boundingBox())!;
+  assert.ok(mb.x >= 0 && mb.x + mb.width <= 390, `More ends at ${Math.round(mb.x + mb.width)}px, inside 390`);
+  assert.equal(await p.locator(".rt-top [data-rt-row]:visible").count(), 0, "not in the header too");
+  await more.click();
+  for (const name of ["Guide", "Routine", "What's new", "Bug?"]) {
+    const b = p.locator(".rt-tabs .rt-menu button", { hasText: name });
+    assert.ok(await b.isVisible(), `${name} is in More`);
+    const box = (await b.boundingBox())!;
+    assert.ok(box.x >= 0 && box.x + box.width <= 390, `${name} ends at ${Math.round(box.x + box.width)}px, inside 390`);
+  }
+  // Pressing one does what the header's button does.
+  await p.locator(".rt-tabs .rt-menu button", { hasText: "Guide" }).click();
+  await p.locator("[data-retake-guide]").waitFor();
   assert.deepEqual(errs, []);
   await p.close();
 });

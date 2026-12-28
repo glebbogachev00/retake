@@ -45,8 +45,10 @@ prototype tab is missing, this is a new functionality"). Nobody has to type a co
 - **A decision belongs to its round**, never to a version's name. A try's entry in `taste.md` carries the
   round it was about as a comment under its heading (`<!-- round <key> -->`, the screen and each version's
   id, name and idea); only that round shows it. A new round that reuses `current` and `a` with new ideas
-  starts undecided, and the old decision shows under Other rounds. An entry from before entries named
-  their round counts only for a file not changed since it was written.
+  starts undecided, and the old decision shows under Other rounds. An entry without a round (written by
+  hand, or before entries named theirs) never counts for a round made after the day it names, so a new
+  round reusing old names opens itself. A file tidied or renamed after its round was decided keeps its
+  ending by saying when it was made: `"made": "YYYY-MM-DD"` (otherwise the file's own change time).
 - **Earlier rounds**: every `taste.md` entry about no file still here, one line each behind one link, with
   the kept version's picture when one was ever taken (a copy of the file is kept with its pictures).
 - **The stills** are taken by the window itself, headless, at 1440 × 900 with `retake.version` set to each

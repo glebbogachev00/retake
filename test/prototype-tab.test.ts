@@ -168,6 +168,27 @@ test("a decision belongs to its round: a new round reusing the versions' names s
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("a never-opened round whose names match an old hand-written entry starts undecided, and opens itself; old rounds keep theirs", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "retake-rounds-"));
+  try {
+    fs.mkdirSync(path.join(root, "prototype"));
+    fs.copyFileSync(TASTE, path.join(root, "taste.md"));
+    // His own decided rounds, as they are in this checkout (one renamed on 28 Dec, after it was decided: it says when it was made).
+    for (const f of FILES) fs.copyFileSync(path.join(REPO, "prototype", f), path.join(root, "prototype", f));
+    // A new round, written today, reusing the names 23 Dec's round 2 was decided on.
+    fs.writeFileSync(path.join(root, "prototype", "new.json"), JSON.stringify({ screen: "Watch · the camera again", url: `http://localhost:${4409}/watch`,
+      versions: { current: { idea: "The screen as it is." }, camera: { name: "The camera", idea: "A clock and one monitor." }, screening: { name: "The screening room", idea: "A big screen in a dark room." } } }));
+    const screens = await listScreens(root, path.join(root, "outputs"), 4409, null, { shoot: false });
+    const by = (f: string) => screens.find((x) => x.file === `prototype/${f}`)!;
+    assert.equal(by("new.json").verdict, null, "23 Dec's “the first one is still the only good looking one” is not this round's");
+    assert.equal(by("new.json").fresh, true, "nobody has opened it: it opens itself");
+    assert.equal(screens[0].file, "prototype/new.json", "the open round first");
+    // His real rounds still carry their own endings.
+    assert.deepEqual(by("watch-concepts-2.json").verdict?.items.map((i) => i.versionId), ["current"]);
+    assert.ok(by("watch-concepts.json").verdict, "the six concepts keep how they ended");
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("a round is named by what it tried, in one scheme", () => {
   assert.equal(roundName("23 Dec 2026 · Watch's project screen · round 5 (the run as cards with video)"), "Watch · the run as cards with video");
   assert.equal(roundName("23 Dec 2026 · Watch's project screen · the left side (current, the list, one at a time, the instrument)"), "Watch · the left side");
@@ -275,6 +296,9 @@ test("the window: the tab on every page, the same header on every tab, the open 
       }
       if (w === 390) assert.equal(new Set(Object.values(gaps)).size, 1, `the same gaps on every tab: ${JSON.stringify(gaps)}`);
       await page.waitForSelector(".round");
+      // A picture not taken yet says so in its frame; a screen nothing answers at is never taken, so says nothing.
+      assert.ok(await page.locator('.round[data-file="prototype/open.json"] .pic').evaluateAll((els) => els.every((e) => e.querySelector("img, .taking"))));
+      assert.equal(await page.locator('.round[data-file="prototype/checkout.json"] .pic .taking').count(), 0);
       // The real state in one sentence; the open rounds first; the one next move, dark, on the first.
       assert.match(await page.locator("h1").textContent() ?? "", /^2 rounds are waiting for you\./);
       const rounds = await page.locator(".round").evaluateAll((els) => els.map((e) => [e.getAttribute("data-file"), e.classList.contains("decided")]));
@@ -436,9 +460,12 @@ test("the window with no versions yet: a sample round to try right there, workin
       assert.equal(await f.locator('[data-note="open"]').isVisible(), false, "a sample's note would go to nobody");
       assert.ok(await f.getByRole("button", { name: "Done" }).isVisible(), "a way out");
       // It works: a search typed, a room booked, then a switch in place keeps both.
+      assert.equal(await f.locator("#q").getAttribute("placeholder"), "Search rooms", "short enough to show whole");
       await f.locator("#q").fill("screen");
+      assert.match(await f.locator("#count").textContent() ?? "", /^2 free now/);
       await f.locator('[data-book="Fern"]').click();
       assert.match(await f.locator("[data-book=Fern]").textContent() ?? "", /Booked/);
+      assert.match(await f.locator("#count").textContent() ?? "", /^1 free now/, "a room booked is no longer free");
       await f.locator('[data-step="1"]:visible').first().click();
       await f.getByText("The best free room, large; the others behind one button.").waitFor();
       assert.equal(await f.locator("#q").inputValue(), "screen", "the search stays through a switch");
@@ -446,6 +473,17 @@ test("the window with no versions yet: a sample round to try right there, workin
       for (let i = 0; i < 2; i++) await f.locator('[data-step="1"]:visible').first().click();
       await f.getByText("The day at a glance · maximal").waitFor();
       assert.ok(await f.locator(".track").first().isVisible(), "every version fully works: the maximal one too");
+      // Its counts and its pick are true after the booking: Fern is yours, not "free the longest".
+      const stats = await f.locator(".stats").textContent() ?? "";
+      assert.match(stats, /1free now, of 3/);
+      assert.doesNotMatch(stats, /Fern/);
+      assert.match(stats, /1booked by you today/);
+      // Done: the bar says what a sample's end is, once; the page does not say it again.
+      // (The bar is fixed inside the frame, so the page is scrolled to the frame first, as a person would.)
+      await frame.evaluate((e) => e.scrollIntoView({ block: "end" }));
+      await f.getByRole("button", { name: "Done" }).click();
+      await f.getByText("That was the sample. It starts again in a moment.").waitFor();
+      assert.equal((await page.locator("main").innerText()).match(/the same way/g)?.length, 1);
       // One line on how to get your own, with what to ask.
       assert.match(await page.locator(".own").textContent() ?? "", /ask your agent for versions/);
       assert.ok(await page.locator("#copyAsk").isVisible());

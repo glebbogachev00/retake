@@ -35,6 +35,7 @@
   .pic { position:relative; aspect-ratio:16 / 10; border-radius:8px; overflow:hidden; background:var(--paper); border:1px solid var(--line-dark); }
   .pic img { display:block; width:100%; height:100%; object-fit:cover; object-position:top left; }
   /* A version's picture is where it differs from the current one: the same still, the changed part filling the frame. */
+  .pic .taking { position:absolute; inset:0; display:grid; place-items:center; font-size:12.5px; color:var(--muted); }
   .pic img.focus { position:absolute; height:auto; max-width:none; object-fit:fill; }
   .vc.kept .pic { border-color:var(--amber); box-shadow:0 0 0 2px var(--amber); }
   .vc .nm { display:flex; align-items:baseline; gap:6px; margin-top:8px; font-size:13.5px; line-height:1.35; }
@@ -173,7 +174,8 @@ function round(s, first, open) {
     const k = kept.get(v.id), whole = !!(k && k.whole);
     // Its picture: where it differs from the current one, when that is a part of the screen; else the whole screen.
     const f = v.focus, pct = (n) => `${Math.round(n * 10000) / 100}%`;
-    const img = !v.still ? '' : f ? `<img class="focus" src="${esc(v.still)}" alt="" loading="lazy" style="width:${pct(1 / f.w)};left:${pct(-f.x / f.w)};top:${pct(-f.y / f.w)}">`
+    // Until its picture is taken (a few seconds, the first time), the frame says so, quietly.
+    const img = !v.still ? (s.url ? '<span class="taking">Taking its picture…</span>' : '') : f ? `<img class="focus" src="${esc(v.still)}" alt="" loading="lazy" style="width:${pct(1 / f.w)};left:${pct(-f.x / f.w)};top:${pct(-f.y / f.w)}">`
       : `<img src="${esc(v.still)}" alt="" loading="lazy">`;
     const line = v.card || v.idea;
     return `<button class="vc${whole ? ' kept' : ''}" type="button" data-version="${esc(v.id)}"${can ? '' : ' disabled'} aria-label="${esc(v.name)}${whole ? ', kept' : ''}${line ? `: ${esc(line)}` : ''}">`

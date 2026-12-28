@@ -1,6 +1,7 @@
 {
   "screen": "Watch · six concepts",
   "url": "http://localhost:4322/watch",
+  "made": "2026-12-23",
   "versions": {
     "current": {
       "idea": "Status beside the run: how it went and the next move on the left, the run beside them.",
