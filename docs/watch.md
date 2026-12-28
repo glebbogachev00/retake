@@ -347,6 +347,28 @@ only with `--notes`. Masks stay applied. `--serve` serves it on
 127.0.0.1:4790, with the demo shares. The link opens on this Mac; sending it
 further (Tailscale, a server) is your call.
 
+**Showing a client that a fix held:** `retake watch share <journey> --fix`
+(MCP: `watch_share` with `fix`) makes the client view of a fix from two real
+runs of one journey, the run before the fix and the run after. The after is
+the journey's newest run and the before the newest earlier run that failed
+or looked different; `--before <session>` and `--after <session>` name
+others (two runs of that journey, the before first). In the window, **Share**
+offers it first ("Show the fix") whenever a test in the project failed
+before and passes now; otherwise Share is as it was. The page is the client
+demo's: one sentence from the comparison (the fixed step's expectation,
+"Step 2 still fails.", or "Both runs pass…"), one Play with every step named
+on a rail beside it (← and → step through), the two runs side by side, each
+picture framed with how that step went in a few words and Retake's box
+around what changed, and two replies at the foot: **Still an issue** and
+**Looks right**. Each opens a note with the journey and the step written in
+and **Copy reply**: copied, never sent. **How it works** and the theme sit
+in the ⋯ menu. With no run from before, it says "No run from before the fix
+was recorded; this shows how it works now." and shows only that run: a
+before is never made up. It is one static folder,
+`outputs/.shares/fix-<journey>/` (index.html and the pictures it shows), that
+opens from disk or from any static host, loads nothing from anywhere and is
+marked noindex. Putting it online is the person's call; Retake never does.
+
 ### In the window
 
 The Watch area (`/watch`, next to Demos) shows one project, picked from the

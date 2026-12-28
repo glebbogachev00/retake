@@ -896,6 +896,35 @@ export function watchRoutes(deps: WatchDeps) {
         if (b.skip && job.exploration) { job.phase = "exploring"; void propose(job, job.exploration); return json(res, 200, jobView(job)); }
         job.phase = "exploring";
         void look(job, true);
+    // The fixes a Share can show first: journeys that failed before and pass now.
+    if (p === "/api/watch/share/fixes" && req.method === "GET") {
+      const what = url.searchParams.get("what") || "all";
+      const { fixesIn } = await import("../watch/fix-share.js");
+      const all = listJourneys(deps.root).map((j) => j.name);
+      const names = what === "all" ? all : all.includes(what) ? [what] : listProjects(deps.root).find((x) => x.id === what)?.journeys ?? [];
+      return json(res, 200, { fixes: fixesIn(deps.root, deps.outRoot(), names) });
+    }
+    // Show the fix: the run before beside the run after, as one folder to send.
+    if (p === "/api/watch/share/fix" && req.method === "POST") {
+      const b = await body<{ journey?: string; notes?: boolean }>();
+      try {
+        const { buildFixShare, PUT_IT_ONLINE } = await import("../watch/fix-share.js");
+        const { ensureShareServer, shareRoot, shareUrl } = await import("../share.js");
+        const s = buildFixShare({ root: deps.root, outRoot: deps.outRoot(), journey: String(b.journey ?? ""), notes: b.notes === true });
+        const port = await ensureShareServer(shareRoot(deps.outRoot()));
+        return json(res, 200, { url: shareUrl(s.name, port), name: s.name, folder: s.dir, headline: s.view.headline, title: s.view.title, before: !!s.view.before, online: PUT_IT_ONLINE, notes: b.notes === true });
+      } catch (e) { return json(res, 400, { error: (e as Error).message }); }
+    }
+    // The folder of a share, in Finder: what to put online, without a terminal.
+    if (p === "/api/watch/share/reveal" && req.method === "POST") {
+      const b = await body<{ name?: string }>();
+      const { shareRoot } = await import("../share.js");
+      const name = String(b.name ?? "");
+      const file = path.join(shareRoot(deps.outRoot()), name, "index.html");
+      if (!/^[a-z0-9][a-z0-9-]*$/.test(name) || !fs.existsSync(file)) return json(res, 404, { error: "That page is gone. Make it again." });
+      if (process.platform === "darwin") spawn("open", ["-R", file], { stdio: "ignore", detached: true }).unref();
+      return json(res, 200, { folder: path.dirname(file) });
+    }
         return json(res, 200, jobView(job));
       }
       const b = await body<{ pick?: number[]; project?: string }>();

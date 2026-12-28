@@ -21,5 +21,6 @@ export default async function (page, w) {
   await page.selectOption('#end', '15:00');
   await page.click('#save');
   await page.waitForURL('**/bookings');
-  await w.result((await page.locator('.booking.is-new').count()) === 1, 'Saved and listed');
+  const listed = (await page.locator('.booking.is-new').count()) === 1;
+  await w.result(listed, listed ? 'Saved and listed' : 'The new booking is not in the list');
 }

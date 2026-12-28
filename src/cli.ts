@@ -1988,19 +1988,35 @@ watchCmd
   .command("share")
   .argument("<what>", "all, a journey, or a session")
   .option("--notes", "put your notes on these runs on the page too", false)
-  .option("--name <name>", "the share's name, and its address (default: watch, or watch-<what>)")
+  .option("--fix", "the client view of a fix: the journey's run before the fix and the run after, side by side, as one folder to send", false)
+  .option("--before <session>", "with --fix: the run before the fix (default: the newest earlier run that failed or looked different)")
+  .option("--after <session>", "with --fix: the run after the fix (default: the journey's newest run)")
+  .option("--name <name>", "the share's name, and its address (default: watch, watch-<what>, or fix-<journey>)")
   .option("--title <title>", "the page's heading (default: how the run stands, in a line)")
   .option("--by <who>", "adds \"Shared with you by <who>\" to the page")
   .option("--serve", "serve the shares on this Mac and keep running", false)
   .option("--port <port>", "port for --serve", String(SHARE_PORT))
-  .description("one page to send someone: each journey's replay, its steps, what changed and what failed, in plain words")
-  .action(async (what: string, opts: { notes: boolean; name?: string; title?: string; by?: string; serve: boolean; port: string }) => {
+  .description("one page to send someone: each journey's replay, its steps, what changed and what failed, in plain words; with --fix, the run before a fix beside the run after")
+  .action(async (what: string, opts: { notes: boolean; fix: boolean; before?: string; after?: string; name?: string; title?: string; by?: string; serve: boolean; port: string }) => {
     const { buildWatchShare, watchShareReport } = await import("./watch/share.js");
     const root = process.cwd();
     const port = Number(opts.port);
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port is a port number");
     const outRoot = watchOut(root);
     const s = buildWatchShare({ root, outRoot, what, name: opts.name, title: opts.title, by: opts.by, notes: opts.notes });
+    if (opts.fix || opts.before || opts.after) {
+      // One static folder, opened from disk or put on any host; nothing is served unless asked.
+      if (opts.title) throw new Error("--title does not go with --fix: the heading is what the two runs show");
+      const { buildFixShare, fixShareReport } = await import("./watch/fix-share.js");
+      const s = buildFixShare({ root, outRoot, journey: what, before: opts.before, after: opts.after, name: opts.name, by: opts.by, notes: opts.notes });
+      for (const l of fixShareReport(s, { notes: opts.notes })) say(l);
+      if (opts.serve) {
+        if (await shareServerUp(port)) { say(`· shares are already being served on port ${port}: ${shareUrl(s.name, port)}`); return; }
+        await serveShares(shareRoot(outRoot), port);
+        say(`▶ on this Mac only: ${shareUrl(s.name, port)} — Ctrl-C to stop`);
+      }
+      return;
+    }
     for (const l of watchShareReport(s, shareUrl(s.name, port), port, { notes: opts.notes })) say(l);
     if (opts.serve) {
       if (await shareServerUp(port)) { say(`· shares are already being served on port ${port}`); return; }

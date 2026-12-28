@@ -1,0 +1,529 @@
+/** The client view of a fix: one page a studio sends its client to show a
+    fix held, made from two real runs of one journey, the run before the fix
+    and the run after.
+
+    `retake watch share <journey> --fix [--before <session>] [--after <session>]`
+    builds it. The after run is the journey's newest run unless named; the
+    before run is the newest earlier one that failed or looked different.
+    With no such run, the page says so and shows only how it works now: a
+    before is never made up, and the after run is never shown as one.
+
+    The page says in one sentence what the comparison found, then shows the
+    two runs side by side, one step at a time, each with its own picture and
+    how that step went in plain words; Play steps through both. "Still an
+    issue" and "Looks right" open a reply the client copies into the
+    conversation the link came in. Nothing is sent from the page. The
+    window's Share offers it first when a test failed before and passes now.
+
+    It is ONE folder, `<outputs>/.shares/fix-<journey>/`: index.html and the
+    pictures it shows, nothing else. It opens from disk or from any static
+    host, asks nothing of any server, and loads nothing from anywhere. The
+    pictures are the sessions' own, so whatever a journey masked is still
+    masked; the person's notes are on it only when they ask (`notes`).
+    Where it goes from here is the person's call. */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { brandCss, markFavicon, markSvg } from "../brand.js";
+import { shareRoot } from "../share.js";
+import { compareSnapshots, keyOf, maskEmails, type Snapshot, type StepChange } from "./compare.js";
+import { listJourneys, loadPicture, problemOf, readRuns, readSnapshots, type RunRecord } from "./journey-store.js";
+import { readFlagsIn, readJson, readMeta, readSteps, safeId, type StepRecord } from "./session.js";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+/** The sentence the page carries when there is nothing from before the fix. */
+export const NO_BEFORE = "No run from before the fix was recorded; this shows how it works now.";
+/** The one line said once the folder is made. */
+export const PUT_IT_ONLINE = "To send it, put this folder online — that is your call.";
+
+type Box = { x: number; y: number; width: number; height: number };
+/** One run's side of a step: its picture and how it went, or why there is nothing. */
+export type FixSide =
+  | {
+      n: number; of: number; result: "pass" | "fail" | null;
+      /** The whole sentence: "Failed. The new booking is not in the list." */
+      line: string;
+      /** The few words in the frame's corner: "The new booking is not in the list". */
+      status: string;
+      /** fail; pass where the step changed to passing; changed where it passes and looks different; "" otherwise. */
+      tone: "pass" | "fail" | "changed" | "";
+      pic: string | null; ratio: number | null; notes: string[];
+    }
+  | { absent: string };
+export type FixStep = { name: string; changed: boolean; box: Box | null; before: FixSide | null; after: FixSide };
+export type FixRun = { session: string; dir: string; at: string; failed: boolean; record: RunRecord | null };
+export type FixView = {
+  journey: string; title: string; headline: string; sub: string;
+  before: FixRun | null; after: FixRun;
+  steps: FixStep[]; start: number;
+  /** Words for the reply when the client says it looks right. */
+  okReply: string;
+  /** The step the fix made pass, by its place on the page; -1 when no step was fixed. */
+  fixedAt: number;
+};
+export type FixShare = { name: string; dir: string; view: FixView };
+
+const recordOf = (dir: string) => readJson<RunRecord | null>(path.join(dir, "journey.json"), null);
+const failedRun = (steps: StepRecord[], rec: RunRecord | null) => !!rec?.error || !steps.length || steps.some((s) => s.result !== "pass");
+const sentence = (s: string) => { const t = s.trim().replace(/\s+/g, " "); return t ? t[0].toUpperCase() + t.slice(1) + (/[.!?…]$/.test(t) ? "" : ".") : ""; };
+const quoted = (t: string) => `“${t}”`;
+const list = (ns: number[]) => ns.length === 1 ? String(ns[0]) : `${ns.slice(0, -1).join(", ")} and ${ns.at(-1)}`;
+
+/** The two runs a client view is made of. `after` is the journey's newest run
+    unless named; `before` the newest run before it that failed or looked
+    different, unless named; null when there is none. A named session must be
+    a run of this journey, and the before must come first. */
+export function fixRuns(root: string, outRoot: string, journey: string, o: { before?: string; after?: string } = {}): { before: FixRun | null; after: FixRun } {
+  const j = listJourneys(root).find((x) => x.name === journey);
+  if (!j) {
+    const all = listJourneys(root).map((x) => x.name);
+    throw new Error(`no journey called "${journey}"${all.length ? ` — there are: ${all.join(", ")}` : ""}`);
+  }
+  // Every run of this journey still on disk, oldest first.
+  const seen = new Set<string>();
+  const runs = readRuns(root, journey).filter((r) => !seen.has(r.session) && seen.add(r.session) && fs.existsSync(path.join(r.dir, "session.json")));
+  const own = (id: string, flag: string): (typeof runs)[number] => {
+    if (!safeId(id)) throw new Error(`${flag} wants a session id, as \`retake watch sessions\` lists them`);
+    const r = runs.find((x) => x.session === id);
+    if (r) return r;
+    const dir = path.join(outRoot, "watch", id);
+    const rec = recordOf(dir);
+    if (rec?.journey === journey && fs.existsSync(path.join(dir, "session.json"))) return { at: rec.at, session: id, dir, status: rec.status, scheduled: rec.scheduled };
+    throw new Error(`${flag} ${id} is not a run of "${journey}" — \`retake watch sessions\` lists the runs`);
+  };
+  const toRun = (r: (typeof runs)[number]): FixRun => {
+    const rec = recordOf(r.dir);
+    return { session: r.session, dir: r.dir, at: rec?.at ?? r.at, failed: failedRun(readSteps(r.dir), rec), record: rec };
+  };
+  const a = o.after ? own(o.after, "--after") : runs.at(-1);
+  if (!a) throw new Error(`"${journey}" has not run yet — \`retake watch run ${journey}\` first`);
+  let b: (typeof runs)[number] | undefined;
+  if (o.before) {
+    b = own(o.before, "--before");
+    if (b.session === a.session) throw new Error("--before and --after are the same run: the before has to be a run from before the fix");
+    if (b.at >= a.at) throw new Error(`--before ${b.session} ran after ${a.session}: the before has to come first`);
+  } else {
+    b = runs.filter((r) => r.at < a.at && r.session !== a.session && (r.status === "failed" || r.status === "changed")).at(-1);
+  }
+  return { before: b ? toRun(b) : null, after: toRun(a) };
+}
+
+
+/** What the page says and shows, from the two runs alone. `copy` puts a
+    picture in the page's folder and returns its address there. */
+export function fixView(o: { journey: string; before: FixRun | null; after: FixRun; notes?: boolean; copy: (from: string, as: string) => string | null }): FixView {
+  const { before, after } = o;
+  const title = maskEmails(readMeta(after.dir)?.title ?? after.record?.title ?? o.journey);
+  const aSteps = readSteps(after.dir), bSteps = before ? readSteps(before.dir) : [];
+  const aSnaps = readSnapshots(after.dir), bSnaps = before ? readSnapshots(before.dir) : [];
+  const snapOf = (snaps: Snapshot[], n: number) => snaps.find((s) => s.n === n) ?? null;
+  const flagsOf = (run: FixRun | null) => (o.notes && run ? readFlagsIn(run.dir).filter((f) => f.note.trim()) : []);
+
+  // Steps are matched by what they say they do, as Watch matches a run with its normal.
+  const pool = new Map<string, StepRecord[]>();
+  for (const s of bSteps) pool.set(keyOf(s), [...(pool.get(keyOf(s)) ?? []), s]);
+  const pairs: [StepRecord | null, StepRecord | null][] = aSteps.map((s) => [pool.get(keyOf(s))?.shift() ?? null, s]);
+  for (const s of bSteps) if (!pairs.some(([x]) => x === s)) pairs.push([s, null]);
+
+  const side = (run: FixRun, s: StepRecord, all: StepRecord[], snaps: Snapshot[], changed: boolean, label: "before" | "after", looks = false): FixSide => {
+    const snap = snapOf(snaps, s.n);
+    // The picture Watch compared, else the step's own screenshot: the session's files, masks and all.
+    const from = snap?.shot ? path.join(run.dir, snap.shot) : s.screenshot ? path.join(run.dir, s.screenshot) : null;
+    const pic = from ? o.copy(from, `${label}-${String(s.n).padStart(2, "0")}`) : null;
+    const reason = (s.note || (s.result !== "pass" ? run.record?.error ?? "" : "")).trim();
+    const said = reason ? sentence(s.result === "pass" ? reason : problemOf(reason).broke) : "";
+    const word = s.result === "pass" ? "Passed." : s.result === "fail" ? "Failed." : "Didn’t finish.";
+    // Said only where the result is the same and the page is not: a step that now passes says so already.
+    const different = looks && label === "after" && s.result === "pass" ? " Looks different from before the fix." : "";
+    return {
+      n: s.n, of: all.length, result: s.result,
+      line: maskEmails(`${word}${different}${said ? ` ${said}` : ""}`),
+      status: maskEmails(different ? "Looks different" : said ? said.replace(/\.$/, "") : word.replace(/\.$/, "")),
+      tone: s.result === "pass" ? (different ? "changed" : changed ? "pass" : "") : "fail",
+      pic, ratio: snap?.width && snap.height ? snap.width / snap.height : null,
+      notes: flagsOf(run).filter((f) => f.step === s.n).map((f) => maskEmails(f.note.trim())),
+    };
+  };
+  // Where the before run stopped short: the first step that did not pass.
+  const bStop = bSteps.find((s) => s.result !== "pass");
+  const fixed: number[] = [], changedNs: number[] = [];
+  const steps: FixStep[] = pairs.map(([b, a]) => {
+    const n = (a ?? b)!.n;
+    let change: StepChange | null = null;
+    if (before && b && a) {
+      const sb = snapOf(bSnaps, b.n), sa = snapOf(aSnaps, a.n);
+      if (sb && sa) change = compareSnapshots([sb], [sa], (s, w) => loadPicture(w === "before" ? before.dir : after.dir, s))[0] ?? null;
+      else if (b.result !== a.result) change = { n, scenario: a.scenario, intent: a.intent, kinds: ["result"], before: null, after: null, t: null, tEnd: null };
+    }
+    const changed = !!before && (!!change || !a || !b);
+    if (changed) changedNs.push(n);
+    if (before && b && a && b.result !== "pass" && a.result === "pass") fixed.push(n);
+    const box = change?.picture?.box && change.picture.box.width * change.picture.box.height < 0.8 ? change.picture.box : null;
+    const absentBefore = (): FixSide => ({ absent: bStop && bStop.n < n ? `Before the fix, the test stopped at step ${bStop.n}, so it never got here.` : "This step was not in the run before the fix." });
+    return {
+      name: maskEmails((a ?? b)!.intent),
+      changed, box,
+      before: before ? (b ? side(before, b, bSteps, bSnaps, changed, "before") : absentBefore()) : null,
+      after: a ? side(after, a, aSteps, aSnaps, changed, "after", !!change && !change.kinds.includes("result")) : { absent: "This step was not in the run after the fix." },
+    };
+  });
+
+  // The verdict, in plain words, from the comparison alone.
+  const aStop = aSteps.find((s) => s.result !== "pass");
+  const stillBroken = after.failed;
+  let headline: string;
+  if (!before) headline = stillBroken ? (aStop ? `${quoted(title)} fails at step ${aStop.n}.` : `${quoted(title)} didn’t finish.`) : `Every step of ${quoted(title)} passes.`;
+  else if (stillBroken) {
+    const was = aStop ? pairs.find(([, a]) => a === aStop)?.[0] : null;
+    headline = !aStop ? `${quoted(title)} didn’t finish after the fix.` : was && was.result !== "pass" ? `Step ${aStop.n} still fails.` : `Step ${aStop.n} fails after the fix.`;
+  } else if (fixed.length) {
+    const s = aSteps.find((x) => x.n === fixed[0])!;
+    headline = maskEmails(sentence(s.expect)) || `Step ${s.n} passes now.`;
+  } else if (changedNs.length) headline = `Both runs pass. ${changedNs.length === 1 ? `Step ${changedNs[0]} looks` : `Steps ${list(changedNs)} look`} different.`;
+  else headline = "Both runs pass, and look the same.";
+  const sub = !before ? NO_BEFORE
+    : `Retake Watch compared both runs of ${quoted(title)}. ${!changedNs.length ? "Nothing changed between them." : changedNs.length === 1 ? `Only step ${changedNs[0]} changed.` : `Steps ${list(changedNs)} changed.`}`;
+  // It opens on the step the fix is about: the one fixed, else the first that changed, else the one failing.
+  const at = (n: number | undefined) => (n === undefined ? -1 : steps.findIndex((_, i) => (pairs[i][1] ?? pairs[i][0])!.n === n));
+  const start = [at(fixed[0]), at(changedNs[0]), at(aStop?.n)].find((i) => i >= 0) ?? Math.max(0, steps.length - 1);
+  const okReply = `${quoted(title)}: looks right.${before && fixed.length && !stillBroken ? ` ${headline}` : ""}`;
+  const fixedAt = before && fixed.length && !stillBroken ? at(fixed[0]) : -1;
+  return { journey: o.journey, title, headline, sub, before, after, steps, start, okReply, fixedAt };
+}
+
+/** Build the folder: index.html and the pictures it shows, made fresh every
+    time so nothing from an earlier page lingers in it. */
+export function buildFixShare(o: { root: string; outRoot: string; journey: string; before?: string; after?: string; name?: string; by?: string; notes?: boolean }): FixShare {
+  const runs = fixRuns(o.root, o.outRoot, o.journey, o);
+  const name = o.name ?? `fix-${o.journey}`.slice(0, 64);
+  if (!NAME.test(name)) throw new Error("the share's name must be kebab-case");
+  const dir = path.join(shareRoot(o.outRoot), name);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(dir, "v"), { recursive: true });
+  const copy = (from: string, as: string) => {
+    if (!fs.existsSync(from)) return null;
+    const file = `${as}${path.extname(from)}`;
+    fs.copyFileSync(from, path.join(dir, "v", file));
+    return `v/${file}`;
+  };
+  const view = fixView({ journey: o.journey, before: runs.before, after: runs.after, notes: o.notes, copy });
+  fs.writeFileSync(path.join(dir, "index.html"), fixPage(view, { by: o.by }));
+  return { name, dir, view };
+}
+
+const when = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} at ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+const runWords = (r: FixRun, steps: FixStep[], side: "before" | "after") => {
+  const stop = steps.map((s) => s[side]).find((x): x is Extract<FixSide, { n: number }> => !!x && "n" in x && x.result !== "pass");
+  return r.failed ? (stop ? `failed at step ${stop.n}` : "did not finish") : "every step passed";
+};
+
+/** What to tell the person once the folder is made. */
+export function fixShareReport(s: FixShare, o: { notes?: boolean } = {}): string[] {
+  const v = s.view;
+  return [
+    v.before
+      ? `✓ client view of ${quoted(v.title)} · before the fix: ${when(v.before.at)}, ${runWords(v.before, v.steps, "before")} · after: ${when(v.after.at)}, ${runWords(v.after, v.steps, "after")}`
+      : `✓ client view of ${quoted(v.title)} · no run from before the fix was recorded, so it shows how it works now (${when(v.after.at)}, ${runWords(v.after, v.steps, "after")})`,
+    `  ${v.headline}`,
+    `  ${s.dir}${path.sep}index.html`,
+    o.notes ? "  Your notes on these runs are on the page." : "  Your notes are not on the page (--notes puts them there).",
+    `  ${PUT_IT_ONLINE}`,
+  ];
+}
+
+const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** The header's theme button, as the window has it (src/ui/brand.js), remembered apart from the window's own. */
+function themeSource(): string {
+  const js = fs.readFileSync(path.join(HERE, "..", "ui", "brand.js"), "utf8");
+  const m = /\(function \(\) \{\n  const KEY = 'retake-theme'[\s\S]*?\n\}\)\(\);/.exec(js);
+  if (!m) throw new Error("the window's theme button is missing from brand.js");
+  return m[0].replace("'retake-theme'", "'retake-review-theme'");
+}
+
+/** The page, as the client demo Gleb approved (site/check-the-fix.html's
+    client view, as it was revised for the client): one sentence, one Play
+    with the steps beside it, the two runs side by side, and two replies.
+    Everything else is in the ⋯ menu. Every word came from the journey, its
+    runs or this file: it goes in as JSON and onto the page as text, never
+    as markup. */
+export function fixPage(v: FixView, o: { by?: string } = {}): string {
+  const data = JSON.stringify({ title: v.title, headline: v.headline, okReply: v.okReply, steps: v.steps, start: v.start, before: !!v.before, fixedAt: v.fixedAt })
+    .replace(/</g, "\\u003c").replace(/[\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0).toString(16));
+  const x = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 10M5 15L15 5"/></svg>';
+  const close = (what: string) => `<button class="icon" type="button" aria-label="Close ${what}" data-dismiss>${x}</button>`;
+  const frame = (k: "before" | "after", label: string) => `<div class="rt-win frame" id="${k}Shell"><div class="rt-win-top"><div class="rt-dots" aria-hidden="true"><i></i><i></i><i></i></div><span class="rt-label">${label}</span><span class="status" id="${k}Status"></span></div><div class="appbody"><button class="shot" id="${k}View" type="button"><img class="capture" alt="" id="${k}Pic"><span class="bracket" id="${k}Box" aria-hidden="true" hidden></span></button><p class="absent" id="${k}Absent" hidden></p></div><ul class="notes" id="${k}Notes" hidden></ul></div>`;
+  const checked = v.before
+    ? `Retake Watch ran the same test, ${quoted(v.title)}, in a real browser before the fix (${when(v.before.at)}) and after it (${when(v.after.at)}). It compared every step of the two runs: whether it passed, the words on the page and the picture. ${v.sub.replace(/^Retake Watch compared both runs of “[^”]*”\. /, "")}`
+    : `Retake Watch ran the test ${quoted(v.title)} in a real browser on ${when(v.after.at)}. ${NO_BEFORE}`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Retake Watch | ${esc(v.title)}</title>
+${markFavicon()}
+<script>try { const t = localStorage.getItem('retake-review-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<style>
+${brandCss()}
+${PAGE_CSS}
+</style>
+</head>
+<body class="client${v.before ? "" : " alone"}">
+<header class="rt-top"><div class="rt-brand">${markSvg(27)}<span>Retake</span></div><div class="rt-areas"><span class="watch">Watch</span></div><span class="rt-sp"></span><div class="nav"><span class="rt-label">Client review</span><button class="icon" id="more" type="button" aria-label="More options" aria-expanded="false" aria-controls="menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg></button><div class="menu" id="menu" hidden><button id="method" type="button"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9v5" stroke-linecap="round"/><circle cx="10" cy="6.3" r=".6" fill="currentColor"/></svg>How it works</button><button class="rt-theme" id="theme" type="button" aria-label="Theme"></button></div></div></header>
+<main>
+<noscript><p class="no-js">Turn on JavaScript to step through the runs.</p></noscript>
+<div class="intro"><h1 id="headline">${esc(v.headline)}</h1>${v.before ? "" : `<p class="sub">${esc(NO_BEFORE)}</p>`}</div>
+<div id="player" role="group" aria-label="${v.before ? "Play both runs together" : "Play the run"}"><button id="play" class="rt-btn go" type="button" aria-controls="pair"></button><div class="rail" id="rail" aria-label="Choose a step"></div></div>
+<p class="stepname" id="stepName" aria-hidden="true"></p>
+<section class="pair" id="pair" aria-label="${v.before ? "The run before the fix and the run after it" : "How it works now"}">${v.before ? frame("before", "Before the fix") + frame("after", "After the fix") : frame("after", "Now")}</section>
+<p class="rt-sr" id="announce" aria-live="polite"></p>
+<div class="actions"><button class="quiet" id="issue" type="button">Still an issue</button><button class="rt-btn go" id="ok" type="button">Looks right</button></div>
+</main>
+<dialog id="noteModal" aria-labelledby="noteTitle"><div class="dialoghead"><h2 id="noteTitle">Your reply</h2>${close("reply")}</div><div class="dialogbody"><label id="noteLabel" class="rt-sr" for="note">Your reply</label><textarea rows="4" maxlength="600" id="note"></textarea><div class="replyrow"><p class="caption" id="replyState" role="status">Paste in your chat or email.</p><button class="rt-btn go" id="copy" type="button">Copy reply</button></div></div></dialog>
+<dialog id="largeModal" aria-labelledby="modalTitle"><div class="dialoghead"><h2 id="modalTitle"></h2>${close("image")}</div><img id="large" alt=""></dialog>
+<dialog id="about" aria-labelledby="aboutTitle"><div class="dialoghead"><h2 id="aboutTitle">How it works</h2>${close("explanation")}</div><div class="dialogbody">
+${o.by ? `<p>Shared with you by ${esc(o.by)}.</p>` : ""}<p>${esc(checked)}</p>
+<p>Play steps through the captures of ${v.before ? "both runs together" : "the run"}. Select a picture to see it larger.</p>
+<p class="caption">The pictures are the runs’ own: anything the test hides, like a password, stays hidden. Replies are copied, not sent.</p>
+<p class="caption">Retake is open source. <a href="https://www.useretake.app" rel="noreferrer">useretake.app</a></p>
+</div></dialog>
+<script>${themeSource()}</script>
+<script>
+'use strict';
+const V = ${data};
+const $ = (id) => document.getElementById(id);
+const slots = V.before ? ['before', 'after'] : ['after'];
+const last = V.steps.length - 1;
+const ICON = {
+  play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M5.5 3a.7.7 0 0 1 1.05-.61l11 7a.72.72 0 0 1 0 1.22l-11 7a.7.7 0 0 1-1.05-.61z"/></svg>',
+  pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M4.5 3h4v14h-4zM11.5 3h4v14h-4z"/></svg>',
+  pass: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>',
+  fail: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" aria-hidden="true"><path d="M5.5 5.5l9 9M5.5 14.5l9-9"/></svg>',
+};
+let step = V.start, timer = null, fromStart = false, finished = false, poster = true;
+
+// The rail: every step by its name; a click shows it. Too many names for the width: only the shown one is spelt out.
+const stops = V.steps.map((s, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'stop'; b.setAttribute('aria-label', 'Step ' + (i + 1) + ': ' + s.name); b.title = s.name;
+  b.innerHTML = '<span class="pip"></span><span class="nm"></span>';
+  b.querySelector('.nm').textContent = s.name;
+  b.onclick = () => select(i);
+  return b;
+});
+stops.forEach((b, i) => { if (i) { const l = document.createElement('span'); l.className = 'rail-line'; l.setAttribute('aria-hidden', 'true'); $('rail').appendChild(l); } $('rail').appendChild(b); });
+const lines = [...document.querySelectorAll('.rail-line')];
+function fit() { const r = $('rail'); document.body.classList.remove('compact'); if (r.scrollWidth > r.clientWidth + 1) document.body.classList.add('compact'); }
+
+function playLabel() {
+  const playing = timer !== null, label = playing ? 'Pause' : finished && step === last ? 'Replay' : 'Play';
+  $('play').innerHTML = '<span class="symbol">' + ICON[playing ? 'pause' : 'play'] + '</span><span></span>';
+  $('play').lastChild.textContent = label;
+  $('play').title = label + (V.before ? ' both runs together' : ' the run');
+}
+function show(i) {
+  step = i;
+  const s = V.steps[i];
+  // Opened on the step that changed, nothing has played yet: the rail marks the step, without the progress.
+  stops.forEach((b, k) => { if (k === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); b.classList.toggle('past', !poster && k < i); });
+  lines.forEach((l, k) => l.style.setProperty('--fill', !poster && k < i ? '1' : '0'));
+  $('stepName').textContent = 'Step ' + (i + 1) + ' of ' + V.steps.length + ' · ' + s.name;
+  const said = [];
+  for (const k of slots) {
+    const d = s[k], has = d && !d.absent && d.pic;
+    const shell = $(k + 'Shell'), st = $(k + 'Status'), box = $(k + 'Box'), absent = $(k + 'Absent'), notes = $(k + 'Notes');
+    shell.dataset.result = d && !d.absent ? d.tone : '';
+    st.innerHTML = '';
+    if (d && !d.absent) { if (d.result === 'pass' || d.result === 'fail') st.innerHTML = ICON[d.result]; const w = document.createElement('span'); w.textContent = d.status; st.appendChild(w); st.title = d.line; }
+    $(k + 'View').hidden = !has; absent.hidden = !!has;
+    if (has) {
+      $(k + 'Pic').src = d.pic;
+      $(k + 'Pic').alt = (k === 'before' ? 'Before the fix. ' : V.before ? 'After the fix. ' : '') + 'Step ' + d.n + ': ' + s.name + '. ' + d.line;
+      $(k + 'View').setAttribute('aria-label', 'See larger: ' + (k === 'before' ? 'before the fix, ' : V.before ? 'after the fix, ' : '') + s.name);
+      if (s.box && d.tone) { box.hidden = false; box.className = 'bracket ' + d.tone; Object.assign(box.style, { left: s.box.x * 100 + '%', top: s.box.y * 100 + '%', width: s.box.width * 100 + '%', height: s.box.height * 100 + '%' }); }
+      else box.hidden = true;
+    } else {
+      absent.textContent = d && d.absent ? d.absent : 'No picture was kept of this step.';
+      const other = slots.map((x) => s[x]).find((x) => x && x.ratio);
+      absent.style.aspectRatio = other ? String(other.ratio) : '';
+    }
+    notes.hidden = !(d && d.notes && d.notes.length); notes.innerHTML = '';
+    if (d && d.notes) for (const t of d.notes) { const li = document.createElement('li'); li.textContent = 'Note: ' + t; notes.appendChild(li); }
+    said.push((k === 'before' ? 'Before the fix: ' : V.before ? 'After the fix: ' : '') + (d ? (d.absent || d.line) : ''));
+  }
+  $('announce').textContent = 'Step ' + (i + 1) + ', ' + s.name + '. ' + said.join(' ');
+  // The address keeps the step, so a link can point at one; it never adds to Back.
+  try { const h = '#step-' + (i + 1); if (location.hash !== h) history.replaceState(null, '', h); } catch (e) {}
+  playLabel();
+}
+function stop() { clearTimeout(timer); timer = null; playLabel(); }
+function advance() {
+  if (step >= last) { timer = null; if (fromStart) finished = true; playLabel(); return; }
+  show(step + 1);
+  timer = setTimeout(advance, 1500);
+  if (step === last) { clearTimeout(timer); timer = null; if (fromStart) finished = true; playLabel(); }
+}
+// Play, Pause while playing, Play again when paused. Only a run played to its end earns Replay.
+function play() {
+  if (timer !== null) { stop(); return; }
+  poster = false;
+  if (step === last) { show(0); fromStart = true; finished = false; }
+  else if (step === 0) fromStart = true;
+  timer = setTimeout(advance, 1500);
+  playLabel();
+}
+function select(i) { stop(); fromStart = false; poster = false; show(Math.max(0, Math.min(last, i))); }
+$('play').onclick = play;
+document.addEventListener('visibilitychange', () => { if (document.hidden && timer !== null) stop(); });
+addEventListener('hashchange', () => { const m = /^#step-(\\d+)$/.exec(location.hash); if (m && Number(m[1]) - 1 !== step) select(Number(m[1]) - 1); });
+
+// The two replies: the step is written in, the note is the client's, and it is copied, never sent.
+const drafts = {};
+let replyKey = '';
+function answer(which) {
+  stop();
+  replyKey = which + step;
+  const s = V.steps[step], n = (s.after && s.after.n) || step + 1;
+  const where = '“' + V.title + '” · Step ' + n + ' · ' + s.name;
+  const text = which === 'ok' ? (step === V.fixedAt ? 'Looks right. ' + V.headline : 'Looks right.') : 'I still see an issue here.';
+  $('note').value = drafts[replyKey] ?? where + '\\n' + text;
+  $('noteLabel').textContent = which === 'ok' ? 'Approval for step ' + n : 'Issue at step ' + n;
+  clearReply();
+  $('noteModal').showModal();
+  if (which === 'ok') $('copy').focus({ preventScroll: true });
+  else { $('note').focus({ preventScroll: true }); $('note').setSelectionRange($('note').value.length, $('note').value.length); }
+}
+function clearReply() { $('copy').disabled = !$('note').value.trim(); $('replyState').textContent = 'Paste in your chat or email.'; $('copy').textContent = 'Copy reply'; }
+$('note').oninput = () => { drafts[replyKey] = $('note').value; clearReply(); };
+$('ok').onclick = () => answer('ok');
+$('issue').onclick = () => answer('issue');
+$('copy').onclick = async () => {
+  const msg = $('note').value.trim();
+  try { await navigator.clipboard.writeText(msg); $('copy').textContent = 'Copied'; $('replyState').textContent = 'Copied, not sent.'; }
+  catch (e) { $('replyState').textContent = 'Copy the selected text by hand.'; $('note').focus(); $('note').select(); $('copy').textContent = 'Select reply'; }
+};
+
+// A picture, larger.
+for (const k of slots) $(k + 'View').onclick = () => {
+  stop();
+  $('large').src = $(k + 'Pic').src; $('large').alt = $(k + 'Pic').alt;
+  $('modalTitle').textContent = (k === 'before' ? 'Before the fix · ' : V.before ? 'After the fix · ' : '') + V.steps[step].name;
+  $('largeModal').showModal();
+};
+for (const b of document.querySelectorAll('[data-dismiss]')) b.onclick = () => b.closest('dialog').close();
+for (const d of document.querySelectorAll('dialog')) d.onclick = (e) => { const r = d.getBoundingClientRect(); if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close(); };
+
+// ⋯: How it works, and the theme.
+function menu(open) { $('menu').hidden = !open; $('more').setAttribute('aria-expanded', String(open)); if (open) { stop(); $('method').focus({ preventScroll: true }); } }
+$('more').onclick = () => menu($('menu').hidden);
+$('method').onclick = () => { menu(false); $('more').focus({ preventScroll: true }); $('about').showModal(); };
+document.addEventListener('click', (e) => { if (!e.target.closest('.nav')) menu(false); });
+document.addEventListener('focusin', (e) => { if (!e.target.closest('.nav')) menu(false); });
+// ← and → step through, unless a dialog or the menu is open, or the client is typing.
+document.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape' && !$('menu').hidden) { menu(false); $('more').focus(); return; }
+  const t = e.target;
+  if (!$('menu').hidden || e.metaKey || e.ctrlKey || e.altKey || (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT'))) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); select(step + (e.key === 'ArrowLeft' ? -1 : 1)); }
+});
+addEventListener('resize', fit);
+const m = /^#step-(\\d+)$/.exec(location.hash), at = m ? Number(m[1]) - 1 : -1;
+show(at >= 0 && at <= last ? at : V.start);
+fit();
+</script>
+</body>
+</html>
+`;
+}
+
+/** The client demo's look (site/check-the-fix.html), for real runs. */
+const PAGE_CSS = `
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation;border:0;background:none;padding:0}
+button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--amber-ink);outline-offset:3px}button:disabled{cursor:default;opacity:.42}button:active:not(:disabled){transform:translateY(1px)}
+figure,h1,h2,p{margin:0}svg{flex:none;display:block}p{text-wrap:pretty}h1{text-wrap:balance}a{color:inherit}
+body{--wrap:1000px;--ctrl:44px}
+.rt-top{height:66px;position:relative;gap:23px;padding:0 max(28px,calc((100% - var(--wrap))/2))}.rt-brand{font-size:20px;gap:9px}
+.watch{font-size:14px;font-weight:550;border-bottom:2px solid var(--amber);display:flex;align-items:center;margin-bottom:-1px;padding-top:2px}
+.nav{display:flex;align-items:center;gap:7px;position:relative}.nav .rt-label{font-size:10px;color:var(--muted)}
+.icon,.quiet{display:inline-flex;justify-content:center;align-items:center;gap:7px;min-height:40px;padding:0 8px;border-radius:6px;color:var(--muted);font:540 14px/1.25 var(--sans)}
+.icon{height:38px;width:38px;padding:0}.icon:hover:not(:disabled),.quiet:hover:not(:disabled){color:var(--ink);background:var(--soft)}.nav .icon{margin-right:-8px;color:var(--ink)}
+.menu{position:absolute;right:-4px;top:calc(100% + 4px);background:var(--panel);padding:6px;border:1px solid var(--line-dark);border-radius:10px;box-shadow:var(--shadow);min-width:184px;z-index:50}
+.menu button{width:100%;height:42px;display:flex;align-items:center;justify-content:flex-start;gap:10px;text-align:left;padding:0 12px;font-size:14px;font-weight:480;white-space:nowrap;border-radius:5px}
+.menu button:hover{background:var(--soft)}.menu svg{color:var(--muted)}.menu .rt-theme{border:0;color:var(--ink);font-family:var(--sans);display:flex}.menu .rt-theme:after{content:attr(aria-label)}
+main{margin:0 auto;width:min(var(--wrap),calc(100% - 56px));padding:clamp(28px,6vh,74px) 0 40px}
+.intro{margin-bottom:26px}.intro h1{font-size:clamp(36px,4.35vw,48px);font-weight:640;letter-spacing:-.052em;line-height:1.09;overflow-wrap:anywhere}
+.sub{margin-top:10px;font-size:16px;color:var(--muted);max-width:640px}
+.rt-win{border-radius:11px;box-shadow:var(--shadow-sm);overflow:hidden;background:var(--panel)}.rt-win-top{height:40px;padding:0 16px;gap:11px}
+.rt-dots i{width:7px;height:7px}.rt-win-top .rt-label{font-size:11px;letter-spacing:.055em;color:var(--ink);flex:none}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}.alone .pair{grid-template-columns:minmax(0,680px)}
+.appbody{position:relative;background:var(--soft);overflow:hidden;width:100%}
+.shot{cursor:zoom-in;position:relative;display:block;width:100%}.shot:focus-visible{outline-offset:-3px}.capture{display:block;width:100%;height:auto;pointer-events:none}
+.bracket{position:absolute;pointer-events:none;border:2px solid var(--amber);border-radius:9px;z-index:3}.bracket.pass{border-color:var(--pass)}.bracket.fail{border-color:var(--fail)}
+.absent{margin:0;display:grid;place-items:center;min-height:140px;aspect-ratio:16/10;padding:24px;text-align:center;color:var(--muted);font-size:14px}
+.notes{margin:0;padding:8px 16px 10px;list-style:none;font-size:13px;color:var(--amber-ink);border-top:1px solid var(--line)}
+.status{margin-left:auto;min-width:0;font-size:13px;line-height:1.2;font-weight:550;letter-spacing:-.1px;display:inline-flex;align-items:center;gap:6px;color:var(--muted);white-space:nowrap}
+.status span{overflow:hidden;text-overflow:ellipsis}.status svg{width:15px;height:15px}
+.frame[data-result=fail] .status{color:var(--fail)}.frame[data-result=pass] .status{color:var(--pass)}.frame[data-result=changed] .status{color:var(--amber-ink)}
+#player{display:flex;align-items:center;gap:25px;margin:0 0 20px}
+#play{width:110px;flex:none;height:var(--ctrl);min-height:var(--ctrl);line-height:1;display:inline-flex;justify-content:center;align-items:center;font-size:14px;gap:9px;padding:0 12px;border-radius:7px}
+#play svg{color:var(--amber);width:17px;height:17px}#play .symbol{width:18px;height:20px;display:grid;place-items:center}
+.rail{display:flex;align-items:center;gap:15px;flex:1;min-width:0}
+.rail-line{height:2px;flex:1;min-width:12px;background:var(--line);position:relative;border-radius:2px;overflow:hidden}
+.rail-line:before{content:'';display:block;height:100%;background:var(--amber);transform:scaleX(var(--fill,0));transform-origin:left}
+.stop{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;line-height:1.1;font-size:14px;letter-spacing:-.1px;font-weight:530;color:var(--muted);border-radius:4px;white-space:nowrap;flex:none}
+.stop .pip{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--line-dark);background:var(--paper);flex:none}
+.stop[aria-current=step],.stop:hover{color:var(--ink)}.stop:hover .pip{border-color:var(--amber-ink)}
+.stop[aria-current=step] .pip{background:var(--amber);border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-soft)}
+.stop.past .pip{background:var(--amber);border-color:var(--amber)}.stop.past{color:var(--ink-hover)}
+/* Too many names for the width: the rail is its dots, and the step shown is named under it. */
+.stepname{display:none}.compact .rail{gap:8px}.compact .rail .nm{display:none}.compact .stop{min-width:24px}
+.compact .stepname{display:block;margin:-10px 0 14px;font-size:14px;font-weight:550;letter-spacing:-.1px;color:var(--ink)}
+.actions{display:flex;align-items:center;justify-content:flex-end;gap:15px;margin-top:20px}
+.rt-btn{min-height:var(--ctrl);padding:0 18px;font-size:14px;border-radius:7px}.actions>.quiet{padding:0 11px;min-height:var(--ctrl);color:var(--ink-hover)}.actions>.rt-btn.go{min-width:132px}
+.caption{font-size:14px;color:var(--muted)}.no-js{padding:22px 0;color:var(--fail)}
+dialog{padding:0;border:1px solid var(--line-dark);background:var(--panel);color:var(--ink);border-radius:12px;box-shadow:var(--shadow);width:min(440px,calc(100vw - 32px));max-width:none;max-height:90dvh}
+dialog::backdrop{background:rgba(22,24,19,.36)}.dialoghead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 18px 8px 24px}
+.dialoghead h2{font-size:19px;font-weight:610;letter-spacing:-.5px}.dialoghead .icon{margin-right:-6px}
+.dialogbody{padding:3px 24px 22px}.dialogbody p{font-size:15px;line-height:1.52;margin-bottom:12px}.dialogbody p:last-child{margin:0}.dialogbody .caption{font-size:13px}
+#largeModal{width:min(980px,calc(100vw - 24px))}#largeModal .dialoghead{padding-top:6px;padding-bottom:6px;background:var(--soft);border-bottom:1px solid var(--line)}
+#largeModal h2{font-size:15px;font-weight:560;letter-spacing:-.2px}#large{display:block;width:100%;height:auto}
+.dialogbody textarea{width:100%;border:1px solid var(--line-dark);background:var(--paper);color:var(--ink);padding:11px 12px;line-height:1.47;border-radius:6px;resize:vertical;font-size:16px;min-height:96px;display:block}
+.replyrow{margin-top:18px;display:flex;align-items:center;justify-content:space-between;gap:12px}.dialogbody .replyrow p{font-size:13px;margin:0;line-height:1.4}.replyrow .rt-btn{flex:none}
+.frame:has(.shot:focus-visible){outline:2px solid var(--amber-ink);outline-offset:3px}
+@media(max-width:950px){.pair{gap:14px}.intro h1{font-size:clamp(34px,4.55vw,42px)}.intro{margin-bottom:22px}.rt-win-top{height:37px;padding:0 13px}.rt-win-top .rt-label{font-size:10px}.status{font-size:12px}.rail{gap:12px}#player{gap:22px}.rt-dots{gap:4px}.rt-dots i{height:6px;width:6px}}
+@media(max-width:740px){body{--wrap:470px}.rt-top{padding-inline:max(16px,calc((100% - var(--wrap))/2));gap:17px;height:52px}.rt-brand{font-size:18px;gap:8px}.rt-mark{width:25px;height:25px}.watch{font-size:13px}.nav{gap:4px}.nav .rt-label{font-size:9.5px}.nav .icon{margin-right:-7px}
+ main{width:min(var(--wrap),calc(100% - 32px));padding:clamp(15px,2.7vh,30px) 0 20px}.intro{margin-bottom:12px}.intro h1{font-size:clamp(26px,7.05vw,34px);line-height:1.08;letter-spacing:-.044em}.sub{font-size:14px;margin-top:8px}
+ .rt-win-top{height:auto;min-height:32px;padding:7px 11px;gap:9px}.rt-win-top .rt-label{font-size:10px}.status{white-space:normal;text-align:right;line-height:1.25}.compact .stepname{margin:-6px 0 11px;font-size:13px}.pair,.alone .pair{grid-template-columns:minmax(0,1fr);gap:11px}.status{font-size:12px;gap:4px}.status svg{width:14px;height:14px}
+ #player{gap:15px;margin-bottom:14px}.rail{gap:6px}.stop{font-size:12.5px;gap:6px}.stop .pip{width:7px;height:7px}.stop[aria-current=step] .pip{box-shadow:0 0 0 2.5px var(--amber-soft)}
+ #play{width:88px;padding:0 9px;font-size:13px;height:41px;min-height:41px;gap:4px}#play svg{width:15px;height:15px}
+ .actions{margin-top:14px;gap:9px}.actions>.rt-btn.go,.actions>.quiet{padding:0 12px;font-size:14px;min-height:44px;min-width:0}
+ .dialoghead{padding:12px 15px 7px 19px}.dialogbody{padding:1px 19px 19px}.rt-btn{padding:0 15px}.replyrow{flex-direction:column;align-items:stretch;gap:13px}.replyrow .rt-btn{width:100%}.bracket{border-width:1.6px;border-radius:7px}.absent{min-height:110px;font-size:13px}}
+@media(max-width:370px){.rt-top{padding-inline:12px;gap:12px;height:44px}.nav .rt-label{font-size:8.5px}.rt-brand{font-size:16px}main{width:calc(100% - 24px);padding:11px 0}.intro h1{font-size:24px}.pair{gap:8px}.actions{gap:5px;margin-top:9px}.rt-win-top{height:28px}.rt-dots{display:none}#player{gap:11px;margin-bottom:8px}#play{width:76px;height:39px;min-height:39px;font-size:12.5px;padding:0 5px;gap:2px}.rail{gap:4px}.stop{font-size:12px;gap:4px;min-height:40px}.status{font-size:11.5px}}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important}}
+`;
+
+/** The fixes a share can show, for the window's Share: every journey in `what`
+    (a project, a journey, or all) whose newest run passes and has an earlier
+    run that failed. A journey with no failed run before has none: Share
+    never makes up a before. */
+export function fixesIn(root: string, outRoot: string, journeys: string[]): { journey: string; title: string }[] {
+  const out: { journey: string; title: string }[] = [];
+  for (const j of journeys) {
+    let runs: ReturnType<typeof fixRuns>;
+    try { runs = fixRuns(root, outRoot, j); } catch { continue; }
+    if (!runs.before?.failed || runs.after.failed) continue;
+    out.push({ journey: j, title: maskEmails(readMeta(runs.after.dir)?.title ?? runs.after.record?.title ?? j) });
+  }
+  return out;
+}

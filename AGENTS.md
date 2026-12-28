@@ -132,7 +132,12 @@ Retake writes `taste.md`; never edit it yourself.
 (MCP: `watch_share`): one page, one thing at a time with Next, what needs a
 look first. It holds only the runs' videos, pictures and words; the person's
 notes only with `--notes`, which you pass only when they ask. Masks stay
-applied. The link is local; exposing it is the person's call.
+applied. The link is local; exposing it is the person's call. To show a
+client that a fix held, `retake watch share <journey> --fix` (MCP:
+`watch_share` with `fix`) puts the run before the fix beside the run after
+(`--before`/`--after <session>`, else the newest failing run and the newest
+run), as one static folder; with no before it says so, never invents one.
+Never upload or host that folder yourself: that is the person's call.
 
 **What Watch spotted** in the interface, after the journeys ran: `retake watch
 spot <project|journey|all>` (MCP: `watch_spot`) lists the same thing named

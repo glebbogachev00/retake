@@ -1946,8 +1946,10 @@ async function requestPage() {
 }
 
 // ---------- a page to send someone ----------
-/** Share: one page with the replays, the steps, what changed and what failed. Notes only if ticked. */
-function shareBox(what, el, words = 'this run') {
+/** Share. When a test here failed before and passes now, the first choice is to show that fix:
+    the run before beside the run after, one page for a client. Otherwise (and a click away), one page
+    with the replays, the steps, what changed and what failed. Notes only if ticked. */
+async function shareBox(what, el, words = 'this run') {
   if (!el) return;
   holdHome = true;
   el.innerHTML = `<div class="sheet">
@@ -2040,6 +2042,37 @@ async function follow(jobId) {
   // A request lost on the way (the computer slept, the window restarted) is asked again.
   const J = await api('/api/watch/suggest/' + jobId).catch(() => null);
   if (!J) { followTimer = setTimeout(() => follow(jobId), 2000); return; }
+  const f = await api('/api/watch/share/fixes?what=' + encodeURIComponent(what)).catch(() => null);
+  const fixes = (f && f.fixes) || [];
+  if (fixes.length) fixBox(what, el, words, fixes); else plainShare(what, el, words);
+}
+function fixBox(what, el, words, fixes) {
+  const one = fixes.length === 1;
+  el.innerHTML = `<div class="sheet">
+      <p><b>Show the fix</b> — ${one ? '“' + esc(fixes[0].title) + '” failed before and passes now.' : fixes.length + ' tests failed before and pass now.'} One page for your client: the run before the fix beside the run after.</p>
+      <div class="btns">${fixes.map((x, i) => `<button class="rt-btn${i ? '' : ' go'}" type="button" data-fix="${esc(x.journey)}">${one ? 'Show the fix' : 'Show the fix: ' + esc(x.title)}</button>`).join('')}</div>
+      <div class="btns"><button class="rt-quiet" id="shall" type="button">Share every run instead</button><button class="rt-quiet" id="shno" type="button">Not now</button></div>
+      <p class="err" id="sherr"></p>
+    </div>`;
+  const $ = s => document.getElementById(s);
+  $('shno').onclick = () => { el.innerHTML = ''; holdHome = false; };
+  $('shall').onclick = () => plainShare(what, el, words);
+  for (const b of el.querySelectorAll('[data-fix]')) b.onclick = async () => {
+    const label = b.textContent;
+    b.disabled = true; b.textContent = 'Making it…';
+    const r = await api('/api/watch/share/fix', { journey: b.dataset.fix }).catch(e => ({ error: String(e) }));
+    if (r.error) { $('sherr').textContent = r.error; b.disabled = false; b.textContent = label; return; }
+    el.innerHTML = `<div class="sheet">
+        <p><b>${esc(r.headline)}</b></p>
+        <p class="small">The page for your client is one folder: the page and its pictures. ${esc(r.online)}</p>
+        <div class="btns"><a class="rt-btn go" href="${esc(r.url)}" target="_blank" rel="noopener">Open the page</a><button class="rt-btn" id="shfolder" type="button">Show the folder</button></div>
+        <div><button class="rt-quiet" id="shdone" type="button">Done</button></div>
+      </div>`;
+    $('shfolder').onclick = () => api('/api/watch/share/reveal', { name: r.name }).catch(() => {});
+    $('shdone').onclick = () => { el.innerHTML = ''; holdHome = false; };
+  };
+}
+function plainShare(what, el, words) {
   if (J.error && !J.id) { history.replaceState(null, '', '/watch/add'); addApp(); return; }
   const key = J.phase + (J.phase === 'adding' || J.phase === 'exploring' ? '' : ':' + J.id);
   if (J.phase === 'exploring' || J.phase === 'adding') {
