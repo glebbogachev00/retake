@@ -31,13 +31,17 @@ Retake's window has three areas, **Watch · Demos · Prototype** (Gleb, 23 Dec 2
 prototype tab is missing, this is a new functionality"). Nobody has to type a command to try versions.
 
 - The Prototype page is the rounds of versions (`prototype/*.json`), each one proper card, and one
-  sentence above them saying the real state ("One round is waiting for you…", or "Nothing is waiting for
-  you. Your agents make the next round."). A round **still open** (nothing about it in `taste.md`) comes
-  first, its versions as cards at least 320 wide in a row that scrolls inside the card, and the one dark
-  **Try them**. A **decided** round folds: all its pictures, smaller, the kept one framed in amber, one
-  line of how it ended in the person's words ("Kept: Current — “…”", or "None kept — “…”"), and a quiet
-  Try again. A version's card says its name and, under it, its one line (its `card`, else its idea), read
-  without a hover; it lifts on a hover; pressing it opens the versions on it (the window sends
+  plain sentence above them saying the real state ("New versions to try.", or "No new versions to try."
+  with one quiet line on getting some). A round is named by its screen in plain words ("Watch screen"),
+  the round's own name small under it. A round **still open** (nothing about it in `taste.md`) comes
+  first, its versions as cards in a grid that wraps (3 a row on a laptop, 1 on a phone: every version in
+  view, never a strip that hides some sideways), and the one dark **Try them**. A **decided** round folds
+  to how it ended: the screen and the day, what was kept as its headline ("You kept: Current", "You kept:
+  the camera's left side", "Nothing kept"), his words under it, the kept version's picture large enough
+  to read, a quiet **See all 6 versions** that opens them in the same grid (the kept one framed in amber,
+  shown once), and a quiet **Open these versions again**. A version's card says its name and, under it,
+  its one line (its `card`, else its idea), read without a hover; it lifts on a hover; pressing it opens
+  the versions on it (the window sends
   `RETAKE_PROTOTYPE_START=<id>`, which the command reads).
 - **A new round opens itself.** A round nobody has opened, tried or decided, whose screen answers, opens
   straight into its working versions when the tab is shown, on the first version that is not the current
@@ -63,10 +67,15 @@ prototype tab is missing, this is a new functionality"). Nobody has to type a co
   one line, and its Try them is off.
 - A file may name its Watch project (`"project": "<id>"`); the page shows the project chosen at the top,
   plus every file that names none.
-- No screen has versions yet: a **sample round to try right there**, working: one screen of a made-up
-  app (Larkspur's rooms, `src/ui/prototype-sample.html`) in four versions across the spectrum, in a
-  sandboxed frame with Retake's own bar and stepper on it (no notes: a sample's note would go to nobody).
-  Under it, one line on getting your own, with a quiet Copy of what to ask.
+- No screen has versions yet: "Try four versions of a sample screen.", said once, and the sample right
+  there, working: one screen of a made-up app (Larkspur's rooms, `src/ui/prototype-sample.html`) in four
+  versions across the spectrum, in a sandboxed frame with Retake's own bar and stepper on it. Its bar
+  starts on the version shown (its name, what it changes, what to try); no notes (a sample's note would
+  go to nobody) and no guide to turn off; Done ends it on "That was the sample." with a quiet Try it
+  again. Under it, one quiet line on getting your own, with Copy what to ask.
+- **The stepper never shows a bare number**: "2" with "of 4" under it ("2 of 4" lying flat on a phone),
+  the version's name in the bar. Kept over named choices in the bar: Gleb kept the stepper ("the menu on
+  the right, is really good") and found a row of names too crowded.
 - **His words in the window** are shown with the spelling fixed and nothing else (Gleb, 23 Dec 2026:
   "Spelling fixed"): only the typos on a fixed list (`src/ui/spelling.ts`), never a word changed, added or
   removed, his phrasing and punctuation kept; `taste.md` keeps them exactly as typed.

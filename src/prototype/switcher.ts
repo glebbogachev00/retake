@@ -43,7 +43,8 @@ export function switcherScript(p: Prototype, o: { sample?: boolean } = {}): stri
   const act = (k, a) => { try { window.__retakeProtoAct(k, a == null ? null : a); } catch (e) {} };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const opened = (() => { try { return sessionStorage.getItem('retake.switched') === '1'; } catch (e) { return false; } })();
-  let shown = read(), host = null, root = null, ending = null, noting = false, kept = null, first = !opened;
+  // A sample says what it is on the page around it: its bar starts on the version shown, with no guide to turn off.
+  let shown = read(), host = null, root = null, ending = null, noting = false, kept = null, first = !opened && !SAMPLE;
   const saved = new Set();
   const at = (id) => P.versions.find((v) => v.id === id) || P.versions[0];
 
@@ -104,6 +105,10 @@ export function switcherScript(p: Prototype, o: { sample?: boolean } = {}): stri
     .arrow:not(:disabled):hover { background: #2B2A27; color: #FFFFFF; }
     .arrow svg { width: 14px; height: 14px; }
     .num { width: 32px; height: 26px; display: grid; place-items: center; font: 600 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #FFFFFF; border-radius: 6px; }
+    /* Never a bare number: "2" and "of 4" under it ("2 of 4" lying flat), the version's name in the bar. */
+    .of { font: 500 10.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: #A8A39A; white-space: nowrap; }
+    .stepper .of { margin: -2px 0 2px; }
+    .flat .of { margin: 0 4px 0 1px; font-size: 12px; }
     .track { margin-top: 6px; display: flex; flex-direction: column; align-items: center; }
     .tick { width: 32px; height: 18px; display: grid; place-items: center; border-radius: 6px; }
     .tick i { display: block; width: 14px; height: 3px; border-radius: 2px; background: #5A5852; }
@@ -143,12 +148,12 @@ export function switcherScript(p: Prototype, o: { sample?: boolean } = {}): stri
       root.innerHTML =
         '<div class="stepper font" role="group" aria-label="' + esc('Versions of ' + P.screen) + '">' +
           '<button class="arrow" type="button" data-step="-1" aria-label="Previous version">' + UP + '</button>' +
-          '<span class="num" tabindex="0" role="status"></span>' +
+          '<span class="num" tabindex="0" role="status"></span><span class="of" aria-hidden="true">of ' + ids.length + '</span>' +
           '<button class="arrow" type="button" data-step="1" aria-label="Next version">' + DOWN + '</button>' +
           '<div class="track">' + ticks + '</div>' +
         '</div>' +
         '<div class="bar font"><div class="text"><p class="meta"></p><p class="say"></p><p class="try"></p></div><div class="note" hidden></div>' +
-          '<div class="flat"><button class="arrow" type="button" data-step="-1" aria-label="Previous version">' + LEFT + '</button><span class="num"></span><button class="arrow" type="button" data-step="1" aria-label="Next version">' + RIGHT + '</button></div>' +
+          '<div class="flat"><button class="arrow" type="button" data-step="-1" aria-label="Previous version">' + LEFT + '</button><span class="num"></span><span class="of" aria-hidden="true">of ' + ids.length + '</span><button class="arrow" type="button" data-step="1" aria-label="Next version">' + RIGHT + '</button></div>' +
           '<div class="acts"><div class="grp"><span class="kp"></span><button class="quiet" type="button" data-note="open"></button><span class="saved"></span></div>' +
           '<div class="grp"><button class="quiet" type="button" data-g=""></button><button class="done" type="button" data-done="" title="${o.sample ? "End the sample." : "End here. Your notes go to your agent, and this window closes."}">Done</button></div></div>' +
         '</div>' +
@@ -176,6 +181,7 @@ export function switcherScript(p: Prototype, o: { sample?: boolean } = {}): stri
     root.querySelector('.kp').innerHTML = kept === shown ? '<span class="kept">Kept</span>' : '<button class="keep" type="button" data-keep="">Keep this one</button>';
     root.querySelector('[data-note="open"]').textContent = saved.size ? 'Add a note' : 'Leave a note';
     root.querySelector('[data-note="open"]').hidden = SAMPLE;
+    root.querySelector('[data-g]').hidden = SAMPLE;
     root.querySelector('.saved').textContent = saved.has(shown) ? 'Note saved' : '';
     const g = root.querySelector('[data-g]');
     g.setAttribute('data-g', off ? 'on' : 'off');

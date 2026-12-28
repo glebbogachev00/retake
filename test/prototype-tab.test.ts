@@ -299,41 +299,38 @@ test("the window: the tab on every page, the same header on every tab, the open 
       // A picture not taken yet says so in its frame; a screen nothing answers at is never taken, so says nothing.
       assert.ok(await page.locator('.round[data-file="prototype/open.json"] .pic').evaluateAll((els) => els.every((e) => e.querySelector("img, .taking"))));
       assert.equal(await page.locator('.round[data-file="prototype/checkout.json"] .pic .taking').count(), 0);
-      // The real state in one sentence; the open rounds first; the one next move, dark, on the first.
-      assert.match(await page.locator("h1").textContent() ?? "", /^2 rounds are waiting for you\./);
+      // The real state in one sentence, in plain words; the open rounds first; the one next move, dark, on the first.
+      assert.equal((await page.locator("h1").textContent())?.replace(/\u00a0/g, " "), "2 rounds of new versions to try.");
+      assert.ok(await page.locator("#sub").isHidden(), "something is waiting: no line on getting more");
       const rounds = await page.locator(".round").evaluateAll((els) => els.map((e) => [e.getAttribute("data-file"), e.classList.contains("decided")]));
       assert.deepEqual(rounds, [["prototype/open.json", false], ["prototype/checkout.json", false], ["prototype/watch-concepts-2.json", true], ["prototype/watch-concepts.json", true]]);
       assert.equal(await page.locator(".rt-btn.go").count(), 1);
       assert.equal(await page.locator('.round[data-file="prototype/open.json"] .rt-btn.go').textContent(), "Try them");
       assert.match(await page.locator('.round[data-file="prototype/checkout.json"] .why').textContent() ?? "", /Nothing is running at localhost:9/);
-      // A decided round: its pictures, its verdict in their words, a quiet Try again; no button of its own.
+      // A round is named by its screen in plain words, the round's own name small under it.
+      const open = page.locator('.round[data-file="prototype/open.json"]');
+      assert.equal(await open.locator(".where").textContent(), "Watch screen");
+      assert.equal(await open.locator(".rname").textContent(), "a round still open");
+      // A decided round, folded to how it ended: the screen and the day, what was kept as its headline, his words.
       const two = page.locator('.round[data-file="prototype/watch-concepts-2.json"]');
-      // Kept said once: the frame and its tag, and the line gives only his words.
+      assert.equal(await two.locator(".where").textContent(), "Watch screen, 23 Dec");
+      assert.equal(await two.locator("h2").textContent(), "You kept: Current");
       assert.equal(await two.locator(".verdict").textContent(), "“the first one is still the only good looking one”", "spelt as he meant it; taste.md keeps it as typed");
-      assert.equal(await two.locator(".vc.kept").getAttribute("data-version"), "current");
-      assert.equal(await two.locator(".vc.kept .nm b").textContent(), "Kept");
-      assert.equal(await two.locator(".th .again").textContent(), "Try again", "Try again on the title row");
+      assert.equal(await two.locator(".again").textContent(), "Open these versions again", "named for what it does");
       assert.equal(await two.locator(".rt-btn").count(), 0);
-      // Part of a version, said in words; the amber frame means only a version kept whole, so none here.
-      const one = page.locator('.round[data-file="prototype/watch-concepts.json"]');
-      assert.match(await one.locator(".verdict").textContent() ?? "", /^Kept: the camera's left side — “I actually quite prefer/);
-      // No version kept whole: what he said of all of them, too.
-      assert.match(await one.locator(".also").textContent() ?? "", /^“I don't find any of them interesting\. They change very little things\./);
-      assert.equal(await one.locator(".vc.kept").count(), 0);
-      assert.equal(await one.locator(".th .again").count(), 1);
-      // Each version a card, named under its picture, every name whole.
+      // Its versions behind one quiet word, in a grid that wraps, never a strip.
+      assert.ok(await two.locator(".grid").isHidden());
       const ver = loadPrototype(path.join(root, "prototype", "watch-concepts-2.json"));
-      assert.deepEqual(await two.locator(".vc .nm span").allTextContents(), ver.versions.map((v) => v.id === "current" ? "Current" : v.name));
-      for (const el of await page.locator(".vc .nm span").all()) assert.ok(await el.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), "a name is never cut");
-      // Big enough to choose between; one per row on a phone.
-      // One picture size on the whole page, never smaller on a laptop than on a phone; the rows scroll inside their card.
-      const openCards = page.locator('.round[data-file="prototype/open.json"] .vc');
-      const widths = await page.locator(".round .vc").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
-      assert.equal(new Set(widths).size, 1, `one size: ${widths}`);
-      assert.ok(w === 1440 ? widths[0] === 320 : widths[0] >= 260 && widths[0] <= 320, `${widths[0]} wide at ${w}`);
+      const seeAll = two.locator("[data-all]");
+      assert.equal(await seeAll.textContent(), `See all ${ver.versions.length} versions`);
+      // Part of a version, said in words: "You kept: the camera's left side"; and what he said of all of them, too.
+      const one = page.locator('.round[data-file="prototype/watch-concepts.json"]');
+      assert.equal(await one.locator("h2").textContent(), "You kept: the camera's left side");
+      assert.match(await one.locator(".verdict").textContent() ?? "", /^“I actually quite prefer/);
+      assert.match(await one.locator(".also").textContent() ?? "", /^“I don't find any of them interesting\. They change very little things\./);
       // A cut verdict says it opens, opens, and closes again.
       if (w === 390) {
-        const more = one.locator(".more");
+        const more = one.locator(".vwrap .more");
         assert.equal(await more.textContent(), "more");
         await more.click();
         assert.equal(await more.textContent(), "less");
@@ -343,13 +340,28 @@ test("the window: the tab on every page, the same header on every tab, the open 
       }
       // Nothing repeated, no tags or labels in the reading.
       const text = await page.locator("main").textContent() ?? "";
-      for (const gone of ["Said in chat", "(said in chat", "Your taste", "Your agents build by it"]) assert.ok(!text.includes(gone), gone);
+      for (const gone of ["Said in chat", "(said in chat", "Your taste", "Your agents build by it", "Try again", "Nothing is waiting"]) assert.ok(!text.includes(gone), gone);
       // The pictures: taken by the window itself, headless, the first time the page is shown.
-      await page.locator(".vc .pic img").first().waitFor({ timeout: 120_000 });
-      const src = await page.locator(".vc .pic img").first().getAttribute("src");
+      await open.locator(".vc .pic img").first().waitFor({ timeout: 120_000 });
+      const src = await open.locator(".vc .pic img").first().getAttribute("src");
       const r = await fetch(base + src);
       assert.equal(r.headers.get("content-type"), "image/jpeg");
       assert.ok((await r.arrayBuffer()).byteLength > 10_000, "a real picture of the screen");
+      // See all: every version in view, 3 a row on a laptop and 1 on a phone, each named, the kept one framed; then back.
+      await seeAll.click();
+      await two.locator(".grid").waitFor();
+      const cells = await two.locator(".grid .vc").evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y), Math.round(b.right)]; }));
+      assert.equal(cells.length, ver.versions.length);
+      assert.equal(new Set(cells.filter((c) => c[1] === cells[0][1]).map((c) => c[0])).size, w === 1440 ? 3 : 1, `a row: ${JSON.stringify(cells)}`);
+      const rb = (await two.boundingBox())!;
+      assert.ok(cells.every((c) => c[2] <= rb.x + rb.width), "no card past the round's edge");
+      assert.deepEqual(await two.locator(".grid .vc .nm span").allTextContents(), ver.versions.map((v) => v.id === "current" ? "Current" : v.name));
+      for (const el of await two.locator(".grid .vc .nm span").all()) assert.ok(await el.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), "a name is never cut");
+      assert.equal(await two.locator(".grid .vc.kept").getAttribute("data-version"), "current");
+      assert.equal(await two.locator(".vc.kept").count(), 1, "the kept picture once on the page");
+      assert.equal(await two.locator("[data-all]").textContent(), "Hide the versions");
+      await two.locator("[data-all]").click();
+      await page.waitForFunction(() => !!document.querySelector('.round[data-file="prototype/watch-concepts-2.json"] .grid[hidden]'));
       // Other rounds: the entries about no file here, one line each, behind one link.
       assert.ok(await page.locator("#old").isHidden());
       await page.locator("#earlierBtn").click();
@@ -365,48 +377,23 @@ test("the window: the tab on every page, the same header on every tab, the open 
       assert.ok(kb.y >= tb.y + tb.height - 1 && Math.abs(kb.x - tb.x) < 1, `under the title: ${JSON.stringify({ tb, kb })}`);
       if (w === 390) assert.equal(await page.locator(".old").evaluate((e) => getComputedStyle(e).paddingLeft), "19px");
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Prototype scrolls sideways at ${w}`);
+      // The open round's versions: a grid in view, its name and one line read without a hover; a card lifts as one.
+      const openCards = open.locator(".vc");
+      const oc = await openCards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
+      const ob = (await open.boundingBox())!;
+      assert.ok(oc.every((x) => x <= ob.x + ob.width), "every version of the open round in view");
       if (w === 1440) {
-        // The wheel: up or down is always the page's, a trackpad's swipe or a mouse's notch; only a sideways swipe moves a strip.
-        const row = one.locator(".row");
-        await page.locator("#earlierBtn").scrollIntoViewIfNeeded();
-        await row.evaluate((e) => e.scrollIntoView({ block: "center" }));
-        const rb = (await row.boundingBox())!;
-        await page.mouse.move(rb.x + 200, rb.y + rb.height / 2);
-        const y0 = await page.evaluate(() => scrollY);
-        for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 20);
-        await page.waitForTimeout(300);
-        assert.ok(await page.evaluate(() => scrollY) > y0, "a trackpad swipe down scrolls the page");
-        assert.equal(await row.evaluate((e) => e.scrollLeft), 0, "and leaves the strip where it is");
-        await row.evaluate((e) => e.scrollIntoView({ block: "center" }));
-        const rb2 = (await row.boundingBox())!;
-        await page.mouse.move(rb2.x + 200, rb2.y + rb2.height / 2);
-        const y1 = await page.evaluate(() => scrollY);
-        await page.mouse.wheel(0, 120);
-        await page.waitForTimeout(600);
-        assert.ok(await page.evaluate(() => scrollY) > y1, "a mouse wheel's notch over a strip scrolls the page");
-        assert.equal(await row.evaluate((e) => e.scrollLeft), 0, "and leaves the strip where it is");
-        await row.evaluate((e) => { e.style.scrollSnapType = ""; e.scrollLeft = 0; });
-        await row.evaluate((e) => e.scrollIntoView({ block: "center" }));
-        const rb3 = (await row.boundingBox())!;
-        await page.mouse.move(rb3.x + 200, rb3.y + rb3.height / 2);
-        await page.mouse.wheel(250, 0);
-        await page.waitForTimeout(600);
-        assert.ok(await row.evaluate((e) => e.scrollLeft) > 0, "a sideways swipe moves the strip");
         await page.evaluate(() => scrollTo(0, 0));
-        // A card previews itself: it lifts as one. Its name and one line are read without a hover.
         const c = openCards.nth(1);
         assert.equal(await c.locator(".ln").textContent(), "Everything on one wide page");
         assert.ok(await c.locator(".ln").isVisible());
         assert.equal(await openCards.nth(2).locator(".ln").textContent(), "One narrow column.", "with no line of its own, its idea");
         await c.hover();
-        // Grown within its 200ms (a still landing redraws the page, so it is looked for, not timed).
-        await page.waitForFunction(() => { const e = document.querySelector('.round:not(.decided) .vc:nth-child(2) .in'); return !!e && /matrix\(1\.05/.test(getComputedStyle(e).transform); }, null, { timeout: 3000 }).catch(() => {});
+        await page.waitForFunction(() => { const e = document.querySelector('.round[data-file="prototype/open.json"] .vc:nth-child(2) .in'); return !!e && /matrix\(1\.05/.test(getComputedStyle(e).transform); }, null, { timeout: 3000 }).catch(() => {});
         assert.match(await c.locator(".in").evaluate((e) => getComputedStyle(e).transform), /matrix\(1\.05/);
         // Nothing laid over the picture: the line is under the name, one line.
         const line = (await c.locator(".ln").boundingBox())!, pic = (await c.locator(".pic").boundingBox())!;
         assert.ok(line.y >= pic.y + pic.height && line.height <= 22, `${JSON.stringify(line)} under ${JSON.stringify(pic)}`);
-        // The focus ring and the growth have room inside the strip.
-        assert.ok(await c.evaluate((e) => parseFloat(getComputedStyle(e.closest(".row")!).paddingTop) >= 12));
       }
       assert.deepEqual(errs, []);
       await page.close();
@@ -456,8 +443,16 @@ test("the window with no versions yet: a sample round to try right there, workin
       assert.equal(await frame.getAttribute("sandbox"), "allow-scripts");
       const f = page.frameLocator(".live iframe");
       // Retake's own bar on it, saying what this is, and its stepper (flat in the bar on a narrow frame).
-      await f.getByText("Versions of this screen. Try each one, keep one.").waitFor();
+      // Said once, in the page's headline: no box title, no opening sentence in the bar.
+      assert.equal((await page.locator("h1").textContent())?.replace(/\u00a0/g, " "), "Try four versions of a sample screen.");
+      assert.equal(await page.locator(".sample h2").count(), 0);
+      await f.getByText("A table of every room.").waitFor();
+      assert.equal(await f.getByText("Versions of this screen").count(), 0);
+      // Never a bare number: the stepper says "1 of 4", the bar the version's name.
+      assert.match(await f.locator(".of:visible").first().textContent() ?? "", /^of 4$/);
+      assert.equal(await f.locator(".meta").textContent(), "Current");
       assert.equal(await f.locator('[data-note="open"]').isVisible(), false, "a sample's note would go to nobody");
+      assert.equal(await f.locator("[data-g]").isVisible(), false, "no guide to turn off in a sample");
       assert.ok(await f.getByRole("button", { name: "Done" }).isVisible(), "a way out");
       // It works: a search typed, a room booked, then a switch in place keeps both.
       assert.equal(await f.locator("#q").getAttribute("placeholder"), "Search rooms", "short enough to show whole");
@@ -488,9 +483,9 @@ test("the window with no versions yet: a sample round to try right there, workin
       await page.waitForTimeout(w === 1440 ? 5500 : 300);
       assert.ok(await f.getByText("That was the sample.", { exact: true }).isVisible(), "still at its end");
       await f.getByRole("button", { name: "Try it again" }).click();
-      await f.getByText("Versions of this screen. Try each one, keep one.").waitFor();
+      await f.getByText("A table of every room.").waitFor();
       // One line on how to get your own, with what to ask.
-      assert.match(await page.locator(".own").textContent() ?? "", /ask your agent for versions/);
+      assert.match(await page.locator(".own").textContent() ?? "", /^Your own screens: ask your agent for versions of one\. They open here the same way\./);
       assert.ok(await page.locator("#copyAsk").isVisible());
       assert.ok(await page.locator("#earlier").isHidden());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `scrolls sideways at ${w}`);
@@ -548,7 +543,7 @@ test("a new round nobody has opened opens itself straight into its versions, onc
     // Opened by itself is not tried: it says only when it was made, and stays waiting.
     await page.waitForTimeout(4500);
     assert.doesNotMatch(await page.locator('.round[data-file="prototype/open.json"]').innerText(), /Tried/);
-    assert.match(await page.locator("h1").textContent() ?? "", /waiting for you/);
+    assert.match((await page.locator("h1").textContent() ?? "").replace(/\u00a0/g, " "), /new versions to try\.$/i, "it stays waiting");
     const token = fs.readFileSync(path.join(root, ".drafts", "ui-token"), "utf8").trim();
     const api = await fetch(`${base}/api/prototype`, { headers: { "x-retake-token": token } }).then((r) => r.json()) as { screens: { file: string; fresh: boolean }[] };
     assert.equal(api.screens.find((x) => x.file === "prototype/open.json")?.fresh, false, "opened once, it is no longer new");
