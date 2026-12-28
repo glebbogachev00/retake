@@ -35,6 +35,9 @@ const proj = path.join(root, "watch", "larkspur");
 fs.mkdirSync(proj, { recursive: true });
 const FIX = path.join(REPO, "test", "fixtures", "larkspur", "watch");
 for (const f of ["_larkspur.mjs", "book-a-room.mjs"]) fs.copyFileSync(path.join(FIX, f), path.join(proj, f));
+// A laptop's screen tall enough for each page to fit, so every press lands on the picture it is shown on.
+const shared = path.join(proj, "_larkspur.mjs");
+fs.writeFileSync(shared, fs.readFileSync(shared, "utf8").replace("{ width: 1000, height: 625 }", "{ width: 1000, height: 880 }"));
 fs.writeFileSync(path.join(proj, "project.json"), JSON.stringify({ name: "Larkspur" }, null, 2));
 
 // No window shows the runs (port 9 has nothing listening; 4310 is the one used every day), and no model looks.

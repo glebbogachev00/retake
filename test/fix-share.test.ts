@@ -15,7 +15,7 @@ import { chromium, type Page } from "playwright";
 import { encodePng, type Snapshot } from "../src/watch/compare.js";
 import { writeRun, type RunRecord } from "../src/watch/journey-store.js";
 import { writeMeta, writeSteps, writeFlagsIn, type StepRecord } from "../src/watch/session.js";
-import { buildFixShare, changeMarks, doingOf, fixesIn, fixRuns, fixShareReport, NO_BEFORE, PUT_IT_ONLINE, twoTimes } from "../src/watch/fix-share.js";
+import { actsOn, buildFixShare, changeMarks, doingOf, fixesIn, fixRuns, fixShareReport, NO_BEFORE, PUT_IT_ONLINE, twoTimes } from "../src/watch/fix-share.js";
 import { watchRoutes } from "../src/ui/watch-routes.js";
 
 const workspace = () => {
@@ -48,8 +48,11 @@ function run(root: string, id: string, at: string, results: ("pass" | "fail")[],
     // The second step's picture differs between a failing and a passing run.
     fs.writeFileSync(path.join(dir, shot), png([240, 240, 235], n === 2 ? (r === "pass" ? [60, 120, 60] : [200, 60, 50]) : undefined));
     const note = n === 2 ? (r === "pass" ? "Saved and listed" : o.note2 ?? "The new booking is not in the list") : s.note;
-    steps.push({ n, scenario: null, intent: s.intent, expect: s.expect, result: r, note, startedAt: at, endedAt: at, t: n * 1000, tEnd: n * 1000 + 800, url: "http://shop.test/", screenshot: null });
-    snaps.push({ n, scenario: null, intent: s.intent, result: r, url: "http://shop.test/", text: [s.intent, r === "pass" ? "Design review" : ""].filter(Boolean), shot, masks: [{ x: 0, y: 0, width: 10, height: 10 }], width: 64, height: 40, t: n * 1000, tEnd: n * 1000 + 800 });
+    const acts = n === 2 ? [{ kind: "click", x: 0.5, y: 0.6, box: { x: 0.4, y: 0.55, width: 0.2, height: 0.1 }, url: "http://shop.test/", t: 1500 }] : undefined;
+    steps.push({ n, scenario: null, intent: s.intent, expect: s.expect, result: r, note, startedAt: at, endedAt: at, t: n * 1000, tEnd: n * 1000 + 800, url: "http://shop.test/", screenshot: null, ...(acts ? { acts } : {}) } as StepRecord);
+    const text = [s.intent, r === "pass" ? "Design review" : ""].filter(Boolean);
+    snaps.push({ n, scenario: null, intent: s.intent, result: r, url: "http://shop.test/", text, shot, masks: [{ x: 0, y: 0, width: 10, height: 10 }], width: 64, height: 40, t: n * 1000, tEnd: n * 1000 + 800,
+      items: text.map((_, k) => ({ box: { x: 0.1, y: 0.1 + k * 0.5, width: 0.4, height: 0.12 } })), view: { width: 640, height: 400 } });
   });
   writeSteps(dir, steps);
   fs.writeFileSync(path.join(dir, "snapshots.json"), JSON.stringify(snaps));
@@ -266,11 +269,38 @@ test("each window marks its own lines: what is new after, what is gone before, a
   // Before: the count, and a line where the new row is missing.
   assert.equal(m.before.filter((x) => !x.gap).length, 1);
   const gap = m.before.find((x) => x.gap)!;
-  assert.ok(gap && gap.y > 0.40 && gap.y < 0.45, "between the two rows it would sit between");
+  assert.ok(gap && gap.y > 0.40 && gap.y + gap.height < 0.45 && gap.height > 0.01, "a ghost of the row in the slot between the two rows it would sit between");
+  assert.ok(gap.main && m.after[1].main, "the new row and its missing slot are what the step is about; the count is secondary");
+  assert.ok(!m.after[0].main);
+  // The moment of difference: the row kept bright, and the zoom on what can only be that row (its title), not every row's date.
+  assert.deepEqual(m.spot.after!.bright, m.after[1]);
+  assert.ok(m.spot.after!.zoom.width < m.after[1].width && m.spot.after!.zoom.y >= 0.45 - 0.001, "the zoom is on the new row's own lines");
+  assert.deepEqual(m.spot.before!.bright, gap);
   assert.match(fs.readFileSync(path.join(import.meta.dirname, "..", "src", "watch", "fix-share.ts"), "utf8"), /t\.textContent = 'Missing here'/, "the line says what it is");
   // Padded, never into the line above: the count's box stops short of the heading.
   const count = m.after[0];
   assert.ok(count.y > 0.15 + 0.03 && count.y < 0.2, "padded outwards, but not as far as the heading");
+});
+
+test("a press is shown where it happened, on the picture of the screen it happened on, or not at all", () => {
+  const step = (n: number, url: string, acts?: unknown[]): StepRecord => ({ n, scenario: null, intent: "x", expect: "", result: "pass", note: "", startedAt: "", endedAt: "", t: 0, tEnd: 0, url, screenshot: null, ...(acts ? { acts } : {}) } as StepRecord);
+  const snap = (n: number, inView: boolean): Snapshot => ({ n, scenario: null, intent: "x", result: "pass", url: "", text: ["a", "b"], shot: "s.png", masks: [], width: 10, height: 10, t: 0, tEnd: 0, items: [{ box: { x: 0, y: 0, width: 1, height: 0.1 } }, { box: inView ? { x: 0, y: 0.5, width: 1, height: 0.1 } : null }] });
+  const press = (x: number, y: number, url = "http://a/one", extra = {}) => ({ kind: "click", x, y, url, t: 1, ...extra });
+  const one = step(1, "http://a/one");
+  // The whole page was on the picture: shown where it was pressed.
+  assert.deepEqual(actsOn(step(2, "http://a/two", [press(0.3, 0.4)]), [one, step(2, "")], [snap(1, true)]).length, 0, "the step must be in its own list");
+  const two = step(2, "http://a/two", [press(0.3, 0.4), { kind: "choose", x: 0.6, y: 0.2, url: "http://a/one#x", t: 2 }]);
+  assert.deepEqual(actsOn(two, [one, two], [snap(1, true)]), [{ x: 0.3, y: 0.4, click: true }, { x: 0.6, y: 0.2, click: false }]);
+  // On another page than the picture's, or with nothing recorded, or no picture before it: none.
+  const elsewhere = step(2, "", [press(0.3, 0.4, "http://a/other")]);
+  assert.deepEqual(actsOn(elsewhere, [one, elsewhere], [snap(1, true)]), []);
+  assert.deepEqual(actsOn(step(1, "", [press(0.3, 0.4)]), [step(1, "", [press(0.3, 0.4)])], []), []);
+  // A page that ran past the screen: the browser may have scrolled to press it, so without the scroll it is left out…
+  assert.deepEqual(actsOn(two, [one, two], [snap(1, false)]), []);
+  // …and with the scroll at the press and at the picture, it is moved by the difference, or left out when that is off the picture.
+  const scrolled = { ...one, scroll: { x: 0, y: 0 } } as StepRecord;
+  const later = step(2, "", [press(0.5, 0.3, "http://a/one", { scroll: { x: 0, y: 0.4 } }), press(0.5, 0.8, "http://a/one", { scroll: { x: 0, y: 0.4 } })]);
+  assert.deepEqual(actsOn(later, [scrolled, later], [snap(1, false)]), [{ x: 0.5, y: 0.7, click: true }]);
 });
 
 /** A static server for the folder, as any host would be: files, nothing else. */
@@ -284,7 +314,7 @@ const serve = (dir: string) => new Promise<http.Server>((ok) => {
   srv.listen(0, "127.0.0.1", () => ok(srv));
 });
 
-test("the page works from disk and over http: pictures load, nothing outside is asked for, Back and Forward step, the reply names the journey and the step", { timeout: 60_000 }, async () => {
+test("the page works from disk and over http: pictures load, nothing outside is asked for, Back and Forward step, the reply names the journey and the step; Play is slow enough to follow, shows the presses and brings the difference forward", { timeout: 90_000 }, async () => {
   const root = workspace();
   run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
   run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "pass"]);
@@ -353,11 +383,29 @@ test("the page works from disk and over http: pictures load, nothing outside is 
       assert.match((await page.textContent("#about .dialogbody"))!, /compared every step of the two runs[\s\S]*Only step 2 changed\.[\s\S]*Retake is open source\. useretake\.app\s*$/);
       await page.keyboard.press("Escape");
       // Play goes through both runs from the start; Pause while it plays; only a run to its end earns Replay.
+      // Slow enough to follow, measured: a step holds about 3.8 s; the step where the runs differ, 6 s.
       await page.click("#play");
+      const t0 = Date.now();
       assert.equal(await name(), "Open Rooms");
       assert.equal((await page.textContent("#play"))?.trim(), "Pause");
-      await page.waitForFunction(() => document.querySelector(".stop[aria-current=step]")!.getAttribute("title") === "Save the booking", null, { timeout: 4000 });
-      await page.waitForFunction(() => document.getElementById("play")!.textContent!.trim() === "Replay", null, { timeout: 2000 });
+      assert.equal(await page.getAttribute("#afterShell", "class"), "rt-win frame", "no dimming or zoom on another step");
+      await page.waitForFunction(() => document.querySelector(".stop[aria-current=step]")!.getAttribute("title") === "Save the booking", null, { timeout: 6000 });
+      const first = Date.now() - t0;
+      assert.ok(first > 3400 && first < 4600, `the first step held ${first} ms`);
+      // The cursor goes to what the step pressed on the screen before it, in both windows, and clicks.
+      await page.waitForSelector("#afterCursor.on", { timeout: 2000 });
+      await page.waitForSelector("#beforeCursor.on", { timeout: 2000 });
+      await page.waitForSelector("#afterCursor.click", { timeout: 2000 });
+      assert.equal(await page.$eval("#afterCursor", (e) => (e as HTMLElement).style.left), "50%");
+      // Then the difference comes forward: dimmed around, zoomed in, and it holds.
+      await page.waitForSelector("#afterShell.spotlit", { timeout: 3000 });
+      const t1 = Date.now();
+      assert.match((await page.$eval("#afterZoom", (e) => (e as HTMLElement).style.transform)), /scale\(1\.[5-9]|scale\(2\)/);
+      assert.ok(await page.$eval("#afterSpot", (e) => e.classList.contains("on")));
+      await page.waitForFunction(() => document.getElementById("play")!.textContent!.trim() === "Replay", null, { timeout: 9000 });
+      const held = Date.now() - t1;
+      assert.ok(held > 5000 && held < 7000, `the difference held ${held} ms`);
+      assert.ok(await page.$eval("#afterShell", (e) => e.classList.contains("spotlit")), "and stays when it is the last");
       // Every request was the page or its own pictures.
       const base = url.replace(/index\.html$/, "");
       assert.deepEqual(asked.filter((u) => !u.startsWith(base)), [], `nothing outside the folder (${url})`);
