@@ -10,7 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { chromium, type Browser, type Route } from "playwright";
-import { journeyLine, writeRun, type Baseline, type RunRecord } from "../src/watch/journey-store.js";
+import { journeyLine, whenWord, writeRun, type Baseline, type RunRecord } from "../src/watch/journey-store.js";
 import { buildWatchShare, plainPicture, watchShareReport } from "../src/watch/share.js";
 import { watchRoutes } from "../src/ui/watch-routes.js";
 import { fixedOf, outageOf, stepsOf } from "../src/watch/outcome.js";
@@ -20,6 +20,13 @@ import { checkedLine } from "../src/watch/run.js";
 import { describeJourney, honestTitle, journeySource, parseProposals, pathWords, plainProposals, type Exploration, type PageFacts } from "../src/watch/suggest.js";
 
 const UI = path.join(import.meta.dirname, "..", "src", "ui");
+/** Every test here runs on one fixed clock, never the wall clock: noon on 28 Dec 2026, local time. The window's
+    pages get the same clock (Playwright's), so "today", "yesterday" and "last night" mean the same at any hour. */
+const NOON = new Date(2026, 11, 28, 12, 0, 0);
+const ago = (min: number) => new Date(NOON.getTime() - min * 60_000).toISOString();
+/** The window's clock now: NOON, run on from when the newest window opened. */
+let clockFrom = Date.now();
+const pageNow = () => NOON.getTime() + (Date.now() - clockFrom);
 const read = (f: string) => fs.readFileSync(path.join(UI, f), "utf8");
 const workspace = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), "retake-newcomer-")); fs.mkdirSync(path.join(d, "watch"), { recursive: true }); return d; };
 const rec = (o: Partial<RunRecord> = {}): RunRecord => ({ journey: "sign-in", title: "Sign in", at: "2026-12-28T10:00:00Z", session: "s", dir: "", status: "unchanged", scheduled: false, error: null, steps: 1, changes: [], ...o });
@@ -27,11 +34,12 @@ const rec = (o: Partial<RunRecord> = {}): RunRecord => ({ journey: "sign-in", ti
 // ---------- a first run has no normal to be the same as ----------
 
 test("a first run is said as the first run, the normal from now on, never “unchanged” or “nothing changed”", () => {
-  const now = new Date("2026-12-28T12:00:00Z");
-  const first = rec({ firstRun: true, at: "2026-12-28T11:34:00Z" });
-  assert.match(journeyLine(first, null, now), /^First run today at \d\d:34, now the normal$/);
-  const base: Baseline = { acceptedAt: "2026-12-27T10:00:00Z", from: "s", steps: [] };
-  assert.equal(journeyLine(rec({ at: "2026-12-28T11:34:00Z" }), base, now), "Unchanged since 27 Dec", "a later run is compared, and says so");
+  // Local times, so the words are the same in any time zone.
+  const now = NOON, local = (d: number, h: number, m: number) => new Date(2026, 11, d, h, m).toISOString();
+  const first = rec({ firstRun: true, at: local(28, 11, 34) });
+  assert.equal(journeyLine(first, null, now), "First run today at 11:34, now the normal");
+  const base: Baseline = { acceptedAt: local(27, 10, 0), from: "s", steps: [] };
+  assert.equal(journeyLine(rec({ at: local(28, 11, 34) }), base, now), "Unchanged since 27 Dec", "a later run is compared, and says so");
   const row = (name: string, last: RunRecord) => ({ name, title: name, status: last.status, last, baseline: null });
   const story = tellStory([row("a", first), row("b", { ...first, journey: "b" })], { root: workspace(), sessionDir: () => null });
   assert.equal(story.sentence, "All 2 passed. It was the first run, so this is now the normal.");
@@ -175,6 +183,8 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 async function windowOn(J: unknown, o: { activity?: unknown; session?: unknown; watched?: string[]; extra?: (p: string) => unknown } = {}) {
   const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
   const ctx = await browser.newContext();
+  await ctx.clock.install({ time: NOON });
+  clockFrom = Date.now();
   if (o.watched) await ctx.addInitScript(`localStorage.setItem("retake-watched", ${JSON.stringify(JSON.stringify(o.watched))})`);
   const pg = await ctx.newPage();
   const posts: { path: string; body: unknown }[] = [];
@@ -191,7 +201,7 @@ async function windowOn(J: unknown, o: { activity?: unknown; session?: unknown; 
   return { pg, posts, close: () => ctx.close() };
 }
 const story = (o: Partial<{ broke: string[]; different: string[] }> = {}) => ({ sentence: "", what: "", broke: [], different: [], closeup: null, each: {}, ...o });
-const row = (name: string, o: Record<string, unknown> = {}) => ({ name, title: name, short: name, status: "unchanged", session: `s-${name}`, seconds: 10, chapter: null, reason: null, at: new Date().toISOString(), steps: 2, of: 2, failAt: null, pic: null, ...o });
+const row = (name: string, o: Record<string, unknown> = {}) => ({ name, title: name, short: name, status: "unchanged", session: `s-${name}`, seconds: 10, chapter: null, reason: null, at: ago(1), steps: 2, of: 2, failAt: null, pic: null, ...o });
 const text = (pg: import("playwright").Page, sel: string) => pg.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
 
 test("the window: one outage is one problem with Check again as its move; the problem is louder than the numbers; the cards say the test's own length", { timeout: 60_000 }, async () => {
@@ -217,7 +227,7 @@ test("the window: one outage is one problem with Check again as its move; the pr
 });
 
 test("the window: a fix is said as a fix, and the request about it folds away instead of sitting open above the passing run", { timeout: 60_000 }, async () => {
-  const since = new Date(Date.now() - 5 * 60_000).toISOString(), sent = new Date(Date.now() - 20 * 60_000).toISOString();
+  const since = ago(5), sent = ago(20);
   const hm = (iso: string) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
   const J = { project: "shop", projects: [], journeys: [{ name: "sign-in" }, { name: "rooms" }], status: "Checked today at 16:40 · no regular check set up", checking: null, story: story(), outage: null,
     run: [row("sign-in", { title: "Sign in", short: "Sign in", fixed: { since, at: hm(since), when: "today" } }), row("rooms", { title: "Rooms", short: "Rooms" })] };
@@ -249,7 +259,7 @@ test("the window: a first run says so; Watch the run counts what is left, never 
 test("the window: Tell your agent says the request is saved for the agent, never that an agent got it", { timeout: 60_000 }, async () => {
   const J = { project: "shop", projects: [], journeys: [{ name: "a" }, { name: "b" }], status: "Checked today at 16:23 · no regular check set up", checking: null, story: story({ broke: ["a", "b"] }), outage: null,
     run: [row("a", { status: "failed", failAt: 2, reason: "“Pay” failed: no total." }), row("b", { status: "failed", failAt: 1, reason: "“Open Licences” failed: No table." })] };
-  const w = await windowOn(J, { extra: (p) => p === "/api/watch/journeys/a" ? { name: "a", session: "s-a", moment: { n: 2, intent: "Pay" }, problem: { broke: "No total." }, stepAt: 1 } : p.endsWith("/fix") ? { pending: { sendAt: Date.now() + 1500 } } : undefined });
+  const w = await windowOn(J, { extra: (p) => p === "/api/watch/journeys/a" ? { name: "a", session: "s-a", moment: { n: 2, intent: "Pay" }, problem: { broke: "No total." }, stepAt: 1 } : p.endsWith("/fix") ? { pending: { sendAt: pageNow() + 1500 } } : undefined });
   await w.pg.goto("http://w.test/watch");
   await w.pg.waitForSelector("#move[data-move=tell]");
   await w.pg.click("#move");
@@ -345,7 +355,7 @@ test("the window: the sign-in form shows a whole e-mail address, asks for a test
 
 /** A run kept for a test: its session folder, its steps, its pictures, and its record. */
 function keptRun(root: string, name: string, o: { status?: RunRecord["status"]; at?: string; firstRun?: boolean; error?: string | null; steps?: { intent: string; result: "pass" | "fail"; note?: string }[]; snaps?: { n: number; text: string[]; url?: string; result?: "pass" | "fail" }[]; video?: boolean } = {}) {
-  const session = `${name}-run`, dir = path.join(root, "outputs", "watch", session), at = o.at ?? new Date().toISOString();
+  const session = `${name}-run`, dir = path.join(root, "outputs", "watch", session), at = o.at ?? ago(10);
   fs.mkdirSync(path.join(dir, "shots"), { recursive: true }); fs.mkdirSync(path.join(dir, "snapshots"), { recursive: true });
   const steps = (o.steps ?? [{ intent: "Sign in", result: "pass" }]).map((s, i) => ({ n: i + 1, scenario: null, intent: s.intent, expect: "", result: s.result, note: s.note ?? "", startedAt: at, endedAt: at, t: i * 1000, tEnd: i * 1000 + 900, url: "http://shop.test/", screenshot: `shots/step-0${i + 1}.jpg` }));
   for (const s of steps) fs.writeFileSync(path.join(dir, s.screenshot), PNG);
@@ -359,7 +369,7 @@ function keptRun(root: string, name: string, o: { status?: RunRecord["status"]; 
   return dir;
 }
 const shopTest = (root: string, name: string) => { fs.mkdirSync(path.join(root, "watch", "shop"), { recursive: true }); fs.writeFileSync(path.join(root, "watch", "shop", `${name}.mjs`), `export const url = "http://shop.test";\nexport default async () => {};\n`); };
-const shareOf = (root: string) => buildWatchShare({ root, outRoot: path.join(root, "outputs"), what: "shop" });
+const shareOf = (root: string) => buildWatchShare({ root, outRoot: path.join(root, "outputs"), what: "shop", now: NOON });
 const pageOf = (s: { dir: string }) => fs.readFileSync(path.join(s.dir, "index.html"), "utf8");
 /** What the page shows, as the data it carries (the page draws one item at a time from it). */
 const shownItems = (html: string) => JSON.parse(/const V = (\[[\s\S]*?\]);\n/.exec(html)![1]) as { kind: string; title: string; journeys?: string[]; pictures: unknown[]; video: string | null; steps: { intent: string; note: string }[]; line: string }[];
@@ -434,7 +444,8 @@ test("the page you send: making it again replaces it at the same link, and says 
   const again = shareOf(root);
   assert.equal(again.dir, first.dir, "the same link");
   assert.ok(again.replaced && !Number.isNaN(Date.parse(again.replaced)));
-  assert.ok(watchShareReport(again, "http://localhost:4790/watch-shop/", 4790).some((l) => /This replaced the page made today at \d\d:\d\d, at the same link/.test(l)));
+  // When the page it replaced was made is the file's own time: said in the same words as everywhere.
+  assert.ok(watchShareReport(again, "http://localhost:4790/watch-shop/", 4790).some((l) => l.includes(`This replaced the page made ${whenWord(again.replaced!)}, at the same link`)));
 });
 
 test("a test's card shows where it landed: after “Sign in”, the page signing in leads to, not the sign-in form", async () => {
@@ -483,7 +494,7 @@ test("the page you send: the app back after it was not running is said as that, 
   fs.mkdirSync(path.join(root, "watch", "shop"), { recursive: true });
   fs.writeFileSync(path.join(root, "watch", "shop", "project.json"), JSON.stringify({ name: "Larkspur" }));
   const err = "page.goto: net::ERR_CONNECTION_REFUSED at http://shop.test/";
-  const at = (m: number) => new Date(Date.now() - (60 - m) * 60_000).toISOString();
+  const at = (m: number) => ago(60 - m);
   /** Two runs of a test in its history: one that failed, then one that passes. */
   const history = (name: string, failed: { error?: string; steps: { intent: string; result: "pass" | "fail"; note?: string }[]; expect?: string }) => {
     shopTest(root, name);

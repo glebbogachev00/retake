@@ -145,12 +145,14 @@ test("Needs you is an agent waiting on the person: only an agent's sign-in ask n
 test("Activity: what needs you first, each request on one line from Sent to Fixed, then what happened earlier, a day at a time; a request opens on its own page", { timeout: 60_000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   try {
-    const now = new Date();
+    // One fixed clock for the page and the data, never the wall clock: noon on 28 Dec 2026, local time.
+    const now = new Date(2026, 11, 28, 12, 0, 0);
     const iso = (minAgo: number) => new Date(now.getTime() - minAgo * 60_000).toISOString();
     const req = { session: "s1", request: "fix-request", what: "“Press Pay” failed", state: "working", times: [iso(30), iso(25), iso(10), null], pr: "https://github.com/o/r/pull/24", pic: { src: "/watch-files/s1/shots/flag-01.jpg", width: 1280, height: 800, boxes: [], mark: null }, href: "/watch/request?s=s1&r=fix-request", sessionTitle: "Shop – pay",
       places: [{ text: "“Press Pay” failed", step: 2, intent: "Press Pay", time: "0:02", href: "/watch/s1?t=2", pic: { src: "/watch-files/s1/shots/flag-01.jpg", width: 1280, height: 800, boxes: [], mark: null } }] };
     const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
     const page = await browser.newPage();
+    await page.clock.install({ time: now });
     const posts: string[] = [];
     await page.route("http://a.test/**", (route: Route) => {
       const u = new URL(route.request().url());
@@ -159,7 +161,7 @@ test("Activity: what needs you first, each request on one line from Sent to Fixe
       if (u.pathname.startsWith("/watch-files/")) return route.fulfill({ contentType: "image/png", body: PNG });
       if (u.pathname.startsWith("/watch")) return route.fulfill({ contentType: "text/html", body: read("watch.html").replace("</head>", `<script>window.__retakeToken="t"</script></head>`) });
       if (route.request().method() === "POST") { posts.push(u.pathname); return json({ ok: true }); }
-      if (u.pathname === "/api/logins/pending") return json([{ id: "l1", site: "shop.test", url: "https://shop.test/", why: "The demo starts behind a sign-in.", at: Date.now(), asker: "agent", store: "the Keychain" }, { id: "l2", site: "mine.test", url: "https://mine.test/", why: "", at: Date.now(), asker: "window" }]);
+      if (u.pathname === "/api/logins/pending") return json([{ id: "l1", site: "shop.test", url: "https://shop.test/", why: "The demo starts behind a sign-in.", at: now.getTime(), asker: "agent", store: "the Keychain" }, { id: "l2", site: "mine.test", url: "https://mine.test/", why: "", at: now.getTime(), asker: "window" }]);
       if (u.pathname === "/api/watch/activity") return json({ project: "shop", requests: [req], sessions: [{ id: "s0", title: "Shop – home", startedAt: iso(60), endedAt: iso(59), steps: 3, passed: 3, failed: 0, byHand: false, live: false, journey: "home", pic: null }] });
       if (u.pathname === "/api/watch/request") return json(req);
       if (u.pathname === "/api/watch/journeys") return json({ project: "shop", projects: [{ id: "shop", name: "Shop", loud: 1 }], journeys: [], run: [] });
