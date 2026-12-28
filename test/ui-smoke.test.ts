@@ -147,6 +147,104 @@ test("the window loads and opens a demo without a single console error", async (
   assert.deepEqual(failed, []);
 });
 
+/** Every request the page makes to the API that changes something, as "METHOD path?query". */
+function changes(p: import("playwright").Page): string[] {
+  const seen: string[] = [];
+  p.on("request", (r) => { const u = new URL(r.url()); if (u.pathname.startsWith("/api/") && r.method() !== "GET") seen.push(`${r.method()} ${u.pathname}${u.search}`); });
+  return seen;
+}
+
+test("the playback speed only changes how fast it plays here; the download is re-made only when asked", async () => {
+  const { errs } = await visit(1440, async (p) => {
+    const seen = changes(p);
+    // Nothing is rendered for real here: the window's answer is enough to know what was asked.
+    const asked: { path: string; body: unknown }[] = [];
+    await p.route(/\/api\/(run\/example|demos\/example\/settings)/, (r) => { asked.push({ path: new URL(r.request().url()).pathname + new URL(r.request().url()).search, body: r.request().postDataJSON() }); return r.fulfill({ status: 200, contentType: "application/json", body: "{}" }); });
+    await p.locator("#vidState").waitFor({ state: "visible" });
+    assert.ok(await p.locator("#speedOffer").isHidden(), "at its own speed, nothing to offer");
+    await p.locator("#vidSpeed").selectOption("1.3");
+    await p.waitForTimeout(1500);
+    // The bug: this used to PATCH the demo's tempo and start a render at once, unasked.
+    assert.deepEqual(seen, [], "changing the playback speed must not change or render anything");
+    assert.equal(await p.locator("#vid").evaluate((v) => (v as HTMLVideoElement).playbackRate), 1.3);
+    assert.ok(await p.locator("#speedOffer").isVisible(), "it says the download is at another speed");
+    assert.match(await p.locator("#speedSay").innerText(), /Playing at 1\.3× here\. The download is at 1×\./);
+    assert.equal(await p.locator("#speedMake").innerText(), "Make the download at 1.3×");
+    // Back to the download's own speed: the offer goes, and still nothing was asked.
+    await p.locator("#vidSpeed").selectOption("1");
+    assert.ok(await p.locator("#speedOffer").isHidden());
+    assert.deepEqual(seen, []);
+    // Only the button makes the download at the new speed: the demo's tempo, then a render from the same take.
+    await p.locator("#vidSpeed").selectOption("1.5");
+    await p.locator("#speedMake").click();
+    await p.waitForFunction(() => document.getElementById("speedMake")!.textContent!.startsWith("Making"));
+    await p.waitForTimeout(800);
+    assert.deepEqual(asked, [{ path: "/api/demos/example/settings", body: { tempo: 1.5 } }, { path: "/api/run/example?mode=render", body: null }]);
+  });
+  assert.deepEqual(errs, []);
+});
+
+test("a demo's screen: the recording first, Edit and Download beside it, the optional checks folded under it", async () => {
+  const { errs } = await visit(1440, async (p) => {
+    await p.locator("#vidState").waitFor({ state: "visible" });
+    const video = (await p.locator("#vid").boundingBox())!, review = (await p.locator("#review").boundingBox())!;
+    // The room it may take: as wide as the space beside the library (the planted take is small, so it shows at its own size).
+    assert.equal(await p.locator(".col-main").evaluate((e) => getComputedStyle(e).maxWidth), "1000px");
+    assert.equal(await p.locator(".col-main > :not([style*='none']):not(.live)").first().getAttribute("id"), "pin", "the recording is the first thing");
+    assert.ok(review.y > video.y + video.height, "the checks come after the recording");
+    for (const id of ["#vidEdit", "#vidDl"]) assert.ok(await p.locator(id).isVisible(), `${id} is on the demo's screen`);
+    // Folded: one line with each check's mark; what they found only when opened. Never the poster tray up front.
+    assert.equal(await p.locator("#review").evaluate((d) => (d as HTMLDetailsElement).open), false);
+    assert.ok(await p.locator("#checked").isHidden());
+    assert.match(await p.locator("#checkMarks").innerText(), /verify ✓/);
+    assert.ok(await p.locator("#stills").isHidden(), "the frames are behind Edit");
+    await p.locator("#review summary").click();
+    assert.match(await p.locator("#checked").innerText(), /1 answered yes/);
+    assert.match(await p.locator("#review .rhint").innerText(), /complete without them/);
+    // Edit: the ends and the poster; a new video only on its one button, from the same take.
+    const asked: { path: string; body: unknown }[] = [];
+    await p.route(/\/api\/(run\/example|demos\/example\/(trim|scene))/, (r) => { const u = new URL(r.request().url()); asked.push({ path: u.pathname + u.search, body: r.request().postDataJSON() }); return r.fulfill({ status: 200, contentType: "application/json", body: "{}" }); });
+    await p.locator("#vidEdit").click();
+    assert.ok(await p.locator("#edit").isVisible());
+    assert.equal(await p.locator("#vidEdit").getAttribute("aria-expanded"), "true");
+    assert.ok(await p.locator("#stills img").first().isVisible(), "the poster's frames are in Edit");
+    assert.ok(await p.locator("#editMake").isDisabled(), "nothing changed, nothing to make");
+    await p.locator("#trimHead").fill("0.5");
+    assert.ok(await p.locator("#editMake").isEnabled());
+    await p.locator("#editMake").click();
+    await p.waitForTimeout(800);
+    assert.deepEqual(asked, [{ path: "/api/demos/example/trim", body: { head: 0.5, tail: 0 } }, { path: "/api/run/example?mode=render", body: null }]);
+  });
+  assert.deepEqual(errs, []);
+});
+
+test("New demo opens the first-recording wizard beside the library, on the app being looked at, with a way back", async () => {
+  const { errs } = await visit(1440, async (p) => {
+    await p.locator("#vidState").waitFor({ state: "visible" });
+    assert.ok(await p.locator("#newDemo").isVisible(), "a demo can always be made from the library");
+    await p.locator("#newDemo").click();
+    assert.ok(await p.locator("#onboarding").isVisible());
+    assert.ok(await p.locator("#lib").isVisible(), "the library stays beside it");
+    assert.ok(await p.locator("#pin").isHidden(), "one thing at a time: the wizard, not the recording under it");
+    assert.equal(await p.locator("#onboard-url").inputValue(), "https://example.com", "the address of the demo being looked at, already filled in");
+    assert.ok(await p.locator('.ob-step[data-step="1"]').isVisible());
+    await p.locator("#onboard-cancel").click();
+    await p.locator("#vidState").waitFor({ state: "visible" });
+    assert.ok(await p.locator("#onboarding").isHidden());
+    // And again, after the first card was used: a fresh wizard each time, its controls wired.
+    await p.route("**/api/brand", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
+    await p.locator("#newDemo").click();
+    await p.locator("#onboard-url").fill("https://example.org");
+    await p.locator("#onboard-next").click();
+    assert.ok(await p.locator('.ob-step[data-step="2"]').isVisible(), "Continue works on the fresh card");
+    // A demo in the library is a way out too.
+    await p.locator("#demos .nm").first().click({ force: true });
+    await p.locator("#vidState").waitFor({ state: "visible" });
+    assert.ok(await p.locator("#onboarding").isHidden());
+  });
+  assert.deepEqual(errs, []);
+});
+
 test("take API exposes fast-path state and render-only artifacts advance its stamp", async () => {
   const headers = { "x-retake-token": token };
   const before = await fetch(`http://127.0.0.1:${PORT}/api/take/example`, { headers }).then((r) => r.json()) as { preview: { captureCount: number; renderCount: number }; stamp: number };

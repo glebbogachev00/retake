@@ -270,6 +270,8 @@ function listDemos(project?: string) {
           cursor: m.cursor === false ? "none" : typeof m.cursor === "object" && m.cursor.style === "touch" ? "touch" : "default",
           trim: m.trim,
           tempo: m.tempo ?? 1,
+          // Whether the scene lines are painted on the video: the window's Edit offers them only then.
+          captions: !!m.captions,
           scenes: m.steps.filter((st) => st.action === "scene").map((st) => ({ label: st.label, caption: st.caption ?? "", holdMs: st.holdMs ?? null, camera: st.camera === "static" ? "static" : typeof st.camera === "object" && st.camera.zoom ? st.camera.zoom : "auto" })),
         };
       } catch {
