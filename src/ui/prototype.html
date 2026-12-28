@@ -53,15 +53,16 @@
   .dec .dtext { display:flex; flex-direction:column; gap:10px; min-width:0; }
   .dec h2 { margin:6px 0 0; font-size:20px; line-height:1.3; font-weight:650; letter-spacing:-.015em; }
   .dec .acts { display:flex; align-items:center; gap:20px; flex-wrap:wrap; margin-top:2px; }
-  .round.decided .grid { margin-top:4px; padding-top:20px; border-top:1px solid var(--line-dark); }
+  .round.decided .allv { margin-top:4px; padding-top:20px; border-top:1px solid var(--line-dark); }
   /* How it ended, in his words: cut at two lines, with a word that opens it and closes it again. */
   .verdict { margin:0; font-size:14.5px; line-height:1.55; overflow-wrap:anywhere; }
   .vwrap { position:relative; }
-  .also { margin:4px 0 0; font-size:14px; line-height:1.55; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .round.words-open .also { white-space:normal; }
-  .verdict.cut { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  /* His other words on the round (what he said of all of them): with its versions, in full. */
+  .also { margin:0 0 18px; font-size:14px; line-height:1.55; color:var(--muted); overflow-wrap:anywhere; }
+  /* A quote shows whole up to three lines; longer, it stops at the end of the third, and "more" stands under it. */
+  .verdict.cut { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   /* "more" sits at the end of the cut text, on its last line. */
-  .vwrap .verdict.cut + .more { position:absolute; right:0; bottom:0; padding-left:44px; background:linear-gradient(to right, transparent, var(--soft) 40px); }
+  .vwrap .more { display:block; margin-top:2px; }
   .verdict .k { font-weight:600; color:var(--ink); }
   .more { color:var(--muted); background:none; border:0; padding:2px 0; font:inherit; font-size:13px; cursor:pointer; text-decoration:underline; text-underline-offset:3px; align-self:flex-start; }
   .more:hover { color:var(--ink); }
@@ -107,8 +108,6 @@
     .rounds { gap:14px; }
     .round { padding:18px; gap:16px; }
     .old { padding:4px 19px; }
-    .also { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-    .round.words-open .also { display:block; }
     /* A head says what was kept whole, on up to two lines; only a quote is cut. */
     .oldr .k { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
     .oldr.open .k { display:block; }
@@ -169,8 +168,8 @@ function kepts(v) { return v ? v.items.filter((i) => !i.whole).map((i) => i.text
 function verdict(v) {
   if (!v || !v.words) return '';
   // What was kept is the round's headline; here, only his words.
-  const also = v.also ? `<p class="also">${esc(v.also)}</p>` : '';
-  return `<div class="vwrap"><p class="verdict cut">${esc(v.words)}</p><button class="more" type="button" hidden>more</button></div>${also}`;
+  // Only his words on what was kept; what he said of all of them goes with the versions (see the round).
+  return `<div class="vwrap"><p class="verdict cut">${esc(v.words)}</p><button class="more" type="button" hidden>more</button></div>`;
 }
 
 let project = null, last = '', note = '';
@@ -213,7 +212,10 @@ function round(s, first, open) {
     : !s.url ? `<span class="why">Nothing is running at ${esc(hostOf(s.away))}.</span>` : '';
   if (decided) {
     // Folded to how it ended: the kept picture, what was kept, his words; every version behind one quiet word.
-    const pick = s.versions.find((v) => kept.has(v.id) && v.still);
+    let pick = s.versions.find((v) => kept.has(v.id) && v.still);
+    // A part kept ("the camera's left side") shows that part of its picture, as his record names it.
+    const part = pick && !kept.get(pick.id).whole ? /\b(left|right) side\b/i.exec(kept.get(pick.id).text) : null;
+    if (part) pick = { ...pick, focus: part[1].toLowerCase() === 'left' ? { x: 0, y: 0, w: 0.5 } : { x: 0.5, y: 0, w: 0.5 } };
     // The kept picture, large enough to read: where it differs from the current screen when that is a part of it.
     const pic = pick ? `<button class="vc kept keptpic" type="button" data-version="${esc(pick.id)}"${can ? '' : ' disabled'} aria-label="${esc(pick.name)}, kept"><span class="in"><div class="pic">${picOf(s, pick)}</div></span></button>` : '';
     // Opened, the kept one stands in the grid with the rest (framed and named Kept): never twice on the page.
@@ -223,7 +225,7 @@ function round(s, first, open) {
       + `<h2>${esc(keptLine(s))}</h2>${verdict(s.verdict)}`
       + `<div class="acts"><button class="more" type="button" data-all aria-expanded="${all}">${all ? 'Hide the versions' : `See all ${s.versions.length} versions`}</button>`
       + (s.url && !mine ? `<button class="again" type="button" data-try="${esc(s.file)}"${open ? ' disabled' : ''}>Open these versions again</button>` : '') + `${status}</div>`
-      + `</div></div><div class="grid"${all ? '' : ' hidden'}>${cards}</div></article>`;
+      + `</div></div><div class="allv"${all ? '' : ' hidden'}>${s.verdict.also ? `<p class="also">On all of them: ${esc(s.verdict.also)}</p>` : ''}<div class="grid">${cards}</div></div></article>`;
   }
   const foot = `<div class="foot"><p class="pm">${esc(s.tried ? `Tried ${when(s.tried)}` : `Made ${when(s.changedAt)}`)}</p>${status}<span class="sp"></span>`
     + (s.url && !mine ? `<button class="rt-btn${first && !open ? ' go' : ''}" type="button" data-try="${esc(s.file)}"${open ? ' disabled' : ''}>Try them</button>` : '') + `</div>`;
@@ -321,8 +323,7 @@ function wireVerdicts() {
     if (!more || !more.classList.contains('more') || !p.offsetParent) return;
     const set = (on) => { p.classList.toggle('cut', !on); p.closest('.round')?.classList.toggle('words-open', on); more.textContent = on ? 'less' : 'more'; };
     set(whole.has(k));
-    const also = p.closest('.round')?.querySelector('.also');
-    more.hidden = !whole.has(k) && p.scrollHeight <= p.clientHeight + 1 && !(also && (also.scrollWidth > also.clientWidth + 1 || also.scrollHeight > also.clientHeight + 1));
+    more.hidden = !whole.has(k) && p.scrollHeight <= p.clientHeight + 1;
     more.onclick = () => { const on = !whole.has(k); on ? whole.add(k) : whole.delete(k); set(on); };
   });
 }

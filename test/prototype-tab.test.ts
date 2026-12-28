@@ -327,9 +327,15 @@ test("the window: the tab on every page, the same header on every tab, the open 
       const one = page.locator('.round[data-file="prototype/watch-concepts.json"]');
       assert.equal(await one.locator("h2").textContent(), "You kept: the camera's left side");
       assert.match(await one.locator(".verdict").textContent() ?? "", /^“I actually quite prefer/);
-      assert.match(await one.locator(".also").textContent() ?? "", /^“I don't find any of them interesting\. They change very little things\./);
+      // Under what was kept, only his words on it; what he said of all of them waits with the versions, in full.
+      assert.equal(await one.locator(".dec .also").count(), 0);
+      assert.ok(await one.locator(".allv .also").isHidden());
+      assert.match(await one.locator(".allv .also").textContent() ?? "", /^On all of them: “I don't find any of them interesting\. They change very little things\..*not a list\.” “But the options themselves, they just don't seem that interesting to me\.”$/);
+      // Up to three lines it shows whole, with no "more"; past them it stops at the line's end, "more" under it.
+      if (w === 1440) assert.ok(await one.locator(".vwrap .more").isHidden(), "the kept quote is short enough to show whole");
+      else if (await one.locator(".vwrap .more").isVisible()) { const q = (await one.locator(".verdict").boundingBox())!, m = (await one.locator(".vwrap .more").boundingBox())!; assert.ok(m.y >= q.y + q.height - 1, "more stands under the quote, never over it"); }
       // A cut verdict says it opens, opens, and closes again.
-      if (w === 390) {
+      if (w === 390 && await one.locator(".vwrap .more").isVisible()) {
         const more = one.locator(".vwrap .more");
         assert.equal(await more.textContent(), "more");
         await more.click();
@@ -361,7 +367,10 @@ test("the window: the tab on every page, the same header on every tab, the open 
       assert.equal(await two.locator(".vc.kept").count(), 1, "the kept picture once on the page");
       assert.equal(await two.locator("[data-all]").textContent(), "Hide the versions");
       await two.locator("[data-all]").click();
-      await page.waitForFunction(() => !!document.querySelector('.round[data-file="prototype/watch-concepts-2.json"] .grid[hidden]'));
+      await page.waitForFunction(() => !!document.querySelector('.round[data-file="prototype/watch-concepts-2.json"] .allv[hidden]'));
+      // A part kept that names its side: the kept picture shows that side.
+      const keptImg = one.locator(".dec .keptpic img");
+      if (await keptImg.count()) assert.match(await keptImg.getAttribute("style") ?? "", /width:200%;left:0%;top:0%/);
       // Other rounds: the entries about no file here, one line each, behind one link.
       assert.ok(await page.locator("#old").isHidden());
       await page.locator("#earlierBtn").click();
