@@ -27,7 +27,7 @@ import type { Locator, Page } from "playwright";
 import { launchChromium } from "../browser-home.js";
 import { loginKey, readLogin, siteOf } from "../logins.js";
 import { totp } from "../manifest.js";
-import { startWatch, type Watch, type WatchInternal } from "../watch.js";
+import { NO_CURSOR, startWatch, type Watch, type WatchInternal } from "../watch.js";
 import { readWindow } from "../ui/guard.js";
 import { compareSnapshots, keyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotGroup, type SnapshotItem } from "./compare.js";
 import { acceptRun, adoptWaiting, baselineDir, listJourneys, loadPicture, pruneQuietRuns, readBaseline, readSnapshots, TRIED_BY_HAND, triedTitle, writeRun, type RunRecord } from "./journey-store.js";
@@ -183,10 +183,10 @@ const MASKS_SCRIPT = `(() => {
 /** The picture once it has stopped moving: two in a row the same, or the
     last of four. */
 async function stillShot(page: Page): Promise<Buffer> {
-  let prev = await page.screenshot({ type: "png", caret: "hide", timeout: 10_000 });
+  let prev = await page.screenshot({ type: "png", caret: "hide", timeout: 10_000, style: NO_CURSOR });
   for (let i = 0; i < 3; i++) {
     await page.waitForTimeout(300);
-    const next = await page.screenshot({ type: "png", caret: "hide", timeout: 10_000 });
+    const next = await page.screenshot({ type: "png", caret: "hide", timeout: 10_000, style: NO_CURSOR });
     if (next.equals(prev)) return next;
     prev = next;
   }
@@ -269,7 +269,7 @@ async function captureNow(page: Page, dir: string, n: number, settleMasks: () =>
         const m = read.menus[i];
         try {
           const rel = `snapshots/step-${String(n).padStart(2, "0")}-menu-${i}.png`;
-          await page.locator(`[data-retake-menu="${i}"]`).first().screenshot({ path: path.join(dir, rel), caret: "hide", timeout: 5000 });
+          await page.locator(`[data-retake-menu="${i}"]`).first().screenshot({ path: path.join(dir, rel), caret: "hide", timeout: 5000, style: NO_CURSOR });
           (menuShots ??= []).push({ menu: i, shot: rel, width: m.width, height: m.height });
         } catch { /* no picture of that menu: the words still say it */ }
       }
@@ -655,7 +655,7 @@ export async function tryJourneys(o: TryOptions): Promise<TryRecord[]> {
           await page.evaluate(() => { const h = document.querySelector('[data-retake="guide"]') as HTMLElement | null; if (h) h.style.visibility = "hidden"; });
           const rel = `shots/note-${Date.now()}.jpg`;
           fs.mkdirSync(path.join(watch.dir, "shots"), { recursive: true });
-          fs.writeFileSync(path.join(watch.dir, rel), await page.screenshot({ type: "jpeg", quality: 75, timeout: 5000 }));
+          fs.writeFileSync(path.join(watch.dir, rel), await page.screenshot({ type: "jpeg", quality: 75, timeout: 5000, style: NO_CURSOR }));
           shot = rel;
         } catch { /* the note still goes, without a picture */ }
         await page.evaluate(() => { const h = document.querySelector('[data-retake="guide"]') as HTMLElement | null; if (h) h.style.visibility = ""; }).catch(() => {});

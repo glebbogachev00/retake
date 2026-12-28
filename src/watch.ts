@@ -151,6 +151,10 @@ function isLocator(t: unknown): t is Locator {
   return !!t && typeof t === "object" && typeof (t as Locator).evaluateAll === "function";
 }
 
+/** Retake's drawn cursor and its press ring are for the video only: every still is taken without them, so a
+    page that draws its own cursor over a step's picture never shows two. */
+export const NO_CURSOR = '[data-retake="cursor"] { visibility: hidden !important; }';
+
 /** Hidden in every recording: passwords, and the fields an account signs in with. */
 export const SIGN_IN_FIELDS = ['input[type="password"]', 'input[type="email"]', 'input[autocomplete="username"]', 'input[autocomplete="email"]', 'input[name="email"]', 'input[name="username"]'];
 
@@ -377,7 +381,11 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
     if (frameCount > armed.since && Date.now() - lastFrameAt >= 500) {
       const s = armed.step;
       armed = null;
-      if (!s.screenshot) { saveShot(s, latest); void noteScroll(s); }
+      // A still of its own, without the cursor: the live frame has it drawn in.
+      if (!s.screenshot) void (async () => {
+        try { const buf = await page.screenshot({ type: "jpeg", quality: 70, timeout: 5000, style: NO_CURSOR }); if (!s.screenshot) saveShot(s, buf); } catch { /* the step's result takes one */ }
+        await noteScroll(s);
+      })();
     }
   }, 120);
   // Locator masks are found again a few times a second: anything the page
@@ -424,10 +432,10 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
     try {
       await settleMasks();
       await noteScroll(s);
-      const buf = await page.screenshot({ type: "jpeg", quality: 70, timeout: 5000 });
+      const buf = await page.screenshot({ type: "jpeg", quality: 70, timeout: 5000, style: NO_CURSOR });
       saveShot(s, buf);
     } catch {
-      if (latest) saveShot(s, latest);
+      // No still rather than one with the cursor drawn in (the live frame has it).
     }
   };
 
