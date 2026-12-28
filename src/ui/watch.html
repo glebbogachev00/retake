@@ -2130,8 +2130,8 @@ function fixBox(what, el, words, fixes) {
 }
 function plainShare(what, el, words) {
   el.innerHTML = `<div class="sheet">
-      <p><b>Share ${esc(words)}</b> — the replays, the steps, what changed and what failed. No sign-ins are on it, and your notes only if you include them.</p>
-      <label class="tick"><input type="checkbox" id="shnotes"> Include my notes</label>
+      <p><b>Share ${esc(words)}</b> — the replays, the steps, what changed and what failed. No sign-ins are on it.</p>
+      <label class="tick"><input type="checkbox" id="shnotes"> Add my notes to the page</label>
       <div class="btns"><button class="rt-btn go" id="shmake" type="button">Make the page</button><button class="rt-quiet" id="shno" type="button">Not now</button></div>
       <p class="err" id="sherr"></p>
     </div>`;
@@ -2142,11 +2142,13 @@ function plainShare(what, el, words) {
     const r = await api('/api/watch/share', { what, notes: $('shnotes').checked }).catch(e => ({ error: String(e) }));
     if (r.error) { $('sherr').textContent = r.error; $('shmake').disabled = false; $('shmake').textContent = 'Make the page'; return; }
     el.innerHTML = `<div class="sheet">
-        <div class="btns"><a class="url" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a><button class="rt-btn" id="shcopy" type="button">Copy</button></div>
-        <p class="small">This link opens on this Mac only. Sending it further, over Tailscale or from a server you control, is your call.</p>
+        <div class="btns"><a class="url" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a></div>
+        <div class="btns"><button class="rt-btn" id="shcopy" type="button">Copy</button><button class="rt-btn" id="shfolder" type="button">Show the folder</button></div>
+        <p class="small">The link works on this Mac. To send the page, put its folder online, or zip it and attach it.${r.replaced ? ' It replaced the page made ' + esc(r.replaced) + ', at the same link.' : ' Making it again replaces it at the same link.'}</p>
         <div><button class="rt-quiet" id="shdone" type="button">Done</button></div>
       </div>`;
     $('shcopy').onclick = () => navigator.clipboard.writeText(r.url).then(() => { $('shcopy').textContent = 'Copied'; }).catch(() => {});
+    $('shfolder').onclick = () => api('/api/watch/share/reveal', { name: r.name }).catch(() => {});
     $('shdone').onclick = () => { el.innerHTML = ''; holdHome = false; };
   };
 }

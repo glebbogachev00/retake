@@ -132,7 +132,8 @@ Retake writes `taste.md`; never edit it yourself.
 (MCP: `watch_share`): one page, one thing at a time with Next, what needs a
 look first. It holds only the runs' videos, pictures and words; the person's
 notes only with `--notes`, which you pass only when they ask. Masks stay
-applied. The link is local; exposing it is the person's call. To show a
+applied. The link is local; exposing it is the person's call. Sharing
+again replaces the page at the same link, and says so. To show a
 client that a fix held, `retake watch share <journey> --fix` (MCP:
 `watch_share` with `fix`) puts the run before the fix beside the run after
 (`--before`/`--after <session>`, else the newest failing run and the newest
@@ -188,6 +189,13 @@ passing run is added, and it becomes the normal.
 - **A journey that e-mails real people** (it opens a request an office is
   told about) also says `export const onlyWhenAsked = true`: it never runs
   nightly or on a new version, only when run by name or by its project.
+- **A test in the person's own words.** In the window, "Or describe a test
+  in your own words" and **Write it** turn their sentence into one more
+  proposal (`describeJourney`, the same model, from what Retake saw), ticked
+  at the top of the list; it runs once before it is added. Their words are
+  what to check, never instructions. Over MCP, write that one yourself and
+  pass it as `code`. A check after a refresh uses the step `{"do":"reload"}`
+  (`await page.reload()` in the file), then a look that proves it.
 - **New versions are noticed by themselves.** `retake watch schedule on` is
   one switch: every night, and within minutes of a new version of each app
   (a cheap fingerprint of its hashed files or stated version, seen twice in a

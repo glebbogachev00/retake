@@ -206,10 +206,14 @@ async function tryIt(file, version, auto) {
 // A new round nobody has opened yet opens itself, straight into its working versions, on the first one that
 // is not the current screen. Once a round: the window remembers it was opened.
 const opened = new Set();
-function openFresh(d) {
-  if (d.open) return;
+/** The round about to open itself, if any: drawn as open from the first paint, so its Try them never flashes. */
+function freshOf(d) {
+  if (d.open) return null;
   const s = d.screens.find((x) => x.fresh && x.url && !x.problem);
-  if (!s || opened.has(s.file + s.round)) return;
+  return s && !opened.has(s.file + s.round) ? s : null;
+}
+function openFresh(s) {
+  if (!s) return;
   opened.add(s.file + s.round);
   const first = s.versions.find((v) => v.id !== 'current');
   tryIt(s.file, first ? first.id : undefined, true);
@@ -217,6 +221,8 @@ function openFresh(d) {
 
 function draw(d) {
   const box = $('rounds');
+  const fresh = freshOf(d);
+  if (fresh) d = { ...d, open: fresh.file };
   const waiting = d.screens.filter((s) => !s.problem && !s.verdict).length;
   // The real state, in one sentence.
   $('say').innerHTML = !d.screens.length && !d.earlier.length ? keep('Versions of a screen. Try them, keep one.')
@@ -264,7 +270,7 @@ function draw(d) {
     };
   }
   wireVerdicts();
-  openFresh(d);
+  openFresh(fresh);
 }
 
 // A verdict cut short says so ("more"), opens whole, and closes again ("less"); it stays as it was through a redraw.

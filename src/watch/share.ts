@@ -1,21 +1,31 @@
 /** A Watch run as one page you can send to someone: a client, a partner.
 
     `retake watch share <project|journey|session|all>` builds it from what
-    Watch already keeps. The page says how things stand in one line, then
-    shows one thing at a time, in the window's order: what needs a look
-    first (journeys stopped by the same missing sign-in are one item), then
-    the rest. A list of every one sits beside it (a sheet on a phone), so any
-    journey is one click away. Each has a picture of its problem, its replay (loaded only when
-    it is the one on screen, and paced like the window's: a hold at each
-    step's end), and its steps with pass or fail. Next moves on, or pick one
-    in the list; the address keeps the place, so a link can point at one.
+    Watch already keeps. The page opens on the project's name, one line on
+    what the page is, and how things stand in one sentence (a first run says
+    it was the first run, now the normal). Then one thing at a time, in the
+    window's order: what needs a look first (tests stopped by the same
+    missing sign-in are one item, and so are tests stopped by one outage),
+    then the rest in the order the run checks them. A list of every one sits
+    beside it (a sheet on a phone), so any test is one click away. Each has a
+    picture of its problem, its replay (loaded only when it is the one on
+    screen, and paced like the window's: a hold at each step's end), and its
+    steps with pass or fail, each said once. A screen that shows nothing
+    (the app was not there) gets no frame. Next moves on, or pick one in the
+    list; the address keeps the place, so a link can point at one.
 
     The page holds only videos, pictures and text. No token, no login, no
     address of the window, and none of the person's notes unless they ask
     for them (`notes`). The pictures and videos are the session's own, so
     whatever a journey masked is still masked. It is a folder under
     `<outputs>/.shares/<name>/`, served by the same server as the demo
-    shares (src/share.ts); who else can reach it is the person's call. */
+    shares (src/share.ts); who else can reach it is the person's call.
+
+    Sharing again replaces the page at the same link, and says so
+    (`replaced`). One link on purpose: whoever holds it sees how things
+    stand now, never an old run passed off as the latest, and a run dropped
+    from the page is gone from the folder too. Showing what a fix changed is
+    the client view's job (fix-share.ts), not a pile of dated pages. */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,11 +34,15 @@ import { shareRoot, tailscaleHint } from "../share.js";
 import { describeChange, maskEmails, shownStep } from "./compare.js";
 import { groupByApp } from "./deploys.js";
 import {
-  baselineDir, listJourneys, momentOf, problemOf, readBaseline, readLast, readSnapshots, shortDate, summaryLine, whenWord, type RunRecord,
+  baselineDir, journeyLine, landedShot, listJourneys, momentOf, problemOf, readBaseline, readLast, readSnapshots, summaryLine, whenWord, type RunRecord,
 } from "./journey-store.js";
 import { groupName } from "./names.js";
+import { fixedOf, outageOf } from "./outcome.js";
 import { listProjects, projectOfJourney } from "./projects.js";
+import { declaredChapters, readsFirst, runOrder } from "./run.js";
 import { readFlagsIn, readMeta, readSteps, safeId } from "./session.js";
+import { journeyMeta } from "./spaces.js";
+import { blankFrame } from "./spotted.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
@@ -55,7 +69,24 @@ export type WatchShareItem = {
   steps: WatchShareStep[];
   notes: { step: number | null; text: string }[];
 };
-export type WatchShare = { name: string; dir: string; title: string; items: WatchShareItem[] };
+export type WatchShare = {
+  name: string; dir: string; title: string; items: WatchShareItem[];
+  /** Whose page it is: the project's name (or the projects'), shown where Retake's name was. */
+  owner: string;
+  /** When the page this one replaced at the same link was made; null when there was none. */
+  replaced: string | null;
+};
+
+const STOP = new Set(["the", "a", "an", "your", "my", "our", "this", "that", "these", "of", "to", "and", "is", "are", "on", "in", "at", "for"]);
+const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter((w) => w && !STOP.has(w));
+/** A passed step's note that only says its own step again ("See “THIS WEEK”" saw “THIS WEEK”;
+    "Open /bookings" saw “Your bookings”): every word that matters is already in the step. */
+export function sameAsStep(intent: string, note: string): boolean {
+  const n = words(note);
+  if (!n.length) return true;
+  const i = new Set(words(intent));
+  return n.every((w) => i.has(w));
+}
 
 type Target = { journey: string | null; session: string; dir: string; last: RunRecord | null };
 
@@ -93,8 +124,11 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
   if (!NAME.test(name)) throw new Error("the share name must be kebab-case");
 
   // Built fresh every time: a run dropped from the page must not linger in
-  // the folder, where anyone with the link could still fetch it.
+  // the folder, where anyone with the link could still fetch it. The same
+  // link, replaced: said, never silent.
   const dir = path.join(shareRoot(o.outRoot), name);
+  let replaced: string | null = null;
+  try { replaced = fs.statSync(path.join(dir, "index.html")).mtime.toISOString(); } catch { /* the first page at this link */ }
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(path.join(dir, "v"), { recursive: true });
   let k = 0;
@@ -110,6 +144,7 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
   const named = targets.filter((t) => t.journey);
   const titles = new Map(named.map((t) => [t.journey!, readMeta(t.dir)?.title ?? t.last?.title ?? t.journey!]));
   const groupOf = new Map<string, { name: string; short: (t: string) => string }>();
+  const spanned = projects.filter((p) => named.some((t) => p.journeys.includes(t.journey!)));
   const spans = new Set(named.map((t) => projectOfJourney(projects, t.journey!)?.id ?? ""));
   if (spans.size > 1) {
     for (const p of projects) {
@@ -126,33 +161,57 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
       for (const i of s.items) groupOf.set(i.name, sites.length > 1 ? g : { name: projects.find((p) => p.journeys.includes(i.name))?.name ?? g.name, short: g.short });
     }
   }
+  // Whose page it is: the project's name, or the projects' when it spans a few.
+  const owner = spanned.length === 1 ? spanned[0].name : spanned.length > 1 && spanned.length <= 3
+    ? spanned.map((p) => p.name).join(spanned.length === 2 ? " and " : ", ").replace(/, ([^,]*)$/, " and $1") : "Your apps";
+
+  // The window's order, not the alphabet's: each project's chapters, else the order its tests ran, reads before writes.
+  const files = new Map(listJourneys(o.root).map((j) => [j.name, j.file]));
+  const writes = (n: string) => { try { return journeyMeta(fs.readFileSync(files.get(n)!, "utf8")).changesData; } catch { return false; } };
+  const ranked: string[] = [];
+  for (const p of spanned) {
+    const mine = named.filter((t) => p.journeys.includes(t.journey!));
+    const declared = fs.existsSync(path.join(o.root, "watch", p.id)) ? declaredChapters(o.root, p.id) : null;
+    ranked.push(...readsFirst(runOrder(mine.map((t) => ({ name: t.journey!, title: titles.get(t.journey!)!, status: t.last?.status ?? null, at: t.last?.at ?? null })), declared), writes));
+  }
+  const rank = (t: Target) => { const i = t.journey ? ranked.indexOf(t.journey) : -1; return i < 0 ? ranked.length : i; };
+  const ordered = targets.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map((x) => x.t);
 
   const lower = (t: string) => t.replace(/^\p{Lu}(?!\p{Lu})/u, (c) => c.toLowerCase());
-  const each = targets.map((t) => {
+  const each = ordered.map((t) => {
     const meta = readMeta(t.dir);
     const steps = readSteps(t.dir);
+    const snaps = readSnapshots(t.dir);
     const last = t.last && t.last.session === t.session ? t.last : null;
     const baseline = t.journey ? readBaseline(o.root, t.journey) : null;
     const status = last?.status ?? null;
     const title = meta?.title ?? last?.title ?? t.session;
     const g = t.journey ? groupOf.get(t.journey) : undefined;
+    const fixed = t.journey && last && status !== "failed" ? fixedOf(o.root, t.journey) : null;
     const line = last
-      ? status === "failed" ? `Failed ${whenWord(last.at, now)}` : status === "changed" ? `Changed ${whenWord(last.at, now)}` : `Unchanged since ${shortDate(baseline?.acceptedAt ?? last.at, now)}`
+      ? status === "failed" || status === "changed" ? journeyLine(last, baseline, now) : fixed ? `Fixed ${whenWord(fixed.since, now)}` : journeyLine(last, baseline, now)
       : meta ? `Ran ${whenWord(meta.startedAt, now)}` : "";
-    const moment = last ? momentOf(last, baseline, readSnapshots(t.dir), steps) : null;
+    const moment = last ? momentOf(last, baseline, snaps, steps) : null;
     const failedStep = steps.find((s) => s.result === "fail");
     const problem = problemOf((failedStep?.note || last?.error || meta?.problem || "").trim());
     const kind: WatchShareItem["kind"] = status === "failed" || (!last && failedStep) ? (problem.signIn ? "signin" : "failed") : status === "changed" ? "changed" : "fine";
+    // A screen with nothing of the app on it (it was not there) is not a picture: no frame for it.
+    // The app was not there at all: whatever was kept is the browser's empty page.
+    const unreachable = /net::ERR_(?:CONNECTION|NAME_NOT_RESOLVED|TIMED_OUT|ADDRESS_UNREACHABLE)|ECONNREFUSED|ENOTFOUND/i.test(`${failedStep?.note ?? ""} ${last?.error ?? ""}`);
+    const blank = (n: number | undefined) => { const sn = snaps.find((x) => x.n === n); return unreachable || (!!sn && blankFrame(sn)); };
+    const nothingShown = unreachable || (snaps.length > 0 && snaps.every((sn) => blankFrame(sn) || !sn.text.some((x) => x.trim())));
     const item: WatchShareItem = {
       kind, title, short: g ? g.short(title) : title, group: g?.name ?? null, line, reason: null, pictures: [], video: null, poster: null, start: 0,
       // A failed step's note can carry a command meant for the person who runs it; the page says it plainly.
-      steps: steps.map((s) => shownStep({ n: s.n, scenario: s.scenario, intent: s.intent, expect: s.expect, result: s.result, note: s.result === "fail" ? problemOf(s.note).broke : s.note, t: s.t, tEnd: s.tEnd })),
+      // A passed step's note that only repeats its step is left off: each thing once.
+      steps: steps.map((s) => shownStep({ n: s.n, scenario: s.scenario, intent: s.intent, expect: s.expect, result: s.result,
+        note: s.result === "fail" ? problemOf(s.note).broke : s.result === "pass" && sameAsStep(s.intent, s.note) ? "" : s.note, t: s.t, tEnd: s.tEnd })),
       notes: o.notes ? readFlagsIn(t.dir).filter((f) => f.note.trim()).map((f) => ({ step: f.step, text: f.note.trim() })) : [],
     };
     if (kind === "signin") item.reason = problem.broke;
     if (kind === "failed") {
       item.reason = failedStep ? `“${failedStep.intent}” failed${problem.broke ? `: ${lower(problem.broke)}` : "."}` : problem.broke || "It did not finish.";
-      const pic = copy(failedStep?.screenshot ? path.join(t.dir, failedStep.screenshot) : null, "stopped");
+      const pic = failedStep && !blank(failedStep.n) ? copy(failedStep.screenshot ? path.join(t.dir, failedStep.screenshot) : null, "stopped") : null;
       if (pic) item.pictures.push({ label: "Where it stopped", src: pic });
     }
     if (kind === "changed" && last?.changes.length && moment) {
@@ -165,20 +224,35 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
       if (fresh) item.pictures.push({ label: "This run", src: fresh, box: moment.box });
     }
     if (item.reason) item.reason = maskEmails(item.reason);
-    // A missing sign-in stopped it before anything was on screen: no replay to show.
-    if (kind !== "signin" && meta?.video) {
+    // A missing sign-in stopped it before anything was on screen, and so did an app that was not there: no replay to show.
+    if (kind !== "signin" && meta?.video && !(kind === "failed" && nothingShown)) {
       item.video = copy(path.join(t.dir, meta.video), "replay");
-      const shot = (kind === "failed" ? failedStep?.screenshot : null) ?? [...steps].reverse().find((s) => s.screenshot)?.screenshot ?? null;
+      // The poster is where the test landed: the last step's screen once it had done its work.
+      const shot = (kind === "failed" ? failedStep?.screenshot : null) ?? landedShot(t.dir, steps, snaps);
       item.poster = item.video ? (item.pictures.find((p) => p.label !== "Normal")?.src ?? copy(shot ? path.join(t.dir, shot) : null, "poster")) : null;
       item.start = moment?.clip ? moment.clip.start : 0;
     }
-    return { item, site: problem.signIn ? new URL(problem.signIn).host : null, at: last?.at ?? meta?.startedAt ?? "" };
+    let url: string | null = null;
+    try { url = t.journey ? journeyMeta(fs.readFileSync(files.get(t.journey)!, "utf8")).url : null; } catch { /* no file */ }
+    return { item, site: problem.signIn ? new URL(problem.signIn).host : null, at: last?.at ?? meta?.startedAt ?? "",
+      row: { name: t.journey ?? t.session, status, failAt: failedStep?.n ?? null, reason: item.reason, error: last?.error ?? null, url }, fixed: !!fixed, last };
   });
 
-  // In the window's order: failures (those sharing a missing sign-in as one), changes, then the rest.
+  // One outage, one problem: every test stopped at its first step because the app could not be reached.
+  const outage = outageOf(each.map((e) => e.row));
+  // In the window's order: failures (those sharing a missing sign-in, or one outage, as one), changes, then the rest.
   const items: WatchShareItem[] = [];
+  if (outage) {
+    const down = each.filter((e) => outage.names.includes(e.row.name));
+    const at = down.map((e) => e.at).filter(Boolean).sort().at(-1);
+    items.push({
+      kind: "failed", title: outage.broke, short: outage.broke, group: null, line: at ? `Failed ${whenWord(at, now)}` : "Failed",
+      reason: "Nothing in the tests needs changing: once the app is running again, they can be checked again.",
+      journeys: down.map((e) => e.item.title), pictures: [], video: null, poster: null, start: 0, steps: [], notes: down.flatMap((e) => e.item.notes),
+    });
+  }
   const bySite = new Map<string, WatchShareItem>();
-  for (const e of each.filter((x) => x.item.kind === "signin" || x.item.kind === "failed")) {
+  for (const e of each.filter((x) => (x.item.kind === "signin" || x.item.kind === "failed") && !outage?.names.includes(x.row.name))) {
     if (e.item.kind === "signin" && e.site) {
       const had = bySite.get(e.site);
       if (had) { had.journeys!.push(e.item.title); continue; }
@@ -188,19 +262,31 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
   }
   for (const [site, c] of bySite) if (c.journeys!.length > 1) {
     const word = site.replace(/:\d+$/, "").split(".").filter((x) => !/^(www|login|auth|app)$/.test(x))[0] ?? site;
-    c.title = `${c.journeys!.length} journeys need the ${word} sign-in`; c.short = c.title; c.group = null;
+    c.title = `${c.journeys!.length} tests need the ${word} sign-in`; c.short = c.title; c.group = null;
   }
   items.push(...each.filter((x) => x.item.kind === "changed").map((x) => x.item));
   const fine = each.filter((x) => x.item.kind === "fine").map((x) => x.item);
   const order = [...new Set(fine.map((i) => i.group))];
   items.push(...fine.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group)));
 
-  const journeys = targets.filter((t) => t.last && t.last.session === t.session).map((t) => t.last);
-  const title = o.title ?? (targets.length === 1 ? items[0].title : summaryLine(journeys, now) ?? "Everything looks the same as normal");
-  const ran = each.map((e) => e.at).filter(Boolean).sort();
-  fs.writeFileSync(path.join(dir, "index.html"), watchSharePage({ title, by: o.by, items, from: ran[0], to: ran.at(-1) }));
-  return { name, dir, title, items };
+  const journeys = each.map((e) => e.last);
+  const ran = journeys.filter((l): l is RunRecord => !!l);
+  const fixedNow = each.filter((e) => e.fixed);
+  // Nothing failed or changed: said as the window says it. A first run is the normal from now on, not "the same".
+  const allPassed = () => {
+    const passed = ran.length === 1 ? "It passed." : `All ${ran.length} passed.`;
+    // Fixed: it failed before, and passes again now.
+    if (fixedNow.length === ran.length) return ran.length === 1 ? "It passes again: fixed." : `All ${ran.length} pass again: fixed.`;
+    if (fixedNow.length) return `${passed} ${fixedNow.length === 1 ? `“${fixedNow[0].item.title}” passes` : `${fixedNow.length} of them pass`} again: fixed.`;
+    if (ran.length && ran.every((l) => l.firstRun)) return `${passed} ${ran.length === 1 ? "It was its first run, so it is" : "It was the first run, so this is"} now the normal.`;
+    return ran.length ? `${passed} Nothing changed.` : "Nothing has run yet.";
+  };
+  const title = o.title ?? (items.length === 1 && (targets.length === 1 || outage) ? items[0].title : summaryLine(journeys, now, "test") ?? allPassed());
+  const when = each.map((e) => e.at).filter(Boolean).sort();
+  fs.writeFileSync(path.join(dir, "index.html"), watchSharePage({ title, owner, by: o.by, items, from: when[0], to: when.at(-1) }));
+  return { name, dir, title, items, owner, replaced };
 }
+
 
 /** What to tell the person once the page is built: the same, true thing
     the demo share says about who can open the link. */
@@ -210,6 +296,7 @@ export function watchShareReport(s: WatchShare, url: string, port: number, o: { 
     `✓ share "${s.title}" · ${s.items.length} on the page · ${path.relative(process.cwd(), s.dir) || s.dir}`,
     `  ${url}`,
     o.notes ? "  Your notes on these runs are on the page." : "  Your notes are not on the page (--notes puts them there).",
+    ...(s.replaced ? [`  This replaced the page made ${whenWord(s.replaced)}, at the same link: whoever has it sees this one now.`] : []),
     "  This link opens on this Mac only.",
     hint
       ? `  For your other devices on your Tailscale network: ${hint}  (then the link is https://<this-mac>.<tailnet>.ts.net:8449/${s.name}/)`
@@ -230,7 +317,10 @@ export function pacerSource(): string {
 
 /** The page. Every word on it came from a test script or the app: it goes in
     as JSON and onto the page escaped, never as markup. */
-export function watchSharePage(o: { title: string; by?: string; items: WatchShareItem[]; from?: string; to?: string }): string {
+export function watchSharePage(o: { title: string; owner?: string; by?: string; items: WatchShareItem[]; from?: string; to?: string }): string {
+  // Whose page it is and what it is: the project's name where Retake's was, and one line.
+  const owner = o.owner || "Your app";
+  const purpose = `The tests that check ${owner === "Your apps" ? "your apps" : owner}, run in a real browser, and how each one went.`;
   const data = JSON.stringify(o.items).replace(/</g, "\\u003c").replace(/[\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0).toString(16));
   const when = o.from ? (dateWords(o.from) === dateWords(o.to) || !o.to ? dateWords(o.from) : `${dateWords(o.from)} – ${dateWords(o.to)}`) : "";
   return `<!doctype html>
@@ -239,7 +329,7 @@ export function watchSharePage(o: { title: string; by?: string; items: WatchShar
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>${esc(o.title)} · Retake Watch</title>
+<title>${esc(o.title)} · ${esc(owner)}</title>
 ${markFavicon()}
 <style>
 ${brandCss()}
@@ -251,6 +341,8 @@ ${brandCss()}
   .rt-top .by { font-size:13px; color:var(--muted); }
   .intro { padding:40px 0 26px; display:grid; gap:10px; }
   h1 { margin:0; font-size:clamp(28px, 3.6vw, 42px); font-weight:500; line-height:1.12; letter-spacing:-.045em; text-wrap:balance; overflow-wrap:anywhere; }
+  .owner { margin:0; font-size:15px; font-weight:600; letter-spacing:-.01em; }
+  .purpose { margin:0; max-width:62ch; color:var(--muted); }
   .when { margin:0; color:var(--muted); font-size:13px; }
   .item { display:grid; gap:10px; padding-top:18px; border-top:1px solid var(--line); }
   .status { margin:0; font-size:13px; color:var(--muted); }
@@ -283,7 +375,7 @@ ${brandCss()}
   ol.steps .n { display:block; color:var(--muted); }
   .notes { margin-top:14px; padding:12px 16px; background:var(--amber-soft); border:1px solid var(--line-dark); border-radius:10px; font-size:14px; }
   .notes ul { margin:4px 0 0; padding-left:18px; }
-  /* The list: every journey, always there on a wide screen, a sheet on a phone. */
+  /* The list: every test, always there on a wide screen, a sheet on a phone. */
   .layout { display:grid; grid-template-columns:280px minmax(0, 1fr); gap:44px; align-items:start; }
   .list { position:sticky; top:16px; max-height:calc(100vh - 32px); overflow:auto; padding:4px 0 12px; border-right:1px solid var(--line); }
   .list p { margin:16px 12px 6px 0; font-size:12px; color:var(--muted); }
@@ -311,6 +403,8 @@ ${brandCss()}
     body.sheet .sheet-bg { display:block; position:fixed; inset:0; z-index:19; background:rgba(21,21,18,.32); }
   }
   @media (max-width: 999px) and (prefers-reduced-motion: no-preference) { .list { transition:transform .2s ease, visibility .2s; } }
+  /* One thing on the page: no list to choose from and no Next to press. */
+  body.one .layout { grid-template-columns:minmax(0, 1fr); } body.one .list, body.one .where, body.one .pager { display:none; }
   footer { border-top:1px solid var(--line); margin-top:48px; padding:22px 0 32px; display:flex; flex-wrap:wrap; gap:10px 24px; align-items:center; font-size:12px; color:var(--muted); }
   footer .rt-brand { font-size:15px; }
   footer a.site { margin-left:auto; font-family:var(--mono); }
@@ -321,12 +415,13 @@ ${brandCss()}
 <header class="rt-top"><a class="rt-brand" href="https://www.useretake.app">${markSvg(26)}<span>Retake</span></a><span class="rt-sp"></span>${o.by ? `<span class="by">Shared with you by ${esc(o.by)}</span>` : ""}</header>
 <main class="wrap">
   <section class="intro">
-    <span class="rt-label">Retake Watch</span>
+    <p class="owner">${esc(owner)}</p>
     <h1>${esc(o.title)}</h1>
+    <p class="purpose">${esc(purpose)}</p>
     ${when ? `<p class="when">${esc(when)}</p>` : ""}
   </section>
   <div class="layout">
-    <nav class="list" id="list" aria-label="Every journey on this page"></nav>
+    <nav class="list" id="list" aria-label="Every test on this page"></nav>
     <div class="col">
       <div class="where"><button type="button" id="all" aria-controls="list" aria-expanded="false"></button></div>
       <section class="item" id="item" aria-live="polite"></section>
@@ -335,10 +430,16 @@ ${brandCss()}
   </div>
 </main>
 <div class="sheet-bg" id="sheetbg"></div>
-<footer class="wrap"><span class="rt-brand">${markSvg(20)}<span>Retake</span></span><span>Every run is a real browser, driven by a script.</span><a class="site" href="https://www.useretake.app">useretake.app</a></footer>
+<footer class="wrap"><span class="rt-brand">${markSvg(20)}<span>Retake</span></span><a class="site" href="https://www.useretake.app">useretake.app</a></footer>
 <script>${pacerSource()}</script>
 <script>
 const V = ${data};
+// The page's own name is said once, at the top: never again as a group.
+const OWNER = ${JSON.stringify(owner).replace(/</g, "\\u003c")};
+const groupOf = (v) => v.group && v.group !== OWNER ? v.group : null;
+// The headline is said once: an item that is the whole page does not repeat it as its own title.
+const TITLE = ${JSON.stringify(o.title).replace(/</g, "\\u003c")};
+if (V.length === 1) document.body.classList.add("one");
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const loud = (v) => v.kind !== "fine";
@@ -349,7 +450,7 @@ const pic = (p) => '<div class="pic"><span class="holder"><img src="' + esc(p.sr
 function show(i) {
   at = i;
   const v = V[i];
-  let h = '<p class="status ' + v.kind + '">' + esc(v.line) + (v.group ? ' <span class="group">· ' + esc(v.group) + "</span>" : "") + "</p><h2>" + esc(v.group && !loud(v) ? v.short : v.title) + "</h2>";
+  let h = '<p class="status ' + v.kind + '">' + esc(v.line) + (groupOf(v) ? ' <span class="group">· ' + esc(groupOf(v)) + "</span>" : "") + "</p>" + (V.length === 1 && v.title === TITLE ? "" : "<h2>" + esc(v.group && !loud(v) ? v.short : v.title) + "</h2>");
   if (v.reason) h += '<p class="reason">' + esc(v.reason) + "</p>";
   if (v.journeys && v.journeys.length > 1) h += '<ul class="who">' + v.journeys.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ul>";
   if ((v.removed && v.removed.length) || (v.added && v.added.length)) h += '<div class="diff">' + (v.removed || []).map((t) => '<div class="gone">' + esc(t) + "</div>").join("") + (v.added || []).map((t) => '<div class="new">' + esc(t) + "</div>").join("") + "</div>";
@@ -395,11 +496,13 @@ function go(i) { if (i < 0 || i >= V.length) return; history.replaceState(null, 
 $("next").onclick = () => go(at + 1);
 // The list: what needs a look first, each with its mark, then the rest by site, the fine ones quiet.
 {
-  let h = "", group = null;
+  let h = "", group;
   const mark = { failed: "✕", signin: "✕", changed: "△", fine: "✓" };
+  const anyLoud = V.some(loud);
   V.forEach((v, i) => {
-    const g = loud(v) ? "Needs a look" : v.group || "Everything else";
-    if (g !== group) { if (group !== null) h += "</ol>"; group = g; h += "<p>" + esc(g) + "</p><ol>"; }
+    // A heading only where it tells two parts apart: never the page's own name over its only list.
+    const g = loud(v) ? "Needs a look" : groupOf(v) || (anyLoud ? "Everything else" : "");
+    if (g !== group) { if (group !== undefined) h += "</ol>"; group = g; h += (g ? "<p>" + esc(g) + "</p>" : "") + "<ol>"; }
     h += '<li><button type="button" class="' + v.kind + '" data-i="' + i + '"><span class="k ' + v.kind + '" aria-label="' + esc(v.line.split(" ")[0]) + '">' + mark[v.kind] + "</span><span>" + esc(loud(v) ? v.title : v.short) + "</span></button></li>";
   });
   $("list").innerHTML = h + "</ol>";

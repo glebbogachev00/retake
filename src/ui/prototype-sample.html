@@ -165,11 +165,10 @@ document.addEventListener('click', (e) => {
 });
 // The switch: the version comes with Retake's event, and the page redraws in place, without reloading.
 addEventListener('retake:version', (e) => { version = VIEWS[e.detail] ? e.detail : 'current'; draw(); });
-// The sample's own end: Retake's bar says what a sample's Done means, then the round starts again.
+// The sample's own end: Retake's bar says so, with a quiet Try it again (the bar's own, in a sample). It never starts again by itself.
 window.__retakeProtoAct = (kind) => {
   if (kind !== 'done') return;
-  setTimeout(() => window.__retakeSwitcher && window.__retakeSwitcher.finish('That was the sample. It starts again in a moment.'), 0);
-  setTimeout(() => location.reload(), 4200);
+  setTimeout(() => window.__retakeSwitcher && window.__retakeSwitcher.finish('That was the sample.'), 0);
 };
 draw();
 </script>

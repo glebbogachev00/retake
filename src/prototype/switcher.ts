@@ -95,6 +95,7 @@ export function switcherScript(p: Prototype, o: { sample?: boolean } = {}): stri
     textarea { flex: 1; height: 56px; padding: 8px 10px; border: 0; border-radius: 8px; resize: none; background: #2B2A27; color: #FFFFFF; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
     .save { height: 34px; padding: 0 14px; border-radius: 8px; display: inline-flex; align-items: center; background: #F4F1EA; color: #1D1C1A; font-size: 13px; font-weight: 600; }
     .end { margin: 0; font-size: 15px; font-weight: 600; color: #FFFFFF; }
+    .bar .sp { flex: 1; }
 
     /* ---- the stepper, standing in the right margin, on a quiet backing of its own ---- */
     .stepper { position: fixed; right: 16px; top: 50%; transform: translateY(-50%); width: 40px; padding: 4px 0 8px; border-radius: 12px; display: flex; flex-direction: column; align-items: center;
@@ -134,7 +135,7 @@ export function switcherScript(p: Prototype, o: { sample?: boolean } = {}): stri
   const draw = () => {
     if (!ensure()) return;
     if (ending) {
-      root.innerHTML = '<div class="bar font" role="status"><p class="end">' + esc(ending) + '</p></div>';
+      root.innerHTML = '<div class="bar font" role="status"><p class="end">' + esc(ending) + '</p>' + (SAMPLE ? '<span class="sp"></span><button class="quiet" type="button" data-again="">Try it again</button>' : '') + '</div>';
       built = false; nameEl = null; fit(); return;
     }
     if (!built) {
@@ -231,7 +232,9 @@ export function switcherScript(p: Prototype, o: { sample?: boolean } = {}): stri
         if (k === 'cancel') { noting = false; draw(); return; }
         if (k === 'save') { const ta = root.querySelector('textarea'); const t = ta ? ta.value.trim() : ''; if (t) { act('note', t.slice(0, 2000)); saved.add(shown); } noting = false; draw(); return; }
       }
-      if (b.hasAttribute('data-done')) { finish('Done. Sending your notes to your agent…'); act('done'); }
+      if (b.hasAttribute('data-done')) { finish(SAMPLE ? 'That was the sample.' : 'Done. Sending your notes to your agent…'); act('done'); }
+      // A sample's end: it starts again only when asked.
+      if (b.hasAttribute('data-again')) { try { location.reload(); } catch (er) {} }
     });
     // Typing a note never reaches the app's own shortcuts; Escape puts the note away.
     for (const k of ['keydown', 'keyup', 'keypress', 'input']) root.addEventListener(k, (e) => {

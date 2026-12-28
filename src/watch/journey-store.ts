@@ -284,14 +284,15 @@ export function journeyLine(last: RunRecord | null, baseline: Baseline | null, n
 
 /** "1 journey changed since last night", or null when nothing did. Each
     kind says its own day when the changes and the failures came on
-    different ones: "1 journey changed today and 4 failed yesterday evening". */
-export function summaryLine(lasts: (RunRecord | null)[], now = new Date()): string | null {
+    different ones: "1 journey changed today and 4 failed yesterday evening". `word` names
+    the thing for a page a person reads ("test"). */
+export function summaryLine(lasts: (RunRecord | null)[], now = new Date(), word = "journey"): string | null {
   const changed = lasts.filter((l) => l?.status === "changed") as RunRecord[];
   const failed = lasts.filter((l) => l?.status === "failed") as RunRecord[];
   if (!changed.length && !failed.length) return null;
   const newest = (rs: RunRecord[]) => rs.map((l) => l.at).sort().at(-1)!;
   const since = (w: string) => w === "last night" ? "since last night" : w;
-  const n = (k: number, what: string) => `${k} journey${k === 1 ? "" : "s"} ${what}`;
+  const n = (k: number, what: string) => `${k} ${word}${k === 1 ? "" : "s"} ${what}`;
   if (changed.length && failed.length) {
     const wc = dayWord(newest(changed), now), wf = dayWord(newest(failed), now);
     if (wc === wf) return `${n(changed.length, "changed")} and ${failed.length} failed ${since(wc)}`;
@@ -327,6 +328,22 @@ export function plainWords(reason: string): string {
   m = /^the journey took longer than (\d+) minutes?$/i.exec(r);
   if (m) return `The whole test took longer than ${m[1]} minutes, so it was stopped.`;
   return r;
+}
+
+/** A screen with nothing of the app on it: a browser's own error page, or a failed step with no words. */
+const emptyScreen = (s: { result: string | null; text: string[]; url: string }) => /^(?:chrome-error|about):/i.test(s.url || "") || (s.result === "fail" && !s.text.some((t) => t.trim()));
+
+/** Where a test landed: its last step's screen once that step had done its work (the picture taken
+    at its result), else the step's own picture. A sign-in step's own picture is the sign-in form;
+    where it lands is the page after it. Relative to the session folder; null when there is none. */
+export function landedShot(dir: string, steps: { n: number; screenshot: string | null }[], snaps: Snapshot[] = readSnapshots(dir)): string | null {
+  const lastStep = steps.at(-1);
+  if (!lastStep) return null;
+  const snap = snaps.find((x) => x.n === lastStep.n);
+  const ok = (rel: string | null | undefined): rel is string => !!rel && !rel.startsWith(".") && !rel.includes("..") && fs.existsSync(path.join(dir, rel));
+  if (snap && !emptyScreen(snap) && ok(snap.shot)) return snap.shot;
+  if (ok(lastStep.screenshot)) return lastStep.screenshot;
+  return [...steps].reverse().find((s) => ok(s.screenshot))?.screenshot ?? null;
 }
 
 /** Each journey with its line, for the window and for `retake watch`. */

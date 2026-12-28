@@ -10,7 +10,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { chromium, type Browser, type Route } from "playwright";
-import { journeyLine, type Baseline, type RunRecord } from "../src/watch/journey-store.js";
+import { journeyLine, writeRun, type Baseline, type RunRecord } from "../src/watch/journey-store.js";
+import { buildWatchShare, watchShareReport } from "../src/watch/share.js";
+import { watchRoutes } from "../src/ui/watch-routes.js";
 import { fixedOf, outageOf, stepsOf } from "../src/watch/outcome.js";
 import { tellStory } from "../src/watch/story.js";
 import { blankFrame } from "../src/watch/spotted.js";
@@ -333,5 +335,126 @@ test("the window: the sign-in form shows a whole e-mail address, asks for a test
   assert.equal(await w.pg.isVisible("#lt"), true);
   assert.equal(await w.pg.isVisible("#lthint"), true);
   assert.equal((await w.pg.textContent("#skip"))!.trim(), "Look without signing in", "what skipping does, not “Not now”");
+  await w.close();
+});
+
+// ---------- the page you send someone, and the window's Share box ----------
+
+/** A run kept for a test: its session folder, its steps, its pictures, and its record. */
+function keptRun(root: string, name: string, o: { status?: RunRecord["status"]; at?: string; firstRun?: boolean; error?: string | null; steps?: { intent: string; result: "pass" | "fail"; note?: string }[]; snaps?: { n: number; text: string[]; url?: string; result?: "pass" | "fail" }[]; video?: boolean } = {}) {
+  const session = `${name}-run`, dir = path.join(root, "outputs", "watch", session), at = o.at ?? new Date().toISOString();
+  fs.mkdirSync(path.join(dir, "shots"), { recursive: true }); fs.mkdirSync(path.join(dir, "snapshots"), { recursive: true });
+  const steps = (o.steps ?? [{ intent: "Sign in", result: "pass" }]).map((s, i) => ({ n: i + 1, scenario: null, intent: s.intent, expect: "", result: s.result, note: s.note ?? "", startedAt: at, endedAt: at, t: i * 1000, tEnd: i * 1000 + 900, url: "http://shop.test/", screenshot: `shots/step-0${i + 1}.jpg` }));
+  for (const s of steps) fs.writeFileSync(path.join(dir, s.screenshot), PNG);
+  const snaps = (o.snaps ?? []).map((s) => ({ n: s.n, scenario: null, intent: steps[s.n - 1].intent, result: s.result ?? steps[s.n - 1].result, url: s.url ?? "http://shop.test/today", text: s.text, shot: `snapshots/step-0${s.n}.png`, masks: [], width: 1, height: 1, t: 0, tEnd: 900 }));
+  for (const s of snaps) fs.writeFileSync(path.join(dir, s.shot), PNG);
+  fs.writeFileSync(path.join(dir, "steps.json"), JSON.stringify(steps));
+  fs.writeFileSync(path.join(dir, "snapshots.json"), JSON.stringify(snaps));
+  if (o.video) fs.writeFileSync(path.join(dir, "session.mp4"), "not really a video");
+  fs.writeFileSync(path.join(dir, "session.json"), JSON.stringify({ id: session, title: name, startedAt: at, endedAt: at, video: o.video ? "session.mp4" : null }));
+  writeRun(root, { journey: name, title: name, at, session, dir, status: o.status ?? "unchanged", scheduled: false, error: o.error ?? null, steps: steps.length, changes: [], ...(o.firstRun ? { firstRun: true } : {}) });
+  return dir;
+}
+const shopTest = (root: string, name: string) => { fs.mkdirSync(path.join(root, "watch", "shop"), { recursive: true }); fs.writeFileSync(path.join(root, "watch", "shop", `${name}.mjs`), `export const url = "http://shop.test";\nexport default async () => {};\n`); };
+const shareOf = (root: string) => buildWatchShare({ root, outRoot: path.join(root, "outputs"), what: "shop" });
+const pageOf = (s: { dir: string }) => fs.readFileSync(path.join(s.dir, "index.html"), "utf8");
+/** What the page shows, as the data it carries (the page draws one item at a time from it). */
+const shownItems = (html: string) => JSON.parse(/const V = (\[[\s\S]*?\]);\n/.exec(html)![1]) as { kind: string; title: string; journeys?: string[]; pictures: unknown[]; video: string | null; steps: { intent: string; note: string }[]; line: string }[];
+
+test("the page you send: a first run says it was the first run and is now the normal; the project's name and what the page is stand where Retake's name was", () => {
+  const root = workspace();
+  fs.mkdirSync(path.join(root, "watch", "shop"), { recursive: true });
+  fs.writeFileSync(path.join(root, "watch", "shop", "project.json"), JSON.stringify({ name: "Larkspur" }));
+  for (const n of ["bookings", "rooms"]) { shopTest(root, n); keptRun(root, n, { firstRun: true }); }
+  const s = shareOf(root);
+  const html = pageOf(s);
+  assert.equal(s.title, "All 2 passed. It was the first run, so this is now the normal.");
+  assert.equal(s.owner, "Larkspur");
+  assert.ok(html.includes('<p class="owner">Larkspur</p>'));
+  assert.ok(html.includes("The tests that check Larkspur, run in a real browser, and how each one went."));
+  assert.ok(!html.includes("Everything looks the same as normal"));
+  assert.ok(!/class="rt-label">Retake Watch</.test(html), "no [ RETAKE WATCH ] label");
+  assert.deepEqual(shownItems(html).map((i) => i.line.replace(/\d\d:\d\d/, "hh:mm")), ["First run today at hh:mm, now the normal", "First run today at hh:mm, now the normal"]);
+  assert.ok(!/journey/i.test(html.replace(/<script>[\s\S]*?<\/script>/g, "")), "one word for the thing: tests");
+});
+
+test("the page you send: what needs a look first, then the order the tests ran, never the alphabet; a step's line is said once", () => {
+  const root = workspace();
+  const at = (m: number) => new Date(Date.UTC(2026, 11, 28, 16, m)).toISOString();
+  for (const n of ["a-bookings", "b-rooms", "c-sign-in"]) shopTest(root, n);
+  keptRun(root, "c-sign-in", { at: at(1), steps: [{ intent: "Sign in", result: "pass" }, { intent: "See “THIS WEEK”", result: "pass", note: "“THIS WEEK”" }, { intent: "Open /bookings", result: "pass", note: "“Your bookings”" }, { intent: "Check the next booking", result: "pass", note: "Hiring sync at 11:00" }] });
+  keptRun(root, "a-bookings", { at: at(2) });
+  keptRun(root, "b-rooms", { at: at(3), status: "failed", steps: [{ intent: "Find a room", result: "fail", note: "No table" }] });
+  const items = shownItems(pageOf(shareOf(root)));
+  assert.deepEqual(items.map((i) => i.title), ["b-rooms", "c-sign-in", "a-bookings"]);
+  assert.deepEqual(items[1].steps.map((x) => x.note), ["", "", "", "Hiring sync at 11:00"], "a note that repeats its step is left off; one that adds something stays");
+  assert.equal(items[0].steps[0].note, "No table", "a failure's words always stay");
+});
+
+test("the page you send: one outage is one problem in plain words, with no empty picture or replay", () => {
+  const root = workspace();
+  const err = "page.goto: net::ERR_CONNECTION_REFUSED at http://shop.test/";
+  for (const n of ["a", "b", "c"]) { shopTest(root, n); keptRun(root, n, { status: "failed", error: err, video: true, steps: [{ intent: "Sign in", result: "fail", note: err }], snaps: [{ n: 1, text: [], url: "chrome-error://chromewebdata/" }] }); }
+  const s = shareOf(root);
+  const html = pageOf(s);
+  const items = shownItems(html);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].title, "The app wasn’t running at shop.test, so no test could start.");
+  assert.deepEqual(items[0].journeys, ["a", "b", "c"]);
+  assert.deepEqual([items[0].pictures.length, items[0].video], [0, null], "nothing on screen: no frame");
+  assert.equal(s.title, items[0].title);
+  assert.ok(!html.includes("net::ERR"), "the browser's own words are never on the page");
+  // One test down on its own is that test's problem, still in plain words and still with no empty frame.
+  const one = workspace();
+  shopTest(one, "a"); shopTest(one, "b");
+  keptRun(one, "a", { status: "failed", error: err, video: true, steps: [{ intent: "Sign in", result: "fail", note: err }] });
+  keptRun(one, "b");
+  const [down] = shownItems(pageOf(shareOf(one)));
+  assert.equal(down.title, "a");
+  assert.deepEqual([down.pictures.length, down.video], [0, null]);
+  assert.equal(down.steps[0].note, "The app wasn’t running, so the page couldn’t open.");
+});
+
+test("the page you send: making it again replaces it at the same link, and says so", () => {
+  const root = workspace();
+  shopTest(root, "a"); keptRun(root, "a");
+  const first = shareOf(root);
+  assert.equal(first.replaced, null);
+  const again = shareOf(root);
+  assert.equal(again.dir, first.dir, "the same link");
+  assert.ok(again.replaced && !Number.isNaN(Date.parse(again.replaced)));
+  assert.ok(watchShareReport(again, "http://localhost:4790/watch-shop/", 4790).some((l) => /This replaced the page made today at \d\d:\d\d, at the same link/.test(l)));
+});
+
+test("a test's card shows where it landed: after “Sign in”, the page signing in leads to, not the sign-in form", async () => {
+  const root = workspace();
+  shopTest(root, "sign-in"); shopTest(root, "rooms");
+  keptRun(root, "sign-in", { snaps: [{ n: 1, text: ["Today", "Hiring sync"] }] });
+  keptRun(root, "rooms", { status: "failed", steps: [{ intent: "Find a room", result: "fail", note: "No table" }], snaps: [{ n: 1, text: ["Rooms"] }] });
+  const routes = watchRoutes({ root, outRoot: () => path.join(root, "outputs"), token: "t", activity: () => {} });
+  let body = "";
+  const res = { headersSent: false, writeHead: () => {}, end: (b?: string) => { body = b ?? ""; } } as unknown as import("node:http").ServerResponse;
+  const u = new URL("/api/watch/journeys", "http://x");
+  await routes.handleApi({ method: "GET" } as import("node:http").IncomingMessage, res, u, u.pathname, async () => "{}");
+  const run = JSON.parse(body).run as { name: string; pic: { src: string } | null }[];
+  assert.equal(run.find((x) => x.name === "sign-in")!.pic!.src, "/watch-files/sign-in-run/snapshots/step-01.png", "the screen once signing in was done");
+  assert.equal(run.find((x) => x.name === "rooms")!.pic!.src, "/watch-files/rooms-run/shots/step-01.jpg", "a failure keeps the picture of where it stopped");
+});
+
+test("the window's Share box: the link works on this Mac, the folder is a button, notes say what they add, and making it again says it replaced the page", { timeout: 60_000 }, async () => {
+  const J = { project: "shop", projects: [], journeys: [{ name: "a" }], run: [row("a")], status: "", checking: null, story: story(), outage: null };
+  const w = await windowOn(J, { extra: (p) => p === "/api/watch/share/fixes" ? { fixes: [] } : p === "/api/watch/share" ? { url: "http://localhost:4790/watch-shop/", name: "watch-shop", title: "All 1 passed.", runs: 1, notes: false, replaced: "today at 16:15" } : p === "/api/watch/share/reveal" ? { folder: "/x" } : undefined });
+  await w.pg.goto("http://w.test/watch?share=1");
+  await w.pg.waitForSelector("#shmake");
+  assert.equal((await w.pg.textContent("label.tick"))!.trim(), "Add my notes to the page");
+  await w.pg.click("#shmake");
+  await w.pg.waitForSelector("#shfolder");
+  const said = (await w.pg.textContent("#sharebox .small"))!;
+  assert.match(said, /^The link works on this Mac\. To send the page, put its folder online/);
+  assert.match(said, /It replaced the page made today at 16:15, at the same link\./);
+  assert.ok(!/Tailscale|server|terminal/i.test(said), "no tool to learn");
+  await w.pg.click("#shfolder");
+  await w.pg.waitForFunction(() => true);
+  assert.deepEqual(w.posts.filter((x) => x.path === "/api/watch/share/reveal").map((x) => x.body), [{ name: "watch-shop" }]);
   await w.close();
 });

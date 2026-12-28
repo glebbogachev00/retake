@@ -113,7 +113,8 @@ export function keptOf(p: Prototype, entries: TasteEntry[], made?: number | null
   return null;
 }
 
-/** When this file's versions were last tried, from the session a try left (only a try with notes keeps one). */
+/** When this file's versions were last tried, from the session a try left (only a try with notes keeps one). A
+    session still going is a round open in its window, not yet tried: it counts once it has ended. */
 export function triedOf(p: Prototype, watchDir: string): string | null {
   let ids: string[] = [];
   try { ids = fs.readdirSync(watchDir).filter(safeId); } catch { return null; }
@@ -123,7 +124,7 @@ export function triedOf(p: Prototype, watchDir: string): string | null {
   for (const id of ids) {
     const dir = path.join(watchDir, id);
     const m = readMeta(dir);
-    if (!m || m.title !== `${p.screen} · versions`) continue;
+    if (!m || m.title !== `${p.screen} · versions` || !m.endedAt) continue;
     if (readSteps(dir).map((s) => `${s.intent}\n${s.expect}`).join("\n") !== labels) continue;
     if (!newest || m.startedAt > newest) newest = m.startedAt;
   }
@@ -358,7 +359,7 @@ export async function listScreens(root: string, outRoot: string, port: number, p
     const pr = raw && typeof raw === "object" && typeof (raw as { project?: unknown }).project === "string" ? (raw as { project: string }).project : null;
     return { f, abs, p, raw, problem, changedAt, made: madeAt(raw, st.mtimeMs), project: pr };
   }).filter((x) => !project || !x.project || x.project === project);
-  const todo: { abs: string; url: string; ids: string[]; all: string[] }[] = [];
+  const todo: { abs: string; url: string; ids: string[]; all: string[]; waiting?: boolean; at?: string }[] = [];
   const screens = await Promise.all(read.map(async ({ f, abs, p, raw, problem, changedAt, made, project: pr }): Promise<Screen> => {
     const file = `prototype/${f}`;
     if (!p) return { file, screen: f, versions: [], verdict: null, tried: null, url: null, away: null, changedAt, problem, project: pr, fresh: false };
@@ -373,12 +374,13 @@ export async function listScreens(root: string, outRoot: string, port: number, p
     });
     const missing = versions.filter((v) => !v.still).map((v) => v.id);
     const unfocused = versions.some((v) => v.still && v.id !== "current" && focusOf(outRoot, abs, v.id) === undefined);
-    if (where.url && (missing.length || unfocused)) todo.push({ abs, url: where.url, ids: missing, all: versions.map((v) => v.id) });
     const e = taste.find((x) => aboutFile(p, x, made));
+    if (where.url && (missing.length || unfocused)) todo.push({ abs, url: where.url, ids: missing, all: versions.map((v) => v.id), waiting: !e, at: changedAt });
     const round = roundKey(p), verdict = e ? verdictOf(e, p, picks) : null, tried = triedOf(p, path.join(outRoot, "watch"));
     return { file, screen: p.screen, changedAt, problem: null, project: pr, ...where, versions, verdict, tried, round, fresh: !verdict && !tried && openedRound(outRoot, abs) !== round };
   }));
-  if (o.shoot) shoot(outRoot, todo);
+  // The pictures of a round waiting for the person are taken first, the newest first; decided rounds' after.
+  if (o.shoot) shoot(outRoot, todo.sort((a, b) => Number(!a.waiting) - Number(!b.waiting) || (b.at ?? "").localeCompare(a.at ?? "")));
   // The rounds still open first (the one next move is there), then the decided ones; the newest first in each.
   return screens.sort((a, b) => Number(!!a.verdict) - Number(!!b.verdict) || b.changedAt.localeCompare(a.changedAt));
 }

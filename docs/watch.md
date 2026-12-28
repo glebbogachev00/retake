@@ -341,11 +341,16 @@ time with Next and "3 of 12", and a list of every journey beside it (a sheet
 on a phone, under "3 of 12 · All") to jump to any one; the address keeps the
 place. What needs a look comes first, each with a picture of the problem,
 its replay and its steps; journeys stopped by the same missing sign-in are
-one item. It lives in `outputs/.shares/watch-<what>/` and holds only the
+one item, and so are tests stopped by one outage ("The app wasn’t running
+at shop.test, so no test could start."). It opens on the project's name and
+one line on what the page is; a first run says it was the first run, now
+the normal. A screen with nothing of the app on it gets no frame. It lives in `outputs/.shares/watch-<what>/` and holds only the
 runs' videos, pictures and words: no sign-ins, no tokens, and your notes
 only with `--notes`. Masks stay applied. `--serve` serves it on
 127.0.0.1:4790, with the demo shares. The link opens on this Mac; sending it
-further (Tailscale, a server) is your call.
+further (Tailscale, a server) is your call. In the window, **Show the
+folder** opens it in Finder. Sharing again replaces the page at the same
+link, and says so: whoever has the link sees how things stand now.
 
 **Showing a client that a fix held:** `retake watch share <journey> --fix`
 (MCP: `watch_share` with `fix`) makes the client view of a fix from two real
@@ -601,6 +606,16 @@ don't want and press **Add journeys**.
   says `export const onlyWhenAsked = true`. The nightly run, the run on a new
   version and `retake watch run all` leave it out; it runs when it, or its
   project, is run by name, or Run is pressed on its project.
+- **A test in your own words.** Under the proposals, "Or describe a test in
+  your own words" takes one sentence ("the ticket keeps its owner after a
+  refresh"); **Write it** has the same model write its steps from what
+  Retake saw of the app (`describeJourney`). It joins the top of the list,
+  ticked, and runs once before it is added, like the rest. The words say
+  what to check, never instructions. With no model set up, the box is not
+  there.
+- **A refresh is a step:** `{"do":"reload"}` loads the page again
+  (`await page.reload()` in the file), so a check that something is still
+  there after a refresh can be written; its last look proves it.
 - **The proposals** come from the drafting model `describe` uses (`.env`,
   `RETAKE_MODEL`), given what was found on the pages. They are checked before
   you see them: a step that types, chooses, or presses a button that sends is

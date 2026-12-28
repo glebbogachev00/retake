@@ -67,7 +67,7 @@ import {
   appendFlag, isSpeed, queueStatus, readFlagsIn, readMeta, readSteps, requestTimelines, runFix, safeId, stepAt, unsent, updateFlag, writeFlagsIn,
   writeFixRequest, writeReport, type FlagRecord, type RequestTimeline, type Speed,
 } from "../watch/session.js";
-import { acceptLast, baselineDir, journeyNameOk, journeyStates, listJourneys, momentOf, problemOf, readBaseline, readLast, readSnapshots, shortDate, summaryLine, TRIED_BY_HAND, TRIED_BY_RETAKE, TRIED_RE, whenWord, type RunRecord } from "../watch/journey-store.js";
+import { acceptLast, baselineDir, journeyNameOk, journeyStates, landedShot, listJourneys, momentOf, problemOf, readBaseline, readLast, readSnapshots, shortDate, summaryLine, TRIED_BY_HAND, TRIED_BY_RETAKE, TRIED_RE, whenWord, type RunRecord } from "../watch/journey-store.js";
 import { describeChange, maskEmails, shownStep } from "../watch/compare.js";
 import { groupName } from "../watch/names.js";
 import { listProjects, projectFolder, projectForSite, projectOfJourney } from "../watch/projects.js";
@@ -209,12 +209,16 @@ const picOf = (dir: string, id: string, rel: string, rest: string[], boxes: Box[
   src: `/watch-files/${id}/${rel}`, ...(picSize(path.join(dir, rel)) ?? { width: 1280, height: 800 }), boxes, mark,
   alts: rest.filter((r) => r !== rel).slice(0, 3).map((r) => `/watch-files/${id}/${r}`),
 });
-/** A real frame of a session: the step that failed, else the last step; when that step has no frame, the nearest one that exists. */
+/** A real frame of a session: the step that failed, else where the test landed (its last step's screen
+    once that step had done its work: after "Sign in", the page signing in leads to, never the form);
+    when that has no frame, the nearest one that exists. */
 function sessionPic(dir: string, id: string, steps = readSteps(dir)): Pic | null {
   if (!steps.length) return null;
   const failed = steps.find((s) => s.result === "fail");
   const want = failed ?? steps[steps.length - 1];
   const frames = nearestFrames(dir, steps, want.n);
+  const landed = failed ? null : landedShot(dir, steps);
+  if (landed && frameOk(dir, landed)) return picOf(dir, id, landed, frames, [], null);
   if (!frames.length) return null;
   return picOf(dir, id, frames[0], frames, [], failed ? "fail" : null);
 }
@@ -958,7 +962,8 @@ export function watchRoutes(deps: WatchDeps) {
         const { ensureShareServer, shareRoot, shareUrl } = await import("../share.js");
         const s = buildWatchShare({ root: deps.root, outRoot: deps.outRoot(), what, notes: b.notes === true });
         const port = await ensureShareServer(shareRoot(deps.outRoot()));
-        return json(res, 200, { url: shareUrl(s.name, port), title: s.title, runs: s.items.length, notes: b.notes === true });
+        // Made again: the same link now opens this page, and the window says so.
+        return json(res, 200, { url: shareUrl(s.name, port), name: s.name, title: s.title, runs: s.items.length, notes: b.notes === true, replaced: s.replaced ? whenWord(s.replaced) : null });
       } catch (e) { return json(res, 400, { error: (e as Error).message }); }
     }
     // ---- adding an app ----

@@ -112,7 +112,7 @@ test("how a round ended, as his record says: a version kept whole, part of one, 
     // Tried: a session folder of this file's versions, as src/prototype/open.ts leaves it when there were notes.
     const dir = path.join(root, "outputs", "watch", "s-1");
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, "session.json"), JSON.stringify({ id: "s-1", title: `${two.screen} · versions`, startedAt: "2026-12-23T10:00:00.000Z", endedAt: null, video: null }));
+    fs.writeFileSync(path.join(dir, "session.json"), JSON.stringify({ id: "s-1", title: `${two.screen} · versions`, startedAt: "2026-12-23T10:00:00.000Z", endedAt: "2026-12-23T10:05:00.000Z", video: null }));
     fs.writeFileSync(path.join(dir, "steps.json"), JSON.stringify(versionSteps(two, "2026-12-23T10:00:00.000Z", two.url)));
     assert.equal(triedOf(two, path.join(root, "outputs", "watch")), "2026-12-23T10:00:00.000Z");
     assert.equal(triedOf(one, path.join(root, "outputs", "watch")), null, "another file was not tried");
@@ -136,7 +136,7 @@ test("a decision belongs to its round: a new round reusing the versions' names s
     // The try's session, as src/prototype/open.ts leaves it when there were notes.
     const s1 = path.join(out, "watch", "s-1");
     fs.mkdirSync(s1, { recursive: true });
-    fs.writeFileSync(path.join(s1, "session.json"), JSON.stringify({ id: "s-1", title: "The checkout · versions", startedAt: hourAgo.toISOString(), endedAt: null, video: null }));
+    fs.writeFileSync(path.join(s1, "session.json"), JSON.stringify({ id: "s-1", title: "The checkout · versions", startedAt: hourAgo.toISOString(), endedAt: new Date(hourAgo.getTime() + 60_000).toISOString(), video: null }));
     fs.writeFileSync(path.join(s1, "steps.json"), JSON.stringify(versionSteps(one, hourAgo.toISOString(), one.url)));
     let s = await screen();
     assert.deepEqual(s.verdict?.items, [{ text: "A · One page", versionId: "a", whole: true }]);
@@ -482,8 +482,13 @@ test("the window with no versions yet: a sample round to try right there, workin
       // (The bar is fixed inside the frame, so the page is scrolled to the frame first, as a person would.)
       await frame.evaluate((e) => e.scrollIntoView({ block: "end" }));
       await f.getByRole("button", { name: "Done" }).click();
-      await f.getByText("That was the sample. It starts again in a moment.").waitFor();
+      await f.getByText("That was the sample.", { exact: true }).waitFor();
       assert.equal((await page.locator("main").innerText()).match(/the same way/g)?.length, 1);
+      // It never starts again by itself: only on its quiet Try it again.
+      await page.waitForTimeout(w === 1440 ? 5500 : 300);
+      assert.ok(await f.getByText("That was the sample.", { exact: true }).isVisible(), "still at its end");
+      await f.getByRole("button", { name: "Try it again" }).click();
+      await f.getByText("Versions of this screen. Try each one, keep one.").waitFor();
       // One line on how to get your own, with what to ask.
       assert.match(await page.locator(".own").textContent() ?? "", /ask your agent for versions/);
       assert.ok(await page.locator("#copyAsk").isVisible());
@@ -528,12 +533,22 @@ test("a new round nobody has opened opens itself straight into its versions, onc
   try {
     const base = `http://localhost:${port}`;
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    // The window's answer held back a moment: the round is drawn opening from the first paint, never with its Try them first.
+    let flashed = false;
+    await page.route("**/api/prototype/try", async (r) => { await new Promise((ok) => setTimeout(ok, 1200)); await r.continue(); });
+    await page.exposeFunction("__sawTry", () => { flashed = true; });
+    await page.addInitScript(() => { new MutationObserver(() => { if (document.querySelector('.round .rt-btn.go, .round [data-try]:not([disabled])')) (window as unknown as { __sawTry(): void }).__sawTry(); }).observe(document, { subtree: true, childList: true }); });
     const sent = page.waitForRequest((q) => q.url().endsWith("/api/prototype/try"));
     await page.goto(base + "/prototype");
     // Not a list to choose from: the versions open, on the first one that is not the current screen.
     assert.deepEqual(JSON.parse((await sent).postData() ?? "{}"), { file: "prototype/open.json", version: "wide", auto: true });
     await page.locator(".round.open").waitFor({ timeout: 10_000 });
     assert.equal(await page.locator(".round.open").getAttribute("data-file"), "prototype/open.json");
+    assert.equal(flashed, false, "no Try them before it opened");
+    // Opened by itself is not tried: it says only when it was made, and stays waiting.
+    await page.waitForTimeout(4500);
+    assert.doesNotMatch(await page.locator('.round[data-file="prototype/open.json"]').innerText(), /Tried/);
+    assert.match(await page.locator("h1").textContent() ?? "", /waiting for you/);
     const token = fs.readFileSync(path.join(root, ".drafts", "ui-token"), "utf8").trim();
     const api = await fetch(`${base}/api/prototype`, { headers: { "x-retake-token": token } }).then((r) => r.json()) as { screens: { file: string; fresh: boolean }[] };
     assert.equal(api.screens.find((x) => x.file === "prototype/open.json")?.fresh, false, "opened once, it is no longer new");
