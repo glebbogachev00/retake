@@ -2003,7 +2003,6 @@ watchCmd
     const port = Number(opts.port);
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port is a port number");
     const outRoot = watchOut(root);
-    const s = buildWatchShare({ root, outRoot, what, name: opts.name, title: opts.title, by: opts.by, notes: opts.notes });
     if (opts.fix || opts.before || opts.after) {
       // One static folder, opened from disk or put on any host; nothing is served unless asked.
       if (opts.title) throw new Error("--title does not go with --fix: the heading is what the two runs show");
@@ -2017,6 +2016,7 @@ watchCmd
       }
       return;
     }
+    const s = buildWatchShare({ root, outRoot, what, name: opts.name, title: opts.title, by: opts.by, notes: opts.notes });
     for (const l of watchShareReport(s, shareUrl(s.name, port), port, { notes: opts.notes })) say(l);
     if (opts.serve) {
       if (await shareServerUp(port)) { say(`· shares are already being served on port ${port}`); return; }
