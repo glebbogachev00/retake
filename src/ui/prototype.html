@@ -126,7 +126,7 @@
   <h1 id="say">Versions of a screen. Try them, keep&nbsp;one.</h1>
   <div id="rounds"></div>
   <section class="earlier" id="earlier" hidden>
-    <button class="again" type="button" id="earlierBtn">Earlier rounds</button>
+    <button class="again" type="button" id="earlierBtn">Other rounds</button>
     <div class="old" id="old" hidden></div>
   </section>
 </main>
@@ -190,26 +190,8 @@ function round(s, first, open) {
     + `<div class="row">${cards}</div>${foot}</article>`;
 }
 
-// A mouse wheel's notch over a strip walks it one card; a trackpad's swipe down is the page's, always, and so
-// is any wheel once the strip is at its end. Only a wheel that really moves the strip is taken from the page.
-document.addEventListener('wheel', (e) => {
-  const row = e.target.closest && e.target.closest('.row');
-  if (!row || e.deltaX !== 0 || e.deltaY === 0) return;
-  const notch = e.deltaMode === 1 || Math.abs(e.deltaY) >= 100;
-  if (!notch) return;
-  const dir = Math.sign(e.deltaY), max = row.scrollWidth - row.clientWidth;
-  if (max <= 0 || (dir < 0 && row.scrollLeft <= 0) || (dir > 0 && row.scrollLeft >= max - 1)) return;
-  e.preventDefault();
-  if (row.dataset.moving) return;
-  // A card's own width, not as it stands grown under the pointer.
-  const card = row.querySelector('.vc'), step = card ? card.offsetWidth + parseFloat(getComputedStyle(row).columnGap || '16') : 336;
-  row.dataset.moving = '1';
-  row.style.scrollSnapType = 'none';
-  const done = () => { if (!row.dataset.moving) return; delete row.dataset.moving; row.style.scrollSnapType = ''; };
-  row.addEventListener('scrollend', done, { once: true });
-  setTimeout(done, 900);
-  row.scrollBy({ left: dir * step, behavior: reducedMotion() ? 'auto' : 'smooth' });
-}, { passive: false });
+// An up or down wheel is always the page's, mouse or trackpad: a strip moves only with a sideways swipe
+// or Shift with the wheel, the browser's own way. (Gleb's rule: the page never takes the scroll away.)
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 async function tryIt(file, version) {
@@ -279,7 +261,7 @@ function wireVerdicts() {
     more.onclick = () => { const on = !whole.has(k); on ? whole.add(k) : whole.delete(k); set(on); };
   });
 }
-$('earlierBtn').onclick = () => { $('old').hidden = !$('old').hidden; $('earlierBtn').textContent = $('old').hidden ? 'Earlier rounds' : 'Hide earlier rounds'; };
+$('earlierBtn').onclick = () => { $('old').hidden = !$('old').hidden; $('earlierBtn').textContent = $('old').hidden ? 'Other rounds' : 'Hide other rounds'; };
 
 async function load() {
   let d;

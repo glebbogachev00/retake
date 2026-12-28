@@ -1,7 +1,7 @@
 /**
  * The window's Prototype tab: the third area beside Watch and Demos. Its page of rounds: an open round
  * first, large, with the one next move; a decided round folded to its pictures and how it ended, in the
- * person's words; rounds whose files are gone behind "Earlier rounds". Try them (the same as
+ * person's words; rounds whose files are gone behind "Other rounds". Try them (the same as
  * `retake prototype <file> <url>`, from the window), the page with nothing yet, and the header the same on
  * every tab. The real window, on a workspace of its own, with a fixed taste file (never the repo's own,
  * which grows with the person's words).
@@ -152,7 +152,7 @@ test("his words in the window: the spelling fixed, never a word changed, added o
   for (const q of fs.readFileSync(TASTE, "utf8").match(/“[^”]*”/g)!) assert.equal(fixSpelling(q).replace(/[A-Za-z' ]/g, ""), q.replace(/[A-Za-z' ]/g, ""));
 });
 
-test("a round whose file is gone folds into Earlier rounds, with its kept picture from the copy kept with the pictures", () => {
+test("a round whose file is gone folds into Other rounds, with its kept picture from the copy kept with the pictures", () => {
   const root = workspace(), out = path.join(root, "outputs");
   try {
     // The round's file goes once it is decided; its pictures and a copy of it stay in outputs/prototype/.
@@ -273,10 +273,10 @@ test("the window: the tab on every page, the same header on every tab, the open 
       const r = await fetch(base + src);
       assert.equal(r.headers.get("content-type"), "image/jpeg");
       assert.ok((await r.arrayBuffer()).byteLength > 10_000, "a real picture of the screen");
-      // Earlier rounds: the entries about no file here, one line each, behind one link.
+      // Other rounds: the entries about no file here, one line each, behind one link.
       assert.ok(await page.locator("#old").isHidden());
       await page.locator("#earlierBtn").click();
-      // Earlier rounds: each its ending in front, in his words.
+      // Other rounds: each its ending in front, in his words.
       assert.deepEqual(await page.locator(".oldr h3").allTextContents(), ["Prototype · switcher, a stepper on the right edge, the bar back at the bottom", "Prototype · switcher, a strip of versions along the bottom"]);
       assert.equal(await page.locator(".oldr .k").first().textContent(), "Kept: the stepper on the right and the bar at the bottom");
       assert.equal(await page.locator(".oldr .k").nth(1).textContent(), "“I think it's a little bit too crowded now, or maybe not visually clean.”");
@@ -289,7 +289,7 @@ test("the window: the tab on every page, the same header on every tab, the open 
       if (w === 390) assert.equal(await page.locator(".old").evaluate((e) => getComputedStyle(e).paddingLeft), "19px");
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Prototype scrolls sideways at ${w}`);
       if (w === 1440) {
-        // The wheel: a trackpad's swipe down is the page's; a mouse notch walks the strip one card; at its end, the page.
+        // The wheel: up or down is always the page's, a trackpad's swipe or a mouse's notch; only a sideways swipe moves a strip.
         const row = one.locator(".row");
         await page.locator("#earlierBtn").scrollIntoViewIfNeeded();
         await row.evaluate((e) => e.scrollIntoView({ block: "center" }));
@@ -305,14 +305,9 @@ test("the window: the tab on every page, the same header on every tab, the open 
         await page.mouse.move(rb2.x + 200, rb2.y + rb2.height / 2);
         const y1 = await page.evaluate(() => scrollY);
         await page.mouse.wheel(0, 120);
-        await page.waitForTimeout(1000);
-        assert.ok(Math.abs(await row.evaluate((e) => e.scrollLeft) - 336) <= 2, `one card: ${await row.evaluate((e) => e.scrollLeft)}`);
-        assert.equal(await page.evaluate(() => scrollY), y1, "the page holds still while the strip moves");
-        await row.evaluate((e) => { e.style.scrollSnapType = "none"; e.scrollLeft = e.scrollWidth; });
-        await page.waitForTimeout(200);
-        await page.mouse.wheel(0, 120);
-        await page.waitForTimeout(400);
-        assert.ok(await page.evaluate(() => scrollY) > y1, "at the strip's end, the page scrolls");
+        await page.waitForTimeout(600);
+        assert.ok(await page.evaluate(() => scrollY) > y1, "a mouse wheel's notch over a strip scrolls the page");
+        assert.equal(await row.evaluate((e) => e.scrollLeft), 0, "and leaves the strip where it is");
         await row.evaluate((e) => { e.style.scrollSnapType = ""; e.scrollLeft = 0; });
         await row.evaluate((e) => e.scrollIntoView({ block: "center" }));
         const rb3 = (await row.boundingBox())!;

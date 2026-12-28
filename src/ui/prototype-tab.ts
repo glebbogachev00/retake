@@ -186,6 +186,9 @@ function shoot(outRoot: string, todo: { abs: string; url: string; ids: string[] 
             if (id !== "current") await page.waitForFunction((v) => document.documentElement.dataset.concept === v, id, { timeout: 10_000 }).catch(() => {});
             // Its pictures loaded, and nothing still fading or moving in.
             await page.waitForFunction(() => [...document.images].every((i) => i.complete) && document.getAnimations().every((a) => a.playState !== "running" || (a.effect?.getTiming().iterations ?? 1) === Infinity), null, { timeout: 12_000 }).catch(() => {});
+            // Every video on screen has drawn its first frame, so no picture is an empty box with "00:00".
+            await page.evaluate(() => Promise.all([...document.querySelectorAll("video")].map((v) => (v as HTMLVideoElement).readyState >= 2 ? null
+              : new Promise<void>((ok) => { v.addEventListener("loadeddata", () => ok(), { once: true }); try { (v as HTMLVideoElement).load(); } catch { ok(); } setTimeout(ok, 8000); })))).catch(() => {});
             await page.evaluate(() => new Promise<void>((done) => {
               let t = setTimeout(fin, 1000);
               const mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(fin, 1000); });
