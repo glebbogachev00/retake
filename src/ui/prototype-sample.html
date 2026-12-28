@@ -68,7 +68,7 @@
   .stat b { display:block; font-size:30px; letter-spacing:-.03em; line-height:1.1; }
   .stat span { font-size:12px; color:#aab4bf; }
   .day { background:#fff; border:1px solid #e3e6ea; border-radius:12px; padding:8px 14px; }
-  .line { display:grid; grid-template-columns:110px minmax(0,1fr) auto; gap:14px; align-items:center; padding:9px 0; border-bottom:1px solid #eef1f4; }
+  .line { display:grid; grid-template-columns:160px minmax(0,1fr) auto; gap:14px; align-items:center; padding:9px 0; border-bottom:1px solid #eef1f4; }
   .line:last-child { border-bottom:0; }
   .line .nm b { display:block; }
   .line .nm small { color:#5f6b78; }
@@ -76,7 +76,7 @@
   .track i { position:absolute; top:0; bottom:0; background:#c9d0d8; }
   .track i.mine { background:#3b6fd8; }
   .track u { position:absolute; top:-2px; bottom:-2px; width:2px; background:#d8453b; }
-  .hours { display:grid; grid-template-columns:110px minmax(0,1fr) auto; gap:14px; font-size:11px; color:#8995a2; padding:4px 0 2px; }
+  .hours { display:grid; grid-template-columns:160px minmax(0,1fr) auto; gap:14px; font-size:11px; color:#8995a2; padding:4px 0 2px; }
   .hours div { display:flex; justify-content:space-between; }
 
   @media (max-width:640px) {
@@ -85,7 +85,7 @@
     .top input[type=search] { width:100%; }
     .pick { grid-template-columns:1fr; padding:20px; } .pick h2 { font-size:27px; }
     .hide-s { display:none; }
-    .line, .hours { grid-template-columns:76px minmax(0,1fr) auto; gap:8px; }
+    .line, .hours { grid-template-columns:96px minmax(0,1fr) auto; gap:8px; }
   }
 </style>
 </head>
@@ -126,10 +126,12 @@ const VIEWS = {
   },
   pick(rs) {
     if (!rs.length) return '';
-    const free = rs.filter((r) => freeNow(r) || booked.has(r.name)).sort((a, b) => Number(booked.has(b.name)) - Number(booked.has(a.name)) || freeUntil(b) - freeUntil(a) || b.seats - a.seats);
+    // The task is a room with a screen: one with a screen comes first, then the one free the longest.
+    const screen = (r) => r.has.includes('Screen');
+    const free = rs.filter((r) => freeNow(r) || booked.has(r.name)).sort((a, b) => Number(booked.has(b.name)) - Number(booked.has(a.name)) || Number(screen(b)) - Number(screen(a)) || freeUntil(b) - freeUntil(a) || b.seats - a.seats);
     const best = free[0];
     const head = best
-      ? `<div class="pick"><div><span class="k">${booked.has(best.name) ? 'Yours' : 'Free now, the longest'}</span><h2>${esc(best.name)}</h2><p>Floor ${best.floor} · ${best.seats} seats · ${state(best)}</p><p style="margin-top:8px">${tags(best)}</p></div>${book(best)}</div>`
+      ? `<div class="pick"><div><span class="k">${booked.has(best.name) ? 'Yours' : screen(best) ? 'Free now, with a screen' : 'Free now, the longest'}</span><h2>${esc(best.name)}</h2><p>Floor ${best.floor} · ${best.seats} seats · ${state(best)}</p><p style="margin-top:8px">${tags(best)}</p></div>${book(best)}</div>`
       : `<div class="none">Every room you searched for is busy now.</div>`;
     const rest = rs.filter((r) => r !== best);
     return head + (rest.length ? `<button class="more" data-all>${all ? 'Hide the other rooms' : `See all ${rs.length} rooms`}</button>` : '')
@@ -147,7 +149,7 @@ const VIEWS = {
     const longest = rs.filter(freeNow).sort((a, b) => freeUntil(b) - freeUntil(a))[0];
     return `<div class="stats"><div class="stat"><b>${free}</b><span>free now, of ${rs.length}</span></div><div class="stat"><b>${longest ? esc(longest.name) : '—'}</b><span>free the longest${longest ? `, until ${at(freeUntil(longest))}` : ''}</span></div><div class="stat"><b>${booked.size}</b><span>booked by you today</span></div></div>`
       + `<div class="day"><div class="hours"><span></span><div><span>8:00</span><span>13:00</span><span>18:00</span></div><span></span></div>${rs.map((r) =>
-        `<div class="line"><div class="nm"><b>${esc(r.name)}</b><small>Floor ${r.floor} · ${r.seats}</small></div><div class="track">${r.busy.map(([a, b]) => `<i style="left:${x(a)}%;width:${x(b) - x(a)}%"></i>`).join('')}${booked.has(r.name) ? `<i class="mine" style="left:${x(NOW)}%;width:${x(freeUntil(r)) - x(NOW)}%"></i>` : ''}<u style="left:${x(NOW)}%"></u></div>${book(r)}</div>`).join('')}</div>`;
+        `<div class="line"><div class="nm"><b>${esc(r.name)}</b><small>Floor ${r.floor} · ${r.seats}${r.has.length ? ' · ' + esc(r.has.join(', ')) : ''}</small></div><div class="track">${r.busy.map(([a, b]) => `<i style="left:${x(a)}%;width:${x(b) - x(a)}%"></i>`).join('')}${booked.has(r.name) ? `<i class="mine" style="left:${x(NOW)}%;width:${x(freeUntil(r)) - x(NOW)}%"></i>` : ''}<u style="left:${x(NOW)}%"></u></div>${book(r)}</div>`).join('')}</div>`;
   },
 };
 function draw() {

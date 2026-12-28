@@ -6,7 +6,7 @@
   "versions": {
     "current": {
       "idea": "Status beside the run, and every test as a card with its own picture; hover one to play its video.",
-      "try": "Hover a card to see its test play, then press 2 to 6 to see each concept.",
+      "try": "Hover a card to see its test play.",
       "card": "Status beside the run, every test a card"
     },
     "camera2": {

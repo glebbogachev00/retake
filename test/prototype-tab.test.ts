@@ -345,7 +345,7 @@ test("the window: the tab on every page, the same header on every tab, the open 
       // Test live: the layout full size, nothing of the review around it; Esc comes back.
       await page.locator("#liveBtn").click();
       await page.locator("#livebar").waitFor();
-      assert.equal(await page.locator("#liveName").textContent(), "A round still open · Narrow");
+      assert.equal(await page.locator("#livebar b").textContent(), "A round still open · Narrow");
       const sb = (await page.locator("#stage").boundingBox())!;
       assert.ok(sb.x === 0 && sb.width === w && sb.y <= 66 && sb.y + sb.height >= h - 1, `full size: ${JSON.stringify(sb)}`);
       assert.ok(await page.locator("#layouts").evaluate((e) => getComputedStyle(e).visibility === "hidden"), "no review controls over it");
@@ -367,6 +367,14 @@ test("the window: the tab on every page, the same header on every tab, the open 
       await page.locator("#livebar").waitFor();
       await page.locator("#exitTest").click();
       await page.locator("#overview").waitFor();
+      // Part of a layout kept: its review says it in the same words as its card.
+      await page.locator('.keptCard[data-file="prototype/watch-concepts.json"] [data-pick]').click();
+      await page.locator("#keptView .keptView").waitFor();
+      assert.equal((await page.locator("#task").textContent())?.replace(/\u00a0/g, " "), "You kept “the camera's left side”.");
+      await page.locator("#changeBtn").click();
+      assert.equal(await page.locator("#layouts .k").textContent(), "Kept: the camera's left side");
+      assert.equal(await page.locator("#keepBtn").textContent(), "Keep my pick");
+      await page.locator("#back").click();
       // A kept one: Review pick says what was kept as its headline; Change my pick opens its layouts.
       await page.locator('.keptCard[data-file="prototype/watch-concepts-2.json"] [data-pick]').click();
       await page.locator("#keptView .keptView").waitFor();
@@ -439,6 +447,9 @@ test("the window with no versions yet: the sample, Room search, to try right the
       assert.equal((await page.locator("#say").textContent())?.replace(/\u00a0/g, " "), "1 prototype to try.");
       assert.equal(await page.locator("#sub").textContent(), "Test a screen with sample data or compare its layouts.");
       assert.equal(await page.locator(".card .name").textContent(), "Room search");
+      // One prototype alone uses the whole width.
+      const cw = (await page.locator(".card").boundingBox())!.width, gw = (await page.locator("#waiting").boundingBox())!.width;
+      assert.ok(Math.abs(cw - gw) < 2, `a lone card is the grid's width: ${cw} of ${gw}`);
       assert.equal(await page.locator(".card .task").textContent(), "Book a room with a screen.");
       assert.equal(await page.locator(".card [data-compare]").textContent(), "Compare 4 layouts");
       assert.match(await page.locator("#hubFoot").textContent() ?? "", /^Larkspur sample\. Your choices last until you close or reload this page\.$/);
@@ -452,6 +463,14 @@ test("the window with no versions yet: the sample, Room search, to try right the
       assert.match(await page.locator("#stage iframe").getAttribute("sandbox") ?? "", /^allow-scripts/);
       const f = page.frameLocator("#stage iframe");
       await f.locator(".pick").waitFor();
+      // Every layout can do the task: the one that picks, picks a free room with a screen.
+      assert.match(await f.locator(".pick .k").textContent() ?? "", /^Free now, with a screen$/);
+      assert.match(await f.locator(".pick h2").textContent() ?? "", /^Fern$/);
+      // The layout's hint stands under the row of layouts, above the app, in sight.
+      const hb = (await page.locator("#hint").boundingBox())!, stb = (await page.locator("#stage").boundingBox())!;
+      assert.ok(hb.y + hb.height <= stb.y, "the hint is above the app");
+      // On a phone, Add note and Keep my pick sit above the app too.
+      if (w === 390) assert.ok((await page.locator("#keepBtn").boundingBox())!.y < stb.y, "Keep my pick above the app on a phone");
       await page.locator("#layouts button", { hasText: "Current" }).click();
       await f.locator("table").waitFor();
       await f.locator("#q").fill("screen");

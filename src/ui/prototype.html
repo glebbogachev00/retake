@@ -41,6 +41,11 @@
   .card .task { font-size:15px; color:var(--muted); overflow-wrap:anywhere; }
   .card .compare { justify-self:start; margin-top:2px; }
   .card.bad { padding:20px; }
+  /* One prototype alone takes the whole width: its picture large, its words beside it. */
+  .openGrid > .card:only-child { grid-column:1 / -1; display:grid; grid-template-columns:minmax(0, 1.55fr) minmax(0, 1fr); align-items:center; gap:32px; padding:18px; }
+  .openGrid > .card:only-child .body { flex-direction:column; align-items:flex-start; gap:18px; padding:0 8px 0 0; }
+  .openGrid > .card:only-child .name { font-size:26px; }
+  .openGrid > .card:only-child .task { font-size:16.5px; }
   .groupTitle { display:flex; align-items:center; gap:12px; margin:44px 0 16px; font-size:17px; font-weight:600; letter-spacing:-.01em; }
   .groupTitle small { color:var(--muted); font:13px var(--mono); }
   #waiting[hidden] + #keptSec .groupTitle { margin-top:8px; }
@@ -76,7 +81,8 @@
   .rhead { display:flex; align-items:flex-start; gap:24px; margin-bottom:22px; }
   .rhead > div { flex:1; min-width:0; }
   .rhead h1 { font-size:36px; }
-  .cmp { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"layouts acts" "note note" "stage stage" "foot foot"; gap:16px 20px; align-items:center; }
+  .cmp { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"layouts acts" "hint hint" "note note" "stage stage" "foot foot"; gap:14px 20px; align-items:center; }
+  .cmp > .hint { grid-area:hint; color:var(--muted); font-size:15px; margin-top:-2px; }
   .layouts { grid-area:layouts; display:flex; flex-wrap:wrap; gap:4px; padding:4px; justify-self:start; border:1px solid var(--line-dark); border-radius:11px; background:var(--panel); max-width:100%; }
   .layouts button { border:0; background:none; border-radius:8px; padding:8px 14px; font-size:14px; font-weight:560; color:var(--muted); cursor:pointer; white-space:nowrap; }
   .layouts button:hover { color:var(--ink); background:var(--soft); }
@@ -88,11 +94,12 @@
   .notebox textarea:focus { outline:2px solid var(--amber-ink); outline-offset:1px; }
   .notebox .row { display:flex; flex-direction:column; gap:8px; }
   .stage { grid-area:stage; position:relative; height:min(70vh, 720px); border:1px solid var(--line-dark); border-radius:14px; overflow:hidden; background:var(--paper); }
-  .stage iframe { display:block; width:100%; height:100%; border:0; background:#fff; }
+  .stage iframe { display:block; width:100%; height:100%; border:0; background:var(--paper); visibility:hidden; }
+  .stage iframe.ready { visibility:visible; }
   .stage .pic { position:absolute; inset:0; border:0; border-radius:0; }
   .stage .say { position:absolute; left:0; right:0; bottom:0; padding:12px 16px; background:color-mix(in srgb, var(--panel) 94%, transparent); border-top:1px solid var(--line-dark); font-size:14px; color:var(--ink); }
-  .rfoot { grid-area:foot; display:flex; align-items:center; gap:22px; flex-wrap:wrap; }
-  .rfoot .hint { flex:1; min-width:220px; color:var(--muted); font-size:15px; }
+  .rfoot { grid-area:foot; display:flex; align-items:center; justify-content:flex-end; gap:22px; flex-wrap:wrap; }
+  .rfoot:not(:has(button:not([hidden]))) { display:none; }
   /* The kept state: what was kept as the headline, its picture, and the one next move. */
   .keptView { display:grid; grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr); gap:36px; align-items:center; padding:28px; border:1px solid var(--line-dark); border-radius:18px; background:var(--soft); }
   .keptView .pic { aspect-ratio:1.78; }
@@ -142,7 +149,10 @@
     .sub { font-size:15.5px; }
     .ohead { gap:14px; margin-bottom:24px; }
     .openGrid { grid-template-columns:minmax(0,1fr); gap:16px; }
-    .card { display:grid; grid-template-columns:40% minmax(0,1fr); align-items:center; gap:14px; }
+    .card, .openGrid > .card:only-child { display:grid; grid-template-columns:40% minmax(0,1fr); align-items:center; gap:14px; padding:14px; }
+    .openGrid > .card:only-child .name { font-size:19px; }
+    .openGrid > .card:only-child .task { font-size:15px; }
+    .openGrid > .card:only-child .body { gap:12px; padding:0; }
     .card .body { flex-direction:column; align-items:flex-start; padding:0; gap:12px; }
     .card .name { font-size:19px; }
     .keptCard { grid-template-columns:40% minmax(0,1fr); gap:14px; }
@@ -150,7 +160,8 @@
     .crumbs { flex-wrap:wrap; row-gap:8px; }
     .left { flex-basis:100%; }
     .rhead { gap:14px; }
-    .cmp { grid-template-columns:minmax(0,1fr); grid-template-areas:"layouts" "note" "stage" "acts" "foot"; gap:14px; }
+    /* On a phone, Add note and Keep my pick stand in a slim bar above the app, always in reach. */
+    .cmp { grid-template-columns:minmax(0,1fr); grid-template-areas:"layouts" "acts" "hint" "note" "stage" "foot"; gap:12px; }
     .layouts { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); justify-self:stretch; }
     .layouts button { white-space:normal; }
     .acts { justify-self:stretch; justify-content:space-between; }
@@ -159,12 +170,13 @@
     .notebox textarea { width:100%; }
     .notebox .row { flex-direction:row; }
     .rfoot { gap:14px 18px; }
-    .rfoot .hint { flex-basis:100%; }
+    .rfoot { justify-content:flex-start; }
     .keptView { padding:16px; gap:18px; }
     .keptView h2 { font-size:24px; }
     .livebar { height:64px; padding:0 14px; gap:12px; }
     .livebar .brand, .livebar .dot, .livebar .sp { display:none; }
     .livebar .what { flex:1 1 0; min-width:0; display:grid; gap:2px; }
+    .livebar .of { display:none; }
     body.testing .stage { top:64px; }
     .oldr.pictured { grid-template-columns:88px minmax(0,1fr); column-gap:12px; }
     .oldr .pic { width:88px; }
@@ -216,14 +228,15 @@
       <div class="layouts" id="layouts" role="radiogroup" aria-label="Layouts"></div>
       <div class="acts"><button class="link" type="button" id="noteBtn">Add note</button><button class="rt-btn" type="button" id="keepBtn">Keep my pick</button></div>
       <div class="notebox" id="notebox" hidden><textarea id="noteText" aria-label="Your note on this layout" placeholder="What do you think of this layout?"></textarea><div class="row"><button class="rt-btn" type="button" id="noteSave">Save note</button><button class="link" type="button" id="noteCancel">Cancel</button></div></div>
+      <p class="hint" id="hint"></p>
       <div class="stage" id="stage"></div>
-      <div class="rfoot"><span class="hint" id="hint"></span><button class="link" type="button" id="resetBtn" hidden>Reset sample</button><button class="link" type="button" id="ownBtn" hidden>Try my own screen</button><button class="link" type="button" id="reviewPick" hidden>Review my pick</button></div>
+      <div class="rfoot"><button class="link" type="button" id="resetBtn" hidden>Reset sample</button><button class="link" type="button" id="ownBtn" hidden>Try my own screen</button><button class="link" type="button" id="reviewPick" hidden>Review my pick</button></div>
     </div>
   </section>
 </main>
 <div class="livebar" id="livebar" hidden>
   <span class="brand">Retake</span><i class="dot" aria-hidden="true"></i>
-  <span class="what"><b id="liveName"></b><span class="lh" id="liveHint"></span></span>
+  <span class="what"><b><span class="of" id="liveOf"></span><span id="liveName"></span></b><span class="lh" id="liveHint"></span></span>
   <span class="sp"></span>
   <button class="link" type="button" id="liveReset" hidden>Reset</button>
   <button class="exit" type="button" id="exitTest">Exit test</button>
@@ -413,6 +426,7 @@ function drawStage(r, id) {
     st.innerHTML = `<iframe title="${esc(nameOf(r))}, working" src="${esc(src)}"${isSample(r) ? ' sandbox="allow-scripts allow-forms"' : ''}></iframe>`;
     const fr = st.querySelector('iframe');
     fr.addEventListener('load', () => {
+      fr.classList.add('ready');
       setVersion(r, view.v);
       // Esc from inside a screen of this window ends a test too.
       if (!isSample(r)) try { fr.contentWindow.addEventListener('keydown', (e) => { if (e.key === 'Escape' && view.live) stopLive(); }); } catch (e) {}
@@ -460,14 +474,16 @@ function drawReview() {
     $('rsub').hidden = true;
   }
   // The layouts, named, in a row: pressing one shows it in place.
-  $('layouts').innerHTML = r.versions.map((x) => `<button type="button" role="radio" data-v="${esc(x.id)}" aria-checked="${x.id === view.v}" title="${esc(x.idea || '')}">${esc(x.name)}${k && k.id === x.id ? '<span class="k">Kept</span>' : ''}</button>`).join('');
+  // Kept whole, the layout says Kept; part of it kept, it says which part, in his words, as its card does.
+  const tag = (x) => !k || k.id !== x.id ? '' : k.part ? `<span class="k">Kept: ${esc(k.part)}</span>` : '<span class="k">Kept</span>';
+  $('layouts').innerHTML = r.versions.map((x) => `<button type="button" role="radio" data-v="${esc(x.id)}" aria-checked="${x.id === view.v}" title="${esc(x.idea || '')}">${esc(x.name)}${tag(x)}</button>`).join('');
   for (const b of $('layouts').querySelectorAll('button')) b.onclick = () => { view.v = b.dataset.v; go({ review: r.file, v: view.v }, true); };
   // Built once a prototype: the frame keeps its state (the search typed, the room booked) through every redraw.
   if (built !== r.file) { built = r.file; closeNote(); drawStage(r, view.v); }
   else setVersion(r, view.v);
   const note = noteOf(r, view.v);
   $('noteBtn').textContent = note ? 'Edit note' : 'Add note';
-  $('keepBtn').textContent = k && k.id === view.v ? `Kept “${v.name}”` : 'Keep my pick';
+  $('keepBtn').textContent = k && k.id === view.v && !k.part ? `Kept “${v.name}”` : 'Keep my pick';
   $('hint').textContent = v.try || r.task || '';
   $('resetBtn').hidden = !isSample(r);
   $('ownBtn').hidden = !isSample(r);
@@ -536,7 +552,8 @@ function drawLive(r) {
   $('livebar').hidden = !on;
   if (!on) return;
   const v = r.versions.find((x) => x.id === view.v) || r.versions[0];
-  $('liveName').textContent = `${nameOf(r)} · ${v.name}`;
+  $('liveOf').textContent = `${nameOf(r)} · `;
+  $('liveName').textContent = v.name;
   $('liveHint').textContent = isSample(r) ? 'Sample only. Nothing is sent.' : (v.try || r.task || '');
   $('liveReset').hidden = !isSample(r);
   $('exitTest').focus({ preventScroll: true });

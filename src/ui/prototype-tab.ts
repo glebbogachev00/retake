@@ -389,12 +389,21 @@ export async function listScreens(root: string, outRoot: string, port: number, p
     const unfocused = versions.some((v) => v.still && v.id !== "current" && focusOf(outRoot, abs, v.id) === undefined);
     // Decided by a pick: notes alone, left in a review, go to the agent and leave the round waiting.
     const e = taste.find((x) => aboutFile(p, x, made) && (!x.round || x.lines.some((l) => l.startsWith("Kept: "))));
-    if (where.url && (missing.length || unfocused)) todo.push({ abs, url: where.url, ids: missing, all: versions.map((v) => v.id), waiting: !e, at: changedAt });
     const round = roundKey(p), verdict = e ? verdictOf(e, p, picks) : null, tried = triedOf(p, path.join(outRoot, "watch"));
+    // The pictures its card shows come first: the current screen's, then the kept layout's; the rest after.
+    const shown = new Set(["current", ...(verdict?.items.map((i) => i.versionId).filter((x): x is string => !!x) ?? [])]);
+    const ids = [...missing.filter((x) => shown.has(x)), ...missing.filter((x) => !shown.has(x))];
+    if (where.url && (missing.length || unfocused)) todo.push({ abs, url: where.url, ids, all: versions.map((v) => v.id), waiting: !e, at: changedAt });
     return { file, screen: p.screen, changedAt, problem: null, project: pr, ...where, versions, verdict, tried, round, fresh: !verdict && !tried && openedRound(outRoot, abs) !== round, task: taskOf(raw, p) };
   }));
   // The pictures of a round waiting for the person are taken first, the newest first; decided rounds' after.
-  if (o.shoot) shoot(outRoot, todo.sort((a, b) => Number(!a.waiting) - Number(!b.waiting) || (b.at ?? "").localeCompare(a.at ?? "")));
+  // Waiting rounds first, the newest first; and every card's own picture before any other layout's.
+  if (o.shoot) {
+    const order = todo.sort((a, b) => Number(!a.waiting) - Number(!b.waiting) || (b.at ?? "").localeCompare(a.at ?? ""));
+    const first = order.map((t) => ({ ...t, ids: t.ids.slice(0, 1 + (t.waiting ? 0 : 1)) })).filter((t) => t.ids.length);
+    const rest = order.map((t) => ({ ...t, ids: t.ids.slice(1 + (t.waiting ? 0 : 1)) }));
+    shoot(outRoot, [...first.map((t) => ({ ...t, all: [] })), ...rest]);
+  }
   // The rounds still open first (the one next move is there), then the decided ones; the newest first in each.
   return screens.sort((a, b) => Number(!!a.verdict) - Number(!!b.verdict) || b.changedAt.localeCompare(a.changedAt));
 }
