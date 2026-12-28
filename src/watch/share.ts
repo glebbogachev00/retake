@@ -31,10 +31,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { brandCss, markFavicon, markSvg } from "../brand.js";
 import { shareRoot, tailscaleHint } from "../share.js";
-import { describeChange, maskEmails, shownStep } from "./compare.js";
+import { decodePng, describeChange, maskEmails, shownStep, type Snapshot } from "./compare.js";
 import { groupByApp } from "./deploys.js";
 import {
-  baselineDir, journeyLine, landedShot, listJourneys, momentOf, problemOf, readBaseline, readLast, readSnapshots, summaryLine, whenWord, type RunRecord,
+  baselineDir, journeyLine, landedShot, listJourneys, momentOf, problemOf, readBaseline, readLast, readRuns, readSnapshots, summaryLine, whenWord, type RunRecord,
 } from "./journey-store.js";
 import { groupName } from "./names.js";
 import { fixedOf, outageOf } from "./outcome.js";
@@ -76,6 +76,26 @@ export type WatchShare = {
   /** When the page this one replaced at the same link was made; null when there was none. */
   replaced: string | null;
 };
+
+/** The app was not there at all: the browser could not reach it. */
+const UNREACHABLE = /net::ERR_(?:CONNECTION|NAME_NOT_RESOLVED|TIMED_OUT|ADDRESS_UNREACHABLE)|ECONNREFUSED|ENOTFOUND|The app wasn’t running|couldn’t be found/i;
+
+/** A picture of one flat colour (a browser's empty page): nothing on it to show. Only a PNG can be
+    read here; anything else is not known to be plain. */
+export function plainPicture(file: string): boolean {
+  try {
+    const p = decodePng(fs.readFileSync(file));
+    const n = p.width * p.height, d = p.data;
+    if (!n) return true;
+    const step = Math.max(1, Math.floor(n / 4000));
+    let seen = 0, off = 0;
+    for (let i = 0; i < n; i += step) {
+      const k = i * 4; seen++;
+      if (Math.abs(d[k] - d[0]) > 24 || Math.abs(d[k + 1] - d[1]) > 24 || Math.abs(d[k + 2] - d[2]) > 24) off++;
+    }
+    return off / seen < 0.005;
+  } catch { return false; }
+}
 
 const STOP = new Set(["the", "a", "an", "your", "my", "our", "this", "that", "these", "of", "to", "and", "is", "are", "on", "in", "at", "for"]);
 const words = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter((w) => w && !STOP.has(w));
@@ -130,6 +150,8 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
   let replaced: string | null = null;
   try { replaced = fs.statSync(path.join(dir, "index.html")).mtime.toISOString(); } catch { /* the first page at this link */ }
   fs.rmSync(dir, { recursive: true, force: true });
+  // A zip of the page it replaces would send the old page: gone with it.
+  fs.rmSync(`${dir}.zip`, { force: true });
   fs.mkdirSync(path.join(dir, "v"), { recursive: true });
   let k = 0;
   const copy = (from: string | null | undefined, kind: string): string | null => {
@@ -187,18 +209,21 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
     const status = last?.status ?? null;
     const title = meta?.title ?? last?.title ?? t.session;
     const g = t.journey ? groupOf.get(t.journey) : undefined;
-    const fixed = t.journey && last && status !== "failed" ? fixedOf(o.root, t.journey) : null;
+    const fixedAt = t.journey && last && status !== "failed" ? fixedOf(o.root, t.journey) : null;
+    // Passing again after it failed: a fix, or only the app back after it was not running. The run that failed says which.
+    const fixed = fixedAt && t.journey ? fixOf(o.root, t.journey, fixedAt.failedAt, title) : null;
     const line = last
-      ? status === "failed" || status === "changed" ? journeyLine(last, baseline, now) : fixed ? `Fixed ${whenWord(fixed.since, now)}` : journeyLine(last, baseline, now)
+      ? status === "failed" || status === "changed" ? journeyLine(last, baseline, now)
+        : fixed ? `${fixed.recovered ? "Passes again" : "Fixed"} ${whenWord(fixedAt!.since, now)}` : journeyLine(last, baseline, now)
       : meta ? `Ran ${whenWord(meta.startedAt, now)}` : "";
     const moment = last ? momentOf(last, baseline, snaps, steps) : null;
     const failedStep = steps.find((s) => s.result === "fail");
     const problem = problemOf((failedStep?.note || last?.error || meta?.problem || "").trim());
     const kind: WatchShareItem["kind"] = status === "failed" || (!last && failedStep) ? (problem.signIn ? "signin" : "failed") : status === "changed" ? "changed" : "fine";
-    // A screen with nothing of the app on it (it was not there) is not a picture: no frame for it.
-    // The app was not there at all: whatever was kept is the browser's empty page.
-    const unreachable = /net::ERR_(?:CONNECTION|NAME_NOT_RESOLVED|TIMED_OUT|ADDRESS_UNREACHABLE)|ECONNREFUSED|ENOTFOUND/i.test(`${failedStep?.note ?? ""} ${last?.error ?? ""}`);
-    const blank = (n: number | undefined) => { const sn = snaps.find((x) => x.n === n); return unreachable || (!!sn && blankFrame(sn)); };
+    // The app was not there at all, or a step's screen had nothing of the app on it: what the browser
+    // got is shown only when it is a real page (its error page), never a blank white box.
+    const unreachable = UNREACHABLE.test(`${failedStep?.note ?? ""} ${last?.error ?? ""}`);
+    const errorShot = failedStep ? browserGot(t.dir, snaps.find((x) => x.n === failedStep.n)) : null;
     const nothingShown = unreachable || (snaps.length > 0 && snaps.every((sn) => blankFrame(sn) || !sn.text.some((x) => x.trim())));
     const item: WatchShareItem = {
       kind, title, short: g ? g.short(title) : title, group: g?.name ?? null, line, reason: null, pictures: [], video: null, poster: null, start: 0,
@@ -211,8 +236,10 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
     if (kind === "signin") item.reason = problem.broke;
     if (kind === "failed") {
       item.reason = failedStep ? `“${failedStep.intent}” failed${problem.broke ? `: ${lower(problem.broke)}` : "."}` : problem.broke || "It did not finish.";
-      const pic = failedStep && !blank(failedStep.n) ? copy(failedStep.screenshot ? path.join(t.dir, failedStep.screenshot) : null, "stopped") : null;
-      if (pic) item.pictures.push({ label: "Where it stopped", src: pic });
+      const sn = failedStep ? snaps.find((x) => x.n === failedStep.n) : undefined;
+      const empty = unreachable || (!!sn && blankFrame(sn));
+      const pic = !failedStep ? null : empty ? copy(errorShot ? path.join(t.dir, errorShot) : null, "browser") : copy(failedStep.screenshot ? path.join(t.dir, failedStep.screenshot) : null, "stopped");
+      if (pic) item.pictures.push({ label: empty ? "What the browser showed" : "Where it stopped", src: pic });
     }
     if (kind === "changed" && last?.changes.length && moment) {
       const c = last.changes[0];
@@ -223,6 +250,7 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
       if (normal) item.pictures.push({ label: "Normal", src: normal });
       if (fresh) item.pictures.push({ label: "This run", src: fresh, box: moment.box });
     }
+    if (fixed && !fixed.recovered) item.reason = `Fixed: ${fixed.say}.`;
     if (item.reason) item.reason = maskEmails(item.reason);
     // A missing sign-in stopped it before anything was on screen, and so did an app that was not there: no replay to show.
     if (kind !== "signin" && meta?.video && !(kind === "failed" && nothingShown)) {
@@ -235,20 +263,29 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
     let url: string | null = null;
     try { url = t.journey ? journeyMeta(fs.readFileSync(files.get(t.journey)!, "utf8")).url : null; } catch { /* no file */ }
     return { item, site: problem.signIn ? new URL(problem.signIn).host : null, at: last?.at ?? meta?.startedAt ?? "",
-      row: { name: t.journey ?? t.session, status, failAt: failedStep?.n ?? null, reason: item.reason, error: last?.error ?? null, url }, fixed: !!fixed, last };
+      row: { name: t.journey ?? t.session, status, failAt: failedStep?.n ?? null, reason: item.reason, error: last?.error ?? null, url }, fixed, last,
+      errorPic: unreachable && errorShot ? path.join(t.dir, errorShot) : null };
   });
 
   // One outage, one problem: every test stopped at its first step because the app could not be reached.
   const outage = outageOf(each.map((e) => e.row));
   // In the window's order: failures (those sharing a missing sign-in, or one outage, as one), changes, then the rest.
   const items: WatchShareItem[] = [];
+  // The app by the name the client knows it by: the project's, never its address.
+  const app = owner !== "Your apps" ? owner : outage?.host ?? "The app";
   if (outage) {
     const down = each.filter((e) => outage.names.includes(e.row.name));
     const at = down.map((e) => e.at).filter(Boolean).sort().at(-1);
+    const said = /couldn’t be found/.test(outage.broke) ? `${app}’s address couldn’t be found when the tests ran, so none could start.`
+      : /didn’t answer/.test(outage.broke) ? `${app} didn’t answer when the tests ran, so none could start.`
+      : `${app} wasn’t running when the tests ran, so none could start.`;
+    const seen = down.map((e) => e.errorPic).find(Boolean);
+    const pic = seen ? copy(seen, "browser") : null;
     items.push({
-      kind: "failed", title: outage.broke, short: outage.broke, group: null, line: at ? `Failed ${whenWord(at, now)}` : "Failed",
-      reason: "Nothing in the tests needs changing: once the app is running again, they can be checked again.",
-      journeys: down.map((e) => e.item.title), pictures: [], video: null, poster: null, start: 0, steps: [], notes: down.flatMap((e) => e.item.notes),
+      kind: "failed", title: said, short: said, group: null, line: at ? `Couldn’t run ${whenWord(at, now)}` : "Couldn’t run",
+      reason: `Nothing in the tests needs changing. Once ${app} is running, they can run again.`,
+      journeys: down.map((e) => `${e.item.title}: didn’t start`), pictures: pic ? [{ label: "What the browser showed", src: pic }] : [],
+      video: null, poster: null, start: 0, steps: [], notes: down.flatMap((e) => e.item.notes),
     });
   }
   const bySite = new Map<string, WatchShareItem>();
@@ -271,22 +308,51 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
 
   const journeys = each.map((e) => e.last);
   const ran = journeys.filter((l): l is RunRecord => !!l);
-  const fixedNow = each.filter((e) => e.fixed);
+  const fixes = each.filter((e) => e.fixed && !e.fixed.recovered);
+  const backUp = each.filter((e) => e.fixed?.recovered);
   // Nothing failed or changed: said as the window says it. A first run is the normal from now on, not "the same".
   const allPassed = () => {
     const passed = ran.length === 1 ? "It passed." : `All ${ran.length} passed.`;
-    // Fixed: it failed before, and passes again now.
-    if (fixedNow.length === ran.length) return ran.length === 1 ? "It passes again: fixed." : `All ${ran.length} pass again: fixed.`;
-    if (fixedNow.length) return `${passed} ${fixedNow.length === 1 ? `“${fixedNow[0].item.title}” passes` : `${fixedNow.length} of them pass`} again: fixed.`;
+    // A fix names what was fixed; the app only back after it was not running is said as that, never as a fix.
+    if (fixes.length === 1) return `Fixed: ${fixes[0].fixed!.say}.`;
+    if (fixes.length > 1) return `All ${ran.length} pass. ${fixes.length} are fixed: ${fixes.map((e) => `“${e.item.title}”`).join(", ").replace(/, ([^,]*)$/, " and $1")}.`;
+    if (backUp.length) return `${app} is running again: ${ran.length === 1 ? "it passes" : `all ${ran.length} pass`}.`;
     if (ran.length && ran.every((l) => l.firstRun)) return `${passed} ${ran.length === 1 ? "It was its first run, so it is" : "It was the first run, so this is"} now the normal.`;
     return ran.length ? `${passed} Nothing changed.` : "Nothing has run yet.";
   };
   const title = o.title ?? (items.length === 1 && (targets.length === 1 || outage) ? items[0].title : summaryLine(journeys, now, "test") ?? allPassed());
+  // Said once: a first run's "now the normal" and a fix's sentence stand in the headline, not again below it.
+  for (const i of items) {
+    if (/now the normal/.test(title)) i.line = i.line.replace(/, now the normal$/, "");
+    if (i.reason === title) i.reason = null;
+  }
   const when = each.map((e) => e.at).filter(Boolean).sort();
-  fs.writeFileSync(path.join(dir, "index.html"), watchSharePage({ title, owner, by: o.by, items, from: when[0], to: when.at(-1) }));
+  fs.writeFileSync(path.join(dir, "index.html"), watchSharePage({ title, owner, by: o.by, items, from: when[0], to: when.at(-1), noneRan: !!outage }));
   return { name, dir, title, items, owner, replaced };
 }
 
+
+/** What the browser got at a step whose screen had nothing of the app on it: its picture when that
+    is a real page (an error page with words on it), else null: never a blank white box. */
+function browserGot(dir: string, snap: Snapshot | undefined): string | null {
+  if (!snap?.shot || !/^snapshots\/[A-Za-z0-9._-]+\.png$/.test(snap.shot)) return null;
+  const file = path.join(dir, snap.shot);
+  return fs.existsSync(file) && !plainPicture(file) ? snap.shot : null;
+}
+
+/** A test passing again after the run at `failedAt` failed: a fix, with what it fixed in a few words,
+    or (`recovered`) only the app back after it could not be reached, which fixed nothing. */
+export function fixOf(root: string, name: string, failedAt: string, title: string): { recovered: boolean; say: string } {
+  const run = readRuns(root, name).find((r) => r.at === failedAt);
+  const steps = run?.dir ? readSteps(run.dir) : [];
+  const f = steps.find((s) => s.result === "fail");
+  let error = "";
+  try { error = String((JSON.parse(fs.readFileSync(path.join(run!.dir, "journey.json"), "utf8")) as { error?: string }).error ?? ""); } catch { /* no record */ }
+  if (UNREACHABLE.test(`${f?.note ?? ""} ${error}`)) return { recovered: true, say: "" };
+  const expect = (f?.expect ?? "").trim().replace(/[.!]$/, "");
+  const lower = (t: string) => t.replace(/^\p{Lu}(?!\p{Lu})/u, (c) => c.toLowerCase());
+  return { recovered: false, say: maskEmails(f ? (expect ? `“${title}”: ${lower(expect)} again` : `“${title}”: “${f.intent}” works again`) : `“${title}” passes again`) };
+}
 
 /** What to tell the person once the page is built: the same, true thing
     the demo share says about who can open the link. */
@@ -317,10 +383,10 @@ export function pacerSource(): string {
 
 /** The page. Every word on it came from a test script or the app: it goes in
     as JSON and onto the page escaped, never as markup. */
-export function watchSharePage(o: { title: string; owner?: string; by?: string; items: WatchShareItem[]; from?: string; to?: string }): string {
+export function watchSharePage(o: { title: string; owner?: string; by?: string; items: WatchShareItem[]; from?: string; to?: string; noneRan?: boolean }): string {
   // Whose page it is and what it is: the project's name where Retake's was, and one line.
   const owner = o.owner || "Your app";
-  const purpose = `The tests that check ${owner === "Your apps" ? "your apps" : owner}, run in a real browser, and how each one went.`;
+  const purpose = `The tests that check ${owner === "Your apps" ? "your apps" : owner}, run in a real browser${o.noneRan ? ". None of them ran." : ", and how each one went."}`;
   const data = JSON.stringify(o.items).replace(/</g, "\\u003c").replace(/[\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0).toString(16));
   const when = o.from ? (dateWords(o.from) === dateWords(o.to) || !o.to ? dateWords(o.from) : `${dateWords(o.from)} – ${dateWords(o.to)}`) : "";
   return `<!doctype html>
@@ -397,6 +463,7 @@ ${brandCss()}
   @media (max-width: 999px) {
     .layout { grid-template-columns:minmax(0, 1fr); gap:0; }
     .where { display:flex; justify-content:flex-end; margin:0 0 12px; }
+    .pager .count { display:none; }
     .where button { border:1px solid var(--line-dark); background:var(--panel); color:var(--ink); border-radius:6px; padding:7px 12px; font:12px var(--mono); cursor:pointer; }
     .list { position:fixed; left:0; right:0; bottom:0; top:auto; z-index:20; max-height:72vh; border:1px solid var(--line-dark); border-bottom:0; border-radius:14px 14px 0 0; background:var(--panel); box-shadow:var(--shadow); padding:10px 8px 24px; transform:translateY(105%); visibility:hidden; }
     body.sheet .list { transform:none; visibility:visible; }
@@ -445,7 +512,7 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": 
 const loud = (v) => v.kind !== "fine";
 let at = 0, pace = null, rate = savedRate();
 const fromHash = () => { const n = parseInt(location.hash.slice(1), 10); return n >= 1 && n <= V.length ? n - 1 : 0; };
-const win = (label, body) => '<figure class="rt-win"><div class="rt-win-top"><span class="rt-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="rt-label">' + esc(label) + "</span></div>" + body + "</figure>";
+const win = (label, body) => '<figure class="rt-win"><div class="rt-win-top"><span class="rt-dots" aria-hidden="true"><i></i><i></i><i></i></span>' + (label ? '<span class="rt-label">' + esc(label) + "</span>" : "") + "</div>" + body + "</figure>";
 const pic = (p) => '<div class="pic"><span class="holder"><img src="' + esc(p.src) + '" alt="' + esc(p.label) + '">' + (p.box ? '<span class="box" style="left:' + p.box.x * 100 + "%;top:" + p.box.y * 100 + "%;width:" + p.box.width * 100 + "%;height:" + p.box.height * 100 + '%"></span>' : "") + "</span></div>";
 function show(i) {
   at = i;
@@ -456,7 +523,7 @@ function show(i) {
   if ((v.removed && v.removed.length) || (v.added && v.added.length)) h += '<div class="diff">' + (v.removed || []).map((t) => '<div class="gone">' + esc(t) + "</div>").join("") + (v.added || []).map((t) => '<div class="new">' + esc(t) + "</div>").join("") + "</div>";
   if (v.pictures.length) h += '<div class="pair">' + v.pictures.map((p) => win(p.label, pic(p))).join("") + "</div>";
   // The replay exists only while it is the one on screen.
-  if (v.video) h += '<div class="player">' + win("Replay", '<div class="vstage" id="vstage"><video id="vid" muted playsinline preload="metadata"' + (v.poster ? ' poster="' + esc(v.poster) + '"' : "") + ' src="' + esc(v.video) + "#t=" + v.start.toFixed(2) + '"></video></div>') +
+  if (v.video) h += '<div class="player">' + win("", '<div class="vstage" id="vstage"><video id="vid" muted playsinline preload="metadata"' + (v.poster ? ' poster="' + esc(v.poster) + '"' : "") + ' src="' + esc(v.video) + "#t=" + v.start.toFixed(2) + '"></video></div>') +
     '<p class="nowline" id="nowline"></p></div>';
   let scen;
   const steps = v.steps.map((s) => { const head = s.scenario !== scen && s.scenario ? '<span class="h">' + esc(s.scenario) + "</span>" : ""; scen = s.scenario; return '<li class="' + (s.result || "open") + '">' + head + '<span class="row"><span class="m">' + (s.result === "pass" ? "✓" : s.result === "fail" ? "✕" : "") + "</span><span>" + esc(s.intent) + (s.note ? '<span class="n">' + esc(s.note) + "</span>" : "") + "</span></span></li>"; }).join("");

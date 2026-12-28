@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { chromium, type Browser, type Route } from "playwright";
 import { journeyLine, writeRun, type Baseline, type RunRecord } from "../src/watch/journey-store.js";
-import { buildWatchShare, watchShareReport } from "../src/watch/share.js";
+import { buildWatchShare, plainPicture, watchShareReport } from "../src/watch/share.js";
 import { watchRoutes } from "../src/ui/watch-routes.js";
 import { fixedOf, outageOf, stepsOf } from "../src/watch/outcome.js";
 import { tellStory } from "../src/watch/story.js";
@@ -372,9 +372,12 @@ test("the page you send: a first run says it was the first run and is now the no
   assert.equal(s.owner, "Larkspur");
   assert.ok(html.includes('<p class="owner">Larkspur</p>'));
   assert.ok(html.includes("The tests that check Larkspur, run in a real browser, and how each one went."));
+  assert.equal(html.replace(/<script>[\s\S]*?<\/script>|<title>.*?<\/title>/g, "").match(/now the normal/g)?.length, 1, "said once: in the headline");
+  assert.ok(!shownItems(html).some((i) => /now the normal/.test(i.line)));
   assert.ok(!html.includes("Everything looks the same as normal"));
   assert.ok(!/class="rt-label">Retake Watch</.test(html), "no [ RETAKE WATCH ] label");
-  assert.deepEqual(shownItems(html).map((i) => i.line.replace(/\d\d:\d\d/, "hh:mm")), ["First run today at hh:mm, now the normal", "First run today at hh:mm, now the normal"]);
+  assert.deepEqual(shownItems(html).map((i) => i.line.replace(/\d\d:\d\d/, "hh:mm")), ["First run today at hh:mm", "First run today at hh:mm"]);
+  assert.ok(!/>Replay</.test(html) && !/win\("Replay"/.test(html), "Play comes before Replay: no Replay label over the video");
   assert.ok(!/journey/i.test(html.replace(/<script>[\s\S]*?<\/script>/g, "")), "one word for the thing: tests");
 });
 
@@ -391,16 +394,21 @@ test("the page you send: what needs a look first, then the order the tests ran, 
   assert.equal(items[0].steps[0].note, "No table", "a failure's words always stay");
 });
 
-test("the page you send: one outage is one problem in plain words, with no empty picture or replay", () => {
+test("the page you send: one outage is one problem in plain words, by the app's name, with no empty picture or replay", () => {
   const root = workspace();
+  fs.mkdirSync(path.join(root, "watch", "shop"), { recursive: true });
+  fs.writeFileSync(path.join(root, "watch", "shop", "project.json"), JSON.stringify({ name: "Larkspur" }));
   const err = "page.goto: net::ERR_CONNECTION_REFUSED at http://shop.test/";
   for (const n of ["a", "b", "c"]) { shopTest(root, n); keptRun(root, n, { status: "failed", error: err, video: true, steps: [{ intent: "Sign in", result: "fail", note: err }], snaps: [{ n: 1, text: [], url: "chrome-error://chromewebdata/" }] }); }
   const s = shareOf(root);
   const html = pageOf(s);
   const items = shownItems(html);
   assert.equal(items.length, 1);
-  assert.equal(items[0].title, "The app wasn’t running at shop.test, so no test could start.");
-  assert.deepEqual(items[0].journeys, ["a", "b", "c"]);
+  assert.equal(items[0].title, "Larkspur wasn’t running when the tests ran, so none could start.");
+  assert.match(items[0].line, /^Couldn’t run today at \d\d:\d\d$/);
+  assert.deepEqual(items[0].journeys, ["a: didn’t start", "b: didn’t start", "c: didn’t start"]);
+  assert.ok(html.includes("run in a real browser. None of them ran."), "never “how each one went” when none ran");
+  assert.ok(!html.includes("shop.test"), "no address a client cannot read");
   assert.deepEqual([items[0].pictures.length, items[0].video], [0, null], "nothing on screen: no frame");
   assert.equal(s.title, items[0].title);
   assert.ok(!html.includes("net::ERR"), "the browser's own words are never on the page");
@@ -443,18 +451,63 @@ test("a test's card shows where it landed: after “Sign in”, the page signing
 
 test("the window's Share box: the link works on this Mac, the folder is a button, notes say what they add, and making it again says it replaced the page", { timeout: 60_000 }, async () => {
   const J = { project: "shop", projects: [], journeys: [{ name: "a" }], run: [row("a")], status: "", checking: null, story: story(), outage: null };
-  const w = await windowOn(J, { extra: (p) => p === "/api/watch/share/fixes" ? { fixes: [] } : p === "/api/watch/share" ? { url: "http://localhost:4790/watch-shop/", name: "watch-shop", title: "All 1 passed.", runs: 1, notes: false, replaced: "today at 16:15" } : p === "/api/watch/share/reveal" ? { folder: "/x" } : undefined });
+  const w = await windowOn(J, { extra: (p) => p === "/api/watch/share/fixes" ? { fixes: [] } : p === "/api/watch/share" ? { url: "http://localhost:4790/watch-shop/", name: "watch-shop", title: "All 1 passed.", runs: 1, notes: false, replaced: "today at 16:15" } : p === "/api/watch/share/reveal" ? { folder: "/x" } : p === "/api/watch/share/zip" ? { zip: "watch-shop.zip" } : undefined });
   await w.pg.goto("http://w.test/watch?share=1");
   await w.pg.waitForSelector("#shmake");
   assert.equal((await w.pg.textContent("label.tick"))!.trim(), "Add my notes to the page");
   await w.pg.click("#shmake");
   await w.pg.waitForSelector("#shfolder");
-  const said = (await w.pg.textContent("#sharebox .small"))!;
-  assert.match(said, /^The link works on this Mac\. To send the page, put its folder online/);
-  assert.match(said, /It replaced the page made today at 16:15, at the same link\./);
-  assert.ok(!/Tailscale|server|terminal/i.test(said), "no tool to learn");
+  const said = (await w.pg.textContent("#sharebox .sheet > p:first-child"))!;
+  assert.match(said, /Zip it to attach it to an e-mail, or put the folder online\. It replaced the page made today at 16:15\.$/);
+  assert.ok(!/Tailscale|server|terminal|localhost/i.test(said), "no tool to learn, and the link is never the thing to send");
+  assert.deepEqual(await text(w.pg, "#sharebox .btns > *"), ["Zip it to send", "Show the folder", "Done", "Open it here"]);
+  assert.equal(await w.pg.getAttribute("#shzip", "class"), "rt-btn go", "zipping is the one main move");
+  assert.equal(await w.pg.locator("#shcopy").count(), 0);
+  await w.pg.click("#shzip");
+  await w.pg.waitForFunction(() => document.getElementById("shsaid")!.textContent!.length > 0);
+  assert.equal(await w.pg.textContent("#shsaid"), "watch-shop.zip is beside the folder, shown in Finder. Attach it to send.");
   await w.pg.click("#shfolder");
-  await w.pg.waitForFunction(() => true);
-  assert.deepEqual(w.posts.filter((x) => x.path === "/api/watch/share/reveal").map((x) => x.body), [{ name: "watch-shop" }]);
+  assert.deepEqual(w.posts.filter((x) => x.path.startsWith("/api/watch/share/")).map((x) => [x.path, x.body]), [["/api/watch/share/zip", { name: "watch-shop" }], ["/api/watch/share/reveal", { name: "watch-shop" }]]);
+  // Done starts on the same edge as the buttons above it.
+  const left = async (sel: string) => (await w.pg.locator(sel).boundingBox())!.x;
+  const doneText = await w.pg.evaluate(() => { const b = document.getElementById("shdone")!; const r = document.createRange(); r.selectNodeContents(b); return r.getBoundingClientRect().x; });
+  assert.ok(Math.abs(doneText - (await left("#shzip"))) < 1.5, "Done is not indented");
   await w.close();
+});
+
+test("the page you send: the app back after it was not running is said as that, never as a fix; a real fix names what it fixed", () => {
+  const root = workspace();
+  fs.mkdirSync(path.join(root, "watch", "shop"), { recursive: true });
+  fs.writeFileSync(path.join(root, "watch", "shop", "project.json"), JSON.stringify({ name: "Larkspur" }));
+  const err = "page.goto: net::ERR_CONNECTION_REFUSED at http://shop.test/";
+  const at = (m: number) => new Date(Date.now() - (60 - m) * 60_000).toISOString();
+  /** Two runs of a test in its history: one that failed, then one that passes. */
+  const history = (name: string, failed: { error?: string; steps: { intent: string; result: "pass" | "fail"; note?: string }[]; expect?: string }) => {
+    shopTest(root, name);
+    const before = keptRun(root, name, { status: "failed", at: at(1), error: failed.error ?? null, steps: failed.steps });
+    if (failed.expect) { const st = JSON.parse(fs.readFileSync(path.join(before, "steps.json"), "utf8")); st.at(-1).expect = failed.expect; fs.writeFileSync(path.join(before, "steps.json"), JSON.stringify(st)); }
+    fs.renameSync(before, before + "-1");
+    const runs = path.join(root, "watch", ".journeys", name, "runs.jsonl");
+    fs.writeFileSync(runs, JSON.stringify({ at: at(1), session: `${name}-run-1`, dir: before + "-1", status: "failed", scheduled: false }) + "\n");
+    keptRun(root, name, { at: at(2) });
+    fs.appendFileSync(runs, JSON.stringify({ at: at(2), session: `${name}-run`, dir: before, status: "unchanged", scheduled: false }) + "\n");
+  };
+  history("a", { error: err, steps: [{ intent: "Sign in", result: "fail", note: err }] });
+  history("b", { error: err, steps: [{ intent: "Sign in", result: "fail", note: err }] });
+  const back = shareOf(root);
+  assert.equal(back.title, "Larkspur is running again: all 2 pass.");
+  assert.deepEqual(shownItems(pageOf(back)).map((i) => i.line.replace(/\d\d:\d\d/, "hh:mm")), ["Passes again today at hh:mm", "Passes again today at hh:mm"]);
+  assert.ok(!shownItems(pageOf(back)).some((i) => /Fixed/.test(`${i.line} ${(i as { reason?: string }).reason ?? ""}`)), "nothing was fixed: the app was only down");
+  history("c", { steps: [{ intent: "Save the booking", result: "fail", note: "No booking" }], expect: "The booking is in the list." });
+  const fixed = shareOf(root);
+  assert.equal(fixed.title, "Fixed: “c”: the booking is in the list again.");
+  assert.deepEqual(shownItems(pageOf(fixed)).map((i) => i.line.split(" today")[0]), ["Passes again", "Passes again", "Fixed"]);
+});
+
+test("a blank white frame is never shown; a real error page the browser got is", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "retake-plain-"));
+  assert.equal(plainPicture(path.join(dir, "missing.png")), false);
+  const white = PNG; // one pixel, one colour
+  fs.writeFileSync(path.join(dir, "white.png"), white);
+  assert.equal(plainPicture(path.join(dir, "white.png")), true);
 });

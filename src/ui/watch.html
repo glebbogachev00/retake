@@ -157,6 +157,9 @@
   .sheet .tick input { accent-color:var(--amber-ink); }
   .sheet .url { font-size:var(--small); text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere; }
   .sheet .err:empty { display:none; }
+  .sheet .said:empty { display:none; }
+  /* A quiet control on a line of its own starts on the same edge as the buttons above it. */
+  .sheet .edge { padding-left:0; }
 
   /* ---------- the project screen: the instrument beside the run ----------
      How it went and what needs you hold still on the left; only the run, the cards, scrolls beside it, on its
@@ -1535,9 +1538,8 @@ function homeCard(J, R, S, seen, word) {
   const ran = R.filter(x => x.status && x.status !== 'skipped');
   // One outage, one problem: the app could not be reached, so no test could start. Its one move is to check again.
   if (J.outage) {
-    const i = R.findIndex(x => x.name === J.outage.names[0]);
     return `<section class="card loud" data-part="card"><p class="ct"><span class="mk fail" aria-hidden="true">✕</span>${esc(J.outage.broke)}</p><p class="cw">Start it, then check again. Nothing in the tests needs changing.</p>
-      <div class="btns">${checkAgainBtn(J, 'rt-btn go')}<a class="rt-quiet" href="/watch/run#${i + 1}">Watch it</a></div><p class="said" id="said"></p><div id="more"></div></section>`;
+      <div class="btns">${checkAgainBtn(J, 'rt-btn go')}</div><p class="said" id="said"></p><div id="more"></div></section>`;
   }
   if (S.broke.length) {
     const i = R.findIndex(x => x.name === S.broke[0]), x = R[i] || {};
@@ -2122,7 +2124,7 @@ function fixBox(what, el, words, fixes) {
         <p><b>${esc(r.headline)}</b></p>
         <p class="small">The page for your client is one folder: the page and its pictures. ${esc(r.online)}</p>
         <div class="btns"><a class="rt-btn go" href="${esc(r.url)}" target="_blank" rel="noopener">Open the page</a><button class="rt-btn" id="shfolder" type="button">Show the folder</button></div>
-        <div><button class="rt-quiet" id="shdone" type="button">Done</button></div>
+        <div><button class="rt-quiet edge" id="shdone" type="button">Done</button></div>
       </div>`;
     $('shfolder').onclick = () => api('/api/watch/share/reveal', { name: r.name }).catch(() => {});
     $('shdone').onclick = () => { el.innerHTML = ''; holdHome = false; };
@@ -2141,15 +2143,24 @@ function plainShare(what, el, words) {
     $('shmake').disabled = true; $('shmake').textContent = 'Making it…';
     const r = await api('/api/watch/share', { what, notes: $('shnotes').checked }).catch(e => ({ error: String(e) }));
     if (r.error) { $('sherr').textContent = r.error; $('shmake').disabled = false; $('shmake').textContent = 'Make the page'; return; }
+    // What is sent is the folder, zipped: the link only opens on this Mac, so it is never offered as the thing to send.
     el.innerHTML = `<div class="sheet">
-        <div class="btns"><a class="url" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a></div>
-        <div class="btns"><button class="rt-btn" id="shcopy" type="button">Copy</button><button class="rt-btn" id="shfolder" type="button">Show the folder</button></div>
-        <p class="small">The link works on this Mac. To send the page, put its folder online, or zip it and attach it.${r.replaced ? ' It replaced the page made ' + esc(r.replaced) + ', at the same link.' : ' Making it again replaces it at the same link.'}</p>
-        <div><button class="rt-quiet" id="shdone" type="button">Done</button></div>
+        <p><b>The page is made</b> — one folder, with its replays and pictures. Zip it to attach it to an e-mail, or put the folder online.${r.replaced ? ' It replaced the page made ' + esc(r.replaced) + '.' : ' Making it again replaces it.'}</p>
+        <div class="btns"><button class="rt-btn go" id="shzip" type="button">Zip it to send</button><button class="rt-quiet" id="shfolder" type="button">Show the folder</button></div>
+        <p class="small said" id="shsaid"></p>
+        <div class="btns"><button class="rt-quiet edge" id="shdone" type="button">Done</button><a class="rt-quiet" id="shopen" href="${esc(r.url)}" target="_blank" rel="noopener">Open it here</a></div>
       </div>`;
-    $('shcopy').onclick = () => navigator.clipboard.writeText(r.url).then(() => { $('shcopy').textContent = 'Copied'; }).catch(() => {});
+    $('shzip').onclick = async () => {
+      $('shzip').disabled = true; $('shzip').textContent = 'Zipping…';
+      const z = await api('/api/watch/share/zip', { name: r.name }).catch(e => ({ error: String(e) }));
+      $('shzip').disabled = false; $('shzip').textContent = 'Zip it to send';
+      $('shsaid').textContent = z.error ? z.error : z.zip + ' is beside the folder, shown in Finder. Attach it to send.';
+    };
     $('shfolder').onclick = () => api('/api/watch/share/reveal', { name: r.name }).catch(() => {});
     $('shdone').onclick = () => { el.innerHTML = ''; holdHome = false; };
+    // The made box in view: a press lower on a phone's page must not leave it under the header.
+    const top = el.getBoundingClientRect().top, head = (document.querySelector('.rt-top') || { getBoundingClientRect: () => ({ bottom: 0 }) }).getBoundingClientRect().bottom;
+    if (top < head) window.scrollBy({ top: top - head - 16 });
   };
 }
 

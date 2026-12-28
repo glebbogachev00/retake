@@ -954,6 +954,23 @@ export function watchRoutes(deps: WatchDeps) {
       if (process.platform === "darwin") spawn("open", ["-R", file], { stdio: "ignore", detached: true }).unref();
       return json(res, 200, { folder: path.dirname(file) });
     }
+    // The page as one file to attach: <folder>.zip beside the folder, shown in Finder.
+    if (p === "/api/watch/share/zip" && req.method === "POST") {
+      const b = await body<{ name?: string }>();
+      const { shareRoot } = await import("../share.js");
+      const name = String(b.name ?? "");
+      const root = shareRoot(deps.outRoot());
+      const folder = path.join(root, name), zip = `${folder}.zip`;
+      if (!/^[a-z0-9][a-z0-9-]*$/.test(name) || !fs.existsSync(path.join(folder, "index.html"))) return json(res, 404, { error: "That page is gone. Make it again." });
+      fs.rmSync(zip, { force: true });
+      const made = await new Promise<boolean>((done) => {
+        const [cmd, args, cwd] = process.platform === "darwin" ? ["ditto", ["-c", "-k", "--keepParent", folder, zip], root] : ["zip", ["-rq", zip, name], root];
+        execFile(cmd as string, args as string[], { cwd: cwd as string, timeout: 120_000 }, (err) => done(!err && fs.existsSync(zip)));
+      });
+      if (!made) return json(res, 500, { error: "The zip could not be made. Show the folder and zip it there." });
+      if (process.platform === "darwin") spawn("open", ["-R", zip], { stdio: "ignore", detached: true }).unref();
+      return json(res, 200, { zip: path.basename(zip), path: zip });
+    }
     if (p === "/api/watch/share" && req.method === "POST") {
       const b = await body<{ what?: string; notes?: boolean }>();
       const what = String(b.what ?? "all");
