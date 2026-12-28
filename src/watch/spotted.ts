@@ -219,6 +219,12 @@ const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 /** A page, whichever client or record it shows: /operator/tenants/3/licences is /operator/tenants/#/licences. */
 const pageOf = (url: string) => { try { const u = new URL(url); return u.host + u.pathname.replace(/\/+$/, "").replace(/\/\d+(?=\/|$)/g, "/#"); } catch { return url; } };
 
+/** A failed step's frame with no words on it, or a browser's own error page: not the app's interface. */
+export function blankFrame(snap: Pick<Snapshot, "result" | "text" | "url">): boolean {
+  if (/^(?:chrome-error|about):/i.test(snap.url || "")) return true;
+  return snap.result === "fail" && !snap.text.some((t) => t.trim());
+}
+
 /** The latest run of each journey, step by step, with every line and where it is. */
 export function latestSteps(root: string, journeys: string[]): SpotStep[] {
   const out: SpotStep[] = [];
@@ -227,6 +233,9 @@ export function latestSteps(root: string, journeys: string[]): SpotStep[] {
     if (!last?.dir || !fs.existsSync(path.join(last.dir, "snapshots.json"))) continue;
     const changedNs = new Set((last.changes ?? []).map((c) => c.n));
     for (const snap of readSnapshots(last.dir)) {
+      // A frame of a step that failed with nothing on it (the app was down, the page never came) or a
+      // browser error page is not the interface: nothing about it is the app's design to spot.
+      if (blankFrame(snap)) continue;
       const lines: Line[] = snap.text.map((t, i) => {
         const item = snap.items?.[i];
         return { i, text: norm(t), item, menu: item?.menu !== undefined, box: item?.box ?? null };
@@ -976,8 +985,9 @@ export function groupForAll(findings: Finding[]): { kind: Kind; words: string; i
     .sort((a, b) => sev(a.items[0]) - sev(b.items[0]) || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
 }
 
-/** What the window says once they have gone: "Sent 18 to your agent". */
-export const sentAllLine = (n: number) => `Sent ${n} to your agent`;
+/** What the window says once they have gone: "Saved 18 for your agent". Saved, not sent: the
+    request waits in the workspace until an agent next works there. */
+export const sentAllLine = (n: number) => `Saved ${n} for your agent`;
 
 /** Fix all's request, as the agent reads it: the person's ask, then every finding under its kind. */
 export function allRequestBrief(o: { project: string; dir: string; groups: { words: string; items: Finding[] }[]; pictures: Map<string, (string | null)[]>; earlier: Map<string, string> }): string {

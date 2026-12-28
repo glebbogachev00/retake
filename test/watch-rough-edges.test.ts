@@ -251,8 +251,13 @@ test("after Not now on the sign-in, journeys that need it start unticked", { tim
     assert.ok(signIn, JSON.stringify(J.proposals));
     assert.equal(signIn.noAccount, true);
     assert.equal(signIn.ticked, false, "it cannot pass without the test account");
-    const pricing = J.proposals.find((p: { title: string }) => /pricing/i.test(p.title));
-    assert.equal(pricing.ticked, true, "a public page is still ticked");
+    // One is ticked to start with, the first that only reads and can run: one test is enough to see how Watch
+    // works, and ticking every suggestion left the person unticking most of them.
+    type P = { title: string; ticked: boolean; changes: string; noAccount: boolean; watched: boolean };
+    const ticked = (J.proposals as P[]).filter((p) => p.ticked);
+    assert.equal(ticked.length, 1, JSON.stringify(J.proposals));
+    assert.equal(ticked[0].title, (J.proposals as P[]).find((p) => p.changes === "reads" && !p.noAccount && !p.watched)!.title);
+    assert.match(ticked[0].title, /pricing|home/i, "a public page");
   } finally {
     await app.close();
     for (const [k, v] of [["RETAKE_LOGIN_FILE", was.login], ["RETAKE_MODEL", was.model]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v;

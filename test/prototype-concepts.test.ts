@@ -182,7 +182,7 @@ for (const id of IDS) {
         await page.click("#move", { timeout: 5000 }).catch(() => assert.fail("the main button on the card cannot be pressed"));
         await page.waitForTimeout(400);
         assert.ok(posts.includes("/api/watch/s3/flag") && posts.includes("/api/watch/s3/fix"), `Tell your agent sent the failure to the agent (it posted ${posts.join(", ") || "nothing"})`);
-        assert.match(await page.textContent("#said") ?? "", /Sending to your agent/);
+        assert.match(await page.textContent("#said") ?? "", /Saving it for your agent/);   // saved, never "sent": nothing is sure to have received it
         // What the concept draws for a test opens that test's moment, as its card does on the kept screen.
         const href = "/watch/run#2";
         const row = page.locator('[data-journey="book"]:visible').first();

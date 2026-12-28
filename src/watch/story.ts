@@ -169,10 +169,13 @@ export function tellStory(rows: StoryRow[], o: { root: string; sessionDir: (r: S
   if (!ran.length) sentence = "Nothing has run yet.";
   else if (o.only) {
     if (broke.length) sentence = stop(`${broke.length} broke: ${list(broke.map((r) => r.title))}`) + (what ? ` Also, ${stop(what)}` : "");
-    else sentence = different.length ? stop(`${passed} ${phrases.length > 1 || pageJourneys.size > 1 ? "Some things look different" : "One thing looks different"}: ${what}`) : `${passed} Nothing changed.`;
+    else sentence = different.length ? stop(`${passed} ${phrases.length > 1 || pageJourneys.size > 1 ? "Some things look different" : "One thing looks different"}: ${what}`)
+      : ran.every((r) => r.last?.firstRun) ? `${passed} It was its first run, so it is now the normal.` : `${passed} Nothing changed.`;
   }
   else if (broke.length) sentence = stop(`${broke.length} broke: ${list(broke.map((r) => r.title))}`) + (different.length ? ` Also, ${lookDifferent.charAt(0).toLowerCase()}${lookDifferent.slice(1)}` : "");
   else if (different.length) sentence = `${passed} ${lookDifferent}`;
+  // A first run has nothing to be the same as: it is the normal from now on.
+  else if (ran.every((r) => r.last?.firstRun)) sentence = `${passed} ${ran.length === 1 ? "It was its first run, so it is" : "It was the first run, so this is"} now the normal.`;
   else sentence = `${passed} Nothing changed.`;
 
   // A journey's line in the list says it in a few words: where, and how much.

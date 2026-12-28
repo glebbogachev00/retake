@@ -50,7 +50,15 @@ export function maskScript(ops: { add?: string[]; remove?: string[]; quiet?: boo
     const draw = () => {
       const L = sels.length ? ensureLayer() : layer;
       if (L) {
-        const rects = [];
+        const rects = [], whats = [];
+        // What a box hides, in a word, so a covered field never reads as a broken one: "Hidden: password".
+        const whatOf = (el) => {
+          const t = (el.getAttribute && (el.getAttribute("type") || "")).toLowerCase();
+          if (t === "password") return "password";
+          if (t === "email" || /email|username/i.test(el.getAttribute && (el.getAttribute("autocomplete") || el.getAttribute("name") || "") || "")) return "email";
+          const w = ((el.getAttribute && (el.getAttribute("aria-label") || el.getAttribute("placeholder"))) || "").trim().toLowerCase();
+          return w && w.length <= 24 ? w : "";
+        };
         for (const s of sels) {
           if (quiet.has(s)) continue;
           let found;
@@ -59,19 +67,21 @@ export function maskScript(ops: { add?: string[]; remove?: string[]; quiet?: boo
             if (L.contains(el)) continue;
             const r = el.getBoundingClientRect();
             if (r.width < 1 || r.height < 1) continue;
-            rects.push(r);
+            rects.push(r); whats.push(whatOf(el));
           }
         }
         while (boxes.length < rects.length) {
           const b = document.createElement("div");
-          set(b, { position: "fixed", background: "#111", "border-radius": "4px", "pointer-events": "none" });
+          set(b, { position: "fixed", background: "#111", "border-radius": "4px", "pointer-events": "none", color: "#B9B4AA", font: "500 11px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif", display: "flex", "align-items": "center", "padding-left": "10px", "box-sizing": "border-box", overflow: "hidden", "white-space": "nowrap" });
           L.appendChild(b);
           boxes.push(b);
         }
         boxes.forEach((b, i) => {
           const r = rects[i];
           if (!r) { b.style.setProperty("display", "none", "important"); return; }
-          set(b, { display: "block", left: (r.left - 4) + "px", top: (r.top - 4) + "px", width: (r.width + 8) + "px", height: (r.height + 8) + "px" });
+          set(b, { display: "flex", left: (r.left - 4) + "px", top: (r.top - 4) + "px", width: (r.width + 8) + "px", height: (r.height + 8) + "px" });
+          const label = r.width >= 70 && r.height >= 12 ? (whats[i] ? "Hidden: " + whats[i] : "Hidden") : "";
+          if (b.textContent !== label) b.textContent = label;
         });
       }
       requestAnimationFrame(draw);

@@ -118,12 +118,13 @@ test("Activity's answer: the project's requests, each in a line with its steps a
   const A = (await ask(routes)("/api/watch/activity?project=shop")).json;
   assert.equal(A.requests.length, 1);
   const r = A.requests[0];
-  assert.deepEqual([r.what, r.state, r.times, r.pr], ["“Press Pay” failed", "seen", ["2026-12-03T10:00:00Z", "2026-12-03T10:05:00Z", null, null], null]);
+  // Named by its test, so two requests about the same step of two tests never read the same.
+  assert.deepEqual([r.what, r.state, r.times, r.pr], ["“Shop – pay” failed at “Press Pay”", "seen", ["2026-12-03T10:00:00Z", "2026-12-03T10:05:00Z", null, null], null]);
   assert.equal(r.pic.src, `/watch-files/${w.pay.id}/shots/flag-01.jpg`, "the note's own picture");
   assert.equal(r.href, `/watch/request?s=${w.pay.id}&r=fix-request`);
   assert.deepEqual(A.sessions.map((s: { journey: string }) => s.journey).sort(), ["book", "home", "pay"]);
   const Q = (await ask(routes)(`/api/watch/request?s=${w.pay.id}&r=fix-request`)).json;
-  assert.deepEqual(Q.places, [{ text: "“Press Pay” failed", step: 2, intent: "Press Pay", time: "0:02", href: `/watch/${w.pay.id}?t=2`, pic: r.pic }]);
+  assert.deepEqual(Q.places, [{ text: "“Shop – pay” failed at “Press Pay”", step: 2, intent: "Press Pay", time: "0:02", href: `/watch/${w.pay.id}?t=2`, pic: r.pic }]);
   assert.equal((await ask(routes)(`/api/watch/request?s=${w.pay.id}&r=../../etc`)).code, 404);
 });
 
@@ -170,10 +171,11 @@ test("Activity: what needs you first, each request on one line from Sent to Fixe
     assert.deepEqual(await text(".gh > span:first-child"), ["Needs you", "In progress", "Earlier"]);
     assert.deepEqual(await text(".needs .nr .x"), ["Sign in to shop.test"], "only the agent's ask needs you, not the window's own form");
     assert.equal(await page.isVisible("#hactdot"), true, "a dot on Activity, never a number");
-    assert.deepEqual(await text(".prow .st4 i"), ["Sent", "Seen", "Working", "Fixed"]);
+    // Saved, not sent: the request waits in the workspace until the agent next works there.
+    assert.deepEqual(await text(".prow .st4 i"), ["Saved", "Seen", "Working", "Fixed"]);
     assert.deepEqual(await text(".prow .st4 i.cur"), ["Working"]);
     assert.deepEqual(await text(".rows.faded .day"), ["Today"]);
-    assert.deepEqual(await text(".rows.faded .row .t"), ["Sent “Press Pay” failed to your agent", "The run: all 1 passed"]);
+    assert.deepEqual(await text(".rows.faded .row .t"), ["Saved “Press Pay” failed for your agent", "The run: all 1 passed"]);
     // Answering it, right there.
     await page.click("[data-signin='l1']");
     await page.fill("#lu", "tester@shop.test");
@@ -185,7 +187,7 @@ test("Activity: what needs you first, each request on one line from Sent to Fixe
     await page.goto("http://a.test/watch/request?s=s1&r=fix-request");
     await page.waitForSelector(".p4");
     assert.equal(await page.textContent("h1"), "“Press Pay” failed");
-    assert.deepEqual(await text(".p4 li b"), ["Sent", "Seen", "Working on it", "Fixed"]);
+    assert.deepEqual(await text(".p4 li b"), ["Saved for your agent", "Seen", "Working on it", "Fixed"]);
     assert.deepEqual(await text(".p4 li.cur b"), ["Working on it"]);
     assert.deepEqual(await text(".pmeta"), ["Pull request #24"]);
     assert.equal(await page.getAttribute(".pmeta", "href"), "https://github.com/o/r/pull/24");

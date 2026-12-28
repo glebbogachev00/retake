@@ -54,6 +54,9 @@ export type Guide = {
       `autoNext`: the autopilot presses Next rather than Close. */
   done(summary: { passed: number; failed: number; total: number }, chain?: { next: NextOffer | null; project: string | null; autoNext?: boolean }): Promise<"next" | "close">;
   readonly n: number;
+  /** How many times the test handed something to the person (a press, a field, a choice): none means
+      Retake did every step itself, and the run was not done by hand. */
+  readonly asked: number;
   /** Retake is between tests: one line on the bar while the next one is made ready. */
   moving(label: string): Promise<void>;
 };
@@ -337,6 +340,8 @@ class Controller {
   waiting: ((k: string) => void) | null = null;
   closing: ((k: "next" | "close") => void) | null = null;
   stopped = false;
+  /** Things handed to the person to do: a press, a field, a choice, a tick. */
+  asked = 0;
   /** The journey has been told (once): from then on its remaining actions, its tidy-up, run by themselves. */
   stopSent = false;
   /** Puts the caret back in the field the card asks for (after Copy, say). */
@@ -378,6 +383,7 @@ class Controller {
   async handOver(f: Frame, selector: string, o: Opts, realWait: AnyFn, done: () => Promise<boolean>): Promise<"them" | "doit"> {
     let got: string | null = null;
     const asked = this.state.action;
+    this.asked++;
     let missingSince = 0, lost = false, focused = false;
     // A value to type or a choice to make: the caret goes to that field, so what the person types or
     // pastes lands there, not in the field the last step used.
@@ -590,6 +596,7 @@ export async function startGuide(page: Page, o: { onNote(text: string, step: num
   return {
     get n() { return c.state.n; },
     get stopped() { return c.stopped; },
+    get asked() { return c.asked; },
     async step(intent, expect) { c.state = { ...c.state, n: c.state.n + 1, intent: String(intent ?? ""), expect: String(expect ?? "") }; await c.set({ kind: "idle" }); },
     async result(ok, note) { c.state = { ...c.state, last: { n: c.state.n, ok, note: String(note ?? "") } }; await c.render(); },
     async auto(label, fn) {

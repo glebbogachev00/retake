@@ -1945,6 +1945,7 @@ watchCmd
       onResult: (r) => {
         const notes = r.notes ? `, ${r.notes} note${r.notes === 1 ? "" : "s"} from you` : "";
         if (r.stopped) say(`■ ${r.title}: you stopped at step ${r.total}; ${r.passed} step${r.passed === 1 ? "" : "s"} before it went as expected${notes}.`);
+        else if (!r.asked) say(`${r.failed ? "✗" : "✓"} ${r.title}: nothing in it was yours to do, so Retake did all ${r.total} step${r.total === 1 ? "" : "s"} itself; ${r.passed} went as expected${notes}.`);
         else say(`${r.failed ? "✗" : "✓"} ${r.title}: ${r.passed} of ${r.total} steps went as expected${notes}.`);
         if (r.error) say(`  ${r.error}`);
         say(`  The recording: ${path.relative(root, r.dir) || r.dir}`);

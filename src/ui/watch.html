@@ -193,6 +193,32 @@
   .home .ins-bar i { display:block; height:100%; background:var(--amber); transition:width .4s var(--ease); }
   /* then each problem, one under another between fine lines: the card first, with its own moves */
   .home .ins-list { margin-top:12px; }
+  /* A run with pictures and no video plays them in turn; its controls sit under the picture, never on it. */
+  .screen img.still { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:contain; background:var(--panel); }
+  .stillbar { display:flex; align-items:center; gap:12px; margin-top:10px; }
+  .stillbar .pl-ic svg { width:14px; height:14px; fill:currentColor; }
+  .stillcap { margin:0; flex:1; min-width:0; font-weight:600; }
+  .stillnote { font-size:var(--small); color:var(--muted); }
+  .row.step.ahead .m { visibility:hidden; }
+  /* Out of full screen the card under the video is Next: nothing sits on the app's own picture. */
+  .screen .vnext { display:none !important; }
+  .pl-fullhost:fullscreen .screen .vnext { display:inline-flex !important; }
+  .upcard .uc.soon .uk { color:var(--amber-ink); }
+  @media (max-width: 600px) { .stillbar { flex-wrap:wrap; } .stillnote { flex-basis:100%; } }
+  /* Something broke: the problem leads, in large type, with its one move; the numbers under it are quiet. */
+  .home .ins.has-problem .card { border-top:0; padding:0 0 4px; }
+  .home .ins.has-problem .card .ct { font-size:22px; line-height:1.3; letter-spacing:-.01em; }
+  .home .ins.has-problem .card .ct:has(.mk) { display:flex; gap:10px; align-items:baseline; }
+  .home .ins.has-problem .card .ct .mk { flex:none; width:18px; margin:0; font-size:18px; }
+  .home .ins.has-problem .card .cw { font-size:var(--body); color:var(--ink); margin-top:8px; }
+  .home .ins.has-problem .card:has(.mk) .cw, .home .ins.has-problem .card:has(.mk) .btns, .home .ins.has-problem .card:has(.mk) .said { padding-left:28px; }
+  .home .ins.has-problem .ins-reads { margin-top:18px; }
+  .home .ins.has-problem .ins-reads dd { font-size:var(--body); font-weight:500; }
+  .home .ins-again { margin:10px 0 0; }
+  .home .ins-again .rt-quiet { padding:0; }
+  .home .ins-rest .said:empty { display:none; }
+  .home .ins-row.ok .ins-name { font-weight:500; }
+  .home .mk.ok { color:var(--pass); }
   .home .mk { display:inline-block; width:16px; margin-right:8px; font-size:var(--small); font-weight:700; color:var(--muted); }
   .home .mk.fail { color:var(--fail); }
   .home .mk.chg { color:var(--amber-ink); }
@@ -476,6 +502,11 @@
   .add .display { margin:0 0 10px; }
   .add p.sub { margin:0 0 22px; color:var(--muted); }
   .add form { display:flex; gap:10px; }
+  /* The sign-in form is a column: each field the width of the form, so a whole e-mail address shows. */
+  .add form.fields { display:grid; max-width:520px; }
+  .linkbtn { font:inherit; font-size:var(--small); color:var(--ink); background:none; border:0; padding:0; cursor:pointer; text-decoration:underline; text-decoration-color:var(--line-dark); text-underline-offset:3px; }
+  .linkbtn:hover { text-decoration-color:var(--ink); }
+  .fields .hint { margin:-4px 0 0; font-size:var(--small); color:var(--muted); }
   .field, .add input[type=text], .add input[type=password], .add input[type=email], .add input[type=url] { flex:1; min-width:0; font:inherit; font-size:16px; color:inherit; background:var(--panel); border:1px solid var(--line-dark); border-radius:6px; padding:11px 14px; outline:none; min-height:46px; }
   .field:focus, .add input:focus { border-color:var(--ink); }
   .add .rt-btn { min-height:46px; }
@@ -488,6 +519,10 @@
   .into { font-size:var(--small); color:var(--muted); display:inline-flex; gap:8px; align-items:center; }
   .into select { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line-dark); border-radius:6px; padding:6px 8px; }
   .wait { color:var(--muted); min-height:1.6em; }
+  .addbar { display:block; height:3px; margin:0 0 14px; border-radius:2px; background:var(--line); overflow:hidden; max-width:520px; }
+  .addbar[hidden] { display:none; }
+  .addbar i { display:block; height:100%; width:0; background:var(--amber); transition:width .4s var(--ease); }
+  .add .small { color:var(--muted); font-size:var(--small); margin:0; }
   .wait .cur { display:inline-block; width:2px; height:1.1em; background:var(--ink); margin-left:2px; vertical-align:-3px; }
   @media (prefers-reduced-motion: no-preference) { .wait .cur { animation: blink 1s steps(1) infinite; } @keyframes blink { 50% { opacity:0 } } }
   .signin { margin-top:18px; max-width:520px; display:grid; gap:10px; }
@@ -502,6 +537,12 @@
   ul.picks .pt { font-weight:600; }
   ul.picks .pk { color:var(--muted); font-size:var(--small); white-space:nowrap; }
   ul.picks .pk.data { color:var(--amber-ink); }
+  ul.picks .pk.own { color:var(--ink); }
+  .add form.own { display:grid; gap:8px; margin-top:22px; }
+  .own .ownl { font-weight:600; }
+  .own .ownrow { display:flex; gap:10px; }
+  .own .ownrow input { flex:1; }
+  @media (max-width: 520px) { .own .ownrow { flex-direction:column; } }
   ul.picks .pc { grid-column:2 / 4; color:var(--muted); font-size:var(--small); }
   ul.done { list-style:none; margin:20px 0 0; padding:0; border-top:1px solid var(--line-dark); }
   ul.done li { padding:14px 6px; display:flex; gap:12px; border-bottom:1px solid var(--line); }
@@ -918,6 +959,8 @@ function runPlayer(box, stage, video, steps, o) {
 <script>
 const T = window.__retakeToken;
 const H = { 'content-type': 'application/json', 'x-retake-token': T };
+/** A session from Try it yourself, by its title's ending: done by hand, or by Retake when it had nothing to press. */
+const TRIED_RE = / · tried(?: by hand|, Retake did every step)$/;
 const api = (p, body) => fetch(p, body === undefined ? { headers: H } : { method: 'POST', headers: H, body: JSON.stringify(body) }).then(r => r.json());
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const app = document.getElementById('app');
@@ -929,12 +972,11 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Declared before the router runs: the screens below use them at once.
 let homeTimer = null, waitTimer = null, followTimer = null, shown = null, holdHome = false, lastHtml = null, HOME = null;
-const HS = { spotOpen: false, spot: null, spotAt: null, spotKey: null };
+const HS = { spotOpen: false, spot: null, spotAt: null, spotKey: null, starting: 0 };
 /** Which spotted list the answer names: a new one comes after a run. */
 const spotKey = J => J && J.spotted ? [J.spotted.line, J.spotted.first, J.spotted.count].join('|') : '';
 /** The time left in a run, counted from each test's last duration: it only ever counts down. */
 let RUNCLOCK = { run: null, cur: null, since: 0, left: Infinity };
-const WAITING = { exploring: ['Looking around', 'Reading its pages', 'Following its navigation', 'Finding its forms', 'Choosing what is worth watching'], adding: ['Running each one once', 'Keeping the ones that pass'] };
 
 // The header: Share makes a page of this project's run, on the project screen; the page you are on is marked.
 const shareHere = () => { const el = document.getElementById('sharebox'); if (el && location.pathname === '/watch') shareBox(project.get() || 'all', el, 'this project'); else location.href = '/watch?share=1'; };
@@ -1029,12 +1071,14 @@ function bigShot(pic, alt, cls = 'shot') {
   return `<div class="${cls}"><img src="${esc(pic.src)}" alt="${esc(alt || '')}" data-alt="${esc((pic.alts || []).join(' '))}">${(pic.boxes || []).map(b => `<i class="bx" style="left:${pct(b.x)};top:${pct(b.y)};width:${pct(b.width)};height:${pct(b.height)}"></i>`).join('')}</div>`;
 }
 const ICO = {
-  night: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  // A run of checks (any run, at night or by Check again): ticked lines, never a moon.
+  night: '<path d="M4 7.5l2 2 3.5-3.5M4 15.5l2 2 3.5-3.5M13 8h7M13 16h7"/>',
   try: '<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-.5a5 5 0 0 1-4.2-2.3L5 15.5a1.6 1.6 0 0 1 2.6-1.8L9 15"/>',
   sent: '<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>',
   fixed: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   needs: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L19 4M16 7l2.5 2.5M13.5 9.5l2 2"/>',
   spot: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/>',
+  back: '<path d="M10 6l-6 6 6 6M4.5 12H20"/>',
 };
 /** A soft icon tile where there is no screen to show: a run, a test tried by hand, a request sent, a fix, what was spotted, a sign-in asked for. */
 const tile = kind => `<span class="pv ico ${kind}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICO[kind] || ICO.night}</svg></span>`;
@@ -1056,9 +1100,9 @@ const markOf = x => x.status === 'failed' ? ['✕', 'fail', 'Broke'] : x.status 
 function statusOf(x, seen, phone = '') {
   const w = x.session && seen && seen.has(x.session) ? ' · watched' : '';
   const p = ph(phone);
-  if (x.status === 'failed') return `<span class="s fail">${x.failAt ? `Broke at step ${x.failAt}` : 'Broke'}${p}</span>`;
+  if (x.status === 'failed') return `<span class="s fail">${x.failAt ? `Broke at step ${x.failAt}${(x.of || x.steps) > 1 ? ` of ${x.of || x.steps}` : ''}` : 'Broke'}${p}</span>`;
   if (x.status === 'changed') return `<span class="s">Looks different${w}${p}</span>`;
-  if (x.status === 'unchanged') return `<span class="s">Passed${w}${p}</span>`;
+  if (x.status === 'unchanged') return `<span class="s">${x.fixed && daysAgo(x.fixed.since) <= 1 ? `Fixed at ${esc(x.fixed.at)}` : x.firstRun ? 'Passed its first run' : 'Passed'}${w}${p}</span>`;
   if (x.status === 'skipped') return `<span class="s">Skipped${p}</span>`;
   return `<span class="s">Open to try it${p}</span>`;
 }
@@ -1066,18 +1110,20 @@ function statusOf(x, seen, phone = '') {
 const fullLine = (x, S) => x.status === 'failed' ? x.reason || '' : x.status === 'changed' ? (S && S.each && S.each[x.name] ? 'Changed: ' + S.each[x.name] : '') : x.status === 'skipped' ? x.reason || '' : '';
 const sevWord = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const STEP_I = { sent: 0, seen: 1, working: 2, fixed: 3 };
-const STEP_W = { sent: 'Sent', seen: 'Seen', working: 'Working on it', fixed: 'Fixed' };
+const STEP_W = { sent: 'Saved for your agent', seen: 'Seen', working: 'Working on it', fixed: 'Fixed' };
+/** What “Tell your agent” really does: the request is saved in this workspace, and the agent reads it when it next works here. Never “sent”: nothing is sure to have received it. */
+const SAVED_LINE = 'Saved for your agent. It picks this up the next time it works in this folder. <a href="/watch/activity">Follow it in Activity</a>';
 /** A request's four steps on one line. */
 function st4(r, phone = '') {
   const at = STEP_I[r.state] ?? 0;
-  return `<span class="st4 s">${['Sent', 'Seen', 'Working', 'Fixed'].map((w, k) => `<i class="${k < at ? 'done' : k === at ? 'cur' + (r.state === 'fixed' ? ' ok' : '') : ''}"><b>${w}</b></i>`).join('')}${ph(phone)}</span>`;
+  return `<span class="st4 s">${['Saved', 'Seen', 'Working', 'Fixed'].map((w, k) => `<i class="${k < at ? 'done' : k === at ? 'cur' + (r.state === 'fixed' ? ' ok' : '') : ''}"><b>${w}</b></i>`).join('')}${ph(phone)}</span>`;
 }
 const PR_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4" cy="3.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="4" cy="12.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="12" cy="12.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4 5.3v5.4M12 10.7V7a2.5 2.5 0 0 0-2.5-2.5H7.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 /** A request's progress on its own page: four dots on a line, a time under each, the current one in amber, Fixed in green; its pull request under it. */
 function prog4(r) {
   const at = STEP_I[r.state] ?? 0;
   let prev = null;
-  const words = ['Sent', 'Seen', 'Working on it', 'Fixed'];
+  const words = ['Saved for your agent', 'Seen', 'Working on it', 'Fixed'];
   const li = words.map((w, k) => {
     const cls = k < at ? 'done' : k === at ? (r.state === 'fixed' ? 'cur fixed' : 'cur') : '';
     const t = k <= at ? r.times[k] : null;
@@ -1087,7 +1133,7 @@ function prog4(r) {
   }).join('');
   const num = r.pr ? (/\/pull\/(\d+)/.exec(r.pr) || [])[1] : null;
   const meta = r.pr ? `<a class="pmeta" href="${esc(r.pr)}" target="_blank" rel="noopener">${PR_ICON}Pull request <b>${num ? '#' + esc(num) : esc(r.pr.replace(/^https?:\/\//, ''))}</b></a>` : '';
-  return `<div class="prog"><ol class="p4" aria-label="Where it stands: ${esc(STEP_W[r.state] || 'Sent')}">${li}</ol>${meta}</div>`;
+  return `<div class="prog"><ol class="p4" aria-label="Where it stands: ${esc(STEP_W[r.state] || 'Saved')}">${li}</ol>${meta}</div>`;
 }
 
 // ---------- Watch: the project's home ----------
@@ -1112,6 +1158,8 @@ async function home() {
   header(J, J.project);
   const [A, needs] = await Promise.all([api('/api/watch/activity?project=' + encodeURIComponent(J.project || '')).catch(() => null), needsList()]);
   HOME = { J, A: A && A.sessions ? A : { requests: [], sessions: [] }, needs };
+  // A run started from Check again: "starting" until it reports its first test (or a minute has gone with no sign of it).
+  if (HS.starting && (J.checking || Date.now() - HS.starting > 60_000 || (J.runStartedAt && Date.parse(J.runStartedAt) >= HS.starting - 2000))) HS.starting = 0;
   // The list open from before a run, once that run has its own: the new list, in place.
   if (HS.spotOpen && !J.checking && HS.spotKey !== spotKey(J)) {
     const D = await api('/api/watch/spotted?project=' + encodeURIComponent(J.project || '')).catch(() => null);
@@ -1121,7 +1169,7 @@ async function home() {
   if (qs.get('share')) { history.replaceState(null, '', '/watch'); shareBox(J.project || 'all', document.getElementById('sharebox'), 'this project'); }
   if (qs.get('spotted') && !HS.spotOpen) { history.replaceState(null, '', '/watch'); openSpotted(); }
   // A run going now moves the line along; otherwise a quiet look now and then.
-  homeTimer = setTimeout(home, J.checking ? 3000 : 15000);
+  homeTimer = setTimeout(home, J.checking || HS.starting ? 1500 : 15000);
 }
 
 /** The project screen's parts, from one answer. */
@@ -1139,7 +1187,9 @@ function homeParts() {
   const check = `<span class="check" data-part="status">${esc(J.status || '')}${C ? `<span class="bar" data-part="progress"><i style="width:${Math.round((C.n - 1) / C.total * 100)}%"></i></span>` : ''}</span>`;
   const card = homeCard(J, R, S, seen, word);
   // Your agent, today: what needs you, then what it is working on.
-  const today = (A.requests || []).filter(r => r.state !== 'fixed' && r.times.some(t => t && daysAgo(t) === 0));
+  // A request about a test that passes again since it was saved is done with: it folds into the Fixed line, never sits open above the passing run.
+  const passesSince = r => { const x = r.journey && R.find(y => y.name === r.journey); return !!(x && x.fixed && r.times[0] && x.fixed.since > r.times[0]); };
+  const today = (A.requests || []).filter(r => r.state !== 'fixed' && !passesSince(r) && r.times.some(t => t && daysAgo(t) === 0));
   let agent = '';
   if (needs.length || today.length) {
     agent += `<section class="grp" data-part="agent"><h2 class="gh"><span>Your agent</span><span class="gx">today</span></h2>`;
@@ -1172,7 +1222,8 @@ function homeParts() {
     const tall = x.pic && x.pic.height > x.pic.width;
     const vid = x.video ? ` data-video="${esc(x.video)}"${x.moment != null ? ` data-moment="${x.moment}"` : ''}` : '';
     // How it went, with its real specs: the result, how long it took, how many steps.
-    const specs = [lenWords(x.seconds), x.steps ? `${x.steps} step${x.steps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
+    const nSteps = x.of || x.steps;
+    const specs = [lenWords(x.seconds), nSteps ? `${nSteps} step${nSteps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
     const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(lastTime)}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : statusOf(x, seen);
     return `<a class="tcard${mc ? ' ' + mc : ''}${now ? ' now' : ''}${wait ? ' waiting' : ''}${tall ? ' tall' : ''}" data-journey="${esc(x.name)}" data-status="${esc(x.status || 'none')}" href="${href}" title="${esc(fullLine(x, S))}"${vid}>`
       + `<span class="tframe">${pv(x.pic, 'big', kind) || tile(kind)}</span>`
@@ -1236,11 +1287,20 @@ function drawHome() {
     }
     const what = C.title ? (J.live ? `<a class="ins-now" href="/watch/${esc(J.live)}" title="Watch it live">${esc(C.title)}</a>` : `<span class="ins-now">${esc(C.title)}</span>`) : '';
     when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">${what}</p><p class="ins-v">${C.n} of ${C.total}${left ? ` · ${esc(left)}` : ''}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="${Math.round((C.n - 1) / C.total * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.round((C.n - 1) / C.total * 100)}%"></i></span></div>`;
-  } else if (at) {
-    when = `<div class="check ins-run ins-rest" data-part="status"><dl class="ins-reads two"><div><dt>Checked</dt><dd>${esc(at[1])}</dd></div><div><dt>Next check</dt><dd>${esc(at[2])}</dd></div></dl><p class="ins-v" aria-hidden="true">&nbsp;</p><span class="ins-bar" aria-hidden="true"></span></div>`;
-  } else when = `<p class="check ins-k" data-part="status">${esc(J.status || '')}</p>`;
-  let side = `<section class="ins" aria-label="How the run went"><h1 class="ins-whose" data-part="headline">${esc(whose)}</h1>`
-    + `<p class="ins-k">${need ? 'Need you' : 'Nothing needs you'}</p><p class="ins-big${counts.broke ? ' fail' : counts.different ? ' chg' : ''}">${need}</p>`
+  } else if (HS.starting) {
+    when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">Starting the run…</p><p class="ins-v">0 of ${R.length}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></span></div>`;
+  } else {
+    // When it was checked, and when next: a run with no schedule is checked when the person asks, with Check again right here.
+    const m = /^(?:Checked (.+?)|Not checked yet) · (?:next check (.+)|no regular check set up)$/.exec(J.status || '');
+    const checked = m ? (m[1] || 'Not yet') : (at ? at[1] : '');
+    const next = m ? (m[2] || 'When you check again') : (at ? at[2] : '');
+    when = m || at ? `<div class="check ins-run ins-rest" data-part="status"><dl class="ins-reads two"><div><dt>Checked</dt><dd>${esc(checked)}</dd></div><div><dt>Next check</dt><dd>${esc(next)}</dd></div></dl>${J.outage || !P.ran.length || (counts.broke && toldKey(J.project)) ? '' : `<p class="ins-again">${checkAgainBtn(J)}</p>`}<p class="said" id="againsaid"></p></div>`
+      : `<p class="check ins-k" data-part="status">${esc(J.status || '')}</p>`;
+  }
+  // Something broke: the problem and its one move are the loudest thing here; the numbers sit quietly under them.
+  const loud = counts.broke > 0 && !C;
+  let side = `<section class="ins${loud ? ' has-problem' : ''}" aria-label="How the run went"><h1 class="ins-whose" data-part="headline">${esc(whose)}</h1>`
+    + (loud ? P.card : `<p class="ins-k">${need ? 'Need you' : 'Nothing needs you'}</p><p class="ins-big${counts.broke ? ' fail' : counts.different ? ' chg' : ''}">${need}</p>`)
     + `<dl class="ins-reads" data-part="marks">${[['Passed', counts.passed], ['Broke', counts.broke], ['Look different', counts.different]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
     + when + '</section>';
   // The screen's card is the first problem (its next move sends every one that broke); then every other problem,
@@ -1250,7 +1310,8 @@ function drawHome() {
     return w ? w[0].toUpperCase() + w.slice(1).replace(/([^.!?])$/, '$1.') : '';
   };
   const first = S.broke.length ? R.find(x => x.name === S.broke[0]) : null;
-  let rest = R.filter(x => x.status === 'failed').concat(R.filter(x => x.status === 'changed')).filter(x => x !== first);
+  // One outage is one problem: the tests it stopped are not listed again, one row each saying the same.
+  let rest = R.filter(x => x.status === 'failed' && !(J.outage && J.outage.names.includes(x.name))).concat(R.filter(x => x.status === 'changed')).filter(x => x !== first);
   // A laptop test and its phone twin ("…, on a phone") with the same result and the same words are one row.
   const twinOf = new Map();
   for (const x of rest) {
@@ -1271,7 +1332,10 @@ function drawHome() {
       + (happened(x) ? `<p class="ins-what">${esc(happened(x))}</p>` : '')
       + `<div class="ins-moves">${accept}<a class="rt-quiet" href="${P.hrefOf(x, i)}" data-journey="${esc(x.name)}">Watch it</a></div></div>`;
   }).join('');
-  side += `<div class="ins-list">${P.card}${rows}</div>`;
+  // Fixed since the last time it broke, while something else still needs a look: said once, quietly, under the problems.
+  const fixedNow = need ? fixedLine(R) : '';
+  const fixedRow = fixedNow ? `<div class="ins-row ok"><p class="ins-name"><span class="mk ok" aria-hidden="true">✓</span>${esc(fixedNow)}</p></div>` : '';
+  side += `<div class="ins-list">${loud ? '' : P.card}${rows}${fixedRow}</div>`;
   let h = `<div class="col wide home" data-part="screen"><div class="beside"><div class="side" data-part="side"><div id="sharebox" data-part="share"></div>${side}`;
   h += `</div><div class="main" data-part="main">`;
   h += P.agent;
@@ -1439,6 +1503,22 @@ function checkedAgain(J) {
   return new Set(C && Array.isArray(C.names) ? C.names.slice(Math.max(0, C.n - 1)) : []);
 }
 
+/** Tests that failed before and pass again (since today or yesterday), in one sentence: "Fixed: “Sign in” passes again since 16:40". */
+function fixedLine(R) {
+  const fx = R.filter(x => x.fixed && (x.status === 'unchanged' || x.status === 'changed') && daysAgo(x.fixed.since) <= 1);
+  if (!fx.length) return '';
+  const names = fx.map(x => '“' + (x.short || x.title) + '”');
+  const and = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  const by = fx.map(x => x.fixed).sort((a, b) => a.since.localeCompare(b.since));
+  const when = f => daysAgo(f.since) === 0 ? f.at : 'yesterday at ' + f.at;
+  const ran = R.filter(x => x.status && x.status !== 'skipped').length;
+  // Fixed in one run, every test: said by that run. Otherwise by name, since the last of them passed.
+  if (fx.length > 1 && fx.length === ran) return `Fixed: ${fx.length === 2 ? 'both' : `all ${fx.length}`} pass again, since the run at ${when(by[by.length - 1])}.`;
+  return `Fixed: ${and} ${fx.length === 1 ? 'passes' : 'pass'} again since ${when(by[by.length - 1])}.`;
+}
+/** Check again: runs the project's tests now, from here; its progress shows on this screen. */
+const checkAgainBtn = (J, cls = 'rt-quiet', words = 'Check again') => J.checking || HS.starting ? '' : `<button class="${cls}" type="button" data-checkagain="">${esc(words)}</button>`;
+
 /** The night's one thing that matters, as its own card, with the one next move. */
 function homeCard(J, R, S, seen, word) {
   const told = toldKey(J.project);
@@ -1448,18 +1528,27 @@ function homeCard(J, R, S, seen, word) {
   const firstNew = R.findIndex(x => x.session && !seen.has(x.session));
   const part = done > 0 && firstNew >= 0;
   const runHref = part ? `/watch/run#${firstNew + 1}` : '/watch/run';
-  const runWordBtn = part ? `Continue watching (${done} of ${R.length})` : 'Watch the run';
+  // What is left to watch, counted: never a position that reads like the one just watched.
+  const left = R.filter(x => x.session && !seen.has(x.session)).length;
+  const runWordBtn = part ? (left === 1 ? 'Watch the one left' : `Watch the ${left} left`) : 'Watch the run';
   const quiet = HS.spotOpen ? 'rt-btn' : 'rt-btn go';
   const ran = R.filter(x => x.status && x.status !== 'skipped');
+  // One outage, one problem: the app could not be reached, so no test could start. Its one move is to check again.
+  if (J.outage) {
+    const i = R.findIndex(x => x.name === J.outage.names[0]);
+    return `<section class="card loud" data-part="card"><p class="ct"><span class="mk fail" aria-hidden="true">✕</span>${esc(J.outage.broke)}</p><p class="cw">Start it, then check again. Nothing in the tests needs changing.</p>
+      <div class="btns">${checkAgainBtn(J, 'rt-btn go')}<a class="rt-quiet" href="/watch/run#${i + 1}">Watch it</a></div><p class="said" id="said"></p><div id="more"></div></section>`;
+  }
   if (S.broke.length) {
     const i = R.findIndex(x => x.name === S.broke[0]), x = R[i] || {};
-    const lab = ['Broke', S.broke.length > 1 ? `1 of ${S.broke.length}` : '', x.chapter, x.failAt ? `step ${x.failAt}${x.steps ? ` of ${x.steps}` : ''}` : ''].filter(Boolean).join(' · ');
+    const lab = ['Broke', S.broke.length > 1 ? `1 of ${S.broke.length}` : '', x.chapter, x.failAt ? `step ${x.failAt}${(x.of || x.steps) ? ` of ${x.of || x.steps}` : ''}` : ''].filter(Boolean).join(' · ');
     const why = x.reason ? (/ failed: (.+)$/.exec(x.reason) || [])[1] : null;
     const line = why ? why[0].toUpperCase() + why.slice(1).replace(/([^.!?])$/, '$1.') : x.reason || '';
     const watch = `/watch/run#${i + 1}`;
-    const move = told ? `<a class="${quiet}" id="move" href="${watch}">Watch it</a>` : `<button class="${quiet}" id="move" type="button" data-move="tell">Tell your agent</button><a class="rt-quiet" href="${watch}">Watch it</a>`;
-    return `<section class="card" data-part="card" title="${esc(lab)}"><p class="ct"><span class="mk fail" aria-hidden="true">✕</span>${esc(x.short || x.title || '')}</p>${line ? `<p class="cw">${esc(line)}</p>` : ''}
-      <div class="btns">${move}</div><p class="said" id="said">${told ? 'Sent to your agent · <a href="/watch/activity">follow it in Activity</a>' : ''}</p><div id="more"></div></section>`;
+    // Told already: the next move is to check again once the agent has fixed it.
+    const move = told ? `${checkAgainBtn(J, quiet)}<a class="rt-quiet" href="${watch}">Watch it</a>` : `<button class="${quiet}" id="move" type="button" data-move="tell">Tell your agent</button><a class="rt-quiet" href="${watch}">Watch it</a>`;
+    return `<section class="card loud" data-part="card" title="${esc(lab)}"><p class="ct"><span class="mk fail" aria-hidden="true">✕</span>${esc(x.short || x.title || '')}</p>${line ? `<p class="cw">${esc(line)}</p>` : ''}
+      <div class="btns">${move}</div><p class="said" id="said">${told ? SAVED_LINE : ''}</p><div id="more"></div></section>`;
   }
   if (S.different.length) {
     const n = S.different.length;
@@ -1467,9 +1556,13 @@ function homeCard(J, R, S, seen, word) {
     return `<section class="card" data-part="card"><p class="ct"><span class="mk chg" aria-hidden="true">△</span>${esc(what.replace(/([^.!?])$/, '$1.'))}</p>
       <div class="btns">${S.different.some(n => checkedAgain(J).has(n)) ? '' : `<button class="${quiet}" id="move" type="button" data-move="expected">That’s expected</button>`}<a class="rt-quiet" href="${runHref}">${esc(runWordBtn)}</a>${S.closeup ? '<button class="rt-quiet" id="showme" type="button" aria-expanded="false">See what changed</button>' : ''}</div><p class="said" id="said"></p><div id="more"></div></section>`;
   }
-  if (!ran.length) return `<section class="card" data-part="card"><p class="ct">Nothing has run yet.</p><p class="cw">Open a test to try it yourself.</p></section>`;
-  const next = (/ · next check (.+)$/.exec(J.status || '') || [])[1];
-  return `<section class="card" data-part="card"><p class="ct">Nothing needs you.</p>${next ? `<p class="cw">The next check is ${esc(next)}.</p>` : ''}<div class="btns"><a class="${quiet}" id="move" href="${runHref}">${esc(runWordBtn)}</a></div></section>`;
+  if (!ran.length) return `<section class="card" data-part="card"><p class="ct">Nothing has run yet.</p><p class="cw">Check them now, or open a test to try it yourself.</p><div class="btns">${checkAgainBtn(J, 'rt-btn go', 'Run them now')}</div><p class="said" id="said"></p></section>`;
+  // It passed: what is true of this run, said once (the panel above already says nothing needs you).
+  const fixedNow = fixedLine(R);
+  const first = ran.every(x => x.firstRun);
+  const ct = fixedNow ? fixedNow : first ? 'This was the first run, so it is now the normal.' : 'Every test went as it did before.';
+  const cw = first && !fixedNow ? 'Each later check is compared with it.' : '';
+  return `<section class="card" data-part="card"><p class="ct">${fixedNow ? '<span class="mk ok" aria-hidden="true">✓</span>' : ''}${esc(ct)}</p>${cw ? `<p class="cw">${esc(cw)}</p>` : ''}<div class="btns"><a class="${quiet}" id="move" href="${runHref}">${esc(runWordBtn)}</a></div></section>`;
 }
 
 /** The runs before this one, a line a day. */
@@ -1501,9 +1594,22 @@ function wireHome() {
   };
   // One test's difference accepted, as its own page does.
   app.querySelectorAll('[data-accept]').forEach(b => b.onclick = async () => { b.disabled = true; for (const journey of b.dataset.accept.split(' ').filter(Boolean)) await api('/api/watch/expected', { journey }); lastHtml = null; home(); });
+  app.querySelectorAll('[data-checkagain]').forEach(b => b.onclick = () => checkAgain(J, b));
   const mv = $('move');
   if (mv && mv.dataset.move === 'expected') mv.onclick = async () => { mv.disabled = true; await api('/api/watch/expected', { project: J.project }); lastHtml = null; home(); };
   if (mv && mv.dataset.move === 'tell') mv.onclick = () => tellFromHome(J.project, S.broke, mv);
+}
+
+/** Check again: the project's tests run now, from the window; the panel shows "Checking now" and its progress as they go. */
+async function checkAgain(J, btn) {
+  btn.disabled = true;
+  const r = await api('/api/watch/run', { project: J.project }).catch(e => ({ error: String(e && e.message || e) }));
+  const said = document.getElementById('againsaid') || document.getElementById('said');
+  if (!r || r.error) { btn.disabled = false; if (said) said.textContent = (r && r.error) || 'The run could not start.'; return; }
+  // Until the run reports its first test, the panel says it is starting; the screen asks often meanwhile.
+  HS.starting = Date.now();
+  lastHtml = null; drawHome();
+  clearTimeout(homeTimer); homeTimer = setTimeout(home, 1500);
 }
 
 /** Tell your agent: each failure goes out as a note on its session, the way an Unclear does. It counts down, and Undo takes it all back. */
@@ -1527,8 +1633,8 @@ async function tellFromHome(projectId, names, btn) {
   const draw = () => {
     if (!said.isConnected) return;
     const left = Math.max(0, Math.ceil((sendAt - Date.now()) / 1000));
-    if (!left) { said.innerHTML = 'Sent to your agent · <a href="/watch/activity">follow it in Activity</a>'; holdHome = false; setTimeout(() => { lastHtml = null; home(); }, 1500); return; }
-    said.innerHTML = `Sending to your agent in ${left}s — <button id="undo" type="button">Undo</button>`;
+    if (!left) { said.innerHTML = SAVED_LINE; holdHome = false; setTimeout(() => { lastHtml = null; home(); }, 1500); return; }
+    said.innerHTML = `Saving it for your agent in ${left}s — <button id="undo" type="button">Undo</button>`;
     document.getElementById('undo').onclick = async () => {
       clearTimeout(t);
       for (const s of sent) { await api(`/api/watch/${s.session}/fix/undo`, {}).catch(() => {}); if (s.flag != null) await api(`/api/watch/${s.session}/flag/remove`, { n: s.flag }).catch(() => {}); }
@@ -1557,7 +1663,7 @@ function spotRows(D, projectId) {
   for (const g of D.groups) for (const F of g.items) {
     const P = F.places.find(x => x.src) || null;
     const pic = P ? { src: P.src, width: P.width, height: P.height, boxes: P.boxes, mark: null } : null;
-    const state = F.request ? `<span class="s">${STEP_W[F.request.state] || 'Sent'}</span>` : F.sent ? '<span class="s">Sent</span>' : '<span class="s"></span>';
+    const state = F.request ? `<span class="s">${STEP_W[F.request.state] || 'Saved for your agent'}</span>` : F.sent ? '<span class="s">Saved for your agent</span>' : '<span class="s"></span>';
     h += `<a class="row trow spot" data-sig="${esc(F.sig)}"${F.sent ? ' data-sent=""' : ''} href="/watch/finding?sig=${encodeURIComponent(F.sig)}&project=${encodeURIComponent(projectId || '')}" title="${esc(g.words)}"><span class="w"></span><span class="m"></span>${pv(pic, '', 'spot') || tile('spot')}<span class="t">${esc(F.title)}</span>${state}<span class="tm chev">›</span></a>`;
   }
   return h + '</div>';
@@ -1584,7 +1690,7 @@ function fixAll(projectId, D) {
     pop = document.createElement('div');
     pop.className = 'confirm'; pop.id = 'allconfirm';
     pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-labelledby', 'allq'); pop.setAttribute('aria-describedby', 'allwhat');
-    pop.innerHTML = `<p class="q" id="allq">Send all ${n} to your agent?</p><p class="small" id="allwhat">Your agent gets one request with every finding below and decides how to fix each.</p><p class="err" id="allerr"></p>`
+    pop.innerHTML = `<p class="q" id="allq">Send all ${n} to your agent?</p><p class="small" id="allwhat">They go in one request, saved in this folder. Your agent picks it up the next time it works here and decides how to fix each.</p><p class="err" id="allerr"></p>`
       + `<div class="btnrow"><button class="rt-btn go" type="button" id="allyes">Send all ${n}</button><button class="rt-quiet" type="button" id="allno">Cancel</button></div>`;
     box.appendChild(pop);
     pop.onclick = ev => ev.stopPropagation();
@@ -1609,8 +1715,10 @@ function fixAll(projectId, D) {
     pop.querySelector('#allyes').focus();
   };
   const n = count(), left = unsent();
-  box.innerHTML = !n ? '' : left ? `<button class="rt-btn go" id="fixall" type="button" aria-haspopup="dialog" aria-expanded="false">${n === 1 ? 'Fix it' : `Fix all ${n}`}</button>`
-    : `<span class="done" role="status">${esc((D.all && D.all.line) || `Sent ${n} to your agent`)}</span>`;
+  // One main action on the screen: while the card's own move is the accent, Fix all stays quiet beside the list.
+  const main = !!app.querySelector('.home #move.go, .home [data-checkagain].go');
+  box.innerHTML = !n ? '' : left ? `<button class="rt-btn${main ? '' : ' go'}" id="fixall" type="button" aria-haspopup="dialog" aria-expanded="false">${n === 1 ? 'Fix it' : `Fix all ${n}`}</button>`
+    : `<span class="done" role="status">${esc((D.all && D.all.line) || `Saved ${n} for your agent`)}</span>`;
   const b = document.getElementById('fixall'); if (b) b.onclick = ask;
 }
 
@@ -1639,19 +1747,25 @@ async function runPage() {
   paint(`<div class="col wide"><div class="rtop"><a class="back" id="rback" href="/watch">‹ ${esc(word)}</a><span class="btns" id="trybtns"><button class="rt-quiet trybtn" id="tryit" type="button">Try it yourself</button><button class="rt-quiet trybtn" id="trynext" type="button" hidden>Next</button></span></div><p class="tried" id="trysent"></p><div id="runbody"></div></div>`);
   const $ = s => document.getElementById(s);
   const chev = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  /** Next, in the video: a quiet pill; at the end it names the next test and counts down. */
+  /** Next, in full screen only (where the card under the video is out of sight): a quiet pill; at the end it names the
+      next test. Out of full screen nothing is drawn over the app's own picture: the card under the video is Next, and
+      at the end of a test it says the next one is coming. */
   const pill = () => {
     const n = R[at + 1];
     if (!n) return `<button class="vnext" id="nextv" type="button">Finish ${chev}</button>`;
     return soon ? `<button class="vnext soon" id="nextv" type="button"><span class="vt">Next</span><b>${esc(n.short || n.title)}</b>${chev}</button>`
       : `<button class="vnext" id="nextv" type="button" title="Next: ${esc(n.short || n.title)}">Next ${chev}</button>`;
   };
-  const drawPill = () => { const old = $('nextv'); if (!old) return; const hid = old.hidden; old.outerHTML = pill(); $('nextv').onclick = skip; $('nextv').hidden = hid; };
+  const drawPill = () => {
+    const old = $('nextv'); if (old) { const hid = old.hidden; old.outerHTML = pill(); $('nextv').onclick = skip; $('nextv').hidden = hid; }
+    const k = document.querySelector('#upnext .uk'); if (k) k.textContent = soon ? `Playing next · ${at + 2} of ${R.length}` : `Up next · ${at + 2} of ${R.length}`;
+    const u = $('upnext'); if (u) u.classList.toggle('soon', soon);
+  };
   /** The other tests: one card. What plays next, and the way to all of them. */
   const upcard = i => {
     const n = R[i + 1];
     return n ? `<div class="upcard"><button class="uc" id="upnext" type="button">${pv(n.pic) || tile('night')}<span class="ux"><span class="uk">Up next · ${i + 2} of ${R.length}</span><span class="ut">${esc(n.short || n.title)}</span></span></button><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`
-      : `<div class="upcard"><a class="uc" href="/watch">${tile('night')}<span class="ux"><span class="uk">${i + 1} of ${R.length} · the last test</span><span class="ut">Back to ${esc(word.toLowerCase())}</span></span></a><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`;
+      : `<div class="upcard"><a class="uc" href="/watch">${tile('back')}<span class="ux"><span class="uk">That was the last test</span><span class="ut">Back to ${esc(word.toLowerCase())}</span></span></a><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`;
   };
   const resultOf = (x, steps) => {
     if (x.status === 'failed') { const f = steps.find(y => y.result === 'fail'); return ['fail', f ? `Broke at “${f.intent}”` : 'Broke']; }
@@ -1717,17 +1831,23 @@ async function runPage() {
       let hd = '';
       if (y.scenario && y.scenario !== scen) { scen = y.scenario; hd = `<div class="day">${esc(scen)}</div>`; }
       const fail = y.result === 'fail';
-      return hd + `<a class="row step" data-n="${y.n}" data-t="${y.t / 1000}"><span class="m${fail ? ' fail' : ''}">${y.result === 'pass' ? '✓' : fail ? '✕' : ''}</span><span class="t">${esc(y.intent)}${fail && y.note ? `<span class="sn">${esc(y.note)}</span>` : ''}</span><span class="tl">${clock(y.t)} ▸</span></a>`;
+      return hd + `<a class="row step" data-n="${y.n}" data-t="${y.t / 1000}"${y.tEnd != null ? ` data-end="${y.tEnd / 1000}"` : ''}><span class="m${fail ? ' fail' : ''}">${y.result === 'pass' ? '✓' : fail ? '✕' : ''}</span><span class="t">${esc(stepWords(y.intent))}${fail && y.note ? `<span class="sn">${esc(y.note)}</span>` : ''}</span><span class="tl">${st && st.video ? `${clock(y.t)} ▸` : ''}</span></a>`;
     }).join('');
     wave();
     $('rsteps').onclick = e => { const r = e.target.closest('[data-t]'); if (!r || !video) return; video.currentTime = Number(r.dataset.t); line(); draw(); };
-    // The step playing now is the one marked.
+    // The step playing now is the one marked; its ✓ or ✕ shows once the video reaches its result, in step with the picture.
     const line = () => {
       if (!video) return;
       const ms = video.currentTime * 1000; let s = null; for (const y of steps) if (y.t <= ms + 1) s = y;
-      $('rsteps').querySelectorAll('.row.step').forEach(r => r.classList.toggle('playing', !!s && +r.dataset.n === s.n));
+      $('rsteps').querySelectorAll('.row.step').forEach(r => {
+        r.classList.toggle('playing', !!s && +r.dataset.n === s.n);
+        r.classList.toggle('ahead', r.dataset.end != null && video.currentTime < Number(r.dataset.end) && !video.ended);
+      });
     };
-    // No video: the run goes on by itself, unless the person came here to try it.
+    // No video, but a picture of each step: the run still plays, step by step, picture by picture, each with its name.
+    const shots = steps.filter(y => y.screenshot);
+    if ((!st || !st.video) && shots.length && x.session) { stills(i, x.session, shots, steps); return; }
+    // Nothing to show at all: the run goes on by itself, unless the person came here to try it.
     if (!st || !st.video) { $('rsteps').onclick = null; if (auto) nextUp(); return; }
     $('stage').insertAdjacentHTML('afterbegin', `<video id="vid" muted playsinline preload="auto" src="/watch-files/${esc(x.session)}/${esc(st.video)}"></video>`);
     $('stage').querySelector('.empty').remove();
@@ -1748,6 +1868,29 @@ async function runPage() {
     drawNow = draw; draw();
     // Only a browser that will not play on its own stops the run; a play cut short by a hold does not.
     if (auto) video.play().catch(e => { if (e && e.name === 'NotAllowedError') { auto = false; draw(); } });
+  }
+  /** A test with pictures and no video: each step's picture in turn, its name under it, about two and a half
+      seconds each at 1×, Pause and Play as for a video; a step in the list shows its picture. */
+  function stills(i, session, shots, steps) {
+    const stage = $('stage');
+    stage.querySelector('.empty')?.remove();
+    stage.insertAdjacentHTML('afterbegin', `<img class="still" id="still" alt="">`);
+    stage.insertAdjacentHTML('afterend', `<div class="stillbar"><button class="pl-ic" id="stillpp" type="button" aria-label="Pause"></button><p class="stillcap" id="stillcap" aria-live="polite"></p><span class="stillnote">Pictures only: this run kept no video</span></div>`);
+    let k = 0, t = null, playing = auto;
+    const PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>';
+    const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l8 5-8 5z"/></svg>';
+    const show = j => {
+      k = j; const y = shots[j];
+      $('still').src = `/watch-files/${encodeURIComponent(session)}/${y.screenshot}`; $('still').alt = stepWords(y.intent);
+      $('stillcap').textContent = `Step ${y.n} of ${steps.length}: ${stepWords(y.intent)}${y.result === 'fail' ? ' · broke here' : ''}`;
+      $('rsteps').querySelectorAll('.row.step').forEach(r => { r.classList.toggle('playing', +r.dataset.n === y.n); r.classList.toggle('ahead', +r.dataset.n > y.n); });
+    };
+    const pp = () => { $('stillpp').innerHTML = playing ? PAUSE : PLAY; $('stillpp').setAttribute('aria-label', playing ? 'Pause' : 'Play'); };
+    const tick = () => { if (!playing || at !== i) return; if (k + 1 < shots.length) { show(k + 1); t = setTimeout(tick, 2500 / rate); } else nextUp(); };
+    $('stillpp').onclick = () => { playing = !playing; auto = playing; clearTimeout(t); pp(); if (playing) t = setTimeout(tick, 2500 / rate); };
+    $('rsteps').onclick = e => { const r = e.target.closest('[data-n]'); if (!r) return; const j = shots.findIndex(y => y.n === +r.dataset.n); if (j < 0) return; playing = false; auto = false; clearTimeout(t); pp(); show(j); };
+    show(0); pp();
+    if (playing) t = setTimeout(tick, 2500 / rate);
   }
   /** Pause anywhere stops the run going on by itself; Play lets it go on again. */
   function toggle() {
@@ -1815,12 +1958,15 @@ function earlierEvents(A, shortOf = () => null) {
   for (const s of tries) { const g = sittings.at(-1); if (g && Date.parse(s.startedAt) - Date.parse(g.end) < 15 * 60e3) { g.list.push(s); g.end = s.endedAt || s.startedAt; } else sittings.push({ list: [s], end: s.endedAt || s.startedAt }); }
   for (const g of sittings) {
     const steps = g.list.reduce((a, s) => a + s.steps, 0), ok = g.list.reduce((a, s) => a + s.passed, 0), one = g.list.length === 1 ? g.list[0] : null;
-    const name = one ? (shortOf(one.journey) || one.title.replace(/ · tried by hand$/, '')) : `${g.list.length} tests`;
-    ev.push({ at: g.end, kind: 'try', text: `Try it yourself: ${name}`, s: `${ok} of ${steps} steps went as expected`, href: `/watch/${(one || g.list[0]).id}` });
+    const name = one ? (shortOf(one.journey) || one.title.replace(TRIED_RE, '')) : `${g.list.length} tests`;
+    // A test with nothing to press or type was done by Retake, and says so: never "by hand".
+    const retake = g.list.every(s => s.retakeDid);
+    ev.push({ at: g.end, kind: 'try', text: `Try it yourself: ${name}`, s: retake ? `Retake did all ${steps} step${steps === 1 ? '' : 's'}; none needed you` : `${ok} of ${steps} steps went as expected`, href: `/watch/${(one || g.list[0]).id}` });
   }
   for (const r of A.requests || []) {
-    if (r.times[0]) ev.push({ at: r.times[0], kind: 'sent', text: /^[“"]/.test(r.what) ? `Sent ${r.what} to your agent` : `Sent “${r.what}” to your agent`, href: r.href });
-    if (r.state === 'fixed' && r.times[3]) ev.push({ at: r.times[3], kind: 'fixed', text: `Fixed: ${r.what}`, href: r.href });
+    if (r.times[0]) ev.push({ at: r.times[0], kind: 'sent', text: /^[“"]/.test(r.what) ? `Saved ${r.what} for your agent` : `Saved “${r.what}” for your agent`, href: r.href });
+    // Fixed because its test passes again: said by the test, never by the failure it was about.
+    if (r.state === 'fixed' && r.times[3]) ev.push({ at: r.times[3], kind: 'fixed', text: r.passesAgain && r.sessionTitle ? `Fixed: “${r.sessionTitle.replace(TRIED_RE, '')}” passes again` : `Fixed: ${r.what}`, href: r.href });
   }
   return ev.filter(e => e.at && daysAgo(e.at) < 14).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 60);
 }
@@ -1861,7 +2007,7 @@ function signInFor(n, el, done) {
   el.innerHTML = `<div class="signin">${signInForm('lf', '<button type="button" class="rt-quiet" id="lcancel">Not now</button><button class="rt-btn go" type="submit">Save the sign-in</button>')}<p class="small">It stays in ${esc(n.store || 'this computer')}. Your agent goes on with it.</p><p class="err" id="err"></p></div>`;
   const $ = s => document.getElementById(s);
   $('lu').focus();
-  $('code').onclick = () => { $('lt').hidden = false; $('code').remove(); $('lt').focus(); };
+  $('code').onclick = () => { $('lt').hidden = false; $('lthint').hidden = false; $('code').remove(); $('lt').focus(); };
   $('lcancel').onclick = () => { el.innerHTML = ''; done(false); };
   $('lf').onsubmit = async e => {
     e.preventDefault();
@@ -1901,7 +2047,7 @@ async function findingPage() {
   const proof = F.evidence.length > 1 ? F.evidence.slice(1).map(esc).join('<br>')
     : P ? esc(`Step ${P.n}, “${P.intent}”, in “${P.title}”${pic && pic.boxes && pic.boxes.length ? ', boxed in the picture' : ''}.`) : '';
   const pw = provWords(F, P);
-  const actions = F.sent ? `<div class="actions"><span class="done">Sent to your agent</span><button class="rt-quiet" type="button" id="dismiss">Not an issue</button></div>`
+  const actions = F.sent ? `<div class="actions"><span class="done">Saved for your agent</span><button class="rt-quiet" type="button" id="dismiss">Not an issue</button></div>`
     : `<div class="actions"><button class="rt-btn go" type="button" id="send">Send to agent</button><button class="rt-quiet" type="button" id="dismiss">Not an issue</button></div><p class="small err" id="ferr" style="padding:0 4px"></p>`;
   const places = F.places.map(x => {
     const ppic = x.src ? { src: x.src, width: x.width, height: x.height, boxes: [] } : null;
@@ -1933,7 +2079,7 @@ async function requestPage() {
   if (!Q || Q.error) { paint(`<div class="col"><a class="back" href="/watch/activity">‹ Activity</a><p class="muted" style="margin-top:20px">${esc((Q && Q.error) || 'There is no such request.')}</p></div>`); return; }
   document.title = Q.what + ' · Watch';
   const sent = Q.times[0];
-  const kind = `${STEP_W[Q.state]} · sent ${sent ? (daysAgo(sent) === 0 ? 'today' : daysAgo(sent) === 1 ? 'yesterday' : 'on ' + (daysAgo(sent) < 7 ? weekday(sent) : dateWord(sent))) + ' at ' + hm(sent) : ''}`;
+  const kind = `${STEP_W[Q.state]} · saved ${sent ? (daysAgo(sent) === 0 ? 'today' : daysAgo(sent) === 1 ? 'yesterday' : 'on ' + (daysAgo(sent) < 7 ? weekday(sent) : dateWord(sent))) + ' at ' + hm(sent) : ''}`;
   const first = Q.places.find(x => x.pic);
   const places = Q.places.map(x => {
     const inner = `${pv(x.pic, x.href ? 'play' : '') || tile('sent')}<span class="t">${esc(x.text)}</span><span class="s">${x.step ? 'Step ' + x.step : ''}${ph(x.time || '', x.step ? ' · ' : '')}</span><span class="tm">${esc(x.time || '')}</span>`;
@@ -2068,6 +2214,18 @@ async function addApp() {
   if (given) { u.value = given; form.requestSubmit(); }
 }
 
+/** What the look or the adding is doing, from the job: a line, who does the choosing, and how far (0–1) when known. */
+function waitWords(J) {
+  const ai = J.ai === undefined ? '' : J.ai ? `${J.ai}, the AI set up on this Mac, picks what is worth watching from what Retake saw.` : 'No AI is set up on this Mac, so the suggestions come from the pages themselves.';
+  if (J.phase === 'adding') {
+    const A = J.adding || { n: 0, total: 0, title: '' };
+    const line = A.n ? `Running each one once: ${A.n} of ${A.total}, “${A.title}”.` : 'Running each one once.';
+    return { line, who: 'Only the ones that pass are kept. Their first run becomes the normal.', part: A.total ? (A.n - 1) / A.total : 0 };
+  }
+  if (J.choosing) return { line: `Looked at ${J.pages || 'its'} page${J.pages === 1 ? '' : 's'}. Choosing what is worth watching…`, who: ai, part: null };
+  return { line: J.pages ? `Looking around the app: ${J.pages} page${J.pages === 1 ? '' : 's'} so far.` : 'Opening the app…', who: ai, part: null };
+}
+
 async function follow(jobId) {
   clearTimeout(followTimer);
   // A request lost on the way (the computer slept, the window restarted) is asked again.
@@ -2077,10 +2235,15 @@ async function follow(jobId) {
   const key = J.phase + (J.phase === 'adding' || J.phase === 'exploring' ? '' : ':' + J.id);
   if (J.phase === 'exploring' || J.phase === 'adding') {
     if (shown !== key) {
-      app.innerHTML = `<section class="add"><h1 class="display">${esc(J.host)}</h1><p class="wait" id="wait"></p></section>`;
-      typeWait(document.getElementById('wait'), J.phase === 'exploring' ? WAITING.exploring : WAITING.adding);
+      app.innerHTML = `<section class="add"><h1 class="display">${esc(J.host)}</h1><p class="sub" id="wait"></p><span class="addbar" id="addbar"><i></i></span><p class="small" id="waitwho"></p></section>`;
       shown = key;
     }
+    // Where it has got to, said plainly and only changed when it changes: no typing, no going back a stage.
+    const w = waitWords(J);
+    const el = document.getElementById('wait'), who = document.getElementById('waitwho'), bar = document.getElementById('addbar');
+    if (el && el.textContent !== w.line) el.textContent = w.line;
+    if (who && who.textContent !== w.who) who.textContent = w.who;
+    if (bar) { bar.hidden = w.part == null; if (w.part != null) bar.firstChild.style.width = Math.round(w.part * 100) + '%'; }
     followTimer = setTimeout(() => follow(jobId), 1000);
     return;
   }
@@ -2099,8 +2262,9 @@ async function follow(jobId) {
 const signInForm = (id, extra = '') => `<form id="${id}" class="fields" autocomplete="on">
     <input id="lu" class="field" type="email" autocomplete="username" placeholder="Username or email" aria-label="Username or email">
     <input id="lp" class="field" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
-    <input id="lt" class="field" type="password" autocomplete="off" placeholder="Authenticator key (the setup key, not a code)" aria-label="Authenticator key" hidden>
-    <div class="btnrow"><button type="button" class="rt-quiet" id="code">It asks for a code</button><span class="sp"></span>${extra}</div>
+    <input id="lt" class="field" type="password" autocomplete="off" placeholder="The key you got when you set up the code app" aria-label="The key from setting up the code app" hidden>
+    <p class="hint" id="lthint" hidden>Not today’s 6-digit code: the longer key shown once, when the account’s code app was set up. Retake makes each code from it.</p>
+    <div class="btnrow"><button type="button" class="linkbtn" id="code">Does it ask for a code from an app?</button><span class="sp"></span>${extra}</div>
   </form>`;
 
 /** Save a sign-in for a site, here: the form, and a quiet way to do it in a terminal instead. */
@@ -2108,13 +2272,10 @@ async function signInInline(url, el, done) {
   const req = await api('/api/logins/request', { url, why: 'A journey needs a sign-in. Use a test account.', asker: 'window' });
   const pending = await api('/api/logins/pending').catch(() => []);
   const store = (pending.find(x => x.id === req.id) || {}).store || 'this computer';
-  const cmd = 'retake login ' + url;
-  el.innerHTML = `<div class="signin">${signInForm('lf', '<button type="button" class="rt-quiet" id="lcancel">Not now</button><button class="rt-btn go" type="submit">Save the sign-in</button>')}<p class="small">It stays in ${esc(store)}. The next run signs in with it. <button type="button" class="rt-quiet" id="lterm" style="padding:0;font-size:inherit">Use the terminal instead</button></p><p class="cmd" id="lcmd" hidden><code>${esc(cmd)}</code><button type="button" class="rt-quiet" id="lcopy">Copy</button></p><p class="err" id="err"></p></div>`;
+  el.innerHTML = `<div class="signin">${signInForm('lf', '<button type="button" class="rt-quiet" id="lcancel">Not now</button><button class="rt-btn go" type="submit">Save the sign-in</button>')}<p class="small">Use a test account, not your own. It stays in ${esc(store)}, and the next run signs in with it.</p><p class="err" id="err"></p></div>`;
   const $ = s => document.getElementById(s);
   $('lu').focus();
-  $('code').onclick = () => { $('lt').hidden = false; $('code').remove(); $('lt').focus(); };
-  $('lterm').onclick = () => { $('lcmd').hidden = false; $('lterm').remove(); };
-  $('lcopy').onclick = () => navigator.clipboard.writeText(cmd).then(() => { $('lcopy').textContent = 'Copied'; }).catch(() => {});
+  $('code').onclick = () => { $('lt').hidden = false; $('lthint').hidden = false; $('code').remove(); $('lt').focus(); };
   $('lcancel').onclick = async () => { await api(`/api/logins/${req.id}/cancel`, {}).catch(() => {}); el.innerHTML = ''; done(false); };
   $('lf').onsubmit = async e => {
     e.preventDefault();
@@ -2134,13 +2295,13 @@ async function signInStep(J) {
   const store = (pending.find(x => x.id === req.id) || {}).store || 'this computer';
   app.innerHTML = `<section class="add">
       <h1 class="display">This app needs a sign-in.</h1>
-      <p class="sub">Use a test account. It stays in ${esc(store)}, and journeys sign in with it.</p>
-      ${signInForm('lf', '<button type="button" class="rt-quiet" id="skip">Not now</button><button class="rt-btn go" type="submit">Save and look again</button>')}
+      <p class="sub">Use a test account, not your own: every check signs in with it. It stays in ${esc(store)}.</p>
+      ${signInForm('lf', '<button type="button" class="rt-quiet" id="skip" title="Only the pages before the sign-in are looked at">Look without signing in</button><button class="rt-btn go" type="submit">Save and look again</button>')}
       <p class="err" id="err"></p>
     </section>`;
   const $ = s => document.getElementById(s);
   $('lu').focus();
-  $('code').onclick = () => { $('lt').hidden = false; $('code').remove(); $('lt').focus(); };
+  $('code').onclick = () => { $('lt').hidden = false; $('lthint').hidden = false; $('code').remove(); $('lt').focus(); };
   $('skip').onclick = async () => { await api(`/api/logins/${req.id}/cancel`, {}).catch(() => {}); await api(`/api/watch/suggest/${J.id}/continue`, { skip: true }); shown = null; follow(J.id); };
   $('lf').onsubmit = async e => {
     e.preventDefault();
@@ -2153,7 +2314,7 @@ async function signInStep(J) {
   };
 }
 
-function proposals(J) {
+function proposals(J, keep) {
   if (!J.proposals.length) {
     app.innerHTML = `<section class="add"><h1 class="display">${esc(J.host)}</h1><p class="sub">Nothing worth watching was found there${J.signIn && !J.signedIn ? ' before the sign-in' : ''}.</p><div class="btnrow"><a class="rt-btn go" href="/watch/add">Try another address</a></div></section>`;
     return;
@@ -2163,19 +2324,45 @@ function proposals(J) {
   // Which project they go in: decided when the site is already watched; otherwise a new one, unless picked.
   const into = J.projectDecided ? `<span class="into">Adds to ${esc(J.projectDecided.name)}</span>`
     : J.projects && J.projects.length ? `<label class="into">Add to <select id="into"><option value="">${esc(J.newProject.name)} (new)</option>${J.projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>` : '';
+  // A tag only where it tells rows apart: "Changes data" on the few that do; nothing when every row only reads.
+  const mixed = J.proposals.some(p => p.changes === 'data');
+  // Ticked: what the person had ticked (kept across a redraw), else what Retake ticked to start with.
+  const isTicked = p => keep ? (keep.has(p.title) || (p.own && !keep.seen.has(p.title))) : p.ticked;
+  // Why what is ticked is ticked, said of what is really ticked.
+  const own = J.proposals.some(p => p.own && !p.watched && isTicked(p));
+  const start = J.proposals.find(p => isTicked(p) && !p.watched);
+  const runs = 'Each one you add runs once now, and only those that pass are kept.';
+  const why = own ? `Your test is ticked. ${runs}` : start ? `“${start.title}” is ticked to start with: one test is enough to see how Watch works. Tick any others you want. ${runs}` : `Tick the ones you want. ${runs}`;
   app.innerHTML = `<section class="add wide">
-      <h1 class="display">Worth watching on ${esc(J.host)}</h1>${note}
+      <h1 class="display">Worth watching on ${esc(J.host)}</h1>${note}<p class="sub">${esc(why)}</p>
       <ul class="picks">${J.proposals.map((p, i) => {
         const why = p.watched ? ' · Already watched' : p.noAccount ? ' · Needs the test account' : '';
-        return `<li><label><input type="checkbox" value="${i + 1}"${p.ticked ? ' checked' : ''}${p.watched ? ' disabled' : ''}><span class="pt">${esc(p.title)}</span><span class="pk ${p.changes === 'data' ? 'data' : ''}">${p.changes === 'data' ? 'Changes data' : 'Reads only'}</span><span class="pc">${esc(p.checks)}${esc(why)}</span></label></li>`;
+        const tag = p.own ? '<span class="pk own">Yours</span>' : mixed && p.changes === 'data' ? '<span class="pk data">Changes data</span>' : '<span class="pk"></span>';
+        return `<li><label><input type="checkbox" value="${i + 1}"${isTicked(p) && !p.watched ? ' checked' : ''}${p.watched ? ' disabled' : ''}><span class="pt">${esc(p.title)}</span>${tag}<span class="pc">${esc(p.checks)}${esc(why)}</span></label></li>`;
       }).join('')}</ul>
-      <div class="btnrow">${into}<span class="sp"></span><button class="rt-btn go" id="addb">Add journeys</button></div>
+      ${J.ai ? `<form class="own" id="ownf"><label class="ownl" for="ownw">Or describe a test in your own words</label><div class="ownrow"><input id="ownw" type="text" autocomplete="off" spellcheck="true" maxlength="400" placeholder="e.g. the ticket keeps its owner after a refresh" aria-describedby="ownerr"><button class="rt-btn" type="submit" id="ownb">Write it</button></div><p class="small" id="ownsaid">${esc(J.ai)}, the AI set up on this Mac, writes its steps from what Retake saw. It is added to the list above.</p><p class="err" id="ownerr">${esc(J.describeError || '')}</p></form>` : ''}
+      <div class="btnrow">${into}<span class="sp"></span><button class="rt-btn go" id="addb">Add</button></div>
       <p class="err" id="err"></p>
     </section>`;
   const boxes = [...app.querySelectorAll('ul.picks input')];
   const btn = document.getElementById('addb');
-  const sync = () => { btn.disabled = !boxes.some(b => b.checked); };
+  // The button says how many it adds: "Add 1 test", "Add 3 tests".
+  const sync = () => { const n = boxes.filter(b => b.checked).length; btn.disabled = !n; btn.textContent = n ? `Add ${n} test${n === 1 ? '' : 's'}` : 'Add'; };
   boxes.forEach(b => b.onchange = sync); sync();
+  const of = document.getElementById('ownf');
+  if (of) of.onsubmit = async e => {
+    e.preventDefault();
+    const w = document.getElementById('ownw'), ob = document.getElementById('ownb'), said = document.getElementById('ownsaid'), err = document.getElementById('ownerr');
+    if (!w.value.trim()) { w.focus(); return; }
+    // What is ticked now stays ticked when the list comes back with the new test on it.
+    const k = new Set(boxes.filter(b => b.checked).map(b => J.proposals[Number(b.value) - 1].title)); k.seen = new Set(J.proposals.map(p => p.title));
+    ob.disabled = true; w.disabled = true; err.textContent = ''; said.textContent = `${J.ai} is writing its steps…`;
+    let r = await api(`/api/watch/suggest/${J.id}/describe`, { words: w.value }).catch(() => null);
+    while (r && r.describing) { await new Promise(ok => setTimeout(ok, 1000)); r = await api('/api/watch/suggest/' + J.id).catch(() => null); }
+    if (!r || r.error && !r.id) { ob.disabled = false; w.disabled = false; err.textContent = (r && r.error) || 'It could not be written.'; said.textContent = ''; return; }
+    if (r.describeError) { proposals(r, k); const w2 = document.getElementById('ownw'); if (w2) { w2.value = w.value; w2.focus(); } return; }
+    proposals(r, k);
+  };
   btn.onclick = async () => {
     const pick = boxes.filter(b => b.checked).map(b => Number(b.value));
     const writes = pick.some(n => J.proposals[n - 1].changes === 'data');
@@ -2216,6 +2403,15 @@ function finished(J) {
 }
 
 // ---------- one test: what broke or changed, the one decision it asks for; or, not run yet, Try it yourself ----------
+/** A step's name in words, never an address: "Open /rooms" reads "Open Rooms", "Open /" "Open the home page". */
+function stepWords(intent) {
+  const m = /^Open (\/\S*)$/.exec(String(intent || '').trim());
+  if (!m) return intent;
+  const last = m[1].split(/[?#]/)[0].split('/').filter(Boolean).pop();
+  if (!last) return 'Open the home page';
+  const w = decodeURIComponent(last).replace(/[-_]+/g, ' ');
+  return 'Open ' + w[0].toUpperCase() + w.slice(1);
+}
 /** A sentence's end: no second full stop after one already inside a quote. */
 const stop = s => /[.!?…][”"’)]?$/.test(s) ? s : s + '.';
 /** Text that names a command shows it as one: `retake …` in code. */
@@ -2260,8 +2456,8 @@ async function journey(name) {
     let t = null;
     const draw = () => {
       const left = Math.max(0, Math.ceil((sendAt - Date.now()) / 1000));
-      if (!left) { sent.innerHTML = 'Sent to your agent · <a href="/watch/activity">follow it in Activity</a>'; return; }
-      sent.innerHTML = `Sending to your agent in ${left}s — <button id="undo" type="button">Undo</button>`;
+      if (!left) { sent.innerHTML = SAVED_LINE; return; }
+      sent.innerHTML = `Saving it for your agent in ${left}s — <button id="undo" type="button">Undo</button>`;
       $('undo').onclick = async () => { clearTimeout(t); await api(`/api/watch/${J.session}/fix/undo`, {}); if (fl && fl.flag) await api(`/api/watch/${J.session}/flag/remove`, { n: fl.flag.n }); sent.textContent = ''; tell.disabled = false; };
       t = setTimeout(draw, 500);
     };
@@ -2297,7 +2493,7 @@ function followTry(out, btn) {
     if (!out.isConnected) { clearTimeout(waitTimer); return; }
     const s = await api('/api/watch/try').catch(() => null);
     if (s && s.open) {
-      if (s.now && (s.now.step || !waiting)) plain(`You’re trying ${quote(s.now.title)} in the browser.`);
+      if (s.now && (s.now.step || !waiting)) plain(`You’re trying ${quote(s.now.title)} in the browser window Retake opened on this Mac.`);
       // Still nothing on screen after a minute: say so plainly, with what to look for.
       else if (waiting && Date.now() - t0 > 60_000) plain('The browser hasn’t shown the test yet. It may be behind this window.');
       setTimeout(tick, 1000);
@@ -2306,7 +2502,11 @@ function followTry(out, btn) {
     btn.disabled = false;
     const t = s && s.tried ? s.tried.map(x => quote(x.title)) : [];
     if (waiting && s && !s.open) { plain('The test stopped before its first step.'); return; }
-    if (t.length) plain(`You tried ${t.length === 1 ? t[0] : t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1]}.`);
+    // Only what the person did is "you tried": a test with nothing to press or type, Retake did by itself.
+    const and = xs => xs.length === 1 ? xs[0] : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+    const mine = s.tried.filter(x => x.byRetake !== true).map(x => quote(x.title)), its = s.tried.filter(x => x.byRetake === true).map(x => quote(x.title));
+    const said = [mine.length ? `You tried ${and(mine)}.` : '', its.length ? `${and(its)} ${its.length === 1 ? 'has' : 'have'} nothing to press or type, so Retake did every step itself.` : ''].filter(Boolean).join(' ');
+    if (t.length) plain(said);
   };
   setTimeout(tick, 1000);
 }
@@ -2321,7 +2521,7 @@ async function sessions() {
   const row = s => {
     const bits = [s.steps + (s.steps === 1 ? ' step' : ' steps'), s.failed ? s.failed + ' failed' : '', s.flags ? s.flags + ' flagged' : ''].filter(Boolean).join(' · ');
     const m = s.live ? '<span class="dot" aria-label="Live"></span>' : s.failed ? '✕' : '✓';
-    return `<a class="row vrow" href="/watch/${esc(s.id)}"><span class="m${s.failed && !s.live ? ' fail' : ''}">${m}</span>${pv(s.pic, '', / · tried by hand$/.test(s.title) ? 'try' : 'night') || tile(/ · tried by hand$/.test(s.title) ? 'try' : 'night')}<span class="t">${esc(s.title)}</span><span class="s">${bits}${ph(hm(s.startedAt))}</span><span class="tm">${hm(s.startedAt)}</span></a>`;
+    return `<a class="row vrow" href="/watch/${esc(s.id)}"><span class="m${s.failed && !s.live ? ' fail' : ''}">${m}</span>${pv(s.pic, '', TRIED_RE.test(s.title) ? 'try' : 'night') || tile(TRIED_RE.test(s.title) ? 'try' : 'night')}<span class="t">${esc(s.title)}</span><span class="s">${bits}${ph(hm(s.startedAt))}</span><span class="tm">${hm(s.startedAt)}</span></a>`;
   };
   const part = (title, list) => {
     if (!list.length) return '';
@@ -2439,7 +2639,7 @@ function session(id) {
     const u = (s && s.url) || '';
     $('wurl').textContent = u.replace(/^https?:\/\//, '');
     if (!s) { $('now').textContent = mode === 'live' ? (S.scenario || 'Starting…') : ''; $('verdict').textContent = ''; return; }
-    $('now').innerHTML = `${esc(s.intent)}${s.expect ? ` <span class="exp">— expecting ${esc(s.expect.replace(/^[A-Z](?![A-Z])/, c => c.toLowerCase()))}</span>` : ''}`;
+    $('now').innerHTML = `${esc(stepWords(s.intent))}${s.expect ? ` <span class="exp">— expecting ${esc(s.expect.replace(/^[A-Z](?![A-Z])/, c => c.toLowerCase()))}</span>` : ''}`;
     const v = $('verdict');
     if (running || !s.result) { v.className = 'verdict'; v.textContent = ''; return; }
     v.className = 'verdict ' + s.result;
@@ -2458,7 +2658,7 @@ function session(id) {
       const cls = fl.length ? 'flagged' : s.result || 'running';
       const m = fl.length ? '⚑' : s.result === 'pass' ? '✓' : s.result === 'fail' ? '✕' : '';
       const notes = fl.filter(f => f.note || f.fixStatus).map(f => `<span class="n">${f.note ? '“' + esc(f.note) + '”' : 'Unclear'}${f.fixStatus ? ' · ' + esc(f.fixStatus) : ''}</span>`).join('');
-      out += `<li class="${cls}${here && here.n === s.n ? ' here' : ''}" ${mode === 'replay' ? `data-t="${s.t / 1000}"` : ''}>${head}<span class="srow"><span class="m">${m}</span><span>${esc(s.intent)}${notes}</span></span></li>`;
+      out += `<li class="${cls}${here && here.n === s.n ? ' here' : ''}" ${mode === 'replay' ? `data-t="${s.t / 1000}"` : ''}>${head}<span class="srow"><span class="m">${m}</span><span>${esc(stepWords(s.intent))}${notes}</span></span></li>`;
     }
     const el = $('steps');
     if (el.innerHTML !== out) el.innerHTML = out;
@@ -2467,7 +2667,7 @@ function session(id) {
   function renderMarks() {
     if (!video || !video.duration) return;
     const d = video.duration, pct = ms => Math.min(100, (ms / 1000) / d * 100) + '%';
-    $('marks').innerHTML = S.steps.map(s => `<div class="mark ${s.result === 'fail' ? 'fail' : ''}" data-t="${s.t / 1000}" title="${esc(s.intent)}" style="left:${pct(s.t)}"></div>`).join('')
+    $('marks').innerHTML = S.steps.map(s => `<div class="mark ${s.result === 'fail' ? 'fail' : ''}" data-t="${s.t / 1000}" title="${esc(stepWords(s.intent))}" style="left:${pct(s.t)}"></div>`).join('')
       + S.flags.map(f => `<div class="flag" title="${esc(f.note || 'Unclear')}" style="left:${pct(f.time * 1000)}"></div>`).join('');
     renderHead();
   }
@@ -2482,9 +2682,9 @@ function session(id) {
     const fl = $('fixline'), pf = S.fix.pending;
     clearInterval(ticking);
     if (pf) {
-      const draw = () => { const left = Math.max(0, Math.ceil((pf.sendAt - Date.now()) / 1000)); fl.innerHTML = `Sending ${pf.notes} note${pf.notes === 1 ? '' : 's'} to fix in ${left}s — <button id="undo">Undo</button>`; $('undo').onclick = () => api(`/api/watch/${id}/fix/undo`, {}); };
+      const draw = () => { const left = Math.max(0, Math.ceil((pf.sendAt - Date.now()) / 1000)); fl.innerHTML = `Saving ${pf.notes} note${pf.notes === 1 ? '' : 's'} for your agent in ${left}s — <button id="undo">Undo</button>`; $('undo').onclick = () => api(`/api/watch/${id}/fix/undo`, {}); };
       draw(); ticking = setInterval(draw, 500);
-    } else if (S.fix.last) fl.textContent = `Sent ${S.fix.last.notes} note${S.fix.last.notes === 1 ? '' : 's'} to fix.`;
+    } else if (S.fix.last) fl.textContent = `Saved ${S.fix.last.notes} note${S.fix.last.notes === 1 ? '' : 's'} for your agent. It picks them up the next time it works in this folder.`;
     else fl.textContent = '';
   }
 

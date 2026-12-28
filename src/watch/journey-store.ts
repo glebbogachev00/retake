@@ -69,6 +69,15 @@ export function pickJourneys<J extends { name: string; file: string; folder?: st
   throw new Error(`no journey or project called "${w}"${all.length ? ` — there are: ${all.map((j) => j.name).join(", ")}` : " — a journey is a script at watch/<name>.mjs in this workspace"}`);
 }
 
+// ---------- Try it yourself ----------
+
+/** A session's title once it is saved: "· tried by hand" only when the person had something to do. */
+export const TRIED_BY_HAND = " · tried by hand";
+export const TRIED_BY_RETAKE = " · tried, Retake did every step";
+/** Either ending: a session from Try it yourself. */
+export const TRIED_RE = / · tried(?: by hand|, Retake did every step)$/;
+export const triedTitle = (title: string, asked: number) => `${title}${asked > 0 ? TRIED_BY_HAND : TRIED_BY_RETAKE}`;
+
 // ---------- runs ----------
 
 export type RunRecord = {
@@ -268,6 +277,8 @@ export function journeyLine(last: RunRecord | null, baseline: Baseline | null, n
   if (!last) return "Not run yet";
   if (last.status === "failed") return `Failed ${whenWord(last.at, now)}`;
   if (last.status === "changed") return `Changed ${whenWord(last.at, now)}`;
+  // Its first run had nothing to be unchanged from: it became the normal.
+  if (last.firstRun && last.status === "unchanged") return `First run ${whenWord(last.at, now)}, now the normal`;
   return `Unchanged since ${shortDate(baseline?.acceptedAt ?? last.acceptedAt ?? last.at, now)}`;
 }
 

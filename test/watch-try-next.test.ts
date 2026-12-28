@@ -93,7 +93,7 @@ test("the window: Next appears beside Try it yourself once you press it, takes y
       if (u.pathname === "/api/watch/journeys") return json({ project: "shop", projects: [], journeys: [], run });
       if (u.pathname === "/api/watch/journeys/home/try") return json({ started: "home" });
       // The browser: on the first test, then Next on its card, then closed.
-      if (u.pathname === "/api/watch/try") { polls++; return json(polls < 2 ? { open: true, now: { name: "home", title: "Shop – home", step: true }, tried: [] } : polls < 4 ? { open: true, now: { name: "pay", title: "Pay", step: true }, tried: [] } : { open: false, now: null, tried: [{ name: "home", title: "Shop – home" }, { name: "pay", title: "Pay" }] }); }
+      if (u.pathname === "/api/watch/try") { polls++; return json(polls < 2 ? { open: true, now: { name: "home", title: "Shop – home", step: true }, tried: [] } : polls < 4 ? { open: true, now: { name: "pay", title: "Pay", step: true }, tried: [] } : { open: false, now: null, tried: [{ name: "home", title: "Shop – home", byRetake: false }, { name: "pay", title: "Pay", byRetake: true }] }); }
       if (u.pathname === "/api/watch/journeys/home") return json({ name: "home", title: "Shop – home", line: "Not run yet", status: null, story: null, tryNext: { name: "pay", title: "Pay", href: "/watch/j/pay" } });
       return json({});
     });
@@ -107,9 +107,10 @@ test("the window: Next appears beside Try it yourself once you press it, takes y
     assert.equal(await page.getAttribute("#trynext", "class"), "rt-quiet trybtn", "quiet: the accent is not for it");
     assert.equal(await page.getAttribute("#trynext", "title"), "Next test: Pay");
     assert.equal(await page.isHidden("#nextv"), true, "never two Nexts doing the same thing in one place");
-    await page.waitForFunction(`document.getElementById("trysent").textContent === "You’re trying “Shop – home” in the browser."`, null, { timeout: 5000 });
-    await page.waitForFunction(`document.getElementById("trysent").textContent === "You’re trying “Pay” in the browser."`, null, { timeout: 8000 });
-    await page.waitForFunction(`document.getElementById("trysent").textContent === "You tried “Shop – home” and “Pay”."`, null, { timeout: 8000 });
+    await page.waitForFunction(`document.getElementById("trysent").textContent === "You’re trying “Shop – home” in the browser window Retake opened on this Mac."`, null, { timeout: 5000 });
+    await page.waitForFunction(`document.getElementById("trysent").textContent === "You’re trying “Pay” in the browser window Retake opened on this Mac."`, null, { timeout: 8000 });
+    // Only what the person did is "you tried": "Pay" had nothing to press or type, so Retake did it, and says so.
+    await page.waitForFunction(`document.getElementById("trysent").textContent === "You tried “Shop – home”. “Pay” has nothing to press or type, so Retake did every step itself."`, null, { timeout: 8000 });
     // Next: the next test Try goes on to, passing over this one's phone variant.
     await page.click("#trynext");
     await page.waitForFunction(`location.hash === "#3" && document.querySelector("#steps .nm").textContent === "Pay"`, null, { timeout: 5000 });
@@ -160,7 +161,7 @@ test("pressing Try it yourself: the button waits, a line types while the browser
       }
       // The browser shows its first step: the typing stops and the line says where they are.
       step = true;
-      await page.waitForFunction(`document.getElementById("sent").textContent === "You’re trying “Shop – home” in the browser."`, null, { timeout: 5000 });
+      await page.waitForFunction(`document.getElementById("sent").textContent === "You’re trying “Shop – home” in the browser window Retake opened on this Mac."`, null, { timeout: 5000 });
       assert.equal(await page.getAttribute("#sent", "class"), "said");
       assert.equal(await page.locator("#sent .cur").count(), 0);
       await ctx.close();
@@ -217,6 +218,49 @@ export default async (page, w) => {
     assert.ok(closedAt > 0, "the browser closed");
     const last = saved.find((x) => x.r.journey === "pay")!;
     assert.ok(last.at - closedAt >= 1500, `the window went ${last.at - closedAt} ms before the recording was saved`);
+  } finally {
+    process.env.RETAKE_TRY_AUTOPILOT = env.auto; if (env.auto === undefined) delete process.env.RETAKE_TRY_AUTOPILOT;
+    process.env.FFMPEG_BIN = env.ff; if (env.ff === undefined) delete process.env.FFMPEG_BIN;
+    server.close();
+  }
+});
+
+test("Try it yourself on a test with nothing to press or type is recorded as Retake's doing, never as tried by hand; one with a press is by hand", { timeout: 120_000 }, async () => {
+  const { readMeta } = await import("../src/watch/session.js");
+  const { TRIED_BY_HAND, TRIED_BY_RETAKE, TRIED_RE } = await import("../src/watch/journey-store.js");
+  const server = http.createServer((req, res) => { res.setHeader("content-type", "text/html"); res.end(`<!doctype html><body><h1>Today</h1><button id="buy" onclick="this.textContent='Bought'">Buy</button></body>`); }).listen(0, "127.0.0.1");
+  await new Promise((ok) => server.once("listening", ok));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const root = workspace();
+  // Opening a page and checking it: Retake opens pages for the person, so nothing here is theirs to do.
+  fs.writeFileSync(path.join(root, "watch", "shop", "look.mjs"), `export const title = "Look at today";\nexport const url = "${base}/";\nexport default async (page, w) => {\n  await w.step("Open today", "It opens");\n  await page.goto(url);\n  await w.result(await page.isVisible("h1"), "");\n};\n`);
+  fs.writeFileSync(path.join(root, "watch", "shop", "buy.mjs"), `export const title = "Buy";\nexport const url = "${base}/";\nexport default async (page, w) => {\n  await w.step("Press Buy", "It says bought");\n  await page.goto(url);\n  await page.click("#buy");\n  await w.result((await page.textContent("#buy")) === "Bought", "");\n};\n`);
+  const stub = path.join(root, "no-ffmpeg.sh");
+  fs.writeFileSync(stub, `#!/bin/sh\n[ "$1" = "-version" ] && exit 0\nexit 1\n`, { mode: 0o755 });
+  const env = { auto: process.env.RETAKE_TRY_AUTOPILOT, ff: process.env.FFMPEG_BIN };
+  process.env.RETAKE_TRY_AUTOPILOT = "1";
+  process.env.FFMPEG_BIN = stub;
+  try {
+    const [look] = await tryJourneys({ root, name: "look", file: path.join(root, "watch", "shop", "look.mjs"), out: path.join(root, "outputs"), ui: false });
+    assert.equal(look.asked, 0, "nothing was handed to the person");
+    assert.equal(look.passed, 1);
+    assert.equal(readMeta(look.dir)!.title, `Look at today${TRIED_BY_RETAKE}`, "the record says Retake did it");
+    assert.ok(TRIED_RE.test(readMeta(look.dir)!.title), "still a session from Try it yourself");
+    const [buy] = await tryJourneys({ root, name: "buy", file: path.join(root, "watch", "shop", "buy.mjs"), out: path.join(root, "outputs"), ui: false });
+    assert.equal(buy.asked, 1, "the press was handed over");
+    assert.equal(readMeta(buy.dir)!.title, `Buy${TRIED_BY_HAND}`);
+
+    // The window's answer says which was which, once the browser has closed.
+    const routes = watchRoutes({ root, outRoot: () => path.join(root, "outputs"), token: "t", activity: () => {} });
+    let body = "";
+    const res = { headersSent: false, writeHead: () => {}, end: (b?: string) => { body = b ?? ""; } } as unknown as http.ServerResponse;
+    const u = new URL("http://x/api/watch/activity?project=shop");
+    await routes.handleApi({ method: "GET" } as http.IncomingMessage, res, u, u.pathname, async () => "");
+    const acts = JSON.parse(body) as { sessions: { title: string; byHand: boolean; retakeDid: boolean }[] };
+    const byTitle = Object.fromEntries(acts.sessions.map((x) => [x.title.replace(TRIED_RE, ""), x]));
+    assert.equal(byTitle["Look at today"].retakeDid, true);
+    assert.equal(byTitle["Buy"].retakeDid, false);
+    assert.equal(byTitle["Buy"].byHand, true);
   } finally {
     process.env.RETAKE_TRY_AUTOPILOT = env.auto; if (env.auto === undefined) delete process.env.RETAKE_TRY_AUTOPILOT;
     process.env.FFMPEG_BIN = env.ff; if (env.ff === undefined) delete process.env.FFMPEG_BIN;

@@ -330,14 +330,16 @@ test("Watch the run plays one test after another: at the end Next names the next
   assert.equal(await page.textContent(".upcard .uk"), "Up next · 2 of 2");
   assert.equal(await page.textContent(".upcard .ut"), "Sign in");
   assert.equal(await page.getAttribute(".upcard .ua", "href"), "/watch/tests");
-  // Next lives in the video; at the end it names the next test and counts down.
-  assert.equal((await page.textContent("#stage .vnext"))!.trim(), "Next");
-  await page.waitForSelector(".vnext.soon", { timeout: 10_000 });
-  assert.equal(await page.textContent(".vnext.soon b"), "Sign in");
+  // Nothing is drawn over the app's own picture: the card under the video is Next, and at the end it says
+  // the next test is coming (the pill in the video is for full screen only, where the card is out of sight).
+  assert.equal(await page.isVisible("#stage .vnext"), false);
+  await page.waitForSelector("#upnext.soon", { timeout: 10_000 });
+  assert.equal(await page.textContent(".upcard .uk"), "Playing next · 2 of 2");
+  assert.equal(await page.textContent(".upcard .ut"), "Sign in");
   assert.equal(await page.getAttribute(".pl-pp", "aria-label"), "Pause", "while it is about to go on, the button stops it");
   await page.waitForFunction(`document.querySelector("#steps .nm").textContent === "Sign in"`, null, { timeout: 5_000 });
   assert.equal(new URL(page.url()).hash, "#2");
-  assert.equal(await page.textContent(".upcard .uk"), "2 of 2 · the last test");
+  assert.equal(await page.textContent(".upcard .uk"), "That was the last test", "never a count that reads as a ranking");
   await page.waitForSelector(".theend", { timeout: 10_000 });
   assert.equal((await page.textContent(".theend h1"))!.trim(), "That’s the run.");
   assert.equal(await page.getAttribute(".theend a", "href"), "/watch", "a way home");
@@ -390,8 +392,10 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   const text = (sel: string) => page.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
   // Did it pass: the instrument. Whose results, how many need you, the readings, when it was checked and is next.
   assert.equal(await page.textContent(".ins-whose"), "Latest results", "one heading, at rest and during a run");
-  assert.deepEqual(await text(".ins .ins-k"), ["Need you"]);
-  assert.equal(await page.textContent(".ins-big"), "2");
+  // Something broke: the problem and its one move lead the panel, loudest; the numbers sit quietly under them.
+  assert.equal(await page.locator(".ins-big").count(), 0, "no big number above the problem");
+  assert.equal(await page.$eval(".ins.has-problem", (e) => e.children[1].matches(".card")), true, "the problem comes first, under the heading");
+  assert.ok(await page.$eval(".ins .card .ct", (e) => parseFloat(getComputedStyle(e).fontSize)) > await page.$eval(".ins-reads dd", (e) => parseFloat(getComputedStyle(e).fontSize)), "the problem is set larger than the numbers");
   assert.deepEqual(await text(".ins-reads:not(.two) > div"), ["Passed1", "Broke1", "Look different1"]);
   assert.deepEqual(await text(".ins-reads.two > div"), ["Checkedtoday at 03:00", "Next checktonight at 03:00"]);
   // What to do next: the problems, the first with the one ink button, the other with its own moves.
@@ -405,7 +409,7 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   assert.deepEqual(await text(".grp .gh"), ["Last night · 03:00–03:02"], "when it ran; how it went is said once, on the left");
   assert.deepEqual(await text(".grp .day"), ["Browsing", "Paying"]);
   const seen = (sel: string) => page.$$eval(sel, (els) => els.map((e) => ((e as HTMLElement).innerText ?? "").replace(/\s+/g, "").trim()));
-  assert.deepEqual(await seen(".tcard"), ["Home✓Passed·watched22s2steps", "Pay△Looksdifferent1min15s4steps", "Pay,onaphone✕Brokeatstep130s3steps"], "each card: its name, how it went, how long it took, its steps");
+  assert.deepEqual(await seen(".tcard"), ["Home✓Passed·watched22s2steps", "Pay△Looksdifferent1min15s4steps", "Pay,onaphone✕Brokeatstep1of330s3steps"], "each card: its name, how it went, how long it took, its steps");
   assert.equal(await page.getAttribute(".tcard >> nth=1", "href"), "/watch/run#2", "a card plays that test");
   assert.equal(await page.getAttribute(".tcard >> nth=1", "title"), "Changed: “Included” now reads “£40”", "the whole line on hover");
   // A picture on every card: a real frame with Retake's box, or a soft tile where there is none.
@@ -415,7 +419,7 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   // On a phone the cards stand one above the other, each with its time and how it went.
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.$eval(".cards", (e) => getComputedStyle(e).gridTemplateColumns.split(" ").length), 1);
-  assert.deepEqual(await page.$$eval(".tcard .s", (els) => els.map((e) => (e as HTMLElement).innerText.trim())), ["Passed · watched", "Looks different", "Broke at step 1"]);
+  assert.deepEqual(await page.$$eval(".tcard .s", (els) => els.map((e) => (e as HTMLElement).innerText.trim())), ["Passed · watched", "Looks different", "Broke at step 1 of 3"]);
   await ctx.close();
 });
 
