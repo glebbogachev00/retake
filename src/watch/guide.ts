@@ -57,6 +57,9 @@ export type Guide = {
   /** How many times the test handed something to the person (a press, a field, a choice): none means
       Retake did every step itself, and the run was not done by hand. */
   readonly asked: number;
+  /** How many of those the person did themselves: pressed the outlined thing, typed the value. "Do it
+      for me" (or the autopilot) is Retake doing it, and never counts. None: the run was not by hand. */
+  readonly byThem: number;
   /** Retake is between tests: one line on the bar while the next one is made ready. */
   moving(label: string): Promise<void>;
 };
@@ -342,6 +345,8 @@ class Controller {
   stopped = false;
   /** Things handed to the person to do: a press, a field, a choice, a tick. */
   asked = 0;
+  /** Of those, done by the person: never "Do it for me", never the autopilot. */
+  byThem = 0;
   /** The journey has been told (once): from then on its remaining actions, its tidy-up, run by themselves. */
   stopSent = false;
   /** Puts the caret back in the field the card asks for (after Copy, say). */
@@ -413,7 +418,7 @@ class Controller {
         if (process.env.RETAKE_TRY_AUTOPILOT === "1") { await sleep(250); return "doit"; }
         if (got === "stop") { this.stopSent = true; throw new StoppedByPerson(); }
         if (got === "doit") return "doit";
-        if (got === "clicked" || (await done().catch(() => false))) return "them";
+        if (got === "clicked" || (await done().catch(() => false))) { this.byThem++; return "them"; }
         await sleep(POLL_MS);
       }
     } finally {
@@ -597,6 +602,7 @@ export async function startGuide(page: Page, o: { onNote(text: string, step: num
     get n() { return c.state.n; },
     get stopped() { return c.stopped; },
     get asked() { return c.asked; },
+    get byThem() { return c.byThem; },
     async step(intent, expect) { c.state = { ...c.state, n: c.state.n + 1, intent: String(intent ?? ""), expect: String(expect ?? "") }; await c.set({ kind: "idle" }); },
     async result(ok, note) { c.state = { ...c.state, last: { n: c.state.n, ok, note: String(note ?? "") } }; await c.render(); },
     async auto(label, fn) {

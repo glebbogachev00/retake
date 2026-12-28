@@ -13,10 +13,11 @@ import { readRuns, type Baseline } from "./journey-store.js";
 /** A failed run, as the project screen has it. */
 export type OutageRow = { name: string; status: string | null; failAt: number | null; reason: string | null; error: string | null; url?: string | null };
 
-const OUTAGE: { re: RegExp; say: (host: string | null) => string }[] = [
-  { re: /net::ERR_CONNECTION_REFUSED|ECONNREFUSED|The app wasn’t running/i, say: (h) => `The app wasn’t running${h ? ` at ${h}` : ""}, so no test could start.` },
-  { re: /net::ERR_NAME_NOT_RESOLVED|ENOTFOUND|address couldn’t be found/i, say: (h) => `${h ? `The address ${h}` : "The app’s address"} couldn’t be found, so no test could start.` },
-  { re: /net::ERR_CONNECTION_(?:RESET|CLOSED|TIMED_OUT)|net::ERR_TIMED_OUT|ETIMEDOUT/i, say: (h) => `The app${h ? ` at ${h}` : ""} didn’t answer, so no test could start.` },
+/** Said by the app's name ("Larkspur"), never its host or port: an address is not something a person reads. */
+const OUTAGE: { re: RegExp; say: (app: string | null) => string }[] = [
+  { re: /net::ERR_CONNECTION_REFUSED|ECONNREFUSED|The app wasn’t running/i, say: (a) => `${a ?? "The app"} wasn’t running, so no test could start.` },
+  { re: /net::ERR_NAME_NOT_RESOLVED|ENOTFOUND|address couldn’t be found/i, say: (a) => `${a ? `${a}’s` : "The app’s"} address couldn’t be found, so no test could start.` },
+  { re: /net::ERR_CONNECTION_(?:RESET|CLOSED|TIMED_OUT)|net::ERR_TIMED_OUT|ETIMEDOUT/i, say: (a) => `${a ?? "The app"} didn’t answer, so no test could start.` },
 ];
 
 const hostIn = (s: string | null | undefined): string | null => {
@@ -29,7 +30,7 @@ const hostIn = (s: string | null | undefined): string | null => {
  * step for the same reason the app could not be reached, the screen says that once, with its host,
  * instead of a row per test that all say the same. Null otherwise: distinct failures stay distinct.
  */
-export function outageOf(rows: OutageRow[]): { broke: string; host: string | null; names: string[] } | null {
+export function outageOf(rows: OutageRow[], app: string | null = null): { broke: string; host: string | null; names: string[] } | null {
   const ran = rows.filter((r) => r.status && r.status !== "skipped");
   const failed = ran.filter((r) => r.status === "failed");
   if (failed.length < 2 || failed.length !== ran.length) return null;
@@ -40,7 +41,7 @@ export function outageOf(rows: OutageRow[]): { broke: string; host: string | nul
   if (k < 0 || failed.some((r) => kind(r) !== k)) return null;
   const hosts = [...new Set(failed.map((r) => hostIn(r.error) ?? hostIn(r.url)).filter(Boolean))] as string[];
   const host = hosts.length === 1 ? hosts[0] : null;
-  return { broke: OUTAGE[k].say(host), host, names: failed.map((r) => r.name) };
+  return { broke: OUTAGE[k].say(app && app.trim() ? app.trim() : null), host, names: failed.map((r) => r.name) };
 }
 
 /**
@@ -54,6 +55,11 @@ export function fixedOf(root: string, name: string): { since: string; failedAt: 
   while (i >= 0 && runs[i].status !== "failed") i--;
   if (i < 0) return null;
   return { since: runs[i + 1].at, failedAt: runs[i].at };
+}
+
+/** The first run of a test after a moment that did not fail: a request saved before it was answered by it. */
+export function passedAfter(root: string, name: string, iso: string): string | null {
+  return readRuns(root, name).filter((r) => r.at > iso && r.status !== "failed").map((r) => r.at).sort()[0] ?? null;
 }
 
 /** How many steps a test has: this run's, or its normal's when this run stopped before the end. */

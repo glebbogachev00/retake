@@ -175,7 +175,7 @@ test("Activity: what needs you first, each request on one line from Sent to Fixe
     assert.deepEqual(await text(".prow .st4 i"), ["Saved", "Seen", "Working", "Fixed"]);
     assert.deepEqual(await text(".prow .st4 i.cur"), ["Working"]);
     assert.deepEqual(await text(".rows.faded .day"), ["Today"]);
-    assert.deepEqual(await text(".rows.faded .row .t"), ["Saved “Press Pay” failed for your agent", "The run: all 1 passed"]);
+    assert.deepEqual(await text(".rows.faded .row .t"), ["Saved “Press Pay” failed for your agent", "The run: it passed"]);
     // Answering it, right there.
     await page.click("[data-signin='l1']");
     await page.fill("#lu", "tester@shop.test");

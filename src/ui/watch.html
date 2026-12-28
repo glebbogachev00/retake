@@ -176,6 +176,9 @@
   .home .ins-big { margin:2px 0 0; font-size:64px; font-weight:600; line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
   .home .ins-big.fail { color:var(--fail); }
   .home .ins-big.chg { color:var(--amber-ink); }
+  /* A test an outage stopped: its last good picture, dimmed, under "Couldn't start"; nothing blank. */
+  .home .tframe.dim { opacity:.42; filter:grayscale(.6); }
+  .home .ins-none { margin:0; font-size:22px; font-weight:600; line-height:1.3; letter-spacing:-.01em; }
   .home .ins-reads { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; margin:22px 0 0; padding-top:18px; border-top:1px solid var(--line-dark); }
   .home .ins-reads.two { grid-template-columns:repeat(2, minmax(0,1fr)); margin-top:18px; }
   .home .ins-reads > div { margin:0; }
@@ -203,6 +206,27 @@
   .stillcap { margin:0; flex:1; min-width:0; font-weight:600; }
   .stillnote { font-size:var(--small); color:var(--muted); }
   .row.step.ahead .m { visibility:hidden; }
+  /* What a replay marks over the picture: the part that is wrong brought forward, the rest dimmed a little. */
+  .mk-layer { position:absolute; inset:0; pointer-events:none; z-index:2; }
+  /* While the reason shows, nothing else sits on the picture: Play is the button under it. */
+  .screen.mk-on .pl-big, .screen.beat .pl-big { display:none !important; }
+  .mk-layer .mk-box { position:absolute; box-sizing:content-box; border:3px solid var(--fail); border-radius:8px; margin:-9px 0 0 -9px; padding:6px; }
+  .mk-layer.chg .mk-box { border-color:var(--amber); }
+  .mk-layer .mk-box.first { box-shadow:0 0 0 9999px rgba(22,23,19,.34); }
+  .mk-layer .mk-dim { position:absolute; inset:0; background:rgba(22,23,19,.22); }
+  .mk-layer .mk-say { position:absolute; margin:0; max-width:min(420px, 86%); padding:9px 13px; border-radius:10px; background:var(--fail); color:#fff; font:600 15px/1.35 var(--sans); box-shadow:0 10px 28px -12px rgba(0,0,0,.55); }
+  .mk-layer.chg .mk-say { background:#1D1C1A; color:#fff; }
+  .screen .mk-say.mk-foot { position:absolute; left:8px; right:8px; bottom:8px; z-index:3; margin:0; padding:8px 11px; border-radius:9px; background:var(--fail); color:#fff; font:600 14px/1.35 var(--sans); pointer-events:none; }
+  .screen .mk-say.mk-foot.chg { background:#1D1C1A; }
+  .mk-layer .mk-cur { position:absolute; width:28px; height:32px; margin:-2px 0 0 -3px; opacity:0; transition:left .55s cubic-bezier(.3,.7,.2,1), top .55s cubic-bezier(.3,.7,.2,1), opacity .2s; filter:drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+  .mk-layer .mk-cur.on { opacity:1; }
+  .mk-layer .mk-cur svg { width:28px; height:32px; display:block; position:relative; z-index:1; }
+  .mk-layer .mk-cur i { position:absolute; left:3px; top:2px; width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%; border:3px solid #E8A33D; background:rgba(232,163,61,.18); opacity:0; transform:scale(.3); }
+  .mk-layer .mk-cur.click i { animation:mkring .8s ease-out; }
+  @keyframes mkring { 0% { opacity:1; transform:scale(.3); } 100% { opacity:0; transform:scale(1.2); } }
+  @media (prefers-reduced-motion: reduce) { .mk-layer .mk-cur { transition:none; } .mk-layer .mk-cur.click i { animation:none; opacity:.9; transform:scale(1); } }
+  .screen video, .screen img.still { transition:transform .5s var(--ease); }
+  .row.step.fold .t { color:var(--muted); }
   /* Out of full screen the card under the video is Next: nothing sits on the app's own picture. */
   .screen .vnext { display:none !important; }
   .pl-fullhost:fullscreen .screen .vnext { display:inline-flex !important; }
@@ -218,7 +242,9 @@
   .home .ins.has-problem .ins-reads { margin-top:18px; }
   .home .ins.has-problem .ins-reads dd { font-size:var(--body); font-weight:500; }
   .home .ins-again { margin:10px 0 0; }
-  .home .ins-again .rt-quiet { padding:0; }
+  /* At rest (when, next, Check again) and during a run (what it is on, how far): one height, so nothing under it moves. */
+  .home .ins-run { min-height:125px; box-sizing:border-box; }
+  .home .ins-again .rt-btn { min-height:34px; padding:5px 14px; }
   .home .ins-rest .said:empty { display:none; }
   .home .ins-row.ok .ins-name { font-weight:500; }
   .home .mk.ok { color:var(--pass); }
@@ -1105,7 +1131,7 @@ function statusOf(x, seen, phone = '') {
   const p = ph(phone);
   if (x.status === 'failed') return `<span class="s fail">${x.failAt ? `Broke at step ${x.failAt}${(x.of || x.steps) > 1 ? ` of ${x.of || x.steps}` : ''}` : 'Broke'}${p}</span>`;
   if (x.status === 'changed') return `<span class="s">Looks different${w}${p}</span>`;
-  if (x.status === 'unchanged') return `<span class="s">${x.fixed && daysAgo(x.fixed.since) <= 1 ? `Fixed at ${esc(x.fixed.at)}` : x.firstRun ? 'Passed its first run' : 'Passed'}${w}${p}</span>`;
+  if (x.status === 'unchanged') return `<span class="s">${x.fixed && daysAgo(x.fixed.since) <= 1 ? `${x.fixed.recovered ? 'Passes again' : 'Fixed'} at ${esc(x.fixed.at)}` : x.firstRun ? 'Passed its first run' : 'Passed'}${w}${p}</span>`;
   if (x.status === 'skipped') return `<span class="s">Skipped${p}</span>`;
   return `<span class="s">Open to try it${p}</span>`;
 }
@@ -1192,7 +1218,9 @@ function homeParts() {
   // Your agent, today: what needs you, then what it is working on.
   // A request about a test that passes again since it was saved is done with: it folds into the Fixed line, never sits open above the passing run.
   const passesSince = r => { const x = r.journey && R.find(y => y.name === r.journey); return !!(x && x.fixed && r.times[0] && x.fixed.since > r.times[0]); };
-  const today = (A.requests || []).filter(r => r.state !== 'fixed' && !passesSince(r) && r.times.some(t => t && daysAgo(t) === 0));
+  // One row per test: its newest open request.
+  const seenTest = new Set();
+  const today = (A.requests || []).filter(r => r.state !== 'fixed' && !passesSince(r) && r.times.some(t => t && daysAgo(t) === 0)).filter(r => { const k = r.journey || r.session + r.request; if (seenTest.has(k)) return false; seenTest.add(k); return true; });
   let agent = '';
   if (needs.length || today.length) {
     agent += `<section class="grp" data-part="agent"><h2 class="gh"><span>Your agent</span><span class="gx">today</span></h2>`;
@@ -1220,19 +1248,23 @@ function homeParts() {
     const [m0, mc0, w0] = x.status ? markOf(x) : ['–', '', ''];
     // The one being checked has no result yet: no mark of the last run's, no edge, the run's dot and its words.
     const [m, mc] = now || wait ? ['', ''] : [m0, mc0];
-    const lastTime = (w0 || 'Not run').replace(/^./, (c) => c.toLowerCase());
+    // An outage stopped it before it could start: it says so, now and while a run checks it again, and shows no blank frame.
+    const stoppedByOutage = x.status === 'failed' && !!J.outage && J.outage.names.includes(x.name);
+    const lastTime = stoppedByOutage ? 'couldn’t start' : (w0 || 'Not run').replace(/^./, (c) => c.toLowerCase());
     // A phone's screen is shown whole, upright, inside the same frame: never cropped.
     const tall = x.pic && x.pic.height > x.pic.width;
     const vid = x.video ? ` data-video="${esc(x.video)}"${x.moment != null ? ` data-moment="${x.moment}"` : ''}` : '';
     // How it went, with its real specs: the result, how long it took, how many steps.
     const nSteps = x.of || x.steps;
     const specs = [lenWords(x.seconds), nSteps ? `${nSteps} step${nSteps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
-    const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(lastTime)}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : statusOf(x, seen);
-    return `<a class="tcard${mc ? ' ' + mc : ''}${now ? ' now' : ''}${wait ? ' waiting' : ''}${tall ? ' tall' : ''}" data-journey="${esc(x.name)}" data-status="${esc(x.status || 'none')}" href="${href}" title="${esc(fullLine(x, S))}"${vid}>`
-      + `<span class="tframe">${pv(x.pic, 'big', kind) || tile(kind)}</span>`
+    // Stopped by an outage before it could start: the test is fine, its frame is blank. It says so, with no blank picture.
+    const down = !now && !wait && stoppedByOutage;
+    const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(lastTime)}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : down ? '<span class="s">Couldn’t start</span>' : statusOf(x, seen);
+    return `<a class="tcard${mc && !down ? ' ' + mc : ''}${now ? ' now' : ''}${wait ? ' waiting' : ''}${tall && !down ? ' tall' : ''}" data-journey="${esc(x.name)}" data-status="${esc(x.status || 'none')}" href="${href}" title="${esc(fullLine(x, S))}"${stoppedByOutage ? '' : vid}>`
+      + `<span class="tframe${stoppedByOutage ? ' dim' : ''}">${stoppedByOutage ? (x.lastGood ? pv(x.lastGood, 'big', kind) : '') : pv(x.pic, 'big', kind) || tile(kind)}</span>`
       + `<span class="tbody"><span class="tt">${esc(x.short || x.title)}</span>`
       + `<span class="tab">${esc(x.about || '')}</span>`
-      + `<span class="tmeta">${m ? `<span class="m ${mc}" aria-hidden="true">${m}</span>` : ''}${result}${now || wait ? '' : specs}</span></span></a>`;
+      + `<span class="tmeta">${m && !down ? `<span class="m ${mc}" aria-hidden="true">${m}</span>` : ''}${result}${now || wait || down ? '' : specs}</span></span></a>`;
   };
   let rows = '', ch = null, inCards = false;
   const close = () => { if (inCards) { rows += '</div>'; inCards = false; } };
@@ -1297,14 +1329,15 @@ function drawHome() {
     const m = /^(?:Checked (.+?)|Not checked yet) · (?:next check (.+)|no regular check set up)$/.exec(J.status || '');
     const checked = m ? (m[1] || 'Not yet') : (at ? at[1] : '');
     const next = m ? (m[2] || 'When you check again') : (at ? at[2] : '');
-    when = m || at ? `<div class="check ins-run ins-rest" data-part="status"><dl class="ins-reads two"><div><dt>Checked</dt><dd>${esc(checked)}</dd></div><div><dt>Next check</dt><dd>${esc(next)}</dd></div></dl>${J.outage || !P.ran.length || (counts.broke && toldKey(J.project)) ? '' : `<p class="ins-again">${checkAgainBtn(J)}</p>`}<p class="said" id="againsaid"></p></div>`
+    when = m || at ? `<div class="check ins-run ins-rest" data-part="status"><dl class="ins-reads two"><div><dt>Checked</dt><dd>${esc(checked)}</dd></div><div><dt>Next check</dt><dd>${esc(next)}</dd></div></dl>${J.outage || !P.ran.length || (counts.broke && toldKey(J.project)) ? '' : `<p class="ins-again">${checkAgainBtn(J, 'rt-btn')}</p>`}<p class="said" id="againsaid"></p></div>`
       : `<p class="check ins-k" data-part="status">${esc(J.status || '')}</p>`;
   }
   // Something broke: the problem and its one move are the loudest thing here; the numbers sit quietly under them.
-  const loud = counts.broke > 0 && !C;
+  // Kept through a run too: the sentence stays, the run's progress sits under it.
+  const loud = counts.broke > 0;
   let side = `<section class="ins${loud ? ' has-problem' : ''}" aria-label="How the run went"><h1 class="ins-whose" data-part="headline">${esc(whose)}</h1>`
-    + (loud ? P.card : `<p class="ins-k">${need ? 'Need you' : 'Nothing needs you'}</p><p class="ins-big${counts.broke ? ' fail' : counts.different ? ' chg' : ''}">${need}</p>`)
-    + `<dl class="ins-reads" data-part="marks">${[['Passed', counts.passed], ['Broke', counts.broke], ['Look different', counts.different]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
+    + (loud ? P.card : need ? `<p class="ins-k">Need you</p><p class="ins-big${counts.different ? ' chg' : ''}">${need}</p>` : `<p class="ins-none">Nothing needs you</p>`)
+    + `<dl class="ins-reads" data-part="marks">${[['Passed', counts.passed], [J.outage ? 'Didn’t start' : 'Broke', counts.broke], ['Look different', counts.different]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
     + when + '</section>';
   // The screen's card is the first problem (its next move sends every one that broke); then every other problem,
   // in Watch's own words, with the moves the window has for it.
@@ -1336,7 +1369,7 @@ function drawHome() {
       + `<div class="ins-moves">${accept}<a class="rt-quiet" href="${P.hrefOf(x, i)}" data-journey="${esc(x.name)}">Watch it</a></div></div>`;
   }).join('');
   // Fixed since the last time it broke, while something else still needs a look: said once, quietly, under the problems.
-  const fixedNow = need ? fixedLine(R) : '';
+  const fixedNow = need ? fixedLine(R, J) : '';
   const fixedRow = fixedNow ? `<div class="ins-row ok"><p class="ins-name"><span class="mk ok" aria-hidden="true">✓</span>${esc(fixedNow)}</p></div>` : '';
   side += `<div class="ins-list">${loud ? '' : P.card}${rows}${fixedRow}</div>`;
   let h = `<div class="col wide home" data-part="screen"><div class="beside"><div class="side" data-part="side"><div id="sharebox" data-part="share"></div>${side}`;
@@ -1507,17 +1540,18 @@ function checkedAgain(J) {
 }
 
 /** Tests that failed before and pass again (since today or yesterday), in one sentence: "Fixed: “Sign in” passes again since 16:40". */
-function fixedLine(R) {
-  const fx = R.filter(x => x.fixed && (x.status === 'unchanged' || x.status === 'changed') && daysAgo(x.fixed.since) <= 1);
-  if (!fx.length) return '';
-  const names = fx.map(x => '“' + (x.short || x.title) + '”');
-  const and = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
-  const by = fx.map(x => x.fixed).sort((a, b) => a.since.localeCompare(b.since));
+function fixedLine(R, J) {
+  const recent = R.filter(x => x.fixed && (x.status === 'unchanged' || x.status === 'changed') && daysAgo(x.fixed.since) <= 1);
+  if (!recent.length) return '';
   const when = f => daysAgo(f.since) === 0 ? f.at : 'yesterday at ' + f.at;
-  const ran = R.filter(x => x.status && x.status !== 'skipped').length;
-  // Fixed in one run, every test: said by that run. Otherwise by name, since the last of them passed.
-  if (fx.length > 1 && fx.length === ran) return `Fixed: ${fx.length === 2 ? 'both' : `all ${fx.length}`} pass again, since the run at ${when(by[by.length - 1])}.`;
-  return `Fixed: ${and} ${fx.length === 1 ? 'passes' : 'pass'} again since ${when(by[by.length - 1])}.`;
+  const fx = recent.filter(x => !x.fixed.recovered), back = recent.filter(x => x.fixed.recovered);
+  // A real fix, one plain line: by name for one test; for several, how many and the last, with the names on the cards.
+  if (fx.length === 1) return `Fixed: “${fx[0].short || fx[0].title}” passes again since ${when(fx[0].fixed)}.`;
+  if (fx.length > 1) { const last = fx.map(x => x.fixed).sort((a, b) => a.since.localeCompare(b.since)).at(-1); return `Fixed: ${fx.length} tests pass again, the last at ${when(last)}.`; }
+  // Only the app back after it could not be reached: that fixed nothing, and is said as what it is.
+  const ran = R.filter(x => x.status && x.status !== 'skipped'), ok = ran.filter(x => x.status === 'unchanged' || x.status === 'changed');
+  const app = (J && J.appName) || 'The app';
+  return `${app} is running again: ${ok.length === ran.length ? (ran.length === 1 ? 'it passes' : `all ${ran.length} pass`) : `${ok.length} of ${ran.length} pass`}.`;
 }
 /** Check again: runs the project's tests now, from here; its progress shows on this screen. */
 const checkAgainBtn = (J, cls = 'rt-quiet', words = 'Check again') => J.checking || HS.starting ? '' : `<button class="${cls}" type="button" data-checkagain="">${esc(words)}</button>`;
@@ -1560,7 +1594,7 @@ function homeCard(J, R, S, seen, word) {
   }
   if (!ran.length) return `<section class="card" data-part="card"><p class="ct">Nothing has run yet.</p><p class="cw">Check them now, or open a test to try it yourself.</p><div class="btns">${checkAgainBtn(J, 'rt-btn go', 'Run them now')}</div><p class="said" id="said"></p></section>`;
   // It passed: what is true of this run, said once (the panel above already says nothing needs you).
-  const fixedNow = fixedLine(R);
+  const fixedNow = fixedLine(R, J);
   const first = ran.every(x => x.firstRun);
   const ct = fixedNow ? fixedNow : first ? 'This was the first run, so it is now the normal.' : 'Every test went as it did before.';
   const cw = first && !fixedNow ? 'Each later check is compared with it.' : '';
@@ -1574,8 +1608,9 @@ function earlierRuns(A, newest) {
   for (const s of (A.sessions || []).filter(s => !s.byHand && !s.live)) { const k = dayKey(s.startedAt); if (k === latest) continue; if (!days.has(k)) days.set(k, []); days.get(k).push(s); }
   const rows = [...days.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 4).map(([k, list]) => {
     const per = new Map(); for (const s of list) { const p = per.get(s.journey); if (!p || p.startedAt < s.startedAt) per.set(s.journey, s); }
-    const ran = per.size, broke = [...per.values()].filter(s => s.failed).length, at = list[0].startedAt;
-    return `<a class="row trow" href="/watch/sessions#d-${k}"><span class="w">${daysAgo(at) < 7 ? weekday(at, 'short') : dateWord(at)}</span><span class="m${broke ? ' fail' : ''}">${broke ? '✕' : '✓'}</span>${tile('night')}<span class="t">${broke ? `${ran - broke} of ${ran} passed, ${broke} broke` : `All ${ran} passed`}</span><span class="s">${ph(daysAgo(at) < 7 ? weekday(at) : dateWord(at), '')}</span><span class="tm chev">›</span></a>`;
+    const broke = [...per.values()].filter(s => s.status ? s.status === 'failed' : s.failed).length, at = list[0].startedAt;
+    const said = runCount([...per.values()]);
+    return `<a class="row trow" href="/watch/sessions#d-${k}"><span class="w">${daysAgo(at) < 7 ? weekday(at, 'short') : dateWord(at)}</span><span class="m${broke ? ' fail' : ''}">${broke ? '✕' : '✓'}</span>${tile('night')}<span class="t">${esc(said[0].toUpperCase() + said.slice(1))}</span><span class="s">${ph(daysAgo(at) < 7 ? weekday(at) : dateWord(at), '')}</span><span class="tm chev">›</span></a>`;
   });
   return rows.length ? `<section class="grp" data-part="earlier"><h2 class="gh"><span>Earlier runs</span><span class="gx"></span></h2><div class="rows faded">${rows.join('')}</div></section>` : '';
 }
@@ -1739,6 +1774,75 @@ function closeup(C, room = 720) {
 }
 
 // ---------- the run: every test, one after another ----------
+/** Retake's drawn arrow (the same shape as its demos' and the recorded cursor), for a press shown over a picture. */
+const ARROW = '<svg viewBox="0 0 28 32" aria-hidden="true"><path d="M3 2 L3 26 L9.5 20 L14 30 L18.5 28 L14 18.5 L23 18.5 Z" fill="#1D1C1A" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>';
+/** What a replay marks over the app's own picture, in a layer of its own: the boxes around what is wrong (the
+    first brought forward, the rest of the frame dimmed a little), the one sentence that says it, and a press
+    where a step touched the screen. Positions are shares of the frame, laid over where the picture really is
+    inside its box. On a phone the picture zooms to the part that matters while the reason shows. */
+function markLayer(stage, media) {
+  const L = document.createElement('div');
+  L.className = 'mk-layer'; L.setAttribute('aria-hidden', 'true');
+  stage.appendChild(L);
+  let mark = null, zoomed = false;
+  const size = () => media.tagName === 'VIDEO' ? [media.videoWidth, media.videoHeight] : [media.naturalWidth, media.naturalHeight];
+  /** Where the picture sits in the stage (it is fitted whole). */
+  const frame = () => {
+    const W = stage.clientWidth, H = stage.clientHeight, [w, h] = size();
+    if (!w || !h) return { x: 0, y: 0, w: W, h: H };
+    const k = Math.min(W / w, H / h);
+    return { x: (W - w * k) / 2, y: (H - h * k) / 2, w: w * k, h: h * k };
+  };
+  const place = (el, b) => { const f = frame(); el.style.left = (f.x + b.x * f.w) + 'px'; el.style.top = (f.y + b.y * f.h) + 'px'; el.style.width = (b.width * f.w) + 'px'; el.style.height = (b.height * f.h) + 'px'; };
+  const zoom = on => {
+    const boxes = mark && mark.boxes || [];
+    const narrow = stage.clientWidth < 560 && boxes.length;
+    if (!on || !narrow) { media.style.transform = L.style.transform = ''; stage.classList.remove('mk-zoomed'); zoomed = false; return; }
+    const f = frame(), x0 = Math.min(...boxes.map(b => b.x)), y0 = Math.min(...boxes.map(b => b.y)), x1 = Math.max(...boxes.map(b => b.x + b.width)), y1 = Math.max(...boxes.map(b => b.y + b.height));
+    const bw = (x1 - x0) * f.w, bh = (y1 - y0) * f.h, W = stage.clientWidth, H = stage.clientHeight;
+    const k = Math.max(1, Math.min(3, (W * 0.86) / Math.max(bw, 1), (H * 0.62) / Math.max(bh, 1)));
+    const cx = f.x + (x0 + x1) / 2 * f.w, cy = f.y + (y0 + y1) / 2 * f.h;
+    // Centred on what matters, never past the picture's own edges.
+    const tx = Math.min(0, Math.max(W - W * k, W / 2 - cx * k)), ty = Math.min(0, Math.max(H - H * k, H * 0.42 - cy * k));
+    media.style.transformOrigin = L.style.transformOrigin = '0 0';
+    media.style.transform = L.style.transform = `translate(${tx}px, ${ty}px) scale(${k})`;
+    stage.classList.add('mk-zoomed'); zoomed = true;
+  };
+  const api = {
+    /** The reason and its boxes, brought forward. */
+    show(m) {
+      mark = m; L.innerHTML = ''; L.className = 'mk-layer on ' + (m.kind === 'chg' ? 'chg' : 'fail'); stage.classList.add('mk-on');
+      const boxes = m.boxes || [];
+      boxes.forEach((b, i) => { const el = document.createElement('span'); el.className = 'mk-box' + (i ? '' : ' first'); place(el, b); L.appendChild(el); });
+      if (!boxes.length) { const d = document.createElement('span'); d.className = 'mk-dim'; L.appendChild(d); }
+      const say = document.createElement('p'); say.className = 'mk-say'; say.textContent = m.words; L.appendChild(say);
+      zoom(true);
+      // Zoomed, the sentence stays its own size: it sits along the foot of the picture, outside the zoom.
+      if (zoomed) { say.remove(); say.className = 'mk-say mk-foot ' + (m.kind === 'chg' ? 'chg' : 'fail'); stage.appendChild(say); return; }
+      // The sentence sits by the first box, where there is room: under it, else above it; with no box, along the top.
+      const f = frame(), b = boxes[0];
+      if (b) {
+        const sh = say.offsetHeight || 40, below = f.y + (b.y + b.height) * f.h + 10, above = f.y + b.y * f.h - sh - 10;
+        say.style.top = (below + sh < stage.clientHeight / (zoomed ? 1 : 1) - 4 || above < 4 ? below : above) + 'px';
+        say.style.left = Math.max(8, Math.min(f.x + b.x * f.w, f.x + f.w - say.offsetWidth - 8)) + 'px';
+      } else { say.style.top = (f.y + 14) + 'px'; say.style.left = (f.x + 14) + 'px'; }
+    },
+    hide() { mark = null; L.innerHTML = ''; L.className = 'mk-layer'; stage.classList.remove('mk-on'); stage.querySelectorAll('.mk-foot').forEach(e => e.remove()); zoom(false); },
+    /** A press where a step touched the screen: the arrow goes there, then the ring opens out from the point. */
+    press(a) {
+      let c = L.querySelector('.mk-cur');
+      if (!c) { c = document.createElement('span'); c.className = 'mk-cur'; c.innerHTML = ARROW + '<i></i>'; L.appendChild(c); }
+      const f = frame();
+      c.classList.remove('click'); c.classList.add('on');
+      c.style.left = (f.x + a.x * f.w) + 'px'; c.style.top = (f.y + a.y * f.h) + 'px';
+      setTimeout(() => { if (c.isConnected) { void c.offsetWidth; c.classList.add('click'); } }, 650);
+    },
+    unpress() { const c = L.querySelector('.mk-cur'); if (c) c.remove(); },
+    shown: () => !!mark,
+  };
+  addEventListener('resize', () => { if (mark && L.isConnected) api.show(mark); });
+  return api;
+}
 async function runPage() {
   const J = await listOf(project.get()).catch(() => null);
   if (!J) return;
@@ -1784,8 +1888,12 @@ async function runPage() {
     $('trybtns').hidden = true; $('trysent').textContent = '';
     $('runbody').innerHTML = `<section class="theend"><h1 class="title">That’s the run.</h1><a class="rt-btn go" href="/watch">Back to ${esc(word.toLowerCase())}</a></section>`;
   }
+  /** A test that broke or looks different: its replay stops on it, and never goes on past it by itself. */
+  const problem = x => x && (x.status === 'failed' || x.status === 'changed');
   function nextUp() {
     markWatched(R[at] && R[at].session);
+    // The person goes on from a problem when they are ready: Play or Next, never a countdown.
+    if (problem(R[at])) { auto = false; drawNow(); return; }
     if (at + 1 >= R.length) { end(); return; }
     if (!auto) return;
     soon = true; drawPill(); drawNow();
@@ -1829,18 +1937,27 @@ async function runPage() {
     // Every step, with its time in the video and how it went; a step jumps the video there.
     const clock = ms => clockOf(ms / 1000);
     let scen;
-    $('rsteps').innerHTML = steps.map(y => {
+    // Signing in is folded to one quiet line: it is how the test gets in, not what it checks. A click plays it.
+    const M = problem(x) && x.mark ? x.mark : null;
+    const lead = [];
+    for (const y of steps) { if (/^sign(?:ed)?[ -]?in\b/i.test(y.intent) && y.result === 'pass' && !(M && M.n === y.n)) lead.push(y); else break; }
+    const folded = lead.length && lead.length < steps.length ? lead : [];
+    const row = y => {
       let hd = '';
       if (y.scenario && y.scenario !== scen) { scen = y.scenario; hd = `<div class="day">${esc(scen)}</div>`; }
       const fail = y.result === 'fail';
       return hd + `<a class="row step" data-n="${y.n}" data-t="${y.t / 1000}"${y.tEnd != null ? ` data-end="${y.tEnd / 1000}"` : ''}><span class="m${fail ? ' fail' : ''}">${y.result === 'pass' ? '✓' : fail ? '✕' : ''}</span><span class="t">${esc(stepWords(y.intent))}${fail && y.note ? `<span class="sn">${esc(y.note)}</span>` : ''}</span><span class="tl">${st && st.video ? `${clock(y.t)} ▸` : ''}</span></a>`;
-    }).join('');
+    };
+    const last = folded.at(-1);
+    $('rsteps').innerHTML = (folded.length ? `<a class="row step fold" data-n="${folded[0].n}" data-t="0" data-end="${last.tEnd != null ? last.tEnd / 1000 : 0}" title="Play the sign-in"><span class="m">✓</span><span class="t">Signed in</span><span class="tl">${st && st.video ? 'Show ▸' : ''}</span></a>` : '')
+      + steps.filter(y => !folded.includes(y)).map(row).join('');
     wave();
-    $('rsteps').onclick = e => { const r = e.target.closest('[data-t]'); if (!r || !video) return; video.currentTime = Number(r.dataset.t); line(); draw(); };
+    $('rsteps').onclick = e => { const r = e.target.closest('[data-t]'); if (!r || !video) return; video.currentTime = Number(r.dataset.t); if (r.classList.contains('fold') && video.paused) video.play().catch(() => {}); line(); draw(); };
     // The step playing now is the one marked; its ✓ or ✕ shows once the video reaches its result, in step with the picture.
     const line = () => {
       if (!video) return;
       const ms = video.currentTime * 1000; let s = null; for (const y of steps) if (y.t <= ms + 1) s = y;
+      if (s && folded.includes(s)) s = folded[0];
       $('rsteps').querySelectorAll('.row.step').forEach(r => {
         r.classList.toggle('playing', !!s && +r.dataset.n === s.n);
         r.classList.toggle('ahead', r.dataset.end != null && video.currentTime < Number(r.dataset.end) && !video.ended);
@@ -1848,14 +1965,60 @@ async function runPage() {
     };
     // No video, but a picture of each step: the run still plays, step by step, picture by picture, each with its name.
     const shots = steps.filter(y => y.screenshot);
-    if ((!st || !st.video) && shots.length && x.session) { stills(i, x.session, shots, steps); return; }
+    if ((!st || !st.video) && shots.length && x.session) { stills(i, x.session, shots.filter(y => !folded.includes(y) || y === folded.at(-1)), steps, M, folded.map(y => y.n)); return; }
     // Nothing to show at all: the run goes on by itself, unless the person came here to try it.
     if (!st || !st.video) { $('rsteps').onclick = null; if (auto) nextUp(); return; }
     $('stage').insertAdjacentHTML('afterbegin', `<video id="vid" muted playsinline preload="auto" src="/watch-files/${esc(x.session)}/${esc(st.video)}"></video>`);
     $('stage').querySelector('.empty').remove();
     video = $('vid');
     video.playbackRate = rate;
-    pace = pacer(video, () => steps, { onHold: () => { draw(); line(); } });
+    // A calm pace: each step's result holds three seconds before the next.
+    // The folded sign-in never holds: only the steps a person reads.
+    pace = pacer(video, () => steps.filter(y => !folded.includes(y)), { onHold: () => { draw(); line(); }, holdMs: 3000 });
+    const layer = markLayer($('stage'), video);
+    // Where it opens: at the step that broke or changed (a moment before it), else past the sign-in.
+    const after = steps.find(y => !folded.includes(y));
+    const from = M ? Math.max(0, M.t / 1000 - 1.2) : folded.length && after ? Math.max(0, after.t / 1000 - 0.2) : 0;
+    let stopped = false;
+    const stopAt = M ? (M.tEnd != null ? M.tEnd / 1000 : null) : null;
+    // On the problem: the video stops at its result, boxes what is wrong with the reason on it, and waits for the person.
+    const stopHere = () => {
+      if (stopped || !M) return;
+      stopped = true; auto = false;
+      if (pace.holding()) pace.toggle(); else video.pause();
+      layer.show(M); line(); draw();
+    };
+    const watchStop = () => { if (M && !stopped && stopAt !== null && video.currentTime >= stopAt - 0.05) stopHere(); };
+    video.addEventListener('timeupdate', watchStop);
+    video.addEventListener('pause', watchStop);
+    video.addEventListener('play', () => { if (layer.shown()) layer.hide(); });
+    // Each recorded press, shown where and when it happened: the arrow arrives a moment before, the ring opens
+    // at the press, and the video waits a beat on it so it can be seen (a page that changes at once would hide it).
+    const acts = steps.filter(y => !folded.includes(y)).flatMap(y => Array.isArray(y.acts) ? y.acts : []).filter(a => a && typeof a.t === 'number' && typeof a.x === 'number' && typeof a.y === 'number').sort((a, b) => a.t - b.t);
+    const shownActs = new Set();
+    let beat = null, gone = null;
+    const watchActs = () => {
+      if (!acts.length || video.paused || stopped) return;
+      const ms = video.currentTime * 1000;
+      for (const a of acts) {
+        if (shownActs.has(a) || ms < a.t - 700 || ms > a.t + 400) continue;
+        shownActs.add(a);
+        clearTimeout(gone); layer.press(a); gone = setTimeout(() => layer.unpress(), 2400);
+        // The beat on the press itself.
+        const wait = Math.max(0, a.t - ms);
+        setTimeout(() => {
+          if (video.paused || at !== i) return;
+          const st = $('stage'); st.classList.add('beat');
+          video.pause(); beat = setTimeout(() => { beat = null; st.classList.remove('beat'); if (at === i && !stopped && auto !== false) video.play().catch(() => {}); }, 900);
+        }, wait / Math.max(0.25, video.playbackRate));
+      }
+    };
+    const actLoop = () => { watchActs(); if (video.isConnected) requestAnimationFrame(actLoop); };
+    requestAnimationFrame(actLoop);
+    video.addEventListener('seeking', () => { clearTimeout(beat); beat = null; $('stage').classList.remove('beat'); layer.unpress(); for (const a of acts) if (a.t >= video.currentTime * 1000 - 50) shownActs.delete(a); });
+    video.addEventListener('ended', () => { if (M && !stopped) stopHere(); });
+    video.addEventListener('loadedmetadata', () => { if (from > 0 && video.currentTime < from) video.currentTime = Math.min(from, Math.max(0, video.duration - 0.1)); }, { once: true });
+    if (from > 0 && video.readyState >= 1) video.currentTime = from;
     pl = runPlayer($('player'), $('stage'), video, () => steps, {
       toggle: () => toggle(),
       playing: () => (pace && pace.playing()) || soon,
@@ -1869,30 +2032,54 @@ async function runPage() {
     $('rate').onchange = () => { rate = Number($('rate').value); saveRate(rate); video.playbackRate = rate; };
     drawNow = draw; draw();
     // Only a browser that will not play on its own stops the run; a play cut short by a hold does not.
-    if (auto) video.play().catch(e => { if (e && e.name === 'NotAllowedError') { auto = false; draw(); } });
+    // Opening further in, it plays once it is there, never from 0:00 first.
+    const playNow = () => { if (auto && at === i) video.play().catch(e => { if (e && e.name === 'NotAllowedError') { auto = false; draw(); } }); };
+    if (from > 0 && Math.abs(video.currentTime - from) > 0.3) { let went = false; const once = () => { if (!went) { went = true; playNow(); } }; video.addEventListener('seeked', once, { once: true }); setTimeout(once, 4000); }
+    else playNow();
   }
-  /** A test with pictures and no video: each step's picture in turn, its name under it, about two and a half
-      seconds each at 1×, Pause and Play as for a video; a step in the list shows its picture. */
-  function stills(i, session, shots, steps) {
+  /** A test with pictures and no video: each step's picture in turn, its name under it, about four seconds each
+      at 1×, Pause and Play as for a video; a step in the list shows its picture. Where the next step pressed
+      something on this picture, the cursor goes there and the press rings. On the picture that broke or looks
+      different it stops, with what is wrong boxed and said, until the person goes on. */
+  function stills(i, session, shots, steps, M, foldNs = []) {
     const stage = $('stage');
     stage.querySelector('.empty')?.remove();
     stage.insertAdjacentHTML('afterbegin', `<img class="still" id="still" alt="">`);
     stage.insertAdjacentHTML('afterend', `<div class="stillbar"><button class="pl-ic" id="stillpp" type="button" aria-label="Pause"></button><p class="stillcap" id="stillcap" aria-live="polite"></p><span class="stillnote">Pictures only: this run kept no video</span></div>`);
-    let k = 0, t = null, playing = auto;
+    let k = 0, t = null, playing = auto, pt = null;
+    const PER = 4000;
+    const layer = markLayer(stage, $('still'));
     const PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>';
     const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l8 5-8 5z"/></svg>';
+    const img = $('still');
     const show = j => {
       k = j; const y = shots[j];
-      $('still').src = `/watch-files/${encodeURIComponent(session)}/${y.screenshot}`; $('still').alt = stepWords(y.intent);
+      clearTimeout(pt); layer.hide(); layer.unpress();
+      img.src = `/watch-files/${encodeURIComponent(session)}/${y.screenshot}`; img.alt = stepWords(y.intent);
       $('stillcap').textContent = `Step ${y.n} of ${steps.length}: ${stepWords(y.intent)}${y.result === 'fail' ? ' · broke here' : ''}`;
-      $('rsteps').querySelectorAll('.row.step').forEach(r => { r.classList.toggle('playing', +r.dataset.n === y.n); r.classList.toggle('ahead', +r.dataset.n > y.n); });
+      $('rsteps').querySelectorAll('.row.step').forEach(r => { const fold = r.classList.contains('fold'); r.classList.toggle('playing', fold ? foldNs.includes(y.n) : +r.dataset.n === y.n); r.classList.toggle('ahead', !fold && +r.dataset.n > y.n); });
+      const ready = () => {
+        // The problem: boxed and said, and it waits here.
+        if (M && y.n === M.n) { playing = false; auto = false; clearTimeout(t); pp(); layer.show(M); return; }
+        // What the next step pressed on this screen, where it pressed it, as it was recorded.
+        const nx = steps[steps.findIndex(z => z.n === y.n) + 1];
+        // A press further down a long page is moved by how far the page had scrolled since this picture;
+        // one that is not on this picture is not shown.
+        const on = a => { const dy = a.scroll && y.scroll ? a.scroll.y - y.scroll.y : 0, dx = a.scroll && y.scroll ? a.scroll.x - y.scroll.x : 0; return { ...a, x: a.x + dx, y: a.y + dy }; };
+        const acts = nx && Array.isArray(nx.acts) ? nx.acts.filter(a => a && typeof a.x === 'number' && typeof a.y === 'number').map(on).filter(a => a.x >= 0 && a.x <= 1 && a.y >= 0 && a.y <= 1) : [];
+        if (acts.length) pt = setTimeout(() => layer.press(acts[0]), 1200 / rate);
+      };
+      if (img.complete && img.naturalWidth) ready(); else img.onload = () => { img.onload = null; ready(); };
     };
     const pp = () => { $('stillpp').innerHTML = playing ? PAUSE : PLAY; $('stillpp').setAttribute('aria-label', playing ? 'Pause' : 'Play'); };
-    const tick = () => { if (!playing || at !== i) return; if (k + 1 < shots.length) { show(k + 1); t = setTimeout(tick, 2500 / rate); } else nextUp(); };
-    $('stillpp').onclick = () => { playing = !playing; auto = playing; clearTimeout(t); pp(); if (playing) t = setTimeout(tick, 2500 / rate); };
-    $('rsteps').onclick = e => { const r = e.target.closest('[data-n]'); if (!r) return; const j = shots.findIndex(y => y.n === +r.dataset.n); if (j < 0) return; playing = false; auto = false; clearTimeout(t); pp(); show(j); };
-    show(0); pp();
-    if (playing) t = setTimeout(tick, 2500 / rate);
+    const tick = () => { if (!playing || at !== i) return; if (k + 1 < shots.length) { show(k + 1); t = setTimeout(tick, PER / rate); } else nextUp(); };
+    // Play from the problem goes on past it; a problem only ever stops it once.
+    $('stillpp').onclick = () => { playing = !playing; auto = playing; clearTimeout(t); pp(); if (playing) { if (M && shots[k] && shots[k].n === M.n) { M = null; layer.hide(); } t = setTimeout(tick, PER / rate); } };
+    $('rsteps').onclick = e => { const r = e.target.closest('[data-n]'); if (!r) return; const n = r.classList.contains('fold') ? foldNs.at(-1) : +r.dataset.n; const j = shots.findIndex(y => y.n === n); if (j < 0) return; playing = false; auto = false; clearTimeout(t); pp(); show(j); };
+    // It opens on the problem when there is one, else on the first picture.
+    const start = M ? Math.max(0, shots.findIndex(y => y.n === M.n)) : 0;
+    pp(); show(start);
+    if (playing) t = setTimeout(tick, PER / rate);
   }
   /** Pause anywhere stops the run going on by itself; Play lets it go on again. */
   function toggle() {
@@ -1943,6 +2130,13 @@ async function testsPage() {
 }
 
 // ---------- Activity: what the computer and your agent are doing ----------
+/** How a run went, counted as the project screen counts it: passed, looks different, broke. */
+function runCount(list) {
+  const broke = list.filter(s => s.status ? s.status === 'failed' : s.failed).length, diff = list.filter(s => s.status === 'changed').length;
+  const passed = list.length - broke - diff;
+  if (!broke && !diff) return list.length === 1 ? 'it passed' : `all ${list.length} passed`;
+  return [passed ? `${passed} passed` : '', diff ? `${diff} look${diff === 1 ? 's' : ''} different` : '', broke ? `${broke} broke` : ''].filter(Boolean).join(', ');
+}
 /** What happened, a line each: the runs (a line a day), tests tried by hand, requests sent, fixes. */
 function earlierEvents(A, shortOf = () => null) {
   const ev = [];
@@ -1950,9 +2144,8 @@ function earlierEvents(A, shortOf = () => null) {
   for (const s of (A.sessions || []).filter(s => !s.byHand && !s.live)) { const k = dayKey(s.startedAt); if (!days.has(k)) days.set(k, []); days.get(k).push(s); }
   for (const [k, list] of days) {
     const per = new Map(); for (const s of list) { const p = per.get(s.journey); if (!p || p.startedAt < s.startedAt) per.set(s.journey, s); }
-    const ran = per.size, broke = [...per.values()].filter(s => s.failed).length;
     const last = list.map(s => s.endedAt || s.startedAt).sort().at(-1);
-    ev.push({ at: last, kind: 'night', text: broke ? `The run: ${ran - broke} of ${ran} passed, ${broke} broke` : `The run: all ${ran} passed`, href: `/watch/sessions#d-${k}` });
+    ev.push({ at: last, kind: 'night', text: `The run: ${runCount([...per.values()])}`, href: `/watch/sessions#d-${k}` });
   }
   // A sitting of Try it yourself is one line: the tests tried one after another, Next by Next.
   const tries = (A.sessions || []).filter(s => s.byHand && !s.live && s.steps).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
@@ -1963,10 +2156,15 @@ function earlierEvents(A, shortOf = () => null) {
     const name = one ? (shortOf(one.journey) || one.title.replace(TRIED_RE, '')) : `${g.list.length} tests`;
     // A test with nothing to press or type was done by Retake, and says so: never "by hand".
     const retake = g.list.every(s => s.retakeDid);
-    ev.push({ at: g.end, kind: 'try', text: `Try it yourself: ${name}`, s: retake ? `Retake did all ${steps} step${steps === 1 ? '' : 's'}; none needed you` : `${ok} of ${steps} steps went as expected`, href: `/watch/${(one || g.list[0]).id}` });
+    ev.push({ at: g.end, kind: 'try', text: `Try it yourself: ${name}`, s: retake ? `Retake did ${steps === 1 ? 'the one step' : steps === 2 ? 'both steps' : `all ${steps} steps`}; none needed you` : `${ok} of ${steps} steps went as expected`, href: `/watch/${(one || g.list[0]).id}` });
   }
+  // A test fixed once is one line, however many requests were about it.
+  const fixedSeen = new Set();
   for (const r of A.requests || []) {
     if (r.times[0]) ev.push({ at: r.times[0], kind: 'sent', text: /^[“"]/.test(r.what) ? `Saved ${r.what} for your agent` : `Saved “${r.what}” for your agent`, href: r.href });
+    const fk = r.state === 'fixed' && r.times[3] ? (r.journey || r.session + r.request) + '@' + r.times[3] : null;
+    if (fk && fixedSeen.has(fk)) continue;
+    if (fk) fixedSeen.add(fk);
     // Fixed because its test passes again: said by the test, never by the failure it was about.
     if (r.state === 'fixed' && r.times[3]) ev.push({ at: r.times[3], kind: 'fixed', text: r.passesAgain && r.sessionTitle ? `Fixed: “${r.sessionTitle.replace(TRIED_RE, '')}” passes again` : `Fixed: ${r.what}`, href: r.href });
   }
@@ -1980,8 +2178,10 @@ async function activityPage() {
   let h = `<div class="col act"><div class="head"><h1 class="title">Activity</h1><span class="check">What the computer and your agent are doing</span></div>`;
   if (needs.length) h += `<section class="grp" id="needs"><h2 class="gh"><span>Needs you</span><span class="gx"></span></h2><div class="needs">` + needs.map(n =>
     `<div class="nr" data-id="${esc(n.id)}">${tile('needs')}<span class="t"><span class="dot"></span><span class="x"><b>Sign in to ${esc(n.site)}</b></span></span><span class="w">${esc(n.why || 'Your agent is waiting for a sign-in')} · ${hm(new Date(n.at).toISOString())}</span><button class="rt-btn go" type="button" data-signin="${esc(n.id)}">Sign in</button><div class="form" hidden></div></div>`).join('') + '</div></section>';
-  const prog = (A.requests || []).filter(r => r.state !== 'fixed' || (r.times[3] && daysAgo(r.times[3]) <= 3));
-  if (prog.length) h += `<section class="grp"><h2 class="gh"><span>In progress</span><span class="gx">each request on one line</span></h2>` +
+  // In progress is what is still open: a fixed request is history, under Earlier. One row per test, its newest request.
+  const open = new Set();
+  const prog = (A.requests || []).filter(r => r.state !== 'fixed').filter(r => { const k = r.journey || r.session + r.request; if (open.has(k)) return false; open.add(k); return true; });
+  if (prog.length) h += `<section class="grp"><h2 class="gh"><span>In progress</span><span class="gx"></span></h2>` +
     prog.map(r => `<a class="row prow" href="${esc(r.href)}">${pv(r.pic, '', 'sent') || tile('sent')}<span class="t">${esc(r.what)}</span>${st4(r, whenShort(r.times.filter(Boolean).at(-1)))}<span class="tm">${whenShort(r.times.filter(Boolean).at(-1))}</span></a>`).join('') + '</section>';
   const shorts = new Map(((J && J.run) || []).map(x => [x.name, x.short || x.title]));
   const ev = earlierEvents(A, n => shorts.get(n) || null);
@@ -2006,7 +2206,7 @@ async function activityPage() {
 }
 /** Answer an agent's sign-in request, here: the same form as everywhere. */
 function signInFor(n, el, done) {
-  el.innerHTML = `<div class="signin">${signInForm('lf', '<button type="button" class="rt-quiet" id="lcancel">Not now</button><button class="rt-btn go" type="submit">Save the sign-in</button>')}<p class="small">It stays in ${esc(n.store || 'this computer')}. Your agent goes on with it.</p><p class="err" id="err"></p></div>`;
+  el.innerHTML = `<div class="signin">${signInForm('lf', '<button type="button" class="rt-quiet" id="lcancel">Not now</button><button class="rt-btn go" type="submit">Save the sign-in</button>')}<p class="small">It stays in ${esc(storeWords(n.store))}. Your agent goes on with it.</p><p class="err" id="err"></p></div>`;
   const $ = s => document.getElementById(s);
   $('lu').focus();
   $('code').onclick = () => { $('lt').hidden = false; $('lthint').hidden = false; $('code').remove(); $('lt').focus(); };
@@ -2271,6 +2471,8 @@ async function follow(jobId) {
   if (J.phase === 'done') return finished(J);
 }
 
+/** Where a sign-in is kept, in words: the Keychain by its name, a file never by its path. */
+const storeWords = st => !st ? 'this computer' : /[\/\\]/.test(st) ? 'a file on this Mac that only you can read' : st;
 /** The sign-in form: the window's own login form, for a test account. */
 const signInForm = (id, extra = '') => `<form id="${id}" class="fields" autocomplete="on">
     <input id="lu" class="field" type="email" autocomplete="username" placeholder="Username or email" aria-label="Username or email">
@@ -2285,7 +2487,7 @@ async function signInInline(url, el, done) {
   const req = await api('/api/logins/request', { url, why: 'A journey needs a sign-in. Use a test account.', asker: 'window' });
   const pending = await api('/api/logins/pending').catch(() => []);
   const store = (pending.find(x => x.id === req.id) || {}).store || 'this computer';
-  el.innerHTML = `<div class="signin">${signInForm('lf', '<button type="button" class="rt-quiet" id="lcancel">Not now</button><button class="rt-btn go" type="submit">Save the sign-in</button>')}<p class="small">Use a test account, not your own. It stays in ${esc(store)}, and the next run signs in with it.</p><p class="err" id="err"></p></div>`;
+  el.innerHTML = `<div class="signin">${signInForm('lf', '<button type="button" class="rt-quiet" id="lcancel">Not now</button><button class="rt-btn go" type="submit">Save the sign-in</button>')}<p class="small">Use a test account, not your own. It stays in ${esc(storeWords(store))}, and the next run signs in with it.</p><p class="err" id="err"></p></div>`;
   const $ = s => document.getElementById(s);
   $('lu').focus();
   $('code').onclick = () => { $('lt').hidden = false; $('lthint').hidden = false; $('code').remove(); $('lt').focus(); };
@@ -2296,7 +2498,7 @@ async function signInInline(url, el, done) {
     if (!user.trim() || !password) { (user.trim() ? $('lp') : $('lu')).focus(); return; }
     const r = await api(`/api/logins/${req.id}/save`, { user, password, totp });
     if (r.error) { $('err').textContent = 'Could not save: ' + r.error; return; }
-    el.innerHTML = `<p class="small">Saved in ${esc(r.where || store)}. The next run signs in with it.</p>`;
+    el.innerHTML = `<p class="small">Saved in ${esc(storeWords(r.where || store))}. The next run signs in with it.</p>`;
     done(true);
   };
 }
@@ -2308,7 +2510,7 @@ async function signInStep(J) {
   const store = (pending.find(x => x.id === req.id) || {}).store || 'this computer';
   app.innerHTML = `<section class="add">
       <h1 class="display">This app needs a sign-in.</h1>
-      <p class="sub">Use a test account, not your own: every check signs in with it. It stays in ${esc(store)}.</p>
+      <p class="sub">Use a test account, not your own: every check signs in with it. It stays in ${esc(storeWords(store))}.</p>
       ${signInForm('lf', '<button type="button" class="rt-quiet" id="skip" title="Only the pages before the sign-in are looked at">Look without signing in</button><button class="rt-btn go" type="submit">Save and look again</button>')}
       <p class="err" id="err"></p>
     </section>`;

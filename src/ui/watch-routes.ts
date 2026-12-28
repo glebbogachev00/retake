@@ -71,7 +71,10 @@ import { acceptLast, baselineDir, journeyNameOk, journeyStates, landedShot, list
 import { describeChange, maskEmails, shownStep } from "../watch/compare.js";
 import { groupName } from "../watch/names.js";
 import { listProjects, projectFolder, projectForSite, projectOfJourney } from "../watch/projects.js";
-import { fixedOf, outageOf, stepsOf } from "../watch/outcome.js";
+import { fixedOf, outageOf, passedAfter, stepsOf } from "../watch/outcome.js";
+import { readRuns, type Baseline } from "../watch/journey-store.js";
+import { fixOf } from "../watch/share.js";
+import type { Snapshot } from "../watch/compare.js";
 import { aboutTime, chapterOf, checkedLine, declaredChapters, nextTryName, readsFirst, runOrder, watchSeconds } from "../watch/run.js";
 import { readSchedule } from "../schedule.js";
 import { changedBoxes, tellStory } from "../watch/story.js";
@@ -176,6 +179,56 @@ function glanceOf(last: RunRecord | null): { thumb: string | null; reason: strin
   const c = last.changes[0];
   if (!c) return { ...none, when };
   return { thumb: file(c.after) ?? file(steps.find((s) => s.n === c.n)?.screenshot), reason: `“${c.intent}”: ${lower(describeChange(c))}.`, when, signIn: null, site: null };
+}
+
+/** A JSON file, or null. */
+const readJsonFile = <T>(f: string): T | null => { try { return JSON.parse(fs.readFileSync(f, "utf8")) as T; } catch { return null; } };
+
+/** The moment a test's replay stops on, and what it marks there: the step that broke or first looks
+    different, where it ends on the video's clock, the one sentence that says what is wrong, and the boxes
+    (shares of the frame) around what it is about. A changed line is boxed where it is now; a failure is
+    boxed on what was there in the normal and is gone, else on the line its check is about. No box when
+    none is known: nothing is ever guessed. Null for a run with nothing wrong, or none recorded. */
+export type Mark = { n: number; t: number; tEnd: number | null; kind: "fail" | "chg"; words: string; boxes: Box[]; outage?: boolean };
+function markOf(last: RunRecord | null, baseline: Baseline | null): Mark | null {
+  if (!last?.dir || !fs.existsSync(last.dir) || (last.status !== "failed" && last.status !== "changed")) return null;
+  const steps = readSteps(last.dir), snaps = readSnapshots(last.dir);
+  const cap = (t: string) => t ? t[0].toUpperCase() + t.slice(1) : t;
+  const full = (t: string) => maskEmails(cap(t.trim()).replace(/([^.!?…”"])$/, "$1."));
+  if (last.status === "changed") {
+    const c = last.changes[0];
+    const st = c ? steps.find((x) => x.n === c.n) : undefined;
+    if (!c || !st) return null;
+    const after = snaps.find((x) => x.n === c.n && x.shot === c.after) ?? snaps.find((x) => x.n === c.n);
+    return { n: c.n, t: st.t, tEnd: st.tEnd, kind: "chg", words: full(describeChange(c)), boxes: changedBoxes(after, c).slice(0, 3) };
+  }
+  const f = steps.find((x) => x.result === "fail");
+  if (!f) return null;
+  const p = problemOf((f.note || last.error || "").trim());
+  const after = snaps.find((x) => x.n === f.n);
+  // The app could not be reached: the frame is empty, and there is nothing in it to box.
+  if (!after || !after.text.some((t) => t.trim())) return { n: f.n, t: f.t, tEnd: f.tEnd, kind: "fail", words: full(p.broke || "It broke here."), boxes: [], outage: true };
+  const norm = (t: string) => t.replace(/\s+/g, " ").trim();
+  const boxOf = (snap: Snapshot, i: number) => snap.items?.[i]?.box ?? null;
+  // Gone since the normal: where it was then.
+  const was = baseline?.steps.find((x) => x.intent === f.intent) ?? baseline?.steps.find((x) => x.n === f.n);
+  const now = new Set(after.text.map(norm));
+  const gone: Box[] = was ? was.text.flatMap((t, i) => !now.has(norm(t)) && boxOf(was, i) ? [boxOf(was, i)!] : []).slice(0, 3) : [];
+  // Else the line its check is about: the one sharing the most words, a number among them, with what it says.
+  let about: Box[] = [];
+  if (!gone.length) {
+    const words = (t: string) => new Set(norm(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3 || /^\d+$/.test(w)));
+    const said = words(`${f.note} ${f.expect ?? ""}`);
+    let best = -1, bestScore = 0;
+    after.text.forEach((t, i) => {
+      if (!boxOf(after, i) || norm(t).length > 80) return;
+      const w = [...words(t)].filter((x) => said.has(x));
+      const score = w.length + (w.some((x) => /^\d+$/.test(x)) ? 1 : 0);
+      if (w.length >= 2 && score > bestScore) { best = i; bestScore = score; }
+    });
+    if (best >= 0) about = [boxOf(after, best)!];
+  }
+  return { n: f.n, t: f.t, tEnd: f.tEnd, kind: "fail", words: full(p.broke || "It broke here."), boxes: gone.length ? gone : about };
 }
 
 /** A picture's size, read from its header: PNG or JPEG. */
@@ -345,8 +398,9 @@ export function watchRoutes(deps: WatchDeps) {
     // never sits open above the passing run.
     const passesAgain = (r: NonNullable<ReturnType<typeof requestView>>) => {
       if (r.state === "fixed" || !r.journey || !r.times[0]) return r;
-      const f = fixedOf(deps.root, r.journey);
-      return f && f.since > r.times[0] ? { ...r, state: "fixed" as const, times: [r.times[0], r.times[1], r.times[2], f.since], passesAgain: true } : r;
+      // Passed at any run after it was saved: answered, even if a later outage stopped it again.
+      const since = passedAfter(deps.root, r.journey, r.times[0]);
+      return since ? { ...r, state: "fixed" as const, times: [r.times[0], r.times[1], r.times[2], since], passesAgain: true } : r;
     };
     return requestTimelines(watchRoot()).map((t) => requestView(t, spotTitles)).filter((r): r is NonNullable<typeof r> => !!r && r.project === project).map(passesAgain).reverse();
   }
@@ -419,17 +473,29 @@ export function watchRoutes(deps: WatchDeps) {
       return { name: n, title: r.title, short: shortOf(n), status: r.status, session: has ? last!.session : null, seconds: has ? Math.round(watchSeconds(last!.dir)) : 0, chapter: chapters.get(n) ?? null, reason, tryNext,
         at: has ? meta?.startedAt ?? last!.at : null, steps: steps.length, of, failAt, pic: has && r.status !== "skipped" ? journeyPic(last) : null,
         video, moment: video && momentMs != null ? Math.max(0, momentMs / 1000 - 1) : null, about, firstRun,
-        fixed: fixed && { since: fixed.since, at: hmOf(fixed.since), when: whenWord(fixed.since) },
+        mark: has && r.status !== "skipped" ? markOf(last, baseOf.get(n) ?? null) : null,
+        // A fix, or (`recovered`) only the app back after it could not be reached: that fixed nothing, and is never called a fix.
+        fixed: fixed && { since: fixed.since, at: hmOf(fixed.since), when: whenWord(fixed.since), recovered: fixOf(deps.root, n, fixed.failedAt, r.title).recovered },
         error: r.status === "failed" && last?.error ? maskEmails(last.error) : null,
         url: (() => { try { return journeyMeta(fs.readFileSync(files.get(n)!, "utf8")).url; } catch { return null; } })() };
     });
     // One outage, one problem: every test stopped at its first step because the app could not be reached.
-    const outage = outageOf(run.map((x) => ({ name: x.name, status: x.status, failAt: x.failAt, reason: x.reason, error: x.error, url: x.url })));
+    // Named by the app (the project, or the site's group), never by its address.
+    const appName = groups.length === 1 ? groups[0].name : chosen?.name ?? null;
+    const outage = outageOf(run.map((x) => ({ name: x.name, status: x.status, failAt: x.failAt, reason: x.reason, error: x.error, url: x.url })), appName);
+    // A test the outage stopped shows its last good picture (dimmed on its card), never the blank frame.
+    if (outage) for (const x of run) if (outage.names.includes(x.name)) {
+      const good = readRuns(deps.root, x.name).filter((r) => r.status !== "failed" && r.dir && fs.existsSync(path.join(r.dir, "journey.json"))).at(-1);
+      const rec = good ? readJsonFile<RunRecord>(path.join(good.dir, "journey.json")) : null;
+      (x as typeof x & { lastGood?: Pic | null }).lastGood = rec ? journeyPic(rec) : null;
+    }
     const order = run.map((x) => ({ name: x.name, href: x.status === "failed" || x.status === "changed" ? `/watch/j/${x.name}` : x.session ? `/watch/${x.session}` : `/watch/j/${x.name}`, loud: x.status === "failed" || x.status === "changed" }));
     const seconds = run.reduce((a, x) => a + x.seconds, 0);
     // What happened, in one sentence; and one close-up of a difference, when one can be shown.
     const story = tellStory(rows.map((r) => ({ name: r.name, title: shortOf(r.name), status: r.status, last: lastOf.get(r.name) ?? null, baseline: baseOf.get(r.name) ?? null })),
       { root: deps.root, sessionDir: (r) => r.last?.dir && fs.existsSync(r.last.dir) ? r.last.dir : null, only });
+    // What a changed test's replay says when it stops: the story's own words for it ("“Included” now reads “£40”").
+    for (const x of run) if (x.mark?.kind === "chg" && story.each?.[x.name]) x.mark.words = maskEmails(`${story.each[x.name][0].toUpperCase()}${story.each[x.name].slice(1)}`.replace(/([^.!?…”"])$/, "$1."));
     // The status line: when it was checked and when it is checked next, or how far a run going now has got.
     const lastAt = mine.map((j) => j.last?.at ?? "").filter(Boolean).sort().at(-1) ?? null;
     const sched = readSchedule(deps.root, "watch");
@@ -459,6 +525,7 @@ export function watchRoutes(deps: WatchDeps) {
       about: aboutTime(seconds),
       story,
       outage,
+      appName,
       // What was spotted in the interface: one quiet line under the sentence, or nothing.
       spotted: (() => { try { const f = chosen ? spotProjectCached(deps.root, chosen).findings : []; return { count: f.length, line: spottedLine(f.length), first: f[0]?.title ? maskEmails(f[0].title) : null }; } catch { return { count: 0, line: null, first: null }; } })(),
     };
@@ -845,7 +912,11 @@ export function watchRoutes(deps: WatchDeps) {
     if (p === "/api/watch/activity" && req.method === "GET") {
       const v = projectView(url.searchParams.get("project"));
       const pr = listProjects(deps.root).find((x) => x.id === v.project) ?? null;
+      // How each run went, as the project screen counts it: passed, looks different, broke.
+      const runStatus = new Map<string, string>();
+      for (const n of pr?.journeys ?? []) for (const r of readRuns(deps.root, n)) runStatus.set(r.session, r.status);
       const sessions = list().filter((x) => !!x.journey && !!pr?.journeys.includes(x.journey)).map((x) => ({
+        status: runStatus.get(x.id) ?? null,
         id: x.id, title: maskEmails(x.title), startedAt: x.startedAt, endedAt: x.endedAt, steps: x.steps, passed: x.passed, failed: x.failed,
         byHand: TRIED_RE.test(x.title), retakeDid: x.title.endsWith(TRIED_BY_RETAKE), live: x.live, journey: x.journey, pic: x.pic,
       }));

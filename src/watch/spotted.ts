@@ -658,6 +658,9 @@ function checkLive(steps: SpotStep[], rule: Rule, from: Finding["ruleFrom"]): Fo
   return out;
 }
 
+/** Words that say a number is a measure of the thing, part of its content: a room's seats, a floor. */
+const MEASURE = /\b(seats?|capacity|floor|level|size|people|guests?|persons?|beds?|rooms?|age|year|price|qty|quantity|minutes?|hours?|days?|km|kg|miles?)\b/i;
+
 // Badges and counters: a number on its own in a menu, or "Requests (3)".
 function checkCounters(steps: SpotStep[], rule: Rule, from: Finding["ruleFrom"]): Found[] {
   const out: Found[] = [];
@@ -665,8 +668,11 @@ function checkCounters(steps: SpotStep[], rule: Rule, from: Finding["ruleFrom"])
     const hits: { label: string; idx: number[] }[] = [];
     s.lines.forEach((l, i) => {
       const prev = s.lines[i - 1];
-      if (l.menu && /^\d{1,4}\+?$/.test(l.text) && prev?.menu && !/^\d/.test(prev.text)) hits.push({ label: `${prev.text} ${l.text}`, idx: [i - 1, i] });
-      else if (!l.menu && /^[\p{L}][\p{L}\s’'&-]{1,30}\s\(\d{1,4}\)$/u.test(l.text) && tagOf(l) !== "td") hits.push({ label: l.text, idx: [i] });
+      // A count beside a way to go somewhere ("Inbox 3"): the label is a link or a button. A number that is part
+      // of what a thing is ("Seats 8", a room's size; "Floor 3") is content, never a counter.
+      const linkish = !tagOf(prev ?? l) || /^(a|button|li|summary|option)$/.test(tagOf(prev ?? l)!) || !!prev?.item?.nav;
+      if (l.menu && /^\d{1,4}\+?$/.test(l.text) && prev?.menu && !/^\d/.test(prev.text) && linkish && !MEASURE.test(prev.text)) hits.push({ label: `${prev.text} ${l.text}`, idx: [i - 1, i] });
+      else if (!l.menu && /^[\p{L}][\p{L}\s’'&-]{1,30}\s\(\d{1,4}\)$/u.test(l.text) && tagOf(l) !== "td" && !MEASURE.test(l.text)) hits.push({ label: l.text, idx: [i] });
     });
     if (!hits.length) continue;
     out.push({

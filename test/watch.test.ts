@@ -155,10 +155,14 @@ test("with no window open, a session still records, masks, and writes its whole 
     await w.result(true, "It said done");
     const masked = await page.evaluate(() => (window as unknown as { __retakeMask: { list(): string[] } }).__retakeMask.list());
     assert.equal(masked[0], "#secret");
-    assert.match(masked[1], /^\[data-retake-mask~="m\d+"\]$/);
-    assert.equal(await page.locator("p.later").getAttribute("data-retake-mask"), masked[1].match(/"(m\d+)"/)![1]);
+    // Every recording also hides a sign-in's fields, whatever the journey masked itself.
+    const { SIGN_IN_FIELDS } = await import("../src/watch.js");
+    assert.deepEqual(masked.slice(1, 1 + SIGN_IN_FIELDS.length), SIGN_IN_FIELDS);
+    const mine = masked.find((m) => /^\[data-retake-mask~="m\d+"\]$/.test(m))!;
+    assert.ok(mine, masked.join(", "));
+    assert.equal(await page.locator("p.later").getAttribute("data-retake-mask"), mine.match(/"(m\d+)"/)![1]);
     await w.unmask("#secret");
-    assert.deepEqual(await page.evaluate(() => (window as unknown as { __retakeMask: { list(): string[] } }).__retakeMask.list()), [masked[1]]);
+    assert.deepEqual(await page.evaluate(() => (window as unknown as { __retakeMask: { list(): string[] } }).__retakeMask.list()), masked.slice(1), "only #secret is gone");
     const { dir, flags } = await w.end();
     assert.equal(flags.length, 0);
     for (const f of ["session.mp4", "steps.json", "flags.json", "report.md", "session.json"]) assert.ok(fs.existsSync(path.join(dir, f)), f);

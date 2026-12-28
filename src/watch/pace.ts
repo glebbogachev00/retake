@@ -14,8 +14,8 @@
  */
 import type { Frame, Page } from "playwright";
 
-/** How long the cursor is given to arrive before a press (its glide is .32s). */
-export const ARRIVE_MS = 420;
+/** How long the cursor is given to arrive before a press (its glide is .45s), so the recording shows it get there. */
+export const ARRIVE_MS = 560;
 /** Time between keys, and the most a single value may take to type. */
 export const KEY_MS = 45;
 export const MAX_TYPE_MS = 1800;

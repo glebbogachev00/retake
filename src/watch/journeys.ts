@@ -542,7 +542,9 @@ export async function runJourney(o: {
     `next`: the test the person went on to with Next, in the same browser. */
 export type TryRecord = { journey: string; title: string; dir: string; total: number; passed: number; failed: number; notes: number; error: string | null; stopped: boolean; next?: string;
   /** How many things the test handed the person to do. 0: Retake did every step itself, so it was not tried by hand. */
-  asked: number };
+  asked: number;
+  /** Of those, done by the person themselves; "Do it for me" is Retake doing it. 0: not tried by hand. */
+  byThem: number };
 
 export type TryOptions = {
   root: string; name: string; file: string; out: string; ui?: string | false; log?: (l: string) => void;
@@ -723,11 +725,12 @@ export async function tryJourneys(o: TryOptions): Promise<TryRecord[]> {
       const { dir, flags } = await watch.end();
       const meta1 = readMeta(dir);
       // Nothing was handed to the person (no press, no field): Retake did it all, and the record says so.
-      const asked = guide.asked;
-      if (meta1) writeMeta(dir, { ...meta1, journey: meta1.journey ?? j.file, title: triedTitle(title, asked || (stopped ? 1 : 0)) });
+      // Only what the person did themselves makes it "by hand": "Do it for me" on every step is Retake doing them.
+      const asked = guide.asked, byThem = guide.byThem;
+      if (meta1) writeMeta(dir, { ...meta1, journey: meta1.journey ?? j.file, title: triedTitle(title, byThem || (stopped ? 1 : 0)) });
       // A step left open when they stopped did not go as expected or not: it did not happen.
       const passed = Math.max(0, total - failed - (stopped && open ? 1 : 0));
-      return { journey: j.name, title, dir, total, passed, failed, notes: flags.length, error, stopped, asked, ...(choice === "next" && offer?.next ? { next: offer.next.name } : {}) };
+      return { journey: j.name, title, dir, total, passed, failed, notes: flags.length, error, stopped, asked, byThem, ...(choice === "next" && offer?.next ? { next: offer.next.name } : {}) };
     })();
     return { rec, choice, offer };
   };

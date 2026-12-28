@@ -225,7 +225,7 @@ export default async (page, w) => {
   }
 });
 
-test("Try it yourself on a test with nothing to press or type is recorded as Retake's doing, never as tried by hand; one with a press is by hand", { timeout: 120_000 }, async () => {
+test("Try it yourself on a test with nothing to press, or where Do it for me did every step, is recorded as Retake's doing, never as tried by hand", { timeout: 120_000 }, async () => {
   const { readMeta } = await import("../src/watch/session.js");
   const { TRIED_BY_HAND, TRIED_BY_RETAKE, TRIED_RE } = await import("../src/watch/journey-store.js");
   const server = http.createServer((req, res) => { res.setHeader("content-type", "text/html"); res.end(`<!doctype html><body><h1>Today</h1><button id="buy" onclick="this.textContent='Bought'">Buy</button></body>`); }).listen(0, "127.0.0.1");
@@ -246,9 +246,13 @@ test("Try it yourself on a test with nothing to press or type is recorded as Ret
     assert.equal(look.passed, 1);
     assert.equal(readMeta(look.dir)!.title, `Look at today${TRIED_BY_RETAKE}`, "the record says Retake did it");
     assert.ok(TRIED_RE.test(readMeta(look.dir)!.title), "still a session from Try it yourself");
+    // The press was handed over, and "Do it for me" did it (the autopilot presses it): Retake did the step,
+    // not the person, so it is not "by hand" either. Only what a person does themselves is.
     const [buy] = await tryJourneys({ root, name: "buy", file: path.join(root, "watch", "shop", "buy.mjs"), out: path.join(root, "outputs"), ui: false });
     assert.equal(buy.asked, 1, "the press was handed over");
-    assert.equal(readMeta(buy.dir)!.title, `Buy${TRIED_BY_HAND}`);
+    assert.equal(buy.byThem, 0, "nobody pressed it themselves");
+    assert.equal(readMeta(buy.dir)!.title, `Buy${TRIED_BY_RETAKE}`);
+    assert.ok(!readMeta(buy.dir)!.title.endsWith(TRIED_BY_HAND));
 
     // The window's answer says which was which, once the browser has closed.
     const routes = watchRoutes({ root, outRoot: () => path.join(root, "outputs"), token: "t", activity: () => {} });
@@ -259,8 +263,8 @@ test("Try it yourself on a test with nothing to press or type is recorded as Ret
     const acts = JSON.parse(body) as { sessions: { title: string; byHand: boolean; retakeDid: boolean }[] };
     const byTitle = Object.fromEntries(acts.sessions.map((x) => [x.title.replace(TRIED_RE, ""), x]));
     assert.equal(byTitle["Look at today"].retakeDid, true);
-    assert.equal(byTitle["Buy"].retakeDid, false);
-    assert.equal(byTitle["Buy"].byHand, true);
+    assert.equal(byTitle["Buy"].retakeDid, true, "Do it for me on every step: Retake did it");
+    assert.equal(byTitle["Buy"].byHand, true, "still a session from Try it yourself");
   } finally {
     process.env.RETAKE_TRY_AUTOPILOT = env.auto; if (env.auto === undefined) delete process.env.RETAKE_TRY_AUTOPILOT;
     process.env.FFMPEG_BIN = env.ff; if (env.ff === undefined) delete process.env.FFMPEG_BIN;

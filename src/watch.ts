@@ -31,7 +31,7 @@ import { PKG_ROOT } from "./paths.js";
 import {
   MaskList, WATCH_INTENT_MS, concatList, gateDecision, isCssSelector, isSpeed, jpegSize, readFlagsIn, sessionId,
   runFix, writeFixRequest, writeMeta, writeReport, writeSteps, writeFlagsIn,
-  type FlagRecord, type SessionMeta, type Speed, type StepRecord,
+  type FlagRecord, type SessionMeta, type Speed, type StepAct, type StepRecord,
 } from "./watch/session.js";
 import { CURSOR_SCRIPT, maskScript } from "./watch/page-scripts.js";
 import { humanPace } from "./watch/pace.js";
@@ -151,6 +151,41 @@ function isLocator(t: unknown): t is Locator {
   return !!t && typeof t === "object" && typeof (t as Locator).evaluateAll === "function";
 }
 
+/** Hidden in every recording: passwords, and the fields an account signs in with. */
+export const SIGN_IN_FIELDS = ['input[type="password"]', 'input[type="email"]', 'input[autocomplete="username"]', 'input[autocomplete="email"]', 'input[name="email"]', 'input[name="username"]'];
+
+/** In the page: a press from the pointer, or a list chosen from, sent with where it was and the box
+    of the control it was on, as shares of the viewport. */
+const ACT_SCRIPT = `(() => {
+  if (window.top !== window || window.__retakeActs) return;
+  window.__retakeActs = true;
+  const CONTROL = "a,button,input,select,textarea,label,summary,[role=button],[role=link],[role=tab],[role=option],[role=menuitem],[role=checkbox],[role=radio]";
+  const send = (kind, el, x, y) => {
+    try {
+      if (!window.__retakeAct || !el || !el.getBoundingClientRect) return;
+      const t = (el.closest && el.closest(CONTROL)) || el, r = t.getBoundingClientRect(), vw = innerWidth || 1, vh = innerHeight || 1;
+      if (x == null) { x = r.left + r.width / 2; y = r.top + r.height / 2; }
+      window.__retakeAct({ kind, x: x / vw, y: y / vh, box: r.width && r.height ? { x: r.left / vw, y: r.top / vh, width: r.width / vw, height: r.height / vh } : null, scroll: { x: scrollX / vw, y: scrollY / vh }, url: location.href });
+    } catch (e) {}
+  };
+  addEventListener("pointerdown", (e) => { if (e.isTrusted) send("click", e.target, e.clientX, e.clientY); }, true);
+  addEventListener("change", (e) => { if (e.target instanceof HTMLSelectElement) send("choose", e.target, null, null); }, true);
+})()`;
+
+/** An act from the page, kept only when it is what it says it is. */
+function cleanAct(a: unknown, t: number): StepAct | null {
+  const o = a as Partial<StepAct> | null;
+  const n = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= -0.01 && v <= 1.01 ? Math.round(v * 10000) / 10000 : null;
+  if (!o || (o.kind !== "click" && o.kind !== "choose") || typeof o.url !== "string") return null;
+  const x = n(o.x), y = n(o.y);
+  if (x === null || y === null) return null;
+  const b = o.box, box = b && n(b.x) !== null && n(b.y) !== null && n(b.width) !== null && n(b.height) !== null ? { x: n(b.x)!, y: n(b.y)!, width: n(b.width)!, height: n(b.height)! } : null;
+  // Scrolled by more than a screen is normal on a long page: any finite, non-negative share.
+  const sv = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1000 ? Math.round(v * 10000) / 10000 : null;
+  const sc = o.scroll && sv(o.scroll.x) !== null && sv(o.scroll.y) !== null ? { x: sv(o.scroll.x)!, y: sv(o.scroll.y)! } : null;
+  return { kind: o.kind, x, y, ...(box ? { box } : {}), ...(sc ? { scroll: sc } : {}), url: o.url.slice(0, 2000), t: Math.round(t) };
+}
+
 export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchInternal> {
   const title = String(opts?.title ?? "").trim() || "Watch session";
   const t0 = Date.now();
@@ -247,8 +282,19 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
   };
 
   if (opts.mask) await addMask(Array.isArray(opts.mask) ? opts.mask : [opts.mask]);
+  // Every recording hides the same things, whatever the journey masked itself: a password, and the
+  // address an account signs in with. One journey masking the e-mail and the next not was the same
+  // address shown in one video and hidden in another. Not when a person tries it: it is their screen.
+  if (!opts.byHand) await addMask(SIGN_IN_FIELDS);
   await context.addInitScript(CURSOR_SCRIPT);
   await page.evaluate(CURSOR_SCRIPT).catch(() => {});
+  // What each step touches, kept with the step: where it was pressed, the box of what was pressed,
+  // and when, on the video's clock. The replay shows the action there; nothing is ever guessed.
+  try {
+    await context.exposeBinding("__retakeAct", (_src, a: unknown) => { const act = cleanAct(a, now()); if (act && current && (current.acts ??= []).length < 12) current.acts.push(act); });
+    await context.addInitScript(ACT_SCRIPT);
+    await page.evaluate(ACT_SCRIPT).catch(() => {});
+  } catch { /* another watch on this browser already listens */ }
   // A person's pace: the cursor reaches a thing before it is pressed, and text is typed, not pasted.
   if (!opts.byHand) humanPace(page);
   // A page that navigates gets its locator masks marked again as soon as it has a DOM.
@@ -331,7 +377,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
     if (frameCount > armed.since && Date.now() - lastFrameAt >= 500) {
       const s = armed.step;
       armed = null;
-      if (!s.screenshot) saveShot(s, latest);
+      if (!s.screenshot) { saveShot(s, latest); void noteScroll(s); }
     }
   }, 120);
   // Locator masks are found again a few times a second: anything the page
@@ -367,10 +413,17 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
     armed = null;
   };
 
+  /** Where the page was scrolled when a step's picture was taken, as shares of the viewport: a press
+      recorded further down a long page is placed on the picture by it. */
+  const noteScroll = async (s: StepRecord) => {
+    const sc = await page.evaluate(() => ({ x: scrollX / (innerWidth || 1), y: scrollY / (innerHeight || 1) })).catch(() => null);
+    if (sc && Number.isFinite(sc.x) && Number.isFinite(sc.y)) s.scroll = { x: Math.round(sc.x * 10000) / 10000, y: Math.round(sc.y * 10000) / 10000 };
+  };
   const shoot = async (s: StepRecord) => {
     if (s.screenshot) return;
     try {
       await settleMasks();
+      await noteScroll(s);
       const buf = await page.screenshot({ type: "jpeg", quality: 70, timeout: 5000 });
       saveShot(s, buf);
     } catch {

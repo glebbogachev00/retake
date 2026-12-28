@@ -53,6 +53,9 @@ test("a press and a value wait for the person; Do it for me does it", async () =
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await journey;
     assert.equal(await page.textContent("#out"), "Sent: Test vessel, spring survey", "pressed once, by the person");
+    // Two things handed over; one done by the person (the press), one by Do it for me: only the press is theirs.
+    assert.equal(guide.asked, 2);
+    assert.equal(guide.byThem, 1, "Do it for me is Retake doing it; the press was the person's");
     assert.equal(await page.getAttribute("#go", "data-retake-target"), null, "the outline goes once it is done");
 
     // A note from the card reaches the run.

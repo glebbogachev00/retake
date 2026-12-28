@@ -43,13 +43,15 @@ test("a first run is said as the first run, the normal from now on, never “unc
 
 test("every test stopped at its first step because the app was not running: one problem with the host, not a row each", () => {
   const down = (name: string) => ({ name, status: "failed", failAt: 1, reason: "“Sign in” failed: the app wasn’t running, so the page couldn’t open.", error: "page.goto: net::ERR_CONNECTION_REFUSED at http://larkspur.localhost:4471/", url: "http://larkspur.localhost:4471" });
-  const o = outageOf([down("a"), down("b"), down("c")]);
-  assert.deepEqual(o, { broke: "The app wasn’t running at larkspur.localhost:4471, so no test could start.", host: "larkspur.localhost:4471", names: ["a", "b", "c"] });
+  // Said by the app's name, never its host or port; the host is kept only for the page that needs it.
+  const o = outageOf([down("a"), down("b"), down("c")], "Larkspur");
+  assert.deepEqual(o, { broke: "Larkspur wasn’t running, so no test could start.", host: "larkspur.localhost:4471", names: ["a", "b", "c"] });
+  assert.equal(outageOf([down("a"), down("b")])!.broke, "The app wasn’t running, so no test could start.", "no name known: the app, still no address");
   assert.equal(outageOf([down("a")]), null, "one test failing is that test's problem");
   assert.equal(outageOf([down("a"), { ...down("b"), failAt: 3 }]), null, "a test that got further failed for its own reason");
   assert.equal(outageOf([down("a"), { ...down("b"), status: "unchanged", failAt: null }]), null, "something passed: the app was there");
   assert.equal(outageOf([down("a"), { ...down("b"), error: "No table", reason: "“Open Licences” failed: No table." }]), null, "distinct failures stay distinct");
-  assert.match(outageOf([{ ...down("a"), error: "net::ERR_NAME_NOT_RESOLVED at https://shop.test/", reason: null }, { ...down("b"), error: "net::ERR_NAME_NOT_RESOLVED at https://shop.test/", reason: null }])!.broke, /^The address shop\.test couldn’t be found/);
+  assert.match(outageOf([{ ...down("a"), error: "net::ERR_NAME_NOT_RESOLVED at https://shop.test/", reason: null }, { ...down("b"), error: "net::ERR_NAME_NOT_RESOLVED at https://shop.test/", reason: null }])!.broke, /^The app’s address couldn’t be found, so no test could start\.$/);
 });
 
 test("a frame of a step that failed with nothing on it is not the interface, so nothing is spotted in it", () => {
@@ -204,7 +206,8 @@ test("the window: one outage is one problem with Check again as its move; the pr
   assert.equal(await w.pg.locator(".ins-big").count(), 0);
   assert.deepEqual(await w.pg.$$eval(".go", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Check again"], "its one move");
   assert.deepEqual(await text(w.pg, ".ins-reads.two > div"), ["Checkedtoday at 16:23", "Next checkWhen you check again"]);
-  assert.deepEqual(await text(w.pg, ".tcard .s"), ["Broke at step 1 of 3", "Broke at step 1 of 3", "Broke at step 1 of 3"]);
+  // The tests are fine: the outage stopped them before they could start, and each card says so, with no blank frame.
+  assert.deepEqual(await text(w.pg, ".tcard .s"), ["Couldn’t start", "Couldn’t start", "Couldn’t start"]);
   // Check again runs the project from the window, and the panel says it has started.
   await w.pg.click("[data-checkagain]");
   await w.pg.waitForFunction(`document.querySelector(".ins-what-now") && document.querySelector(".ins-what-now").textContent === "Starting the run…"`);

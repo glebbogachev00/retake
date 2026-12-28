@@ -43,7 +43,16 @@ export type StepRecord = {
   url: string;
   /** Relative to the session folder. */
   screenshot: string | null;
+  /** What the step touched, in order: where it was pressed (`click`) or a list chosen from
+      (`choose`), as shares of the viewport, the box of the control, and when, on the video's
+      clock. Recorded since 28 Dec 2026; older steps have none, and nothing is ever made up. */
+  acts?: StepAct[];
+  /** How far the page was scrolled when the step's picture was taken, as shares of the viewport. */
+  scroll?: { x: number; y: number };
 };
+
+/** x, y and box are in the viewport at the moment of the press; scroll is how far the page was scrolled then. */
+export type StepAct = { kind: "click" | "choose"; x: number; y: number; box?: { x: number; y: number; width: number; height: number }; scroll?: { x: number; y: number }; url: string; t: number };
 
 export type FlagRecord = {
   n: number;
