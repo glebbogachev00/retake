@@ -386,7 +386,7 @@ export function pacerSource(): string {
 export function watchSharePage(o: { title: string; owner?: string; by?: string; items: WatchShareItem[]; from?: string; to?: string; noneRan?: boolean }): string {
   // Whose page it is and what it is: the project's name where Retake's was, and one line.
   const owner = o.owner || "Your app";
-  const purpose = `The tests that check ${owner === "Your apps" ? "your apps" : owner}, run in a real browser${o.noneRan ? ". None of them ran." : ", and how each one went."}`;
+  const purpose = `The tests that check ${owner === "Your apps" ? "your apps" : owner}, run in a real browser${o.noneRan ? "." : ", and how each one went."}`;
   const data = JSON.stringify(o.items).replace(/</g, "\\u003c").replace(/[\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0).toString(16));
   const when = o.from ? (dateWords(o.from) === dateWords(o.to) || !o.to ? dateWords(o.from) : `${dateWords(o.from)} – ${dateWords(o.to)}`) : "";
   return `<!doctype html>

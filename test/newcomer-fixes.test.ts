@@ -407,7 +407,7 @@ test("the page you send: one outage is one problem in plain words, by the app's 
   assert.equal(items[0].title, "Larkspur wasn’t running when the tests ran, so none could start.");
   assert.match(items[0].line, /^Couldn’t run today at \d\d:\d\d$/);
   assert.deepEqual(items[0].journeys, ["a: didn’t start", "b: didn’t start", "c: didn’t start"]);
-  assert.ok(html.includes("run in a real browser. None of them ran."), "never “how each one went” when none ran");
+  assert.ok(html.includes("The tests that check Larkspur, run in a real browser.<"), "never “how each one went” when none ran, and the headline is not said again");
   assert.ok(!html.includes("shop.test"), "no address a client cannot read");
   assert.deepEqual([items[0].pictures.length, items[0].video], [0, null], "nothing on screen: no frame");
   assert.equal(s.title, items[0].title);
