@@ -115,11 +115,13 @@ views of that one screen in their app, sharing its data and logic, picked from
 without a reload on the `retake:version` event; nothing set is the current
 screen, unchanged. Name each by its one idea, never "Option 1", with its place
 on the spectrum, in a prototype file next to the code: `{ "screen", "url",
-"versions": { "current": { "idea", "try" }, "<id>": { "name", "spectrum",
-"idea", "try" }, … } }`. Then `retake watch prototype <file> [url]` opens it
-for them: a bar along the foot (what this is, then what each version changes and
-what to try, Keep this one, notes, Done) and a small stepper on the right edge
-to switch. Their notes come back on the
+"task", "versions": { "current": { "idea", "try" }, "<id>": { "name",
+"spectrum", "idea", "try" }, … } }`; `task` is the one thing to do in it ("Book
+a room with a screen."). The window's Prototype tab shows it with Test live and
+the versions named in a row above the working screen, Keep my pick and notes;
+`retake watch prototype <file> [url]` opens it in its own window instead: a bar
+along the foot (what each version changes and what to try, Keep this one, notes,
+Done) and a small stepper on the right edge. Their notes come back on the
 fix queue like any Watch notes, naming the version. Never pick a version for
 them; when they keep one, delete the others, the switch and the file.
 

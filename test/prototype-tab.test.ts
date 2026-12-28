@@ -27,7 +27,7 @@ const TASTE = path.join(REPO, "test", "fixtures", "prototype-tab", "taste.md");
 const tsx = createRequire(import.meta.url).resolve("tsx/cli");
 // The rounds the fixture's taste is about: Watch's run as cards (Current kept) and its first look (none kept).
 const FILES = ["watch-concepts-2.json", "watch-concepts.json"];
-const OPEN = { screen: "Watch · a round still open", url: "http://localhost:9/watch", versions: { current: { idea: "The screen as it is." }, wide: { name: "Wide", idea: "Everything on one wide page.", card: "Everything on one wide page" }, narrow: { name: "Narrow", idea: "One narrow column." } } };
+const OPEN = { screen: "Watch · a round still open", url: "http://localhost:9/watch", task: "Open a test and read how it went.", versions: { current: { idea: "The screen as it is." }, wide: { name: "Wide", idea: "Everything on one wide page.", card: "Everything on one wide page" }, narrow: { name: "Narrow", idea: "One narrow column." } } };
 
 /** A workspace: two decided rounds (their address made one nothing answers at, so they open on the window
     itself), one open round, a screen of an app nobody is running, the fixed taste file, and Larkspur. */
@@ -295,137 +295,129 @@ test("the window: the tab on every page, the same header on every tab, the open 
         assert.ok(Math.abs(at[where].x - at["/watch"].x) <= 2 && Math.abs(at[where].y - at["/watch"].y) <= 3, `the tabs stand still from Watch to ${where}: ${JSON.stringify(at)}`);
       }
       if (w === 390) assert.equal(new Set(Object.values(gaps)).size, 1, `the same gaps on every tab: ${JSON.stringify(gaps)}`);
-      await page.waitForSelector(".round");
-      // A picture not taken yet says so in its frame; a screen nothing answers at is never taken, so says nothing.
-      assert.ok(await page.locator('.round[data-file="prototype/open.json"] .pic').evaluateAll((els) => els.every((e) => e.querySelector("img, .taking"))));
-      assert.equal(await page.locator('.round[data-file="prototype/checkout.json"] .pic .taking').count(), 0);
-      // The real state in one sentence, in plain words; the open rounds first; the one next move, dark, on the first.
-      assert.equal((await page.locator("h1").textContent())?.replace(/\u00a0/g, " "), "2 rounds of new versions to try.");
-      assert.ok(await page.locator("#sub").isHidden(), "something is waiting: no line on getting more");
-      const rounds = await page.locator(".round").evaluateAll((els) => els.map((e) => [e.getAttribute("data-file"), e.classList.contains("decided")]));
-      assert.deepEqual(rounds, [["prototype/open.json", false], ["prototype/checkout.json", false], ["prototype/watch-concepts-2.json", true], ["prototype/watch-concepts.json", true]]);
-      assert.equal(await page.locator(".rt-btn.go").count(), 1);
-      assert.equal(await page.locator('.round[data-file="prototype/open.json"] .rt-btn.go').textContent(), "Try them");
-      assert.match(await page.locator('.round[data-file="prototype/checkout.json"] .why').textContent() ?? "", /Nothing is running at localhost:9/);
-      // A round is named by its screen in plain words, the round's own name small under it.
-      const open = page.locator('.round[data-file="prototype/open.json"]');
-      assert.equal(await open.locator(".where").textContent(), "Watch screen");
-      assert.equal(await open.locator(".rname").textContent(), "a round still open");
-      // A decided round, folded to how it ended: the screen and the day, what was kept as its headline, his words.
-      const two = page.locator('.round[data-file="prototype/watch-concepts-2.json"]');
-      assert.equal(await two.locator(".where").textContent(), "Watch screen, 23 Dec");
-      assert.equal(await two.locator("h2").textContent(), "You kept: Current");
-      assert.equal(await two.locator(".verdict").textContent(), "“the first one is still the only good looking one”", "spelt as he meant it; taste.md keeps it as typed");
-      assert.equal(await two.locator(".again").textContent(), "Open these versions again", "named for what it does");
-      assert.equal(await two.locator(".rt-btn").count(), 0);
-      // Its versions behind one quiet word, in a grid that wraps, never a strip.
-      assert.ok(await two.locator(".grid").isHidden());
-      const ver = loadPrototype(path.join(root, "prototype", "watch-concepts-2.json"));
-      const seeAll = two.locator("[data-all]");
-      assert.equal(await seeAll.textContent(), `See all ${ver.versions.length} versions`);
-      // Part of a version, said in words: "You kept: the camera's left side"; and what he said of all of them, too.
-      const one = page.locator('.round[data-file="prototype/watch-concepts.json"]');
-      assert.equal(await one.locator("h2").textContent(), "You kept: the camera's left side");
-      assert.match(await one.locator(".verdict").textContent() ?? "", /^“I actually quite prefer/);
-      // Under what was kept, only his words on it; what he said of all of them waits with the versions, in full.
-      assert.equal(await one.locator(".dec .also").count(), 0);
-      assert.ok(await one.locator(".allv .also").isHidden());
-      assert.match(await one.locator(".allv .also").textContent() ?? "", /^On all of them: “I don't find any of them interesting\. They change very little things\..*not a list\.” “But the options themselves, they just don't seem that interesting to me\.”$/);
-      // Up to three lines it shows whole, with no "more"; past them it stops at the line's end, "more" under it.
-      if (w === 1440) assert.ok(await one.locator(".vwrap .more").isHidden(), "the kept quote is short enough to show whole");
-      else if (await one.locator(".vwrap .more").isVisible()) { const q = (await one.locator(".verdict").boundingBox())!, m = (await one.locator(".vwrap .more").boundingBox())!; assert.ok(m.y >= q.y + q.height - 1, "more stands under the quote, never over it"); }
-      // A cut verdict says it opens, opens, and closes again.
-      if (w === 390 && await one.locator(".vwrap .more").isVisible()) {
-        const more = one.locator(".vwrap .more");
-        assert.equal(await more.textContent(), "more");
-        await more.click();
-        assert.equal(await more.textContent(), "less");
-        assert.ok(!(await one.locator(".verdict").evaluate((e) => e.classList.contains("cut"))));
-        await more.click();
-        assert.equal(await more.textContent(), "more");
-      }
-      // Nothing repeated, no tags or labels in the reading.
-      const text = await page.locator("main").textContent() ?? "";
-      for (const gone of ["Said in chat", "(said in chat", "Your taste", "Your agents build by it", "Try again", "Nothing is waiting"]) assert.ok(!text.includes(gone), gone);
-      // The pictures: taken by the window itself, headless, the first time the page is shown.
-      await open.locator(".vc .pic img").first().waitFor({ timeout: 120_000 });
-      const src = await open.locator(".vc .pic img").first().getAttribute("src");
-      const r = await fetch(base + src);
-      assert.equal(r.headers.get("content-type"), "image/jpeg");
-      assert.ok((await r.arrayBuffer()).byteLength > 10_000, "a real picture of the screen");
-      // See all: every version in view, 3 a row on a laptop and 1 on a phone, each named, the kept one framed; then back.
-      await seeAll.click();
-      await two.locator(".grid").waitFor();
-      const cells = await two.locator(".grid .vc").evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y), Math.round(b.right)]; }));
-      assert.equal(cells.length, ver.versions.length);
-      assert.equal(new Set(cells.filter((c) => c[1] === cells[0][1]).map((c) => c[0])).size, w === 1440 ? 3 : 1, `a row: ${JSON.stringify(cells)}`);
-      const rb = (await two.boundingBox())!;
-      assert.ok(cells.every((c) => c[2] <= rb.x + rb.width), "no card past the round's edge");
-      assert.deepEqual(await two.locator(".grid .vc .nm span").allTextContents(), ver.versions.map((v) => v.id === "current" ? "Current" : v.name));
-      for (const el of await two.locator(".grid .vc .nm span").all()) assert.ok(await el.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), "a name is never cut");
-      assert.equal(await two.locator(".grid .vc.kept").getAttribute("data-version"), "current");
-      assert.equal(await two.locator(".vc.kept").count(), 1, "the kept picture once on the page");
-      assert.equal(await two.locator("[data-all]").textContent(), "Hide the versions");
-      await two.locator("[data-all]").click();
-      await page.waitForFunction(() => !!document.querySelector('.round[data-file="prototype/watch-concepts-2.json"] .allv[hidden]'));
-      // A part kept that names its side: the kept picture shows that side.
-      const keptImg = one.locator(".dec .keptpic img");
-      if (await keptImg.count()) assert.match(await keptImg.getAttribute("style") ?? "", /width:200%;left:0%;top:0%/);
+      await page.waitForSelector(".card");
+      // The overview: what is waiting counted, in plain words; each prototype waiting a big card with its
+      // real screen, its name, its task, Test live and a quiet Compare; the decided ones under Kept.
+      assert.equal((await page.locator("#say").textContent())?.replace(/\u00a0/g, " "), "2 prototypes to try.");
+      assert.equal(await page.locator("#sub").textContent(), "Test a screen live or compare its layouts.");
+      assert.deepEqual(await page.locator(".card").evaluateAll((els) => els.map((e) => e.getAttribute("data-file"))), ["prototype/open.json", "prototype/checkout.json"]);
+      const open = page.locator('.card[data-file="prototype/open.json"]');
+      assert.equal(await open.locator(".name").textContent(), "A round still open");
+      assert.equal(await open.locator(".task").textContent(), "Open a test and read how it went.");
+      assert.equal(await open.locator("[data-compare]").textContent(), "Compare 3 layouts");
+      assert.ok(await open.locator("[data-live]").isEnabled());
+      assert.ok(await open.locator(".pic").evaluate((e) => !!e.querySelector("img, .taking")), "its picture, or the frame saying it is being taken");
+      const checkout = page.locator('.card[data-file="prototype/checkout.json"]');
+      assert.match(await checkout.locator(".why").textContent() ?? "", /Nothing is running at localhost:9/);
+      assert.ok(await checkout.locator("[data-live]").isDisabled());
+      assert.equal(await checkout.locator(".pic .taking").count(), 0, "a screen nothing answers at is never taken");
+      assert.equal(await page.locator("#keptN").textContent(), "2");
+      const kept = await page.locator(".keptCard").evaluateAll((els) => els.map((e) => [e.getAttribute("data-file"), e.querySelector(".kept")!.textContent, e.querySelector(".words")?.textContent ?? ""]));
+      assert.deepEqual(kept.map((k) => k.slice(0, 2)), [["prototype/watch-concepts-2.json", "Kept “Current”"], ["prototype/watch-concepts.json", "Kept “the camera's left side”"]]);
+      assert.equal(kept[0][2], "“the first one is still the only good looking one”", "his words, spelt as he meant them");
+      // New prototype: what to ask an agent, with Copy.
+      await page.locator("#newBtn").click();
+      assert.match(await page.locator("#askLine").textContent() ?? "", /Retake Prototype/);
+      assert.ok(await page.locator("#copyAsk").isVisible());
       // Other rounds: the entries about no file here, one line each, behind one link.
       assert.ok(await page.locator("#old").isHidden());
       await page.locator("#earlierBtn").click();
-      // Other rounds: each its ending in front, in his words.
       assert.deepEqual(await page.locator(".oldr h3").allTextContents(), ["Prototype · switcher, a stepper on the right edge, the bar back at the bottom", "Prototype · switcher, a strip of versions along the bottom"]);
       assert.equal(await page.locator(".oldr .k").first().textContent(), "Kept: the stepper on the right and the bar at the bottom");
-      assert.equal(await page.locator(".oldr .k").nth(1).textContent(), "“I think it's a little bit too crowded now, or maybe not visually clean.”");
-      await page.locator(".oldr [data-open]").first().click();
-      assert.equal(await page.locator(".oldr .words").first().textContent(), "“the menu on the right, is really good. At the bottom is great.”");
-      // Opened, one layout: the head on its own line under the title, at the row's inner edge.
-      await page.locator(".oldr [data-open]").nth(1).click();
-      const tb = (await page.locator(".oldr h3").nth(1).boundingBox())!, kb = (await page.locator(".oldr .k").nth(1).boundingBox())!;
-      assert.ok(kb.y >= tb.y + tb.height - 1 && Math.abs(kb.x - tb.x) < 1, `under the title: ${JSON.stringify({ tb, kb })}`);
-      if (w === 390) assert.equal(await page.locator(".old").evaluate((e) => getComputedStyle(e).paddingLeft), "19px");
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Prototype scrolls sideways at ${w}`);
-      // The open round's versions: a grid in view, its name and one line read without a hover; a card lifts as one.
-      const openCards = open.locator(".vc");
-      const oc = await openCards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
-      const ob = (await open.boundingBox())!;
-      assert.ok(oc.every((x) => x <= ob.x + ob.width), "every version of the open round in view");
-      if (w === 1440) {
-        await page.evaluate(() => scrollTo(0, 0));
-        const c = openCards.nth(1);
-        assert.equal(await c.locator(".ln").textContent(), "Everything on one wide page");
-        assert.ok(await c.locator(".ln").isVisible());
-        assert.equal(await openCards.nth(2).locator(".ln").textContent(), "One narrow column.", "with no line of its own, its idea");
-        await c.hover();
-        await page.waitForFunction(() => { const e = document.querySelector('.round[data-file="prototype/open.json"] .vc:nth-child(2) .in'); return !!e && /matrix\(1\.05/.test(getComputedStyle(e).transform); }, null, { timeout: 3000 }).catch(() => {});
-        assert.match(await c.locator(".in").evaluate((e) => getComputedStyle(e).transform), /matrix\(1\.05/);
-        // Nothing laid over the picture: the line is under the name, one line.
-        const line = (await c.locator(".ln").boundingBox())!, pic = (await c.locator(".pic").boundingBox())!;
-        assert.ok(line.y >= pic.y + pic.height && line.height <= 22, `${JSON.stringify(line)} under ${JSON.stringify(pic)}`);
-      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `the overview scrolls sideways at ${w}`);
+
+      // The review page: the task as the headline, the layouts named in a row above the working app.
+      await open.locator("[data-compare]").click();
+      await page.locator("#review").waitFor();
+      assert.equal(await page.locator("#pick").inputValue(), "prototype/open.json");
+      assert.equal(await page.locator("#left").textContent(), "1 left to review");
+      assert.equal((await page.locator("#task").textContent())?.replace(/\u00a0/g, " "), "Open a test and read how it went.");
+      assert.deepEqual(await page.locator("#layouts button").allTextContents(), ["Current", "Wide", "Narrow"]);
+      assert.equal(await page.locator('#layouts [aria-checked="true"]').textContent(), "Wide", "it opens on something different");
+      // A screen of this window itself, framed and switched by the existing contract.
+      const frame = page.locator("#stage iframe");
+      assert.equal(await frame.getAttribute("src"), "/watch");
+      await page.waitForFunction(() => localStorage.getItem("retake.version") === "wide");
+      await page.locator("#layouts button", { hasText: "Narrow" }).click();
+      await page.waitForFunction(() => localStorage.getItem("retake.version") === "narrow");
+      assert.equal(await page.frameLocator("#stage iframe").locator("html").getAttribute("data-concept"), "narrow", "the app redrew itself on the event, in place");
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `the review scrolls sideways at ${w}`);
+      // Test live: the layout full size, nothing of the review around it; Esc comes back.
+      await page.locator("#liveBtn").click();
+      await page.locator("#livebar").waitFor();
+      assert.equal(await page.locator("#liveName").textContent(), "A round still open · Narrow");
+      const sb = (await page.locator("#stage").boundingBox())!;
+      assert.ok(sb.x === 0 && sb.width === w && sb.y <= 66 && sb.y + sb.height >= h - 1, `full size: ${JSON.stringify(sb)}`);
+      assert.ok(await page.locator("#layouts").evaluate((e) => getComputedStyle(e).visibility === "hidden"), "no review controls over it");
+      await page.keyboard.press("Escape");
+      await page.locator("#livebar").waitFor({ state: "hidden" });
+      assert.ok(await page.locator("#review").isVisible(), "back where it started");
+      // Leaving the review puts back what this window's storage had.
+      await page.locator("#back").click();
+      await page.locator("#overview").waitFor();
+      assert.equal(await page.evaluate(() => localStorage.getItem("retake.version")), null);
+      // A screen nothing answers at: its pictures, and one line on why; no Test live.
+      await checkout.locator("[data-compare]").click();
+      await page.locator("#review").waitFor();
+      assert.match(await page.locator("#stage .say").textContent() ?? "", /Nothing is running at localhost:9/);
+      assert.ok(await page.locator("#liveBtn").isDisabled());
+      await page.locator("#back").click();
+      // Test live straight from the overview, and Exit test goes back to it.
+      await open.locator("[data-live]").click();
+      await page.locator("#livebar").waitFor();
+      await page.locator("#exitTest").click();
+      await page.locator("#overview").waitFor();
+      // A kept one: Review pick says what was kept as its headline; Change my pick opens its layouts.
+      await page.locator('.keptCard[data-file="prototype/watch-concepts-2.json"] [data-pick]').click();
+      await page.locator("#keptView .keptView").waitFor();
+      assert.equal((await page.locator("#task").textContent())?.replace(/\u00a0/g, " "), "You kept “Current”.");
+      assert.match(await page.locator("#keptView .words").textContent() ?? "", /the only good looking one/);
+      assert.ok(await page.locator("#keptView .kept-frame").isVisible());
+      await page.locator("#changeBtn").click();
+      await page.locator("#cmp").waitFor();
+      assert.equal(await page.locator('#layouts [aria-checked="true"]').textContent(), "CurrentKept");
+      assert.ok(await page.locator("#reviewPick").isVisible());
+      await page.locator("#back").click();
       assert.deepEqual(errs, []);
       await page.close();
     }
 
-    // Pressing a version's picture opens the versions in a browser of their own, as the command does, starting on it.
+    // Keep my pick, with a note: recorded as a try records it, in taste.md (its round named) and to the agent.
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.goto(base + "/prototype");
-    const sent = page.waitForRequest((q) => q.url().endsWith("/api/prototype/try"));
-    await page.locator('.round[data-file="prototype/open.json"] .vc[data-version="wide"]').click();
-    assert.deepEqual(JSON.parse((await sent).postData() ?? "{}"), { file: "prototype/open.json", version: "wide" });
-    await page.locator(".round.open").waitFor({ timeout: 10_000 });
-    assert.equal(await page.locator(".round.open").getAttribute("data-file"), "prototype/open.json");
-    assert.match(await page.locator(".round.open .why").textContent() ?? "", /^Open in its own window/);
-    assert.ok(await page.locator('.round:not(.open) [data-try]').first().isDisabled(), "one try at a time");
+    await page.goto(base + "/prototype#review=prototype%2Fopen.json&v=narrow");
+    await page.locator("#review").waitFor();
+    await page.locator("#noteBtn").click();
+    await page.locator("#noteText").fill("One column reads faster.");
+    await page.locator("#noteSave").click();
+    await page.waitForFunction(() => document.getElementById("noteBtn")!.textContent === "Edit note");
+    await page.locator("#keepBtn").click();
+    await page.locator("#keptView .keptView").waitFor();
+    assert.equal((await page.locator("#task").textContent())?.replace(/\u00a0/g, " "), "You kept “Narrow”.");
+    const taste = fs.readFileSync(path.join(root, "taste.md"), "utf8");
+    assert.match(taste, new RegExp(`· Watch · a round still open\n<!-- round ${roundKey(parsePrototype(OPEN))} -->\n\n- Kept: Narrow — “One column reads faster.”\n$`));
     const watchDir = path.join(root, "outputs", "watch");
-    const until = Date.now() + 30_000;
-    let session: string | undefined;
-    while (!session && Date.now() < until) {
-      session = (fs.existsSync(watchDir) ? fs.readdirSync(watchDir) : []).find((d) => /· versions$/.test(JSON.parse(fs.readFileSync(path.join(watchDir, d, "session.json"), "utf8")).title));
-      if (!session) await new Promise((r) => setTimeout(r, 300));
-    }
-    assert.ok(session, "the versions were opened, as `retake prototype` opens them");
+    const session = fs.readdirSync(watchDir).find((d) => fs.existsSync(path.join(watchDir, d, "fix-request.md")) && /· versions$/.test(JSON.parse(fs.readFileSync(path.join(watchDir, d, "session.json"), "utf8")).title));
+    assert.ok(session, "the note went to the agent as a fix request");
+    assert.match(fs.readFileSync(path.join(watchDir, session!, "fix-request.md"), "utf8"), /One column reads faster\./);
+    // The next one waiting is one press away; the overview counts one waiting now, and three kept.
+    assert.equal(await page.locator("#nextBtn").textContent(), "Next: The checkout");
+    await page.locator("#back").click();
+    await page.waitForFunction(() => document.getElementById("say")!.textContent!.replace(/\u00a0/g, " ") === "1 prototype to try.");
+    assert.equal(await page.locator("#keptN").textContent(), "3");
+    // A note alone, left in a review, goes to the agent and leaves the round waiting.
+    await page.locator('.card[data-file="prototype/checkout.json"] [data-compare]').click();
+    await page.locator("#noteBtn").click();
+    await page.locator("#noteText").fill("Too long.");
+    await page.locator("#noteSave").click();
+    await page.waitForFunction(() => document.getElementById("noteBtn")!.textContent === "Edit note");
+    const done = page.waitForRequest((q) => q.url().endsWith("/api/prototype/done"));
+    await page.locator("#back").click();
+    await done;
+    await page.waitForTimeout(500);
+    assert.match(fs.readFileSync(path.join(root, "taste.md"), "utf8"), /- On A · One page: “Too long\.”\n$/);
+    await page.reload();
+    await page.waitForSelector(".card");
+    assert.equal(await page.locator('.card[data-file="prototype/checkout.json"]').count(), 1, "still waiting");
     await page.close();
   } finally {
     ui.kill("SIGTERM");
@@ -434,7 +426,7 @@ test("the window: the tab on every page, the same header on every tab, the open 
   }
 });
 
-test("the window with no versions yet: a sample round to try right there, working, and one line on getting your own", async () => {
+test("the window with no versions yet: the sample, Room search, to try right there, working; its decisions last only while the page is open", async () => {
   const root = workspace({ empty: true }), port = 4407;
   const ui = await window(root, port);
   try {
@@ -443,61 +435,53 @@ test("the window with no versions yet: a sample round to try right there, workin
       const errs: string[] = [];
       page.on("pageerror", (e) => errs.push(String(e)));
       await page.goto(`http://localhost:${port}/prototype`);
-      await page.locator(".sample").waitFor();
-      assert.equal(await page.locator(".round:not(.sample)").count(), 0);
-      assert.equal(await page.locator("#askLine").count(), 0, "no line to copy in front of the sample");
-      // The sample, in a sandboxed frame of its own: its storage is not the window's, so no version leaks into Watch.
-      const frame = page.locator(".live iframe");
-      assert.equal(await frame.getAttribute("src"), "/prototype/sample");
-      assert.equal(await frame.getAttribute("sandbox"), "allow-scripts");
-      const f = page.frameLocator(".live iframe");
-      // Retake's own bar on it, saying what this is, and its stepper (flat in the bar on a narrow frame).
-      // Said once, in the page's headline: no box title, no opening sentence in the bar.
-      assert.equal((await page.locator("h1").textContent())?.replace(/\u00a0/g, " "), "Try four versions of a sample screen.");
-      assert.equal(await page.locator(".sample h2").count(), 0);
-      await f.getByText("A table of every room.").waitFor();
-      assert.equal(await f.getByText("Versions of this screen").count(), 0);
-      // Never a bare number: the stepper says "1 of 4", the bar the version's name.
-      assert.match(await f.locator(".of:visible").first().textContent() ?? "", /^of 4$/);
-      assert.equal(await f.locator(".meta").textContent(), "Current");
-      assert.equal(await f.locator('[data-note="open"]').isVisible(), false, "a sample's note would go to nobody");
-      assert.equal(await f.locator("[data-g]").isVisible(), false, "no guide to turn off in a sample");
-      assert.ok(await f.getByRole("button", { name: "Done" }).isVisible(), "a way out");
-      // It works: a search typed, a room booked, then a switch in place keeps both.
-      assert.equal(await f.locator("#q").getAttribute("placeholder"), "Search rooms", "short enough to show whole");
+      await page.locator(".card").waitFor();
+      assert.equal((await page.locator("#say").textContent())?.replace(/\u00a0/g, " "), "1 prototype to try.");
+      assert.equal(await page.locator("#sub").textContent(), "Test a screen with sample data or compare its layouts.");
+      assert.equal(await page.locator(".card .name").textContent(), "Room search");
+      assert.equal(await page.locator(".card .task").textContent(), "Book a room with a screen.");
+      assert.equal(await page.locator(".card [data-compare]").textContent(), "Compare 4 layouts");
+      assert.match(await page.locator("#hubFoot").textContent() ?? "", /^Larkspur sample\. Your choices last until you close or reload this page\.$/);
+      // Its picture is the sample itself, small, untouchable, in a sandboxed frame.
+      assert.equal(await page.locator(".card .pic.mini iframe").getAttribute("sandbox"), "allow-scripts");
+      assert.ok(await page.locator("#earlier").isHidden());
+      // Compare: the four layouts named; the working sample framed, sandboxed, switched in place.
+      await page.locator(".card [data-compare]").click();
+      await page.locator("#review").waitFor();
+      assert.deepEqual(await page.locator("#layouts button").allTextContents(), ["Current", "One room, picked for you", "Cards by floor", "The day at a glance"]);
+      assert.match(await page.locator("#stage iframe").getAttribute("sandbox") ?? "", /^allow-scripts/);
+      const f = page.frameLocator("#stage iframe");
+      await f.locator(".pick").waitFor();
+      await page.locator("#layouts button", { hasText: "Current" }).click();
+      await f.locator("table").waitFor();
       await f.locator("#q").fill("screen");
-      assert.match(await f.locator("#count").textContent() ?? "", /^2 free now/);
       await f.locator('[data-book="Fern"]').click();
-      assert.match(await f.locator("[data-book=Fern]").textContent() ?? "", /Booked/);
-      assert.match(await f.locator("#count").textContent() ?? "", /^1 free now/, "a room booked is no longer free");
-      await f.locator('[data-step="1"]:visible').first().click();
-      await f.getByText("The best free room, large; the others behind one button.").waitFor();
+      await page.locator("#layouts button", { hasText: "One room" }).click();
+      await f.locator(".pick").waitFor();
       assert.equal(await f.locator("#q").inputValue(), "screen", "the search stays through a switch");
       assert.match(await f.locator(".pick").textContent() ?? "", /Fern/, "the booked room is the one it shows");
-      for (let i = 0; i < 2; i++) await f.locator('[data-step="1"]:visible').first().click();
-      await f.getByText("The day at a glance · maximal").waitFor();
-      assert.ok(await f.locator(".track").first().isVisible(), "every version fully works: the maximal one too");
-      // Its counts and its pick are true after the booking: Fern is yours, not "free the longest".
-      const stats = await f.locator(".stats").textContent() ?? "";
-      assert.match(stats, /1free now, of 3/);
-      assert.doesNotMatch(stats, /Fern/);
-      assert.match(stats, /1booked by you today/);
-      // Done: the bar says what a sample's end is, once; the page does not say it again.
-      // (The bar is fixed inside the frame, so the page is scrolled to the frame first, as a person would.)
-      await frame.evaluate((e) => e.scrollIntoView({ block: "end" }));
-      await f.getByRole("button", { name: "Done" }).click();
-      await f.getByText("That was the sample.", { exact: true }).waitFor();
-      assert.equal((await page.locator("main").innerText()).match(/the same way/g)?.length, 1);
-      // It never starts again by itself: only on its quiet Try it again.
-      await page.waitForTimeout(w === 1440 ? 5500 : 300);
-      assert.ok(await f.getByText("That was the sample.", { exact: true }).isVisible(), "still at its end");
-      await f.getByRole("button", { name: "Try it again" }).click();
-      await f.getByText("A table of every room.").waitFor();
-      // One line on how to get your own, with what to ask.
-      assert.match(await page.locator(".own").textContent() ?? "", /^Your own screens: ask your agent for versions of one\. They open here the same way\./);
-      assert.ok(await page.locator("#copyAsk").isVisible());
-      assert.ok(await page.locator("#earlier").isHidden());
+      assert.equal(await page.locator("#hint").textContent(), "Book the room it picks, then see the others.");
+      assert.ok(await page.locator("#resetBtn").isVisible());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `scrolls sideways at ${w}`);
+      // Test live, and Esc from inside the sample comes back.
+      await page.locator("#liveBtn").click();
+      await page.locator("#livebar").waitFor();
+      assert.equal(await page.locator("#liveHint").textContent(), "Sample only. Nothing is sent.");
+      // (On the page, not in the search box: Esc in a search box clears it, as browsers do.)
+      await f.locator("#title").click();
+      await page.keyboard.press("Escape");
+      await page.locator("#livebar").waitFor({ state: "hidden" });
+      assert.equal(await f.locator("#q").inputValue(), "screen", "the test kept its state");
+      // Keep my pick: kept in the page only; nothing is written.
+      await page.locator("#keepBtn").click();
+      await page.locator("#keptView .keptView").waitFor();
+      assert.equal((await page.locator("#task").textContent())?.replace(/\u00a0/g, " "), "You kept “One room, picked for you”.");
+      assert.match(await page.locator("#rsub").textContent() ?? "", /^Only kept in this sample while it’s open\./);
+      await page.locator("#back").click();
+      await page.locator(".keptCard").waitFor();
+      assert.equal((await page.locator("#say").textContent())?.replace(/\u00a0/g, " "), "No prototypes to try.");
+      assert.equal(await page.locator(".keptCard .kept").textContent(), "Kept “One room, picked for you”");
+      assert.ok(!fs.existsSync(path.join(root, "taste.md")), "a sample's pick is written nowhere");
       // Nothing of the sample reached the window's own storage.
       assert.equal(await page.evaluate(() => localStorage.getItem("retake.version")), null);
       assert.deepEqual(errs, []);
@@ -531,34 +515,34 @@ test("a version's picture shows where it differs from the current one", async ()
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("a new round nobody has opened opens itself straight into its versions, once", async () => {
+test("a new round nobody has opened opens itself straight into its working layouts, once", async () => {
   const root = workspace({ fresh: true }), port = 4408;
   const ui = await window(root, port);
   try {
     const base = `http://localhost:${port}`;
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    // The window's answer held back a moment: the round is drawn opening from the first paint, never with its Try them first.
-    let flashed = false;
-    await page.route("**/api/prototype/try", async (r) => { await new Promise((ok) => setTimeout(ok, 1200)); await r.continue(); });
-    await page.exposeFunction("__sawTry", () => { flashed = true; });
-    await page.addInitScript(() => { new MutationObserver(() => { if (document.querySelector('.round .rt-btn.go, .round [data-try]:not([disabled])')) (window as unknown as { __sawTry(): void }).__sawTry(); }).observe(document, { subtree: true, childList: true }); });
-    const sent = page.waitForRequest((q) => q.url().endsWith("/api/prototype/try"));
+    let tried = false;
+    page.on("request", (q) => { if (q.url().endsWith("/api/prototype/try")) tried = true; });
+    const opened = page.waitForRequest((q) => q.url().endsWith("/api/prototype/opened"));
     await page.goto(base + "/prototype");
-    // Not a list to choose from: the versions open, on the first one that is not the current screen.
-    assert.deepEqual(JSON.parse((await sent).postData() ?? "{}"), { file: "prototype/open.json", version: "wide", auto: true });
-    await page.locator(".round.open").waitFor({ timeout: 10_000 });
-    assert.equal(await page.locator(".round.open").getAttribute("data-file"), "prototype/open.json");
-    assert.equal(flashed, false, "no Try them before it opened");
-    // Opened by itself is not tried: it says only when it was made, and stays waiting.
-    await page.waitForTimeout(4500);
-    assert.doesNotMatch(await page.locator('.round[data-file="prototype/open.json"]').innerText(), /Tried/);
-    assert.match((await page.locator("h1").textContent() ?? "").replace(/\u00a0/g, " "), /new versions to try\.$/i, "it stays waiting");
+    // Not a list to choose from: its review, its working screen framed here, on the first layout that is not the current one.
+    await page.locator("#review").waitFor();
+    assert.deepEqual(JSON.parse((await opened).postData() ?? "{}"), { file: "prototype/open.json" });
+    assert.equal(await page.locator('#layouts [aria-checked="true"]').textContent(), "Wide");
+    assert.equal(tried, false, "a screen of this window opens here, not in a window of its own");
     const token = fs.readFileSync(path.join(root, ".drafts", "ui-token"), "utf8").trim();
-    const api = await fetch(`${base}/api/prototype`, { headers: { "x-retake-token": token } }).then((r) => r.json()) as { screens: { file: string; fresh: boolean }[] };
-    assert.equal(api.screens.find((x) => x.file === "prototype/open.json")?.fresh, false, "opened once, it is no longer new");
-    // The window remembers: asked to open it by itself again, it says no.
-    const again = await fetch(`${base}/api/prototype/try`, { method: "POST", headers: { "x-retake-token": token, "content-type": "application/json" }, body: JSON.stringify({ file: "prototype/open.json", auto: true }) });
-    assert.equal(again.status, 409);
+    const api = await fetch(`${base}/api/prototype`, { headers: { "x-retake-token": token } }).then((r) => r.json()) as { screens: { file: string; fresh: boolean; tried: string | null }[] };
+    const r = api.screens.find((x) => x.file === "prototype/open.json")!;
+    assert.equal(r.fresh, false, "opened once, it is no longer new");
+    assert.equal(r.tried, null, "opened is not tried");
+    // Back on the overview it stays waiting, and does not open itself again.
+    await page.locator("#back").click();
+    await page.locator("#overview").waitFor();
+    await page.reload();
+    await page.locator(".card").first().waitFor();
+    await page.waitForTimeout(1500);
+    assert.ok(await page.locator("#overview").isVisible());
+    assert.equal(await page.locator('.card[data-file="prototype/open.json"]').count(), 1);
     await page.close();
   } finally {
     ui.kill("SIGTERM");

@@ -2,6 +2,7 @@
   "screen": "Watch · the run as cards",
   "url": "http://localhost:4325/watch",
   "made": "2026-12-23",
+  "task": "Hover a card to see its test play.",
   "versions": {
     "current": {
       "idea": "Status beside the run, and every test as a card with its own picture; hover one to play its video.",

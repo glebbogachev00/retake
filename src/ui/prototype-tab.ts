@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { parsePrototype, roundKey, versionLabel, type Prototype } from "../prototype/versions.js";
 import { tasteFile } from "../prototype/taste.js";
 import { switcherScript } from "../prototype/switcher.js";
+import { recordReview } from "../prototype/open.js";
 import { readMeta, readSteps, safeId } from "../watch/session.js";
 import { fixSpelling } from "./spelling.js";
 
@@ -94,7 +95,9 @@ export function aboutFile(p: Prototype, e: TasteEntry, made?: number | null): bo
 /** Which of the file's versions a "Kept: …" line names, if any. */
 function versionNamed(p: Prototype, what: string) {
   const w = norm(what);
-  return p.versions.find((x) => w.startsWith(norm(versionLabel(x))) || (x.id !== "current" && w.startsWith(bare(x.name)))) ?? null;
+  // The longest name that matches: "Camera and bench" is never taken for "The camera".
+  const len = (x: Prototype["versions"][number]) => Math.max(w.startsWith(norm(versionLabel(x))) ? norm(versionLabel(x)).length : 0, x.id !== "current" && w.startsWith(bare(x.name)) ? bare(x.name).length : 0);
+  return p.versions.filter((x) => len(x) > 0).sort((a, b) => len(b) - len(a))[0] ?? null;
 }
 
 /**
@@ -135,7 +138,7 @@ export function triedOf(p: Prototype, watchDir: string): string | null {
 /** `focus`: where on its picture the version differs from the current one, as a part of the picture (0 to 1,
     `w` its width and height alike, so it keeps the picture's shape); null to show the whole picture. */
 export type Focus = { x: number; y: number; w: number };
-export type Still = { id: string; name: string; idea: string; card: string; still: string | null; focus?: Focus | null };
+export type Still = { id: string; name: string; idea: string; card: string; still: string | null; focus?: Focus | null; try?: string; spectrum?: string };
 
 /** What a round kept: a whole version (its frame says so), part of one ("the camera's left side"), or
     something that is no version at all ("the stepper on the right and the bar at the bottom"). */
@@ -165,7 +168,16 @@ export type Screen = {
   round?: string;
   /** A new round nobody has opened, tried or decided yet: the tab opens it straight into its versions. */
   fresh?: boolean;
+  /** The one thing to do in it ("Book a room with a screen."): the file's "task", else the current version's "try". */
+  task?: string;
 };
+
+/** A round's one thing to do: its own "task", else what to try in the current version, else in the first that says. */
+export function taskOf(raw: unknown, p: Prototype): string {
+  const t = raw && typeof raw === "object" ? (raw as { task?: unknown }).task : null;
+  if (typeof t === "string" && t.trim()) return t.replace(/\s+/g, " ").trim();
+  return p.versions.find((v) => v.id === "current" && v.try)?.try ?? p.versions.find((v) => v.try)?.try ?? "";
+}
 
 /** A round whose file is gone, from taste.md: its name, how it ended, and the kept version's picture if one was taken. */
 export type EarlierRound = { title: string; verdict: Verdict; still: string | null; namedByKept?: boolean };
@@ -209,11 +221,12 @@ export function markOpened(outRoot: string, file: string, round: string) {
  * The sample round the tab shows while no screen has versions of its own: one screen of a made-up app
  * (Larkspur's rooms, src/ui/prototype-sample.html), in four working versions across the spectrum.
  */
+export const SAMPLE_TASK = "Book a room with a screen.";
 export const SAMPLE: Prototype = parsePrototype({
-  screen: "Larkspur's rooms, a sample",
+  screen: "Room search",
   url: "",
   versions: {
-    current: { idea: "A table of every room.", try: "Search for “screen”, then book a room." },
+    current: { idea: "A table of every room.", try: "Search for “screen”, then book a room. Nothing is sent." },
     pick: { name: "One room, picked for you", spectrum: "minimal", idea: "The best free room, large; the others behind one button.", try: "Book the room it picks, then see the others." },
     floors: { name: "Cards by floor", spectrum: "balanced", idea: "Each floor its own row of room cards.", try: "Find a free room on floor 3." },
     day: { name: "The day at a glance", spectrum: "maximal", idea: "Every room's day as a line, now marked, the totals on top.", try: "Find the room free the longest, and book it." },
@@ -370,14 +383,15 @@ export async function listScreens(root: string, outRoot: string, port: number, p
     const card = (id: string) => { const c = rawV[id]?.card; return typeof c === "string" ? c.replace(/\s+/g, " ").trim() : ""; };
     const versions = p.versions.map((v) => {
       const still = stillOf(outRoot, abs, v.id);
-      return { id: v.id, name: v.id === "current" ? "Current" : v.name, idea: idea(v.idea), card: card(v.id), still, focus: still ? focusOf(outRoot, abs, v.id) ?? null : null };
+      return { id: v.id, name: v.id === "current" ? "Current" : v.name, idea: idea(v.idea), card: card(v.id), still, focus: still ? focusOf(outRoot, abs, v.id) ?? null : null, try: v.try, ...(v.spectrum ? { spectrum: v.spectrum } : {}) };
     });
     const missing = versions.filter((v) => !v.still).map((v) => v.id);
     const unfocused = versions.some((v) => v.still && v.id !== "current" && focusOf(outRoot, abs, v.id) === undefined);
-    const e = taste.find((x) => aboutFile(p, x, made));
+    // Decided by a pick: notes alone, left in a review, go to the agent and leave the round waiting.
+    const e = taste.find((x) => aboutFile(p, x, made) && (!x.round || x.lines.some((l) => l.startsWith("Kept: "))));
     if (where.url && (missing.length || unfocused)) todo.push({ abs, url: where.url, ids: missing, all: versions.map((v) => v.id), waiting: !e, at: changedAt });
     const round = roundKey(p), verdict = e ? verdictOf(e, p, picks) : null, tried = triedOf(p, path.join(outRoot, "watch"));
-    return { file, screen: p.screen, changedAt, problem: null, project: pr, ...where, versions, verdict, tried, round, fresh: !verdict && !tried && openedRound(outRoot, abs) !== round };
+    return { file, screen: p.screen, changedAt, problem: null, project: pr, ...where, versions, verdict, tried, round, fresh: !verdict && !tried && openedRound(outRoot, abs) !== round, task: taskOf(raw, p) };
   }));
   // The pictures of a round waiting for the person are taken first, the newest first; decided rounds' after.
   if (o.shoot) shoot(outRoot, todo.sort((a, b) => Number(!a.waiting) - Number(!b.waiting) || (b.at ?? "").localeCompare(a.at ?? "")));
@@ -518,7 +532,16 @@ function protosOf(root: string): Map<string, { p: Prototype; made: number }> {
 
 type Deps = { root: string; outRoot: () => string; token: string; port: number };
 
+const url0 = (req: http.IncomingMessage) => new URL(req.url ?? "/", "http://localhost");
+
 export function prototypeRoutes(deps: Deps) {
+  // Notes typed in the tab's review, per round file, until the pick is kept or the person leaves it.
+  const pending = new Map<string, Map<string, string>>();
+  const loadFile = (file: string) => {
+    const abs = path.join(deps.root, file);
+    const raw = JSON.parse(fs.readFileSync(abs, "utf8"));
+    return { abs, p: parsePrototype(raw, path.basename(file)) };
+  };
   // One try at a time: its browser is the person's, and a second one on top of it helps nobody.
   let trying: ChildProcess | null = null, tryingFile: string | null = null;
   const open = () => trying && trying.exitCode === null && trying.signalCode === null ? tryingFile : null;
@@ -541,8 +564,10 @@ export function prototypeRoutes(deps: Deps) {
       }
       // The sample round: its screen, with Retake's own bar and stepper on it, shown in a frame of the tab.
       if (p === "/prototype/sample" && req.method === "GET") {
+        // Switched by the tab's own row of layouts (a message to the frame); with ?bar=1, by Retake's bar and stepper.
+        const bar = url0(req).searchParams.get("bar") === "1";
         const html = fs.readFileSync(path.join(HERE, "prototype-sample.html"), "utf8")
-          .replace("</body>", () => `<script>${switcherScript(SAMPLE, { sample: true }).replace(/<\/script/gi, "<\\/script")}</script>\n</body>`);
+          .replace("</body>", () => bar ? `<script>${switcherScript(SAMPLE, { sample: true }).replace(/<\/script/gi, "<\\/script")}</script>\n</body>` : "</body>");
         res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
         res.end(html);
         return true;
@@ -562,7 +587,39 @@ export function prototypeRoutes(deps: Deps) {
         // A kept head as a person reads it: "the instrument as the left side", not "The instrument (maximal)…".
         const tidy = (t: string) => t.replace(/\s*\((?:minimal|balanced|maximal)\)/gi, "").replace(/^The /, "the ");
         const spelt = (v: Verdict | null) => v ? { ...v, words: fixSpelling(v.words), ...(v.also ? { also: fixSpelling(v.also) } : {}), items: v.items.map((i) => ({ ...i, text: tidy(i.text) })) } : v;
-        json(res, 200, { screens: screens.map((x) => ({ ...x, verdict: spelt(x.verdict) })), earlier: earlier.map((r) => ({ ...r, verdict: spelt(r.verdict) })), open: open(), shooting: !!shooting });
+        // The built-in sample, for when no screen has versions yet: one screen of a made-up app, four layouts.
+        const sample = { file: "sample", screen: SAMPLE.screen, task: SAMPLE_TASK, url: "/prototype/sample", sample: true,
+          versions: SAMPLE.versions.map((v) => ({ id: v.id, name: v.id === "current" ? "Current" : v.name, idea: v.idea, try: v.try, card: "", still: null, ...(v.spectrum ? { spectrum: v.spectrum } : {}) })) };
+        json(res, 200, { screens: screens.map((x) => ({ ...x, verdict: spelt(x.verdict) })), earlier: earlier.map((r) => ({ ...r, verdict: spelt(r.verdict) })), open: open(), shooting: !!shooting, sample,
+          notes: Object.fromEntries([...pending].map(([f, m]) => [f, Object.fromEntries(m)])) });
+        return true;
+      }
+      // The tab's review: a note on the layout shown, the pick kept, leaving it, a round opened. Each records the
+      // way a try in its own window does (src/prototype/open.ts): notes to the agent, the pick and notes to taste.md.
+      const review = /^\/api\/prototype\/(note|keep|done|opened)$/.exec(p);
+      if (review && req.method === "POST") {
+        let b: { file?: unknown; version?: unknown; words?: unknown } = {};
+        try { b = JSON.parse((await body()) || "{}"); } catch { /* an empty body */ }
+        const file = typeof b.file === "string" ? b.file : "";
+        if (!/^prototype\/[A-Za-z0-9._-]+\.json$/.test(file)) { json(res, 400, { error: "no such prototype file" }); return true; }
+        let f: { abs: string; p: Prototype };
+        try { f = loadFile(file); } catch (e) { json(res, 404, { error: (e as Error).message }); return true; }
+        const ids = f.p.versions.map((v) => v.id);
+        const version = typeof b.version === "string" && ids.includes(b.version) ? b.version : null;
+        if (review[1] === "opened") { markOpened(deps.outRoot(), f.abs, roundKey(f.p)); json(res, 200, { ok: true }); return true; }
+        if (review[1] === "note") {
+          if (!version) { json(res, 400, { error: "no such version" }); return true; }
+          const words = typeof b.words === "string" ? b.words.slice(0, 2000).trim() : "";
+          const m = pending.get(file) ?? new Map<string, string>();
+          if (words) m.set(version, words); else m.delete(version);
+          pending.set(file, m);
+          json(res, 200, { ok: true }); return true;
+        }
+        if (review[1] === "keep" && !version) { json(res, 400, { error: "no such version" }); return true; }
+        const notes = [...(pending.get(file) ?? new Map<string, string>())].map(([v, words]) => ({ version: v, words }));
+        pending.delete(file);
+        const r = recordReview({ root: deps.root, out: deps.outRoot(), prototype: f.p, kept: review[1] === "keep" ? version : null, notes });
+        json(res, 200, { ok: true, taste: !!r.taste, request: r.request });
         return true;
       }
       if (p === "/api/prototype/try" && req.method === "POST") {

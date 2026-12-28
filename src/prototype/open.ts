@@ -28,6 +28,29 @@ export function versionSteps(p: Prototype, at: string, url: string): StepRecord[
   }));
 }
 
+/**
+ * A review made in the window's Prototype tab, recorded the way a try in its own window ends: the pick and the
+ * notes into taste.md (one entry, its round named), and the notes, each with its version, to the agent as one
+ * Watch fix request. Nothing is recorded when there is neither.
+ */
+export function recordReview(o: { root: string; out: string; prototype: Prototype; kept: VersionId | null; notes: { version: VersionId; words: string }[]; at?: Date }): { taste: string | null; request: string | null } {
+  const p = o.prototype, now = o.at ?? new Date();
+  const entry = tasteEntry(p, { at: now, kept: o.kept, notes: o.notes });
+  const taste = entry ? appendTaste(o.root, entry) : null;
+  if (!o.notes.length) return { taste, request: null };
+  const watchRoot = path.join(o.out, "watch");
+  fs.mkdirSync(watchRoot, { recursive: true });
+  const id = sessionId(`${p.screen} prototype`, now, (x) => !safeId(x) || fs.existsSync(path.join(watchRoot, x)));
+  const dir = path.join(watchRoot, id);
+  fs.mkdirSync(dir, { recursive: true });
+  writeMeta(dir, { id, title: `${p.screen} · versions`, startedAt: now.toISOString(), endedAt: new Date().toISOString(), video: null });
+  writeSteps(dir, versionSteps(p, now.toISOString(), p.url));
+  const ids = p.versions.map((v) => v.id);
+  for (const n of o.notes) appendFlag(dir, { kind: "note", step: Math.max(1, ids.indexOf(n.version) + 1), time: 0, at: new Date().toISOString(), note: n.words, screenshot: null, url: p.url, source: "prototype" });
+  const sent = writeFixRequest(dir);
+  return { taste, request: sent?.name ?? null };
+}
+
 export async function openPrototype(o: { root: string; out: string; prototype: Prototype; log?: (l: string) => void; onOpen?: (page: Page) => void }): Promise<PrototypeResult> {
   const p = o.prototype;
   const log = o.log ?? (() => {});

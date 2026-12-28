@@ -165,6 +165,14 @@ document.addEventListener('click', (e) => {
 });
 // The switch: the version comes with Retake's event, and the page redraws in place, without reloading.
 addEventListener('retake:version', (e) => { version = VIEWS[e.detail] ? e.detail : 'current'; draw(); });
+// In the Prototype tab it sits in a sandboxed frame with no storage of its own: the tab's row of layouts sends
+// the version as a message, and Esc goes back to the tab (it ends a full-size test).
+addEventListener('message', (e) => {
+  const d = e.data || {};
+  if (d.kind === 'retake:version') dispatchEvent(new CustomEvent('retake:version', { detail: d.version }));
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { try { parent.postMessage({ kind: 'retake:escape' }, '*'); } catch (er) {} } });
+try { const v = localStorage.getItem('retake.version'); if (v && VIEWS[v]) version = v; } catch (e) { /* a sandboxed frame has no storage */ }
 // The sample's own end: Retake's bar says so, with a quiet Try it again (the bar's own, in a sample). It never starts again by itself.
 window.__retakeProtoAct = (kind) => {
   if (kind !== 'done') return;

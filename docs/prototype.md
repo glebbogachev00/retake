@@ -21,8 +21,9 @@ It follows `~/.claude/DESIGN-LANGUAGE.md`, and in particular three rules decided
 - Code on a branch of the person's app, written by their agent. Nothing of a version ships
   until the person keeps it.
 - Each version's name, idea and "what to try" live in a small prototype file next to the code:
-  `{ "screen", "url", "versions": { "current": { "idea", "try" }, "a": { "name", "idea", "try" },
-  "b": … } }`. "Option 1" and more than seven versions in all are refused. `retake prototype
+  `{ "screen", "url", "task", "versions": { "current": { "idea", "try" }, "a": { "name", "idea", "try" },
+  "b": … } }`. `task` is the round's one thing to do, a sentence ("Book a room with a screen."); without
+  it, the current version's "try" stands in. "Option 1" and more than seven versions in all are refused. `retake prototype
   <file> [url]` (or `retake watch prototype`) opens it, and so does the window's Prototype tab.
 
 ## In the window: the Prototype tab
@@ -30,22 +31,33 @@ It follows `~/.claude/DESIGN-LANGUAGE.md`, and in particular three rules decided
 Retake's window has three areas, **Watch · Demos · Prototype** (Gleb, 23 Dec 2026: "I asked why the
 prototype tab is missing, this is a new functionality"). Nobody has to type a command to try versions.
 
-- The Prototype page is the rounds of versions (`prototype/*.json`), each one proper card, and one
-  plain sentence above them saying the real state ("New versions to try.", or "No new versions to try."
-  with one quiet line on getting some). A round is named by its screen in plain words ("Watch screen"),
-  the round's own name small under it. A round **still open** (nothing about it in `taste.md`) comes
-  first, its versions as cards in a grid that wraps (3 a row on a laptop, 1 on a phone: every version in
-  view, never a strip that hides some sideways), and the one dark **Try them**. A **decided** round folds
-  to how it ended: the screen and the day, what was kept as its headline ("You kept: Current", "You kept:
-  the camera's left side", "Nothing kept"), his words under it, the kept version's picture large enough
-  to read, a quiet **See all 6 versions** that opens them in the same grid (the kept one framed in amber,
-  shown once), and a quiet **Open these versions again**. A version's card says its name and, under it,
-  its one line (its `card`, else its idea), read without a hover; it lifts on a hover; pressing it opens
-  the versions on it (the window sends
-  `RETAKE_PROTOTYPE_START=<id>`, which the command reads).
+- **The tab, as Gleb picked it** (29 Dec 2026, Aside's "Test live" version; `docs/design.md`). A
+  *prototype* is a round: a prototype file and its versions, called its **layouts** here.
+  - **The overview**, its first screen: the headline counts what is waiting ("2 prototypes to try.", or
+    "No prototypes to try." with one line on getting some), and **New prototype** shows what to ask an
+    agent, with Copy. Each prototype waiting is a big card: its real screen's picture, its name, its task,
+    a main **Test live** and a quiet "Compare N layouts". A **Kept** section with its count lists the
+    decided ones: the kept layout's picture, the name, "Kept “Cards”", his words, Review pick, Test live.
+    Decided means a layout (or part of one) was kept; notes alone go to the agent and leave it waiting.
+  - **The review page** (Compare N layouts): "← All prototypes / <name ▾>" (the menu switches prototype)
+    and "N left to review"; the task as the headline with Test live beside it; the layouts named in a
+    row above the app (no stepper here); Add note / Edit note (on the layout shown) and **Keep my pick**;
+    the working app framed under them; a footer with the layout's "try", and for the sample Reset sample
+    and Try my own screen. It opens on the kept layout, else on the first that is not the current screen.
+    Kept, it says so as its headline ("You kept “Cards”.") with the kept picture, his words, Next: <the
+    next one waiting> and Change my pick; Review my pick comes back to it. Keep my pick records the pick
+    as Keep this one does (one taste.md entry, its round named, with the notes; the notes to the agent as
+    a fix request); leaving a review with notes and no pick sends the notes the same way, as Done does.
+  - **The working app** is framed when it can be switched here: the sample, or a screen of this window
+    itself (same origin), with `localStorage["retake.version"]` and the `retake:version` event, the
+    value there put back on leaving. Any other app says in one line that it opens in its own window and
+    shows its pictures; its Test live opens it there, as a try does.
+  - **Test live**: the chosen layout full size under one dark bar (its name and layout, its try, Exit
+    test); Esc or Exit test goes back where it started, the overview or the review.
 - **A new round opens itself.** A round nobody has opened, tried or decided, whose screen answers, opens
-  straight into its working versions when the tab is shown, on the first version that is not the current
-  screen, once: the window keeps which round of the file was opened (`outputs/prototype/<file>/opened.json`).
+  straight into its working layouts when the tab is shown, once: its review page when its screen can be
+  switched here, else its own window, on the first version that is not the current screen. The window
+  keeps which round of the file was opened (`outputs/prototype/<file>/opened.json`).
 - **A decision belongs to its round**, never to a version's name. A try's entry in `taste.md` carries the
   round it was about as a comment under its heading (`<!-- round <key> -->`, the screen and each version's
   id, name and idea); only that round shows it. A new round that reuses `current` and `a` with new ideas
@@ -64,18 +76,16 @@ prototype tab is missing, this is a new functionality"). Nobody has to type a co
   drawn); when nothing differs, or most of the screen does, the whole still shows.
 - A screen of the window itself (`/watch`, `/demos`, `/prototype` on localhost) whose file names a window
   that is no longer running opens on this window instead. Any other address nobody answers at is said in
-  one line, and its Try them is off.
+  one line, and its Test live is off.
 - A file may name its Watch project (`"project": "<id>"`); the page shows the project chosen at the top,
   plus every file that names none.
-- No screen has versions yet: "Try four versions of a sample screen.", said once, and the sample right
-  there, working: one screen of a made-up app (Larkspur's rooms, `src/ui/prototype-sample.html`) in four
-  versions across the spectrum, in a sandboxed frame with Retake's own bar and stepper on it. Its bar
-  starts on the version shown (its name, what it changes, what to try); no notes (a sample's note would
-  go to nobody) and no guide to turn off; Done ends it on "That was the sample." with a quiet Try it
-  again. Under it, one quiet line on getting your own, with Copy what to ask.
-- **The stepper never shows a bare number**: "2" with "of 4" under it ("2 of 4" lying flat on a phone),
-  the version's name in the bar. Kept over named choices in the bar: Gleb kept the stepper ("the menu on
-  the right, is really good") and found a row of names too crowded.
+- No screen has versions yet: the overview's one prototype is the built-in sample, **Room search**
+  (Larkspur's rooms, `src/ui/prototype-sample.html`, four layouts across the spectrum, task "Book a room
+  with a screen."), working, in a sandboxed frame switched by the tab's row of layouts. Its decisions last
+  only while the page is open; nothing of it is written. (With `?bar=1` the sample carries Retake's own bar
+  and stepper, as a try's window does.)
+- **The stepper**, in a try's own window, never shows a bare number: "2" with "of 4" under it ("2 of 4"
+  lying flat on a phone), the version's name in the bar.
 - **His words in the window** are shown with the spelling fixed and nothing else (Gleb, 23 Dec 2026:
   "Spelling fixed"): only the typos on a fixed list (`src/ui/spelling.ts`), never a word changed, added or
   removed, his phrasing and punctuation kept; `taste.md` keeps them exactly as typed.
