@@ -15,7 +15,7 @@ import { chromium, type Page } from "playwright";
 import { encodePng, type Snapshot } from "../src/watch/compare.js";
 import { writeRun, type RunRecord } from "../src/watch/journey-store.js";
 import { writeMeta, writeSteps, writeFlagsIn, type StepRecord } from "../src/watch/session.js";
-import { actsOn, buildFixShare, changeMarks, doingOf, fixesIn, fixRuns, fixShareReport, NO_BEFORE, PUT_IT_ONLINE, twoTimes } from "../src/watch/fix-share.js";
+import { actsOn, outageRun, buildFixShare, changeMarks, doingOf, fixesIn, fixRuns, fixShareReport, NO_BEFORE, PUT_IT_ONLINE, twoTimes } from "../src/watch/fix-share.js";
 import { watchRoutes } from "../src/ui/watch-routes.js";
 
 const workspace = () => {
@@ -303,6 +303,26 @@ test("a press is shown where it happened, on the picture of the screen it happen
   assert.deepEqual(actsOn(later, [scrolled, later], [snap(1, false)]), [{ x: 0.5, y: 0.7, click: true }]);
 });
 
+test("an outage is no before: Share offers no fix when the app was only down, and the page finds no before in it", async () => {
+  const root = workspace();
+  const routes = watchRoutes({ root, outRoot: () => out(root), token: "t", activity: () => {} });
+  const fixes = async () => (await ask(routes)("/api/watch/share/fixes?what=shop")).json.fixes;
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "pass"]);
+  // The app was down: the run stopped at its first step, the page never opened.
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["fail"], { error: "page.goto: net::ERR_CONNECTION_REFUSED at http://shop.test/" });
+  run(root, "book-3", "2026-12-22T10:00:00.000Z", ["pass", "pass"]);
+  assert.ok(outageRun(path.join(out(root), "watch", "book-2")));
+  assert.deepEqual(await fixes(), [], "the app coming back is not a fix");
+  assert.equal(fixRuns(root, out(root), "book").before, null, "and the page finds no before");
+  // A real step failure, then a pass: that is a fix, even with an outage in between.
+  run(root, "book-4", "2026-12-23T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-5", "2026-12-24T10:00:00.000Z", ["fail"], { error: "page.goto: net::ERR_NAME_NOT_RESOLVED at http://shop.test/" });
+  run(root, "book-6", "2026-12-25T10:00:00.000Z", ["pass", "pass"]);
+  assert.ok(!outageRun(path.join(out(root), "watch", "book-4")));
+  assert.deepEqual(await fixes(), [{ journey: "book", title: "Book a room" }]);
+  assert.equal(fixRuns(root, out(root), "book").before?.session, "book-4", "the before is the real failure, not the outage after it");
+});
+
 /** A static server for the folder, as any host would be: files, nothing else. */
 const serve = (dir: string) => new Promise<http.Server>((ok) => {
   const srv = http.createServer((req, res) => {
@@ -411,7 +431,7 @@ test("the page works from disk and over http: pictures load, nothing outside is 
       assert.deepEqual(asked.filter((u) => !u.startsWith(base)), [], `nothing outside the folder (${url})`);
       assert.deepEqual(errors, []);
       // On a laptop every step is named on the rail.
-      assert.equal(await page.evaluate("document.body.classList.contains('compact')"), false);
+      assert.equal(await page.evaluate("document.body.classList.contains('compact2')"), false);
       // A phone: one column, no sideways scroll, the short status in the top bar.
       await page.setViewportSize({ width: 390, height: 844 });
       assert.equal(await page.$eval("#beforeStatus .long", (e) => getComputedStyle(e).display), "none");

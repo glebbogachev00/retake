@@ -91,6 +91,21 @@ export type FixView = {
 export type FixShare = { name: string; dir: string; view: FixView };
 
 const recordOf = (dir: string) => readJson<RunRecord | null>(path.join(dir, "journey.json"), null);
+
+/** The app could not be reached (not running, its address not found, no answer): the same kinds
+    Watch's outage line names (outcome.ts), raw or in the words shown. */
+const UNREACHABLE = /net::ERR_(?:CONNECTION_REFUSED|NAME_NOT_RESOLVED|CONNECTION_RESET|CONNECTION_CLOSED|CONNECTION_TIMED_OUT|TIMED_OUT)|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|The app wasn’t running|address couldn’t be found|didn’t answer/i;
+
+/** A run that failed because the app was down, not because a step went wrong: it stopped before
+    anything could be done (no step, or at its first) for a reason of that kind. Nothing is fixed
+    when such a run is followed by a passing one: the app only came back. */
+export function outageRun(dir: string): boolean {
+  const steps = readSteps(dir), rec = recordOf(dir);
+  const stop = steps.find((s) => s.result !== "pass");
+  if (stop && stop.n !== 1) return false;
+  if (!stop && steps.length) return false;
+  return UNREACHABLE.test(`${stop?.note ?? ""} ${rec?.error ?? ""} ${readMeta(dir)?.problem ?? ""}`);
+}
 const failedRun = (steps: StepRecord[], rec: RunRecord | null) => !!rec?.error || !steps.length || steps.some((s) => s.result !== "pass");
 const sentence = (s: string) => { const t = s.trim().replace(/\s+/g, " "); return t ? t[0].toUpperCase() + t.slice(1) + (/[.!?…]$/.test(t) ? "" : ".") : ""; };
 const quoted = (t: string) => `“${t}”`;
@@ -130,7 +145,8 @@ export function fixRuns(root: string, outRoot: string, journey: string, o: { bef
     if (b.session === a.session) throw new Error("--before and --after are the same run: the before has to be a run from before the fix");
     if (b.at >= a.at) throw new Error(`--before ${b.session} ran after ${a.session}: the before has to come first`);
   } else {
-    b = runs.filter((r) => r.at < a.at && r.session !== a.session && (r.status === "failed" || r.status === "changed")).at(-1);
+    // An outage (the app was down) is no before: nothing in the app was broken then.
+    b = runs.filter((r) => r.at < a.at && r.session !== a.session && (r.status === "changed" || (r.status === "failed" && !outageRun(r.dir)))).at(-1);
   }
   return { before: b ? toRun(b) : null, after: toRun(a) };
 }
@@ -560,7 +576,7 @@ const ICON = {
 };
 let step = V.start, timer = null, fromStart = false, finished = false, poster = true, begun = false;
 
-// The rail: every step by its name; a click shows it. Too many names for the width: only the shown one is spelt out.
+// The rail: every step by its name; a click shows it.
 const stops = V.steps.map((s, i) => {
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'stop'; b.setAttribute('aria-label', 'Step ' + (i + 1) + ': ' + s.name); b.title = s.name;
@@ -571,11 +587,13 @@ const stops = V.steps.map((s, i) => {
 });
 stops.forEach((b, i) => { if (i) { const l = document.createElement('span'); l.className = 'rail-line'; l.setAttribute('aria-hidden', 'true'); $('rail').appendChild(l); } $('rail').appendChild(b); });
 const lines = [...document.querySelectorAll('.rail-line')];
+// One layout of the rail for the whole page, decided by the width alone and never step by step, so
+// nothing under it moves while it plays: every name on the rail when they all fit, else its dots
+// with the step's name on a line of its own under them (always so on a phone).
 function fit() {
-  const r = $('rail'), over = () => r.scrollWidth > r.clientWidth + 1;
-  document.body.classList.remove('compact', 'compact2');
-  if (over()) document.body.classList.add('compact');
-  if (over()) document.body.classList.add('compact2');
+  const r = $('rail');
+  document.body.classList.remove('compact2');
+  if (matchMedia('(max-width: 740px)').matches || r.scrollWidth > r.clientWidth + 1) document.body.classList.add('compact2');
 }
 
 function playLabel() {
@@ -589,7 +607,6 @@ function rail(i) {
   stops.forEach((b, k) => { if (k === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); b.classList.toggle('past', !poster && k < i); });
   lines.forEach((l, k) => l.style.setProperty('--fill', !poster && k < i ? '1' : '0'));
   $('stepName').textContent = 'Step ' + (i + 1) + ' · ' + V.steps[i].name;
-  fit();
 }
 // A window's picture, at once, or (soft) through a crossfade.
 function picture(k, d, soft) {
@@ -599,7 +616,11 @@ function picture(k, d, soft) {
   return new Promise((done) => {
     const go = () => {
       next.classList.add('in');
-      setTimeout(() => { pic.src = d.pic; requestAnimationFrame(() => { next.classList.remove('in'); done(); }); }, FADE);
+      setTimeout(async () => {
+        pic.src = d.pic;
+        try { await pic.decode(); } catch (e) {}
+        next.classList.remove('in'); done();
+      }, FADE);
     };
     next.onload = go; next.onerror = go; next.src = d.pic;
     if (next.complete && next.naturalWidth) { next.onload = null; go(); }
@@ -641,33 +662,59 @@ function frames(i) {
 }
 // The moment of difference: the rest of each picture recedes, the change stays bright, and both
 // windows ease in onto it. Any other step: no dimming, no zoom.
+// The camera: both windows always get the same point and scale, so their rows line up. It is
+// centred on what it looks at, never shows past a picture's edge, and keeps all of it in the frame.
+function camera(box, most, instant) {
+  let t = '';
+  if (box) {
+    const f = Math.max(1, Math.min(most, 0.96 / box.width, 0.9 / box.height));
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    const clamp = (v) => Math.max(1 - f, Math.min(0, v));
+    if (f > 1.001) t = 'translate(' + clamp(0.5 - f * cx) * 100 + '%,' + clamp(0.5 - f * cy) * 100 + '%) scale(' + f + ')';
+  }
+  for (const k of slots) { const z = $(k + 'Zoom'); z.classList.toggle('instant', !!instant); if (instant) void z.offsetWidth; z.style.transform = t; }
+}
+const union = (bs) => { bs = bs.filter(Boolean); if (!bs.length) return null; const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y)); return { x, y, width: Math.max(...bs.map((b) => b.x + b.width)) - x, height: Math.max(...bs.map((b) => b.y + b.height)) - y }; };
+// The camera on a picture: eased a little closer toward where the next press happens on it (the
+// press of step i is made on the picture of step i - 1), so the app can be read and the cursor has
+// little way to go. A picture nothing is pressed on stays whole.
+function pressArea(i) {
+  const s = V.steps[i];
+  if (!s) return null;
+  const d = (s.after && !s.after.absent && s.after.acts.length ? s.after : s.before && !s.before.absent ? s.before : null);
+  if (!d || !d.acts || !d.acts.length) return null;
+  const pad = 0.14;
+  return union(d.acts.map((a) => ({ x: a.x - pad, y: a.y - pad, width: pad * 2, height: pad * 2 })));
+}
+// The moment of difference: the rest of each picture recedes, the change stays bright, and both
+// windows come in onto the whole changed row. Any other step: no dimming.
 function spot(i, on, instant) {
+  const zoom = [];
   for (const k of slots) {
-    const d = V.steps[i] && V.steps[i][k], sp = $(k + 'Spot'), z = $(k + 'Zoom');
-    z.classList.toggle('instant', !!instant);
+    const d = V.steps[i] && V.steps[i][k], sp = $(k + 'Spot');
     const s = on && d && !d.absent && d.spot;
     $(k + 'Shell').classList.toggle('spotlit', !!s);
-    if (!s) { sp.classList.remove('on'); z.style.transform = ''; continue; }
+    sp.classList.toggle('instant', !!instant);
+    if (!s) { sp.classList.remove('on'); continue; }
     const b = s.bright;
     Object.assign(sp.style, { left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.width * 100 + '%', height: b.height * 100 + '%' });
     sp.classList.add('on');
-    const r = s.zoom, cx = r.x + r.width / 2, cy = r.y + r.height / 2;
-    const f = Math.max(1, Math.min(ZOOM, 0.92 / r.width, 0.8 / r.height));
-    const clamp = (t) => Math.max(1 - f, Math.min(0, t));
-    z.style.transform = 'translate(' + clamp(0.5 - f * cx) * 100 + '%,' + clamp(0.5 - f * cy) * 100 + '%) scale(' + f + ')';
+    zoom.push(b);
   }
+  if (on) camera(union(zoom), ZOOM, instant);
 }
 let spotTimer = null;
 // A step, at once: what pressing it on the rail, the arrows, or a link does.
+// Drawn in its final state, with no movement: the opening frame, and a step pressed on the rail.
 function show(i) {
   clearTimeout(spotTimer);
   step = i;
-  spot(i, false, true);
   hideCursors();
   rail(i);
   for (const k of slots) picture(k, V.steps[i][k], false);
   frames(i);
-  if (i === V.diffAt) spotTimer = setTimeout(() => { if (step === i && timer === null) spot(i, true); }, 250);
+  spot(i, false, true);
+  if (i === V.diffAt) spot(i, true, true); else camera(pressArea(i + 1), CAM, true);
   playLabel();
 }
 
@@ -688,7 +735,7 @@ async function cursor(k, acts, tok) {
     if (a.click) { c.classList.remove('click'); void c.offsetWidth; c.classList.add('click'); await wait(CLICK, tok); }
   }
 }
-const FADE = 400, MOVE = 650, CLICK = 380, HOLD = 3800, DIFF = 6000, ZOOM = 1.8;
+const FADE = 260, MOVE = 650, CLICK = 420, HOLD = 3800, DIFF = 6000, ZOOM = 1.8, CAM = 1.35;
 let run = 0;
 const wait = (ms, tok) => new Promise((ok, no) => setTimeout(() => (tok === run ? ok() : no(new Error('stopped'))), ms));
 // One step, played: the cursor does what the step did on the screen before it, the result fades in,
@@ -698,6 +745,8 @@ async function playStep(i, tok) {
   spot(step, false);
   rail(i);
   const s = V.steps[i];
+  // The camera is already on where this step presses (it went there while the screen before held).
+  camera(pressArea(i), CAM, false);
   await Promise.all(slots.map((k) => cursor(k, s[k] && !s[k].absent ? s[k].acts : [], tok)));
   step = i;
   await Promise.all(slots.map((k) => picture(k, s[k], true)));
@@ -705,7 +754,7 @@ async function playStep(i, tok) {
   frames(i);
   if (tok !== run) throw new Error('stopped');
   if (i === V.diffAt) { await wait(300, tok); spot(i, true); await wait(DIFF - 300, tok); }
-  else await wait(Math.max(2600, HOLD - (Date.now() - t0)), tok);
+  else { await wait(500, tok); camera(pressArea(i + 1), CAM, false); await wait(Math.max(2100, HOLD - (Date.now() - t0)), tok); }
 }
 function stop() { run++; timer = null; hideCursors(); playLabel(); }
 // Play, Pause while playing, Play again when paused. Only a run played to its end earns Replay.
@@ -714,6 +763,8 @@ async function play() {
   const tok = ++run;
   let from = poster || step === last || !begun ? 0 : step + 1;
   if (from === 0) { fromStart = true; finished = false; }
+  // From the opening frame, the picture it opened on leaves at once: no zoom out, no dimming fading.
+  if (from === 0 || poster) { spot(step, false, true); camera(null, 1, true); }
   poster = false; begun = true; timer = tok; playLabel();
   try {
     for (let i = from; i <= last; i++) await playStep(i, tok);
@@ -811,14 +862,14 @@ main{margin:0 auto;width:min(var(--wrap),calc(100% - 56px));padding:clamp(28px,6
 .appbody{position:relative;background:var(--soft);overflow:hidden;width:100%}
 .shot{cursor:zoom-in;position:relative;display:block;width:100%}.shot:focus-visible{outline-offset:-3px}.capture{display:block;width:100%;height:auto;pointer-events:none}
 /* Each picture sits in a layer that can ease in onto the change; the next picture fades in over it. */
-.zoomer{position:relative;display:block;transform-origin:0 0;transition:transform .7s cubic-bezier(.3,.7,.2,1)}.zoomer.instant{transition:none}
-.capture.next{position:absolute;inset:0;opacity:0}.capture.next.in{opacity:1;transition:opacity .4s ease}
-.spot{position:absolute;border-radius:7px;pointer-events:none;opacity:0;z-index:2;box-shadow:0 0 0 4000px rgba(251,250,247,.62);transition:opacity .5s ease}.spot.on{opacity:1}
+.zoomer{position:relative;display:block;transform-origin:0 0;transition:transform .65s cubic-bezier(.3,.7,.2,1)}.zoomer.instant{transition:none}
+.capture.next{position:absolute;inset:0;opacity:0}.capture.next.in{opacity:1;transition:opacity .26s cubic-bezier(.75,0,.25,1)}
+.spot{position:absolute;border-radius:7px;pointer-events:none;opacity:0;z-index:2;box-shadow:0 0 0 4000px rgba(251,250,247,.62);transition:opacity .5s ease}.spot.on{opacity:1}.spot.instant{transition:none}
 .spotlit .bracket:not(.main){opacity:.55}
 .cursor{position:absolute;width:4%;min-width:13px;z-index:6;pointer-events:none;opacity:0;transform:translate(-14%,-8%);transition:left .65s cubic-bezier(.3,.7,.2,1),top .65s cubic-bezier(.3,.7,.2,1),opacity .25s}
 .cursor.instant{transition:none}.cursor.on{opacity:1}.cursor img{display:block;width:100%;height:auto;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.25))}
-.cursor .ripple{position:absolute;left:14%;top:8%;width:260%;aspect-ratio:1;border-radius:50%;border:2px solid #dda547;transform:translate(-50%,-50%) scale(.2);opacity:0}
-.cursor.click .ripple{animation:ripple .38s ease-out}@keyframes ripple{0%{opacity:.95;transform:translate(-50%,-50%) scale(.2)}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+.cursor .ripple{position:absolute;left:14%;top:8%;width:280%;aspect-ratio:1;border-radius:50%;border:3px solid #dda547;background:rgba(221,165,71,.38);transform:translate(-50%,-50%) scale(.2);opacity:0;z-index:-1}
+.cursor.click .ripple{animation:ripple .42s ease-out}@keyframes ripple{0%{opacity:1;transform:translate(-50%,-50%) scale(.2)}60%{opacity:.9}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
 .marks{position:absolute;inset:0;pointer-events:none}
 .bracket{position:absolute;pointer-events:none;border:2px solid var(--amber);border-radius:7px;z-index:3}.bracket.pass{border-color:var(--pass)}.bracket.fail{border-color:var(--fail)}
 /* Over the app's own (light) picture, so in the light theme's colours whatever the page's theme. */
@@ -844,11 +895,11 @@ main{margin:0 auto;width:min(var(--wrap),calc(100% - 56px));padding:clamp(28px,6
 .stop[aria-current=step],.stop:hover{color:var(--ink)}.stop:hover .pip{border-color:var(--amber-ink)}
 .stop[aria-current=step] .pip{background:var(--amber);border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-soft)}
 .stop.past .pip{background:var(--amber);border-color:var(--amber)}.stop.past{color:var(--ink-hover)}
-/* Too many names for the width: the other steps are their dots and the shown one keeps its name;
-   still too many, the rail is all dots and the shown step is named under it. */
-.stepname{display:none}.compact .rail{gap:6px}.compact .rail-line{min-width:8px}.compact .stop:not([aria-current=step]) .nm{display:none}.compact .stop{min-width:16px}
+/* Too many names for the width, and always on a phone: the rail is its dots, and the step shown
+   is named on a line of its own under it, its height kept, so nothing moves from step to step. */
+.stepname{display:none}.compact2 .rail{gap:6px}.compact2 .rail-line{min-width:8px}.compact2 .stop{min-width:16px}
 .compact2 .rail .nm{display:none}
-.compact2 .stepname{display:block;margin:-10px 0 14px;font-size:14px;font-weight:550;letter-spacing:-.1px;color:var(--ink)}
+.compact2 .stepname{display:block;margin:-10px 0 14px;font-size:14px;font-weight:550;letter-spacing:-.1px;color:var(--ink);height:1.45em;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .actions{display:flex;align-items:center;justify-content:flex-end;gap:15px;margin-top:20px}
 .rt-btn{min-height:var(--ctrl);padding:0 18px;font-size:14px;border-radius:7px}.actions>.quiet{padding:0 11px;min-height:var(--ctrl);color:var(--ink-hover)}.actions>.rt-btn.go{min-width:132px}
 .caption{font-size:14px;color:var(--muted)}.no-js{padding:22px 0;color:var(--fail)}
@@ -882,7 +933,8 @@ export function fixesIn(root: string, outRoot: string, journeys: string[]): { jo
   for (const j of journeys) {
     let runs: ReturnType<typeof fixRuns>;
     try { runs = fixRuns(root, outRoot, j); } catch { continue; }
-    if (!runs.before?.failed || runs.after.failed) continue;
+    // Only a real step failure that now passes: an outage followed by a pass is the app coming back.
+    if (!runs.before?.failed || runs.after.failed || outageRun(runs.before.dir)) continue;
     out.push({ journey: j, title: maskEmails(readMeta(runs.after.dir)?.title ?? runs.after.record?.title ?? j) });
   }
   return out;
