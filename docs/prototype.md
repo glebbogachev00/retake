@@ -36,21 +36,35 @@ prototype tab is missing, this is a new functionality"). Nobody has to type a co
   first, its versions as cards at least 320 wide in a row that scrolls inside the card, and the one dark
   **Try them**. A **decided** round folds: all its pictures, smaller, the kept one framed in amber, one
   line of how it ended in the person's words ("Kept: Current — “…”", or "None kept — “…”"), and a quiet
-  Try again. A version's card lifts on a hover and says its idea; pressing it opens the versions on it
-  (the window sends `RETAKE_PROTOTYPE_START=<id>`; the command still has to read it).
+  Try again. A version's card says its name and, under it, its one line (its `card`, else its idea), read
+  without a hover; it lifts on a hover; pressing it opens the versions on it (the window sends
+  `RETAKE_PROTOTYPE_START=<id>`, which the command reads).
+- **A new round opens itself.** A round nobody has opened, tried or decided, whose screen answers, opens
+  straight into its working versions when the tab is shown, on the first version that is not the current
+  screen, once: the window keeps which round of the file was opened (`outputs/prototype/<file>/opened.json`).
+- **A decision belongs to its round**, never to a version's name. A try's entry in `taste.md` carries the
+  round it was about as a comment under its heading (`<!-- round <key> -->`, the screen and each version's
+  id, name and idea); only that round shows it. A new round that reuses `current` and `a` with new ideas
+  starts undecided, and the old decision shows under Other rounds. An entry from before entries named
+  their round counts only for a file not changed since it was written.
 - **Earlier rounds**: every `taste.md` entry about no file still here, one line each behind one link, with
   the kept version's picture when one was ever taken (a copy of the file is kept with its pictures).
 - **The stills** are taken by the window itself, headless, at 1440 × 900 with `retake.version` set to each
   version, the first time the page is shown and again when the file or that version's concept files
   change. They are kept in `outputs/prototype/<file>/<id>.jpg`, with the workspace's other generated
   pictures and never beside the code, so no picture lands in the repository. Until one lands its frame
-  stays quiet and empty.
+  stays quiet and empty. A version's card shows **where it differs** from the current screen: the window
+  compares the two stills and fills the frame with the largest part that changed (the same still, never
+  drawn); when nothing differs, or most of the screen does, the whole still shows.
 - A screen of the window itself (`/watch`, `/demos`, `/prototype` on localhost) whose file names a window
   that is no longer running opens on this window instead. Any other address nobody answers at is said in
   one line, and its Try them is off.
 - A file may name its Watch project (`"project": "<id>"`); the page shows the project chosen at the top,
   plus every file that names none.
-- No screen has versions yet: one sentence, and the line to give an agent, with Copy.
+- No screen has versions yet: a **sample round to try right there**, working: one screen of a made-up
+  app (Larkspur's rooms, `src/ui/prototype-sample.html`) in four versions across the spectrum, in a
+  sandboxed frame with Retake's own bar and stepper on it (no notes: a sample's note would go to nobody).
+  Under it, one line on getting your own, with a quiet Copy of what to ask.
 - **His words in the window** are shown with the spelling fixed and nothing else (Gleb, 23 Dec 2026:
   "Spelling fixed"): only the typos on a fixed list (`src/ui/spelling.ts`), never a word changed, added or
   removed, his phrasing and punctuation kept; `taste.md` keeps them exactly as typed.
@@ -58,8 +72,9 @@ prototype tab is missing, this is a new functionality"). Nobody has to type a co
   `docs/design.md`'s "Picks so far" (found in the round by his own words). The amber frame means one thing,
   a version kept whole; part of one, or anything that is no version, is said in words. Nothing the record
   does not say is claimed.
-- A version's still grows a little on a hover (about 1.05, 200ms) and shows its one-line idea over its foot
-  (Gleb, 23 Dec 2026: "Yes, grow"); reduced motion turns it off. A placeholder idea is never shown.
+- A version's still grows a little on a hover (about 1.05, 200ms) (Gleb, 23 Dec 2026: "Yes, grow"); reduced
+  motion turns it off. Its one line sits under its name, never over the picture. A placeholder idea is
+  never shown.
 - The command's own name is `retake prototype`; `retake watch prototype` still works.
 
 ## The switch the app reads

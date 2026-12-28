@@ -15,9 +15,11 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { chromium, type Browser } from "playwright";
-import { earlierRounds, keptOf, readLine, readPicks, readTaste, roundName, triedOf, verdictOf } from "../src/ui/prototype-tab.js";
+import { earlierRounds, keptOf, listScreens, markOpened, readLine, readPicks, readTaste, roundName, triedOf, verdictOf, whereItDiffers } from "../src/ui/prototype-tab.js";
+import { appendTaste, tasteEntry } from "../src/prototype/taste.js";
+import { versionSteps } from "../src/prototype/open.js";
 import { WORDS, fixSpelling } from "../src/ui/spelling.js";
-import { loadPrototype, parsePrototype, versionLabel } from "../src/prototype/versions.js";
+import { loadPrototype, parsePrototype, roundKey, versionLabel } from "../src/prototype/versions.js";
 import { withAliases } from "../src/areas.js";
 
 const REPO = path.resolve(import.meta.dirname, "..");
@@ -29,7 +31,7 @@ const OPEN = { screen: "Watch · a round still open", url: "http://localhost:9/w
 
 /** A workspace: two decided rounds (their address made one nothing answers at, so they open on the window
     itself), one open round, a screen of an app nobody is running, the fixed taste file, and Larkspur. */
-function workspace(o: { empty?: boolean } = {}) {
+function workspace(o: { empty?: boolean; fresh?: boolean } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "retake-prototype-tab-"));
   if (!o.empty) {
     fs.mkdirSync(path.join(root, "prototype"));
@@ -41,6 +43,8 @@ function workspace(o: { empty?: boolean } = {}) {
     FILES.forEach((f, i) => put(f, { ...JSON.parse(fs.readFileSync(path.join(REPO, "test", "fixtures", "prototype-tab", f), "utf8")), url: "http://localhost:9/watch" }, i + 1));
     put("open.json", OPEN, 3);
     put("checkout.json", { screen: "The checkout", url: "http://localhost:9/checkout", versions: { current: {}, a: { name: "One page", idea: "Everything on one page." } } }, 48);
+    // The open round was opened before, so the page stays on the rounds (a fresh one opens itself: its own test).
+    if (!o.fresh) markOpened(path.join(root, "outputs"), path.join(root, "prototype", "open.json"), roundKey(parsePrototype(OPEN)));
     fs.copyFileSync(TASTE, path.join(root, "taste.md"));
     fs.mkdirSync(path.join(root, "docs"));
     fs.copyFileSync(path.join(REPO, "test", "fixtures", "prototype-tab", "design.md"), path.join(root, "docs", "design.md"));
@@ -109,9 +113,58 @@ test("how a round ended, as his record says: a version kept whole, part of one, 
     const dir = path.join(root, "outputs", "watch", "s-1");
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, "session.json"), JSON.stringify({ id: "s-1", title: `${two.screen} · versions`, startedAt: "2026-12-23T10:00:00.000Z", endedAt: null, video: null }));
-    fs.writeFileSync(path.join(dir, "steps.json"), JSON.stringify(two.versions.map((x, i) => ({ n: i + 1, intent: versionLabel(x) }))));
+    fs.writeFileSync(path.join(dir, "steps.json"), JSON.stringify(versionSteps(two, "2026-12-23T10:00:00.000Z", two.url)));
     assert.equal(triedOf(two, path.join(root, "outputs", "watch")), "2026-12-23T10:00:00.000Z");
     assert.equal(triedOf(one, path.join(root, "outputs", "watch")), null, "another file was not tried");
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a decision belongs to its round: a new round reusing the versions' names starts undecided", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "retake-rounds-")), out = path.join(root, "outputs");
+  try {
+    fs.mkdirSync(path.join(root, "prototype"));
+    const file = path.join(root, "prototype", "checkout.json");
+    const round = (ideas: [string, string]) => ({ screen: "The checkout", url: "http://localhost:9/checkout", versions: { current: { idea: ideas[0] }, a: { name: "One page", idea: ideas[1] } } });
+    const write = (raw: unknown, at: Date) => { fs.writeFileSync(file, JSON.stringify(raw)); fs.utimesSync(file, at, at); };
+    const screen = async () => (await listScreens(root, out, 1, null, { shoot: false }))[0];
+    const hourAgo = new Date(Date.now() - 3600_000);
+
+    // Round 1, tried: "One page" kept, as a try writes it.
+    write(round(["The checkout as it is.", "Everything on one page."]), new Date(hourAgo.getTime() - 60_000));
+    const one = loadPrototype(file);
+    appendTaste(root, tasteEntry(one, { at: hourAgo, kept: "a", notes: [{ version: "a", words: "yes, this" }] })!);
+    // The try's session, as src/prototype/open.ts leaves it when there were notes.
+    const s1 = path.join(out, "watch", "s-1");
+    fs.mkdirSync(s1, { recursive: true });
+    fs.writeFileSync(path.join(s1, "session.json"), JSON.stringify({ id: "s-1", title: "The checkout · versions", startedAt: hourAgo.toISOString(), endedAt: null, video: null }));
+    fs.writeFileSync(path.join(s1, "steps.json"), JSON.stringify(versionSteps(one, hourAgo.toISOString(), one.url)));
+    let s = await screen();
+    assert.deepEqual(s.verdict?.items, [{ text: "A · One page", versionId: "a", whole: true }]);
+    assert.equal(s.tried, hourAgo.toISOString());
+
+    // Round 2: the same file, the same ids and names, new ideas. It inherits nothing: no Kept, no Tried.
+    write(round(["The checkout as it is now.", "Everything on one page, the total first."]), new Date());
+    s = await screen();
+    assert.equal(s.verdict, null, "round 2 shows no decision of round 1");
+    assert.equal(s.tried, null, "nor round 1's try");
+    assert.equal(keptOf(loadPrototype(file), readTaste(root)), null);
+    // Round 1's decision is not lost: it is an earlier round now.
+    const earlier = earlierRounds(root, out, readTaste(root), [loadPrototype(file)], []);
+    assert.deepEqual(earlier.map((r) => [r.title, r.verdict.items.map((i) => i.text)]), [["The checkout", ["A · One page"]]]);
+
+    // Round 2 decided in its turn: its own decision, on it.
+    const two = loadPrototype(file);
+    appendTaste(root, tasteEntry(two, { at: new Date(), kept: "current", notes: [] })!);
+    s = await screen();
+    assert.deepEqual(s.verdict?.items.map((i) => i.versionId), ["current"]);
+
+    // An entry from before entries named their round says when it was written: a round changed after it is newer.
+    fs.writeFileSync(path.join(root, "taste.md"), fs.readFileSync(path.join(root, "taste.md"), "utf8").replace(/<!-- round [a-f0-9]+ -->\n/g, ""));
+    const legacy = readTaste(root).at(-1)!;
+    assert.equal(legacy.round, undefined);
+    const p1 = loadPrototype(file);
+    assert.equal(keptOf(p1, [legacy], Date.now()), null, "an old pick is not a newer round's");
+    assert.deepEqual(keptOf(p1, [legacy], hourAgo.getTime() - 60_000), { id: "a", words: "A · One page" }, "and still its own round's");
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -316,17 +369,18 @@ test("the window: the tab on every page, the same header on every tab, the open 
         await page.waitForTimeout(600);
         assert.ok(await row.evaluate((e) => e.scrollLeft) > 0, "a sideways swipe moves the strip");
         await page.evaluate(() => scrollTo(0, 0));
-        // A card previews itself: it lifts as one and says its idea.
+        // A card previews itself: it lifts as one. Its name and one line are read without a hover.
         const c = openCards.nth(1);
+        assert.equal(await c.locator(".ln").textContent(), "Everything on one wide page");
+        assert.ok(await c.locator(".ln").isVisible());
+        assert.equal(await openCards.nth(2).locator(".ln").textContent(), "One narrow column.", "with no line of its own, its idea");
         await c.hover();
         // Grown within its 200ms (a still landing redraws the page, so it is looked for, not timed).
         await page.waitForFunction(() => { const e = document.querySelector('.round:not(.decided) .vc:nth-child(2) .in'); return !!e && /matrix\(1\.05/.test(getComputedStyle(e).transform); }, null, { timeout: 3000 }).catch(() => {});
         assert.match(await c.locator(".in").evaluate((e) => getComputedStyle(e).transform), /matrix\(1\.05/);
-        assert.equal(await c.locator(".idea").evaluate((e) => getComputedStyle(e).opacity), "1");
-        assert.equal(await c.locator(".idea").textContent(), "Everything on one wide page");
-        // One line, in a band at the foot of the picture covering no more than about a seventh of it.
-        const band = (await c.locator(".idea").boundingBox())!, pic = (await c.locator(".pic").boundingBox())!;
-        assert.ok(band.height <= 30 && band.height / pic.height <= 0.15, `${band.height} of ${pic.height}`);
+        // Nothing laid over the picture: the line is under the name, one line.
+        const line = (await c.locator(".ln").boundingBox())!, pic = (await c.locator(".pic").boundingBox())!;
+        assert.ok(line.y >= pic.y + pic.height && line.height <= 22, `${JSON.stringify(line)} under ${JSON.stringify(pic)}`);
         // The focus ring and the growth have room inside the strip.
         assert.ok(await c.evaluate((e) => parseFloat(getComputedStyle(e.closest(".row")!).paddingTop) >= 12));
       }
@@ -360,24 +414,98 @@ test("the window: the tab on every page, the same header on every tab, the open 
   }
 });
 
-test("the window with no versions yet: one sentence and the line to give an agent, nothing else", async () => {
+test("the window with no versions yet: a sample round to try right there, working, and one line on getting your own", async () => {
   const root = workspace({ empty: true }), port = 4407;
   const ui = await window(root, port);
   try {
     for (const w of [1440, 390]) {
       const page = await browser.newPage({ viewport: { width: w, height: 844 } });
+      const errs: string[] = [];
+      page.on("pageerror", (e) => errs.push(String(e)));
       await page.goto(`http://localhost:${port}/prototype`);
-      await page.locator(".none").waitFor();
-      assert.equal(await page.locator(".round").count(), 0);
-      assert.match(await page.locator(".none p").textContent() ?? "", /^No screen has versions yet\./);
-      assert.match(await page.locator("#askLine").textContent() ?? "", /Retake Prototype/);
+      await page.locator(".sample").waitFor();
+      assert.equal(await page.locator(".round:not(.sample)").count(), 0);
+      assert.equal(await page.locator("#askLine").count(), 0, "no line to copy in front of the sample");
+      // The sample, in a sandboxed frame of its own: its storage is not the window's, so no version leaks into Watch.
+      const frame = page.locator(".live iframe");
+      assert.equal(await frame.getAttribute("src"), "/prototype/sample");
+      assert.equal(await frame.getAttribute("sandbox"), "allow-scripts");
+      const f = page.frameLocator(".live iframe");
+      // Retake's own bar on it, saying what this is, and its stepper (flat in the bar on a narrow frame).
+      await f.getByText("Versions of this screen. Try each one, keep one.").waitFor();
+      assert.equal(await f.locator('[data-note="open"]').isVisible(), false, "a sample's note would go to nobody");
+      assert.ok(await f.getByRole("button", { name: "Done" }).isVisible(), "a way out");
+      // It works: a search typed, a room booked, then a switch in place keeps both.
+      await f.locator("#q").fill("screen");
+      await f.locator('[data-book="Fern"]').click();
+      assert.match(await f.locator("[data-book=Fern]").textContent() ?? "", /Booked/);
+      await f.locator('[data-step="1"]:visible').first().click();
+      await f.getByText("The best free room, large; the others behind one button.").waitFor();
+      assert.equal(await f.locator("#q").inputValue(), "screen", "the search stays through a switch");
+      assert.match(await f.locator(".pick").textContent() ?? "", /Fern/, "the booked room is the one it shows");
+      for (let i = 0; i < 2; i++) await f.locator('[data-step="1"]:visible').first().click();
+      await f.getByText("The day at a glance · maximal").waitFor();
+      assert.ok(await f.locator(".track").first().isVisible(), "every version fully works: the maximal one too");
+      // One line on how to get your own, with what to ask.
+      assert.match(await page.locator(".own").textContent() ?? "", /ask your agent for versions/);
       assert.ok(await page.locator("#copyAsk").isVisible());
       assert.ok(await page.locator("#earlier").isHidden());
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `scrolls sideways at ${w}`);
+      // Nothing of the sample reached the window's own storage.
+      assert.equal(await page.evaluate(() => localStorage.getItem("retake.version")), null);
+      assert.deepEqual(errs, []);
       await page.close();
     }
   } finally {
     ui.kill("SIGTERM");
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a version's picture shows where it differs from the current one", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "retake-focus-"));
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const shot = async (name: string, html: string) => { await page.setContent(`<body style="margin:0;background:#fff;font:16px sans-serif">${html}</body>`); const f = path.join(dir, `${name}.jpg`); fs.writeFileSync(f, await page.screenshot({ type: "jpeg", quality: 72 })); return f; };
+    const base = `<div style="position:absolute;left:40px;top:40px;width:600px;height:60px;background:#223">Header</div>`;
+    const cur = await shot("current", base);
+    // One part changed: a panel at the right, low down.
+    const part = await shot("part", base + `<div style="position:absolute;left:1000px;top:560px;width:300px;height:200px;background:#d84">A new panel</div>`);
+    const all = await shot("all", `<div style="position:absolute;inset:0;background:#123"></div>`);
+    await page.close();
+    const f = (await whereItDiffers(browser, cur, part))!;
+    assert.ok(f, "a part changed: its picture shows that part");
+    // The part fills the frame: its whole panel inside, in the picture's own shape.
+    const px = { x: f.x * 1440, y: f.y * 900, w: f.w * 1440, h: f.w * 900 };
+    assert.ok(px.x <= 1000 && px.x + px.w >= 1300 && px.y <= 560 && px.y + px.h >= 760, JSON.stringify(px));
+    assert.ok(f.w < 0.6, `zoomed in on it: ${f.w}`);
+    assert.equal(await whereItDiffers(browser, cur, cur), null, "nothing differs: the whole picture");
+    assert.equal(await whereItDiffers(browser, cur, all), null, "everything differs (a rebuild): the whole picture");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("a new round nobody has opened opens itself straight into its versions, once", async () => {
+  const root = workspace({ fresh: true }), port = 4408;
+  const ui = await window(root, port);
+  try {
+    const base = `http://localhost:${port}`;
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const sent = page.waitForRequest((q) => q.url().endsWith("/api/prototype/try"));
+    await page.goto(base + "/prototype");
+    // Not a list to choose from: the versions open, on the first one that is not the current screen.
+    assert.deepEqual(JSON.parse((await sent).postData() ?? "{}"), { file: "prototype/open.json", version: "wide", auto: true });
+    await page.locator(".round.open").waitFor({ timeout: 10_000 });
+    assert.equal(await page.locator(".round.open").getAttribute("data-file"), "prototype/open.json");
+    const token = fs.readFileSync(path.join(root, ".drafts", "ui-token"), "utf8").trim();
+    const api = await fetch(`${base}/api/prototype`, { headers: { "x-retake-token": token } }).then((r) => r.json()) as { screens: { file: string; fresh: boolean }[] };
+    assert.equal(api.screens.find((x) => x.file === "prototype/open.json")?.fresh, false, "opened once, it is no longer new");
+    // The window remembers: asked to open it by itself again, it says no.
+    const again = await fetch(`${base}/api/prototype/try`, { method: "POST", headers: { "x-retake-token": token, "content-type": "application/json" }, body: JSON.stringify({ file: "prototype/open.json", auto: true }) });
+    assert.equal(again.status, 409);
+    await page.close();
+  } finally {
+    ui.kill("SIGTERM");
+    await new Promise((r) => setTimeout(r, 1500));
     fs.rmSync(root, { recursive: true, force: true });
   }
 });

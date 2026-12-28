@@ -34,17 +34,15 @@
   .vc:disabled { cursor:default; }
   .pic { position:relative; aspect-ratio:16 / 10; border-radius:8px; overflow:hidden; background:var(--paper); border:1px solid var(--line-dark); }
   .pic img { display:block; width:100%; height:100%; object-fit:cover; object-position:top left; }
+  /* A version's picture is where it differs from the current one: the same still, the changed part filling the frame. */
+  .pic img.focus { position:absolute; height:auto; max-width:none; object-fit:fill; }
   .vc.kept .pic { border-color:var(--amber); box-shadow:0 0 0 2px var(--amber); }
   .vc .nm { display:flex; align-items:baseline; gap:6px; margin-top:8px; font-size:13.5px; line-height:1.35; }
   .vc .nm b { font-weight:600; font-size:11.5px; color:var(--amber-ink); }
-  /* Its idea, on a hover, over the foot of its own picture: no room kept for it when it is not shown. */
-  /* One line, in a band 28px tall at the foot of the picture: never more than about a seventh of it. */
-  .vc .idea { position:absolute; left:0; right:0; bottom:0; height:28px; padding:0 10px; display:flex; align-items:center; font-size:12px; line-height:1; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; background:color-mix(in srgb, var(--panel) 94%, transparent); border-top:1px solid var(--line); opacity:0; transition:opacity .2s ease; }
-  .vc .idea span { overflow:hidden; text-overflow:ellipsis; }
-  .vc .idea:empty { display:none; }
-  /* A card previews itself: it lifts as one, and says its idea. */
+  /* Its one line, under its name, read at a glance: what the picture shows of it. */
+  .vc .ln { margin-top:1px; font-size:12.5px; line-height:1.4; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* A card previews itself: it lifts as one. */
   .vc:not(:disabled):hover .in, .vc:not(:disabled):focus-visible .in { transform:scale(1.05); }
-  .vc:hover .idea, .vc:focus-visible .idea { opacity:1; }
   .vc:focus-visible { outline:2px solid var(--amber-ink); outline-offset:2px; border-radius:8px; }
 
   /* How it ended, in his words: cut at two lines, with a word that opens it and closes it again. */
@@ -83,11 +81,11 @@
   .oldr.open h3 { flex:1; max-width:none; }
   .oldr.open .k { order:3; flex-basis:100%; white-space:normal; }
 
-  /* No round yet: what to say to an agent to get one. */
-  .none p { margin:0 0 14px; font-size:15px; }
-  .ask { display:flex; align-items:stretch; gap:10px; max-width:760px; }
-  .ask code { flex:1; min-width:0; padding:13px 15px; border-radius:10px; background:var(--soft); font:13px/1.55 var(--mono); color:var(--ink); user-select:all; overflow-wrap:anywhere; }
-  .ask .rt-btn { align-self:center; }
+  /* No round yet: a sample round to try right here, working, and one line on how to get your own. */
+  .live { position:relative; aspect-ratio:16 / 9; border-radius:8px; overflow:hidden; border:1px solid var(--line-dark); background:var(--paper); }
+  .live iframe { display:block; width:100%; height:100%; border:0; }
+  .own { margin:0; font-size:14px; color:var(--muted); }
+  .own .again { margin-left:6px; }
 
   @media (max-width: 760px) {
     main { padding:28px 16px 72px; }
@@ -97,7 +95,6 @@
     /* The same row on a phone: one picture at a time, the next one showing at the edge. */
     .row { margin:-14px -18px -10px; padding:14px 18px 12px; scroll-padding-inline:18px; gap:12px; }
     .vc { width:calc(100% - 48px); }
-    .vc .idea { display:none; }
     .old { padding:4px 19px; }
     .also { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
     .round.words-open .also { display:block; }
@@ -108,11 +105,10 @@
     .oldr .pic { width:88px; }
     .oldr .line { flex-wrap:wrap; row-gap:2px; }
     .oldr h3 { max-width:100%; white-space:normal; flex-basis:100%; }
-    .ask { flex-direction:column; }
-    .ask .rt-btn { align-self:flex-start; }
+    .live { aspect-ratio:auto; height:620px; }
     .oldr .pic { width:88px; }
   }
-  @media (prefers-reduced-motion: reduce) { .vc .in, .vc .idea { transition:none; } .vc:not(:disabled):hover .in, .vc:not(:disabled):focus-visible .in { transform:none; } }
+  @media (prefers-reduced-motion: reduce) { .vc .in { transition:none; } .vc:not(:disabled):hover .in, .vc:not(:disabled):focus-visible .in { transform:none; } }
 </style>
 </head>
 <body>
@@ -175,9 +171,14 @@ function round(s, first, open) {
   const cards = s.versions.map((v) => {
     // The amber frame means one thing: this version was kept whole. Part of one is said in words.
     const k = kept.get(v.id), whole = !!(k && k.whole);
-    return `<button class="vc${whole ? ' kept' : ''}" type="button" data-version="${esc(v.id)}"${can ? '' : ' disabled'} aria-label="${esc(v.name)}${whole ? ', kept' : ''}">`
-      + `<span class="in"><div class="pic">${v.still ? `<img src="${esc(v.still)}" alt="" loading="lazy">` : ''}<div class="idea">${v.card ? `<span>${esc(v.card)}</span>` : ''}</div></div>`
-      + `<div class="nm"><span>${esc(v.name)}</span>${whole ? '<b>Kept</b>' : ''}</div></span></button>`;
+    // Its picture: where it differs from the current one, when that is a part of the screen; else the whole screen.
+    const f = v.focus, pct = (n) => `${Math.round(n * 10000) / 100}%`;
+    const img = !v.still ? '' : f ? `<img class="focus" src="${esc(v.still)}" alt="" loading="lazy" style="width:${pct(1 / f.w)};left:${pct(-f.x / f.w)};top:${pct(-f.y / f.w)}">`
+      : `<img src="${esc(v.still)}" alt="" loading="lazy">`;
+    const line = v.card || v.idea;
+    return `<button class="vc${whole ? ' kept' : ''}" type="button" data-version="${esc(v.id)}"${can ? '' : ' disabled'} aria-label="${esc(v.name)}${whole ? ', kept' : ''}${line ? `: ${esc(line)}` : ''}">`
+      + `<span class="in"><div class="pic">${img}</div>`
+      + `<div class="nm"><span>${esc(v.name)}</span>${whole ? '<b>Kept</b>' : ''}</div>${line ? `<div class="ln">${esc(line)}</div>` : ''}</span></button>`;
   }).join('');
   // Try again: on the title row of every decided round, quiet. The open round's Try them, dark, at its foot.
   const again = decided && s.url ? `<button class="again" type="button" data-try="${esc(s.file)}"${open ? ' disabled' : ''}>Try again</button>` : '';
@@ -194,11 +195,22 @@ function round(s, first, open) {
 // or Shift with the wheel, the browser's own way. (Gleb's rule: the page never takes the scroll away.)
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-async function tryIt(file, version) {
+async function tryIt(file, version, auto) {
   note = '';
-  try { await api('/api/prototype/try', { method: 'POST', body: JSON.stringify({ file, version }) }); }
-  catch (e) { note = e.message; }
+  try { await api('/api/prototype/try', { method: 'POST', body: JSON.stringify(auto ? { file, version, auto: true } : { file, version }) }); }
+  catch (e) { if (!auto) note = e.message; }
   last = ''; load();
+}
+// A new round nobody has opened yet opens itself, straight into its working versions, on the first one that
+// is not the current screen. Once a round: the window remembers it was opened.
+const opened = new Set();
+function openFresh(d) {
+  if (d.open) return;
+  const s = d.screens.find((x) => x.fresh && x.url && !x.problem);
+  if (!s || opened.has(s.file + s.round)) return;
+  opened.add(s.file + s.round);
+  const first = s.versions.find((v) => v.id !== 'current');
+  tryIt(s.file, first ? first.id : undefined, true);
 }
 
 function draw(d) {
@@ -209,12 +221,16 @@ function draw(d) {
     : waiting ? keep(waiting === 1 ? 'One round is waiting for you. Try its versions, keep one.' : `${waiting} rounds are waiting for you. Try their versions, keep one.`)
     : keep('Nothing is waiting for you. Your agents make the next round.');
   if (!d.screens.length) {
-    box.innerHTML = `<div class="none"><p>No screen has versions yet. Your agent writes them; give it this line, with the screen at the end:</p>`
-      + `<div class="ask"><code id="askLine">${esc(ASK)}</code><button class="rt-btn" type="button" id="copyAsk">Copy</button></div></div>`;
-    $('copyAsk').onclick = async () => {
-      try { await navigator.clipboard.writeText(ASK); $('copyAsk').textContent = 'Copied'; }
-      catch (e) { getSelection().selectAllChildren($('askLine')); $('copyAsk').textContent = 'Selected: press ⌘C'; }
-    };
+    // Nothing of their own yet: a sample round, working, right here. Their own come from their agent.
+    if (!box.querySelector('.sample')) {
+      box.innerHTML = `<article class="round sample"><div class="th"><h2>A sample: Larkspur's rooms, in four versions</h2></div>`
+        + `<div class="live"><iframe src="/prototype/sample" sandbox="allow-scripts" title="A sample round: one screen of a made-up app, in four working versions"></iframe></div>`
+        + `<p class="own">Your own screens: ask your agent for versions of one, with Retake Prototype. They open here the same way.<button class="again" type="button" id="copyAsk">Copy what to ask</button></p></article>`;
+      $('copyAsk').onclick = async () => {
+        try { await navigator.clipboard.writeText(ASK); $('copyAsk').textContent = 'Copied'; }
+        catch (e) { $('copyAsk').textContent = 'Copying is off here'; }
+      };
+    }
   } else {
     // Each strip keeps where it was scrolled to through a redraw (a still landing, a try ending).
     const at = new Map([...box.querySelectorAll('.round')].map((r) => [r.dataset.file, r.querySelector('.row')?.scrollLeft || 0]));
@@ -246,6 +262,7 @@ function draw(d) {
     };
   }
   wireVerdicts();
+  openFresh(d);
 }
 
 // A verdict cut short says so ("more"), opens whole, and closes again ("less"); it stays as it was through a redraw.

@@ -10,7 +10,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { versionLabel, type Prototype, type VersionId } from "./versions.js";
+import { roundKey, versionLabel, type Prototype, type VersionId } from "./versions.js";
 
 export const tasteFile = (root: string) => path.join(root, "taste.md");
 
@@ -36,7 +36,9 @@ export function tasteEntry(p: Prototype, o: { at: Date; notes: TasteNote[]; kept
     if (!v) return id;
     return `${versionLabel(v)}${v.spectrum ? ` (${v.spectrum})` : ""}`;
   };
-  const lines = [`## ${when(o.at)} · ${p.screen}`, ""];
+  // Which round it was about, as a comment a reader of the file does not see: the window shows a decision
+  // only on its own round, never on a later one that reuses the versions' names.
+  const lines = [`## ${when(o.at)} · ${p.screen}`, `<!-- round ${roundKey(p)} -->`, ""];
   if (o.kept) {
     // Why, when they said: the notes they wrote on the version they kept.
     const why = o.notes.filter((n) => n.version === o.kept).map((n) => quote(n.words));

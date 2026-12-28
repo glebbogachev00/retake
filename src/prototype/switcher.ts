@@ -23,13 +23,17 @@ import { GUIDE_KEY, OPENING, SWITCH_LOGIC, VERSION_EVENT, VERSION_KEY, versionLa
 /** Below this width the stepper lies flat in the bar instead of standing on the edge. */
 export const NARROW_PX = 900;
 
-/** Put on the page before it paints, in the top frame only. */
-export function switcherScript(p: Prototype): string {
+/**
+ * Put on the page before it paints, in the top frame only. `sample`: the Prototype tab's sample round, in a
+ * frame of the tab: it runs there, and leaves out notes (a sample's note would go to nobody).
+ */
+export function switcherScript(p: Prototype, o: { sample?: boolean } = {}): string {
   const data = { screen: p.screen, opening: OPENING, versions: p.versions.map((v) => ({ id: v.id, label: versionLabel(v), spectrum: v.spectrum ?? "", idea: v.idea, try: v.try })) };
   // JSON inside a script: nothing in the words can close it.
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
   return `(() => {
-  if (window.top !== window || window.__retakeSwitcher) return;
+  const SAMPLE = ${o.sample ? "true" : "false"};
+  if ((window.top !== window && !SAMPLE) || window.__retakeSwitcher) return;
   const P = ${json};
   const L = ${SWITCH_LOGIC};
   const KEY = ${JSON.stringify(VERSION_KEY)}, GKEY = ${JSON.stringify(GUIDE_KEY)}, EVENT = ${JSON.stringify(VERSION_EVENT)}, NARROW = ${NARROW_PX};
@@ -145,7 +149,7 @@ export function switcherScript(p: Prototype): string {
         '<div class="bar font"><div class="text"><p class="meta"></p><p class="say"></p><p class="try"></p></div><div class="note" hidden></div>' +
           '<div class="flat"><button class="arrow" type="button" data-step="-1" aria-label="Previous version">' + LEFT + '</button><span class="num"></span><button class="arrow" type="button" data-step="1" aria-label="Next version">' + RIGHT + '</button></div>' +
           '<div class="acts"><div class="grp"><span class="kp"></span><button class="quiet" type="button" data-note="open"></button><span class="saved"></span></div>' +
-          '<div class="grp"><button class="quiet" type="button" data-g=""></button><button class="done" type="button" data-done="" title="End here. Your notes go to your agent, and this window closes.">Done</button></div></div>' +
+          '<div class="grp"><button class="quiet" type="button" data-g=""></button><button class="done" type="button" data-done="" title="${o.sample ? "End the sample." : "End here. Your notes go to your agent, and this window closes."}">Done</button></div></div>' +
         '</div>' +
         '<div class="name" hidden></div>';
       nameEl = root.querySelector('.name');
@@ -170,6 +174,7 @@ export function switcherScript(p: Prototype): string {
     root.querySelector('.acts').hidden = noting;
     root.querySelector('.kp').innerHTML = kept === shown ? '<span class="kept">Kept</span>' : '<button class="keep" type="button" data-keep="">Keep this one</button>';
     root.querySelector('[data-note="open"]').textContent = saved.size ? 'Add a note' : 'Leave a note';
+    root.querySelector('[data-note="open"]').hidden = SAMPLE;
     root.querySelector('.saved').textContent = saved.has(shown) ? 'Note saved' : '';
     const g = root.querySelector('[data-g]');
     g.setAttribute('data-g', off ? 'on' : 'off');

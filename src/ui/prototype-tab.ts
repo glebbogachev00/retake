@@ -16,15 +16,17 @@ import http from "node:http";
 import path from "node:path";
 import { spawn, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { parsePrototype, versionLabel, type Prototype } from "../prototype/versions.js";
+import { parsePrototype, roundKey, versionLabel, type Prototype } from "../prototype/versions.js";
 import { tasteFile } from "../prototype/taste.js";
+import { switcherScript } from "../prototype/switcher.js";
 import { readMeta, readSteps, safeId } from "../watch/session.js";
 import { fixSpelling } from "./spelling.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-/** One entry of taste.md: its heading line and its lines, word for word. */
-export type TasteEntry = { heading: string; lines: string[] };
+/** One entry of taste.md: its heading line and its lines, word for word, and the round it was about when a
+    try wrote it (`roundKey`; an entry written by hand, or before entries named their round, has none). */
+export type TasteEntry = { heading: string; lines: string[]; round?: string };
 
 /** taste.md's entries, newest first (the file keeps the newest at the bottom). Their words, never rewritten. */
 export function readTaste(root: string): TasteEntry[] {
@@ -36,6 +38,8 @@ export function readTaste(root: string): TasteEntry[] {
     const h = /^## (.+)$/.exec(raw);
     if (h) { cur = { heading: h[1].trim(), lines: [] }; out.push(cur); continue; }
     if (!cur) continue;
+    const r = /^<!-- round ([a-f0-9]{6,40}) -->$/.exec(raw.trim());
+    if (r) { cur.round = r[1]; continue; }
     const b = /^- (.*)$/.exec(raw);
     if (b) cur.lines.push(b[1]);
     // A line that carries on the one above it, indented under its dash.
@@ -47,14 +51,30 @@ export function readTaste(root: string): TasteEntry[] {
 const norm = (s: string) => s.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
 const bare = (s: string) => norm(s).replace(/^the /, "");
 
-/** Is this taste entry about this file? Written by a try, its heading names the file's screen; written by
-    hand for a round, its heading names most of the round's versions. */
-export function aboutFile(p: Prototype, e: TasteEntry): boolean {
+const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** When a try wrote this entry ("23 Dec 2026, 14:05 · …"), or null for one written by hand (a day, no time). */
+export function triedAt(heading: string): number | null {
+  const m = /^(\d{1,2}) ([A-Z][a-z]{2}) (\d{4}), (\d{2}):(\d{2}) · /.exec(heading);
+  const mo = m ? MONTH.indexOf(m[2]) : -1;
+  return m && mo >= 0 ? new Date(Number(m[3]), mo, Number(m[1]), Number(m[4]), Number(m[5])).getTime() : null;
+}
+
+/**
+ * Is this taste entry about this round? A decision belongs to the round it was made on, never to a version's
+ * name alone. An entry a try wrote names its round (`roundKey`): only that round. One written before entries
+ * named their round says when: not a round whose file changed after it (a new round reusing the names). One
+ * written by hand: its heading names the file's screen, or most of the round's versions.
+ * `changedAt`: when the round's file last changed (ms), when known.
+ */
+export function aboutFile(p: Prototype, e: TasteEntry, changedAt?: number | null): boolean {
+  if (e.round) return e.round === roundKey(p);
   const h = norm(e.heading);
-  if (h.includes(norm(p.screen))) return true;
   const others = p.versions.filter((v) => v.id !== "current");
   const named = others.filter((v) => h.includes(bare(v.name))).length;
-  return named >= 2 && named * 2 >= others.length;
+  if (!h.includes(norm(p.screen)) && !(named >= 2 && named * 2 >= others.length)) return false;
+  const at = triedAt(e.heading);
+  // A minute's grace: the try that wrote it may have been started on the file a moment before it was saved.
+  return !(at !== null && changedAt && changedAt > at + 60_000);
 }
 
 /** Which of the file's versions a "Kept: …" line names, if any. */
@@ -67,9 +87,9 @@ function versionNamed(p: Prototype, what: string) {
  * What was kept of this file's versions, from taste.md, or null: the newest entry about this file whose
  * "Kept:" names one of its versions (a pick of something else, the switcher say, is not a version kept).
  */
-export function keptOf(p: Prototype, entries: TasteEntry[]): { id: string; words: string } | null {
+export function keptOf(p: Prototype, entries: TasteEntry[], changedAt?: number | null): { id: string; words: string } | null {
   for (const e of entries) {
-    if (!aboutFile(p, e)) continue;
+    if (!aboutFile(p, e, changedAt)) continue;
     for (const l of e.lines) {
       const k = /^Kept: (.+?)(?: — | - |$)/.exec(l);
       const v = k ? versionNamed(p, k[1]) : null;
@@ -83,20 +103,24 @@ export function keptOf(p: Prototype, entries: TasteEntry[]): { id: string; words
 export function triedOf(p: Prototype, watchDir: string): string | null {
   let ids: string[] = [];
   try { ids = fs.readdirSync(watchDir).filter(safeId); } catch { return null; }
-  const labels = p.versions.map((v) => versionLabel(v)).join("\n");
+  // A try of this round: its versions by name and by idea (a later round reusing the names has other ideas).
+  const labels = p.versions.map((v) => `${versionLabel(v)}\n${v.idea}`).join("\n");
   let newest: string | null = null;
   for (const id of ids) {
     const dir = path.join(watchDir, id);
     const m = readMeta(dir);
     if (!m || m.title !== `${p.screen} · versions`) continue;
-    if (readSteps(dir).map((s) => s.intent).join("\n") !== labels) continue;
+    if (readSteps(dir).map((s) => `${s.intent}\n${s.expect}`).join("\n") !== labels) continue;
     if (!newest || m.startedAt > newest) newest = m.startedAt;
   }
   return newest;
 }
 
 /** `card`: the picture's own line, 6 to 9 words, saying only what the picture shows (the file's "card", or none). */
-export type Still = { id: string; name: string; idea: string; card: string; still: string | null };
+/** `focus`: where on its picture the version differs from the current one, as a part of the picture (0 to 1,
+    `w` its width and height alike, so it keeps the picture's shape); null to show the whole picture. */
+export type Focus = { x: number; y: number; w: number };
+export type Still = { id: string; name: string; idea: string; card: string; still: string | null; focus?: Focus | null };
 
 /** What a round kept: a whole version (its frame says so), part of one ("the camera's left side"), or
     something that is no version at all ("the stepper on the right and the bar at the bottom"). */
@@ -122,6 +146,10 @@ export type Screen = {
   /** The file could not be read: what is wrong with it, in a line. */
   problem: string | null;
   project: string | null;
+  /** Which round this is (`roundKey`): what a decision on it is kept against. */
+  round?: string;
+  /** A new round nobody has opened, tried or decided yet: the tab opens it straight into its versions. */
+  fresh?: boolean;
 };
 
 /** A round whose file is gone, from taste.md: its name, how it ended, and the kept version's picture if one was taken. */
@@ -153,6 +181,29 @@ async function whereOf(url: string, port: number): Promise<{ url: string | null;
    the workspace's other generated pictures, never beside the code, so no picture lands in the repository. */
 export const stillsDir = (outRoot: string, file: string) => path.join(outRoot, "prototype", path.basename(file, ".json"));
 const mtime = (f: string) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
+/** The round of this file last opened in its versions (from the tab or by the tab itself), kept with its pictures. */
+const openedFile = (outRoot: string, file: string) => path.join(stillsDir(outRoot, file), "opened.json");
+function openedRound(outRoot: string, file: string): string | null {
+  try { return (JSON.parse(fs.readFileSync(openedFile(outRoot, file), "utf8")) as { round?: string }).round ?? null; } catch { return null; }
+}
+export function markOpened(outRoot: string, file: string, round: string) {
+  try { fs.mkdirSync(stillsDir(outRoot, file), { recursive: true }); fs.writeFileSync(openedFile(outRoot, file), JSON.stringify({ round, at: new Date().toISOString() }) + "\n"); } catch { /* it may open itself once more */ }
+}
+
+/**
+ * The sample round the tab shows while no screen has versions of its own: one screen of a made-up app
+ * (Larkspur's rooms, src/ui/prototype-sample.html), in four working versions across the spectrum.
+ */
+export const SAMPLE: Prototype = parsePrototype({
+  screen: "Larkspur's rooms, a sample",
+  url: "",
+  versions: {
+    current: { idea: "A table of every room.", try: "Search for “screen”, then book a room." },
+    pick: { name: "One room, picked for you", spectrum: "minimal", idea: "The best free room, large; the others behind one button.", try: "Book the room it picks, then see the others." },
+    floors: { name: "Cards by floor", spectrum: "balanced", idea: "Each floor its own row of room cards.", try: "Find a free room on floor 3." },
+    day: { name: "The day at a glance", spectrum: "maximal", idea: "Every room's day as a line, now marked, the totals on top.", try: "Find the room free the longest, and book it." },
+  },
+}, "the sample round");
 /** The still of a version, when it is newer than everything it shows. */
 function stillOf(outRoot: string, abs: string, id: string): string | null {
   const f = path.join(stillsDir(outRoot, abs), `${id}.jpg`);
@@ -162,9 +213,73 @@ function stillOf(outRoot: string, abs: string, id: string): string | null {
   return at >= mtime(abs) && at >= concept ? `/prototype-stills/${path.basename(abs, ".json")}/${id}.jpg?v=${Math.round(at)}` : null;
 }
 
+/** Where a version's still differs from the current one's, when worked out from the two stills as they are now. */
+function focusOf(outRoot: string, abs: string, id: string): Focus | null | undefined {
+  if (id === "current") return null;
+  const dir = stillsDir(outRoot, abs), f = path.join(dir, `${id}.focus.json`);
+  if (mtime(f) < Math.max(mtime(path.join(dir, `${id}.jpg`)), mtime(path.join(dir, "current.jpg")))) return undefined;
+  try { return (JSON.parse(fs.readFileSync(f, "utf8")) as { focus: Focus | null }).focus ?? null; } catch { return undefined; }
+}
+
+/**
+ * Where two stills of the same screen differ, as the part of the picture to show: the largest region that
+ * changed, with a margin, in the picture's own shape. Null when nothing differs or most of the screen does
+ * (a rebuild): then the whole picture says it. Worked out in the headless browser the stills come from.
+ */
+export async function whereItDiffers(browser: import("playwright").Browser, a: string, b: string): Promise<Focus | null> {
+  const ctx = await browser.newContext();
+  try {
+    const page = await ctx.newPage();
+    const src = (f: string) => "data:image/jpeg;base64," + fs.readFileSync(f).toString("base64");
+    // Passed as source: a bundler's helpers around named functions do not exist inside the page.
+    return await page.evaluate(`(async ([A, B]) => {
+      const load = (s) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = s; });
+      const [ia, ib] = await Promise.all([load(A), load(B)]);
+      // Cells of about 9 px of a 1440 × 900 still: small enough to find a changed line, big enough to drown the JPEG's noise.
+      const W = 160, H = 100;
+      const px = (img) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(img, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
+      const da = px(ia), db = px(ib), on = new Uint8Array(W * H);
+      let total = 0;
+      for (let i = 0; i < W * H; i++) {
+        const d = Math.abs(da[i * 4] - db[i * 4]) + Math.abs(da[i * 4 + 1] - db[i * 4 + 1]) + Math.abs(da[i * 4 + 2] - db[i * 4 + 2]);
+        if (d > 40) { on[i] = 1; total++; }
+      }
+      if (total < 8) return null;
+      // Changed cells near each other are one region: grown by three cells, then the largest region by what changed in it.
+      const R = 3, grown = new Uint8Array(W * H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (on[y * W + x])
+        for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < H) grown[Y * W + X] = 1; }
+      const seen = new Int32Array(W * H).fill(-1);
+      let best = null;
+      for (let s = 0; s < W * H; s++) {
+        if (!grown[s] || seen[s] >= 0) continue;
+        const q = [s]; seen[s] = s;
+        let n = 0, x0 = W, y0 = H, x1 = -1, y1 = -1;
+        while (q.length) {
+          const i = q.pop(), x = i % W, y = (i - x) / W;
+          if (on[i]) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+          for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1]) if (j >= 0 && grown[j] && seen[j] < 0) { seen[j] = s; q.push(j); }
+        }
+        if (n && (!best || n > best.n)) best = { n, x0, y0, x1: x1 + 1, y1: y1 + 1 };
+      }
+      if (!best) return null;
+      const bw = (best.x1 - best.x0) / W, bh = (best.y1 - best.y0) / H;
+      if (bw * bh > 0.45) return null;
+      // A margin round it, at least a third of the screen across so the part still reads as the screen.
+      const side = Math.max(bw + 0.08, bh + 0.08, 0.36);
+      if (side >= 0.8) return null;
+      const cx = (best.x0 + best.x1) / 2 / W, cy = (best.y0 + best.y1) / 2 / H;
+      const clamp = (v) => Math.min(1 - side, Math.max(0, v));
+      const r = (v) => Math.round(v * 1000) / 1000;
+      return { x: r(clamp(cx - side / 2)), y: r(clamp(cy - side / 2)), w: r(side) };
+    })(${JSON.stringify([src(a), src(b)])})`) as Focus | null;
+  } finally { await ctx.close().catch(() => {}); }
+}
+
 let shooting: Promise<void> | null = null;
-/** Take what is missing, one screen after another, in one headless browser. The page shows each as it lands. */
-function shoot(outRoot: string, todo: { abs: string; url: string; ids: string[] }[]) {
+/** Take what is missing, one screen after another, in one headless browser. The page shows each as it lands.
+    Then, for each version, where its picture differs from the current one's. */
+function shoot(outRoot: string, todo: { abs: string; url: string; ids: string[]; all: string[] }[]) {
   if (shooting || !todo.length) return;
   shooting = (async () => {
     const { launchChromium } = await import("../browser-home.js");
@@ -202,6 +317,13 @@ function shoot(outRoot: string, todo: { abs: string; url: string; ids: string[] 
           } catch { /* that one stays a quiet frame */ }
           await ctx.close().catch(() => {});
         }
+        const cur = path.join(dir, "current.jpg");
+        for (const id of t.all.filter((x) => x !== "current")) {
+          const f = path.join(dir, `${id}.jpg`);
+          if (!mtime(cur) || !mtime(f) || focusOf(outRoot, t.abs, id) !== undefined) continue;
+          try { fs.writeFileSync(path.join(dir, `${id}.focus.json`), JSON.stringify({ focus: await whereItDiffers(browser, cur, f) })); }
+          catch { /* its picture shows whole */ }
+        }
       }
     } finally { await browser.close().catch(() => {}); }
   })().catch(() => {}).finally(() => { shooting = null; });
@@ -215,27 +337,32 @@ export async function listScreens(root: string, outRoot: string, port: number, p
   const taste = readTaste(root), picks = readPicks(root);
   const read = files.map((f) => {
     const abs = path.join(dir, f);
-    const changedAt = fs.statSync(abs).mtime.toISOString();
+    const st = fs.statSync(abs), changedAt = st.mtime.toISOString(), changedMs = st.mtimeMs;
     let raw: unknown = null, p: Prototype | null = null, problem: string | null = null;
     try { raw = JSON.parse(fs.readFileSync(abs, "utf8")); p = parsePrototype(raw, f); } catch (e) { problem = (e as Error).message; }
     // A file may say which project it belongs to; one that says none is of the whole workspace.
     const pr = raw && typeof raw === "object" && typeof (raw as { project?: unknown }).project === "string" ? (raw as { project: string }).project : null;
-    return { f, abs, p, raw, problem, changedAt, project: pr };
+    return { f, abs, p, raw, problem, changedAt, changedMs, project: pr };
   }).filter((x) => !project || !x.project || x.project === project);
-  const todo: { abs: string; url: string; ids: string[] }[] = [];
-  const screens = await Promise.all(read.map(async ({ f, abs, p, raw, problem, changedAt, project: pr }): Promise<Screen> => {
+  const todo: { abs: string; url: string; ids: string[]; all: string[] }[] = [];
+  const screens = await Promise.all(read.map(async ({ f, abs, p, raw, problem, changedAt, changedMs, project: pr }): Promise<Screen> => {
     const file = `prototype/${f}`;
-    if (!p) return { file, screen: f, versions: [], verdict: null, tried: null, url: null, away: null, changedAt, problem, project: pr };
+    if (!p) return { file, screen: f, versions: [], verdict: null, tried: null, url: null, away: null, changedAt, problem, project: pr, fresh: false };
     const where = /^https?:\/\//i.test(p.url) ? await whereOf(p.url, port) : { url: null, away: p.url || null };
     // A placeholder is no idea: shown nowhere ("Not built yet: the screen as it is." under a real picture is false).
     const idea = (x: string) => /^not built yet\b/i.test(x) ? "" : x;
     const rawV = (raw as { versions?: Record<string, { card?: unknown }> }).versions ?? {};
     const card = (id: string) => { const c = rawV[id]?.card; return typeof c === "string" ? c.replace(/\s+/g, " ").trim() : ""; };
-    const versions = p.versions.map((v) => ({ id: v.id, name: v.id === "current" ? "Current" : v.name, idea: idea(v.idea), card: card(v.id), still: stillOf(outRoot, abs, v.id) }));
+    const versions = p.versions.map((v) => {
+      const still = stillOf(outRoot, abs, v.id);
+      return { id: v.id, name: v.id === "current" ? "Current" : v.name, idea: idea(v.idea), card: card(v.id), still, focus: still ? focusOf(outRoot, abs, v.id) ?? null : null };
+    });
     const missing = versions.filter((v) => !v.still).map((v) => v.id);
-    if (where.url && missing.length) todo.push({ abs, url: where.url, ids: missing });
-    const e = taste.find((x) => aboutFile(p, x));
-    return { file, screen: p.screen, changedAt, problem: null, project: pr, ...where, versions, verdict: e ? verdictOf(e, p, picks) : null, tried: triedOf(p, path.join(outRoot, "watch")) };
+    const unfocused = versions.some((v) => v.still && v.id !== "current" && focusOf(outRoot, abs, v.id) === undefined);
+    if (where.url && (missing.length || unfocused)) todo.push({ abs, url: where.url, ids: missing, all: versions.map((v) => v.id) });
+    const e = taste.find((x) => aboutFile(p, x, changedMs));
+    const round = roundKey(p), verdict = e ? verdictOf(e, p, picks) : null, tried = triedOf(p, path.join(outRoot, "watch"));
+    return { file, screen: p.screen, changedAt, problem: null, project: pr, ...where, versions, verdict, tried, round, fresh: !verdict && !tried && openedRound(outRoot, abs) !== round };
   }));
   if (o.shoot) shoot(outRoot, todo);
   // The rounds still open first (the one next move is there), then the decided ones; the newest first in each.
@@ -317,7 +444,7 @@ export function verdictOf(e: TasteEntry, p: Prototype | null, picks: Pick[] = []
 
 /** The rounds whose files are gone: every taste entry about no file still here, newest first. The kept
     version's picture comes from the copy of its file kept with the pictures, when it was ever shown. */
-export function earlierRounds(root: string, outRoot: string, entries: TasteEntry[], here: Prototype[], picks: Pick[] = []): EarlierRound[] {
+export function earlierRounds(root: string, outRoot: string, entries: TasteEntry[], here: Prototype[], picks: Pick[] = [], changedAt: (p: Prototype) => number | null = () => null): EarlierRound[] {
   const kept: { p: Prototype; dir: string }[] = [];
   try {
     for (const d of fs.readdirSync(path.join(outRoot, "prototype"))) {
@@ -328,7 +455,7 @@ export function earlierRounds(root: string, outRoot: string, entries: TasteEntry
   } catch { /* none taken yet */ }
   // A round is an entry that tried versions: it names what it tried, or kept something. A note on a page is not one.
   const isRound = (e: TasteEntry) => /\(/.test(e.heading) || e.lines.some((l) => l.startsWith("Kept: "));
-  return entries.filter((e) => isRound(e) && !here.some((p) => aboutFile(p, e))).map((e) => {
+  return entries.filter((e) => isRound(e) && !here.some((p) => aboutFile(p, e, changedAt(p)))).map((e) => {
     const gone = kept.find((k) => aboutFile(k.p, e)) ?? null;
     const verdict = verdictOf(e, gone?.p ?? null, picks);
     const keptId = verdict.items.find((i) => i.versionId)?.versionId ?? (gone ? "current" : null);
@@ -395,6 +522,14 @@ export function prototypeRoutes(deps: Deps) {
         res.end(fs.readFileSync(f));
         return true;
       }
+      // The sample round: its screen, with Retake's own bar and stepper on it, shown in a frame of the tab.
+      if (p === "/prototype/sample" && req.method === "GET") {
+        const html = fs.readFileSync(path.join(HERE, "prototype-sample.html"), "utf8")
+          .replace("</body>", () => `<script>${switcherScript(SAMPLE, { sample: true }).replace(/<\/script/gi, "<\\/script")}</script>\n</body>`);
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+        res.end(html);
+        return true;
+      }
       if ((p !== "/prototype" && p !== "/prototype/") || req.method !== "GET") return false;
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store, must-revalidate" });
       res.end(page());
@@ -404,7 +539,8 @@ export function prototypeRoutes(deps: Deps) {
       if (p === "/api/prototype" && req.method === "GET") {
         const project = url.searchParams.get("project");
         const screens = await listScreens(deps.root, deps.outRoot(), deps.port, project && /^[a-z0-9][a-z0-9-]*$/.test(project) ? project : null, { shoot: true });
-        const earlier = earlierRounds(deps.root, deps.outRoot(), readTaste(deps.root), [...protosOf(deps.root).values()], readPicks(deps.root));
+        const here = protosOf(deps.root), mtimes = new Map([...here].map(([f, x]) => [x, mtime(path.join(deps.root, f))]));
+        const earlier = earlierRounds(deps.root, deps.outRoot(), readTaste(deps.root), [...here.values()], readPicks(deps.root), (x) => mtimes.get(x) ?? null);
         // His words, shown with the spelling fixed and nothing else; taste.md keeps them as typed.
         // A kept head as a person reads it: "the instrument as the left side", not "The instrument (maximal)…".
         const tidy = (t: string) => t.replace(/\s*\((?:minimal|balanced|maximal)\)/gi, "").replace(/^The /, "the ");
@@ -413,7 +549,7 @@ export function prototypeRoutes(deps: Deps) {
         return true;
       }
       if (p === "/api/prototype/try" && req.method === "POST") {
-        let b: { file?: unknown; version?: unknown } = {};
+        let b: { file?: unknown; version?: unknown; auto?: unknown } = {};
         try { b = JSON.parse((await body()) || "{}"); } catch { /* an empty body */ }
         const file = typeof b.file === "string" ? b.file : "";
         if (!/^prototype\/[A-Za-z0-9._-]+\.json$/.test(file)) { json(res, 400, { error: "no such prototype file" }); return true; }
@@ -421,11 +557,14 @@ export function prototypeRoutes(deps: Deps) {
         const s = (await listScreens(deps.root, deps.outRoot(), deps.port)).find((x) => x.file === file);
         if (!s || s.problem) { json(res, 404, { error: s?.problem ?? "no such prototype file" }); return true; }
         if (!s.url) { json(res, 409, { error: `Nothing is running at ${s.away}.` }); return true; }
+        // Opened by the tab itself, for a new round: once a round, never again after it was opened.
+        if (b.auto === true && !s.fresh) { json(res, 409, { error: "This round was opened before." }); return true; }
         // The command a person would type, run for them: `retake watch prototype <file> <url>`.
         // A picture pressed: the version to start on. Read by the command when it opens the browser (RETAKE_PROTOTYPE_START).
         const start = typeof b.version === "string" && s.versions.some((v) => v.id === b.version) ? b.version : null;
         const child = spawn(process.execPath, [...process.execArgv, process.argv[1], "watch", "prototype", file, s.url], { cwd: deps.root, env: { ...process.env, ...(start ? { RETAKE_PROTOTYPE_START: start } : {}) }, stdio: "ignore" });
         trying = child; tryingFile = file;
+        if (s.round) markOpened(deps.outRoot(), path.join(deps.root, file), s.round);
         child.on("error", () => { if (trying === child) { trying = null; tryingFile = null; } });
         json(res, 200, { open: file });
         return true;

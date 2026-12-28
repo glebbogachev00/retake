@@ -12,6 +12,7 @@
  * The app picks its view from it and redraws without reloading. Everything
  * else is Retake's.
  */
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -99,6 +100,16 @@ export function parsePrototype(raw: unknown, where = "the prototype file"): Prot
   if (!versions.some((v) => v.id === "current")) versions.unshift({ id: "current", name: "Current", idea: "The screen as it is now.", try: "" });
   if (versions.length < 2) throw new Error(`${where} has no versions besides the current one`);
   return { screen, url, versions };
+}
+
+/**
+ * Which round this is: the screen and its versions, each by its id, its name and its idea. A decision (a
+ * pick, a note, a try) belongs to the round it was made on, never to a version's name alone: a new round
+ * that reuses "current" and "a" with new ideas is a new round, and starts undecided.
+ */
+export function roundKey(p: Pick<Prototype, "screen" | "versions">): string {
+  const what = JSON.stringify([p.screen, p.versions.map((v) => [v.id, v.name, v.idea])]);
+  return crypto.createHash("sha1").update(what).digest("hex").slice(0, 12);
 }
 
 /** A prototype file from disk, with `url` given on the line winning over the file's. */

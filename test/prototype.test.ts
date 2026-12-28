@@ -12,7 +12,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { chromium, type Page } from "playwright";
-import { doneWords, loadPrototype, OPENING, parsePrototype, switchLogic, versionLabel, type Prototype } from "../src/prototype/versions.js";
+import { doneWords, loadPrototype, OPENING, parsePrototype, roundKey, switchLogic, versionLabel, type Prototype } from "../src/prototype/versions.js";
 import { switcherScript } from "../src/prototype/switcher.js";
 import { openPrototype } from "../src/prototype/open.js";
 import { readFlagsIn } from "../src/watch/session.js";
@@ -81,13 +81,15 @@ test("taste memory: one entry per session, the person's words as written, each w
   const at = new Date(2026, 11, 23, 14, 5);
   assert.equal(tasteEntry(P, { at, notes: [], kept: null }), null, "no note and no pick: nothing is written");
   const e = tasteEntry(P, { at, kept: "cards", notes: [{ version: "lines", words: "Too thin to scan" }, { version: "cards", words: "Easy to find things,\nlike a shelf" }, { version: "current", words: "Fine as it is?" }] })!;
+  // The round it was about rides along as a comment no reader of the file sees (a new round with the same names is another round).
+  const round = `<!-- round ${roundKey(P)} -->`;
   assert.equal(e, [
-    "## 23 Dec 2026, 14:05 · The list screen", "",
+    "## 23 Dec 2026, 14:05 · The list screen", round, "",
     "- Kept: Cards (maximal) — “Easy to find things, like a shelf”",
     "- On One line each (minimal): “Too thin to scan”",
     "- On Current: “Fine as it is?”", "",
   ].join("\n"));
-  assert.equal(tasteEntry(P, { at, kept: "lines", notes: [] }), "## 23 Dec 2026, 14:05 · The list screen\n\n- Kept: One line each (minimal)\n", "a pick with no words is the pick alone");
+  assert.equal(tasteEntry(P, { at, kept: "lines", notes: [] }), `## 23 Dec 2026, 14:05 · The list screen\n${round}\n\n- Kept: One line each (minimal)\n`, "a pick with no words is the pick alone");
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "retake-taste-"));
   appendTaste(root, e);
   appendTaste(root, tasteEntry(P, { at, kept: null, notes: [{ version: "cards", words: "Second session" }] })!);
@@ -293,7 +295,7 @@ test("retake watch prototype: a note goes to the agent as a Watch fix request, n
     assert.equal(r.kept, "cards");
     assert.equal(r.taste, tasteFile(root));
     const taste = fs.readFileSync(tasteFile(root), "utf8");
-    assert.match(taste, /## \d+ \w{3} \d{4}, \d\d:\d\d · The list screen\n\n- Kept: Cards \(maximal\)\n- On One line each \(minimal\): “One line each hides the dates”\n$/);
+    assert.match(taste, /## \d+ \w{3} \d{4}, \d\d:\d\d · The list screen\n<!-- round [a-f0-9]{12} -->\n\n- Kept: Cards \(maximal\)\n- On One line each \(minimal\): “One line each hides the dates”\n$/);
 
     // Opened and the window closed with nothing written: the same end, and nothing is kept.
     let opened2!: (p: Page) => void;

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Larkspur · Rooms</title>
+<style>
+  /* The Prototype tab's sample round: one screen of a made-up room-booking app (Larkspur), in four working
+     versions. It shares one set of rooms and one search between them, so switching keeps what was typed and
+     booked. It runs in a sandboxed frame with no storage of its own: the version comes with each
+     `retake:version` event, as Retake's switcher sends it, and it starts on the current one. */
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:#f6f7f9; color:#17202a; font:14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+  button, input { font:inherit; color:inherit; }
+  header { display:flex; align-items:center; gap:14px; height:52px; padding:0 22px; background:#fff; border-bottom:1px solid #e3e6ea; }
+  header b { font-size:15px; letter-spacing:-.01em; }
+  header b i { display:inline-block; width:10px; height:10px; border-radius:3px; background:#3b6fd8; margin-right:8px; vertical-align:0; }
+  header nav { display:flex; gap:16px; color:#5f6b78; font-size:13px; }
+  header nav span[aria-current] { color:#17202a; font-weight:600; }
+  header .who { margin-left:auto; color:#5f6b78; font-size:13px; }
+  main { max-width:1040px; margin:0 auto; padding:26px 22px 40px; }
+  /* Room on the right for Retake's stepper, which stands in the page's margin. */
+  @media (min-width:900px) { main { padding:26px 80px 40px 40px; } }
+  h1 { margin:0; font-size:21px; letter-spacing:-.02em; }
+  .top { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:18px; }
+  .top .sub { color:#5f6b78; font-size:13px; }
+  .top .sp { flex:1; }
+  input[type=search] { width:240px; max-width:100%; height:36px; padding:0 12px; border:1px solid #cfd5dc; border-radius:8px; background:#fff; }
+  input[type=search]:focus { outline:2px solid #3b6fd8; outline-offset:-1px; border-color:#3b6fd8; }
+  .book { height:32px; padding:0 14px; border-radius:7px; border:1px solid #3b6fd8; background:#3b6fd8; color:#fff; font-weight:600; font-size:13px; cursor:pointer; white-space:nowrap; }
+  .book:hover { background:#2f5fc2; }
+  .book.done { background:#fff; color:#1f7a4a; border-color:#9fd3b6; }
+  .book:disabled { background:#eef1f4; border-color:#e1e5ea; color:#8995a2; cursor:default; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:99px; background:#eef1f4; color:#4b5663; font-size:11.5px; margin-right:4px; }
+  .free { color:#1f7a4a; font-weight:600; }
+  .busy { color:#8995a2; }
+  .none { padding:30px; text-align:center; color:#5f6b78; background:#fff; border:1px dashed #cfd5dc; border-radius:10px; }
+
+  /* Current: a table of every room. */
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid #e3e6ea; border-radius:10px; overflow:hidden; }
+  th { text-align:left; font-size:12px; font-weight:600; color:#5f6b78; padding:10px 14px; background:#fafbfc; border-bottom:1px solid #e3e6ea; }
+  td { padding:11px 14px; border-bottom:1px solid #eef1f4; }
+  tr:last-child td { border-bottom:0; }
+  td:last-child { text-align:right; }
+
+  /* One room, picked for you: the best free room, large. */
+  .pick { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:20px; align-items:center; padding:30px; background:#fff; border:1px solid #e3e6ea; border-radius:16px; box-shadow:0 10px 30px -22px rgba(23,32,42,.35); }
+  .pick .k { font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:#3b6fd8; }
+  .pick h2 { margin:6px 0 6px; font-size:34px; letter-spacing:-.03em; }
+  .pick p { margin:0; color:#4b5663; }
+  .pick .book { height:44px; padding:0 22px; font-size:15px; border-radius:10px; }
+  .more { margin-top:14px; border:0; background:none; color:#3b6fd8; font-weight:600; cursor:pointer; padding:6px 0; }
+  .mini { margin-top:8px; display:grid; gap:6px; }
+  .mini div { display:flex; align-items:center; gap:12px; padding:9px 14px; background:#fff; border:1px solid #e3e6ea; border-radius:9px; }
+  .mini div span:first-child { flex:1; font-weight:600; }
+
+  /* Cards by floor. */
+  .floor { margin-bottom:20px; }
+  .floor h3 { margin:0 0 9px; font-size:13px; color:#5f6b78; font-weight:600; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:12px; }
+  .card { display:flex; flex-direction:column; gap:8px; padding:15px; background:#fff; border:1px solid #e3e6ea; border-radius:12px; }
+  .card b { font-size:16px; }
+  .card .row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:auto; }
+
+  /* The day at a glance: every room's day as a line, now marked. */
+  .stats { display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
+  .stat { flex:1 1 150px; padding:14px 16px; background:#17202a; color:#fff; border-radius:12px; }
+  .stat b { display:block; font-size:30px; letter-spacing:-.03em; line-height:1.1; }
+  .stat span { font-size:12px; color:#aab4bf; }
+  .day { background:#fff; border:1px solid #e3e6ea; border-radius:12px; padding:8px 14px; }
+  .line { display:grid; grid-template-columns:110px minmax(0,1fr) auto; gap:14px; align-items:center; padding:9px 0; border-bottom:1px solid #eef1f4; }
+  .line:last-child { border-bottom:0; }
+  .line .nm b { display:block; }
+  .line .nm small { color:#5f6b78; }
+  .track { position:relative; height:22px; border-radius:6px; background:#e9f6ef; overflow:hidden; }
+  .track i { position:absolute; top:0; bottom:0; background:#c9d0d8; }
+  .track i.mine { background:#3b6fd8; }
+  .track u { position:absolute; top:-2px; bottom:-2px; width:2px; background:#d8453b; }
+  .hours { display:grid; grid-template-columns:110px minmax(0,1fr) auto; gap:14px; font-size:11px; color:#8995a2; padding:4px 0 2px; }
+  .hours div { display:flex; justify-content:space-between; }
+
+  @media (max-width:640px) {
+    header { padding:0 14px; } header nav { display:none; }
+    main { padding:18px 14px 30px; }
+    .top input[type=search] { width:100%; }
+    .pick { grid-template-columns:1fr; padding:20px; } .pick h2 { font-size:27px; }
+    .hide-s { display:none; }
+    .line, .hours { grid-template-columns:76px minmax(0,1fr) auto; gap:8px; }
+  }
+</style>
+</head>
+<body>
+<header><b><i></i>Larkspur</b><nav><span aria-current="page">Rooms</span><span>Your bookings</span><span>Floors</span></nav><span class="who">Maya Chen</span></header>
+<main>
+  <div class="top"><h1 id="title">Rooms</h1><span class="sub" id="count"></span><span class="sp"></span><input type="search" id="q" placeholder="Search rooms or what they have" aria-label="Search rooms" autocomplete="off"></div>
+  <div id="view"></div>
+</main>
+<script>
+// One set of rooms and one search, shared by every version: switching never loses what was typed or booked.
+const ROOMS = [
+  { name: 'Fern', floor: 2, seats: 4, has: ['Screen'], busy: [[9, 10.5], [14, 15]] },
+  { name: 'Juniper', floor: 2, seats: 10, has: ['Screen', 'Call kit'], busy: [[8.5, 12]] },
+  { name: 'Moss', floor: 3, seats: 2, has: ['Quiet'], busy: [] },
+  { name: 'Birch', floor: 3, seats: 6, has: ['Whiteboard'], busy: [[11, 13], [16, 17]] },
+  { name: 'Larch', floor: 3, seats: 8, has: ['Screen', 'Whiteboard'], busy: [[13, 18]] },
+  { name: 'Sorrel', floor: 4, seats: 12, has: ['Call kit'], busy: [[9, 9.5], [10, 11.5]] },
+];
+const NOW = 11.25, END = 18;
+const booked = new Set();
+let version = 'current', all = false;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const at = (h) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+const freeNow = (r) => !r.busy.some(([a, b]) => a <= NOW && NOW < b);
+const freeUntil = (r) => { const n = r.busy.filter(([a]) => a > NOW).map(([a]) => a).sort((a, b) => a - b)[0]; return n ?? END; };
+const shown = () => { const q = document.getElementById('q').value.trim().toLowerCase(); return ROOMS.filter((r) => !q || r.name.toLowerCase().includes(q) || r.has.some((h) => h.toLowerCase().includes(q))); };
+const tags = (r) => r.has.map((h) => `<span class="tag">${esc(h)}</span>`).join('');
+const state = (r) => booked.has(r.name) ? `<span class="free">Yours until ${at(freeUntil(r))}</span>` : freeNow(r) ? `<span class="free">Free until ${at(freeUntil(r))}</span>` : `<span class="busy">Busy now</span>`;
+const book = (r, big) => `<button class="book${booked.has(r.name) ? ' done' : ''}" data-book="${esc(r.name)}"${!freeNow(r) && !booked.has(r.name) ? ' disabled' : ''}>${booked.has(r.name) ? 'Booked · undo' : 'Book'}</button>`;
+
+const VIEWS = {
+  current(rs) {
+    if (!rs.length) return '';
+    return `<table><thead><tr><th>Room</th><th class="hide-s">Floor</th><th class="hide-s">Seats</th><th class="hide-s">Has</th><th>Now</th><th></th></tr></thead><tbody>${rs.map((r) =>
+      `<tr><td><b>${esc(r.name)}</b></td><td class="hide-s">${r.floor}</td><td class="hide-s">${r.seats}</td><td class="hide-s">${tags(r)}</td><td>${state(r)}</td><td>${book(r)}</td></tr>`).join('')}</tbody></table>`;
+  },
+  pick(rs) {
+    if (!rs.length) return '';
+    const free = rs.filter((r) => freeNow(r) || booked.has(r.name)).sort((a, b) => Number(booked.has(b.name)) - Number(booked.has(a.name)) || freeUntil(b) - freeUntil(a) || b.seats - a.seats);
+    const best = free[0];
+    const head = best
+      ? `<div class="pick"><div><span class="k">${booked.has(best.name) ? 'Yours' : 'Free now, the longest'}</span><h2>${esc(best.name)}</h2><p>Floor ${best.floor} · ${best.seats} seats · ${state(best)}</p><p style="margin-top:8px">${tags(best)}</p></div>${book(best)}</div>`
+      : `<div class="none">Every room you searched for is busy now.</div>`;
+    const rest = rs.filter((r) => r !== best);
+    return head + (rest.length ? `<button class="more" data-all>${all ? 'Hide the other rooms' : `See all ${rs.length} rooms`}</button>` : '')
+      + (all ? `<div class="mini">${rest.map((r) => `<div><span>${esc(r.name)}</span><span class="hide-s">Floor ${r.floor} · ${r.seats} seats</span>${state(r)}${book(r)}</div>`).join('')}</div>` : '');
+  },
+  floors(rs) {
+    const floors = [...new Set(rs.map((r) => r.floor))].sort();
+    return floors.map((f) => `<section class="floor"><h3>Floor ${f}</h3><div class="cards">${rs.filter((r) => r.floor === f).map((r) =>
+      `<div class="card"><b>${esc(r.name)}</b><span>${r.seats} seats · ${tags(r)}</span><div class="row">${state(r)}${book(r)}</div></div>`).join('')}</div></section>`).join('');
+  },
+  day(rs) {
+    if (!rs.length) return '';
+    const x = (h) => ((h - 8) / (END - 8)) * 100;
+    const free = rs.filter(freeNow).length;
+    const longest = rs.filter(freeNow).sort((a, b) => freeUntil(b) - freeUntil(a))[0];
+    return `<div class="stats"><div class="stat"><b>${free}</b><span>free now, of ${rs.length}</span></div><div class="stat"><b>${longest ? esc(longest.name) : '—'}</b><span>free the longest${longest ? `, until ${at(freeUntil(longest))}` : ''}</span></div><div class="stat"><b>${booked.size}</b><span>booked by you today</span></div></div>`
+      + `<div class="day"><div class="hours"><span></span><div><span>8:00</span><span>13:00</span><span>18:00</span></div><span></span></div>${rs.map((r) =>
+        `<div class="line"><div class="nm"><b>${esc(r.name)}</b><small>Floor ${r.floor} · ${r.seats}</small></div><div class="track">${r.busy.map(([a, b]) => `<i style="left:${x(a)}%;width:${x(b) - x(a)}%"></i>`).join('')}${booked.has(r.name) ? `<i class="mine" style="left:${x(NOW)}%;width:${x(freeUntil(r)) - x(NOW)}%"></i>` : ''}<u style="left:${x(NOW)}%"></u></div>${book(r)}</div>`).join('')}</div>`;
+  },
+};
+function draw() {
+  const rs = shown();
+  const free = rs.filter(freeNow).length;
+  document.getElementById('count').textContent = `${free} free now · ${at(NOW)}`;
+  const html = (VIEWS[version] || VIEWS.current)(rs);
+  document.getElementById('view').innerHTML = html || `<div class="none">No room matches “${esc(document.getElementById('q').value.trim())}”.</div>`;
+}
+document.getElementById('q').addEventListener('input', draw);
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-book]');
+  if (b) { const n = b.dataset.book; booked.has(n) ? booked.delete(n) : booked.add(n); draw(); return; }
+  if (e.target.closest('[data-all]')) { all = !all; draw(); }
+});
+// The switch: the version comes with Retake's event, and the page redraws in place, without reloading.
+addEventListener('retake:version', (e) => { version = VIEWS[e.detail] ? e.detail : 'current'; draw(); });
+// The sample's own end: Retake's bar says what a sample's Done means, then the round starts again.
+window.__retakeProtoAct = (kind) => {
+  if (kind !== 'done') return;
+  setTimeout(() => window.__retakeSwitcher && window.__retakeSwitcher.finish('That was a sample. The versions your agent makes of your own screens open the same way.'), 0);
+  setTimeout(() => location.reload(), 4200);
+};
+draw();
+</script>
+</body>
+</html>
