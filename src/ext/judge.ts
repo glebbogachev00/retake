@@ -104,7 +104,12 @@ export function askAsync(p: Provider, prompt: string, images: string[], timeoutM
     child.on("close", (code) => {
       clearTimeout(timer);
       if (code === 0) resolve(out);
-      else reject(new Error(err.split("\n").filter(Boolean).pop() ?? `the judge exited ${code}`));
+      else {
+        // With --output-format json the reason is in the envelope on stdout, not on stderr.
+        let said: string | undefined;
+        try { const v = JSON.parse(out.trim()) as { result?: unknown }; if (typeof v.result === "string") said = v.result.slice(0, 200); } catch { /* not an envelope */ }
+        reject(new Error(said ?? err.split("\n").filter(Boolean).pop() ?? `the judge exited ${code}`));
+      }
     });
     child.stdin.on("error", () => { /* the judge closed stdin early; the close handler reports */ });
     child.stdin.end(body);

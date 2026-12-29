@@ -26,7 +26,11 @@ export type Ask = (prompt: string, images: string[]) => Promise<string>;
 export function claudeAsk(model = "opus"): Ask | null {
   const p = claudeProvider(model);
   if (!p) return null;
-  return (prompt, images) => askAsync(p, prompt, images, 900_000, { json: true, isolated: true });
+  // One more try after a pause when the CLI stops short: a busy moment should not end a whole round.
+  return async (prompt, images) => {
+    try { return await askAsync(p, prompt, images, 900_000, { json: true, isolated: true }); }
+    catch { await new Promise((ok) => setTimeout(ok, 20_000)); return askAsync(p, prompt, images, 900_000, { json: true, isolated: true }); }
+  };
 }
 
 export type Taste = { taste: string | null; tasteFile: string; rules: string | null; rulesFile: string | null };
