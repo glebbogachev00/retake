@@ -69,8 +69,9 @@ test("a prototype file: up to seven versions in the file's order, current first,
   // The concepts' own file is well formed: the current screen and six concepts, minimal to maximal.
   const c = loadPrototype(path.join(import.meta.dirname, "..", "prototype", "watch-concepts.json"));
   assert.deepEqual(c.versions.map((v) => v.spectrum ?? "current"), ["current", "minimal", "minimal", "balanced", "balanced", "maximal", "maximal"]);
-  const c2 = loadPrototype(path.join(import.meta.dirname, "..", "prototype", "watch-concepts-2.json"));
-  assert.deepEqual(c2.versions.map((v) => [v.id, v.spectrum ?? "current"]), [["current", "current"], ["camera2", "minimal"], ["screening", "minimal"], ["both2", "balanced"], ["timeline", "balanced"], ["bench2", "maximal"]]);
+  // Round 2 was decided (Current kept): its file, its switch and its concepts are gone; its decision stays in taste.md.
+  assert.ok(!fs.existsSync(path.join(import.meta.dirname, "..", "prototype", "watch-concepts-2.json")), "a decided round's file is deleted");
+  for (const id of ["camera2", "screening", "both2", "timeline", "bench2"]) for (const ext of ["css", "js"]) assert.ok(!fs.existsSync(path.join(import.meta.dirname, "..", "src", "ui", "concepts", `${id}.${ext}`)), `${id}.${ext} went with its round`);
   assert.equal(OPENING, "Versions of this screen. Try each one, keep one.");
   assert.match(doneWords(2), /^Done\. Your 2 notes go to your agent\./);
   assert.match(doneWords(1), /^Done\. Your note goes to your agent\./);

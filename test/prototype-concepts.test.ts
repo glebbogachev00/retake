@@ -1,8 +1,8 @@
 /* The check every concept must pass (docs/prototype.md, "Concepts"). It runs over every concept named in
-   prototype/watch-concepts-2.json (or PROTOTYPE=prototype/<file>.json), or only CONCEPT=<id>:
+   prototype/watch-concepts.json, the round still open (or PROTOTYPE=prototype/<file>.json), or only CONCEPT=<id>:
 
      RETAKE_UI=http://127.0.0.1:9 RETAKE_MODEL=none ./node_modules/.bin/tsx --test test/prototype-concepts.test.ts
-     CONCEPT=camera2 RETAKE_UI=http://127.0.0.1:9 RETAKE_MODEL=none ./node_modules/.bin/tsx --test test/prototype-concepts.test.ts
+     CONCEPT=camera RETAKE_UI=http://127.0.0.1:9 RETAKE_MODEL=none ./node_modules/.bin/tsx --test test/prototype-concepts.test.ts
 
    A concept is a look over the project screen, never other data or other wiring. So, in it, after the last run
    and while a run is going: every control of the screen is there, visible and pressable; the main button and a
@@ -20,8 +20,9 @@ import { loadPrototype } from "../src/prototype/versions.js";
 import { switcherScript } from "../src/prototype/switcher.js";
 import { BASE, CONTROLS, CONTROL_SELECTORS, TEST_LINKS, serveWindow } from "./prototype-window.js";
 
-// The round being built: prototype/watch-concepts-2.json, or another file with PROTOTYPE=prototype/<file>.json.
-const FILE = path.resolve(import.meta.dirname, "..", process.env.PROTOTYPE?.trim() || "prototype/watch-concepts-2.json");
+// The round still open: prototype/watch-concepts.json (round 2 was decided, and its files deleted), or another
+// file with PROTOTYPE=prototype/<file>.json.
+const FILE = path.resolve(import.meta.dirname, "..", process.env.PROTOTYPE?.trim() || "prototype/watch-concepts.json");
 const P = loadPrototype(FILE, `${BASE}/watch`);
 const ALL = P.versions.map((v) => v.id).filter((id) => id !== "current");
 const ONLY = process.env.CONCEPT?.trim();

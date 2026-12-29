@@ -170,8 +170,8 @@ The guide is the bar's lines: what the shown version changes and what to try. (W
 
 A concept is a version of the screen with its own idea, built side by side with the others without
 touching them. "A version is bold": it may rebuild the screen (layout, scale, how you move through
-it), not just its colours. Its id is in the prototype file (`prototype/watch-concepts-2.json` for
-this round of Watch's project screen), and it lives in its own files:
+it), not just its colours. Its id is in the prototype file (`prototype/watch-concepts.json` for
+the round of Watch's project screen still open), and it lives in its own files:
 
 - `src/ui/concepts/<id>.css`: loaded only while `retake.version` is that id. Every rule starts with
   `html[data-concept="<id>"]`.
