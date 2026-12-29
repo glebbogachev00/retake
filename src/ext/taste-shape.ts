@@ -61,7 +61,7 @@ export function shapePrompt(t: Taste, html: string, problem?: string): string {
     "2. Make the changes their taste asks for, and only those. Every change comes from a line of TASTE or RULES, and you name that line.",
     "3. Keep what the screen is for: the same task, the content and data a person needs for it, every control needed to do it, and a way out. Add no features, explanations, badges, counters or decoration. Removing something is a change too and needs its line.",
     "4. Keep the screen's own look (its colours, type and brand) unless a line asks for something else. Never bring in another product's look.",
-    "5. The result must be clearer and more pleasant to use than the original, never emptier for its own sake: sense before cool. Where applying a line would make this screen worse, don't apply it. When you take things away, rebalance what is left, so no area is left standing empty with nothing to do.",
+    "5. The result must be clearer and more pleasant to use than the original, never emptier for its own sake: sense before cool. Where applying a line would make this screen worse, don't apply it. When you take things away, rebalance what is left, so no area is left standing empty with nothing to do. Every text shows whole: nothing cut off, ellipsed or pushed onto a line it did not need.",
     "6. Apply a line only to the kind of screen it is about. Some lines are about one kind of tool (a guided try of a demo, a book being read, music playing): never carry them to a screen they are not about. A real sign-in never fills in anyone's password.",
     "7. A line that allows something (an exception, something that may happen) is never a reason to add it. Add no motion, animation or sound.",
     "8. One self-contained HTML file: inline CSS and JS only, no request to anything outside the file (no web fonts, images, icons or scripts from the web; inline SVG is fine). Everything that worked still works: buttons, fields, any script the screen had.",
@@ -114,55 +114,107 @@ export function checkQuotes(changes: { what: string; quote: string }[], t: Taste
   });
 }
 
-/** What a screen looked like: how much text, how many controls, how tall, and what its script threw. */
-export type Shot = { text: number; controls: number; height: number; errors: string[] };
+/** What a screen looked like: how much text, how many controls, how tall, what its script threw, which texts are
+    cut off (clipped or ellipsed), and how many lines each short text takes. Texts are keyed by their words. */
+export type Shot = { text: number; controls: number; height: number; errors: string[]; clipped: string[]; lines: Record<string, number> };
 
 const OFFLINE = /^(file|data|blob|about):/;
 
-/** A full-page picture of a screen at 1440 wide (at most 3000 tall). `offline`: nothing outside the file loads. */
-export async function shoot(browser: Browser, target: string, png: string, o: { offline: boolean }): Promise<Shot> {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+/** Pictures are taken whole, up to this height (CSS pixels), the same for every screen. */
+export const MAX_HEIGHT = 6000;
+
+// A string, not a function: tsx's keepNames would inject a helper that does not exist in the page.
+const MEASURE = `(() => {
+  const key = (el) => (el.textContent || "").replace(/\\s+/g, " ").trim();
+  const shown = (el, r) => { const cs = getComputedStyle(el); return r.width > 2 && r.height > 2 && cs.visibility !== "hidden" && Number(cs.opacity) > 0; };
+  const cuts = (v) => v === "hidden" || v === "clip";
+  const clipped = [], lines = {};
+  const all = Array.from(document.body ? document.body.querySelectorAll("*") : []).slice(0, 4000);
+  for (const el of all) {
+    if (el.closest("script, style, svg, noscript, template")) continue;
+    const own = Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!own) continue;
+    const k = key(el);
+    if (!k || k.length > 80) continue;
+    const r = el.getBoundingClientRect();
+    if (!shown(el, r)) continue;
+    const cs = getComputedStyle(el);
+    // An ellipsis shows the moment the words are even a pixel wider than their box, so measure the words themselves.
+    const words = document.createRange();
+    words.selectNodeContents(el);
+    const inner = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    let cut = (cuts(cs.overflowX) || cs.textOverflow === "ellipsis") && (el.scrollWidth > el.clientWidth || words.getBoundingClientRect().width > inner + 0.5)
+      || (cuts(cs.overflowY) || cs.webkitLineClamp !== "none" && cs.webkitLineClamp) && el.scrollHeight > el.clientHeight + 1;
+    for (let a = el.parentElement, i = 0; !cut && a && a !== document.body && i < 5; a = a.parentElement, i++) {
+      const ac = getComputedStyle(a);
+      if (!cuts(ac.overflowX) && !cuts(ac.overflowY)) continue;
+      const ar = a.getBoundingClientRect();
+      if (cuts(ac.overflowX) && (r.right > ar.right + 1 || r.left < ar.left - 1)) cut = true;
+      if (cuts(ac.overflowY) && (r.bottom > ar.bottom + 1 || r.top < ar.top - 1) && r.height < ar.height) cut = true;
+    }
+    if (cut) clipped.push(k);
+    // Lines, for a short text laid out inline only (a block inside it makes lines of its own).
+    if (k.length <= 60 && !Array.from(el.querySelectorAll("*")).some((d) => !/^inline|^none|^contents/.test(getComputedStyle(d).display))) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const tops = new Set(Array.from(range.getClientRects()).filter((x) => x.width > 1 && x.height > 1).map((x) => Math.round(x.top / 6)));
+      lines[k] = Math.max(lines[k] || 0, tops.size);
+    }
+  }
+  return { text: (document.body?.innerText || "").trim().length,
+    controls: document.querySelectorAll("button, a[href], input, select, textarea, [role=button]").length,
+    height: document.documentElement.scrollHeight, clipped: Array.from(new Set(clipped)), lines };
+})()`;
+
+/** A whole-page picture of a screen at 1440 wide (up to MAX_HEIGHT tall), with what it measured. `offline`: nothing
+    outside the file loads. `scale`: device pixels per CSS pixel (2 for pictures a person reads; the model gets 1). */
+export async function shoot(browser: Browser, target: string, png: string, o: { offline: boolean; scale?: number }): Promise<Shot> {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: o.scale ?? 1 });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e.message).split("\n")[0].slice(0, 160)));
   try {
     if (o.offline) await page.route("**/*", (r) => OFFLINE.test(r.request().url()) ? r.continue() : r.abort());
     await page.goto(/^https?:|^file:/.test(target) ? target : `file://${path.resolve(target)}`, { waitUntil: "load", timeout: 30_000 });
     await page.waitForTimeout(400);
-    // A string, not a function: tsx's keepNames would inject a helper that does not exist in the page.
-    const s = await page.evaluate(`({ text: (document.body?.innerText || "").trim().length,
-      controls: document.querySelectorAll("button, a[href], input, select, textarea, [role=button]").length,
-      height: document.documentElement.scrollHeight })`) as Omit<Shot, "errors">;
+    const s = await page.evaluate(MEASURE) as Omit<Shot, "errors">;
     fs.mkdirSync(path.dirname(png), { recursive: true });
-    await page.screenshot({ path: png, fullPage: true, clip: { x: 0, y: 0, width: 1440, height: Math.max(200, Math.min(s.height, 3000)) } });
+    await page.screenshot({ path: png, fullPage: true, ...(s.height > MAX_HEIGHT ? { clip: { x: 0, y: 0, width: 1440, height: MAX_HEIGHT } } : {}) });
     return { ...s, errors };
   } finally { await page.close(); }
 }
 
-/** Why a shaped screen is not fit to show, or null: blank, its controls gone, or nothing on it. */
+const few = (xs: string[]) => xs.slice(0, 5).map((x) => `“${x.length > 50 ? x.slice(0, 50) + "…" : x}”`).join(", ");
+
+/** Why a shaped screen is not fit to show, or null: blank, its controls gone, its script throwing, or text the
+    shaping cut off or pushed onto a second line (measured against the same text on the screen before). */
 export function brokenWhy(before: Shot, after: Shot): string | null {
   if (after.text < 40) return "the screen came out blank or nearly blank.";
   if (before.controls > 0 && after.controls === 0) return "every control of the screen is gone, so nobody can use it.";
   if (after.text < before.text * 0.25) return "most of the screen's content is gone; keep what a person needs for its task.";
   const thrown = after.errors.filter((e) => !before.errors.includes(e));
   if (thrown.length) return `its script throws (${thrown[0]}), so part of the screen does not work.`;
-  return null;
+  const cut = after.clipped.filter((k) => !before.clipped.includes(k));
+  const wrapped = Object.keys(after.lines).filter((k) => after.lines[k] > 1 && before.lines[k] === 1);
+  const said = [cut.length ? `these texts are now cut off or clipped: ${few(cut)}` : "", wrapped.length ? `these texts now wrap onto a second line where they fitted on one: ${few(wrapped)}` : ""].filter(Boolean);
+  return said.length ? `${said.join("; and ")}. Lay them out so every text shows whole, on the line it had.` : null;
 }
 
 export type Shaped = { html: string; changes: Change[]; shot: Shot; tries: number };
 
 /**
  * Shape one screen's HTML. `picture`: its screenshot, which the model reads. The result is rendered (offline) to
- * `afterPng` and checked; a blank or unusable result is asked for again once, with what was wrong, then refused.
+ * `afterPng` and checked; a blank, unusable or cut-off result is asked for again (up to three tries), with what was
+ * wrong, then refused.
  */
-export async function shapeHtml(o: { html: string; picture: string; before: Shot; afterFile: string; afterPng: string; taste: Taste; ask: Ask; browser: Browser }): Promise<Shaped> {
+export async function shapeHtml(o: { html: string; picture: string; before: Shot; afterFile: string; afterPng: string; afterScale?: number; taste: Taste; ask: Ask; browser: Browser }): Promise<Shaped> {
   let problem: string | undefined;
-  for (let tries = 1; tries <= 2; tries++) {
+  for (let tries = 1; tries <= 3; tries++) {
     const answer = await o.ask(shapePrompt(o.taste, o.html, problem), [o.picture]);
     const got = parseShaped(answer);
     if (!got) { problem = "it was not one ```json part followed by one ```html part holding the whole screen."; continue; }
     fs.mkdirSync(path.dirname(o.afterFile), { recursive: true });
     fs.writeFileSync(o.afterFile, got.html);
-    const shot = await shoot(o.browser, o.afterFile, o.afterPng, { offline: true });
+    const shot = await shoot(o.browser, o.afterFile, o.afterPng, { offline: true, scale: o.afterScale });
     const broken = brokenWhy(o.before, shot);
     if (broken) { problem = broken; continue; }
     return { html: got.html, changes: checkQuotes(got.changes, o.taste), shot, tries };

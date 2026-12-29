@@ -10,7 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
-import { checkQuotes, parseShaped, type Taste } from "../src/ext/taste-shape.js";
+import { brokenWhy, checkQuotes, parseShaped, type Shot, type Taste } from "../src/ext/taste-shape.js";
 import { ensurePlain, listRounds, pick, picture, plainFile, prepareRound, readPicks, readRound, roundDir, scoreSentence, sides, tally, why, type Picks, type Round } from "../src/ext/taste-score.js";
 import { scoreServer } from "../src/ext/taste-page.js";
 import { tasteFile } from "../src/prototype/taste.js";
@@ -173,4 +173,14 @@ test("the pick page keeps which was which on the server until the round is finis
     assert.deepEqual(rv.pairs.map((p) => [p.left, p.kept]), [["shaped", "shaped"], ["plain", "shaped"]]);
     s2.close();
   } finally { server.close(); }
+});
+
+test("a shaped screen that cuts off text, or pushes a one-line text onto two, is sent back", () => {
+  const shot = (o: Partial<Shot>): Shot => ({ text: 500, controls: 4, height: 900, errors: [], clipped: [], lines: {}, ...o });
+  const before = shot({ clipped: ["Today"], lines: { "Oat · Medium · Qty 1": 1, "A long line that wrapped already": 2 } });
+  assert.equal(brokenWhy(before, shot({ clipped: ["Today"], lines: { "Oat · Medium · Qty 1": 1, "A long line that wrapped already": 3 } })), null, "what was already so is not the shaping's doing");
+  assert.match(brokenWhy(before, shot({ clipped: ["Today", "Invoice keeps failing with the card on file"] }))!, /cut off or clipped: “Invoice keeps failing with the card on file”/);
+  assert.match(brokenWhy(before, shot({ lines: { "Oat · Medium · Qty 1": 2 } }))!, /wrap onto a second line.*“Oat · Medium · Qty 1”/);
+  assert.match(brokenWhy(before, shot({ errors: ["x is null"] }))!, /script throws/);
+  assert.match(brokenWhy(before, shot({ text: 10 }))!, /blank/);
 });

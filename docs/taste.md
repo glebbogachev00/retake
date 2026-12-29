@@ -21,8 +21,10 @@ makes screens that are fine. The taste agent makes them the person's.
   changed, each change with the line it came from, quoted. A quote that is not in either file,
   word for word, is shown as "from no line of yours": nothing is credited to the person that
   they did not write.
-- A shaped screen that comes out blank, loses every control or most of its content is asked for
-  again once, with what was wrong, then refused.
+- A shaped screen that comes out blank, loses every control or most of its content, throws in its
+  script, or cuts off or newly wraps a text that showed whole on one line before (measured against
+  the same words on the screen before) is asked for again with what was wrong, up to three tries,
+  then refused.
 - Agents run it before showing the person a screen. The result is a candidate, never applied to
   their code by itself.
 
@@ -36,11 +38,16 @@ The one way to see whether shaping helps.
 - **The plain screens** are made once by the same model with no taste, kept in
   `outputs/taste-score/plain/<id>.html`, and never made again, so from round to round only the
   shaping changes. Changing a brief means a new id.
-- **Each round** shapes all eight with `taste.md` as it is now and pictures both at 1440 wide.
+- **Each round** shapes all eight with `taste.md` as it is now and pictures both at 1440 wide,
+  whole (up to 6000 tall, the same for both) and at 2×, so small text stays sharp. The model reads
+  a 1× picture.
 - **The pick page** (the command serves it, on port 4371 by default, and opens it): one pair at a
-  time, two pictures side by side, unlabelled, sides random. The only question is "Which would
-  you keep?" Press one (or ← / →) and the next pair comes. When the plain one wins, one optional
-  line: "Why? (optional)". At the end, one sentence: "Shaped with your taste: kept 6 of 8. Last
+  time, two pictures side by side, unlabelled, sides random, scrolling together at a size small
+  text reads at (at least 70% of real size), with the two **Keep this one** buttons pinned at the
+  foot, each under its own picture. The only question is "Which would you keep?" Only a Keep
+  button picks; a click on a picture never does. When the plain one wins, the heading becomes one
+  optional line: "Why? (optional)". On a phone the page says it is best on a laptop: these are
+  laptop screens, and judging them needs both side by side. At the end, one sentence: "Shaped with your taste: kept 6 of 8. Last
   round: 4 of 8." (the first round has no last), then **See which was which**: each pair labelled,
   what was kept, the why line, and what shaping changed with its quotes. **Shape round N** starts
   the next round from the page; no terminal step.

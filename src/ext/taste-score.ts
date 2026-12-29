@@ -136,8 +136,11 @@ export async function prepareRound(o: { root: string; out: string; ask: Ask; rng
     const results = await pool(bench, 4, async (b, i) => {
       try {
         const plain = plainFile(o.out, b.id);
-        const before = await shoot(browser, plain, path.join(dir, `${b.id}.plain.png`), { offline: true });
-        const r = await shapeHtml({ html: fs.readFileSync(plain, "utf8"), picture: path.join(dir, `${b.id}.plain.png`), before, afterFile: path.join(dir, `${b.id}.shaped.html`), afterPng: path.join(dir, `${b.id}.shaped.png`), taste, ask: o.ask, browser });
+        // The model reads a picture at 1×; the person judges both at 2×, so small text stays sharp at half size.
+        const look = path.join(dir, `${b.id}.look.png`);
+        const before = await shoot(browser, plain, look, { offline: true });
+        await shoot(browser, plain, path.join(dir, `${b.id}.plain.png`), { offline: true, scale: 2 });
+        const r = await shapeHtml({ html: fs.readFileSync(plain, "utf8"), picture: look, before, afterFile: path.join(dir, `${b.id}.shaped.html`), afterPng: path.join(dir, `${b.id}.shaped.png`), afterScale: 2, taste, ask: o.ask, browser });
         o.log?.(`  ✓ ${b.name}: ${r.changes.length} change${r.changes.length === 1 ? "" : "s"}`);
         return { pair: { id: b.id, name: b.name, brief: b.brief, left: coin[i], changes: r.changes } as Pair };
       } catch (e) {
