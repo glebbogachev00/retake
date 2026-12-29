@@ -2,6 +2,22 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.23.0",
+      "date": "2026-12-29",
+      "headline": "Your first test, start to finish, with nothing to work out",
+      "notes": [
+        "Your app is called by its own name, not its address: the name on its pages, wherever Retake shows it.",
+        "While your first tests run, you see them: the newest picture of each one, as it happens.",
+        "When your own tests add data, the totals and counts they change no longer show up as differences in your other tests.",
+        "A test that broke shows the screen where it broke, not the page before it.",
+        "When a fix holds, Show your client sits right beside it. The page for your client says what the screen showed before the fix, in the app's own words, and marks each difference once.",
+        "If Claude Code isn't signed in on this Mac, Retake says so and gives you a Sign in button, instead of naming an AI that can't answer.",
+        "If your Mac's Keychain won't keep a test account's sign-in, Retake keeps it in a private file instead, and the button says it is saving while it works.",
+        "Demos start from the app your project already watches, use its name on the opening card, and are grouped and listed by name.",
+        "Quieter help: each area lists what you type, and the rest is one line away. Nightly checks no longer show in the window; a check you set up keeps running."
+      ]
+    },
+    {
       "version": "0.22.0",
       "date": "2026-12-28",
       "headline": "Show your client the fix, and try other versions of a screen",
