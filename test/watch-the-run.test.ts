@@ -339,7 +339,7 @@ test("Watch the run plays one test after another: at the end Next names the next
   assert.equal(await page.getAttribute(".pl-pp", "aria-label"), "Pause", "while it is about to go on, the button stops it");
   await page.waitForFunction(`document.querySelector("#steps .nm").textContent === "Sign in"`, null, { timeout: 5_000 });
   assert.equal(new URL(page.url()).hash, "#2");
-  assert.equal(await page.textContent(".upcard .uk"), "That was the last test", "never a count that reads as a ranking");
+  assert.equal(await page.textContent(".upcard .uk"), "The last test", "never a count that reads as a ranking; true while it plays and after");
   await page.waitForSelector(".theend", { timeout: 10_000 });
   assert.equal((await page.textContent(".theend h1"))!.trim(), "That’s the run.");
   assert.equal(await page.getAttribute(".theend a", "href"), "/watch", "a way home");

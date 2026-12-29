@@ -576,7 +576,8 @@
   ul.picks .pk { color:var(--muted); font-size:var(--small); white-space:nowrap; }
   ul.picks .pk.data { color:var(--amber-ink); }
   ul.picks .pk.own { color:var(--ink); }
-  .add form.own { display:grid; gap:8px; margin-top:22px; }
+  .add form.own, .add div.own { display:grid; gap:8px; margin-top:22px; }
+  .add div.own .btnrow { margin-top:4px; }
   .own .ownl { font-weight:600; }
   .own .ownrow { display:flex; gap:10px; }
   .own .ownrow input { flex:1; }
@@ -1018,7 +1019,19 @@ let RUNCLOCK = { run: null, cur: null, since: 0, left: Infinity };
 
 // The header: Share makes a page of this project's run, on the project screen; the page you are on is marked.
 // "Show your client", wherever a fix is said: the share, opened on the fix.
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-showfix]'); if (!b) return; e.preventDefault(); shareHere(); const el = document.getElementById('sharebox'); if (el) el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+// One press: the page for the client is made at once (with one fix to show), never a second "Show the fix" to find.
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-showfix]'); if (!b) return;
+  e.preventDefault();
+  const el = document.getElementById('sharebox');
+  if (!el || location.pathname !== '/watch') { shareHere(); return; }
+  b.disabled = true;
+  await shareBox(project.get() || 'all', el, 'this project');
+  el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const only = el.querySelectorAll('[data-fix]');
+  if (only.length === 1) only[0].click();
+  b.disabled = false;
+});
 const shareHere = () => { const el = document.getElementById('sharebox'); if (el && location.pathname === '/watch') shareBox(project.get() || 'all', el, 'this project'); else location.href = '/watch?share=1'; };
 document.getElementById('hshare').onclick = shareHere;
 document.getElementById('hshare2').onclick = shareHere;
@@ -1996,7 +2009,7 @@ async function runPage() {
   const upcard = i => {
     const n = R[i + 1];
     return n ? `<div class="upcard"><button class="uc" id="upnext" type="button">${pv(n.pic) || tile('night')}<span class="ux"><span class="uk">Up next · ${i + 2} of ${R.length}</span><span class="ut">${esc(n.short || n.title)}</span></span></button><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`
-      : `<div class="upcard"><a class="uc" href="/watch">${tile('back')}<span class="ux"><span class="uk">That was the last test</span><span class="ut">Back to ${esc(word.toLowerCase())}</span></span></a><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`;
+      : `<div class="upcard"><a class="uc" href="/watch">${tile('back')}<span class="ux"><span class="uk">The last test</span><span class="ut">Back to ${esc(word.toLowerCase())}</span></span></a><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`;
   };
   const resultOf = (x, steps) => {
     if (x.status === 'failed') { const f = steps.find(y => y.result === 'fail'); return ['fail', f ? `Broke at “${f.intent}”` : 'Broke']; }
