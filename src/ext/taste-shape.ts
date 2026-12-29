@@ -194,7 +194,8 @@ export function brokenWhy(before: Shot, after: Shot): string | null {
   const thrown = after.errors.filter((e) => !before.errors.includes(e));
   if (thrown.length) return `its script throws (${thrown[0]}), so part of the screen does not work.`;
   const cut = after.clipped.filter((k) => !before.clipped.includes(k));
-  const wrapped = Object.keys(after.lines).filter((k) => after.lines[k] > 1 && before.lines[k] === 1);
+  // A text that fitted on one line and now takes two; or a new short label the shaping made that it cannot fit.
+  const wrapped = Object.keys(after.lines).filter((k) => after.lines[k] > 1 && (before.lines[k] === 1 || !(k in before.lines) && k.length <= 40));
   const said = [cut.length ? `these texts are now cut off or clipped: ${few(cut)}` : "", wrapped.length ? `these texts now wrap onto a second line where they fitted on one: ${few(wrapped)}` : ""].filter(Boolean);
   return said.length ? `${said.join("; and ")}. Lay them out so every text shows whole, on the line it had.` : null;
 }

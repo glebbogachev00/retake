@@ -181,6 +181,8 @@ test("a shaped screen that cuts off text, or pushes a one-line text onto two, is
   assert.equal(brokenWhy(before, shot({ clipped: ["Today"], lines: { "Oat · Medium · Qty 1": 1, "A long line that wrapped already": 3 } })), null, "what was already so is not the shaping's doing");
   assert.match(brokenWhy(before, shot({ clipped: ["Today", "Invoice keeps failing with the card on file"] }))!, /cut off or clipped: “Invoice keeps failing with the card on file”/);
   assert.match(brokenWhy(before, shot({ lines: { "Oat · Medium · Qty 1": 2 } }))!, /wrap onto a second line.*“Oat · Medium · Qty 1”/);
+  assert.match(brokenWhy(before, shot({ lines: { "Dana Whitfield · Fieldnote Collective": 2 } }))!, /“Dana Whitfield · Fieldnote Collective”/, "a new short label it cannot fit");
+  assert.equal(brokenWhy(before, shot({ lines: { "A new sentence that is long enough to wrap where it sits, as text does": 2 } })), null, "a new long text may wrap");
   assert.match(brokenWhy(before, shot({ errors: ["x is null"] }))!, /script throws/);
   assert.match(brokenWhy(before, shot({ text: 10 }))!, /blank/);
 });
