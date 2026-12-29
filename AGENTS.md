@@ -130,6 +130,19 @@ them; when they keep one, delete the others, the switch and the file.
 Prototype session) and `docs/design.md`, and build each version to them.
 Retake writes `taste.md`; never edit it yourself.
 
+**Shape a screen before you show it.** When you have made or changed a
+screen and are about to show it to the person, run `taste_shape` on it (CLI:
+`retake taste shape <file.html|url>`). Retake reshapes it to their taste
+(`taste.md` and `watch/design.md`) with their own signed-in `claude`, writes
+`<name>.shaped.html` next to it, and lists each change with the line of
+theirs it came from, quoted word for word. Show them the shaped screen with
+that list; it is a candidate, never applied to their code by itself, and a
+change marked "from no line of yours" is the model's own idea: say so.
+Whether shaping helps is theirs to judge: `retake taste score` shows eight
+everyday screens, plain and shaped, one pair at a time, and ends with how many
+shaped ones they kept against last round. Start it only when they ask. See
+`docs/taste.md`.
+
 **Send a run to someone** with `retake watch share <project|journey|session|all>`
 (MCP: `watch_share`): one page, one thing at a time with Next, what needs a
 look first. It holds only the runs' videos, pictures and words; the person's

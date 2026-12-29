@@ -56,7 +56,7 @@ import { STYLES, VOICES, RoutineSchema, applyToManifest, environmentFor, compare
 import { SECRET_NAME, writeEnvFile } from "./env.js";
 import { captureMatchesTake, notePreviewCapture, notePreviewRender, readPreviewReceipt } from "./preview.js";
 import { SENTENCE, organise, withAliases } from "./areas.js";
-import { asAddress, firstRun, viaNpx } from "./first-run.js";
+import { asAddress, firstRun, openBrowser, viaNpx } from "./first-run.js";
 
 // The manifest may reference ${VARS}; load .env before any command reads one.
 // (`describe` and the UI used to do this individually, so a plain `run` from
@@ -2195,6 +2195,53 @@ watchCmd
     const added = res.filter((r) => r.added).length;
     if (added) say(`  ${added} added; each one's first run is its normal. \`retake watch schedule on\` runs them each night and whenever the app changes.`);
     if (res.some((r) => !r.added && !r.already)) process.exitCode = 2;
+  });
+
+// ---------- Taste: taste memory in action ----------
+// A plug-in: shaping a screen to the person's taste (taste.md and the workspace's design rules), and the score that
+// shows whether it helps. Loaded only when `retake taste` is typed.
+
+const tasteCmd = program
+  .command("taste")
+  .description("taste memory in action: reshape a screen an AI made to your taste, and see whether it helps")
+  .action(() => { tasteCmd.outputHelp(); });
+
+tasteCmd
+  .command("shape")
+  .argument("<screen>", "an HTML file, or the address of a live screen")
+  .description("reshape a screen to your taste (taste.md and watch/design.md): the shaped screen next to it, and each change with the line of yours it came from")
+  .action(async (screen: string) => {
+    const { shapeScreen, shapeReport } = await import("./ext/taste-shape.js");
+    const root = process.cwd();
+    say(`▶ Shaping ${screen} with your taste. It takes a few minutes.`);
+    const r = await shapeScreen({ root, out: watchOut(root), input: screen });
+    for (const l of shapeReport(r, (f) => { const x = path.relative(root, f); return x && !x.startsWith("..") ? x : f; })) say(l);
+  });
+
+tasteCmd
+  .command("score")
+  .option("-p, --port <port>", "the pick page's port", "4371")
+  .option("--no-open", "don't open the pick page in the browser")
+  .description("does shaping help? Eight everyday screens, each made plain and shaped with your taste; you keep one of each pair, and the round ends in one sentence")
+  .action(async (opts: { port: string; open: boolean }) => {
+    const { claudeAsk } = await import("./ext/taste-shape.js");
+    const { listRounds, readPicks, readRound, scoreSentence, tally } = await import("./ext/taste-score.js");
+    const { scoreServer } = await import("./ext/taste-page.js");
+    const root = process.cwd(), out = watchOut(root), port = Number(opts.port);
+    for (const n of listRounds(out)) { const s = scoreSentence(out, n); if (s) say(`Round ${n}: ${s}`); }
+    const ask = claudeAsk();
+    const last = listRounds(out).at(-1);
+    const r = last ? readRound(out, last) : null;
+    const { server, startRound } = scoreServer({ root, out, port, ask, log: say });
+    await new Promise<void>((ok, no) => { server.once("error", no); server.listen(port, "127.0.0.1", () => ok()); });
+    if (!r || tally(r, readPicks(out, r.round)).done) {
+      if (!ask) throw new Error("shaping needs the claude CLI signed in on this machine (your own subscription, never a key)");
+      say(`▶ Shaping round ${(last ?? 0) + 1}: the eight screens with your taste as it is now. The page shows them when they are ready.`);
+      startRound();
+    }
+    const url = `http://127.0.0.1:${port}/`;
+    say(`▶ Which would you keep? ${url} (Ctrl-C to stop)`);
+    if (opts.open) openBrowser(url);
   });
 
 program.parseAsync(process.argv).catch((e) => {

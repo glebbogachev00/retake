@@ -888,6 +888,14 @@ those, not on the list by itself. When the person asks you to fix all of
 them, `watch_spot` with `send_all` sends the whole list as one request; never
 pass it on your own.
 
+Before you show the person a screen you made, run `taste_shape` on it (CLI:
+`retake taste shape <file.html|url>`): Retake reshapes it to their taste
+(`taste.md`, written from their Prototype picks in their words, and
+`watch/design.md`) and lists each change with the line of theirs it came
+from, quoted. Show the shaped screen and the list; it is a candidate, never
+applied by itself. `retake taste score` is the person's: eight everyday
+screens, plain and shaped, one pair at a time; start it only when they ask.
+
 Starting from nothing, begin from the app's address: `watch_suggest` looks
 around it and proposes 4–8 journeys, each marked reads only or changes data.
 Show them in plain words and let the person pick, then `watch_write` with

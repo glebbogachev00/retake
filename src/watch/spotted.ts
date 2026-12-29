@@ -161,14 +161,19 @@ function ruleOf(words: string): Rule | null {
   return null;
 }
 
+/** The workspace's own design rules, as written: watch/<project>/design.md, else watch/design.md, else null. */
+export function rulesText(root: string, projectFolder: string | null): { file: string; text: string } | null {
+  const tries = [projectFolder ? path.join(journeysDir(root), projectFolder, "design.md") : null, path.join(journeysDir(root), "design.md")].filter((f): f is string => !!f);
+  for (const file of tries) {
+    try { return { file, text: fs.readFileSync(file, "utf8") }; } catch { continue; }
+  }
+  return null;
+}
+
 /** watch/<project>/design.md, else watch/design.md, else the built-in set. */
 export function readRules(root: string, projectFolder: string | null): Rules {
-  const tries = [projectFolder ? path.join(journeysDir(root), projectFolder, "design.md") : null, path.join(journeysDir(root), "design.md")].filter((f): f is string => !!f);
-  for (const f of tries) {
-    let text: string;
-    try { text = fs.readFileSync(f, "utf8"); } catch { continue; }
-    return { from: "your rules", file: f, ...parseRules(text) };
-  }
+  const own = rulesText(root, projectFolder);
+  if (own) return { from: "your rules", file: own.file, ...parseRules(own.text) };
   return { from: "built in", file: null, ...parseRules(DEFAULT_RULES) };
 }
 

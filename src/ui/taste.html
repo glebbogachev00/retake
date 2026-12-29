@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retake · Which would you keep?</title>
+<link rel="stylesheet" href="/brand.css">
+<style>
+  body { margin:0; background:var(--paper); color:var(--ink); font-family:var(--sans); -webkit-font-smoothing:antialiased; }
+  main { max-width:1680px; margin:0 auto; padding:44px 40px 80px; }
+  .where { font:12px/1 var(--mono); color:var(--muted); letter-spacing:.2px; margin:0 0 14px; }
+  h1 { font-size:30px; font-weight:650; letter-spacing:-.8px; margin:0 0 30px; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:28px; align-items:start; }
+  .side { all:unset; box-sizing:border-box; display:block; cursor:pointer; background:var(--panel); border-radius:14px; padding:10px 10px 0; box-shadow:var(--shadow-sm); outline:2px solid transparent; outline-offset:0; transition:outline-color .2s ease; }
+  .side img { display:block; width:100%; height:auto; border-radius:8px; background:var(--soft); min-height:240px; }
+  .side .keep { display:block; text-align:center; font-size:14px; font-weight:600; color:var(--muted); padding:14px 0; }
+  .side:hover, .side:focus-visible { outline-color:var(--amber); }
+  .side:hover .keep, .side:focus-visible .keep { color:var(--ink); }
+  .side.kept { outline-color:var(--amber); cursor:default; }
+  .side.kept .keep { color:var(--amber-ink); }
+  .side.other { opacity:.45; cursor:default; }
+  .why { display:flex; gap:12px; margin:0 0 30px; max-width:760px; }
+  .why input { flex:1; font:inherit; font-size:17px; padding:13px 16px; border-radius:10px; border:1px solid var(--line-dark); background:var(--panel); color:var(--ink); }
+  .why input:focus { outline:2px solid var(--amber); outline-offset:-1px; border-color:transparent; }
+  .btn { font:inherit; font-size:15px; font-weight:600; padding:13px 22px; border-radius:10px; border:0; background:var(--ink); color:var(--on-ink); cursor:pointer; }
+  .btn:hover { background:var(--ink-hover); }
+  .quiet { font:inherit; font-size:14px; background:none; border:0; color:var(--muted); cursor:pointer; padding:0; text-decoration:underline; text-underline-offset:3px; }
+  .quiet:hover { color:var(--ink); }
+  .end { min-height:70vh; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; max-width:900px; }
+  .end h1 { font-size:38px; line-height:1.2; letter-spacing:-1px; margin-bottom:34px; }
+  .end .note { color:var(--muted); font-size:14px; margin:0 0 26px; }
+  .reveal h2 { font-size:19px; font-weight:650; letter-spacing:-.3px; margin:56px 0 16px; }
+  .reveal h2:first-of-type { margin-top:8px; }
+  .label { display:block; font:12px/1 var(--mono); color:var(--muted); padding:14px 2px 0; }
+  .label b { color:var(--amber-ink); font-weight:600; }
+  .card { background:var(--panel); border-radius:14px; padding:10px; box-shadow:var(--shadow-sm); }
+  .card img { display:block; width:100%; border-radius:8px; }
+  .card.kept { outline:2px solid var(--amber); }
+  .said { margin:12px 2px 0; font-size:15px; }
+  .changes { margin:12px 2px 0; padding:0; list-style:none; font-size:13px; line-height:1.45; color:var(--muted); }
+  .changes li { margin:0 0 8px; }
+  .changes li span { display:block; color:var(--ink); }
+  .changes q { font-style:italic; }
+  .foot { margin-top:60px; }
+  .wait { min-height:70vh; display:flex; flex-direction:column; justify-content:center; }
+  .wait p { color:var(--muted); margin:0; }
+  @media (max-width: 900px) {
+    main { padding:28px 18px 60px; }
+    .pair { grid-template-columns:1fr; }
+    h1 { font-size:24px; }
+    .end h1 { font-size:28px; }
+  }
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<script>
+const TOKEN = "__TOKEN__";
+const app = document.getElementById("app");
+const H = { "content-type": "application/json", "x-retake-token": TOKEN };
+const get = (u) => fetch(u, { headers: H }).then((r) => r.json());
+const post = (u, b) => fetch(u, { method: "POST", headers: H, body: JSON.stringify(b ?? {}) }).then((r) => r.json());
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+const pic = (round, id, side) => `/pic/${round}/${id}/${side}?t=${encodeURIComponent(TOKEN)}`;
+let keys = null;
+document.addEventListener("keydown", (e) => { if (keys && !e.target.closest("input")) keys(e); });
+
+async function show() {
+  keys = null;
+  const s = await get("/api/state");
+  if (s.preparing) return waiting(s.preparing);
+  if (s.none) return nothing(s);
+  if (s.next) return ask(s);
+  return end(s);
+}
+
+function waiting(p) {
+  app.innerHTML = `<div class="wait"><h1>Shaping the screens with your taste…</h1><p>${p.total ? `${p.done} of ${p.total}` : "Starting"}. It takes a few minutes; this page carries on by itself.</p></div>`;
+  setTimeout(show, 3000);
+}
+
+function nothing(s) {
+  app.innerHTML = `<div class="end"><h1>${s.failed ? "The screens could not be shaped." : "No round yet."}</h1>${s.failed ? `<p class="note">${esc(s.failed)}</p>` : ""}${s.canShape ? `<button class="btn" id="go">${s.failed ? "Try again" : "Shape the first round"}</button>` : ""}</div>`;
+  const go = document.getElementById("go");
+  if (go) go.onclick = async () => { await post("/api/round"); show(); };
+}
+
+function ask(s) {
+  const { round } = s, { id, name, n } = s.next;
+  app.innerHTML = `
+    <p class="where">${esc(name)} · ${n} of ${s.total}</p>
+    <h1 id="q">Which would you keep?</h1>
+    <div id="line"></div>
+    <div class="pair">
+      <button class="side" data-side="left" aria-label="Keep the left one"><img alt="" src="${pic(round, id, "left")}"><span class="keep">Keep this one</span></button>
+      <button class="side" data-side="right" aria-label="Keep the right one"><img alt="" src="${pic(round, id, "right")}"><span class="keep">Keep this one</span></button>
+    </div>`;
+  let chosen = false;
+  const choose = async (side) => {
+    if (chosen) return;
+    chosen = true;
+    keys = null;
+    const r = await post("/api/pick", { round, id, side });
+    if (!r.ask) return show();
+    // The plain one won: one optional line, with the pair still in view.
+    for (const b of app.querySelectorAll(".side")) {
+      b.classList.add(b.dataset.side === side ? "kept" : "other");
+      b.disabled = true;
+      if (b.dataset.side === side) b.querySelector(".keep").textContent = "You kept this one";
+    }
+    document.getElementById("q").textContent = "Why?";
+    document.getElementById("line").innerHTML = `<form class="why" id="why"><input id="words" placeholder="Why? (optional)" autocomplete="off" aria-label="Why? (optional)"><button class="btn">Next</button></form>`;
+    const input = document.getElementById("words");
+    input.focus();
+    document.getElementById("why").onsubmit = async (e) => {
+      e.preventDefault();
+      await post("/api/why", { round, id, words: input.value });
+      show();
+    };
+  };
+  for (const b of app.querySelectorAll(".side")) b.onclick = () => choose(b.dataset.side);
+  keys = (e) => { if (e.key === "ArrowLeft") choose("left"); if (e.key === "ArrowRight") choose("right"); };
+}
+
+function end(s) {
+  const missed = s.missed && s.missed.length ? `<p class="note">${s.missed.length === 1 ? "One screen" : `${s.missed.length} screens`} could not be shaped this round: ${esc(s.missed.join(", "))}.</p>` : "";
+  app.innerHTML = `<div class="end"><h1>${esc(s.sentence ?? "")}</h1>${missed}<button class="btn" id="see">See which was which</button></div>`;
+  document.getElementById("see").onclick = () => reveal(s.round);
+}
+
+async function reveal(round) {
+  const r = await get(`/api/reveal?round=${round}`);
+  const label = (side, p) => {
+    const which = (side === "left") === (p.left === "shaped") ? "shaped" : "plain";
+    return { which, text: which === "shaped" ? "Shaped with your taste" : "Made without it" };
+  };
+  const card = (p, side) => {
+    const l = label(side, p), kept = p.kept === l.which;
+    const changes = l.which === "shaped" && p.changes.length ? `<ul class="changes">${p.changes.map((c) => `<li><span>${esc(c.what)}</span>${c.quote ? `<q>${esc(c.quote)}</q>` : "From no line of yours."}</li>`).join("")}</ul>` : "";
+    return `<div><div class="card${kept ? " kept" : ""}"><img alt="${esc(l.text)}" src="${pic(round, p.id, side)}"></div><span class="label">${l.text}${kept ? " · <b>you kept this</b>" : ""}</span>${kept && p.why ? `<p class="said">“${esc(p.why)}”</p>` : ""}${changes}</div>`;
+  };
+  app.innerHTML = `<div class="reveal"><p class="where">Round ${round}</p><h1>${esc(r.sentence ?? "")}</h1>${r.pairs.map((p) => `<h2>${esc(p.name)}</h2><div class="pair">${card(p, "left")}${card(p, "right")}</div>`).join("")}
+    <div class="foot"><button class="btn" id="next">Shape round ${round + 1}</button></div></div>`;
+  document.getElementById("next").onclick = async () => { await post("/api/round"); window.scrollTo(0, 0); show(); };
+}
+
+show();
+</script>
+</body>
+</html>

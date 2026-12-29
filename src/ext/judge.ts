@@ -10,9 +10,10 @@
  * Only providers that can actually take an image are used. Answering a
  * question about a picture from a filename would be worse than not answering.
  */
+import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
-import { pickProvider, type Provider } from "../describe.js";
+import { cliEnv, pickProvider, type Provider } from "../describe.js";
 
 /** A provider that can be shown an image, or null with the reason why not. */
 export function pickJudge(): { provider: Provider | null; name: string; why?: string } {
@@ -22,11 +23,20 @@ export function pickJudge(): { provider: Provider | null; name: string; why?: st
   return { provider: p, name: `${p.name}${p.model !== "default" ? ` (${p.model})` : ""}` };
 }
 
+/**
+ * How a question is put. `json`: claude's JSON envelope, read back to its result. `isolated`: the answer comes from
+ * the prompt alone, not from the person's own instructions to their agent (their CLAUDE.md, settings, memory): only
+ * the project's settings are read, from a folder that has none, with a clean environment and nothing saved. The
+ * taste agent needs that, so the screens it makes without the taste are made without it.
+ */
+export type AskOptions = { json?: boolean; isolated?: boolean };
+
 /** Put a prompt and some images to the judge. Returns raw stdout, or throws. */
-function shape(p: Provider, prompt: string, images: string[]): { args: string[]; body: string } {
+function shape(p: Provider, prompt: string, images: string[], o: AskOptions = {}): { args: string[]; body: string } {
   const dirs = [...new Set(images.map((i) => path.dirname(i)))];
   const args = p.name === "claude-code"
-    ? ["-p", "--output-format", "text", ...dirs.flatMap((d) => ["--add-dir", d]), "--allowedTools", "Read", ...(p.model !== "default" ? ["--model", p.model] : [])]
+    ? ["-p", "--output-format", o.json ? "json" : "text", ...dirs.flatMap((d) => ["--add-dir", d]), "--allowedTools", "Read", ...(p.model !== "default" ? ["--model", p.model] : []),
+      ...(o.isolated ? ["--tools", images.length ? "Read" : "", "--setting-sources", "project", "--no-session-persistence"] : [])]
     : ["exec", "--skip-git-repo-check"];
   const body = images.length
     ? `${prompt}\n\n${images.length === 1 ? "The screenshot is the file at:" : "The screenshots, in order, are the files at:"}\n${images.map((i) => `  ${i}`).join("\n")}\nRead ${images.length === 1 ? "that image file" : "those image files"} first, then answer.`
@@ -82,10 +92,10 @@ export const why = (e: unknown) => String((e as Error).message).split("\n")[0].s
  * `input` to execFile silently sends nothing, and the judge answers a question
  * it was never asked.
  */
-export function askAsync(p: Provider, prompt: string, images: string[], timeoutMs = 180_000): Promise<string> {
-  const { args, body } = shape(p, prompt, images);
-  return new Promise((resolve, reject) => {
-    const child = spawn(p.baseUrl, args, { stdio: ["pipe", "pipe", "pipe"] });
+export function askAsync(p: Provider, prompt: string, images: string[], timeoutMs = 180_000, o: AskOptions = {}): Promise<string> {
+  const { args, body } = shape(p, prompt, images, o);
+  const answer = new Promise<string>((resolve, reject) => {
+    const child = spawn(p.baseUrl, args, { stdio: ["pipe", "pipe", "pipe"], ...(o.isolated ? { cwd: os.tmpdir(), env: cliEnv() } : {}) });
     let out = "", err = "";
     const timer = setTimeout(() => { child.kill("SIGKILL"); reject(new Error(`the judge took longer than ${Math.round(timeoutMs / 1000)}s`)); }, timeoutMs);
     child.stdout.on("data", (d) => { out += d; });
@@ -99,6 +109,15 @@ export function askAsync(p: Provider, prompt: string, images: string[], timeoutM
     child.stdin.on("error", () => { /* the judge closed stdin early; the close handler reports */ });
     child.stdin.end(body);
   });
+  return o.json && p.name === "claude-code" ? answer.then(resultOf) : answer;
+}
+
+/** The answer inside claude's JSON envelope (`--output-format json`), or throws with what it said went wrong. */
+export function resultOf(out: string): string {
+  let v: { result?: unknown; is_error?: unknown; subtype?: unknown };
+  try { v = JSON.parse(out.trim()) as typeof v; } catch { throw new Error(`the model's answer was not its JSON envelope: ${out.slice(0, 140)}`); }
+  if (v.is_error || typeof v.result !== "string") throw new Error(`the model said: ${String(v.result ?? v.subtype ?? "no answer").slice(0, 200)}`);
+  return v.result;
 }
 
 /** Run at most `limit` at once. Order of results matches order of inputs. */
