@@ -1945,6 +1945,7 @@ watchCmd
       onResult: (r) => {
         const notes = r.notes ? `, ${r.notes} note${r.notes === 1 ? "" : "s"} from you` : "";
         if (r.stopped) say(`■ ${r.title}: you stopped at step ${r.total}; ${r.passed} step${r.passed === 1 ? "" : "s"} before it went as expected${notes}.`);
+        else if (!r.byThem) say(`${r.failed ? "✗" : "✓"} ${r.title}: ${r.asked ? "you did none of it yourself" : "nothing in it was yours to do"}, so Retake did all ${r.total} step${r.total === 1 ? "" : "s"}; ${r.passed} went as expected${notes}.`);
         else say(`${r.failed ? "✗" : "✓"} ${r.title}: ${r.passed} of ${r.total} steps went as expected${notes}.`);
         if (r.error) say(`  ${r.error}`);
         say(`  The recording: ${path.relative(root, r.dir) || r.dir}`);
@@ -1952,6 +1953,25 @@ watchCmd
       },
     });
     if (failed) process.exitCode = 2;
+  });
+
+watchCmd
+  .command("prototype")
+  .argument("<file>", "the prototype file your agent wrote: the screen, its address, and each version's name, idea and what to try")
+  .argument("[url]", "the screen's address, when it is not the one in the file")
+  .description("try versions of one screen in place: a browser opens on it, keys 1, 2 and 3 switch, and your notes on each version go to your agent")
+  .action(async (file: string, url: string | undefined) => {
+    const { loadPrototype } = await import("./prototype/versions.js");
+    const { openPrototype } = await import("./prototype/open.js");
+    const root = process.cwd();
+    const p = loadPrototype(path.resolve(file), url);
+    const r = await openPrototype({
+      root, out: watchOut(root), prototype: p, log: say,
+      onOpen: () => say(`▶ ${p.screen}: a browser opens on ${p.url}, with the versions on a stepper at its right edge. Press Done in the bar when you have tried them.`),
+    });
+    const keptName = r.kept ? p.versions.find((v) => v.id === r.kept)?.name ?? r.kept : null;
+    say(r.notes ? `✓ ${r.notes} note${r.notes === 1 ? "" : "s"} from you${keptName ? `, and you kept ${keptName}` : ""}, in ${path.relative(root, r.dir) || r.dir}`
+      : keptName ? `✓ Closed. You kept ${keptName}.` : "✓ Closed. No notes and no pick, so nothing was kept.");
   });
 
 watchCmd
@@ -1969,18 +1989,34 @@ watchCmd
   .command("share")
   .argument("<what>", "all, a journey, or a session")
   .option("--notes", "put your notes on these runs on the page too", false)
-  .option("--name <name>", "the share's name, and its address (default: watch, or watch-<what>)")
+  .option("--fix", "the client view of a fix: the journey's run before the fix and the run after, side by side, as one folder to send", false)
+  .option("--before <session>", "with --fix: the run before the fix (default: the newest earlier run that failed or looked different)")
+  .option("--after <session>", "with --fix: the run after the fix (default: the journey's newest run)")
+  .option("--name <name>", "the share's name, and its address (default: watch, watch-<what>, or fix-<journey>)")
   .option("--title <title>", "the page's heading (default: how the run stands, in a line)")
   .option("--by <who>", "adds \"Shared with you by <who>\" to the page")
   .option("--serve", "serve the shares on this Mac and keep running", false)
   .option("--port <port>", "port for --serve", String(SHARE_PORT))
-  .description("one page to send someone: each journey's replay, its steps, what changed and what failed, in plain words")
-  .action(async (what: string, opts: { notes: boolean; name?: string; title?: string; by?: string; serve: boolean; port: string }) => {
+  .description("one page to send someone: each journey's replay, its steps, what changed and what failed, in plain words; with --fix, the run before a fix beside the run after")
+  .action(async (what: string, opts: { notes: boolean; fix: boolean; before?: string; after?: string; name?: string; title?: string; by?: string; serve: boolean; port: string }) => {
     const { buildWatchShare, watchShareReport } = await import("./watch/share.js");
     const root = process.cwd();
     const port = Number(opts.port);
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port is a port number");
     const outRoot = watchOut(root);
+    if (opts.fix || opts.before || opts.after) {
+      // One static folder, opened from disk or put on any host; nothing is served unless asked.
+      if (opts.title) throw new Error("--title does not go with --fix: the heading is what the two runs show");
+      const { buildFixShare, fixShareReport } = await import("./watch/fix-share.js");
+      const s = buildFixShare({ root, outRoot, journey: what, before: opts.before, after: opts.after, name: opts.name, by: opts.by, notes: opts.notes });
+      for (const l of fixShareReport(s, { notes: opts.notes })) say(l);
+      if (opts.serve) {
+        if (await shareServerUp(port)) { say(`· shares are already being served on port ${port}: ${shareUrl(s.name, port)}`); return; }
+        await serveShares(shareRoot(outRoot), port);
+        say(`▶ on this Mac only: ${shareUrl(s.name, port)} — Ctrl-C to stop`);
+      }
+      return;
+    }
     const s = buildWatchShare({ root, outRoot, what, name: opts.name, title: opts.title, by: opts.by, notes: opts.notes });
     for (const l of watchShareReport(s, shareUrl(s.name, port), port, { notes: opts.notes })) say(l);
     if (opts.serve) {

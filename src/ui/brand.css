@@ -117,3 +117,36 @@ button.rt-proj:hover, button.rt-proj[aria-expanded="true"] { border-color:var(--
 .rt-dot { width:7px; height:7px; border-radius:50%; background:var(--line-dark); flex:none; }
 .rt-dot.loud { background:var(--fail); }
 .rt-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+/* ---------- the areas on a phone: Watch's second row (nav.subnav) ----------
+   Three areas and the row's own links fit at 390 with a little less between them; a narrower phone
+   wraps the row rather than scrolling it sideways. Nothing in it is dropped. */
+@media (max-width: 760px) { nav.subnav { flex-wrap:wrap; row-gap:8px; } }
+
+
+/* ---------- the areas on a phone: a second row under the header, on every page ----------
+   Watch draws its own (nav.subnav); brand.js gives every other page this one, in the same look, so the tabs
+   stay where they are when you switch. */
+.rt-tabs { display:none; }
+@media (max-width: 760px) {
+  body.rt-rowed .rt-top .rt-areas, body.rt-rowed .rt-brand > span { display:none; }
+  body.rt-rowed .rt-top { gap:12px; }
+  .rt-tabs:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px 16px; padding:10px 16px; font-size:13px; border-bottom:1px solid var(--line); background:var(--paper); }
+  .rt-tabs a, .rt-tabs button { color:var(--muted); text-decoration:none; background:none; border:0; padding:0; font:inherit; cursor:pointer; }
+  .rt-tabs .rt-sp { flex:1; }
+  .rt-morew { position:relative; display:inline-flex; }
+  .rt-more { display:inline-flex; align-items:center; gap:5px; }
+  .rt-more[aria-expanded="true"] { color:var(--ink); }
+  .rt-morew .rt-menu { left:auto; right:-6px; top:calc(100% + 10px); }
+  .rt-morew .rt-menu > button { color:var(--ink); font-size:14px; padding:8px 10px; }
+  body.rt-rowed .rt-top [data-rt-row] { display:none; }
+  .rt-tabs a[aria-current="page"] { color:var(--ink); font-weight:600; }
+  .rt-tabs a[hidden] { display:none; }
+}
+
+/* At a phone's width the row's words step down a little and stand closer, so Watch's row (its areas and its
+   Share, Sessions and Activity) stays one line, as every other page's does. */
+@media (max-width: 430px) {
+  nav.subnav, .rt-tabs:not([hidden]) { gap:8px 10px; }
+  nav.subnav a, nav.subnav button, nav.subnav span, .rt-tabs a, .rt-tabs button { font-size:12.5px; }
+}

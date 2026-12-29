@@ -69,6 +69,15 @@ export function pickJourneys<J extends { name: string; file: string; folder?: st
   throw new Error(`no journey or project called "${w}"${all.length ? ` — there are: ${all.map((j) => j.name).join(", ")}` : " — a journey is a script at watch/<name>.mjs in this workspace"}`);
 }
 
+// ---------- Try it yourself ----------
+
+/** A session's title once it is saved: "· tried by hand" only when the person had something to do. */
+export const TRIED_BY_HAND = " · tried by hand";
+export const TRIED_BY_RETAKE = " · tried, Retake did every step";
+/** Either ending: a session from Try it yourself. */
+export const TRIED_RE = / · tried(?: by hand|, Retake did every step)$/;
+export const triedTitle = (title: string, asked: number) => `${title}${asked > 0 ? TRIED_BY_HAND : TRIED_BY_RETAKE}`;
+
 // ---------- runs ----------
 
 export type RunRecord = {
@@ -222,10 +231,10 @@ export function failureLine(rec: Pick<RunRecord, "dir" | "error">): string {
   const st = rec.dir ? readJson<{ n: number; intent: string; note: string; result: string | null }[]>(path.join(rec.dir, "steps.json"), []) : [];
   const f = st.find((s) => s.result === "fail");
   if (f) {
-    const note = (f.note || rec.error || "").trim();
+    const note = plainWords((f.note || rec.error || "").trim());
     return `failed at step ${f.n}: ${f.intent}${note ? ` — ${note}` : ""}`;
   }
-  return `failed${rec.error ? ` — ${rec.error}` : ""}`;
+  return `failed${rec.error ? ` — ${plainWords(rec.error)}` : ""}`;
 }
 
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -268,19 +277,22 @@ export function journeyLine(last: RunRecord | null, baseline: Baseline | null, n
   if (!last) return "Not run yet";
   if (last.status === "failed") return `Failed ${whenWord(last.at, now)}`;
   if (last.status === "changed") return `Changed ${whenWord(last.at, now)}`;
+  // Its first run had nothing to be unchanged from: it became the normal.
+  if (last.firstRun && last.status === "unchanged") return `First run ${whenWord(last.at, now)}, now the normal`;
   return `Unchanged since ${shortDate(baseline?.acceptedAt ?? last.acceptedAt ?? last.at, now)}`;
 }
 
 /** "1 journey changed since last night", or null when nothing did. Each
     kind says its own day when the changes and the failures came on
-    different ones: "1 journey changed today and 4 failed yesterday evening". */
-export function summaryLine(lasts: (RunRecord | null)[], now = new Date()): string | null {
+    different ones: "1 journey changed today and 4 failed yesterday evening". `word` names
+    the thing for a page a person reads ("test"). */
+export function summaryLine(lasts: (RunRecord | null)[], now = new Date(), word = "journey"): string | null {
   const changed = lasts.filter((l) => l?.status === "changed") as RunRecord[];
   const failed = lasts.filter((l) => l?.status === "failed") as RunRecord[];
   if (!changed.length && !failed.length) return null;
   const newest = (rs: RunRecord[]) => rs.map((l) => l.at).sort().at(-1)!;
   const since = (w: string) => w === "last night" ? "since last night" : w;
-  const n = (k: number, what: string) => `${k} journey${k === 1 ? "" : "s"} ${what}`;
+  const n = (k: number, what: string) => `${k} ${word}${k === 1 ? "" : "s"} ${what}`;
   if (changed.length && failed.length) {
     const wc = dayWord(newest(changed), now), wf = dayWord(newest(failed), now);
     if (wc === wf) return `${n(changed.length, "changed")} and ${failed.length} failed ${since(wc)}`;
@@ -297,7 +309,41 @@ export function problemOf(reason: string): { broke: string; todo: string | null;
   const r = reason.trim();
   const login = /^no saved login for (\S+) — run `(retake login (\S+))`/.exec(r);
   if (login) return { broke: `There is no saved sign-in for ${login[1]}.`, todo: "Save the test account’s sign-in once. Every journey on that site uses it from then on.", signIn: login[3], command: login[2] };
-  return { broke: r, todo: null, signIn: null, command: null };
+  return { broke: plainWords(r), todo: null, signIn: null, command: null };
+}
+
+/** A browser tool's own error ("page.waitForSelector: Timeout 30000ms exceeded.") in the words a
+    person reads, never the tool's names or codes. Only errors it is sure of are reworded; anything
+    else is kept as it is, so nothing true is lost. */
+export function plainWords(reason: string): string {
+  const r = reason.trim();
+  const secs = (ms: string) => { const s = Math.round(Number(ms) / 1000); return `${s} second${s === 1 ? "" : "s"}`; };
+  let m = /^(?:page|locator|frame|elementHandle)\.\w+: Timeout (\d+)ms exceeded\.?/i.exec(r);
+  if (m) return `The page didn’t show what this step waits for within ${secs(m[1])}.`;
+  m = /^Timeout (\d+)ms exceeded\.?/i.exec(r);
+  if (m) return `This step didn’t finish within ${secs(m[1])}.`;
+  if (/net::ERR_CONNECTION_REFUSED|ECONNREFUSED/i.test(r)) return "The app wasn’t running, so the page couldn’t open.";
+  if (/net::ERR_NAME_NOT_RESOLVED|ENOTFOUND/i.test(r)) return "The app’s address couldn’t be found.";
+  if (/Target (?:page, context or browser|closed)|has been closed/i.test(r)) return "The browser closed before this step finished.";
+  m = /^the journey took longer than (\d+) minutes?$/i.exec(r);
+  if (m) return `The whole test took longer than ${m[1]} minutes, so it was stopped.`;
+  return r;
+}
+
+/** A screen with nothing of the app on it: a browser's own error page, or a failed step with no words. */
+const emptyScreen = (s: { result: string | null; text: string[]; url: string }) => /^(?:chrome-error|about):/i.test(s.url || "") || (s.result === "fail" && !s.text.some((t) => t.trim()));
+
+/** Where a test landed: its last step's screen once that step had done its work (the picture taken
+    at its result), else the step's own picture. A sign-in step's own picture is the sign-in form;
+    where it lands is the page after it. Relative to the session folder; null when there is none. */
+export function landedShot(dir: string, steps: { n: number; screenshot: string | null }[], snaps: Snapshot[] = readSnapshots(dir)): string | null {
+  const lastStep = steps.at(-1);
+  if (!lastStep) return null;
+  const snap = snaps.find((x) => x.n === lastStep.n);
+  const ok = (rel: string | null | undefined): rel is string => !!rel && !rel.startsWith(".") && !rel.includes("..") && fs.existsSync(path.join(dir, rel));
+  if (snap && !emptyScreen(snap) && ok(snap.shot)) return snap.shot;
+  if (ok(lastStep.screenshot)) return lastStep.screenshot;
+  return [...steps].reverse().find((s) => ok(s.screenshot))?.screenshot ?? null;
 }
 
 /** Each journey with its line, for the window and for `retake watch`. */

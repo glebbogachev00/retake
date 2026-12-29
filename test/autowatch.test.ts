@@ -418,7 +418,7 @@ test("a journey that cannot pass its first run is not added; one that changes da
     const broken: Suggestion = { ...s, proposals: [{ title: "Check the reports page", checks: "Reports open", changes: "reads", steps: [{ do: "signIn" }, { do: "open", path: "/projects" }, { do: "see", text: "Quarterly reports" }] }] };
     const [no] = await addJourneys({ root, out, suggestion: broken, pick: [1] });
     assert.equal(no.added, false);
-    assert.match(no.why!, /^It did not pass its first run: “Open \/projects” failed/);
+    assert.match(no.why!, /^It did not pass its first run: “Open Projects” failed/);   // a step says the page, never its address
     assert.equal(fs.existsSync(path.join(root, "watch", "check-the-reports-page.mjs")), false);
     assert.equal(fs.existsSync(path.join(root, "watch", ".journeys", "check-the-reports-page")), false, "nothing of it is left behind");
 

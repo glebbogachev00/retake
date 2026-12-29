@@ -169,7 +169,8 @@
       const people = v('people').split(',').map((s) => s.trim()).filter(Boolean);
       const initials = ['MO', ...people.map((p) => p.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase())];
       const list = [{ day: 'Today', date: 'Wed 25 Nov', iso: '2026-11-25', start: v('start'), end: v('end'), title: v('title') || 'Meeting', room: r.id, who: initials, isNew: true }, ...saved()];
-      localStorage.setItem('larkspur:bookings', JSON.stringify(list));
+      // The bug a fix takes away (serve.mjs `loseBooking`): written under the wrong key, so never listed.
+      localStorage.setItem(window.LARKSPUR_LOSE_BOOKING ? 'larkspur:booking' : 'larkspur:bookings', JSON.stringify(list));
       setTimeout(() => { location.href = '/bookings'; }, 300);
     };
   }

@@ -1,0 +1,42 @@
+{
+  "screen": "Watch · the run as cards",
+  "url": "http://localhost:4325/watch",
+  "made": "2026-12-23",
+  "task": "Hover a card to see its test play.",
+  "versions": {
+    "current": {
+      "idea": "Status beside the run, and every test as a card with its own picture; hover one to play its video.",
+      "try": "Hover a card to see its test play."
+    },
+    "camera2": {
+      "name": "The camera",
+      "spectrum": "minimal",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    },
+    "screening": {
+      "name": "The screening room",
+      "spectrum": "minimal",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    },
+    "both2": {
+      "name": "Camera and bench",
+      "spectrum": "balanced",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    },
+    "timeline": {
+      "name": "Hard Cut",
+      "spectrum": "balanced",
+      "idea": "The run as an editor's timeline: each test a clip as long as its real seconds, its own picture along it, chapters as bands; a big viewer plays the clip you hover from the moment that matters.",
+      "try": "Hover a clip to play its test in the viewer, then start a run and watch the red playhead move through the test being checked."
+    },
+    "bench2": {
+      "name": "The test bench",
+      "spectrum": "maximal",
+      "idea": "Not built yet: the screen as it is.",
+      "try": "Its concept fills this in."
+    }
+  }
+}

@@ -1,3 +1,4 @@
+// Book a room: Juniper can be booked for this afternoon.
 import { signInAsMaya, viewport } from './_larkspur.mjs';
 export { viewport };
 export const title = 'Book a room';
@@ -15,10 +16,13 @@ export default async function (page, w) {
   await page.click('#book');
   await page.waitForSelector('#form');
   await w.result(true, 'Form open');
-  await w.step('Save a design review', 'Your bookings opens, with the new one');
+  await w.step('Fill in a design review', 'The form says what it is for and until when');
   await page.fill('#title', 'Design review');
   await page.selectOption('#end', '15:00');
+  await w.result((await page.inputValue('#title')) === 'Design review', 'Design review, 14:00 to 15:00');
+  await w.step('Save the booking', 'Your bookings opens, with the new one');
   await page.click('#save');
   await page.waitForURL('**/bookings');
-  await w.result((await page.locator('.booking.is-new').count()) === 1, 'Saved and listed');
+  const listed = (await page.locator('.booking.is-new').count()) === 1;
+  await w.result(listed, listed ? 'Saved and listed' : 'The new booking is not in the list');
 }

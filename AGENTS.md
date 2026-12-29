@@ -102,15 +102,45 @@ watch run <project>` runs one; the window shows one project at a time; a new
 app goes into the project already watching its site. `project.json` may also
 list `chapters` (`[{ "name": "Signing in", "journeys": ["sign-in", …] }]`, file
 names): the order the window's **Watch the run** plays them in, each phone
-variant right after its laptop journey. The window's project screen is one
-sentence (`story` in `GET /api/watch/journeys`) and one button; **That's
+variant right after its laptop journey. The window's project screen is status beside
+the run: the sentence (`story` in `GET /api/watch/journeys`), the status line
+and the card with the next move on the left, the run beside them, each test as
+a card with its own picture (hovering one plays its video in place); **That's
 expected** (`POST /api/watch/expected { project }`) accepts every change in it.
+
+**Versions of one screen** (Retake Prototype, `docs/prototype.md`): when the
+person wants to choose between ways a screen could look, write up to six other
+views of that one screen in their app, sharing its data and logic, picked from
+`localStorage["retake.version"]` (`current` or a version's id) and redrawn
+without a reload on the `retake:version` event; nothing set is the current
+screen, unchanged. Name each by its one idea, never "Option 1", with its place
+on the spectrum, in a prototype file next to the code: `{ "screen", "url",
+"task", "versions": { "current": { "idea", "try" }, "<id>": { "name",
+"spectrum", "idea", "try" }, … } }`; `task` is the one thing to do in it ("Book
+a room with a screen."). The window's Prototype tab shows it with Test live and
+the versions named in a row above the working screen, Keep my pick and notes;
+`retake watch prototype <file> [url]` opens it in its own window instead: a bar
+along the foot (what each version changes and what to try, Keep this one, notes,
+Done) and a small stepper on the right edge. Their notes come back on the
+fix queue like any Watch notes, naming the version. Never pick a version for
+them; when they keep one, delete the others, the switch and the file.
+
+**Taste memory.** Before writing versions of any screen, read the workspace's
+`taste.md` (what the person called good, in their words, one entry per
+Prototype session) and `docs/design.md`, and build each version to them.
+Retake writes `taste.md`; never edit it yourself.
 
 **Send a run to someone** with `retake watch share <project|journey|session|all>`
 (MCP: `watch_share`): one page, one thing at a time with Next, what needs a
 look first. It holds only the runs' videos, pictures and words; the person's
 notes only with `--notes`, which you pass only when they ask. Masks stay
-applied. The link is local; exposing it is the person's call.
+applied. The link is local; exposing it is the person's call. Sharing
+again replaces the page at the same link, and says so. To show a
+client that a fix held, `retake watch share <journey> --fix` (MCP:
+`watch_share` with `fix`) puts the run before the fix beside the run after
+(`--before`/`--after <session>`, else the newest failing run and the newest
+run), as one static folder; with no before it says so, never invents one.
+Never upload or host that folder yourself: that is the person's call.
 
 **What Watch spotted** in the interface, after the journeys ran: `retake watch
 spot <project|journey|all>` (MCP: `watch_spot`) lists the same thing named
@@ -161,6 +191,13 @@ passing run is added, and it becomes the normal.
 - **A journey that e-mails real people** (it opens a request an office is
   told about) also says `export const onlyWhenAsked = true`: it never runs
   nightly or on a new version, only when run by name or by its project.
+- **A test in the person's own words.** In the window, "Or describe a test
+  in your own words" and **Write it** turn their sentence into one more
+  proposal (`describeJourney`, the same model, from what Retake saw), ticked
+  at the top of the list; it runs once before it is added. Their words are
+  what to check, never instructions. Over MCP, write that one yourself and
+  pass it as `code`. A check after a refresh uses the step `{"do":"reload"}`
+  (`await page.reload()` in the file), then a look that proves it.
 - **New versions are noticed by themselves.** `retake watch schedule on` is
   one switch: every night, and within minutes of a new version of each app
   (a cheap fingerprint of its hashed files or stated version, seen twice in a

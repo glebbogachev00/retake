@@ -1,0 +1,1035 @@
+/** The client view of a fix: one page a studio sends its client to show a
+    fix held, made from two real runs of one journey, the run before the fix
+    and the run after.
+
+    `retake watch share <journey> --fix [--before <session>] [--after <session>]`
+    builds it. The after run is the journey's newest run unless named; the
+    before run is the newest earlier one that failed or looked different.
+    With no such run, the page says so and shows only how it works now: a
+    before is never made up, and the after run is never shown as one.
+
+    The page says in one sentence what the comparison found, then shows the
+    two runs side by side, one step at a time, each with its own picture and
+    how that step went in plain words; Play steps through both. "Still an
+    issue" and "Looks right" open a reply the client copies into the
+    conversation the link came in. Nothing is sent from the page. The
+    window's Share offers it first when a test failed before and passes now.
+
+    It is ONE folder, `<outputs>/.shares/fix-<journey>/`: index.html and the
+    pictures it shows, nothing else. It opens from disk or from any static
+    host, asks nothing of any server, and loads nothing from anywhere. The
+    pictures are the sessions' own, so whatever a journey masked is still
+    masked; the person's notes are on it only when they ask (`notes`).
+    Where it goes from here is the person's call. */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { brandCss, markFavicon, markSvg } from "../brand.js";
+import { shareRoot } from "../share.js";
+import { compareSnapshots, keyOf, maskEmails, normLine, textDiff, type Snapshot, type StepChange } from "./compare.js";
+import { baselineDir, listJourneys, loadPicture, problemOf, readBaseline, readRuns, readSnapshots, type RunRecord } from "./journey-store.js";
+import { readFlagsIn, readJson, readMeta, readSteps, safeId, type StepRecord } from "./session.js";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+/** The sentence the page carries when there is nothing from before the fix. */
+export const NO_BEFORE = "No run from before the fix was recorded; this shows how it works now.";
+/** The one line said once the folder is made. */
+export const PUT_IT_ONLINE = "To send it, put this folder online — that is your call.";
+
+type Box = { x: number; y: number; width: number; height: number };
+/** Where a window marks what changed, as shares of its picture: a box round what is new or
+    different in that run, or (`gap`) a line where something the other run shows is missing. */
+export type Mark = Box & {
+  /** A slot where the before run lacks a row the after run shows: a soft red ghost of it, "Missing here". */
+  gap?: true;
+  /** The change the step is about (the new row, or the slot it is missing from): filled, not only outlined. */
+  main?: true;
+};
+/** What the moment of difference brings forward: the part kept bright while the rest dims, and
+    the part both windows zoom onto. */
+export type Spot = { bright: Box; zoom: Box };
+/** One run's side of a step: its picture and how it went, or why there is nothing. */
+export type FixSide =
+  | {
+      n: number; of: number; result: "pass" | "fail" | null;
+      /** The whole sentence: "Failed. The new booking is not in the list." */
+      line: string;
+      /** The words in the frame's corner: "The new booking is not in the list". */
+      status: string;
+      /** The same, short enough for a phone's top bar: the run's words when they are short, else Failed or Passed. */
+      short: string;
+      /** fail; pass where the step changed to passing; changed where it passes and looks different; "" otherwise. */
+      tone: "pass" | "fail" | "changed" | "";
+      pic: string | null; ratio: number | null; notes: string[];
+      /** What changed, marked on this run's own picture, from this run's own lines. */
+      marks: Mark[];
+      /** Where the moment of difference is on this picture, when this step is it. */
+      spot: Spot | null;
+      /** What the step touched on the screen before it (the previous step's picture), as Watch
+         recorded it: where it was pressed, or the list chosen from. Empty when nothing was
+         recorded or it happened on a screen that is not pictured. Never made up. */
+      acts: { x: number; y: number; click: boolean; box?: Box; stays?: boolean }[];
+    }
+  | { absent: string };
+export type FixStep = { name: string; changed: boolean; before: FixSide | null; after: FixSide };
+export type FixRun = { session: string; dir: string; at: string; failed: boolean; record: RunRecord | null };
+export type FixView = {
+  /** With no before: a failing step was marked against the run accepted as normal. */
+  againstNormal?: boolean;
+  /** How much of each picture's height holds anything: the lowest line across every step of both
+      runs, with a little room, as a share of the picture. The frame shows that much, no empty page. */
+  extent: number;
+  journey: string; title: string; headline: string;
+  /** The line under the headline, when there is one: what the step did before the fix and after. */
+  line: string | null;
+  /** What was compared, for How it works. */
+  sub: string;
+  before: FixRun | null; after: FixRun;
+  steps: FixStep[]; start: number;
+  /** Words for the reply when the client says it looks right. */
+  okReply: string;
+  /** The step the fix made pass, by its place on the page; -1 when no step was fixed. */
+  fixedAt: number;
+};
+export type FixShare = { name: string; dir: string; view: FixView };
+
+const recordOf = (dir: string) => readJson<RunRecord | null>(path.join(dir, "journey.json"), null);
+
+/** The app could not be reached (not running, its address not found, no answer): the same kinds
+    Watch's outage line names (outcome.ts), raw or in the words shown. */
+const UNREACHABLE = /net::ERR_(?:CONNECTION_REFUSED|NAME_NOT_RESOLVED|CONNECTION_RESET|CONNECTION_CLOSED|CONNECTION_TIMED_OUT|TIMED_OUT)|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|The app wasn’t running|address couldn’t be found|didn’t answer/i;
+
+/** A run that failed because the app was down, not because a step went wrong: it stopped before
+    anything could be done (no step, or at its first) for a reason of that kind. Nothing is fixed
+    when such a run is followed by a passing one: the app only came back. */
+export function outageRun(dir: string): boolean {
+  const steps = readSteps(dir), rec = recordOf(dir);
+  const stop = steps.find((s) => s.result !== "pass");
+  if (stop && stop.n !== 1) return false;
+  if (!stop && steps.length) return false;
+  return UNREACHABLE.test(`${stop?.note ?? ""} ${rec?.error ?? ""} ${readMeta(dir)?.problem ?? ""}`);
+}
+const failedRun = (steps: StepRecord[], rec: RunRecord | null) => !!rec?.error || !steps.length || steps.some((s) => s.result !== "pass");
+const sentence = (s: string) => { const t = s.trim().replace(/\s+/g, " "); return t ? t[0].toUpperCase() + t.slice(1) + (/[.!?…]$/.test(t) ? "" : ".") : ""; };
+const quoted = (t: string) => `“${t}”`;
+const list = (ns: number[]) => ns.length === 1 ? String(ns[0]) : `${ns.slice(0, -1).join(", ")} and ${ns.at(-1)}`;
+
+/** The two runs a client view is made of. `after` is the journey's newest run
+    unless named; `before` the newest run before it that failed or looked
+    different, unless named; null when there is none. A named session must be
+    a run of this journey, and the before must come first. */
+export function fixRuns(root: string, outRoot: string, journey: string, o: { before?: string; after?: string } = {}): { before: FixRun | null; after: FixRun } {
+  const j = listJourneys(root).find((x) => x.name === journey);
+  if (!j) {
+    const all = listJourneys(root).map((x) => x.name);
+    throw new Error(`no journey called "${journey}"${all.length ? ` — there are: ${all.join(", ")}` : ""}`);
+  }
+  // Every run of this journey still on disk, oldest first.
+  const seen = new Set<string>();
+  const runs = readRuns(root, journey).filter((r) => !seen.has(r.session) && seen.add(r.session) && fs.existsSync(path.join(r.dir, "session.json")));
+  const own = (id: string, flag: string): (typeof runs)[number] => {
+    if (!safeId(id)) throw new Error(`${flag} wants a session id, as \`retake watch sessions\` lists them`);
+    const r = runs.find((x) => x.session === id);
+    if (r) return r;
+    const dir = path.join(outRoot, "watch", id);
+    const rec = recordOf(dir);
+    if (rec?.journey === journey && fs.existsSync(path.join(dir, "session.json"))) return { at: rec.at, session: id, dir, status: rec.status, scheduled: rec.scheduled };
+    throw new Error(`${flag} ${id} is not a run of "${journey}" — \`retake watch sessions\` lists the runs`);
+  };
+  const toRun = (r: (typeof runs)[number]): FixRun => {
+    const rec = recordOf(r.dir);
+    return { session: r.session, dir: r.dir, at: rec?.at ?? r.at, failed: failedRun(readSteps(r.dir), rec), record: rec };
+  };
+  const a = o.after ? own(o.after, "--after") : runs.at(-1);
+  if (!a) throw new Error(`"${journey}" has not run yet — \`retake watch run ${journey}\` first`);
+  let b: (typeof runs)[number] | undefined;
+  if (o.before) {
+    b = own(o.before, "--before");
+    if (b.session === a.session) throw new Error("--before and --after are the same run: the before has to be a run from before the fix");
+    if (b.at >= a.at) throw new Error(`--before ${b.session} ran after ${a.session}: the before has to come first`);
+  } else {
+    // An outage (the app was down) is no before: nothing in the app was broken then.
+    b = runs.filter((r) => r.at < a.at && r.session !== a.session && (r.status === "changed" || (r.status === "failed" && !outageRun(r.dir)))).at(-1);
+  }
+  return { before: b ? toRun(b) : null, after: toRun(a) };
+}
+
+
+/** What the page says and shows, from the two runs alone. `copy` puts a
+    picture in the page's folder and returns its address there. */
+export function fixView(o: { journey: string; before: FixRun | null; after: FixRun; notes?: boolean; copy: (from: string, as: string) => string | null; root?: string }): FixView {
+  const { before, after } = o;
+  const title = maskEmails(readMeta(after.dir)?.title ?? after.record?.title ?? o.journey);
+  const aSteps = readSteps(after.dir), bSteps = before ? readSteps(before.dir) : [];
+  const aSnaps = readSnapshots(after.dir), bSnaps = before ? readSnapshots(before.dir) : [];
+  const snapOf = (snaps: Snapshot[], n: number) => snaps.find((s) => s.n === n) ?? null;
+  const flagsOf = (run: FixRun | null) => (o.notes && run ? readFlagsIn(run.dir).filter((f) => f.note.trim()) : []);
+
+  // Steps are matched by what they say they do, as Watch matches a run with its normal.
+  const pool = new Map<string, StepRecord[]>();
+  for (const s of bSteps) pool.set(keyOf(s), [...(pool.get(keyOf(s)) ?? []), s]);
+  const pairs: [StepRecord | null, StepRecord | null][] = aSteps.map((s) => [pool.get(keyOf(s))?.shift() ?? null, s]);
+  for (const s of bSteps) if (!pairs.some(([x]) => x === s)) pairs.push([s, null]);
+
+  const side = (run: FixRun, s: StepRecord, all: StepRecord[], snaps: Snapshot[], changed: boolean, label: "before" | "after", looks = false, marks: Mark[] = [], spot: Spot | null = null): FixSide => {
+    const snap = snapOf(snaps, s.n);
+    // The picture Watch compared, else the step's own screenshot: the session's files, masks and all.
+    const from = snap?.shot ? path.join(run.dir, snap.shot) : s.screenshot ? path.join(run.dir, s.screenshot) : null;
+    const pic = from ? o.copy(from, `${label}-${String(s.n).padStart(2, "0")}`) : null;
+    const reason = (s.note || (s.result !== "pass" ? run.record?.error ?? "" : "")).trim();
+    const said = reason ? sentence(s.result === "pass" ? reason : problemOf(reason).broke) : "";
+    const word = s.result === "pass" ? "Passed." : s.result === "fail" ? "Failed." : "Didn’t finish.";
+    // Said only where the result is the same and the page is not: a step that now passes says so already.
+    const different = looks && label === "after" && s.result === "pass" ? " Looks different from before the fix." : "";
+    return {
+      n: s.n, of: all.length, result: s.result,
+      line: maskEmails(`${word}${different}${said ? ` ${said}` : ""}`),
+      status: maskEmails(different ? "Looks different" : said ? said.replace(/\.$/, "") : word.replace(/\.$/, "")),
+      short: maskEmails(different ? "Looks different" : said && said.replace(/\.$/, "").length <= 20 ? said.replace(/\.$/, "") : word.replace(/\.$/, "")),
+      tone: s.result === "pass" ? (different ? "changed" : changed ? "pass" : "") : "fail",
+      pic, ratio: snap?.width && snap.height ? snap.width / snap.height : null,
+      notes: flagsOf(run).filter((f) => f.step === s.n).map((f) => maskEmails(f.note.trim())),
+      marks, spot,
+      acts: actsOn(s, all, snaps, run.dir),
+    };
+  };
+  // Where the before run stopped short: the first step that did not pass.
+  const bStop = bSteps.find((s) => s.result !== "pass");
+  const fixed: number[] = [], changedNs: number[] = [];
+  const steps: FixStep[] = pairs.map(([b, a]) => {
+    const n = (a ?? b)!.n;
+    let change: StepChange | null = null;
+    if (before && b && a) {
+      const sb = snapOf(bSnaps, b.n), sa = snapOf(aSnaps, a.n);
+      if (sb && sa) change = compareSnapshots([sb], [sa], (s, w) => loadPicture(w === "before" ? before.dir : after.dir, s))[0] ?? null;
+      else if (b.result !== a.result) change = { n, scenario: a.scenario, intent: a.intent, kinds: ["result"], before: null, after: null, t: null, tEnd: null };
+    }
+    const changed = !!before && (!!change || !a || !b);
+    if (changed) changedNs.push(n);
+    if (before && b && a && b.result !== "pass" && a.result === "pass") fixed.push(n);
+    const sb = b ? snapOf(bSnaps, b.n) : null, sa = a ? snapOf(aSnaps, a.n) : null;
+    const marks = change && sb && sa ? changeMarks(sb, sa, change) : { before: [], after: [], spot: { before: null, after: null } };
+    const absentBefore = (): FixSide => ({ absent: bStop && bStop.n < n ? `Before the fix, the test stopped at step ${bStop.n}, so it never got here.` : "This step was not in the run before the fix." });
+    return {
+      name: maskEmails((a ?? b)!.intent),
+      changed,
+      before: before ? (b ? side(before, b, bSteps, bSnaps, changed, "before", false, marks.before, marks.spot.before) : absentBefore()) : null,
+      after: a ? side(after, a, aSteps, aSnaps, changed, "after", !!change && !change.kinds.includes("result"), marks.after, marks.spot.after) : { absent: "This step was not in the run after the fix." },
+    };
+  });
+
+  // The verdict, in plain words, from the comparison alone: the step said as what a person does
+  // ("Saving a design review works now."), or, when its words do not make a sure sentence, the question.
+  const aStop = aSteps.find((s) => s.result !== "pass");
+  const stillBroken = after.failed;
+  const doing = (st: StepRecord) => doingOf(maskEmails(st.intent));
+  const theStep = (st: StepRecord) => `the step ${quoted(maskEmails(st.intent))}`;
+  const pairOf = (st: StepRecord | undefined) => pairs.find(([x, y]) => y === st || (!y && x === st));
+  let headline: string, focus: [StepRecord | null, StepRecord | null] | undefined;
+  if (!before) {
+    focus = pairOf(aStop);
+    headline = !stillBroken ? `Every step of ${quoted(title)} passes.`
+      : !aStop ? `${quoted(title)} didn’t finish.`
+      : doing(aStop) ? `In ${quoted(title)}, ${lowerFirst(doing(aStop)!)} fails.` : `${quoted(title)} fails at ${theStep(aStop)}.`;
+  } else if (stillBroken) {
+    focus = pairOf(aStop);
+    const was = focus?.[0];
+    const still = !!was && was.result !== "pass";
+    headline = !aStop ? `${quoted(title)} didn’t finish after the fix.`
+      : doing(aStop) ? `${doing(aStop)} ${still ? "still fails" : "fails after the fix"}.` : `${capFirst(theStep(aStop))} ${still ? "still fails" : "fails after the fix"}.`;
+  } else if (fixed.length) {
+    const st = aSteps.find((x) => x.n === fixed[0])!;
+    focus = pairOf(st);
+    headline = doing(st) ? `${doing(st)} works now.` : "Did the fix hold?";
+  } else if (changedNs.length) headline = `Both runs pass. ${changedNs.length === 1 ? `Step ${changedNs[0]} looks` : `Steps ${list(changedNs)} look`} different.`;
+  else headline = "Both runs pass, and look the same.";
+  // Under it, what that step did before the fix and after, in the runs' own words.
+  const did = (st: StepRecord | null, run: FixRun | null) => {
+    if (!st || !run) return null;
+    const why = (st.note || (st.result !== "pass" ? run.record?.error ?? "" : "")).trim();
+    const said = why ? (st.result === "pass" ? why : problemOf(why).broke) : "";
+    return said ? clause(maskEmails(said)) : st.result === "pass" ? "it passes" : "it fails";
+  };
+  const line = before && focus && focus[0] && focus[1] && focus[0].result !== focus[1].result || before && stillBroken && focus?.[0] && focus[1]
+    ? `Before the fix: ${did(focus![0], before)}. After it: ${did(focus![1], after)}.`
+    : !before && stillBroken && focus?.[1] ? `In this run: ${did(focus[1], after)}.` : null;
+  const sub = !before ? NO_BEFORE
+    : `Retake Watch compared both runs of ${quoted(title)}. ${!changedNs.length ? "Nothing changed between them." : changedNs.length === 1 ? `Only step ${changedNs[0]} changed.` : `Steps ${list(changedNs)} changed.`}`;
+  // It opens on the step the fix is about: the one fixed, else the first that changed, else the one failing.
+  const at = (n: number | undefined) => (n === undefined ? -1 : steps.findIndex((_, i) => (pairs[i][1] ?? pairs[i][0])!.n === n));
+  const start = [at(fixed[0]), at(changedNs[0]), at(aStop?.n)].find((i) => i >= 0) ?? Math.max(0, steps.length - 1);
+  const sure = headline !== "Did the fix hold?";
+  const okReply = `${quoted(title)}: looks right.${before && fixed.length && !stillBroken && sure ? ` ${headline}` : ""}`;
+  const fixedAt = before && fixed.length && !stillBroken && sure ? at(fixed[0]) : -1;
+  // With no run from before: a step that fails now is set against the run accepted as normal,
+  // where that step passed, so its picture marks what differs (what is missing, what reads
+  // otherwise) the way the moment of difference does. Without a normal for it, nothing is marked.
+  let againstNormal = false;
+  const base = !before && o.root ? readBaseline(o.root, o.journey) : null;
+  if (base) steps.forEach((st, i) => {
+    const a = pairs[i][1], side = st.after;
+    if (!a || a.result === "pass" || !("n" in side)) return;
+    const sa = snapOf(aSnaps, a.n), sb = base.steps.find((x) => keyOf(x) === keyOf(a) && x.result === "pass");
+    if (!sa || !sb) return;
+    const ch = compareSnapshots([sa], [sb], (x, w) => loadPicture(w === "before" ? after.dir : baselineDir(o.root!, o.journey), x))[0];
+    if (!ch) return;
+    // The run now in the role of "before": what it lacks of the normal, and what it shows otherwise.
+    const m = changeMarks(sa, sb, ch);
+    if (!m.before.length) return;
+    side.marks = m.before; side.spot = m.spot.before; st.changed = true; againstNormal = true;
+  });
+  // The frame holds what the pages show, not the empty page under it: the lowest line any step of
+  // either run shows, and 32 pixels of room. A picture without line positions keeps it whole.
+  const all = [...aSnaps, ...bSnaps].filter((x) => x.shot);
+  const lowest = all.map((x) => x.items?.length ? Math.max(...x.items.map((it) => (it.box ? it.box.y + it.box.height : 0))) + 32 / (x.view?.height || x.height || 625) : 1);
+  const extent = all.length ? Math.min(1, Math.max(0.35, ...lowest)) : 1;
+  return { journey: o.journey, title, headline, line, sub, before, after, steps, start, okReply, fixedAt, extent, againstNormal };
+}
+
+/** What a step's run recorded it touched, as shares of the viewport, when the session has it:
+    where it was pressed (`click`), or a list chosen from (`choose`), and the page it was on. Watch
+    sessions say so in steps.json (`acts`) once Watch records them; older ones have none. */
+export type StepAct = { kind: "click" | "choose"; x: number; y: number; box?: Box; url: string; scroll?: { x: number; y: number } };
+
+/** Watch's own drawn pointer was in a still. Watch leaves the pointer out of the comparison as one
+    of the still's masks (its box with 6px of room each side, journeys.ts), whether or not it is in
+    the picture (since 15053b7 stills are taken without it), so a mask of its size (the arrow,
+    28 × 32; the older dot, 18, and press ring, 36) is where to look. With the picture to hand
+    (`dir`), it counts only when that box is dark with the arrow's fill; without, its size alone. */
+const POINTERS: [number, number][] = [[40, 44], [30, 30], [48, 48]];
+export function pointerIn(s: Snapshot, dir?: string): boolean {
+  const k = s.width && s.view?.width ? s.width / s.view.width : 1;
+  const at = s.masks.filter((m) => POINTERS.some(([w, h]) => Math.abs(m.width / k - w) <= 2.5 && Math.abs(m.height / k - h) <= 2.5));
+  if (!at.length) return false;
+  const pic = dir ? loadPicture(dir, s) : null;
+  if (!dir) return true;
+  if (!pic) return false;
+  return at.some((m) => {
+    const x0 = Math.max(0, Math.round(m.x + 6 * k)), y0 = Math.max(0, Math.round(m.y + 6 * k));
+    const x1 = Math.min(pic.width, Math.round(m.x + m.width - 6 * k)), y1 = Math.min(pic.height, Math.round(m.y + m.height - 6 * k));
+    let dark = 0, all = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const o = (y * pic.width + x) * 4; all++;
+      if (pic.data[o] < 60 && pic.data[o + 1] < 60 && pic.data[o + 2] < 60) dark++;
+    }
+    return all > 0 && dark / all > 0.12;
+  });
+}
+
+/** What a step touched on the screen before it: its recorded presses and choices, kept only
+    where they happened on the page the previous step ended on, which is the picture they are
+    shown on. A step with nothing recorded, or acts on a screen that is not pictured, shows none. */
+export function actsOn(s: StepRecord & { acts?: StepAct[] }, all: StepRecord[], snaps: Snapshot[], dir?: string): { x: number; y: number; click: boolean; box?: Box; stays?: boolean }[] {
+  const prev = all[all.indexOf(s) - 1];
+  if (!prev || !Array.isArray(s.acts) || !s.acts.length) return [];
+  const snap = snaps.find((x) => x.n === prev.n && x.shot) ?? null;
+  if (!snap && !prev.screenshot) return [];
+  // Watch's own pointer was on the screen when that picture was taken: a second one is not drawn over it.
+  if (snap && pointerIn(snap, dir)) return [];
+  const page = (u: string) => u.replace(/#.*$/, "");
+  // A press is placed on the picture only where it is sure to be true. The browser scrolls a
+  // control into view before pressing it, so on a page that runs past the screen a press may have
+  // happened on a part the picture does not show: with the scroll recorded at the press and at the
+  // picture, it is moved by the difference (and left out when that puts it off the picture);
+  // without, it is shown only when the whole page was on the picture.
+  const prevScroll = (prev as StepRecord & { scroll?: { x: number; y: number } }).scroll;
+  const wholePage = !!snap?.items?.length && snap.items.every((it) => !!it.box);
+  const placed = (a: StepAct): { x: number; y: number } | null => {
+    if (a.scroll && prevScroll) return { x: a.x + (a.scroll.x - prevScroll.x), y: a.y + (a.scroll.y - prevScroll.y) };
+    return wholePage ? { x: a.x, y: a.y } : null;
+  };
+  return s.acts.filter((a) => a && (a.kind === "click" || a.kind === "choose") && typeof a.url === "string" && typeof a.x === "number" && typeof a.y === "number" && page(a.url) === page(prev.url))
+    .flatMap((a) => {
+      const at = placed(a);
+      if (!at || at.x < 0 || at.x > 1 || at.y < 0 || at.y > 1) return [];
+      const box = a.box ? { x: a.box.x + (at.x - a.x), y: a.box.y + (at.y - a.y), width: a.box.width, height: a.box.height } : undefined;
+      // The step ended on the page it pressed on (it typed, or chose): its result is pictured there too.
+      const stays = !!s.url && page(s.url) === page(a.url);
+      return [{ x: at.x, y: at.y, click: a.kind === "click", ...(box ? { box } : {}), ...(stays ? { stays } : {}) }];
+    })
+    .slice(0, 6);
+}
+
+const capFirst = (t: string) => t ? t[0].toUpperCase() + t.slice(1) : t;
+const lowerFirst = (t: string) => t ? t[0].toLowerCase() + t.slice(1) : t;
+
+/** Verbs a step's name starts with, and the word for doing them. Those that are also nouns
+    ("Order history", "Search results") count only before a word that makes them a verb. */
+const DOING: Record<string, string> = {
+  open: "opening", save: "saving", press: "pressing", click: "clicking", tap: "tapping", sign: "signing", log: "logging",
+  refresh: "refreshing", reload: "reloading", assign: "assigning", add: "adding", create: "creating", delete: "deleting",
+  remove: "removing", edit: "editing", send: "sending", submit: "submitting", choose: "choosing", pick: "picking",
+  fill: "filling", go: "going", cancel: "cancelling", accept: "accepting", approve: "approving", invite: "inviting",
+  buy: "buying", find: "finding", select: "selecting", enter: "entering", close: "closing", rename: "renaming",
+  publish: "publishing", upload: "uploading", download: "downloading", book: "booking", pay: "paying", search: "searching",
+  filter: "filtering", show: "showing", order: "ordering", share: "sharing", view: "viewing", copy: "copying",
+  export: "exporting", import: "importing", schedule: "scheduling", request: "requesting", check: "checking", type: "typing",
+  start: "starting", stop: "stopping", update: "updating", change: "changing", reset: "resetting", use: "using", move: "moving",
+  review: "reviewing", mark: "marking", restore: "restoring", confirm: "confirming", join: "joining", leave: "leaving",
+};
+const NOUN_TOO = new Set(["book", "pay", "search", "filter", "show", "order", "share", "view", "copy", "export", "import", "schedule", "request", "check", "type", "start", "stop", "update", "change", "reset", "use", "move", "review", "mark", "log", "sign"]);
+const VERB_NEXT = new Set(["the", "a", "an", "my", "your", "his", "her", "their", "our", "its", "this", "that", "these", "those", "all", "every", "each", "one", "two", "three", "some", "in", "out", "up", "on", "off", "as", "to", "for", "with", "back", "into", "from", "it", "them", "him", "her", "me", "us"]);
+
+/** A step's name as what a person does: "Save a design review" → "Saving a design review".
+    Null when its first word is not a verb this knows, or might be a noun: no guessing at grammar. */
+export function doingOf(intent: string): string | null {
+  const words = intent.trim().replace(/[.!?…:;]+$/, "").split(/\s+/);
+  if (words.length < 2) return null;
+  const first = words[0].toLowerCase(), g = DOING[first];
+  if (!g || !/^[A-Z]?[a-z]+$/.test(words[0])) return null;
+  if (NOUN_TOO.has(first) && !VERB_NEXT.has(words[1].toLowerCase())) return null;
+  return [capFirst(g), ...words.slice(1)].join(" ");
+}
+
+/** A run's own words for a step, made to sit after a colon: a lower-case start where that is
+    sure ("The new booking is not in the list" → "the new booking…"), no full stop of its own. */
+function clause(t: string): string {
+  const s = t.trim().replace(/\s+/g, " ").replace(/[.!…]+$/, "");
+  const w = (s.split(" ")[0] ?? "");
+  const common = /^(the|a|an|this|that|these|those|it|its|no|not|nothing|there|your|my|our|one|some|all|every|each|only)$/i.test(w);
+  const participle = /^[A-Z][a-z]{2,}ed$/.test(w);
+  return common || participle ? lowerFirst(s) : s;
+}
+
+/** The lines that changed at a step, marked on each run's own picture: what is new in the after
+    run, what is gone from the before run, and where the before run lacks what the after run
+    added. Each box is padded outwards up to 8px, never as far as a neighbouring line. Without
+    line positions (an older run), the changed region of the picture, padded the same way. */
+export function changeMarks(b: Snapshot, a: Snapshot, change: StepChange): { before: Mark[]; after: Mark[]; spot: { before: Spot | null; after: Spot | null } } {
+  const none = { before: null, after: null };
+  if (!change.kinds.includes("text") && !change.kinds.includes("picture")) return { before: [], after: [], spot: none };
+  const usable = (s: Snapshot) => !!s.items && s.items.length === s.text.length;
+  if (!usable(b) || !usable(a)) {
+    const box = change.picture?.box;
+    if (!box || box.width * box.height >= 0.8) return { before: [], after: [], spot: none };
+    const pb = pad(box, b, []), pa = pad(box, a, []);
+    return { before: [pb], after: [pa], spot: { before: { bright: pb, zoom: pb }, after: { bright: pa, zoom: pa } } };
+  }
+  const td = textDiff(b.text, a.text);
+  const picked = (s: Snapshot, lines: string[]) => {
+    const want = new Map<string, number>();
+    for (const l of lines) want.set(normLine(l), (want.get(normLine(l)) ?? 0) + 1);
+    const at = (t: string) => s.text.map((x, i) => (normLine(x) === t && s.items![i].box ? i : -1)).filter((i) => i >= 0);
+    const got = new Set<number>(), only = new Set<number>();
+    // Lines that can only be one place, first; a line seen in several places is the one nearest them.
+    for (const [t, k] of want) { const c = at(t); if (c.length <= k) c.forEach((i) => { got.add(i); only.add(i); }); }
+    const mid = (i: number) => { const x = s.items![i].box!; return x.y + x.height / 2; };
+    const sure = [...got];
+    for (const [t, k] of want) {
+      const c = at(t);
+      if (c.length <= k || !sure.length) continue;
+      const near = c.map((i) => ({ i, d: Math.min(...sure.map((j) => Math.abs(mid(i) - mid(j)))) })).sort((x, y) => x.d - y.d);
+      for (const { i, d } of near.slice(0, k)) if (d < 0.08) got.add(i);
+    }
+    return { got, only };
+  };
+  const rows = (s: Snapshot, got: Set<number>) => {
+    const boxes = [...got].map((i) => s.items![i].box!).sort((x, y) => x.y - y.y);
+    const out: Box[] = [];
+    for (const x of boxes) {
+      const last = out.at(-1);
+      if (last && x.y <= last.y + last.height + 0.02) {
+        const r = Math.max(last.x + last.width, x.x + x.width), bt = Math.max(last.y + last.height, x.y + x.height);
+        last.x = Math.min(last.x, x.x); last.y = Math.min(last.y, x.y); last.width = r - last.x; last.height = bt - last.y;
+      } else out.push({ ...x });
+    }
+    return out.slice(0, 4);
+  };
+  const pa = picked(a, td.added), pb = picked(b, td.removed);
+  const gotA = pa.got, gotB = pb.got;
+  const rowsA = rows(a, gotA), rowsB = rows(b, gotB);
+  const others = (s: Snapshot, got: Set<number>) => s.items!.map((it, i) => (got.has(i) ? null : it.box)).filter((x): x is Box => !!x);
+  const after: Mark[] = rowsA.map((r) => pad(r, a, others(a, gotA)));
+  const before: Mark[] = rowsB.map((r) => pad(r, b, others(b, gotB)));
+  const area = (x: Box) => x.width * x.height;
+  // The change the step is about: the biggest that is new after the fix, else the biggest gone from before.
+  const mainA = rowsA.length ? rowsA.indexOf([...rowsA].sort((x, y) => area(y) - area(x))[0]) : -1;
+  // What to zoom onto: the lines of it that can only be where they are (its time and its title,
+  // not a "View room" every row has), else all of it.
+  const zoomOf = (s: Snapshot, r: Box, only: Set<number>) => {
+    const inside = [...only].map((i) => s.items![i].box!).filter((x) => x.y >= r.y - 0.002 && x.y + x.height <= r.y + r.height + 0.002);
+    if (!inside.length) return r;
+    const x0 = Math.min(...inside.map((x) => x.x)), y0 = Math.min(...inside.map((x) => x.y));
+    return { x: x0, y: y0, width: Math.max(...inside.map((x) => x.x + x.width)) - x0, height: Math.max(...inside.map((x) => x.y + x.height)) - y0 };
+  };
+  let spotA: Spot | null = null, spotB: Spot | null = null;
+  if (mainA >= 0) { after[mainA].main = true; spotA = { bright: after[mainA], zoom: zoomOf(a, rowsA[mainA], pa.only) }; }
+  // Where the before run lacks the row the after run added: a ghost of it in the slot between the
+  // rows it would sit between, when the page above is laid out the same in both (the line just
+  // above stands where it stands in the other).
+  rowsA.forEach((r, k) => {
+    if (rowsB.some((x) => x.y < r.y + r.height && x.y + x.height > r.y)) return;
+    const above = a.items!.map((it, i) => ({ it, i })).filter(({ it, i }) => it.box && !gotA.has(i) && it.box.y + it.box.height <= r.y + 0.002)
+      .sort((x, y) => (y.it.box!.y + y.it.box!.height) - (x.it.box!.y + x.it.box!.height))[0];
+    if (!above) return;
+    const ab = above.it.box!, t = normLine(a.text[above.i]);
+    const same = b.items!.some((it, i) => it.box && normLine(b.text[i]) === t && Math.abs(it.box.y - ab.y) < 0.004 && Math.abs(it.box.x - ab.x) < 0.004);
+    if (!same) return;
+    // The slot: from just under the line above to just over the row that now follows it.
+    const vh = b.view?.height || b.height || 625, edge = 3 / vh;
+    const top = ab.y + ab.height + edge, bottom = r.y - edge;
+    if (bottom - top < 6 / vh) return;
+    const ghost: Mark = { x: after[k].x, y: top, width: after[k].width, height: bottom - top, gap: true };
+    if (k === mainA) { ghost.main = true; const z = spotA!.zoom; spotB = { bright: ghost, zoom: { x: z.x, width: z.width, y: ghost.y, height: ghost.height } }; }
+    before.push(ghost);
+  });
+  if (mainA < 0 && before.length) {
+    const m = before.indexOf([...before].sort((x, y) => area(y) - area(x))[0]);
+    before[m].main = true; spotB = { bright: before[m], zoom: before[m] };
+  }
+  return { before, after, spot: { before: spotB, after: spotA } };
+}
+
+/** A box padded outwards, 12 CSS pixels at the sides and 8 above and below, or by half the way to the nearest other line, whichever is less. */
+function pad(r: Box, s: Snapshot, others: Box[]): Box {
+  const vw = s.view?.width || s.width || 1000, vh = s.view?.height || s.height || 625;
+  const px = 12 / vw, py = 8 / vh;
+  const overlapsX = (o: Box) => o.x < r.x + r.width + px && o.x + o.width > r.x - px;
+  const overlapsY = (o: Box) => o.y < r.y + r.height + py && o.y + o.height > r.y - py;
+  const room = (gaps: number[], full: number) => Math.max(Math.min(full, ...gaps.filter((g) => g >= 0).map((g) => g / 2)), 0);
+  const up = room(others.filter(overlapsX).map((o) => r.y - (o.y + o.height)), py);
+  const down = room(others.filter(overlapsX).map((o) => o.y - (r.y + r.height)), py);
+  const left = room(others.filter(overlapsY).map((o) => r.x - (o.x + o.width)), px);
+  const right = room(others.filter(overlapsY).map((o) => o.x - (r.x + r.width)), px);
+  const x = Math.max(0, r.x - left), y = Math.max(0, r.y - up);
+  return { x, y, width: Math.min(1, r.x + r.width + right) - x, height: Math.min(1, r.y + r.height + down) - y };
+}
+
+/** Build the folder: index.html and the pictures it shows, made fresh every
+    time so nothing from an earlier page lingers in it. */
+export function buildFixShare(o: { root: string; outRoot: string; journey: string; before?: string; after?: string; name?: string; by?: string; notes?: boolean }): FixShare {
+  const runs = fixRuns(o.root, o.outRoot, o.journey, o);
+  const name = o.name ?? `fix-${o.journey}`.slice(0, 64);
+  if (!NAME.test(name)) throw new Error("the share's name must be kebab-case");
+  const dir = path.join(shareRoot(o.outRoot), name);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(dir, "v"), { recursive: true });
+  const copy = (from: string, as: string) => {
+    if (!fs.existsSync(from)) return null;
+    const file = `${as}${path.extname(from)}`;
+    fs.copyFileSync(from, path.join(dir, "v", file));
+    return `v/${file}`;
+  };
+  const view = fixView({ journey: o.journey, before: runs.before, after: runs.after, notes: o.notes, copy, root: o.root });
+  fs.writeFileSync(path.join(dir, "index.html"), fixPage(view, { by: o.by }));
+  return { name, dir, view };
+}
+
+/** When the two runs were, the date said once when it is the same, and the seconds when the minutes are. */
+export function twoTimes(a: string, b: string): { before: string; after: string; sameDay: boolean; day: string } {
+  const da = new Date(a), db = new Date(b);
+  const day = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const two = (n: number) => String(n).padStart(2, "0");
+  const sameMinute = Math.floor(da.getTime() / 60000) === Math.floor(db.getTime() / 60000);
+  const t = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}${sameMinute ? `:${two(d.getSeconds())}` : ""}`;
+  const sameDay = day(da) === day(db);
+  return sameDay ? { before: t(da), after: t(db), sameDay, day: day(da) } : { before: `${day(da)} at ${t(da)}`, after: `${day(db)} at ${t(db)}`, sameDay, day: "" };
+}
+const when = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} at ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+const runWords = (r: FixRun, steps: FixStep[], side: "before" | "after") => {
+  const stop = steps.map((s) => s[side]).find((x): x is Extract<FixSide, { n: number }> => !!x && "n" in x && x.result !== "pass");
+  return r.failed ? (stop ? `failed at step ${stop.n}` : "did not finish") : "every step passed";
+};
+
+/** What to tell the person once the folder is made. */
+export function fixShareReport(s: FixShare, o: { notes?: boolean } = {}): string[] {
+  const v = s.view;
+  return [
+    v.before
+      ? `✓ client view of ${quoted(v.title)} · before the fix: ${when(v.before.at)}, ${runWords(v.before, v.steps, "before")} · after: ${when(v.after.at)}, ${runWords(v.after, v.steps, "after")}`
+      : `✓ client view of ${quoted(v.title)} · no run from before the fix was recorded, so it shows how it works now (${when(v.after.at)}, ${runWords(v.after, v.steps, "after")})`,
+    `  ${v.headline}`,
+    `  ${s.dir}${path.sep}index.html`,
+    o.notes ? "  Your notes on these runs are on the page." : "  Your notes are not on the page (--notes puts them there).",
+    `  ${PUT_IT_ONLINE}`,
+  ];
+}
+
+const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** The step where the two runs differ, brought forward when it is shown: the one the page opens
+    on when it has a change marked, else the first that has; none without a before. */
+function diffAt(v: FixView): number {
+  const marked = (st: FixStep) => [st.before, st.after].some((x) => !!x && "spot" in x && !!x.spot);
+  return v.steps[v.start] && marked(v.steps[v.start]) ? v.start : v.steps.findIndex(marked);
+}
+
+/** Retake's drawn arrow, the one its demos use (assets/cursor-arrow.png), inline in the page. */
+function cursorArrow(): string {
+  return `data:image/png;base64,${fs.readFileSync(path.join(HERE, "..", "..", "assets", "cursor-arrow.png")).toString("base64")}`;
+}
+
+/** The header's theme button, as the window has it (src/ui/brand.js), remembered apart from the window's own. */
+function themeSource(): string {
+  const js = fs.readFileSync(path.join(HERE, "..", "ui", "brand.js"), "utf8");
+  const m = /\(function \(\) \{\n  const KEY = 'retake-theme'[\s\S]*?\n\}\)\(\);/.exec(js);
+  if (!m) throw new Error("the window's theme button is missing from brand.js");
+  return m[0].replace("'retake-theme'", "'retake-review-theme'");
+}
+
+/** The page, as the client demo Gleb approved (site/check-the-fix.html's
+    client view, as it was revised for the client): one sentence, one Play
+    with the steps beside it, the two runs side by side, and two replies.
+    Everything else is in the ⋯ menu. Every word came from the journey, its
+    runs or this file: it goes in as JSON and onto the page as text, never
+    as markup. */
+export function fixPage(v: FixView, o: { by?: string } = {}): string {
+  const data = JSON.stringify({ title: v.title, headline: v.headline, okReply: v.okReply, steps: v.steps, start: v.start, before: !!v.before, fixedAt: v.fixedAt, failing: v.after.failed, diffAt: diffAt(v), extent: v.extent })
+    .replace(/</g, "\\u003c").replace(/[\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0).toString(16));
+  const x = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 10M5 15L15 5"/></svg>';
+  const close = (what: string) => `<button class="icon" type="button" aria-label="Close ${what}" data-dismiss>${x}</button>`;
+  const frame = (k: "before" | "after", label: string) => `<div class="rt-win frame" id="${k}Shell"><div class="rt-win-top"><div class="rt-dots" aria-hidden="true"><i></i><i></i><i></i></div><span class="rt-label">${label}</span><span class="status" id="${k}Status"></span></div><div class="appbody"><button class="shot" id="${k}View" type="button"><span class="zoomer" id="${k}Zoom"><img class="capture" alt="" id="${k}Pic"><img class="capture next" alt="" id="${k}Next" aria-hidden="true"><span class="spot" id="${k}Spot" aria-hidden="true"></span><span class="marks" id="${k}Marks" aria-hidden="true"></span><span class="cursor" id="${k}Cursor" aria-hidden="true"><img alt="" src="${cursorArrow()}"><i class="ripple"></i></span></span></button><span class="failframe" id="${k}Fail" hidden><span class="failwhy"></span></span><p class="absent" id="${k}Absent" hidden></p></div><ul class="notes" id="${k}Notes" hidden></ul></div>`;
+  const checked = v.before
+    ? (() => { const t = twoTimes(v.before.at, v.after.at); return `Retake Watch ran the same test, ${quoted(v.title)}, in a real browser twice${t.sameDay ? ` on ${t.day}: before the fix at ${t.before} and after it at ${t.after}` : `: before the fix on ${t.before} and after it on ${t.after}`}. It compared every step of the two runs: whether it passed, the words on the page and the picture. ${v.sub.replace(/^Retake Watch compared both runs of “[^”]*”\. /, "")}`; })()
+    : `Retake Watch ran the test ${quoted(v.title)} in a real browser on ${when(v.after.at)}. ${NO_BEFORE}${v.againstNormal ? " What is marked is where it differs from the run accepted as normal, when that step passed." : ""}`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Retake Watch | ${esc(v.title)}</title>
+${markFavicon()}
+<script>try { const t = localStorage.getItem('retake-review-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<style>
+${brandCss()}
+${PAGE_CSS}
+</style>
+</head>
+<body class="client${v.before ? "" : " alone"}">
+<header class="rt-top"><div class="rt-brand">${markSvg(27)}<span>Retake</span></div><div class="rt-areas"><span class="watch">Watch</span></div><span class="rt-sp"></span><div class="nav"><span class="rt-label">Client review</span><button class="icon" id="more" type="button" aria-label="More options" aria-expanded="false" aria-controls="menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg></button><div class="menu" id="menu" hidden><button id="method" type="button"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9v5" stroke-linecap="round"/><circle cx="10" cy="6.3" r=".6" fill="currentColor"/></svg>How it works</button><button class="rt-theme" id="theme" type="button" aria-label="Theme"></button></div></div></header>
+<main>
+<noscript><p class="no-js">Turn on JavaScript to step through the runs.</p></noscript>
+<div class="intro"><h1 id="headline">${esc(v.headline)}</h1>${v.before ? (v.line ? `<p class="sub">${esc(v.line)}</p>` : "") : `<p class="sub">${esc(NO_BEFORE)}${v.line ? ` ${esc(v.line)}` : ""}</p>`}</div>
+<div id="player" role="group" aria-label="${v.before ? "Play both runs together" : "Play the run"}"><button id="play" class="rt-btn go" type="button" aria-controls="pair"></button><div class="rail" id="rail" aria-label="Choose a step"></div></div>
+<p class="stepname" id="stepName" aria-hidden="true"></p>
+<section class="pair" id="pair" aria-label="${v.before ? "The run before the fix and the run after it" : "How it works now"}">${v.before ? frame("before", "Before the fix") + frame("after", "After the fix") : frame("after", "Now")}</section>
+<p class="rt-sr" id="announce" aria-live="polite"></p>
+<div class="actions">${v.after.failed ? '<button class="quiet" id="ok" type="button">Looks right</button><button class="rt-btn go" id="issue" type="button">Still an issue</button>' : '<button class="quiet" id="issue" type="button">Still an issue</button><button class="rt-btn go" id="ok" type="button">Looks right</button>'}</div>
+</main>
+<dialog id="noteModal" aria-labelledby="noteTitle"><div class="dialoghead"><h2 id="noteTitle">Your reply</h2>${close("reply")}</div><div class="dialogbody"><label id="noteLabel" class="rt-sr" for="note">Your reply</label><textarea rows="4" maxlength="600" id="note"></textarea><div class="replyrow"><p class="caption" id="replyState" role="status">Paste in your chat or email.</p><button class="rt-btn go" id="copy" type="button">Copy reply</button></div></div></dialog>
+<dialog id="largeModal" aria-labelledby="modalTitle"><div class="dialoghead"><h2 id="modalTitle"></h2>${close("image")}</div><img id="large" alt=""></dialog>
+<dialog id="about" aria-labelledby="aboutTitle"><div class="dialoghead"><h2 id="aboutTitle">How it works</h2>${close("explanation")}</div><div class="dialogbody">
+${o.by ? `<p>Shared with you by ${esc(o.by)}.</p>` : ""}<p>${esc(checked)}</p>
+<p>Play steps through the captures of ${v.before ? "both runs together" : "the run"}. Select a picture to see it larger.</p>
+<p class="caption">The pictures are the runs’ own: anything the test hides, like a password, stays hidden. Replies are copied, not sent.</p>
+<p class="caption">Retake is open source. <a href="https://www.useretake.app" rel="noreferrer">useretake.app</a></p>
+</div></dialog>
+<script>${themeSource()}</script>
+<script>
+'use strict';
+const V = ${data};
+const $ = (id) => document.getElementById(id);
+const slots = V.before ? ['before', 'after'] : ['after'];
+const last = V.steps.length - 1;
+const ICON = {
+  play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M5.5 3a.7.7 0 0 1 1.05-.61l11 7a.72.72 0 0 1 0 1.22l-11 7a.7.7 0 0 1-1.05-.61z"/></svg>',
+  pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M4.5 3h4v14h-4zM11.5 3h4v14h-4z"/></svg>',
+  pass: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>',
+  fail: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" aria-hidden="true"><path d="M5.5 5.5l9 9M5.5 14.5l9-9"/></svg>',
+};
+let step = V.start, timer = null, fromStart = false, finished = false, poster = true, begun = false;
+
+// The rail: every step by its name; a click shows it.
+const stops = V.steps.map((s, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'stop'; b.setAttribute('aria-label', 'Step ' + (i + 1) + ': ' + s.name); b.title = s.name;
+  b.innerHTML = '<span class="pip"></span><span class="nm"></span>';
+  b.querySelector('.nm').textContent = s.name;
+  b.onclick = () => select(i);
+  return b;
+});
+stops.forEach((b, i) => { if (i) { const l = document.createElement('span'); l.className = 'rail-line'; l.setAttribute('aria-hidden', 'true'); $('rail').appendChild(l); } $('rail').appendChild(b); });
+const lines = [...document.querySelectorAll('.rail-line')];
+// One layout of the rail for the whole page, decided by the width alone and never step by step, so
+// nothing under it moves while it plays: every name on the rail when they all fit, else its dots
+// with the step's name on a line of its own under them (always so on a phone).
+function fit() {
+  const r = $('rail');
+  document.body.classList.remove('compact2');
+  if (matchMedia('(max-width: 740px)').matches || r.scrollWidth > r.clientWidth + 1) document.body.classList.add('compact2');
+}
+
+function playLabel() {
+  const playing = timer !== null, label = playing ? 'Pause' : finished && step === last ? 'Replay' : 'Play';
+  $('play').innerHTML = '<span class="symbol">' + ICON[playing ? 'pause' : 'play'] + '</span><span></span>';
+  $('play').lastChild.textContent = label;
+  $('play').title = label + (V.before ? ' both runs together' : ' the run');
+}
+// The rail: the step being shown, and (once something has played) how far it has got.
+function rail(i) {
+  stops.forEach((b, k) => { if (k === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); b.classList.toggle('past', !poster && k < i); });
+  lines.forEach((l, k) => l.style.setProperty('--fill', !poster && k < i ? '1' : '0'));
+  $('stepName').textContent = 'Step ' + (i + 1) + ' · ' + V.steps[i].name;
+}
+// A window's picture, at once, or (soft) through a crossfade.
+function picture(k, d, soft) {
+  const pic = $(k + 'Pic'), next = $(k + 'Next');
+  if (!d || d.absent || !d.pic) return Promise.resolve();
+  if (!soft || pic.getAttribute('src') === d.pic) { pic.src = d.pic; next.classList.remove('in'); return Promise.resolve(); }
+  return new Promise((done) => {
+    const go = () => {
+      next.classList.add('in');
+      setTimeout(async () => {
+        pic.src = d.pic;
+        try { await pic.decode(); } catch (e) {}
+        next.classList.remove('in'); done();
+      }, FADE);
+    };
+    next.onload = go; next.onerror = go; next.src = d.pic;
+    if (next.complete && next.naturalWidth) { next.onload = null; go(); }
+  });
+}
+// The rest of a window for a step: its words, its marks, or why there is nothing.
+function frames(i) {
+  const s = V.steps[i], said = [];
+  // Each frame is as tall as the pages' content, the empty page under it cropped.
+  const shown = slots.map((x) => s[x]).find((x) => x && x.ratio);
+  for (const k of slots) { const ab = $(k + 'Shell').querySelector('.appbody'); if (shown) ab.style.setProperty('--frame', String(shown.ratio / (V.extent || 1))); else ab.style.removeProperty('--frame'); }
+  for (const k of slots) {
+    const d = s[k], has = d && !d.absent && d.pic;
+    const shell = $(k + 'Shell'), st = $(k + 'Status'), marks = $(k + 'Marks'), absent = $(k + 'Absent'), notes = $(k + 'Notes');
+    shell.dataset.result = d && !d.absent ? d.tone : '';
+    st.innerHTML = '';
+    if (d && !d.absent) { if (d.result === 'pass' || d.result === 'fail') st.innerHTML = ICON[d.result]; const w = document.createElement('span'); w.className = 'long'; w.textContent = d.status; st.appendChild(w); const sh = document.createElement('span'); sh.className = 'short'; sh.textContent = d.short; st.appendChild(sh); st.title = d.line; }
+    $(k + 'View').hidden = !has; absent.hidden = !!has;
+    marks.innerHTML = '';
+    $(k + 'Fail').hidden = true;
+    if (has) {
+      $(k + 'Pic').alt = (k === 'before' ? 'Before the fix. ' : V.before ? 'After the fix. ' : '') + 'Step ' + d.n + ': ' + s.name + '. ' + d.line;
+      $(k + 'View').setAttribute('aria-label', 'See larger: ' + (k === 'before' ? 'before the fix, ' : V.before ? 'after the fix, ' : '') + s.name);
+      // With no run to compare, where it failed is the whole screen it stopped on: framed, and why.
+      const fail = $(k + 'Fail');
+      fail.hidden = !(!V.before && d.result === 'fail' && !(d.marks && d.marks.length));
+      if (!fail.hidden) fail.firstChild.textContent = d.status;
+      for (const m of d.marks || []) {
+        const e = document.createElement('span');
+        e.className = (m.gap ? 'ghost ' : 'bracket ') + (d.tone || 'changed') + (m.main ? ' main' : '');
+        const z = d.spot && d.spot.zoom;
+        if (z && m.width) e.style.setProperty('--at', Math.max(1, (z.x - m.x) * 100) + '%');
+        if (m.gap) { const t = document.createElement('span'); t.className = 'gaplabel'; t.textContent = 'Missing here'; e.appendChild(t); }
+        else if (m.main && d.tone === 'pass') { const t = document.createElement('span'); t.className = 'addlabel'; t.textContent = 'Added'; e.appendChild(t); }
+        Object.assign(e.style, { left: m.x * 100 + '%', top: m.y * 100 + '%', width: m.width * 100 + '%', height: m.height * 100 + '%' });
+        marks.appendChild(e);
+      }
+    } else {
+      absent.textContent = d && d.absent ? d.absent : 'No picture was kept of this step.';
+      const other = slots.map((x) => s[x]).find((x) => x && x.ratio);
+      absent.style.aspectRatio = other ? String(other.ratio / (V.extent || 1)) : '';
+    }
+    notes.hidden = !(d && d.notes && d.notes.length); notes.innerHTML = '';
+    if (d && d.notes) for (const t of d.notes) { const li = document.createElement('li'); li.textContent = 'Note: ' + t; notes.appendChild(li); }
+    said.push((k === 'before' ? 'Before the fix: ' : V.before ? 'After the fix: ' : '') + (d ? (d.absent || d.line) : ''));
+  }
+  $('announce').textContent = 'Step ' + (i + 1) + ', ' + s.name + '. ' + said.join(' ');
+  // The address keeps the step, so a link can point at one; it never adds to Back.
+  try { const h = '#step-' + (i + 1); if (location.hash !== h) history.replaceState(null, '', h); } catch (e) {}
+}
+// The camera: both windows always get the same point and scale, so their rows line up. It is
+// centred on what it looks at, never shows past a picture's edge, and keeps all of it in the frame.
+function camera(box, most, instant) {
+  let t = '';
+  // How much of a picture's height its frame shows: the content's extent, or less where the frame
+  // is capped to fit the screen.
+  const ab = $('afterShell').querySelector('.appbody'), im = $('afterPic');
+  const E = ab && im && im.clientHeight ? Math.min(1, ab.clientHeight / im.clientHeight) : (V.extent || 1);
+  if (box) {
+    const f = Math.max(1, Math.min(most, 0.96 / box.width, 0.9 * E / box.height));
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    const tx = Math.max(1 - f, Math.min(0, 0.5 - f * cx)), ty = Math.max(E - f, Math.min(0, E / 2 - f * cy));
+    if (f > 1.001) t = 'translate(' + tx * 100 + '%,' + ty * 100 + '%) scale(' + f + ')';
+  }
+  for (const k of slots) { const z = $(k + 'Zoom'); z.classList.toggle('instant', !!instant); if (instant) void z.offsetWidth; z.style.transform = t; }
+}
+const union = (bs) => { bs = bs.filter(Boolean); if (!bs.length) return null; const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y)); return { x, y, width: Math.max(...bs.map((b) => b.x + b.width)) - x, height: Math.max(...bs.map((b) => b.y + b.height)) - y }; };
+// The camera on a picture: eased a little closer toward where the next press happens on it (the
+// press of step i is made on the picture of step i - 1), so the app can be read and the cursor has
+// little way to go. A picture nothing is pressed on stays whole.
+function pressArea(i, stayed) {
+  const s = V.steps[i];
+  if (!s) return null;
+  const d = (s.after && !s.after.absent && s.after.acts.length ? s.after : s.before && !s.before.absent ? s.before : null);
+  const acts = d && d.acts ? d.acts.filter((a) => !stayed || a.stays) : [];
+  if (!acts.length) return null;
+  // The point pressed and the start of the control it was on, so the words it starts with are never
+  // cut: on a wide control (a whole row) that means less zoom, never a cropped name.
+  const pad = 0.14;
+  return union(acts.flatMap((a) => [{ x: a.x - pad, y: a.y - pad, width: pad * 2, height: pad * 2 },
+    a.box ? { x: Math.max(0, a.box.x - 0.02), y: a.box.y, width: Math.max(0.01, a.x - a.box.x + 0.02), height: a.box.height } : null]));
+}
+// While a step's result holds: what it touched (now showing what it did, like the words it typed)
+// and where the next press will be, together.
+function holdArea(i) { return union([pressArea(i, true), pressArea(i + 1)]); }
+// The moment of difference: the rest of each picture recedes, the change stays bright, and both
+// windows come in onto the changed row's start. Any other step: no dimming.
+function spot(i, on, instant) {
+  const zoom = [];
+  for (const k of slots) {
+    const d = V.steps[i] && V.steps[i][k], sp = $(k + 'Spot');
+    const s = on && d && !d.absent && d.spot;
+    $(k + 'Shell').classList.toggle('spotlit', !!s);
+    sp.classList.toggle('instant', !!instant);
+    if (!s) { sp.classList.remove('on'); continue; }
+    const b = s.bright;
+    Object.assign(sp.style, { left: b.x * 100 + '%', top: b.y * 100 + '%', width: b.width * 100 + '%', height: b.height * 100 + '%' });
+    sp.classList.add('on');
+    zoom.push(s.zoom);
+  }
+  if (on) {
+    // The row's own leading lines (its time, its title, the New tag), wide enough to read the
+    // "Missing here" and "Added" beside them; its far end may be cropped.
+    const z = union(zoom);
+    camera(z && { x: Math.max(0, z.x - 0.02), y: z.y - 0.03, width: Math.max(z.width + 0.04, 0.42), height: z.height + 0.06 }, ZOOM, instant);
+  }
+}
+let spotTimer = null;
+// A step, at once: what pressing it on the rail, the arrows, or a link does.
+// Drawn in its final state, with no movement: the opening frame, and a step pressed on the rail.
+function show(i) {
+  clearTimeout(spotTimer);
+  step = i;
+  hideCursors();
+  rail(i);
+  for (const k of slots) picture(k, V.steps[i][k], false);
+  frames(i);
+  spot(i, false, true);
+  if (i === V.diffAt) spot(i, true, true); else camera(holdArea(i), CAM, true);
+  playLabel();
+}
+
+// The cursor: Retake's arrow, moved to what the step pressed on the screen before it, and a click.
+const cursors = {};
+for (const k of slots) cursors[k] = { x: 0.5, y: 0.62 };
+function hideCursors() { for (const k of slots) $(k + 'Cursor').classList.remove('on'); }
+async function cursor(k, acts, tok) {
+  const c = $(k + 'Cursor'), at = cursors[k];
+  if (!acts || !acts.length) return;
+  c.classList.add('instant'); Object.assign(c.style, { left: at.x * 100 + '%', top: at.y * 100 + '%' });
+  void c.offsetWidth; c.classList.remove('instant'); c.classList.add('on');
+  for (const a of acts) {
+    await wait(120, tok);
+    Object.assign(c.style, { left: a.x * 100 + '%', top: a.y * 100 + '%' });
+    cursors[k] = { x: a.x, y: a.y };
+    await wait(MOVE, tok);
+    if (a.click) { c.classList.remove('click'); void c.offsetWidth; c.classList.add('click'); await wait(CLICK, tok); }
+  }
+}
+const FADE = 260, MOVE = 650, CLICK = 420, HOLD = 3800, DIFF = 6000, ZOOM = 2, CAM = 1.35;
+let run = 0;
+const wait = (ms, tok) => new Promise((ok, no) => setTimeout(() => (tok === run ? ok() : no(new Error('stopped'))), ms));
+// One step, played: the cursor does what the step did on the screen before it, the result fades in,
+// and it holds long enough to read; the step where the runs differ holds longest and comes forward.
+async function playStep(i, tok) {
+  const t0 = Date.now();
+  spot(step, false);
+  rail(i);
+  const s = V.steps[i];
+  // The camera is already on where this step presses: it went there while the screen before held.
+  await Promise.all(slots.map((k) => cursor(k, s[k] && !s[k].absent ? s[k].acts : [], tok)));
+  step = i;
+  await Promise.all(slots.map((k) => picture(k, s[k], true)));
+  hideCursors();
+  frames(i);
+  if (tok !== run) throw new Error('stopped');
+  if (i === V.diffAt) { await wait(300, tok); spot(i, true); await wait(DIFF - 300, tok); }
+  else { await wait(500, tok); camera(holdArea(i), CAM, false); await wait(Math.max(2100, HOLD - (Date.now() - t0)), tok); }
+}
+function stop() { run++; timer = null; hideCursors(); playLabel(); }
+// Play, Pause while playing, Play again when paused. Only a run played to its end earns Replay.
+async function play() {
+  if (timer !== null) { stop(); return; }
+  const tok = ++run;
+  let from = poster || step === last || !begun ? 0 : step + 1;
+  if (from === 0) { fromStart = true; finished = false; }
+  // From the opening frame (or the end), step 1 is drawn at once in both windows, its pictures,
+  // words and camera together: nothing of the step it was on lingers or fades over it.
+  if (from === 0) { step = 0; hideCursors(); rail(0); for (const k of slots) picture(k, V.steps[0][k], false); frames(0); spot(0, false, true); camera(null, 1, true); }
+  poster = false; begun = true; timer = tok; playLabel();
+  try {
+    for (let i = from; i <= last; i++) await playStep(i, tok);
+    if (tok !== run) return;
+    timer = null; begun = false; if (fromStart) finished = true; playLabel();
+  } catch (e) { /* paused, or a step was chosen */ }
+}
+function select(i) { stop(); fromStart = false; poster = false; begun = false; show(Math.max(0, Math.min(last, i))); }
+$('play').onclick = play;
+document.addEventListener('visibilitychange', () => { if (document.hidden && timer !== null) stop(); });
+addEventListener('hashchange', () => { const m = /^#step-(\\d+)$/.exec(location.hash); if (m && Number(m[1]) - 1 !== step) select(Number(m[1]) - 1); });
+
+// The two replies: the step is written in, the note is the client's, and it is copied, never sent.
+const drafts = {};
+let replyKey = '';
+function answer(which) {
+  stop();
+  replyKey = which + step;
+  const s = V.steps[step], n = (s.after && s.after.n) || step + 1;
+  const where = '“' + V.title + '” · Step ' + n + ' · ' + s.name;
+  const text = which === 'ok' ? (step === V.fixedAt ? 'Looks right. ' + V.headline : 'Looks right.') : 'I still see an issue here.';
+  $('note').value = drafts[replyKey] ?? where + '\\n' + text;
+  $('noteLabel').textContent = which === 'ok' ? 'Approval for step ' + n : 'Issue at step ' + n;
+  clearReply();
+  $('noteModal').showModal();
+  if (which === 'ok') $('copy').focus({ preventScroll: true });
+  else { $('note').focus({ preventScroll: true }); $('note').setSelectionRange($('note').value.length, $('note').value.length); }
+}
+function clearReply() { $('copy').disabled = !$('note').value.trim(); $('replyState').textContent = 'Paste in your chat or email.'; $('copy').textContent = 'Copy reply'; }
+$('note').oninput = () => { drafts[replyKey] = $('note').value; clearReply(); };
+$('ok').onclick = () => answer('ok');
+$('issue').onclick = () => answer('issue');
+$('copy').onclick = async () => {
+  const msg = $('note').value.trim();
+  try { await navigator.clipboard.writeText(msg); $('copy').textContent = 'Copied'; $('replyState').textContent = 'Copied, not sent.'; }
+  catch (e) { $('replyState').textContent = 'Copy the selected text by hand.'; $('note').focus(); $('note').select(); $('copy').textContent = 'Select reply'; }
+};
+
+// A picture, larger.
+for (const k of slots) $(k + 'View').onclick = () => {
+  stop();
+  $('large').src = $(k + 'Pic').src; $('large').alt = $(k + 'Pic').alt;
+  $('modalTitle').textContent = (k === 'before' ? 'Before the fix · ' : V.before ? 'After the fix · ' : '') + V.steps[step].name;
+  $('largeModal').showModal();
+};
+for (const b of document.querySelectorAll('[data-dismiss]')) b.onclick = () => b.closest('dialog').close();
+for (const d of document.querySelectorAll('dialog')) d.onclick = (e) => { const r = d.getBoundingClientRect(); if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close(); };
+
+// ⋯: How it works, and the theme.
+function menu(open) { $('menu').hidden = !open; $('more').setAttribute('aria-expanded', String(open)); if (open) { stop(); $('method').focus({ preventScroll: true }); } }
+$('more').onclick = () => menu($('menu').hidden);
+$('method').onclick = () => { menu(false); $('more').focus({ preventScroll: true }); $('about').showModal(); };
+document.addEventListener('click', (e) => { if (!e.target.closest('.nav')) menu(false); });
+document.addEventListener('focusin', (e) => { if (!e.target.closest('.nav')) menu(false); });
+// ← and → step through, unless a dialog or the menu is open, or the client is typing.
+document.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape' && !$('menu').hidden) { menu(false); $('more').focus(); return; }
+  const t = e.target;
+  if (!$('menu').hidden || e.metaKey || e.ctrlKey || e.altKey || (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT'))) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); select(step + (e.key === 'ArrowLeft' ? -1 : 1)); }
+});
+addEventListener('resize', fit);
+// The camera depends on how tall the frames are, known once a picture is drawn: set it again then,
+// and when the screen changes size, while nothing plays.
+const recamera = () => { if (timer !== null) return; if (step === V.diffAt) spot(step, true, true); else camera(holdArea(step), CAM, true); };
+$('afterPic').addEventListener('load', recamera);
+addEventListener('resize', recamera);
+const m = /^#step-(\\d+)$/.exec(location.hash), at = m ? Number(m[1]) - 1 : -1;
+show(at >= 0 && at <= last ? at : V.start);
+fit();
+</script>
+</body>
+</html>
+`;
+}
+
+/** The client demo's look (site/check-the-fix.html), for real runs. */
+const PAGE_CSS = `
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation;border:0;background:none;padding:0}
+button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--amber-ink);outline-offset:3px}button:disabled{cursor:default;opacity:.42}button:active:not(:disabled){transform:translateY(1px)}
+figure,h1,h2,p{margin:0}svg{flex:none;display:block}p{text-wrap:pretty}h1{text-wrap:balance}a{color:inherit}
+body{--wrap:1000px;--ctrl:44px}@media(min-width:1440px){body{--wrap:1280px}}
+.rt-top{height:66px;position:relative;gap:23px;padding:0 max(28px,calc((100% - var(--wrap))/2))}.rt-brand{font-size:20px;gap:9px}
+.watch{font-size:14px;font-weight:550;border-bottom:2px solid var(--amber);display:flex;align-items:center;margin-bottom:-1px;padding-top:2px}
+.nav{display:flex;align-items:center;gap:7px;position:relative}.nav .rt-label{font-size:10px;color:var(--muted)}
+.icon,.quiet{display:inline-flex;justify-content:center;align-items:center;gap:7px;min-height:40px;padding:0 8px;border-radius:6px;color:var(--muted);font:540 14px/1.25 var(--sans)}
+.icon{height:38px;width:38px;padding:0}.icon:hover:not(:disabled),.quiet:hover:not(:disabled){color:var(--ink);background:var(--soft)}.nav .icon{margin-right:-8px;color:var(--ink)}
+.menu{position:absolute;right:-4px;top:calc(100% + 4px);background:var(--panel);padding:6px;border:1px solid var(--line-dark);border-radius:10px;box-shadow:var(--shadow);min-width:184px;z-index:50}
+.menu button{width:100%;height:42px;display:flex;align-items:center;justify-content:flex-start;gap:10px;text-align:left;padding:0 12px;font-size:14px;font-weight:480;white-space:nowrap;border-radius:5px}
+.menu button:hover{background:var(--soft)}.menu svg{color:var(--muted)}.menu .rt-theme{border:0;color:var(--ink);font-family:var(--sans);display:flex}.menu .rt-theme:after{content:attr(aria-label)}
+main{margin:0 auto;width:min(var(--wrap),calc(100% - 56px));padding:clamp(18px,3.2vh,44px) 0 22px}
+.intro{margin-bottom:18px}.intro h1{font-size:clamp(36px,4.35vw,48px);font-weight:640;letter-spacing:-.052em;line-height:1.09;overflow-wrap:anywhere}
+.sub{margin-top:10px;font-size:16px;color:var(--muted);max-width:640px}
+.rt-win{border-radius:11px;box-shadow:var(--shadow-sm);overflow:hidden;background:var(--panel)}.rt-win-top{height:40px;padding:0 16px;gap:11px}
+.rt-dots i{width:7px;height:7px}.rt-win-top .rt-label{font-size:11px;letter-spacing:.055em;color:var(--ink);flex:none}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}.alone .pair{grid-template-columns:minmax(0,680px)}
+.alone .pair{justify-content:center}.alone .actions{max-width:680px;margin-left:auto;margin-right:auto}
+.appbody{position:relative;background:var(--soft);overflow:hidden;width:100%;aspect-ratio:var(--frame,auto);max-height:max(280px,calc(100vh - 400px))}
+.failframe{position:absolute;inset:6px;border:2px solid #b5432f;border-radius:8px;pointer-events:none;z-index:3}
+.failwhy{position:absolute;left:10px;bottom:10px;padding:2px 8px;border-radius:4px;background:#fffefa;color:#b5432f;font:650 12px/1.35 var(--sans);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.shot{cursor:zoom-in;position:relative;display:block;width:100%}.shot:focus-visible{outline-offset:-3px}.capture{display:block;width:100%;height:auto;pointer-events:none}
+/* Each picture sits in a layer that can ease in onto the change; the next picture fades in over it. */
+.zoomer{position:relative;display:block;transform-origin:0 0;transition:transform .65s cubic-bezier(.3,.7,.2,1)}.zoomer.instant{transition:none}
+.capture.next{position:absolute;inset:0;opacity:0}.capture.next.in{opacity:1;transition:opacity .26s cubic-bezier(.75,0,.25,1)}
+.spot{position:absolute;border-radius:7px;pointer-events:none;opacity:0;z-index:2;box-shadow:0 0 0 4000px rgba(251,250,247,.62);transition:opacity .5s ease}.spot.on{opacity:1}.spot.instant{transition:none}
+.spotlit .bracket:not(.main){opacity:.55}
+.cursor{position:absolute;width:4%;min-width:13px;z-index:6;pointer-events:none;opacity:0;transform:translate(-14%,-8%);transition:left .65s cubic-bezier(.3,.7,.2,1),top .65s cubic-bezier(.3,.7,.2,1),opacity .25s}
+.cursor.instant{transition:none}.cursor.on{opacity:1}.cursor img{display:block;width:100%;height:auto;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.25))}
+.cursor .ripple{position:absolute;left:14%;top:8%;width:300%;aspect-ratio:1;border-radius:50%;border:3px solid #dda547;background:rgba(221,165,71,.32);box-shadow:0 0 0 1px rgba(138,96,30,.25);transform:translate(-50%,-50%) scale(.25);opacity:0;z-index:-1}
+.cursor.click .ripple{animation:ripple .5s ease-out}@keyframes ripple{0%{opacity:1;transform:translate(-50%,-50%) scale(.25)}55%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+.marks{position:absolute;inset:0;pointer-events:none}
+.bracket{position:absolute;pointer-events:none;border:2px solid var(--amber);border-radius:7px;z-index:3}.bracket.pass{border-color:var(--pass)}.bracket.fail{border-color:var(--fail)}
+/* Over the app's own (light) picture, so in the light theme's colours whatever the page's theme. */
+.bracket.main.pass{background:rgba(93,111,72,.18)}
+.addlabel{position:absolute;left:var(--at,10%);top:0;transform:translateY(-118%);padding:0 5px;border-radius:3px;background:#fffefa;color:#4a5c37;font:650 10px/1.3 var(--sans);letter-spacing:.01em;white-space:nowrap}.bracket.main.fail{background:rgba(181,67,47,.10)}
+.ghost{position:absolute;pointer-events:none;z-index:3;border:1.5px dashed #b5432f;border-radius:6px;background:rgba(181,67,47,.09);display:flex;align-items:center;padding-left:var(--at,10%)}
+.ghost:not(.fail){border-color:#8a601e;background:rgba(221,165,71,.12)}
+.gaplabel{color:#b5432f;font:650 10px/1.1 var(--sans);letter-spacing:.01em;white-space:nowrap}
+.ghost:not(.fail) .gaplabel{color:#8a601e}
+.status .short{display:none}
+.absent{margin:0;display:grid;place-items:center;min-height:140px;aspect-ratio:16/10;padding:24px;text-align:center;color:var(--muted);font-size:14px}
+.notes{margin:0;padding:8px 16px 10px;list-style:none;font-size:13px;color:var(--amber-ink);border-top:1px solid var(--line)}
+.status{margin-left:auto;min-width:0;font-size:13px;line-height:1.2;font-weight:550;letter-spacing:-.1px;display:inline-flex;align-items:center;gap:6px;color:var(--muted);white-space:nowrap}
+.status span{overflow:hidden;text-overflow:ellipsis}.status svg{width:15px;height:15px}
+.frame[data-result=fail] .status{color:var(--fail)}.frame[data-result=pass] .status{color:var(--pass)}.frame[data-result=changed] .status{color:var(--amber-ink)}
+#player{display:flex;align-items:center;gap:25px;margin:0 0 14px}
+#play{width:110px;flex:none;height:var(--ctrl);min-height:var(--ctrl);line-height:1;display:inline-flex;justify-content:center;align-items:center;font-size:14px;gap:9px;padding:0 12px;border-radius:7px}
+#play svg{color:var(--amber);width:17px;height:17px}#play .symbol{width:18px;height:20px;display:grid;place-items:center}
+.rail{display:flex;align-items:center;gap:15px;flex:1;min-width:0}
+.rail-line{height:2px;flex:1;min-width:12px;background:var(--line);position:relative;border-radius:2px;overflow:hidden}
+.rail-line:before{content:'';display:block;height:100%;background:var(--amber);transform:scaleX(var(--fill,0));transform-origin:left}
+.stop{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;line-height:1.1;font-size:14px;letter-spacing:-.1px;font-weight:530;color:var(--muted);border-radius:4px;white-space:nowrap;flex:none}
+.stop .pip{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--line-dark);background:var(--paper);flex:none}
+.stop[aria-current=step],.stop:hover{color:var(--ink)}.stop:hover .pip{border-color:var(--amber-ink)}
+.stop[aria-current=step] .pip{background:var(--amber);border-color:var(--amber);box-shadow:0 0 0 4px var(--amber-soft)}
+.stop.past .pip{background:var(--amber);border-color:var(--amber)}.stop.past{color:var(--ink-hover)}
+/* Too many names for the width, and always on a phone: the rail is its dots, and the step shown
+   is named on a line of its own under it, its height kept, so nothing moves from step to step. */
+.stepname{display:none}.compact2 .rail{gap:6px}.compact2 .rail-line{min-width:8px}.compact2 .stop{min-width:16px}
+.compact2 .rail .nm{display:none}
+.compact2 .stepname{display:block;margin:-10px 0 14px;font-size:14px;font-weight:550;letter-spacing:-.1px;color:var(--ink);height:1.45em;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actions{display:flex;align-items:center;justify-content:flex-end;gap:15px;margin-top:14px}
+.rt-btn{min-height:var(--ctrl);padding:0 18px;font-size:14px;border-radius:7px}.actions>.quiet{padding:0 11px;min-height:var(--ctrl);color:var(--ink-hover)}.actions>.rt-btn.go{min-width:132px}
+.caption{font-size:14px;color:var(--muted)}.no-js{padding:22px 0;color:var(--fail)}
+dialog{padding:0;border:1px solid var(--line-dark);background:var(--panel);color:var(--ink);border-radius:12px;box-shadow:var(--shadow);width:min(440px,calc(100vw - 32px));max-width:none;max-height:90dvh}
+dialog::backdrop{background:rgba(22,24,19,.36)}.dialoghead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 18px 8px 24px}
+.dialoghead h2{font-size:19px;font-weight:610;letter-spacing:-.5px}.dialoghead .icon{margin-right:-6px}
+.dialogbody{padding:3px 24px 22px}.dialogbody p{font-size:15px;line-height:1.52;margin-bottom:12px}.dialogbody p:last-child{margin:0}.dialogbody .caption{font-size:13px}
+#largeModal{width:min(980px,calc(100vw - 24px))}#largeModal .dialoghead{padding-top:6px;padding-bottom:6px;background:var(--soft);border-bottom:1px solid var(--line)}
+#largeModal h2{font-size:15px;font-weight:560;letter-spacing:-.2px}#large{display:block;width:100%;height:auto}
+.dialogbody textarea{width:100%;border:1px solid var(--line-dark);background:var(--paper);color:var(--ink);padding:11px 12px;line-height:1.47;border-radius:6px;resize:vertical;font-size:16px;min-height:96px;display:block}
+.replyrow{margin-top:18px;display:flex;align-items:center;justify-content:space-between;gap:12px}.dialogbody .replyrow p{font-size:13px;margin:0;line-height:1.4}.replyrow .rt-btn{flex:none}
+.frame:has(.shot:focus-visible){outline:2px solid var(--amber-ink);outline-offset:3px}
+@media(max-width:950px){.pair{gap:14px}.intro h1{font-size:clamp(34px,4.55vw,42px)}.intro{margin-bottom:22px}.rt-win-top{height:37px;padding:0 13px}.rt-win-top .rt-label{font-size:10px}.status{font-size:12px}.rail{gap:12px}#player{gap:22px}.rt-dots{gap:4px}.rt-dots i{height:6px;width:6px}}
+@media(max-width:740px){body{--wrap:470px}.rt-top{padding-inline:max(16px,calc((100% - var(--wrap))/2));gap:17px;height:52px}.rt-brand{font-size:18px;gap:8px}.rt-mark{width:25px;height:25px}.watch{font-size:13px}.nav{gap:4px}.nav .rt-label{font-size:9.5px}.nav .icon{margin-right:-7px}
+ main{width:min(var(--wrap),calc(100% - 32px));padding:clamp(15px,2.7vh,30px) 0 20px}.intro{margin-bottom:12px}.intro h1{font-size:clamp(26px,7.05vw,34px);line-height:1.08;letter-spacing:-.044em}.sub{font-size:14px;margin-top:8px}
+ .rt-win-top{height:auto;min-height:32px;padding:7px 11px;gap:9px}.rt-win-top .rt-label{font-size:10px}.status{white-space:normal;text-align:right;line-height:1.25}.compact2 .stepname{margin:-6px 0 11px;font-size:13px}.pair,.alone .pair{grid-template-columns:minmax(0,1fr);gap:11px}.appbody{max-height:max(150px,calc((100dvh - 330px) / 2))}.failwhy{font-size:10px;left:6px;bottom:6px}.failframe{inset:3px}.status{font-size:12px;gap:4px}.status svg{width:14px;height:14px}
+ #player{gap:15px;margin-bottom:14px}.rail{gap:6px}.stop{font-size:12.5px;gap:6px}.stop .pip{width:7px;height:7px}.stop[aria-current=step] .pip{box-shadow:0 0 0 2.5px var(--amber-soft)}
+ #play{width:88px;padding:0 9px;font-size:13px;height:41px;min-height:41px;gap:4px}#play svg{width:15px;height:15px}
+ .actions{margin-top:14px;gap:9px}.actions>.rt-btn.go,.actions>.quiet{padding:0 12px;font-size:14px;min-height:44px;min-width:0}
+ .dialoghead{padding:12px 15px 7px 19px}.dialogbody{padding:1px 19px 19px}.rt-btn{padding:0 15px}.replyrow{flex-direction:column;align-items:stretch;gap:13px}.replyrow .rt-btn{width:100%}.bracket{border-width:1.6px;border-radius:5px}.gaplabel{font-size:8.5px}.status .long{display:none}.status .short{display:inline}.absent{min-height:110px;font-size:13px}}
+@media(max-width:370px){.rt-top{padding-inline:12px;gap:12px;height:44px}.nav .rt-label{font-size:8.5px}.rt-brand{font-size:16px}main{width:calc(100% - 24px);padding:11px 0}.intro h1{font-size:24px}.pair{gap:8px}.actions{gap:5px;margin-top:9px}.rt-win-top{height:28px}.rt-dots{display:none}#player{gap:11px;margin-bottom:8px}#play{width:76px;height:39px;min-height:39px;font-size:12.5px;padding:0 5px;gap:2px}.rail{gap:4px}.stop{font-size:12px;gap:4px;min-height:40px}.status{font-size:11.5px}}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important}}
+`;
+
+/** The fixes a share can show, for the window's Share: every journey in `what`
+    (a project, a journey, or all) whose newest run passes and has an earlier
+    run that failed. A journey with no failed run before has none: Share
+    never makes up a before. */
+export function fixesIn(root: string, outRoot: string, journeys: string[]): { journey: string; title: string }[] {
+  const out: { journey: string; title: string }[] = [];
+  for (const j of journeys) {
+    let runs: ReturnType<typeof fixRuns>;
+    try { runs = fixRuns(root, outRoot, j); } catch { continue; }
+    // Only a real step failure that now passes: an outage followed by a pass is the app coming back.
+    if (!runs.before?.failed || runs.after.failed || outageRun(runs.before.dir)) continue;
+    out.push({ journey: j, title: maskEmails(readMeta(runs.after.dir)?.title ?? runs.after.record?.title ?? j) });
+  }
+  return out;
+}

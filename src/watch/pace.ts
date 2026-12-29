@@ -14,8 +14,8 @@
  */
 import type { Frame, Page } from "playwright";
 
-/** How long the cursor is given to arrive before a press (its glide is .32s). */
-export const ARRIVE_MS = 420;
+/** How long the cursor is given to arrive before a press (its glide is .45s), so the recording shows it get there. */
+export const ARRIVE_MS = 560;
 /** Time between keys, and the most a single value may take to type. */
 export const KEY_MS = 45;
 export const MAX_TYPE_MS = 1800;
@@ -27,6 +27,10 @@ export function keyDelay(length: number): number {
 }
 
 const paced = new WeakSet<Page>();
+/** What a recording does the moment before each press, once the cursor is there: keep a still of the screen it
+    is made on, and the time, on the video's clock, just before the action. */
+const pressHooks = new WeakMap<Page, () => Promise<void>>();
+export function onPress(page: Page, fn: () => Promise<void>): void { pressHooks.set(page, fn); }
 let installed = false;
 
 type Opts = { strict?: boolean; timeout?: number; force?: boolean; noWaitAfter?: boolean; [k: string]: unknown } | undefined;
@@ -57,6 +61,7 @@ export function humanPace(page: Page): void {
       await orig.hover.call(f, selector, { strict: o?.strict, timeout: Math.min(Number(o?.timeout ?? 5000) || 5000, 5000) });
       await sleep(ARRIVE_MS);
     } catch { /* the action itself will say what is wrong */ }
+    try { await pressHooks.get(f.page())?.(); } catch { /* the press goes ahead without its still */ }
   };
 
   for (const name of ["click", "dblclick", "tap", "check", "uncheck"] as const) {

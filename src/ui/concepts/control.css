@@ -1,0 +1,142 @@
+/* The control room (maximal): the gallery of a live TV studio. Dark, so the lights read: a big monitor with
+   the headline and status under an ON AIR sign, the card with the next move as the monitor beside it, and
+   the run as a wall of monitors, each with its tally strip (green passed, amber looks different, red broke).
+   While a run goes, the wall switches: Now is red and live, what this run checked is lit, the rest waits. */
+
+/* ---------- the gallery: dark, on the window's page only (never Retake's own bar) ---------- */
+html[data-concept="control"], html[data-concept="control"] body { background:#0b0c0a; }
+html[data-concept="control"] .rt-top, html[data-concept="control"] .subnav, html[data-concept="control"] main#app {
+  --paper:#0b0c0a; --panel:#151613; --soft:#1c1d19; --tint:#24211a; --fill:rgba(255,255,255,.04);
+  --ink:#f2f1ea; --ink-hover:#ffffff; --on-ink:#0b0c0a; --muted:#9c9b90; --faint:#5c5b53;
+  --line:#22231f; --line-dark:#30312b;
+  --amber:#f2b445; --amber-ink:#f5c36b; --amber-soft:#2d2616;
+  --rec:#ff3b30; --pass:#3fd06a; --pass-soft:#16261a; --fail:#ff5a46; --fail-soft:#2e1714;
+  --cr-air:#ff3b30;
+  color:var(--ink);
+}
+html[data-concept="control"] .rt-top { background:#0b0c0a; border-bottom-color:#22231f; }
+html[data-concept="control"] .rt-mark .tile { fill:#22231f; }
+html[data-concept="control"] .live-top { color:var(--ink); font-weight:600; }
+html[data-concept="control"] .live-top .dot, html[data-concept="control"] .subnav .dot { background:var(--cr-air); box-shadow:0 0 8px var(--cr-air); }
+
+/* ---------- the top: the big monitor (headline, status, the tally bus) and the card beside it ---------- */
+html[data-concept="control"] .home .beside { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); grid-template-areas:"pgm pvw" "bus pvw" "wall wall"; gap:0 20px; align-items:stretch; }
+html[data-concept="control"] .home .side { display:contents; }
+html[data-concept="control"] .home .beside::before { content:""; grid-column:1; grid-row:1 / 3; border-radius:16px; background:var(--panel); box-shadow:inset 0 0 0 1px var(--line-dark); transition:box-shadow .3s ease; }
+html[data-concept="control"][data-run="working"] .home .beside::before { box-shadow:inset 0 0 0 2px var(--cr-air), 0 0 0 1px color-mix(in srgb, var(--cr-air) 30%, transparent), 0 0 48px -6px color-mix(in srgb, var(--cr-air) 45%, transparent); }
+html[data-concept="control"] .home .side .head { grid-template-columns:minmax(0,1fr); grid-area:pgm; position:relative; z-index:1; margin:0; padding:24px 30px 18px; gap:12px; align-content:start; }
+html[data-concept="control"] [data-part="headline"] { font-size:34px; font-weight:700; letter-spacing:-.025em; line-height:1.1; }
+html[data-concept="control"] .head .check { color:var(--muted); font-size:14px; font-variant-numeric:tabular-nums; }
+html[data-concept="control"][data-run="working"] .head .check { color:var(--ink); font-weight:600; }
+html[data-concept="control"] [data-part="progress"] { width:100%; height:6px; border-radius:3px; margin-top:12px; background:#26271f; }
+html[data-concept="control"] [data-part="progress"] i { background:var(--cr-air); box-shadow:0 0 10px var(--cr-air); border-radius:3px; }
+
+/* the ON AIR sign: unlit glass until a run goes */
+html[data-concept="control"] .cr-air { display:flex; align-items:center; gap:14px; margin-bottom:6px; }
+html[data-concept="control"] .cr-sign { display:inline-flex; align-items:center; height:26px; padding:0 11px; border-radius:4px; font:800 12px/1 var(--sans); letter-spacing:.16em; text-transform:uppercase; color:#3a3b35; box-shadow:inset 0 0 0 1.5px #2a2b25; transition:background-color .3s ease, color .3s ease, box-shadow .3s ease; }
+html[data-concept="control"] .cr-air.on .cr-sign { background:var(--cr-air); color:#fff; box-shadow:0 0 0 1px var(--cr-air), 0 0 22px 2px color-mix(in srgb, var(--cr-air) 65%, transparent); animation:cr-hum 2.6s ease-in-out infinite; }
+html[data-concept="control"] .cr-left { font-size:14px; font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums; }
+html[data-concept="control"] .cr-left:empty { display:none; }
+@keyframes cr-hum { 50% { box-shadow:0 0 0 1px var(--cr-air), 0 0 12px 0 color-mix(in srgb, var(--cr-air) 45%, transparent); } }
+
+/* the tally bus: one lamp per test, under the big monitor */
+html[data-concept="control"] .home .segs { grid-area:bus; position:relative; z-index:1; margin:0; padding:6px 30px 28px; gap:6px; align-self:end; }
+html[data-concept="control"] .home .segs i { height:14px; border-radius:3px; background:#2a2b25; }
+html[data-concept="control"] .home .segs i.ok { background:var(--pass); box-shadow:0 0 10px -2px var(--pass); }
+html[data-concept="control"] .home .segs i.chg { background:var(--amber); box-shadow:0 0 10px -2px var(--amber); }
+html[data-concept="control"] .home .segs i.fail { background:var(--fail); box-shadow:0 0 10px -2px var(--fail); }
+html[data-concept="control"][data-run="working"] .home .segs i { opacity:.3; box-shadow:none; }
+html[data-concept="control"][data-run="working"] .home .segs i.cr-done { opacity:1; }
+html[data-concept="control"][data-run="working"] .home .segs i.cr-at { opacity:1; background:#fff; box-shadow:0 0 0 2px var(--cr-air), 0 0 14px var(--cr-air); }
+
+/* the card: the monitor of what to do next; its main button is the loudest thing in the room */
+html[data-concept="control"] .home .card { grid-area:pvw; position:relative; background:var(--panel); border-radius:16px; box-shadow:inset 0 0 0 1px var(--line-dark); padding:26px 28px; align-content:start; overflow:hidden; }
+html[data-concept="control"] .home .card::before { content:""; position:absolute; left:0; right:0; top:0; height:4px; background:var(--line-dark); }
+html[data-concept="control"][data-result="broke"] .home .card::before { background:var(--fail); box-shadow:0 0 16px var(--fail); }
+html[data-concept="control"][data-result="different"] .home .card::before { background:var(--amber); box-shadow:0 0 16px var(--amber); }
+html[data-concept="control"][data-result="passed"] .home .card::before { background:var(--pass); box-shadow:0 0 16px var(--pass); }
+html[data-concept="control"] .home .card .lab { font:600 12px/1.4 var(--sans); letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+html[data-concept="control"][data-result="broke"] .home .card .lab { color:var(--fail); }
+html[data-concept="control"][data-result="different"] .home .card .lab { color:var(--amber-ink); }
+html[data-concept="control"] .home .card .ct { font-size:22px; font-weight:700; letter-spacing:-.015em; }
+html[data-concept="control"] .home .card .cw { color:#d3d2c8; }
+html[data-concept="control"] .home .card .btns { margin-top:16px; }
+html[data-concept="control"] .home .card .rt-btn.go { min-height:48px; padding:12px 22px; font-size:15px; background:var(--amber); border-color:var(--amber); color:#14130f; border-radius:8px; box-shadow:0 0 0 1px var(--amber), 0 8px 28px -8px color-mix(in srgb, var(--amber) 70%, transparent); }
+html[data-concept="control"] .home .card .rt-btn.go:hover { background:#ffc65e; border-color:#ffc65e; }
+html[data-concept="control"] .home .card .rt-btn:not(.go) { background:var(--soft); border-color:var(--line-dark); color:var(--ink); }
+html[data-concept="control"] .home .card .rt-quiet { color:var(--muted); }
+html[data-concept="control"] .home .card .rt-quiet:hover { color:var(--ink); }
+html[data-concept="control"] .home .card a { color:inherit; }
+
+/* ---------- the wall of monitors: every test of the run ---------- */
+html[data-concept="control"] .home .main { grid-area:wall; margin-top:44px; }
+html[data-concept="control"] .home .main .grp { margin-top:44px; }
+html[data-concept="control"] .home .main .grp:first-child { margin-top:0; }
+html[data-concept="control"] [data-part="run"] { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:14px; align-items:stretch; }
+html[data-concept="control"] [data-part="run"] > :not(a.trow[data-journey]) { grid-column:1 / -1; }
+html[data-concept="control"] .gh { border-bottom:1px solid var(--line-dark); font-size:15px; }
+html[data-concept="control"] .gh .gx { font-variant-numeric:tabular-nums; color:var(--ink); }
+html[data-concept="control"] [data-part="run"] .day { border:0; padding:18px 2px 0; font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+html[data-concept="control"] [data-part="run"] .gh + .day { padding-top:8px; }
+
+html[data-concept="control"] [data-part="run"] > a.trow[data-journey] {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"p p p" "m t t" "w s s";
+  gap:8px 8px; align-items:center; min-height:0; padding:10px 10px 12px; border:0; border-radius:12px;
+  background:var(--panel); box-shadow:inset 0 0 0 1px var(--line-dark); position:relative; overflow:hidden; transition:box-shadow .25s ease, background-color .16s ease;
+}
+html[data-concept="control"] [data-part="run"] > a.trow[data-journey]:hover { background:var(--soft); box-shadow:inset 0 0 0 1px #4a4b43; }
+html[data-concept="control"] [data-part="run"] > a.trow[data-journey]::before { content:""; position:absolute; left:0; right:0; top:0; height:3px; background:#2a2b25; }
+html[data-concept="control"] [data-part="run"] > a.trow[data-status="unchanged"]::before { background:var(--pass); }
+html[data-concept="control"] [data-part="run"] > a.trow[data-status="changed"]::before { background:var(--amber); }
+html[data-concept="control"] [data-part="run"] > a.trow[data-status="failed"]::before { background:var(--fail); }
+html[data-concept="control"] [data-part="run"] > a.trow .pv { grid-area:p; align-self:start; width:100%; height:auto; aspect-ratio:16 / 10; border-radius:6px; outline:1px solid #2c2d27; background:#0f100e; margin-top:2px; }
+html[data-concept="control"] [data-part="run"] > a.trow .pv:not(.ico):hover { transform:none; box-shadow:none; }
+html[data-concept="control"] [data-part="run"] > a.trow .pv.ico { background:#1a1b17; color:var(--muted); }
+html[data-concept="control"] [data-part="run"] > a.trow .m { font-size:13px; }
+html[data-concept="control"] [data-part="run"] > a.trow .t { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+html[data-concept="control"] [data-part="run"] > a.trow .w { display:block; font-family:var(--mono); font-size:12px; color:var(--muted); }
+html[data-concept="control"] [data-part="run"] > a.trow .s { justify-self:end; font-size:12.5px; white-space:nowrap; }
+html[data-concept="control"] [data-part="run"] > a.trow .s.fail { color:var(--fail); }
+html[data-concept="control"] [data-part="run"] > a.trow .tm.chev { display:none; }
+html[data-concept="control"] [data-part="run"] > a.trow .ph { display:none; }
+
+/* while a run goes: Now is the test being checked, live; the ones checked in this run are lit, the rest wait */
+html[data-concept="control"][data-run="working"] [data-part="run"] > a.trow[data-journey]:not(.cr-now, .cr-done) { opacity:.5; }
+html[data-concept="control"][data-run="working"] [data-part="run"] > a.trow[data-journey]:not(.cr-now, .cr-done):hover { opacity:1; }
+html[data-concept="control"] [data-part="run"] > a.trow.cr-now { box-shadow:inset 0 0 0 2px var(--cr-air), 0 0 30px -4px color-mix(in srgb, var(--cr-air) 60%, transparent); }
+html[data-concept="control"] [data-part="run"] > a.trow.cr-now::before { background:var(--cr-air); height:4px; }
+html[data-concept="control"] [data-part="run"] > a.trow.cr-now::after { content:"Now"; position:absolute; top:16px; left:16px; padding:3px 7px; border-radius:3px; background:var(--cr-air); font:800 10.5px/1 var(--sans); letter-spacing:.14em; text-transform:uppercase; color:#fff; pointer-events:none; }
+
+/* what was spotted, and the lists that are not the wall: dark strips */
+html[data-concept="control"] [data-part="run"] > .row:not(a.trow[data-journey]),
+html[data-concept="control"] [data-part="agent"] .row, html[data-concept="control"] [data-part="earlier"] .row { border-bottom-color:var(--line); }
+html[data-concept="control"] [data-part="spotted"] { border-radius:12px; background:var(--panel); box-shadow:inset 0 0 0 1px var(--line-dark); border:0; padding:0 12px; }
+html[data-concept="control"] [data-part="spotted"] .m { color:var(--amber); }
+html[data-concept="control"] .pv { outline-color:#2c2d27; }
+
+/* ---------- narrower: one column at the top, then the wall ---------- */
+@container (max-width: 960px) {
+  html[data-concept="control"] .home .beside { grid-template-columns:minmax(0,1fr); grid-template-areas:"pgm" "bus" "pvw" "wall"; }
+  html[data-concept="control"] .home .beside::before { grid-row:1 / 3; }
+  html[data-concept="control"] .home .card { margin-top:16px; }
+}
+@media (max-width: 600px) {
+  html[data-concept="control"] .home .side .head { padding:20px 20px 14px; }
+  html[data-concept="control"] [data-part="headline"] { font-size:26px; }
+  html[data-concept="control"] .home .segs { padding:4px 20px 22px; gap:4px; }
+  html[data-concept="control"] .home .segs i { height:12px; }
+  html[data-concept="control"] .home .card { padding:22px 20px; }
+  html[data-concept="control"] .home .card .btns { gap:8px 10px; }
+  html[data-concept="control"] .home .card .rt-btn.go { min-height:46px; padding:11px 16px; font-size:14px; }
+  html[data-concept="control"] .home .main { margin-top:36px; }
+  html[data-concept="control"] [data-part="run"] { grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+  html[data-concept="control"] [data-part="run"] > a.trow[data-journey] { grid-template-areas:"p p p" "m t t" "s s s"; padding:8px 8px 10px; gap:6px; }
+  html[data-concept="control"] [data-part="run"] > a.trow .w { display:none; }
+  html[data-concept="control"] [data-part="run"] > a.trow .s { justify-self:start; white-space:normal; }
+  html[data-concept="control"] [data-part="run"] > a.trow .t { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.25; }
+  html[data-concept="control"] [data-part="run"] > a.trow.cr-now::after { top:12px; left:12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-concept="control"] .cr-air.on .cr-sign { animation:none; }
+}

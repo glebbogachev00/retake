@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Retake · Prototype</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="/brand.css" />
+<script>try { const t = localStorage.getItem('retake-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<style>
+  /* Prototype, the window's third area, as Gleb picked it on 29 Dec 2026 (docs/design.md, "Picks so far"):
+     an overview of the prototypes (rounds of versions) to try, each with its real screen, its task and Test
+     live; a review page with the layouts named in a row above the working app, Keep my pick and a note; and
+     Test live, the chosen layout full size with nothing of the review around it. Retake's look (brand.css),
+     light or dark as the Mac is. */
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.5 var(--sans); -webkit-font-smoothing:antialiased; }
+  main { width:100%; max-width:1180px; margin:0 auto; padding:56px 32px 96px; }
+  h1, h2, h3, p { margin:0; }
+  button { font:inherit; color:inherit; }
+  .link { background:none; border:0; padding:0; color:var(--muted); font-size:14px; cursor:pointer; text-decoration:underline; text-underline-offset:4px; text-decoration-color:var(--line-dark); }
+  .link:hover { color:var(--ink); text-decoration-color:currentColor; }
+  .link:disabled { opacity:.5; cursor:default; }
+  .rt-btn svg { flex:none; }
+  .why { color:var(--muted); font-size:13px; }
+  .bad .why { color:var(--fail); }
+
+  /* ---------- the overview ---------- */
+  .ohead { display:flex; align-items:flex-start; gap:24px; margin-bottom:32px; }
+  .ohead > div { flex:1; min-width:0; }
+  h1 { font-size:40px; line-height:1.1; letter-spacing:-.035em; font-weight:680; }
+  .sub { margin-top:10px; font-size:17px; color:var(--muted); }
+  .ask { margin:-12px 0 28px; padding:16px 18px; border:1px solid var(--line-dark); border-radius:12px; background:var(--panel); display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  .ask code { flex:1; min-width:240px; font:13px/1.55 var(--mono); color:var(--ink); overflow-wrap:anywhere; user-select:all; }
+  .openGrid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:22px; }
+  .card { display:flex; flex-direction:column; gap:16px; padding:14px; border:1px solid var(--line-dark); border-radius:16px; background:var(--panel); min-width:0; }
+  .card .pic { aspect-ratio:1.83; }
+  .card .body { display:flex; align-items:center; gap:16px; padding:0 4px 4px; }
+  .card .text { flex:1; min-width:0; display:grid; gap:5px; }
+  .card .name { font-size:21px; line-height:1.2; font-weight:640; letter-spacing:-.025em; }
+  .card .task { font-size:15px; color:var(--muted); overflow-wrap:anywhere; }
+  .card .compare { justify-self:start; margin-top:2px; }
+  .card.bad { padding:20px; }
+  /* One prototype alone takes the whole width: its picture large, its words beside it. */
+  .openGrid > .card:only-child { grid-column:1 / -1; display:grid; grid-template-columns:minmax(0, 1.55fr) minmax(0, 1fr); align-items:center; gap:32px; padding:18px; }
+  .openGrid > .card:only-child .body { flex-direction:column; align-items:flex-start; gap:18px; padding:0 8px 0 0; }
+  .openGrid > .card:only-child .name { font-size:26px; }
+  .openGrid > .card:only-child .task { font-size:16.5px; }
+  .groupTitle { display:flex; align-items:center; gap:12px; margin:44px 0 16px; font-size:17px; font-weight:600; letter-spacing:-.01em; }
+  .groupTitle small { color:var(--muted); font:13px var(--mono); }
+  #waiting[hidden] + #keptSec .groupTitle { margin-top:8px; }
+  .groupTitle::after { content:""; flex:1; height:1px; background:var(--line-dark); margin-left:6px; }
+  .keptGrid { display:grid; gap:12px; }
+  .keptCard { display:grid; grid-template-columns:220px minmax(0,1fr) auto; gap:24px; align-items:center; padding:14px; border:1px solid var(--line-dark); border-radius:16px; background:var(--soft); }
+  .keptCard .pic { aspect-ratio:1.83; }
+  .keptCard .text { display:grid; gap:6px; min-width:0; }
+  .keptCard .name { font-size:19px; font-weight:640; letter-spacing:-.02em; }
+  .keptCard .kept { color:var(--pass); font-size:15px; }
+  .keptCard .words { font-size:15px; color:var(--muted); overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .keptCard .link { justify-self:start; }
+  .hubFoot { margin-top:22px; color:var(--muted); font-size:14px; }
+
+  /* A picture of the real screen; a sample's is the sample itself, small, untouchable. */
+  .pic { position:relative; display:block; width:100%; border-radius:9px; overflow:hidden; background:var(--paper); border:1px solid var(--line-dark); }
+  .pic img { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover; object-position:top left; }
+  .pic img.focus { inset:auto; height:auto; max-width:none; object-fit:fill; }
+  .pic .taking { position:absolute; inset:0; display:grid; place-items:center; font-size:13px; color:var(--muted); }
+  .pic.mini iframe { position:absolute; left:0; top:0; width:1280px; height:800px; border:0; transform-origin:0 0; pointer-events:none; }
+  .kept-frame { border-color:var(--amber); box-shadow:0 0 0 2px var(--amber); }
+
+  /* ---------- the review page ---------- */
+  .crumbs { display:flex; align-items:center; gap:12px; margin-bottom:22px; font-size:15px; }
+  .back { display:inline-flex; align-items:center; gap:8px; background:none; border:0; padding:6px 0; color:var(--muted); cursor:pointer; }
+  .back:hover { color:var(--ink); }
+  .crumbs .slash { color:var(--faint); }
+  .pickw { position:relative; display:inline-flex; align-items:center; }
+  .pickw select { -webkit-appearance:none; appearance:none; font:600 16px var(--sans); color:var(--ink); background:var(--panel); border:1px solid var(--line-dark); border-radius:8px; padding:7px 34px 7px 14px; cursor:pointer; max-width:62vw; text-overflow:ellipsis; }
+  .pickw::after { content:""; position:absolute; right:13px; top:50%; margin-top:-2px; border:4px solid transparent; border-top:5px solid var(--muted); border-bottom:0; pointer-events:none; }
+  .crumbs .sp { flex:1; }
+  .left { font:13px var(--mono); color:var(--muted); white-space:nowrap; }
+  .rhead { display:flex; align-items:flex-start; gap:24px; margin-bottom:22px; }
+  .rhead > div { flex:1; min-width:0; }
+  .rhead h1 { font-size:36px; }
+  .cmp { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"layouts acts" "hint hint" "note note" "stage stage" "foot foot"; gap:14px 20px; align-items:center; }
+  .cmp > .hint { grid-area:hint; color:var(--muted); font-size:15px; margin-top:-2px; }
+  .layouts { grid-area:layouts; display:flex; flex-wrap:wrap; gap:4px; padding:4px; justify-self:start; border:1px solid var(--line-dark); border-radius:11px; background:var(--panel); max-width:100%; }
+  .layouts button { border:0; background:none; border-radius:8px; padding:8px 14px; font-size:14px; font-weight:560; color:var(--muted); cursor:pointer; white-space:nowrap; }
+  .layouts button:hover { color:var(--ink); background:var(--soft); }
+  .layouts button[aria-checked="true"] { background:var(--amber-soft); color:var(--amber-ink); }
+  .layouts button .k { margin-left:6px; font-size:11px; font-weight:600; color:var(--pass); }
+  .acts { grid-area:acts; display:flex; align-items:center; gap:22px; justify-self:end; }
+  .notebox { grid-area:note; display:flex; gap:12px; align-items:flex-start; }
+  .notebox textarea { flex:1; min-height:64px; resize:vertical; border:1px solid var(--line-dark); border-radius:10px; background:var(--panel); padding:10px 12px; font:14px/1.5 var(--sans); color:var(--ink); }
+  .notebox textarea:focus { outline:2px solid var(--amber-ink); outline-offset:1px; }
+  .notebox .row { display:flex; flex-direction:column; gap:8px; }
+  .stage { grid-area:stage; position:relative; height:min(70vh, 720px); border:1px solid var(--line-dark); border-radius:14px; overflow:hidden; background:var(--paper); }
+  .stage iframe { display:block; width:100%; height:100%; border:0; background:var(--paper); visibility:hidden; }
+  .stage iframe.ready { visibility:visible; }
+  .stage .pic { position:absolute; inset:0; border:0; border-radius:0; }
+  .stage .say { position:absolute; left:0; right:0; bottom:0; padding:12px 16px; background:color-mix(in srgb, var(--panel) 94%, transparent); border-top:1px solid var(--line-dark); font-size:14px; color:var(--ink); }
+  .rfoot { grid-area:foot; display:flex; align-items:center; justify-content:flex-end; gap:22px; flex-wrap:wrap; }
+  .rfoot:not(:has(button:not([hidden]))) { display:none; }
+  /* The kept state: what was kept as the headline, its picture, and the one next move. */
+  .keptView { display:grid; grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr); gap:36px; align-items:center; padding:28px; border:1px solid var(--line-dark); border-radius:18px; background:var(--soft); }
+  .keptView .pic { aspect-ratio:1.78; }
+  .keptView .meta { color:var(--muted); font-size:15px; }
+  .keptView h2 { margin:8px 0 14px; font-size:30px; line-height:1.15; letter-spacing:-.03em; font-weight:660; }
+  .keptView .words { font-size:16px; overflow-wrap:anywhere; }
+  .keptView .row { display:flex; gap:14px; flex-wrap:wrap; margin-top:22px; }
+  .keptFoot { margin-top:18px; color:var(--muted); font-size:14px; }
+
+  /* ---------- Test live: the layout full size, nothing of the review around it ---------- */
+  .livebar { position:fixed; left:0; right:0; top:0; z-index:50; height:56px; display:flex; align-items:center; gap:16px; padding:0 20px; background:#151512; color:#f2f1e9; border-bottom:1px solid #31312c; }
+  .livebar .brand { font-weight:650; letter-spacing:-.4px; font-size:16px; }
+  .livebar .dot { width:8px; height:8px; border-radius:50%; background:#adca94; flex:none; }
+  .livebar b { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .livebar .what { display:flex; align-items:baseline; gap:14px; min-width:0; }
+  .livebar .lh { color:#afaea3; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .livebar .sp { flex:1; }
+  .livebar .link { color:#afaea3; text-decoration-color:#46463e; }
+  .livebar .link:hover { color:#fff; }
+  .livebar .exit { flex:none; min-height:38px; padding:0 15px; border-radius:8px; border:1px solid #46463e; background:#1c1c18; color:#f2f1e9; font-weight:600; font-size:14px; cursor:pointer; }
+  .livebar .exit:hover { border-color:#afaea3; }
+  body.testing { overflow:hidden; }
+  body.testing .rt-top, body.testing .rt-tabs, body.testing .crumbs, body.testing .rhead, body.testing .layouts, body.testing .acts, body.testing .notebox, body.testing .rfoot { visibility:hidden; }
+  body.testing .stage { position:fixed; left:0; right:0; top:56px; bottom:0; height:auto; z-index:49; border:0; border-radius:0; }
+
+  /* Rounds whose files are gone: one card, a line each, behind one link. */
+  .earlier { margin-top:40px; }
+  .old { margin-top:16px; padding:8px 24px; background:var(--soft); border-radius:14px; }
+  .oldr { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; padding:14px 0; border-top:1px solid var(--line-dark); }
+  .oldr:first-child { border-top:0; }
+  .oldr.pictured { grid-template-columns:120px minmax(0,1fr); column-gap:16px; align-items:start; }
+  .oldr .pic { width:120px; aspect-ratio:16 / 10; grid-row:span 3; }
+  .oldr .line { display:flex; align-items:baseline; gap:10px; min-width:0; }
+  .oldr h3 { font-size:14.5px; font-weight:620; line-height:1.4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:none; max-width:60%; }
+  .oldr .k { min-width:0; flex:1; font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .oldr .k b { font-weight:600; }
+  .oldr .words { font-size:14px; line-height:1.55; overflow-wrap:anywhere; }
+  .oldr.open .line { flex-wrap:wrap; row-gap:4px; }
+  .oldr.open h3 { flex:1; max-width:none; }
+  .oldr.open .k { order:3; flex-basis:100%; white-space:normal; }
+
+  @media (max-width: 960px) { .keptCard { grid-template-columns:180px minmax(0,1fr); } .keptCard > .rt-btn { grid-column:2; justify-self:start; } .keptView { grid-template-columns:minmax(0,1fr); } }
+  @media (max-width: 760px) {
+    main { padding:26px 16px 72px; }
+    h1 { font-size:30px; }
+    .rhead h1 { font-size:27px; }
+    .sub { font-size:15.5px; }
+    .ohead { gap:14px; margin-bottom:24px; }
+    .openGrid { grid-template-columns:minmax(0,1fr); gap:16px; }
+    .card, .openGrid > .card:only-child { display:grid; grid-template-columns:40% minmax(0,1fr); align-items:center; gap:14px; padding:14px; }
+    .openGrid > .card:only-child .name { font-size:19px; }
+    .openGrid > .card:only-child .task { font-size:15px; }
+    .openGrid > .card:only-child .body { gap:12px; padding:0; }
+    .card .body { flex-direction:column; align-items:flex-start; padding:0; gap:12px; }
+    .card .name { font-size:19px; }
+    .keptCard { grid-template-columns:40% minmax(0,1fr); gap:14px; }
+    .keptCard > .rt-btn { grid-column:2; }
+    .crumbs { flex-wrap:wrap; row-gap:8px; }
+    .left { flex-basis:100%; }
+    .rhead { gap:14px; }
+    /* On a phone, Add note and Keep my pick stand in a slim bar above the app, always in reach. */
+    .cmp { grid-template-columns:minmax(0,1fr); grid-template-areas:"layouts" "acts" "hint" "note" "stage" "foot"; gap:12px; }
+    .layouts { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); justify-self:stretch; }
+    .layouts button { white-space:normal; }
+    .acts { justify-self:stretch; justify-content:space-between; }
+    .stage { height:560px; }
+    .notebox { flex-direction:column; }
+    .notebox textarea { width:100%; }
+    .notebox .row { flex-direction:row; }
+    .rfoot { gap:14px 18px; }
+    .rfoot { justify-content:flex-start; }
+    .keptView { padding:16px; gap:18px; }
+    .keptView h2 { font-size:24px; }
+    .livebar { height:64px; padding:0 14px; gap:12px; }
+    .livebar .brand, .livebar .dot, .livebar .sp { display:none; }
+    .livebar .what { flex:1 1 0; min-width:0; display:grid; gap:2px; }
+    .livebar .of { display:none; }
+    body.testing .stage { top:64px; }
+    .oldr.pictured { grid-template-columns:88px minmax(0,1fr); column-gap:12px; }
+    .oldr .pic { width:88px; }
+    .oldr .line { flex-wrap:wrap; row-gap:2px; }
+    .oldr h3 { max-width:100%; white-space:normal; flex-basis:100%; }
+    .oldr .k { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+    .oldr.open .k { display:block; }
+    .old { padding:4px 19px; }
+  }
+</style>
+</head>
+<body>
+<header class="rt-top">
+  <a class="rt-brand" href="/" aria-label="Retake"><svg class="rt-mark" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false"><rect class="tile" width="64" height="64" rx="14"/><rect class="take" x="16" y="12" width="12" height="6" rx="3" opacity=".55"/><rect class="take" x="16" y="21" width="20" height="6" rx="3" opacity=".8"/><rect class="keep" x="16" y="30" width="36" height="6" rx="3"/><rect class="take" x="16" y="39" width="20" height="6" rx="3" opacity=".8"/><rect class="take" x="16" y="48" width="12" height="6" rx="3" opacity=".55"/></svg><span>Retake</span></a>
+  <span id="proj"></span>
+  <nav class="rt-areas" id="areas" aria-label="Areas"><a href="/watch" id="toWatch" hidden>Watch</a><a href="/demos">Demos</a><a href="/prototype" aria-current="page">Prototype</a></nav>
+  <span class="rt-sp"></span>
+</header>
+<main>
+  <section id="overview">
+    <div class="ohead">
+      <div><h1 id="say"></h1><p class="sub" id="sub"></p></div>
+      <button class="rt-btn" type="button" id="newBtn" aria-expanded="false">New prototype</button>
+    </div>
+    <div class="ask" id="ask" hidden><code id="askLine"></code><button class="rt-btn" type="button" id="copyAsk">Copy what to ask</button></div>
+    <div class="openGrid" id="waiting"></div>
+    <section id="keptSec" hidden><h2 class="groupTitle">Kept <small id="keptN"></small></h2><div class="keptGrid" id="kept"></div></section>
+    <p class="hubFoot" id="hubFoot" hidden></p>
+    <section class="earlier" id="earlier" hidden>
+      <button class="link" type="button" id="earlierBtn">Other rounds</button>
+      <div class="old" id="old" hidden></div>
+    </section>
+  </section>
+
+  <section id="review" hidden>
+    <div class="crumbs">
+      <button class="back" type="button" id="back"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3m4-4L3 8l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>All prototypes</button>
+      <span class="slash" aria-hidden="true">/</span>
+      <span class="pickw"><select id="pick" aria-label="Prototype"></select></span>
+      <span class="sp"></span>
+      <span class="left" id="left"></span>
+    </div>
+    <div class="rhead">
+      <div><h1 id="task"></h1><p class="sub" id="rsub" hidden></p></div>
+      <button class="rt-btn go" type="button" id="liveBtn">Test live<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V3H8M12 3H17V8M17 12V17H12M8 17H3V12"/></svg></button>
+    </div>
+    <div id="keptView" hidden></div>
+    <div class="cmp" id="cmp">
+      <div class="layouts" id="layouts" role="radiogroup" aria-label="Layouts"></div>
+      <div class="acts"><button class="link" type="button" id="noteBtn">Add note</button><button class="rt-btn" type="button" id="keepBtn">Keep my pick</button></div>
+      <div class="notebox" id="notebox" hidden><textarea id="noteText" aria-label="Your note on this layout" placeholder="What do you think of this layout?"></textarea><div class="row"><button class="rt-btn" type="button" id="noteSave">Save note</button><button class="link" type="button" id="noteCancel">Cancel</button></div></div>
+      <p class="hint" id="hint"></p>
+      <div class="stage" id="stage"></div>
+      <div class="rfoot"><button class="link" type="button" id="resetBtn" hidden>Reset sample</button><button class="link" type="button" id="ownBtn" hidden>Try my own screen</button><button class="link" type="button" id="reviewPick" hidden>Review my pick</button></div>
+    </div>
+  </section>
+</main>
+<div class="livebar" id="livebar" hidden>
+  <span class="brand">Retake</span><i class="dot" aria-hidden="true"></i>
+  <span class="what"><b><span class="of" id="liveOf"></span><span id="liveName"></span></b><span class="lh" id="liveHint"></span></span>
+  <span class="sp"></span>
+  <button class="link" type="button" id="liveReset" hidden>Reset</button>
+  <button class="exit" type="button" id="exitTest">Exit test</button>
+</div>
+<script src="/brand.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function api(u, o) {
+  const opt = { ...(o || {}) };
+  opt.headers = { ...(opt.headers || {}), 'x-retake-token': window.__retakeToken || '' };
+  if (opt.body) opt.headers['content-type'] = 'application/json';
+  const r = await fetch(u, opt).catch(() => { throw new Error('Retake has stopped running.'); });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const post = (u, b, keepalive) => api(u, { method: 'POST', body: JSON.stringify(b), keepalive: !!keepalive });
+
+// What to give an agent to get versions of a screen: the person names the screen at the end.
+const ASK = 'Use Retake Prototype: make three working versions of a screen of my app (minimal, balanced and maximal), each with every control working, and write its prototype file in prototype/. The screen: ';
+const hostOf = (u) => { try { return new URL(u).host; } catch (e) { return u; } };
+// No word left alone on the last line.
+const keep = (s) => esc(s).replace(/ (\S+)$/, '&nbsp;$1');
+const LIVE = '<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V3H8M12 3H17V8M17 12V17H12M8 17H3V12"/></svg>';
+
+let data = null, project = null, last = '';
+// The sample's decisions last only while this page is open: nothing of it is written anywhere.
+const sampleKept = { version: null, notes: {} };
+
+/** Every prototype on the overview: the workspace's rounds, or with none, the built-in sample. */
+const rounds = () => data ? (data.screens.length ? data.screens : [data.sample]) : [];
+const byFile = (f) => rounds().find((r) => r.file === f);
+const isSample = (r) => !!(r && r.sample);
+const sameOrigin = (u) => { try { return new URL(u, location.href).origin === location.origin; } catch (e) { return false; } };
+/** Its working screen can be shown here, switched in place: the sample, or a screen of this window itself. */
+const framable = (r) => isSample(r) || (!!r.url && sameOrigin(r.url));
+/** A round's name as a person says it: the round's own name ("The run as cards"), or its screen. */
+function nameOf(r) {
+  if (isSample(r)) return r.screen;
+  const [a, ...rest] = String(r.screen).split(' · ');
+  const n = rest.join(' · ') || a;
+  return n.charAt(0).toUpperCase() + n.slice(1);
+}
+const vname = (r, id) => (r.versions.find((v) => v.id === id) || {}).name || id;
+/** What was kept, in words: a layout's name, or the part of one his record names; null when nothing is kept. */
+function keptOf(r) {
+  if (isSample(r)) return sampleKept.version ? { id: sampleKept.version, text: vname(r, sampleKept.version), words: sampleKept.notes[sampleKept.version] ? `“${sampleKept.notes[sampleKept.version]}”` : '' } : null;
+  if (!r.verdict) return null;
+  const i = r.verdict.items.find((x) => x.whole) || r.verdict.items[0];
+  if (!i) return { id: null, text: null, words: r.verdict.words };
+  return { id: i.versionId, text: i.whole ? vname(r, i.versionId) : i.text, words: r.verdict.words, part: !i.whole ? i.text : null };
+}
+const decided = (r) => isSample(r) ? !!sampleKept.version : !!r.verdict;
+const waiting = () => rounds().filter((r) => !r.problem && !decided(r));
+
+/** A layout's picture: where it differs from the current one, or the whole screen; the sample's, live and small. */
+function picOf(r, v, o = {}) {
+  if (isSample(r)) return `<span class="pic mini${o.cls ? ' ' + o.cls : ''}"><iframe src="/prototype/sample" sandbox="allow-scripts" tabindex="-1" aria-hidden="true" data-v="${esc(v.id)}"></iframe></span>`;
+  let f = o.whole ? null : v.focus;
+  if (o.side) f = o.side === 'left' ? { x: 0, y: 0, w: 0.5 } : { x: 0.5, y: 0, w: 0.5 };
+  const pct = (n) => `${Math.round(n * 10000) / 100}%`;
+  const img = !v.still ? (r.url ? '<span class="taking">Taking its picture…</span>' : '')
+    : f ? `<img class="focus" src="${esc(v.still)}" alt="" loading="lazy" style="width:${pct(1 / f.w)};left:${pct(-f.x / f.w)};top:${pct(-f.y / f.w)}">`
+    : `<img src="${esc(v.still)}" alt="" loading="lazy">`;
+  return `<span class="pic${o.cls ? ' ' + o.cls : ''}">${img}</span>`;
+}
+// The sample's small pictures are the sample itself, scaled to their frame and set to their layout.
+function fitMinis(root = document) {
+  for (const fr of root.querySelectorAll('.pic.mini iframe')) {
+    const box = fr.parentElement, s = box.clientWidth / 1280;
+    fr.style.transform = `scale(${s})`;
+    if (!fr.dataset.wired) { fr.dataset.wired = '1'; fr.addEventListener('load', () => fr.contentWindow.postMessage({ kind: 'retake:version', version: fr.dataset.v }, '*')); }
+  }
+}
+new ResizeObserver(() => fitMinis()).observe(document.body);
+
+// ---------- the overview ----------
+function drawOverview() {
+  const all = rounds(), open = waiting(), done = all.filter((r) => !r.problem && decided(r));
+  const sample = isSample(all[0]);
+  $('say').innerHTML = keep(open.length === 0 ? 'No prototypes to try.' : open.length === 1 ? '1 prototype to try.' : `${open.length} prototypes to try.`);
+  $('sub').textContent = open.length === 0 ? 'Ask your agent for versions of a screen; they open here.'
+    : sample ? 'Test a screen with sample data or compare its layouts.' : 'Test a screen live or compare its layouts.';
+  const status = (r) => data.open === r.file ? '<span class="why">Open in its own window. Press Done there when you have tried them.</span>'
+    : !r.url && !isSample(r) ? `<span class="why">Nothing is running at ${esc(hostOf(r.away))}.</span>` : '';
+  const canLive = (r) => isSample(r) || (!!r.url && !data.open);
+  $('waiting').hidden = !all.some((r) => r.problem || !decided(r));
+  $('waiting').innerHTML = all.filter((r) => r.problem || !decided(r)).map((r) => r.problem
+    ? `<article class="card bad" data-file="${esc(r.file)}"><b class="name">${esc(r.screen)}</b><p class="why">${esc(r.problem)}</p></article>`
+    : `<article class="card" data-file="${esc(r.file)}">${picOf(r, r.versions[0], { whole: true })}<div class="body"><div class="text">`
+      + `<b class="name">${esc(nameOf(r))}</b>${r.task ? `<span class="task">${esc(r.task)}</span>` : ''}${status(r)}`
+      + `<button class="link compare" type="button" data-compare>Compare ${r.versions.length} layouts</button></div>`
+      + `<button class="rt-btn go" type="button" data-live${canLive(r) ? '' : ' disabled'}>Test live${LIVE}</button></div></article>`).join('');
+  $('keptSec').hidden = !done.length;
+  $('keptN').textContent = done.length || '';
+  $('kept').innerHTML = done.map((r) => {
+    const k = keptOf(r), v = r.versions.find((x) => x.id === k.id) || r.versions[0];
+    const side = k.part ? (/\b(left|right) side\b/i.exec(k.part) || [])[1] : null;
+    return `<article class="keptCard" data-file="${esc(r.file)}">${picOf(r, v, side ? { side: side.toLowerCase() } : { whole: true })}<div class="text">`
+      + `<b class="name">${esc(nameOf(r))}</b><span class="kept">${k.text ? `Kept “${esc(k.text)}”` : 'Nothing kept'}</span>${k.words ? `<span class="words">${esc(k.words)}</span>` : ''}`
+      + `<button class="link" type="button" data-pick>Review pick</button></div>`
+      + `<button class="rt-btn" type="button" data-live${canLive(r) ? '' : ' disabled'}>Test live${LIVE}</button></article>`;
+  }).join('');
+  $('hubFoot').hidden = !sample;
+  $('hubFoot').textContent = 'Larkspur sample. Your choices last until you close or reload this page.';
+  for (const el of document.querySelectorAll('#overview [data-file]')) {
+    const f = el.dataset.file;
+    el.querySelector('[data-compare]')?.addEventListener('click', () => go({ review: f }));
+    el.querySelector('[data-pick]')?.addEventListener('click', () => go({ review: f, kept: 1 }));
+    el.querySelector('[data-live]')?.addEventListener('click', () => startLive(f, 'overview'));
+  }
+  drawEarlier();
+  fitMinis($('overview'));
+}
+
+$('newBtn').onclick = () => { const on = $('ask').hidden; $('ask').hidden = !on; $('newBtn').setAttribute('aria-expanded', String(on)); };
+$('askLine').textContent = ASK;
+$('copyAsk').onclick = async () => {
+  try { await navigator.clipboard.writeText(ASK); $('copyAsk').textContent = 'Copied'; }
+  catch (e) { getSelection().selectAllChildren($('askLine')); $('copyAsk').textContent = 'Selected: press ⌘C'; }
+};
+
+/** What a round kept, said once, for Other rounds. */
+function kepts(v) { return v ? v.items.filter((i) => !i.whole).map((i) => i.text) : []; }
+function drawEarlier() {
+  $('earlier').hidden = !data.earlier.length;
+  $('old').innerHTML = data.earlier.map((r) => {
+    const said = kepts(r.verdict);
+    const head = r.namedByKept ? `<b>Kept</b>${r.verdict.words ? ' — ' + esc(r.verdict.words) : ''}` : said.length ? `<b>Kept: ${esc(said.join('; '))}</b>` : esc(r.verdict.words);
+    const rest = !r.namedByKept && said.length && r.verdict.words;
+    return `<div class="oldr${r.still ? ' pictured' : ''}">${r.still ? `<span class="pic"><img src="${esc(r.still)}" alt="" loading="lazy"></span>` : ''}`
+      + `<div class="line"><h3>${esc(r.title)}</h3><span class="k">${head}</span><button class="link" type="button" data-open>more</button></div>`
+      + `<p class="words" hidden>${esc(rest ? r.verdict.words : '')}</p></div>`;
+  }).join('');
+  for (const b of $('old').querySelectorAll('[data-open]')) {
+    const row = b.closest('.oldr'), w = row.querySelector('.words');
+    b.onclick = () => { const on = b.textContent === 'more'; row.classList.toggle('open', on); w.hidden = !on || !w.textContent; b.textContent = on ? 'less' : 'more'; };
+  }
+}
+$('earlierBtn').onclick = () => { $('old').hidden = !$('old').hidden; $('earlierBtn').textContent = $('old').hidden ? 'Other rounds' : 'Hide other rounds'; };
+
+// ---------- the review page ----------
+// Where the page is: the overview, or one prototype's review (its layout shown, its kept state, or Test live).
+let view = { review: null, v: null, kept: 0, live: 0, from: null };
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  return { review: h.get('review'), v: h.get('v'), kept: h.get('kept') === '1' ? 1 : 0, live: h.get('live') === '1' ? 1 : 0, from: h.get('from') };
+}
+function go(v, replace) {
+  const h = new URLSearchParams();
+  if (v.review) h.set('review', v.review);
+  if (v.v) h.set('v', v.v);
+  if (v.kept) h.set('kept', '1');
+  if (v.live) h.set('live', '1');
+  if (v.from) h.set('from', v.from);
+  const next = h.toString() ? '#' + h.toString() : location.pathname;
+  if (replace) history.replaceState(null, '', next); else history.pushState(null, '', next);
+  route();
+}
+addEventListener('popstate', route);
+
+// The window's own screens read the version from this origin's storage: what was there is put back on leaving.
+let built = null, savedVersion;
+function restoreVersion() {
+  if (savedVersion === undefined) return;
+  try { savedVersion === null ? localStorage.removeItem('retake.version') : localStorage.setItem('retake.version', savedVersion); } catch (e) {}
+  savedVersion = undefined;
+}
+/** Shows a layout in the working frame: the sample by a message, a screen of this window by its own switch. */
+function setVersion(r, id) {
+  const fr = $('stage').querySelector('iframe');
+  if (isSample(r)) { fr?.contentWindow?.postMessage({ kind: 'retake:version', version: id }, '*'); return; }
+  if (!framable(r)) { drawStage(r, id); return; }
+  try {
+    if (savedVersion === undefined) savedVersion = localStorage.getItem('retake.version');
+    localStorage.setItem('retake.version', id);
+  } catch (e) {}
+  try { fr?.contentWindow?.dispatchEvent(new CustomEvent('retake:version', { detail: id })); } catch (e) {}
+}
+/** The working app, framed, or, when it cannot be switched here, its pictures and one line on why. */
+function drawStage(r, id) {
+  const st = $('stage');
+  if (framable(r)) {
+    if (!isSample(r)) { try { if (savedVersion === undefined) savedVersion = localStorage.getItem('retake.version'); localStorage.setItem('retake.version', id); } catch (e) {} }
+    const src = isSample(r) ? '/prototype/sample' : new URL(r.url, location.href).pathname + new URL(r.url, location.href).search;
+    st.innerHTML = `<iframe title="${esc(nameOf(r))}, working" src="${esc(src)}"${isSample(r) ? ' sandbox="allow-scripts allow-forms"' : ''}></iframe>`;
+    const fr = st.querySelector('iframe');
+    fr.addEventListener('load', () => {
+      fr.classList.add('ready');
+      setVersion(r, view.v);
+      // Esc from inside a screen of this window ends a test too.
+      if (!isSample(r)) try { fr.contentWindow.addEventListener('keydown', (e) => { if (e.key === 'Escape' && view.live) stopLive(); }); } catch (e) {}
+    });
+    return;
+  }
+  const v = r.versions.find((x) => x.id === id) || r.versions[0];
+  st.innerHTML = picOf(r, v, { whole: true }) + `<p class="say">${r.url ? 'This app opens in its own window to switch its layouts: Test live opens it there.' : `Nothing is running at ${esc(hostOf(r.away))}, so only its pictures can be shown.`}</p>`;
+}
+addEventListener('message', (e) => { if (e.data && e.data.kind === 'retake:escape' && view.live) stopLive(); });
+
+function drawReview() {
+  const r = byFile(view.review);
+  if (!r) { go({}, true); return; }
+  const ids = r.versions.map((v) => v.id), k = keptOf(r);
+  if (!view.v || !ids.includes(view.v)) {
+    // A kept pick shows first; otherwise the first layout that is not the screen as it is: something different.
+    view.v = k && k.id && ids.includes(k.id) ? k.id : (ids.find((x) => x !== 'current') || ids[0]);
+    history.replaceState(null, '', '#' + new URLSearchParams({ review: r.file, v: view.v, ...(view.kept ? { kept: '1' } : {}), ...(view.live ? { live: '1' } : {}), ...(view.from ? { from: view.from } : {}) }).toString());
+  }
+  const v = r.versions.find((x) => x.id === view.v);
+  // The prototypes, to switch between; how many are left.
+  $('pick').innerHTML = rounds().filter((x) => !x.problem).map((x) => `<option value="${esc(x.file)}"${x.file === r.file ? ' selected' : ''}>${esc(nameOf(x))}</option>`).join('');
+  const others = waiting().filter((x) => x.file !== r.file).length;
+  $('left').textContent = others ? `${others} left to review` : '';
+  const showKept = !!(view.kept && k);
+  $('keptView').hidden = !showKept;
+  $('cmp').hidden = showKept;
+  if (showKept) {
+    $('task').innerHTML = keep(k.text ? `You kept “${k.text}”.` : 'Nothing kept.');
+    $('rsub').hidden = false;
+    $('rsub').textContent = isSample(r) ? 'Only kept in this sample while it’s open. You can change it here.' : 'Saved for your agent, with your words. You can change it here.';
+    const next = waiting().find((x) => x.file !== r.file);
+    const kv = r.versions.find((x) => x.id === k.id) || r.versions[0];
+    const side = k.part ? (/\b(left|right) side\b/i.exec(k.part) || [])[1] : null;
+    $('keptView').innerHTML = `<div class="keptView">${picOf(r, kv, { cls: 'kept-frame', ...(side ? { side: side.toLowerCase() } : { whole: true }) })}<div>`
+      + `<p class="meta">${esc(isSample(r) ? 'Larkspur · ' + r.screen : String(r.screen).split(' · ')[0] + ' screen · ' + nameOf(r))}</p>`
+      + `<h2>${esc((r.task || nameOf(r)).replace(/\.$/, ''))}</h2>${k.words ? `<p class="words">${esc(k.words)}</p>` : ''}`
+      + `<div class="row">${next ? `<button class="rt-btn go" type="button" id="nextBtn">Next: ${esc(nameOf(next))}</button>` : ''}<button class="rt-btn" type="button" id="changeBtn">Change my pick</button></div></div></div>`;
+    if (next) $('nextBtn').onclick = () => go({ review: next.file });
+    $('changeBtn').onclick = () => go({ review: r.file, v: view.v });
+    fitMinis($('keptView'));
+  } else {
+    $('task').innerHTML = keep(r.task || nameOf(r));
+    $('rsub').hidden = true;
+  }
+  // The layouts, named, in a row: pressing one shows it in place.
+  // Kept whole, the layout says Kept; part of it kept, it says which part, in his words, as its card does.
+  const tag = (x) => !k || k.id !== x.id ? '' : k.part ? `<span class="k">Kept: ${esc(k.part)}</span>` : '<span class="k">Kept</span>';
+  $('layouts').innerHTML = r.versions.map((x) => `<button type="button" role="radio" data-v="${esc(x.id)}" aria-checked="${x.id === view.v}" title="${esc(x.idea || '')}">${esc(x.name)}${tag(x)}</button>`).join('');
+  for (const b of $('layouts').querySelectorAll('button')) b.onclick = () => { view.v = b.dataset.v; go({ review: r.file, v: view.v }, true); };
+  // Built once a prototype: the frame keeps its state (the search typed, the room booked) through every redraw.
+  if (built !== r.file) { built = r.file; closeNote(); drawStage(r, view.v); }
+  else setVersion(r, view.v);
+  const note = noteOf(r, view.v);
+  $('noteBtn').textContent = note ? 'Edit note' : 'Add note';
+  $('keepBtn').textContent = k && k.id === view.v && !k.part ? `Kept “${v.name}”` : 'Keep my pick';
+  $('hint').textContent = v.try || r.task || '';
+  $('resetBtn').hidden = !isSample(r);
+  $('ownBtn').hidden = !isSample(r);
+  $('reviewPick').hidden = !k;
+  $('liveBtn').disabled = !isSample(r) && !r.url;
+  // Opened here, a new round is no longer new.
+  if (r.fresh && !isSample(r)) { r.fresh = false; post('/api/prototype/opened', { file: r.file }).catch(() => {}); }
+  drawLive(r);
+}
+function noteOf(r, id) { return isSample(r) ? sampleKept.notes[id] || '' : ((data.notes || {})[r.file] || {})[id] || ''; }
+function closeNote() { $('notebox').hidden = true; }
+$('noteBtn').onclick = () => { const r = byFile(view.review); $('noteText').value = noteOf(r, view.v); $('notebox').hidden = false; $('noteText').focus(); };
+$('noteCancel').onclick = closeNote;
+$('noteSave').onclick = async () => {
+  const r = byFile(view.review), words = $('noteText').value.trim();
+  if (isSample(r)) { if (words) sampleKept.notes[view.v] = words; else delete sampleKept.notes[view.v]; }
+  else {
+    await post('/api/prototype/note', { file: r.file, version: view.v, words }).catch(() => {});
+    data.notes = data.notes || {}; data.notes[r.file] = { ...(data.notes[r.file] || {}), [view.v]: words };
+    if (!words) delete data.notes[r.file][view.v];
+  }
+  closeNote(); drawReview();
+};
+// Keep my pick: the pick, recorded as Keep this one does (taste.md, with the notes, to the agent).
+$('keepBtn').onclick = async () => {
+  const r = byFile(view.review), id = view.v;
+  $('keepBtn').disabled = true;
+  if (isSample(r)) sampleKept.version = id;
+  else {
+    try { await post('/api/prototype/keep', { file: r.file, version: id }); delete (data.notes || {})[r.file]; }
+    catch (e) { $('hint').textContent = e.message; $('keepBtn').disabled = false; return; }
+    last = ''; await load(true);
+  }
+  $('keepBtn').disabled = false;
+  go({ review: r.file, v: id, kept: 1 }, true);
+};
+$('reviewPick').onclick = () => go({ review: view.review, v: view.v, kept: 1 });
+$('resetBtn').onclick = () => { const r = byFile(view.review); built = null; drawReview(); };
+$('ownBtn').onclick = () => { leaveReview(); go({}); $('ask').hidden = false; $('newBtn').setAttribute('aria-expanded', 'true'); };
+$('pick').onchange = () => { leaveReview(); go({ review: $('pick').value }); };
+$('back').onclick = () => { leaveReview(); go({}); };
+/** Leaving a review: its notes, if any, go to the agent as one request, as Done does in a try's window. */
+function leaveReview(keepalive) {
+  const f = view.review, r = f && byFile(f);
+  restoreVersion();
+  built = null;
+  if (r && !isSample(r) && Object.keys((data.notes || {})[f] || {}).length) { post('/api/prototype/done', { file: f }, keepalive).catch(() => {}); delete data.notes[f]; }
+}
+addEventListener('pagehide', () => leaveReview(true));
+
+// ---------- Test live ----------
+/** The layout full size, with nothing of the review around it; Esc or Exit test goes back where it started. */
+function startLive(file, from) {
+  const r = byFile(file);
+  if (!r) return;
+  if (!framable(r)) {
+    // A screen that cannot be switched here opens in its own window, on that layout, as before.
+    post('/api/prototype/try', { file: r.file, version: view.review === file ? view.v : undefined }).catch((e) => { $('hint').textContent = e.message; }).then(() => { last = ''; load(); });
+    return;
+  }
+  go({ review: file, v: view.review === file ? view.v : null, kept: view.review === file ? view.kept : 0, live: 1, from: from || 'review' });
+}
+function drawLive(r) {
+  const on = !!view.live;
+  document.body.classList.toggle('testing', on);
+  $('livebar').hidden = !on;
+  if (!on) return;
+  const v = r.versions.find((x) => x.id === view.v) || r.versions[0];
+  $('liveOf').textContent = `${nameOf(r)} · `;
+  $('liveName').textContent = v.name;
+  $('liveHint').textContent = isSample(r) ? 'Sample only. Nothing is sent.' : (v.try || r.task || '');
+  $('liveReset').hidden = !isSample(r);
+  $('exitTest').focus({ preventScroll: true });
+}
+function stopLive() {
+  if (!view.live) return;
+  if (view.from === 'overview') { leaveReview(); go({}); }
+  else go({ review: view.review, v: view.v, kept: view.kept });
+}
+$('liveBtn').onclick = () => startLive(view.review, 'review');
+$('exitTest').onclick = stopLive;
+$('liveReset').onclick = () => { built = null; drawReview(); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && view.live) { e.preventDefault(); stopLive(); } });
+
+// ---------- drawing ----------
+function route() {
+  view = readHash();
+  const inReview = !!view.review && !!data && !!byFile(view.review);
+  if (!inReview && built) { restoreVersion(); built = null; }
+  $('overview').hidden = inReview;
+  $('review').hidden = !inReview;
+  if (!data) return;
+  if (inReview) drawReview();
+  else { document.body.classList.remove('testing'); $('livebar').hidden = true; drawOverview(); openFresh(); }
+}
+// A new round nobody has opened yet opens straight into its working layouts, once: here when its screen can
+// be shown here, else in its own window, as a try does.
+const opened = new Set();
+function openFresh() {
+  if (data.open || !data.screens.length) return;
+  const r = data.screens.find((x) => x.fresh && x.url && !x.problem);
+  if (!r || opened.has(r.file + r.round)) return;
+  opened.add(r.file + r.round);
+  if (framable(r)) { go({ review: r.file }, true); return; }
+  const first = r.versions.find((v) => v.id !== 'current');
+  post('/api/prototype/try', { file: r.file, version: first ? first.id : undefined, auto: true }).catch(() => {}).then(() => { last = ''; load(); });
+}
+
+async function load(force) {
+  let d;
+  try { d = await api('/api/prototype' + (project ? '?project=' + encodeURIComponent(project) : '')); } catch (e) { return; }
+  const key = JSON.stringify(d);
+  if (key === last && !force) return;
+  last = key;
+  data = d;
+  route();
+}
+
+// One project at a time, from the switcher at the top, as on Watch. Without Watch there are no projects.
+api('/api/watch/where').then(() => {
+  $('toWatch').hidden = false;
+  const p = window.retakeProject ? window.retakeProject.get() : null;
+  return api('/api/watch/journeys' + (p ? '?project=' + encodeURIComponent(p) : '')).then((J) => {
+    if (!J || !J.projects || !J.projects.length || !window.retakeProject) return;
+    const drawProj = (cur) => window.retakeProject.draw(J.projects, cur, (id) => { project = id; drawProj(id); last = ''; load(); }, { always: true });
+    project = J.project; drawProj(J.project);
+    last = ''; load();
+  });
+}).catch(() => {});
+load();
+// A try in its own window ends there: the overview follows it, and what it left (a pick, a note) shows when it does.
+setInterval(() => { if (!view.live) load(); }, 4000);
+</script>
+</body>
+</html>

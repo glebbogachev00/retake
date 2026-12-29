@@ -31,10 +31,10 @@ import { PKG_ROOT } from "./paths.js";
 import {
   MaskList, WATCH_INTENT_MS, concatList, gateDecision, isCssSelector, isSpeed, jpegSize, readFlagsIn, sessionId,
   runFix, writeFixRequest, writeMeta, writeReport, writeSteps, writeFlagsIn,
-  type FlagRecord, type SessionMeta, type Speed, type StepRecord,
+  type FlagRecord, type SessionMeta, type Speed, type StepAct, type StepRecord,
 } from "./watch/session.js";
 import { CURSOR_SCRIPT, maskScript } from "./watch/page-scripts.js";
-import { humanPace } from "./watch/pace.js";
+import { humanPace, onPress } from "./watch/pace.js";
 import { readWindow } from "./ui/guard.js";
 
 export type WatchOptions = {
@@ -151,6 +151,45 @@ function isLocator(t: unknown): t is Locator {
   return !!t && typeof t === "object" && typeof (t as Locator).evaluateAll === "function";
 }
 
+/** Retake's drawn cursor and its press ring are for the video only: every still is taken without them, so a
+    page that draws its own cursor over a step's picture never shows two. */
+export const NO_CURSOR = '[data-retake="cursor"] { visibility: hidden !important; }';
+
+/** Hidden in every recording: passwords, and the fields an account signs in with. */
+export const SIGN_IN_FIELDS = ['input[type="password"]', 'input[type="email"]', 'input[autocomplete="username"]', 'input[autocomplete="email"]', 'input[name="email"]', 'input[name="username"]'];
+
+/** In the page: a press from the pointer, or a list chosen from, sent with where it was and the box
+    of the control it was on, as shares of the viewport. */
+const ACT_SCRIPT = `(() => {
+  if (window.top !== window || window.__retakeActs) return;
+  window.__retakeActs = true;
+  const CONTROL = "a,button,input,select,textarea,label,summary,[role=button],[role=link],[role=tab],[role=option],[role=menuitem],[role=checkbox],[role=radio]";
+  const send = (kind, el, x, y) => {
+    try {
+      if (!window.__retakeAct || !el || !el.getBoundingClientRect) return;
+      const t = (el.closest && el.closest(CONTROL)) || el, r = t.getBoundingClientRect(), vw = innerWidth || 1, vh = innerHeight || 1;
+      if (x == null) { x = r.left + r.width / 2; y = r.top + r.height / 2; }
+      window.__retakeAct({ kind, x: x / vw, y: y / vh, box: r.width && r.height ? { x: r.left / vw, y: r.top / vh, width: r.width / vw, height: r.height / vh } : null, scroll: { x: scrollX / vw, y: scrollY / vh }, url: location.href });
+    } catch (e) {}
+  };
+  addEventListener("pointerdown", (e) => { if (e.isTrusted) send("click", e.target, e.clientX, e.clientY); }, true);
+  addEventListener("change", (e) => { if (e.target instanceof HTMLSelectElement) send("choose", e.target, null, null); }, true);
+})()`;
+
+/** An act from the page, kept only when it is what it says it is. */
+function cleanAct(a: unknown, t: number): StepAct | null {
+  const o = a as Partial<StepAct> | null;
+  const n = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= -0.01 && v <= 1.01 ? Math.round(v * 10000) / 10000 : null;
+  if (!o || (o.kind !== "click" && o.kind !== "choose") || typeof o.url !== "string") return null;
+  const x = n(o.x), y = n(o.y);
+  if (x === null || y === null) return null;
+  const b = o.box, box = b && n(b.x) !== null && n(b.y) !== null && n(b.width) !== null && n(b.height) !== null ? { x: n(b.x)!, y: n(b.y)!, width: n(b.width)!, height: n(b.height)! } : null;
+  // Scrolled by more than a screen is normal on a long page: any finite, non-negative share.
+  const sv = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1000 ? Math.round(v * 10000) / 10000 : null;
+  const sc = o.scroll && sv(o.scroll.x) !== null && sv(o.scroll.y) !== null ? { x: sv(o.scroll.x)!, y: sv(o.scroll.y)! } : null;
+  return { kind: o.kind, x, y, ...(box ? { box } : {}), ...(sc ? { scroll: sc } : {}), url: o.url.slice(0, 2000), t: Math.round(t) };
+}
+
 export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchInternal> {
   const title = String(opts?.title ?? "").trim() || "Watch session";
   const t0 = Date.now();
@@ -247,10 +286,51 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
   };
 
   if (opts.mask) await addMask(Array.isArray(opts.mask) ? opts.mask : [opts.mask]);
+  // Every recording hides the same things, whatever the journey masked itself: a password, and the
+  // address an account signs in with. One journey masking the e-mail and the next not was the same
+  // address shown in one video and hidden in another. Not when a person tries it: it is their screen.
+  if (!opts.byHand) await addMask(SIGN_IN_FIELDS);
   await context.addInitScript(CURSOR_SCRIPT);
   await page.evaluate(CURSOR_SCRIPT).catch(() => {});
+  // A press that opens a new page: when that page first drew, on the video's clock. Between the press and then the
+  // video shows a blank page, which a replay covers with the screen the press happened on.
+  // Read off the video's own frames: the first one after the navigation that is not a near-empty picture (a blank
+  // page compresses to a fraction of the size of a drawn one).
+  let lastAct: StepAct | null = null;
+  let pendingPress: { t: number; still: string | null; at: number } | null = null;
+  page.on("framenavigated", (f) => {
+    const a = lastAct;
+    if (f !== page.mainFrame() || !a || a.painted !== undefined || now() - a.t > 8000) return;
+    waitPaint = { a, ref: lastFrameBytes, since: Date.now() };
+  });
+  // What each step touches, kept with the step: where it was pressed, the box of what was pressed,
+  // and when, on the video's clock. The replay shows the action there; nothing is ever guessed.
+  try {
+    await context.exposeBinding("__retakeAct", (_src, a: unknown) => {
+      // The time and still kept just before the action, when Retake made the press: the screen it was made on.
+      const pre = pendingPress && Date.now() - pendingPress.at < 4000 ? pendingPress : null;
+      pendingPress = null;
+      const act = cleanAct(a, pre ? pre.t : now());
+      if (act && pre?.still) act.still = pre.still;
+      if (act && current && (current.acts ??= []).length < 12) { current.acts.push(act); lastAct = act; }
+    });
+    await context.addInitScript(ACT_SCRIPT);
+    await page.evaluate(ACT_SCRIPT).catch(() => {});
+  } catch { /* another watch on this browser already listens */ }
   // A person's pace: the cursor reaches a thing before it is pressed, and text is typed, not pasted.
-  if (!opts.byHand) humanPace(page);
+  if (!opts.byHand) {
+    humanPace(page);
+    // A still of the screen just before each press (without the drawn cursor), and the time just before it.
+    let pressN = 0;
+    onPress(page, async () => {
+      const t = now();
+      if (ended || !current || pressN >= 60) { pendingPress = { t, still: null, at: Date.now() }; return; }
+      const rel = `shots/press-${String(++pressN).padStart(3, "0")}.jpg`;
+      try { fs.mkdirSync(path.join(dir, "shots"), { recursive: true }); fs.writeFileSync(path.join(dir, rel), await page.screenshot({ type: "jpeg", quality: 70, timeout: 3000, style: NO_CURSOR })); }
+      catch { pendingPress = { t, still: null, at: Date.now() }; return; }
+      pendingPress = { t: now(), still: rel, at: Date.now() };
+    });
+  }
   // A page that navigates gets its locator masks marked again as soon as it has a DOM.
   const onLoad = () => { void markLocators(); };
   page.on("domcontentloaded", onLoad);
@@ -259,6 +339,9 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
   const frames: { file: string; t: number }[] = [];
   const writing = new Set<Promise<void>>();
   let latest: Buffer | null = null;
+  /** A press's new page being waited for in the frames, and the size of the last frame before it. */
+  let waitPaint: { a: StepAct; ref: number; since: number } | null = null;
+  let lastFrameBytes = 0;
   let lastFrameAt = 0;
   let frameCount = 0;
   let sending = false;
@@ -285,6 +368,9 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
       writing.add(w);
       void w.finally(() => writing.delete(w));
       latest = buf; lastFrameAt = Date.now(); frameCount++;
+      // The first frame of the new page that has something drawn on it: when its press's page is there.
+      if (waitPaint && (buf.length >= waitPaint.ref * 0.45 || Date.now() - waitPaint.since > 8000)) { waitPaint.a.painted = now(); waitPaint = null; if (steps.length) writeSteps(dir, steps); }
+      if (!waitPaint) lastFrameBytes = buf.length;
       void sendFrame({ data: ev.data, url: page.url() });
     });
     await cdp.send("Page.startScreencast", { format: "jpeg", quality: 60, maxWidth: 1600, maxHeight: 1000, everyNthFrame: 1 });
@@ -320,6 +406,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
     const rel = `shots/step-${String(s.n).padStart(2, "0")}.jpg`;
     fs.writeFileSync(path.join(dir, rel), buf);
     s.screenshot = rel;
+    s.shotAt = now();
     writeSteps(dir, steps);
     void event("shot", { step: s.n, screenshot: rel });
   };
@@ -331,7 +418,11 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
     if (frameCount > armed.since && Date.now() - lastFrameAt >= 500) {
       const s = armed.step;
       armed = null;
-      if (!s.screenshot) saveShot(s, latest);
+      // A still of its own, without the cursor: the live frame has it drawn in.
+      if (!s.screenshot) void (async () => {
+        try { const buf = await page.screenshot({ type: "jpeg", quality: 70, timeout: 5000, style: NO_CURSOR }); if (!s.screenshot) saveShot(s, buf); } catch { /* the step's result takes one */ }
+        await noteScroll(s);
+      })();
     }
   }, 120);
   // Locator masks are found again a few times a second: anything the page
@@ -367,14 +458,21 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
     armed = null;
   };
 
+  /** Where the page was scrolled when a step's picture was taken, as shares of the viewport: a press
+      recorded further down a long page is placed on the picture by it. */
+  const noteScroll = async (s: StepRecord) => {
+    const sc = await page.evaluate(() => ({ x: scrollX / (innerWidth || 1), y: scrollY / (innerHeight || 1) })).catch(() => null);
+    if (sc && Number.isFinite(sc.x) && Number.isFinite(sc.y)) s.scroll = { x: Math.round(sc.x * 10000) / 10000, y: Math.round(sc.y * 10000) / 10000 };
+  };
   const shoot = async (s: StepRecord) => {
     if (s.screenshot) return;
     try {
       await settleMasks();
-      const buf = await page.screenshot({ type: "jpeg", quality: 70, timeout: 5000 });
+      await noteScroll(s);
+      const buf = await page.screenshot({ type: "jpeg", quality: 70, timeout: 5000, style: NO_CURSOR });
       saveShot(s, buf);
     } catch {
-      if (latest) saveShot(s, latest);
+      // No still rather than one with the cursor drawn in (the live frame has it).
     }
   };
 

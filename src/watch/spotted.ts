@@ -219,6 +219,12 @@ const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 /** A page, whichever client or record it shows: /operator/tenants/3/licences is /operator/tenants/#/licences. */
 const pageOf = (url: string) => { try { const u = new URL(url); return u.host + u.pathname.replace(/\/+$/, "").replace(/\/\d+(?=\/|$)/g, "/#"); } catch { return url; } };
 
+/** A failed step's frame with no words on it, or a browser's own error page: not the app's interface. */
+export function blankFrame(snap: Pick<Snapshot, "result" | "text" | "url">): boolean {
+  if (/^(?:chrome-error|about):/i.test(snap.url || "")) return true;
+  return snap.result === "fail" && !snap.text.some((t) => t.trim());
+}
+
 /** The latest run of each journey, step by step, with every line and where it is. */
 export function latestSteps(root: string, journeys: string[]): SpotStep[] {
   const out: SpotStep[] = [];
@@ -227,6 +233,9 @@ export function latestSteps(root: string, journeys: string[]): SpotStep[] {
     if (!last?.dir || !fs.existsSync(path.join(last.dir, "snapshots.json"))) continue;
     const changedNs = new Set((last.changes ?? []).map((c) => c.n));
     for (const snap of readSnapshots(last.dir)) {
+      // A frame of a step that failed with nothing on it (the app was down, the page never came) or a
+      // browser error page is not the interface: nothing about it is the app's design to spot.
+      if (blankFrame(snap)) continue;
       const lines: Line[] = snap.text.map((t, i) => {
         const item = snap.items?.[i];
         return { i, text: norm(t), item, menu: item?.menu !== undefined, box: item?.box ?? null };
@@ -250,6 +259,13 @@ const listOr = (xs: string[], joiner = "or") => xs.length <= 1 ? xs.join("") : `
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const ADDRESSY = /\S*[/\\]\S*|\bhttps?:\S+/g;
 const tagOf = (l: Line) => l.item?.tag;
+/** A page in words, for a sentence: its main heading, else the last part of its address ("Rooms"), else "the first page". */
+const pageWords = (s: SpotStep) => {
+  const h = s.lines.find((l) => tagOf(l) === "h1")?.text;
+  if (h && h.length <= 40) return maskEmails(norm(h));
+  const seg = (() => { try { return new URL(s.snap.url).pathname.split("/").filter((x) => x && !/^\d+$/.test(x)).at(-1); } catch { return undefined; } })();
+  return seg ? decodeURIComponent(seg).replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase()) : "the first page";
+};
 const knowsTags = (s: SpotStep) => !!s.snap.items?.some((i) => i.tag);
 const singular = (s: string) => s.toLowerCase().replace(/\s*\(.*?\)\s*/g, " ").trim().replace(/(?<=[a-z]{3})s$/, "");
 
@@ -642,6 +658,9 @@ function checkLive(steps: SpotStep[], rule: Rule, from: Finding["ruleFrom"]): Fo
   return out;
 }
 
+/** Words that say a number is a measure of the thing, part of its content: a room's seats, a floor. */
+const MEASURE = /\b(seats?|capacity|floor|level|size|people|guests?|persons?|beds?|rooms?|age|year|price|qty|quantity|minutes?|hours?|days?|km|kg|miles?)\b/i;
+
 // Badges and counters: a number on its own in a menu, or "Requests (3)".
 function checkCounters(steps: SpotStep[], rule: Rule, from: Finding["ruleFrom"]): Found[] {
   const out: Found[] = [];
@@ -649,14 +668,18 @@ function checkCounters(steps: SpotStep[], rule: Rule, from: Finding["ruleFrom"])
     const hits: { label: string; idx: number[] }[] = [];
     s.lines.forEach((l, i) => {
       const prev = s.lines[i - 1];
-      if (l.menu && /^\d{1,4}\+?$/.test(l.text) && prev?.menu && !/^\d/.test(prev.text)) hits.push({ label: `${prev.text} ${l.text}`, idx: [i - 1, i] });
-      else if (!l.menu && /^[\p{L}][\p{L}\s’'&-]{1,30}\s\(\d{1,4}\)$/u.test(l.text) && tagOf(l) !== "td") hits.push({ label: l.text, idx: [i] });
+      // A count beside a way to go somewhere ("Inbox 3"): the label is a link or a button. A number that is part
+      // of what a thing is ("Seats 8", a room's size; "Floor 3") is content, never a counter.
+      const linkish = !tagOf(prev ?? l) || /^(a|button|li|summary|option)$/.test(tagOf(prev ?? l)!) || !!prev?.item?.nav;
+      if (l.menu && /^\d{1,4}\+?$/.test(l.text) && prev?.menu && !/^\d/.test(prev.text) && linkish && !MEASURE.test(prev.text)) hits.push({ label: `${prev.text} ${l.text}`, idx: [i - 1, i] });
+      else if (!l.menu && /^[\p{L}][\p{L}\s’'&-]{1,30}\s\(\d{1,4}\)$/u.test(l.text) && tagOf(l) !== "td" && !MEASURE.test(l.text)) hits.push({ label: l.text, idx: [i] });
     });
     if (!hits.length) continue;
     out.push({
       draft: {
         key: `counters|${hits.map((h) => h.label.replace(/\d+/g, "#")).sort().join("|")}`, kind: "counters",
-        title: hits.length === 1 ? `A counter: ${q(hits[0].label, 40)}` : `${hits.length} counters: ${hits.slice(0, 3).map((h) => q(h.label, 30)).join(", ")}`,
+        // A sentence about what is on the screen, not the check's name: "“Seats 8” on Rooms looks like a counter".
+        title: hits.length === 1 ? `${q(hits[0].label, 40)} on ${pageWords(s)} looks like a counter` : `${listOr(hits.slice(0, 3).map((h) => q(h.label, 30)), "and")}${hits.length > 3 ? ` and ${hits.length - 3} more` : ""} on ${pageWords(s)} look like counters`,
         rule: rule.words, ruleFrom: from, severity: "low",
         suggestion: "Remove the counter; the list itself shows how many.",
         evidence: hits.map((h) => q(h.label)),
@@ -968,8 +991,9 @@ export function groupForAll(findings: Finding[]): { kind: Kind; words: string; i
     .sort((a, b) => sev(a.items[0]) - sev(b.items[0]) || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
 }
 
-/** What the window says once they have gone: "Sent 18 to your agent". */
-export const sentAllLine = (n: number) => `Sent ${n} to your agent`;
+/** What the window says once they have gone: "Saved 18 for your agent". Saved, not sent: the
+    request waits in the workspace until an agent next works there. */
+export const sentAllLine = (n: number) => `Saved ${n} for your agent`;
 
 /** Fix all's request, as the agent reads it: the person's ask, then every finding under its kind. */
 export function allRequestBrief(o: { project: string; dir: string; groups: { words: string; items: Finding[] }[]; pictures: Map<string, (string | null)[]>; earlier: Map<string, string> }): string {

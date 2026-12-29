@@ -872,7 +872,9 @@ a run to a client or a partner, `watch_share` (CLI: `retake watch share
 <project|journey|session|all>`) makes one page: one thing at a time with
 Next, what needs a look first, only the runs' videos, pictures and words.
 Pass `notes` only when the person asks for their notes on it. The link is
-local; say so, and never call it public.
+local; say so, and never call it public. With `fix` (CLI: `--fix`, one
+journey) it makes instead the client view of a fix: the run before the fix
+beside the run after, as one static folder. Never put it online yourself.
 
 After the journeys run, `watch_spot` (CLI: `retake watch spot
 <project|journey|all>`) lists what Watch spotted in the app's interface: the

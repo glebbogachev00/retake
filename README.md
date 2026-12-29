@@ -1,8 +1,8 @@
-<p align="center"><img src="assets/hero.png" width="720" alt="Retake — rerun the demo, don't re-record it"></p>
+<p align="center"><img src="assets/hero.png" width="720" alt="Retake — video recording for your coding agent"></p>
 
 <p align="center">
-  <b>Rerun the demo. Don't re-record it.</b><br>
-  Retake records video walkthroughs of websites and web apps. Your coding agent prepares the walkthrough; Retake runs it in a browser and saves a video for you to review.
+  <b>Video recording for your coding agent.</b><br>
+  Tell your agent what to show, or what to check. It records it. You review the take.
 </p>
 
 <p align="center">

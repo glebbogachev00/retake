@@ -1,0 +1,48 @@
+{
+  "screen": "Watch · Retake's look, first round",
+  "url": "http://localhost:4322/watch",
+  "made": "2026-12-23",
+  "task": "Read how the run went, then open a test.",
+  "versions": {
+    "current": {
+      "idea": "Status beside the run: how it went and the next move on the left, the run beside them.",
+      "try": "Read how the run went, then open a test."
+    },
+    "camera": {
+      "name": "The camera",
+      "spectrum": "minimal",
+      "idea": "The camera's monitor: a red light and a running clock show only while a run is going, and the card is framed by corner marks.",
+      "try": "Start a run and watch the red light come on, the test being checked light up, and how long is left appear."
+    },
+    "dailies": {
+      "name": "The dailies",
+      "spectrum": "minimal",
+      "idea": "The run as a contact sheet: every test is a frame, and a grease-pencil mark sits only on the ones that need a look (a red loop round what broke, an amber stroke under what looks different).",
+      "try": "Find the circled frame without reading a word, then start a run and watch this run's frames print, the one being checked light up, and the time left appear."
+    },
+    "set": {
+      "name": "The set",
+      "spectrum": "balanced",
+      "idea": "Every run is a take, marked like a slate: bold slate numbers, each test a numbered shot, and the ones that passed circled, the way good takes are marked to print.",
+      "try": "Find the circled shots, then start a run and watch the status line turn into a slate rolling the shot it is on."
+    },
+    "rehearsal": {
+      "name": "The rehearsal",
+      "spectrum": "balanced",
+      "idea": "The run as a prompt book: chapters become acts, tests become scenes numbered in a ruled margin, and the problems are marked in that margin with their reason beside them.",
+      "try": "Read the margin to find what broke and why, then start a run and follow which scene is on now and how far through it is."
+    },
+    "control": {
+      "name": "The control room",
+      "spectrum": "maximal",
+      "idea": "A TV control room: the result on a big monitor under an ON AIR sign, the next move beside it, and every test as a monitor on a wall.",
+      "try": "During a run, see the test being checked marked Now in red, the ones done glow and the rest dim; after it, press Tell your agent."
+    },
+    "bench": {
+      "name": "The test bench",
+      "spectrum": "maximal",
+      "idea": "The run as a printed bench sheet: one measured trace on graph paper that climbs a square for each test that passed and runs flat where one broke, against the dashed line of all passing, with the counts as readouts.",
+      "try": "Read the gap at the end of the trace, then start a run and watch the pen draw it live over last run's faint line, with Checked, Broke so far and To go counting beside it."
+    }
+  }
+}

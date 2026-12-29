@@ -27,10 +27,10 @@ import type { Locator, Page } from "playwright";
 import { launchChromium } from "../browser-home.js";
 import { loginKey, readLogin, siteOf } from "../logins.js";
 import { totp } from "../manifest.js";
-import { startWatch, type Watch, type WatchInternal } from "../watch.js";
+import { NO_CURSOR, startWatch, type Watch, type WatchInternal } from "../watch.js";
 import { readWindow } from "../ui/guard.js";
 import { compareSnapshots, keyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotGroup, type SnapshotItem } from "./compare.js";
-import { acceptRun, adoptWaiting, baselineDir, listJourneys, loadPicture, pruneQuietRuns, readBaseline, readSnapshots, writeRun, type RunRecord } from "./journey-store.js";
+import { acceptRun, adoptWaiting, baselineDir, listJourneys, loadPicture, pruneQuietRuns, readBaseline, readSnapshots, TRIED_BY_HAND, triedTitle, writeRun, type RunRecord } from "./journey-store.js";
 import { readSteps, writeJson } from "./session.js";
 import { gate, journeyMeta, originOf, withScheme } from "./spaces.js";
 import { journeyOrigin } from "./deploys.js";
@@ -183,10 +183,10 @@ const MASKS_SCRIPT = `(() => {
 /** The picture once it has stopped moving: two in a row the same, or the
     last of four. */
 async function stillShot(page: Page): Promise<Buffer> {
-  let prev = await page.screenshot({ type: "png", caret: "hide", timeout: 10_000 });
+  let prev = await page.screenshot({ type: "png", caret: "hide", timeout: 10_000, style: NO_CURSOR });
   for (let i = 0; i < 3; i++) {
     await page.waitForTimeout(300);
-    const next = await page.screenshot({ type: "png", caret: "hide", timeout: 10_000 });
+    const next = await page.screenshot({ type: "png", caret: "hide", timeout: 10_000, style: NO_CURSOR });
     if (next.equals(prev)) return next;
     prev = next;
   }
@@ -269,7 +269,7 @@ async function captureNow(page: Page, dir: string, n: number, settleMasks: () =>
         const m = read.menus[i];
         try {
           const rel = `snapshots/step-${String(n).padStart(2, "0")}-menu-${i}.png`;
-          await page.locator(`[data-retake-menu="${i}"]`).first().screenshot({ path: path.join(dir, rel), caret: "hide", timeout: 5000 });
+          await page.locator(`[data-retake-menu="${i}"]`).first().screenshot({ path: path.join(dir, rel), caret: "hide", timeout: 5000, style: NO_CURSOR });
           (menuShots ??= []).push({ menu: i, shot: rel, width: m.width, height: m.height });
         } catch { /* no picture of that menu: the words still say it */ }
       }
@@ -540,7 +540,11 @@ export async function runJourney(o: {
 
 /** `stopped`: the browser was closed, or Stop test pressed, before the end, at step `total`.
     `next`: the test the person went on to with Next, in the same browser. */
-export type TryRecord = { journey: string; title: string; dir: string; total: number; passed: number; failed: number; notes: number; error: string | null; stopped: boolean; next?: string };
+export type TryRecord = { journey: string; title: string; dir: string; total: number; passed: number; failed: number; notes: number; error: string | null; stopped: boolean; next?: string;
+  /** How many things the test handed the person to do. 0: Retake did every step itself, so it was not tried by hand. */
+  asked: number;
+  /** Of those, done by the person themselves; "Do it for me" is Retake doing it. 0: not tried by hand. */
+  byThem: number };
 
 export type TryOptions = {
   root: string; name: string; file: string; out: string; ui?: string | false; log?: (l: string) => void;
@@ -636,7 +640,7 @@ export async function tryJourneys(o: TryOptions): Promise<TryRecord[]> {
     o.onStart?.({ name: j.name, title });
     const secrets = new Set<string>();
     const ui = o.ui !== undefined ? o.ui : process.env.RETAKE_UI || readWindow(o.root) || undefined;
-    const watch = await startWatch(page, { title: `${title} · tried by hand`, ui, out: o.out, byHand: true });
+    const watch = await startWatch(page, { title: `${title}${TRIED_BY_HAND}`, ui, out: o.out, byHand: true });
     const t0 = Date.now();
     // The test's file goes with every note, so whoever fixes it knows where it lives.
     const meta0 = readMeta(watch.dir);
@@ -651,7 +655,7 @@ export async function tryJourneys(o: TryOptions): Promise<TryRecord[]> {
           await page.evaluate(() => { const h = document.querySelector('[data-retake="guide"]') as HTMLElement | null; if (h) h.style.visibility = "hidden"; });
           const rel = `shots/note-${Date.now()}.jpg`;
           fs.mkdirSync(path.join(watch.dir, "shots"), { recursive: true });
-          fs.writeFileSync(path.join(watch.dir, rel), await page.screenshot({ type: "jpeg", quality: 75, timeout: 5000 }));
+          fs.writeFileSync(path.join(watch.dir, rel), await page.screenshot({ type: "jpeg", quality: 75, timeout: 5000, style: NO_CURSOR }));
           shot = rel;
         } catch { /* the note still goes, without a picture */ }
         await page.evaluate(() => { const h = document.querySelector('[data-retake="guide"]') as HTMLElement | null; if (h) h.style.visibility = ""; }).catch(() => {});
@@ -720,10 +724,13 @@ export async function tryJourneys(o: TryOptions): Promise<TryRecord[]> {
       if (sent) o.log?.(`  ${sent.notes} note${sent.notes === 1 ? "" : "s"} went to your agent: ${sent.md}`);
       const { dir, flags } = await watch.end();
       const meta1 = readMeta(dir);
-      if (meta1 && !meta1.journey) writeMeta(dir, { ...meta1, journey: j.file });
+      // Nothing was handed to the person (no press, no field): Retake did it all, and the record says so.
+      // Only what the person did themselves makes it "by hand": "Do it for me" on every step is Retake doing them.
+      const asked = guide.asked, byThem = guide.byThem;
+      if (meta1) writeMeta(dir, { ...meta1, journey: meta1.journey ?? j.file, title: triedTitle(title, byThem || (stopped ? 1 : 0)) });
       // A step left open when they stopped did not go as expected or not: it did not happen.
       const passed = Math.max(0, total - failed - (stopped && open ? 1 : 0));
-      return { journey: j.name, title, dir, total, passed, failed, notes: flags.length, error, stopped, ...(choice === "next" && offer?.next ? { next: offer.next.name } : {}) };
+      return { journey: j.name, title, dir, total, passed, failed, notes: flags.length, error, stopped, asked, byThem, ...(choice === "next" && offer?.next ? { next: offer.next.name } : {}) };
     })();
     return { rec, choice, offer };
   };

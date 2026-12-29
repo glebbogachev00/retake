@@ -1,7 +1,7 @@
 {
   "name": "retake-demos",
-  "version": "0.21.0",
-  "description": "Demo-as-code for coding agents: a YAML manifest in, a product walkthrough video out. Rerun the demo instead of re-recording it.",
+  "version": "0.22.0",
+  "description": "Video recording for your coding agent: demos of your app, and testing you can watch. Tell your agent what to show or what to check; it records it, you review the take.",
   "keywords": [
     "demo",
     "screen-recording",
@@ -49,7 +49,7 @@
     "scripts/build-native.mjs"
   ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && mkdir -p dist/ui && cp src/ui/*.html src/ui/*.css src/ui/*.js dist/ui/ && chmod +x dist/cli.js",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && mkdir -p dist/ui && cp src/ui/*.html src/ui/*.css src/ui/*.js dist/ui/ && mkdir -p dist/ui/concepts && cp -R src/ui/concepts/. dist/ui/concepts/ && chmod +x dist/cli.js",
     "postinstall": "node scripts/patch-testreel.mjs",
     "prepare": "npm run build",
     "prepublishOnly": "npm run build && npm run typecheck && npm test",

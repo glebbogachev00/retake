@@ -1,0 +1,146 @@
+/* The set (balanced). A film set, where the word "retake" comes from: every run is a take, marked like a slate.
+   Every real number on the screen is a slate number (bold, condensed, tabular); the run's own heading is the
+   slate board; each test is a shot, numbered as Watch the run numbers it; a shot that passed is circled, the
+   way a script supervisor circles the takes to print; one that broke is no good, struck through; one that looks
+   different waits for the call, circled in dashes. While a run goes, the status line becomes the rolling
+   slate: the shot being checked and how many there are, in big numerals, and its row is marked rolling.
+   Nothing here changes a word or a control: set.js only wraps and numbers what is already there. */
+
+html[data-concept="set"] {
+  --st-num: "DIN Condensed", "DIN Alternate", "Arial Narrow", var(--sans);
+  --st-board: var(--ink);
+  --st-on: var(--on-ink);
+  --st-on-dim: color-mix(in srgb, var(--on-ink) 62%, transparent);
+}
+
+/* In the dark the board stays a board: a step up from the page, never a light slab. */
+@media (prefers-color-scheme: dark) {
+  html[data-concept="set"]:not([data-theme="light"]) { --st-board: #2c2c26; --st-on: var(--ink); --st-on-dim: var(--muted); }
+}
+html[data-concept="set"][data-theme="dark"] { --st-board: #2c2c26; --st-on: var(--ink); --st-on-dim: var(--muted); }
+
+/* ---------- numbers are slate numbers ---------- */
+html[data-concept="set"] [data-part="screen"] .trow .w,
+html[data-concept="set"] [data-part="screen"] .st-time {
+  font-family: var(--st-num); font-weight: 700; font-size: 17px; letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--ink);
+}
+html[data-concept="set"] [data-part="earlier"] .trow .w { text-transform: uppercase; color: var(--muted); }
+
+/* ---------- the headline and the status line ---------- */
+html[data-concept="set"] [data-part="headline"] { letter-spacing: -.02em; }
+html[data-concept="set"] [data-part="side"] .head { justify-content: stretch; }
+html[data-concept="set"] [data-part="status"] .st-time { font-size: 16px; padding: 0 1px; }
+
+/* ---------- the marks: one numbered cell per shot; the good ones printed ---------- */
+html[data-concept="set"] [data-part="marks"] { counter-reset: st-shot; gap: 3px; flex-wrap: wrap; margin-bottom: 30px; }
+html[data-concept="set"] [data-part="marks"] i {
+  counter-increment: st-shot; flex: 1 1 0; min-width: 22px; height: 24px; border-radius: 2px; display: grid; place-items: center;
+  background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-dark); color: var(--faint);
+  font: 700 15px/1 var(--st-num); font-style: normal; font-variant-numeric: tabular-nums; padding-top: 2px;
+}
+html[data-concept="set"] [data-part="marks"] i::before { content: counter(st-shot); }
+html[data-concept="set"] [data-part="marks"] i[data-status="unchanged"] { background: var(--st-board); box-shadow: none; color: var(--st-on); }
+html[data-concept="set"] [data-part="marks"] i[data-status="changed"] { background: var(--amber-soft); box-shadow: inset 0 0 0 1.5px var(--amber); color: var(--amber-ink); }
+html[data-concept="set"] [data-part="marks"] i[data-status="failed"] { background: var(--fail-soft); box-shadow: inset 0 0 0 1.5px var(--fail); color: var(--fail); }
+html[data-concept="set"] [data-part="marks"] i[data-st-rolling] { background: var(--paper); box-shadow: inset 0 0 0 2px var(--rec); color: var(--rec); }
+
+/* ---------- the run's heading is the slate ---------- */
+html[data-concept="set"] [data-part="run"] > .gh {
+  background: var(--st-board); color: var(--st-on); border: 0; border-radius: 12px; padding: 16px 20px 14px; align-items: center;
+}
+html[data-concept="set"] [data-part="run"] > .gh > span:first-child {
+  font: 700 30px/1 var(--st-num); letter-spacing: .03em; text-transform: uppercase; padding-top: 3px;
+}
+html[data-concept="set"] [data-part="run"] > .gh .gx {
+  font: 600 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--st-on-dim);
+}
+html[data-concept="set"] [data-part="run"] > .gh + .day { padding-top: 26px; }
+
+/* the scenes: each chapter, numbered */
+html[data-concept="set"] [data-part="run"] .day[data-st-scene] {
+  display: flex; align-items: baseline; gap: 12px; font: 700 15px/1 var(--st-num); letter-spacing: .08em; text-transform: uppercase;
+  padding-top: 36px; padding-bottom: 10px; border-bottom-color: var(--line-dark);
+}
+html[data-concept="set"] [data-part="run"] .day[data-st-scene]::before {
+  content: attr(data-st-scene); font-size: 26px; letter-spacing: 0; color: var(--ink); min-width: 32px; text-align: center;
+}
+html[data-concept="set"] [data-part="run"] .day:not([data-st-scene]) { letter-spacing: .02em; }
+
+/* ---------- each shot: its number, circled when it is a take to print ---------- */
+html[data-concept="set"] [data-part="screen"] .trow { grid-template-columns: 32px 44px 22px 72px minmax(0,1fr) auto 18px; grid-template-areas: "n w m p t s tm"; }
+html[data-concept="set"] [data-part="screen"] .trow .w { padding-top: 3px; }
+html[data-concept="set"] .st-n {
+  grid-area: n; justify-self: center; position: relative; display: grid; place-items: center; width: 32px; height: 32px;
+  font: 700 19px/1 var(--st-num); font-variant-numeric: tabular-nums; color: var(--muted); padding-top: 2px;
+}
+html[data-concept="set"] .st-n::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+/* printed: a pen circle round the number, not quite round, as a hand draws it */
+html[data-concept="set"] .trow[data-status="unchanged"] .st-n { color: var(--ink); }
+html[data-concept="set"] .trow[data-status="unchanged"] .st-n::after {
+  border: 1.75px solid var(--ink); border-radius: 54% 46% 52% 48% / 48% 55% 45% 52%; transform: rotate(-8deg); inset: -1px -2px;
+}
+/* waits for the call */
+html[data-concept="set"] .trow[data-status="changed"] .st-n { color: var(--amber-ink); }
+html[data-concept="set"] .trow[data-status="changed"] .st-n::after { border: 1.5px dashed var(--amber); border-radius: 50%; inset: -1px; }
+/* no good: struck through */
+html[data-concept="set"] .trow[data-status="failed"] .st-n { color: var(--fail); }
+html[data-concept="set"] .trow[data-status="failed"] .st-n::after {
+  inset: auto 1px 50% 1px; height: 2px; background: var(--fail); border-radius: 1px; transform: rotate(-28deg);
+}
+html[data-concept="set"] .trow:is([data-status="none"], [data-status="skipped"]) .st-n { color: var(--faint); }
+
+/* ---------- while a run goes: the rolling slate ---------- */
+html[data-concept="set"][data-run="working"] [data-part="status"]:has(.st-big) {
+  display: grid; grid-template-columns: auto 1fr; grid-template-areas: "pre pre" "n post" "bar bar"; align-items: end; gap: 6px 16px;
+  margin-top: 10px; padding: 16px 20px 18px; border-radius: 12px; background: var(--st-board); color: var(--st-on); width: 100%;
+}
+/* one board at a time: while the slate rolls, the run's heading steps back to a ruled line */
+html[data-concept="set"][data-run="working"] [data-part="run"] > .gh { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line-dark); }
+html[data-concept="set"][data-run="working"] [data-part="run"] > .gh .gx { color: var(--muted); }
+html[data-concept="set"] [data-part="status"] .st-pre {
+  grid-area: pre; display: inline-flex; align-items: center; gap: 8px;
+  font: 600 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--st-on-dim);
+}
+html[data-concept="set"] [data-part="status"] .st-pre::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--rec); flex: none;
+}
+html[data-concept="set"] [data-part="status"] .st-big { grid-area: n; font: 700 58px/.86 var(--st-num); font-variant-numeric: tabular-nums; letter-spacing: .01em; white-space: nowrap; padding-top: 4px; }
+html[data-concept="set"] [data-part="status"] .st-big .st-of { font-size: 26px; color: var(--st-on-dim); letter-spacing: .04em; padding: 0 2px; }
+html[data-concept="set"] [data-part="status"] .st-big .st-total { font-size: 34px; color: var(--st-on-dim); }
+html[data-concept="set"] [data-part="status"] .st-sep { display: none; }
+html[data-concept="set"] [data-part="status"] .st-post {
+  grid-area: post; font: 600 17px/1.25 var(--sans); color: var(--st-on); padding-bottom: 3px; min-width: 0; overflow-wrap: anywhere;
+}
+html[data-concept="set"][data-run="working"] [data-part="status"]:has(.st-big) [data-part="progress"] {
+  grid-area: bar; width: 100%; height: 3px; margin-top: 10px; background: color-mix(in srgb, var(--on-ink) 18%, transparent);
+}
+html[data-concept="set"][data-run="working"] [data-part="status"]:has(.st-big) [data-part="progress"] i { background: var(--rec); }
+
+/* the shot rolling now */
+html[data-concept="set"] .trow[data-st-rolling] { background: color-mix(in srgb, var(--rec) 6%, transparent); }
+html[data-concept="set"] .trow[data-st-rolling] .st-n { color: var(--rec); }
+html[data-concept="set"] .trow[data-st-rolling] .st-n::after {
+  border: 2px solid var(--rec); border-radius: 50%; inset: -1px; transform: none; height: auto; background: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-concept="set"] .trow[data-st-rolling] .st-n::after { animation: st-roll 1.6s ease-in-out infinite; }
+  html[data-concept="set"] [data-part="status"] .st-pre::before { animation: st-roll 1.6s ease-in-out infinite; }
+}
+@keyframes st-roll { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* ---------- a phone ---------- */
+@media (max-width: 600px) {
+  html[data-concept="set"] [data-part="screen"] .trow { grid-template-columns: 30px 16px 56px minmax(0,1fr) 12px; grid-template-areas: "n m p t tm" "n m p s tm"; gap: 3px 10px; }
+  html[data-concept="set"] .trow[data-journey] .st-n { grid-row: 1 / span 2; align-self: center; width: 30px; height: 30px; font-size: 18px; }
+  html[data-concept="set"] [data-part="run"] > .gh { padding: 14px 16px 12px; flex-wrap: wrap; }
+  html[data-concept="set"] [data-part="run"] > .gh > span:first-child { font-size: 25px; }
+  html[data-concept="set"] [data-part="marks"] { gap: 4px; }
+  html[data-concept="set"] [data-part="marks"] i { min-width: 22px; height: 26px; font-size: 14px; }
+  html[data-concept="set"][data-run="working"] [data-part="status"]:has(.st-big) { padding: 14px 16px 16px; }
+  html[data-concept="set"] [data-part="status"] .st-big { font-size: 50px; }
+}
+
+/* A little more room under the last row than the screen as kept: switching in never shortens the page, so a
+   scroll near the foot stays where it was. */
+html[data-concept="set"] [data-part="screen"] { padding-bottom: 168px; }
+@media (max-width: 600px) { html[data-concept="set"] [data-part="screen"] { padding-bottom: 112px; } }

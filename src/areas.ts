@@ -9,6 +9,10 @@
  * sentence and the two areas. Nothing about a command changes when it moves:
  * the same action runs, with the same options and exit codes.
  *
+ * Prototype (versions of one screen, tried in place) is the window's third
+ * area. Its one command is defined under Watch, where it started, and
+ * `retake prototype` is its own name: `withAliases()` puts `watch` in front.
+ *
  * The old top-level names (`retake run`, `retake verify`, …) keep working for
  * the scripts, schedules and agents that already type them: `withAliases()`
  * puts `demo` in front of them before commander sees the line. They are listed
@@ -29,7 +33,7 @@ export const DEMO_GROUPS: [heading: string, names: string[]][] = [
 export const DEMO_AREA = new Set(DEMO_GROUPS.flatMap(([, names]) => names));
 
 /** The Watch commands, in the order `retake watch --help` lists them. */
-export const WATCH_ORDER = ["sessions", "journeys", "run", "try", "suggest", "add", "accept", "share", "check", "schedule"];
+export const WATCH_ORDER = ["sessions", "journeys", "run", "try", "prototype", "suggest", "add", "accept", "share", "check", "schedule"];
 
 /** Shared by both areas: they stay top-level. */
 export const SHARED = ["install", "ui", "login", "logins", "doctor", "tidy"];
@@ -71,6 +75,7 @@ export function topHelp(program: Command): string {
     SENTENCE, "",
     "Watch: test your app", block(watch), "",
     "Demos: videos of your app", block(demo), "",
+    "Prototype: versions of a screen", block([["retake prototype <file>", "try them in place, keep one"]]), "",
     "retake watch --help / retake demo --help for the rest.",
   ].join("\n") + "\n";
 }
@@ -114,6 +119,7 @@ export function organise(program: Command): void {
 export function withAliases(argv: string[]): string[] {
   const [node, script, first, second, ...rest] = argv;
   if (first === undefined) return [node, script, "--help"];   // `retake` alone: the sentence and the two areas
+  if (first === "prototype") return [node, script, "watch", "prototype", ...(second === undefined ? [] : [second]), ...rest];
   if (first && DEMO_AREA.has(first)) return [node, script, "demo", first, ...(second === undefined ? [] : [second]), ...rest];
   if (first === "help" && second && DEMO_AREA.has(second)) return [node, script, "demo", second, "--help"];
   return argv;

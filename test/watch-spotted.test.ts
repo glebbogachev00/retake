@@ -282,9 +282,10 @@ test("the project screen says how many were spotted; Send to agent writes the pe
   const routes = watchRoutes({ root, outRoot: () => out, token: "t", activity: () => {} });
   const J = (await ask(routes)("/api/watch/journeys?project=portal")).json;
   const n = portal().findings.length;
-  assert.deepEqual(J.spotted, { count: n, line: `${n} things spotted` });
+  assert.deepEqual({ count: J.spotted.count, line: J.spotted.line }, { count: n, line: `${n} things spotted` });
+  assert.equal(typeof J.spotted.first, "string", "and the first finding by its own title, for the row to say it in words");
   const clean = (await ask(routes)("/api/watch/journeys?project=clean")).json;
-  assert.deepEqual(clean.spotted, { count: 0, line: null }, "nothing spotted: no line at all");
+  assert.deepEqual(clean.spotted, { count: 0, line: null, first: null }, "nothing spotted: no line at all");
   const L = (await ask(routes)("/api/watch/spotted?project=portal")).json;
   assert.equal(L.groups[0].words, "Shown twice");
   const dup = L.groups[0].items.find((x: { title: string }) => /Licence files/.test(x.title));
@@ -345,7 +346,7 @@ test("Fix all: one request with every finding not dismissed, grouped by kind, mo
     const r = await ask(routes)("/api/watch/spotted/all", "POST", { project: "portal" });
     assert.equal(r.code, 200, JSON.stringify(r.json));
     assert.equal(r.json.sent, left.length);
-    assert.equal(r.json.line, `Sent ${left.length} to your agent`);
+    assert.equal(r.json.line, `Saved ${left.length} for your agent`);
     // One request: one line on the queue, one brief, a note per finding.
     const q = queueLines();
     assert.equal(q.length, queued + 1, "exactly one request");
@@ -388,7 +389,7 @@ test("Fix all: one request with every finding not dismissed, grouped by kind, mo
     // After: every finding says it was sent, still dismissible; Fix all gives way to what happened.
     const after = (await ask(routes)("/api/watch/spotted?project=portal")).json;
     assert.ok(after.groups.flatMap((g: { items: { sent: boolean }[] }) => g.items).every((x: { sent: boolean }) => x.sent));
-    assert.deepEqual(after.all, { count: left.length, unsent: 0, line: `Sent ${left.length} to your agent` });
+    assert.deepEqual(after.all, { count: left.length, unsent: 0, line: `Saved ${left.length} for your agent` });
     assert.equal((await ask(routes)("/api/watch/spotted/dismiss", "POST", { project: "portal", sig: left[0].sig })).code, 200, "still dismissible");
     // Nothing left (all called not an issue): nothing to send, and the list has no Fix all.
     for (const f of left.slice(1)) dismiss(root, f);
@@ -415,7 +416,7 @@ test("retake watch spot <project> --send-all: the list, then the same one reques
     assert.equal(queueLines().length, queued, "listing sends nothing");
     const sent = cli("watch", "spot", "portal", "--send-all");
     assert.equal(sent.status, 0, sent.stderr);
-    assert.match(sent.stdout, new RegExp(`Sent ${n} to your agent in one request: outputs/watch/[^\\s]+/fix-request[-\\d]*\\.md`));
+    assert.match(sent.stdout, new RegExp(`Saved ${n} for your agent in one request: outputs/watch/[^\\s]+/fix-request[-\\d]*\\.md`));
     const q = queueLines();
     assert.equal(q.length, queued + 1, "one request");
     assert.equal(q.at(-1)!.notes, n);
@@ -436,7 +437,7 @@ async function windowWith(J: unknown, L: unknown | (() => unknown)) {
     if (files[u.pathname]) return route.fulfill({ contentType: files[u.pathname][0], body: files[u.pathname][1] });
     if (u.pathname.startsWith("/watch-files/")) return route.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64") });
     if (u.pathname.startsWith("/watch")) return route.fulfill({ contentType: "text/html", body: read("watch.html").replace("</head>", `<script>window.__retakeToken="t"</script></head>`) });
-    if (route.request().method() === "POST") { posts.push({ path: u.pathname, body: route.request().postDataJSON() }); return route.fulfill({ contentType: "application/json", body: JSON.stringify(u.pathname.endsWith("/send") ? { sent: "x", request: "fix-request" } : u.pathname.endsWith("/all") ? { sent: 2, request: "fix-request-2", line: "Sent 2 to your agent" } : { dismissed: "x" }) }); }
+    if (route.request().method() === "POST") { posts.push({ path: u.pathname, body: route.request().postDataJSON() }); return route.fulfill({ contentType: "application/json", body: JSON.stringify(u.pathname.endsWith("/send") ? { sent: "x", request: "fix-request" } : u.pathname.endsWith("/all") ? { sent: 2, request: "fix-request-2", line: "Saved 2 for your agent" } : { dismissed: "x" }) }); }
     if (u.pathname === "/api/watch/journeys") return route.fulfill({ contentType: "application/json", body: JSON.stringify(J) });
     if (u.pathname === "/api/watch/spotted") return route.fulfill({ contentType: "application/json", body: JSON.stringify(typeof L === "function" ? (L as () => unknown)() : L) });
     if (u.pathname === "/api/logins/pending") return route.fulfill({ contentType: "application/json", body: "[]" });
@@ -466,7 +467,7 @@ test("the window: one line until opened, then one row per finding with its real 
   await pg.click("#spotline");
   await pg.waitForSelector("a.spot");
   const text = (sel: string) => pg.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
-  assert.deepEqual(await text("a.spot"), ["“Licences” and “Licence files” show the same items on one pageHigh›", "A Refresh button and “Updates every 10 s” on a page that could update itselfHigh›"]);
+  assert.deepEqual(await text("a.spot"), ["“Licences” and “Licence files” show the same items on one page›", "A Refresh button and “Updates every 10 s” on a page that could update itself›"]);
   assert.equal(await pg.locator("a.spot .pv img").count(), 2, "a real frame each");
   assert.equal(await pg.locator("a.spot .pv .bx").count(), 2, "with Retake's box over the spot");
   assert.equal(await pg.getAttribute("a.spot >> nth=0", "href"), "/watch/finding?sig=a1&project=portal");
@@ -501,7 +502,7 @@ test("the window: one line until opened, then one row per finding with its real 
   // Nothing spotted: no line at all.
   const none = await windowWith({ ...base, spotted: { count: 0, line: null } }, L);
   await none.pg.goto("http://h.test/watch");
-  await none.pg.waitForSelector(".trow");
+  await none.pg.waitForSelector(".tcard");
   assert.equal(await none.pg.locator("#spotline").count(), 0);
   await none.pg.close();
 });
@@ -521,15 +522,15 @@ test("the window: Fix all beside the count once the list is open, the one accent
   assert.equal(await pg.locator("#fixall").count(), 0, "closed: no Fix all");
   await pg.click("#spotline");
   await pg.waitForSelector("#fixall");
-  assert.equal((await pg.textContent("#fixall"))!.trim(), "Fix all");
-  assert.deepEqual(await pg.$$eval(".go", (els) => els.map((e) => e.textContent)), ["Fix all"], "the list open: Fix all is the one accent");
+  assert.equal((await pg.textContent("#fixall"))!.trim(), "Fix all 2");
+  assert.deepEqual(await pg.$$eval(".go", (els) => els.map((e) => e.textContent)), ["Fix all 2"], "the list open: Fix all is the one accent, saying how many");
   assert.ok(await pg.$eval(".spothead", (h) => !!h.querySelector("#spotline") && !!h.querySelector("#fixall")), "beside the count");
   const focused = () => pg.evaluate(() => document.activeElement && document.activeElement.id);
   // Pressing Fix all alone sends nothing: it asks.
   await pg.click("#fixall");
   await pg.waitForSelector("#allconfirm");
   assert.equal((await pg.textContent("#allq"))!.trim(), "Send all 2 to your agent?");
-  assert.equal((await pg.textContent("#allwhat"))!.trim(), "Your agent gets one request with every finding below and decides how to fix each.");
+  assert.equal((await pg.textContent("#allwhat"))!.trim(), "They go in one request, saved in this folder. Your agent picks it up the next time it works here and decides how to fix each.");
   assert.equal(await focused(), "allyes", "focus on Send all");
   assert.deepEqual(await pg.$$eval(".go", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Send all 2"], "the accent moves to Send all");
   assert.equal(await pg.getAttribute("#allno", "class"), "rt-quiet");
@@ -550,20 +551,20 @@ test("the window: Fix all beside the count once the list is open, the one accent
   await pg.click("#fixall");
   await pg.click("#allyes");
   await pg.waitForSelector("#spotall .done");
-  assert.equal((await pg.textContent("#spotall .done"))!.trim(), "Sent 2 to your agent", "what happened, in the server's words");
+  assert.equal((await pg.textContent("#spotall .done"))!.trim(), "Saved 2 for your agent", "what happened, in the server's words: saved, never \"sent\" to an agent nobody knows is there");
   assert.equal(await pg.locator("#fixall").count(), 0);
   assert.equal(await pg.locator("#allconfirm").count(), 0);
-  assert.deepEqual(await pg.$$eval("a.spot .s", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Sent", "Sent"], "each finding says it was sent");
+  assert.deepEqual(await pg.$$eval("a.spot .s", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Saved for your agent", "Saved for your agent"], "each finding says it was saved for the agent");
   assert.deepEqual(posts.map((x) => x.path), ["/api/watch/spotted/all"]);
   assert.deepEqual(posts[0].body, { project: "portal" });
   await pg.close();
   // Everything already sent: no button, what happened instead.
-  const sent = await windowWith(J, L(true, "Sent 2 to your agent"));
+  const sent = await windowWith(J, L(true, "Saved 2 for your agent"));
   await sent.pg.goto("http://h.test/watch");
   await sent.pg.click("#spotline");
   await sent.pg.waitForSelector("a.spot");
   assert.equal(await sent.pg.locator("#fixall").count(), 0);
-  assert.equal((await sent.pg.textContent("#spotall"))!.trim(), "Sent 2 to your agent");
+  assert.equal((await sent.pg.textContent("#spotall"))!.trim(), "Saved 2 for your agent");
   await sent.pg.close();
   // Nothing left: no button.
   const none = await windowWith(J, { project: "portal", line: null, empty: "Nothing spotted by these checks", all: { count: 0, unsent: 0, line: null }, groups: [] });

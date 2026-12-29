@@ -8,6 +8,10 @@
  * `price` sets what the booking form says a room costs ("Included in your
  * plan" unless given), so a journey run before and after a change can show
  * what Watch notices. Change it on the returned object between runs.
+ *
+ * `loseBooking` puts a real bug in the app: Save booking says it saved and
+ * goes to Your bookings, but the booking was written under the wrong key, so
+ * it is not there. Set it for the run before a fix, clear it for the run after.
  */
 import http from "node:http";
 import fs from "node:fs";
@@ -18,12 +22,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TYPES = { ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".html": "text/html; charset=utf-8" };
 
 export function serveLarkspur(port = 0) {
-  const app = { server: null, url: "", price: null };
+  const app = { server: null, url: "", price: null, loseBooking: false };
   app.server = http.createServer((req, res) => {
     const p = new URL(req.url, "http://x").pathname;
     const file = p === "/app.css" || p === "/app.js" ? p.slice(1) : "index.html";
     let body = fs.readFileSync(path.join(HERE, file), "utf8");
     if (file === "index.html" && app.price) body = body.replace("</head>", `<script>window.LARKSPUR_PRICE=${JSON.stringify(app.price)}</script></head>`);
+    if (file === "index.html" && app.loseBooking) body = body.replace("</head>", "<script>window.LARKSPUR_LOSE_BOOKING=true</script></head>");
     res.writeHead(200, { "content-type": TYPES[path.extname(file)], "cache-control": "no-store" });
     res.end(body);
   });

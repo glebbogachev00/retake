@@ -40,7 +40,7 @@ test("no command is in two places at once", () => {
   assert.ok(!DEMO_AREA.has("watch") && !DEMO_AREA.has("demo"));
 });
 
-test("`retake` and `retake --help` say the sentence, the two areas, and where the rest is — nothing else", () => {
+test("`retake` and `retake --help` say the sentence, the areas, and where the rest is — nothing else", () => {
   for (const args of [[], ["--help"]]) {
     const r = cli(...args);
     assert.equal(r.status, 0, r.stderr);
@@ -52,8 +52,11 @@ test("`retake` and `retake --help` say the sentence, the two areas, and where th
     assert.equal(watch.length, 3, r.stdout);
     assert.equal(demo.length, 3, r.stdout);
     assert.ok(lines.indexOf("Watch: test your app") < lines.indexOf("Demos: videos of your app"), "Watch comes first");
-    // Sentence, blank, two headed blocks of three, blank lines between, the pointer.
-    assert.equal(lines.length, 1 + 1 + 4 + 1 + 4 + 1 + 1, r.stdout);
+    // Prototype, the window's third area: its one command, by its own name.
+    assert.ok(lines.indexOf("Demos: videos of your app") < lines.indexOf("Prototype: versions of a screen"), "Prototype comes third");
+    assert.equal(lines.filter((l) => l.startsWith("  retake prototype ")).length, 1, r.stdout);
+    // Sentence, blank, two headed blocks of three and Prototype's of one, blank lines between, the pointer.
+    assert.equal(lines.length, 1 + 1 + 4 + 1 + 4 + 1 + 2 + 1 + 1, r.stdout);
     assert.doesNotMatch(r.stdout, /Usage:|Options:/);
   }
 });

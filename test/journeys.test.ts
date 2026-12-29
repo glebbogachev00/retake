@@ -154,6 +154,16 @@ test("a missing sign-in says what broke and what to do, without the raw sentence
   assert.deepEqual(problemOf("The heading reads “Person not found”"), { broke: "The heading reads “Person not found”", todo: null, signIn: null, command: null });
 });
 
+test("a browser tool's own error reads in plain words, and anything unknown is kept as it is", () => {
+  assert.equal(problemOf("page.waitForSelector: Timeout 30000ms exceeded.").broke, "The page didn’t show what this step waits for within 30 seconds.");
+  assert.equal(problemOf("Page.waitForSelector: Timeout 30000ms exceeded.").broke, "The page didn’t show what this step waits for within 30 seconds.");
+  assert.equal(problemOf("locator.click: Timeout 5000ms exceeded.\nCall log: …").broke, "The page didn’t show what this step waits for within 5 seconds.");
+  assert.equal(problemOf("Timeout 1000ms exceeded.").broke, "This step didn’t finish within 1 second.");
+  assert.equal(problemOf("page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:43986/").broke, "The app wasn’t running, so the page couldn’t open.");
+  assert.equal(problemOf("the journey took longer than 10 minutes").broke, "The whole test took longer than 10 minutes, so it was stopped.");
+  for (const kept of ["Only 4 coming up: the new booking is missing.", "The button reads “Book” instead of “Reserve”"]) assert.equal(problemOf(kept).broke, kept);
+});
+
 test("the nightly run is silent unless something changed or failed, and then says it once", () => {
   const now = new Date(2026, 11, 4, 3, 5);
   assert.equal(nightlyNotice([run({}), run({})], now), null);

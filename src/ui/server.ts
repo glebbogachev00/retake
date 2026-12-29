@@ -56,6 +56,7 @@ import { loadEnvSpec } from "../recording-env.js";
 import { describeSchedule, readSchedule, scheduleLoaded } from "../schedule.js";
 import { synthesize, voiceCachePath, LOCAL_VOICE, localModelReady } from "../voice.js";
 import type { watchRoutes } from "./watch-routes.js";
+import { prototypeRoutes } from "./prototype-tab.js";
 
 const ROOT = PROJECT_ROOT;
 const DEMOS = path.join(ROOT, "demos");
@@ -269,6 +270,8 @@ function listDemos(project?: string) {
           cursor: m.cursor === false ? "none" : typeof m.cursor === "object" && m.cursor.style === "touch" ? "touch" : "default",
           trim: m.trim,
           tempo: m.tempo ?? 1,
+          // Whether the scene lines are painted on the video: the window's Edit offers them only then.
+          captions: !!m.captions,
           scenes: m.steps.filter((st) => st.action === "scene").map((st) => ({ label: st.label, caption: st.caption ?? "", holdMs: st.holdMs ?? null, camera: st.camera === "static" ? "static" : typeof st.camera === "object" && st.camera.zoom ? st.camera.zoom : "auto" })),
         };
       } catch {
@@ -520,6 +523,8 @@ export function serve(port: number) {
   const watchP: Promise<ReturnType<typeof watchRoutes> | null> = import("./watch-routes.js")
     .then((m) => m.watchRoutes({ root: ROOT, outRoot, token: TOKEN, port, activity: (type, data) => { for (const w of activityWatchers) w({ type, data }); } }))
     .catch((e) => { process.stderr.write(`Watch is not available in this window: ${(e as Error).message.split("\n")[0]}\n`); return null; });
+  // Prototype: the screens with versions, and the taste they left (src/ui/prototype-tab.ts).
+  const proto = prototypeRoutes({ root: ROOT, outRoot, token: TOKEN, port });
   const chatPage = fs.readFileSync(path.join(HERE, "chat.html"), "utf8")
     .replace("</head>", `<script>window.__retakeToken=${JSON.stringify(TOKEN)}</script></head>`);
   const server = http.createServer(async (req, res) => {
@@ -533,7 +538,9 @@ export function serve(port: number) {
         if (no) return json(res, no.status, { error: no.error });
         const watch = p.startsWith("/api/watch") ? await watchP : null;
         if (watch && await watch.handleApi(req, res, url, p, () => readBody(req))) return;
+        if (p.startsWith("/api/prototype") && await proto.handleApi(req, res, url, p, () => readBody(req))) return;
       } else if (p.startsWith("/watch")) { const watch = await watchP; if (watch?.handlePage(req, res, p)) return; }
+      else if (p.startsWith("/prototype") && proto.handlePage(req, res, p)) return;
       // Watch is the front door: `/` opens it, and Demos lives at /demos.
       // Without Watch the window is Demos alone, at `/` as it always was.
       if (p === "/" && req.method === "GET" && await watchP) {
@@ -592,7 +599,7 @@ export function serve(port: number) {
       }
       if (p === "/manifest.webmanifest") {
         res.writeHead(200, { "content-type": "application/manifest+json" });
-        return res.end(JSON.stringify({ name: "Retake", short_name: "Retake", description: "Rerun the demo, don't re-record it.", start_url: "/", scope: "/", display: "standalone", background_color: "#edefe8", theme_color: "#edefe8", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }] }));
+        return res.end(JSON.stringify({ name: "Retake", short_name: "Retake", description: "Video recording for your coding agent.", start_url: "/", scope: "/", display: "standalone", background_color: "#edefe8", theme_color: "#edefe8", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }] }));
       }
       if (p === "/sw.js") {
         res.writeHead(200, { "content-type": "application/javascript", "cache-control": "no-store" });
@@ -612,6 +619,14 @@ export function serve(port: number) {
       if (p === "/brand.js" && req.method === "GET") {
         res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store, must-revalidate" });
         return res.end(fs.readFileSync(path.join(HERE, "brand.js")));
+      }
+      // Retake Prototype's concepts: a look over the project screen, one id each (docs/prototype.md, "Concepts").
+      // A concept named in a prototype file but not built yet is an empty file: the screen as it is.
+      const cm = /^\/concepts\/([a-z][a-z0-9-]{0,23})\.(css|js)$/.exec(p);
+      if (cm && req.method === "GET") {
+        const f = path.join(HERE, "concepts", `${cm[1]}.${cm[2]}`);
+        res.writeHead(200, { "content-type": cm[2] === "css" ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8", "cache-control": "no-store, must-revalidate" });
+        return res.end(fs.existsSync(f) ? fs.readFileSync(f) : "");
       }
       if (p === "/favicon.svg") {
         const f = path.join(PKG_ROOT, "assets", "logo.svg");

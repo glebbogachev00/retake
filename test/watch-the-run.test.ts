@@ -13,7 +13,7 @@ import { spawnSync } from "node:child_process";
 import { chromium, type Route } from "playwright";
 import { baselineDir, readLast, writeRun, type Baseline, type RunRecord } from "../src/watch/journey-store.js";
 import { encodePng, type Snapshot, type StepChange } from "../src/watch/compare.js";
-import { chapterOf, checkedLine, declaredChapters, nextWhen, runOrder, type RunRow } from "../src/watch/run.js";
+import { chapterOf, checkedLine, checkOrder, declaredChapters, nextWhen, readsFirst, runOrder, type RunRow } from "../src/watch/run.js";
 import { runBatch } from "../src/watch/auto.js";
 import { readProgress } from "../src/watch/deploys.js";
 import { rewording, stop, tellStory, type StoryRow } from "../src/watch/story.js";
@@ -83,6 +83,31 @@ test("while a run of several journeys goes, how far it has got is kept; when it 
     runner: async (j) => { const p = readProgress(root); seen.push(p ? `${p.done + 1} of ${p.total}: ${p.current}` : null); return { journey: j.name, title: j.name, at: new Date().toISOString(), session: "", dir: "", status: "unchanged", scheduled: false, error: null, steps: 1, changes: [] }; } });
   assert.deepEqual(seen, ["1 of 3: one", "2 of 3: two", "3 of 3: three"]);
   assert.equal(readProgress(root), null);
+});
+
+test("a run checks a project's tests in the order its screen shows them: the chapters, each phone variant after its laptop test, reads before writes", async () => {
+  const root = workspace();
+  const proj = path.join(root, "watch", "larkspur");
+  fs.mkdirSync(proj, { recursive: true });
+  const w = (n: string, data = false) => fs.writeFileSync(path.join(proj, `${n}.mjs`), `export const title = ${JSON.stringify(n)};\n${data ? "export const changesData = true;\n" : ""}export default async () => {};\n`);
+  for (const n of ["book-a-room", "book-a-room-phone", "find-a-room", "find-a-room-phone", "sign-in", "sign-in-phone", "your-bookings"]) w(n);
+  w("cancel", true);
+  fs.writeFileSync(path.join(proj, "project.json"), JSON.stringify({ name: "Larkspur", chapters: [
+    { name: "Signing in", journeys: ["sign-in", "sign-in-phone"] }, { name: "Rooms", journeys: ["find-a-room", "find-a-room-phone", "book-a-room", "book-a-room-phone"] },
+    { name: "Bookings", journeys: ["cancel", "your-bookings"] },
+  ] }));
+  // In file-name order, as a folder lists them.
+  const files = fs.readdirSync(proj).filter((f) => f.endsWith(".mjs")).sort().map((f) => ({ name: f.replace(/\.mjs$/, ""), file: path.join(proj, f) }));
+  const ran: string[] = [];
+  await runBatch({ root, out: path.join(root, "outputs"), trigger: "hand", journeys: files, asked: true,
+    runner: async (j) => { ran.push(j.name); return { journey: j.name, title: j.name, at: new Date().toISOString(), session: "", dir: "", status: "unchanged", scheduled: false, error: null, steps: 1, changes: [] }; } });
+  // The data test comes before a read in the chapters, so it waits until the reads are done.
+  const want = ["sign-in", "sign-in-phone", "find-a-room", "find-a-room-phone", "book-a-room", "book-a-room-phone", "your-bookings", "cancel"];
+  assert.deepEqual(ran, want.filter((n) => ran.includes(n)));
+  assert.ok(ran.length >= 7, ran.join(", "));
+  assert.deepEqual(checkOrder(root, files, { title: (j) => j.name, writes: (j) => j.name === "cancel" }).map((j) => j.name), want);
+  // With no data test out of place, it is exactly the chapters.
+  assert.deepEqual(readsFirst(["a", "b", "c"], (n) => n === "c"), ["a", "b", "c"]);
 });
 
 // ---------- the sentence ----------
@@ -265,7 +290,7 @@ test("the project screen's list: chapters from project.json, why a journey faile
   assert.equal(J.checking, null);
   fs.writeFileSync(path.join(root, ".retake", "watch-progress.json"), JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString(), total: 3, done: 1, current: "pay", names: ["home", "pay", "pay-phone"] }));
   const now = (await ask(routes)("/api/watch/journeys")).json;
-  assert.deepEqual(now.checking, { n: 2, total: 3, title: now.run[1].short });
+  assert.deepEqual(now.checking, { n: 2, total: 3, title: now.run[1].short, current: now.run[1].name, order: now.run.map((x: { short: string }) => x.short), names: now.run.map((x: { name: string }) => x.name), startedAt: now.checking.startedAt });
   assert.equal(now.status, `Checking now: 2 of 3, ${now.run[1].short}`);
 });
 
@@ -305,14 +330,16 @@ test("Watch the run plays one test after another: at the end Next names the next
   assert.equal(await page.textContent(".upcard .uk"), "Up next · 2 of 2");
   assert.equal(await page.textContent(".upcard .ut"), "Sign in");
   assert.equal(await page.getAttribute(".upcard .ua", "href"), "/watch/tests");
-  // Next lives in the video; at the end it names the next test and counts down.
-  assert.equal((await page.textContent("#stage .vnext"))!.trim(), "Next");
-  await page.waitForSelector(".vnext.soon", { timeout: 10_000 });
-  assert.equal(await page.textContent(".vnext.soon b"), "Sign in");
+  // Nothing is drawn over the app's own picture: the card under the video is Next, and at the end it says
+  // the next test is coming (the pill in the video is for full screen only, where the card is out of sight).
+  assert.equal(await page.isVisible("#stage .vnext"), false);
+  await page.waitForSelector("#upnext.soon", { timeout: 10_000 });
+  assert.equal(await page.textContent(".upcard .uk"), "Playing next · 2 of 2");
+  assert.equal(await page.textContent(".upcard .ut"), "Sign in");
   assert.equal(await page.getAttribute(".pl-pp", "aria-label"), "Pause", "while it is about to go on, the button stops it");
   await page.waitForFunction(`document.querySelector("#steps .nm").textContent === "Sign in"`, null, { timeout: 5_000 });
   assert.equal(new URL(page.url()).hash, "#2");
-  assert.equal(await page.textContent(".upcard .uk"), "2 of 2 · the last test");
+  assert.equal(await page.textContent(".upcard .uk"), "That was the last test", "never a count that reads as a ranking");
   await page.waitForSelector(".theend", { timeout: 10_000 });
   assert.equal((await page.textContent(".theend h1"))!.trim(), "That’s the run.");
   assert.equal(await page.getAttribute(".theend a", "href"), "/watch", "a way home");
@@ -361,32 +388,38 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(u.pathname === "/api/watch/journeys" ? J : u.pathname === "/api/watch/activity" ? { requests: [], sessions: [] } : u.pathname === "/api/logins/pending" ? [] : {}) });
   });
   await page.goto("http://h.test/watch");
-  await page.waitForSelector(".trow");
+  await page.waitForSelector(".tcard");
   const text = (sel: string) => page.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
-  // Did it pass: one line, and what is happening and when next beside it.
-  assert.equal(await page.textContent(".head .title"), "Last night: 1 broke, 1 looks different");
-  assert.deepEqual(await text(".head .check"), ["Checked today at 03:00 · next check tonight at 03:00"]);
-  // What to do next: one card, one ink button.
-  assert.deepEqual(await text(".card .lab"), ["Broke · Paying · step 1 of 3"]);
-  assert.deepEqual(await text(".card .ct"), ["Pay, on a phone"]);
+  // Did it pass: the instrument. Whose results, how many need you, the readings, when it was checked and is next.
+  assert.equal(await page.textContent(".ins-whose"), "Latest results", "one heading, at rest and during a run");
+  // Something broke: the problem and its one move lead the panel, loudest; the numbers sit quietly under them.
+  assert.equal(await page.locator(".ins-big").count(), 0, "no big number above the problem");
+  assert.equal(await page.$eval(".ins.has-problem", (e) => e.children[1].matches(".card")), true, "the problem comes first, under the heading");
+  assert.ok(await page.$eval(".ins .card .ct", (e) => parseFloat(getComputedStyle(e).fontSize)) > await page.$eval(".ins-reads dd", (e) => parseFloat(getComputedStyle(e).fontSize)), "the problem is set larger than the numbers");
+  assert.deepEqual(await text(".ins-reads:not(.two) > div"), ["Passed1", "Broke1", "Look different1"]);
+  assert.deepEqual(await text(".ins-reads.two > div"), ["Checkedtoday at 03:00", "Next checktonight at 03:00"]);
+  // What to do next: the problems, the first with the one ink button, the other with its own moves.
+  assert.deepEqual(await text(".card .ct"), ["✕Pay, on a phone"]);
+  assert.equal(await page.getAttribute(".card", "title"), "Broke · Paying · step 1 of 3", "where it broke, on a hover, not as a label line");
+  assert.deepEqual(await text(".ins-row .ins-name"), ["△Pay"]);
   assert.deepEqual(await text(".card .cw"), ["No basket."]);
   assert.deepEqual(await page.$$eval(".go", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Tell your agent"], "the one accent");
   assert.equal(await page.getAttribute(".card a.rt-quiet", "href"), "/watch/run#3", "Watch it plays the one that broke");
-  // What was checked: the run's span and count, chapters, and a line per test.
-  assert.deepEqual(await text(".grp .gh"), ["Last night · 03:00–03:022 of 3 passed"]);
+  // What was checked: the run's span and count, chapters, and a card per test: its picture, title, mark, time, how it went.
+  assert.deepEqual(await text(".grp .gh"), ["Last night · 03:00–03:02"], "when it ran; how it went is said once, on the left");
   assert.deepEqual(await text(".grp .day"), ["Browsing", "Paying"]);
   const seen = (sel: string) => page.$$eval(sel, (els) => els.map((e) => ((e as HTMLElement).innerText ?? "").replace(/\s+/g, "").trim()));
-  assert.deepEqual(await seen(".trow"), ["03:00✓HomePassed·watched›", "03:01△PayLooksdifferent›", "03:02✕Pay,onaphoneBrokeatstep1›"]);
-  assert.equal(await page.getAttribute(".trow >> nth=1", "href"), "/watch/run#2", "a line plays that test");
-  assert.equal(await page.getAttribute(".trow >> nth=1", "title"), "Changed: “Included” now reads “£40”", "the whole line on hover");
-  // A picture on every line: a real frame with Retake's box, or a soft tile where there is none.
-  assert.equal(await page.locator(".trow .pv img").count(), 1);
-  assert.equal(await page.locator(".trow .pv .bx").count(), 1);
-  assert.equal(await page.locator(".trow .pv.ico").count(), 2);
-  // On a phone the time leaves its column and joins the status on the second line.
+  assert.deepEqual(await seen(".tcard"), ["Home✓Passed·watched22s2steps", "Pay△Looksdifferent1min15s4steps", "Pay,onaphone✕Brokeatstep1of330s3steps"], "each card: its name, how it went, how long it took, its steps");
+  assert.equal(await page.getAttribute(".tcard >> nth=1", "href"), "/watch/run#2", "a card plays that test");
+  assert.equal(await page.getAttribute(".tcard >> nth=1", "title"), "Changed: “Included” now reads “£40”", "the whole line on hover");
+  // A picture on every card: a real frame with Retake's box, or a soft tile where there is none.
+  assert.equal(await page.locator(".tcard .pv img").count(), 1);
+  assert.equal(await page.locator(".tcard .pv .bx").count(), 1);
+  assert.equal(await page.locator(".tcard .pv.ico").count(), 2);
+  // On a phone the cards stand one above the other, each with its time and how it went.
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.equal(await page.isVisible(".trow .w"), false);
-  assert.deepEqual(await page.$$eval(".trow .s", (els) => els.map((e) => (e as HTMLElement).innerText.trim())), ["Passed · watched · 03:00", "Looks different · 03:01", "Broke at step 1 · 03:02"]);
+  assert.equal(await page.$eval(".cards", (e) => getComputedStyle(e).gridTemplateColumns.split(" ").length), 1);
+  assert.deepEqual(await page.$$eval(".tcard .s", (els) => els.map((e) => (e as HTMLElement).innerText.trim())), ["Passed · watched", "Looks different", "Broke at step 1 of 3"]);
   await ctx.close();
 });
 

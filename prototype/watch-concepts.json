@@ -1,0 +1,55 @@
+{
+  "screen": "Watch · six concepts",
+  "url": "http://localhost:4322/watch",
+  "made": "2026-12-23",
+  "task": "Read how the run went, then open a test.",
+  "versions": {
+    "current": {
+      "idea": "Status beside the run: how it went and the next move on the left, the run beside them.",
+      "try": "Read how the run went, then open a test.",
+      "card": "Status beside the run, every test a card"
+    },
+    "camera": {
+      "name": "The camera",
+      "spectrum": "minimal",
+      "idea": "A clock of the time of day, always running, and corner marks round the next move; the run as cards beside it.",
+      "try": "See the clock running, then the corner marks round the next move.",
+      "card": "A clock always running, corner marks, the cards"
+    },
+    "dailies": {
+      "name": "The dailies",
+      "spectrum": "minimal",
+      "idea": "The run as a contact sheet: every test is a frame, and a grease-pencil mark sits only on the ones that need a look (a red loop round what broke, an amber stroke under what looks different).",
+      "try": "Find the circled frame without reading a word, then start a run and watch this run's frames print, the one being checked light up, and the time left appear.",
+      "card": "Every test a frame, marks only on problems"
+    },
+    "set": {
+      "name": "The set",
+      "spectrum": "balanced",
+      "idea": "Status beside the run and the run as cards, under a faint, near-white heading; on a finished run no slate numbers or circles appear.",
+      "try": "Find the faint heading over the cards.",
+      "card": "The cards under a faint, near-white heading"
+    },
+    "rehearsal": {
+      "name": "The rehearsal",
+      "spectrum": "balanced",
+      "idea": "The run as a prompt book: chapters become acts, tests become scenes numbered in a ruled margin, and the problems are marked in that margin with their reason beside them.",
+      "try": "Read the margin to find what broke and why, then start a run and follow which scene is on now and how far through it is.",
+      "card": "Serif type like a prompt book, the cards"
+    },
+    "control": {
+      "name": "The control room",
+      "spectrum": "maximal",
+      "idea": "A dark room: an empty black monitor, the run's count beside it, the cards under it, and an amber Watch the run.",
+      "try": "See the empty monitor, then the amber Watch the run.",
+      "card": "Dark room, an empty monitor, an amber button"
+    },
+    "bench": {
+      "name": "The test bench",
+      "spectrum": "maximal",
+      "idea": "The run as a printed bench sheet: one measured trace on graph paper that climbs a square for each test that passed and runs flat where one broke, against the dashed line of all passing, with the counts as readouts.",
+      "try": "Read the gap at the end of the trace, then start a run and watch the pen draw it live over last run's faint line, with Checked, Broke so far and To go counting beside it.",
+      "card": "A trace on graph paper against all passing"
+    }
+  }
+}

@@ -50,6 +50,8 @@
   .sp { flex:1; }
   .wrap { width:100%; margin:0; padding:24px 24px 56px; display:grid; grid-template-columns:minmax(0,1fr); gap:24px; align-items:start; }
   .col-main { max-width:760px; width:100%; margin:0 auto; min-width:0; }
+  /* With recordings, the recording is the centrepiece: as wide as the room beside the library allows. */
+  .wrap.two:not(.onboarding-only) .col-main { max-width:1000px; }
   /* wide screens: the library floats as its own card at the left, detached
      from the window edge; the video centers in the space beside it. */
   @media (min-width: 1000px) {
@@ -75,7 +77,64 @@
   .pin .vwin { width:fit-content; max-width:100%; margin:0 auto; }
   .pin .vwin .rt-win-top .rt-label:first-of-type { flex:1; min-width:0; }
   @media (max-width: 520px) { #vidSize { display:none; } }
-  .pin video { width:auto; max-width:100%; height:auto; max-height:60vh; margin:0 auto; background:#000; display:block; }
+  .pin video { width:auto; max-width:100%; height:auto; max-height:min(66vh, 640px); margin:0 auto; background:#000; display:block; }
+  /* How fast it plays here: the player's own control, in its frame, small. The download keeps its own speed. */
+  .vspeedw { position:relative; flex:none; display:inline-flex; align-items:center; margin-left:auto; }
+  .rt-right + .vspeedw { margin-left:0; }
+  .vspeedw::after { content:""; position:absolute; right:5px; top:50%; margin-top:-1px; border:3.5px solid transparent; border-top:4px solid var(--muted); border-bottom:0; pointer-events:none; }
+  .vspeed { text-align:right; text-align-last:right; -webkit-appearance:none; appearance:none; border:0; background:transparent; color:var(--muted); font:11px/1.6 var(--mono); letter-spacing:.04em; padding:2px 16px 2px 6px; border-radius:5px; cursor:pointer; }
+  .vspeed:hover { color:var(--ink); background:var(--panel); }
+  .vspeed:focus-visible { outline:2px solid var(--amber-ink); outline-offset:1px; }
+  .under .acts { display:inline-flex; align-items:center; gap:8px; }
+  @media (max-width:520px) { .under .acts { flex:1 1 100%; } }
+  .under .quietlink { border:0; background:none; padding:0 4px; color:var(--muted); font-weight:500; }
+  .under .quietlink:hover { color:var(--ink); }
+  .under button[aria-expanded="true"] { border-color:var(--ink); }
+  .under button:disabled { opacity:.45; cursor:default; }
+  /* Playing faster or slower here than the download: said, and the download changes only when asked. */
+  .offer { margin:12px 0 0; display:flex; align-items:center; gap:12px; flex-wrap:wrap; font-size:13px; color:var(--muted); }
+  .offer button { border:1px solid var(--rule2); background:var(--panel); border-radius:6px; height:32px; padding:0 14px; font-size:13px; font-weight:500; cursor:pointer; }
+  .offer button:hover { border-color:var(--ink); }
+  .offer button:disabled { opacity:.5; cursor:default; }
+  /* Edit: what a re-render changes (the scene lines, the ends) and the poster. Nothing is recorded again. */
+  .edit .erow { display:grid; grid-template-columns:120px minmax(0,1fr); gap:10px 16px; align-items:center; padding:10px 0; border-top:1px solid var(--rule); }
+  .edit .erow:first-of-type { border-top:0; }
+  .edit .erow > span { font-size:13px; color:var(--muted); }
+  .edit input[type=text], .edit input[type=number] { border:1px solid var(--rule2); background:var(--panel); border-radius:6px; height:34px; padding:0 10px; font-size:13.5px; min-width:0; width:100%; }
+  .edit input[type=number] { width:76px; }
+  .edit input:focus { outline:none; border-color:var(--ink); }
+  .edit .ends { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; color:var(--muted); }
+  .edit .efoot { display:flex; align-items:center; gap:12px; padding-top:12px; border-top:1px solid var(--rule); margin-top:4px; }
+  .edit .efoot .say { font-size:12.5px; color:var(--muted); }
+  .edit .efoot .sp { flex:1; }
+  .edit .erow > div { min-width:0; }
+  @media (max-width:700px) {
+    .edit .erow { grid-template-columns:1fr; gap:6px; }
+    .frames.edit .fhead .chip { order:0; width:auto; }
+    .frames.edit .fhead .sp { display:block; }
+    .frames.edit .fhead .hint { order:3; margin-left:0; }
+    .edit .efoot { flex-wrap:wrap; }
+    .edit .efoot .rt-btn { flex:1 1 100%; }
+  }
+  /* The optional checks: one quiet line under the recording, opened on a click. They never compete with it. */
+  .review { margin-top:14px; border:0; border-top:1px solid var(--rule); border-radius:0; padding:10px 2px 0; background:none; }
+  .review > summary { list-style:none; cursor:pointer; display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); }
+  .review > summary::-webkit-details-marker { display:none; }
+  .review > summary:hover .rhead { color:var(--ink); }
+  .review > summary .tri { font-size:9px; transition:transform .15s; display:inline-block; }
+  .review[open] > summary .tri { transform:rotate(90deg); }
+  .review[open] > summary .marks { display:none; }
+  .review .marks { display:inline-flex; gap:8px; flex-wrap:wrap; }
+  .review .marks > span + span::before { content:"·"; margin-right:8px; color:var(--faint); }
+  .review .marks .ran { color:var(--ink); }
+  .review .marks b { font-weight:500; color:var(--ink); }
+  .review .marks .bad b, .review .marks .bad { color:var(--bad); }
+  .review .body { padding:6px 0 4px; }
+  .review .rhint { display:block; color:var(--muted); }
+  .edit .phint { margin:8px 0 0; display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); }
+  .pin.away { display:none !important; }
+  /* The library's one dark button: make another demo. */
+  .newdemo { width:calc(100% - 8px); margin:2px 4px 12px; }
   .under { display:flex; align-items:baseline; gap:8px; margin-top:16px; flex-wrap:wrap; }
   .vtitle { font-size:15px; font-weight:600; color:var(--ink); }
   .vmeta { font-size:13px; color:var(--muted); }
@@ -109,8 +168,7 @@
      "did anyone check this", and that is one line's worth of answer. */
   /* Its own area, named. Loose grey dashes under the video read as parts of
      the recording that were missing; they are optional services you can run. */
-  .review { margin-top:14px; border:1px solid var(--rule); border-radius:10px; padding:10px 14px 12px; background:var(--card); }
-  .rhead { font-size:11.5px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
+  .rhead { font-size:11.5px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); display:inline-flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
   /* No opacity. It took a colour already at the AA line and pushed it under.
      Case and letter-spacing separate this from the label beside it already. */
   .rhint { text-transform:none; letter-spacing:0; font-size:12px; }
@@ -278,7 +336,8 @@
   /* First run. One question at a time; the next action is always the largest
      object on screen. Icons are text glyphs, so the local window has no icon
      package, remote asset, or decorative SVG to load. */
-  body.first-run .top .chip:not(#guideBtn) { display:none; }
+  body.first-run .top .chip:not(#guideBtn), body.first-run .rt-tabs [data-for]:not([data-for="guideBtn"]) { display:none; }
+  .rt-tabs .ndot { display:inline-block; width:6px; height:6px; border-radius:99px; background:var(--amber); margin-left:2px; vertical-align:middle; }
   .wrap.onboarding-only { grid-template-columns:minmax(0,1fr); }
   .onboarding { width:min(100%,620px); margin:10px auto 0; }
   .ob-card { background:var(--card); border:1px solid var(--rule2); border-radius:22px; padding:30px; box-shadow:0 18px 45px rgba(24,28,24,.08); }
@@ -450,10 +509,10 @@
     <!-- The window's two areas, Watch first. Without Watch there is one area, and no nav. -->
     <nav class="rt-areas" id="areas" aria-label="Areas" hidden><a href="/watch">Watch</a><a href="/demos" aria-current="page">Demos</a></nav>
     <span class="sp"></span>
-    <button class="chip" id="guideBtn" title="How to ask an agent for a good recording">Guide</button>
-    <button class="chip" id="routineBtn" title="How every recording here looks and sounds">Routine</button>
-    <button class="chip" id="newsBtn" title="What changed in this version">What's new</button>
-    <button class="chip" id="gremlinBtn" title="Something's off? Tell me.">Bug?</button>
+    <button class="chip" data-rt-row id="guideBtn" title="How to ask an agent for a good recording">Guide</button>
+    <button class="chip" data-rt-row id="routineBtn" title="How every recording here looks and sounds">Routine</button>
+    <button class="chip" data-rt-row id="newsBtn" title="What changed in this version">What's new</button>
+    <button class="chip" data-rt-row id="gremlinBtn" title="Something's off? Tell me.">Bug?</button>
   </header>
   <script src="/brand.js"></script>
   <div class="wrap two">
@@ -467,42 +526,48 @@
       <div class="lines" id="liveLines"></div>
     </div>
     <div class="pin" id="pin">
-      <div class="rt-win vwin"><div class="rt-win-top"><span class="rt-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="rt-label" id="vidFile"></span><span class="rt-label rt-right" id="vidSize"></span></div><video id="vid" controls playsinline></video></div>
+      <div class="rt-win vwin"><div class="rt-win-top"><span class="rt-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="rt-label" id="vidFile"></span><span class="rt-label rt-right" id="vidSize"></span><span class="vspeedw"><select class="vspeed" id="vidSpeed" aria-label="Playback speed here" title="How fast it plays here. The download keeps its own speed.">
+          <option value="0.75">0.75×</option><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+        </select></span></div><video id="vid" controls playsinline></video></div>
       <div class="under">
         <span class="vtitle" id="vidName"></span>
         <span class="vstate" id="vidState"></span>
         <span class="vmeta" id="vidMeta"></span>
         <span class="sp"></span>
-        <select id="vidSpeed" title="Playback speed — preview now, and Download gets this speed">
-          <option value="0.75">0.75×</option><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option>
-        </select>
         <button class="chip" id="vidWhole" style="display:none" title="Back to the full recording">Whole demo</button>
+        <span class="acts"><button id="vidEdit" type="button" aria-expanded="false" aria-controls="edit" title="Change the scene lines, the ends and the poster. Nothing is recorded again.">Edit</button>
         <a id="vidDl" download>Download</a>
-        <button id="vidFolder">Show in folder</button>
+        <button id="vidFolder" class="quietlink" type="button">Show in folder</button></span>
       </div>
-      <div class="flagged" id="flagged" style="display:none">
+      <p class="offer" id="speedOffer" hidden><span id="speedSay"></span><button id="speedMake" type="button"></button></p>
+      <section class="frames edit" id="edit" hidden aria-label="Edit this demo">
         <div class="fhead">
-          <span class="lab" id="flagLab"></span>
-          <span class="hint" id="flagHint"></span>
+          <span class="lab">Edit</span>
+          <span class="hint">A new video from the same recording, in seconds</span>
           <span class="sp"></span>
-          <button class="chip" id="flagCheck" title="Answer each one against the newest recording">Check again</button>
+          <button class="chip" id="editClose" type="button">Close</button>
         </div>
-        <div id="flagRows"></div>
-      </div>
-      <div class="review" id="review" style="display:none">
-        <div class="rhead">Optional review<span class="rhint">checks you can run against this recording — it is complete without them</span></div>
-        <div class="checked" id="checked"></div>
-      </div>
-      <div class="frames">
-        <div class="fhead">
-          <span class="lab">Poster & frames</span>
-          <span class="hint">click any frame to make it the poster</span>
-          <span class="sp"></span>
-          <button class="chip" id="vidCover" title="Make the frame showing right now the poster">Use current frame</button>
+        <div id="editCaps"></div>
+        <div class="erow" id="editEnds"><span>Cut</span><span class="ends"><input type="number" id="trimHead" min="0" step="0.1" aria-label="Seconds cut from the start"> s from the start · <input type="number" id="trimTail" min="0" step="0.1" aria-label="Seconds cut from the end"> s from the end</span></div>
+        <div class="erow"><span>Poster</span><div><div class="coverrow" id="coverrow"></div><div class="stills" id="stills"></div><p class="phint"><span id="posterSay"></span><button class="chip" id="vidCover" type="button" title="Make the frame showing right now the poster">Use the frame showing now</button></p></div></div>
+        <div class="efoot"><span class="say" id="editSay">Change a line or the ends, then make the new video.</span><span class="sp"></span><button class="rt-btn go" id="editMake" type="button" disabled>Make the new video</button></div>
+      </section>
+      <details class="review" id="review" style="display:none">
+        <summary><span class="tri" aria-hidden="true">▶</span><span class="rhead">Checks</span><span class="marks" id="checkMarks"></span></summary>
+        <div class="body">
+          <span class="rhint">Optional checks against this recording. It is complete without them.</span>
+          <div class="checked" id="checked"></div>
+          <div class="flagged" id="flagged" style="display:none">
+            <div class="fhead">
+              <span class="lab" id="flagLab"></span>
+              <span class="hint" id="flagHint"></span>
+              <span class="sp"></span>
+              <button class="chip" id="flagCheck" title="Answer each one against the newest recording">Check again</button>
+            </div>
+            <div id="flagRows"></div>
+          </div>
         </div>
-        <div class="coverrow" id="coverrow"></div>
-        <div class="stills" id="stills"></div>
-      </div>
+      </details>
     </div>
     <section class="onboarding" id="onboarding" style="display:none" aria-label="Create your first demo">
       <div class="ob-card">
@@ -568,6 +633,7 @@
         </div>
 
         <div class="ob-actions">
+          <button id="onboard-cancel" type="button" style="display:none">Cancel</button>
           <button id="onboard-back" type="button" style="display:none">Back</button>
           <button class="primary" id="onboard-next" type="button">Continue</button>
           <button class="primary" id="onboard-submit" type="button" style="display:none">Make first draft</button>
@@ -576,6 +642,7 @@
     </section>
     </div>
     <aside class="lib" id="lib" style="display:none">
+      <button class="rt-btn go newdemo" id="newDemo" type="button">New demo</button>
       <h2><span id="libTtl">Library</span><button class="selbtn" id="selBtn" title="Pick several to archive at once">Select</button></h2>
       <div id="demos"></div>
     </aside>
@@ -611,6 +678,9 @@ const VOICE_NAMES = { silent:'No voiceover', edge:'Edge online voice', aiden:'Ai
 let onboardingStep = 1;
 let onboardingState = { url:'', app:'', describe:'', voice:'silent', consent:false };
 let onboardingSubmitted = false;
+// Making another demo, from the library's New demo: the same wizard, beside the library.
+let creating = false;
+const OB_CARD = document.querySelector('.ob-card').innerHTML;
 let brandRead = { state:'idle', url:'', data:null, style:'showcase' };
 try {
   const saved = JSON.parse(localStorage.getItem(ONBOARD_KEY) || 'null');
@@ -700,6 +770,8 @@ function renderOnboarding() {
   document.querySelector('.ob-progress').setAttribute('aria-label', `Step ${onboardingStep} of 5`);
   document.querySelector('.ob-progress span').textContent = `Step ${onboardingStep} of 5`;
   $('onboard-back').style.display = onboardingStep > 1 ? '' : 'none';
+  // Another demo, from the library: a way back to it where Back is not.
+  $('onboard-cancel').style.display = demos.length && onboardingStep === 1 ? '' : 'none';
   $('onboard-next').style.display = onboardingStep < 5 ? '' : 'none';
   $('onboard-submit').style.display = onboardingStep === 5 ? '' : 'none';
   $('onboard-url').value = onboardingState.app || onboardingState.url;
@@ -746,6 +818,8 @@ function showOnboarding() {
     if (onboardingStep === 5) setTimeout(() => $('onboard-submit').click(), 60);
   }
 }
+// The wizard's own controls, wired again whenever its card is put back for another demo.
+function wireOnboarding() {
 for (const card of document.querySelectorAll('[data-voice]')) card.onclick = () => {
   onboardingState.voice = card.dataset.voice;
   onboardingState.consent = false;
@@ -785,6 +859,10 @@ $('onboard-next').onclick = () => {
   if (onboardingStep === 2) (onboardingState.app ? checkNative() : readBrand(onboardingState.url));
   renderOnboarding();
 };
+$('onboard-cancel').onclick = () => { creating = false; $('newDemo').disabled = false; $('onboarding').style.display = 'none'; $('pin').classList.remove('away'); drawDemos(); };
+$('onboard-submit').onclick = submitOnboarding;
+}
+wireOnboarding();
 
 // The brand, read off the pasted site and shown back before anything else is
 // asked: the moment a new owner sees their own videos, not Retake's. Their
@@ -886,6 +964,7 @@ function finishOnboardingOperator(data) {
     };
     card.querySelector('[data-open-first]').onclick = async () => {
       onboardingSubmitted = false;
+      creating = false;
       await drawDemos();
       await pin(data.demo);
     };
@@ -962,7 +1041,7 @@ function watchOnboardingOperator(sessionId) {
     if (status) status.textContent = 'Connection interrupted. Retake is reconnecting…';
   };
 }
-$('onboard-submit').onclick = async () => {
+async function submitOnboarding() {
   const btn = $('onboard-submit');
   btn.disabled = true; btn.textContent = 'Starting…'; $('onboard-submit-error').textContent = '';
   try {
@@ -970,13 +1049,14 @@ $('onboard-submit').onclick = async () => {
     const started = await api('/api/operator', { method:'POST', body:JSON.stringify({ url:onboardingState.app ? undefined : onboardingState.url, app:onboardingState.app || undefined, describe:onboardingState.describe, narration:onboardingState.voice }) });
     if (!started?.id) throw new Error('Retake did not return an operator session. Try again.');
     onboardingSubmitted = true;
+    creating = true;
     document.querySelector('.ob-card').innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">●</div><h2>Retake is making the first draft</h2><p class="ob-lead">Keep this window open. Questions and the finished recording will appear here.</p><p class="ob-operator-status">Inspecting the page…</p><div class="ob-operator-slot"></div></div>`;
     watchOnboardingOperator(started.id);
   } catch (e) {
     $('onboard-submit-error').textContent = e.message;
     btn.disabled = false; btn.textContent = 'Make first draft';
   }
-};
+}
 
 const REPO = 'https://github.com/glebbogachev00/retake';
 async function setCover(body, marked) {
@@ -1284,7 +1364,7 @@ async function loadReleases() {
 (async () => {
   const rs = await loadReleases();
   const btn = $('newsBtn');
-  if (!rs.length) { btn.style.display = 'none'; return; }
+  if (!rs.length) { btn.hidden = true; return; }
   if (localStorage.getItem(SEEN_KEY) !== rs[0].version) btn.insertAdjacentHTML('beforeend', '<span class="ndot"></span>');
 })();
 $('newsBtn').onclick = async () => {
@@ -1389,7 +1469,9 @@ function ask(title, body, confirmLabel) {
 async function pin(name) {
   let d; try { d = await api('/api/take/' + name); } catch { return false; }
   if (!d.files.includes('demo.mp4')) return false;
+  const fresh = current !== name;
   current = name;
+  creating = false;
   const q = '?v=' + d.stamp;
   const playing = !$('vid').paused && !$('vid').ended;
   if (!$('vid').src.includes('/out/' + name + '/demo.mp4') || !playing) {
@@ -1415,10 +1497,13 @@ async function pin(name) {
   $('vidMeta').title = failed?.screen ? 'On screen at that moment: ' + failed.screen : '';
   $('vidDl').href = `/out/${name}/demo.mp4${q}`; $('vidDl').setAttribute('download', name + '.mp4');
   $('vidFolder').onclick = () => api('/api/open/' + name, { method: 'POST' }).catch(() => {});
-$('vidCover').onclick = () => setCover({ at: $('vid').currentTime });
-  const tempo = (demos.find((x) => x.name === name)?.settings?.tempo) || 1;
-  $('vidSpeed').value = String(tempo);
-  $('vid').playbackRate = 1; // the file already carries its tempo
+  $('vidCover').onclick = () => setCover({ at: $('vid').currentTime });
+  // Playback speed is the player's: a new demo plays at its own speed, and nothing is re-rendered.
+  if (fresh) { setPlayback(bakedTempo(name)); closeEdit(); }
+  else drawSpeedOffer();
+  const orphan = !!demos.find((x) => x.name === name)?.orphan;
+  $('vidEdit').disabled = orphan;
+  $('vidEdit').title = orphan ? "This recording's demo file is gone, so there is nothing to edit." : 'Change the scene lines, the ends and the poster. Nothing is recorded again.';
   // The poster is the first thing anyone sees of a video, so it is chosen
   // here, not guessed: any scene still, any frame of the take, a generated
   // cover, or the person's own image. All of it just rewrites thumbnail.png,
@@ -1432,6 +1517,8 @@ $('vidCover').onclick = () => setCover({ at: $('vid').currentTime });
     covers.map((f) => `<img src="/out/${name}/${f}${q}" title="${f === 'cover.png' ? 'The title card' : 'This frame, with the title on it'}" data-file="${f}">`).join('') +
     st.map((f) => `<img src="/out/${name}/${f}${q}" title="Make this the poster — ${esc(f.slice(7, -4))}" loading="lazy" data-still="${esc(f.slice(7))}">`).join('') +
     `<label class="up">Upload an image<input type="file" accept="image/png,image/jpeg,image/webp" hidden id="coverUp"></label>`;
+  // Said only when there are frames to click.
+  $('posterSay').textContent = st.length || covers.length ? 'Click a frame to make it the poster. It changes at once.' : 'No frames from this recording yet.';
   for (const img of $('stills').querySelectorAll('img[data-still]')) img.onclick = () => setCover({ still: img.dataset.still }, img);
   for (const img of $('stills').querySelectorAll('img[data-file]')) img.onclick = () => setCover({ file: img.dataset.file }, img);
   $('coverUp').onchange = (e) => {
@@ -1454,11 +1541,12 @@ $('vidCover').onclick = () => setCover({ at: $('vid').currentTime });
 // Has anyone actually looked at this take, or was it only recorded? The
 // checks write a line each when they run; this reads it back. Anything
 // answering an older recording is dimmed rather than counted.
+// In plain words: what each optional check looks at, never the tool's name.
 const CHECKS = [
-  ['verify', 'verify', 'the questions written on the scenes'],
-  ['sweep',  'sweep',  'every frame, against the ten ways a picture goes wrong'],
-  ['sense',  'sense',  'whether what went in matches what came out'],
-  ['fixed',  'fixed',  'the things you flagged'],
+  ['verify', 'looked right', 'the questions written on the scenes, put to the picture'],
+  ['sweep',  'every frame',  'every frame, against the ten ways a picture goes wrong'],
+  ['sense',  'adds up',      'whether what went in matches what came out'],
+  ['fixed',  'what you flagged', 'the things you flagged'],
 ];
 function drawChecked(checks, take) {
   const box = $('checked');
@@ -1466,6 +1554,15 @@ function drawChecked(checks, take) {
   // Labelled, because four bare dashes read as four things missing. They are
   // optional checks against a finished recording, not parts of it.
   $('review').style.display = '';
+  // The folded line: each check's name and its mark, nothing more. Opened, each says what it found.
+  // What was flagged is said on its own (below), so the line names the three checks that look at the recording.
+  const looks = CHECKS.filter(([key]) => key !== 'fixed');
+  const ran = looks.filter(([key]) => checks && checks[key]), not = looks.filter(([key]) => !(checks && checks[key]));
+  // Run: its name, with ✓ or ✗ when it gave a verdict. Not run: said so, once, quietly.
+  $('checkMarks').innerHTML = ran.map(([key, label, title]) => {
+    const r = checks[key], mark = r.ok === false ? '✗' : r.ok === true ? '✓' : '';
+    return `<span class="${r.ok === false ? 'bad' : 'ran'}" title="${esc(title)}">${label}${mark ? ` <b>${mark}</b>` : ''}</span>`;
+  }).join('') + (not.length ? `<span class="none">not run: ${not.map(([, label]) => label).join(', ')}</span>` : '');
   box.innerHTML = CHECKS.map(([key, label, title]) => {
     const r = checks && checks[key];
     if (!r) return `<span class="c none" title="${esc(title)} — not run on this take. Optional; the recording is complete without it.">${label} <b>—</b></span>`;
@@ -1490,6 +1587,10 @@ function drawFlagged(name, f, q) {
   const pass = f.flags.filter((x) => by[x.id] && by[x.id].ok === true).length;
   const n = f.flags.length;
 
+  // Said on the folded line too: what was flagged, and what is still wrong.
+  const wrong = f.flags.filter((x) => by[x.id] && by[x.id].ok === false).length;
+  $('checkMarks').querySelector('[data-flags]')?.remove();
+  $('checkMarks').insertAdjacentHTML('beforeend', `<span data-flags class="${wrong ? 'bad' : ''}">${n} flagged${wrong ? ` · <b>${wrong} still wrong</b>` : ''}</span>`);
   $('flagLab').textContent = !answered.length
     ? `${n} thing${n === 1 ? '' : 's'} you flagged here`
     : `${n} thing${n === 1 ? '' : 's'} you flagged here. ${pass === n ? 'All' : pass} now pass${pass === 1 && n !== 1 ? 'es' : pass === n && n === 1 ? 'es' : ''}.`;
@@ -1553,12 +1654,16 @@ async function drawDemos() {
   try { demos = await api('/api/demos'); } catch { return; }
   demos.sort((a, b) => (b.lastTake ? new Date(b.lastTake.finishedAt).getTime() : 0) - (a.lastTake ? new Date(a.lastTake.finishedAt).getTime() : 0));
   const has = demos.length > 0;
-  const onboardingOpen = !has || onboardingSubmitted;
+  // The first demo: the wizard alone. Another one (New demo): the same wizard, beside the library.
+  const onboardingOpen = !has || creating;
   $('onboarding').style.display = onboardingOpen ? '' : 'none';
-  $('lib').style.display = onboardingOpen ? 'none' : '';
-  document.querySelector('.wrap').classList.toggle('onboarding-only', onboardingOpen);
-  document.body.classList.toggle('rail', !onboardingOpen);
-  document.body.classList.toggle('first-run', onboardingOpen);
+  $('pin').classList.toggle('away', onboardingOpen);
+  $('lib').style.display = has ? '' : 'none';
+  // While the wizard is open, it is the thing already chosen.
+  $('newDemo').disabled = creating && has;
+  document.querySelector('.wrap').classList.toggle('onboarding-only', !has);
+  document.body.classList.toggle('rail', has);
+  document.body.classList.toggle('first-run', !has);
   if (!has) showOnboarding();
   $('libTtl').textContent = `Library · ${demos.length}`;
   $('demos').innerHTML = '';
@@ -1717,27 +1822,134 @@ async function newest() {
   for (const d of withTake) if (await pin(d.name)) return;
 }
 
-// ---- speed: hear it now, keep it on download ----------------------------------
-$('vidSpeed').addEventListener('change', async () => {
-  if (!current) return;
-  const v = Number($('vidSpeed').value);
-  const was = (demos.find((x) => x.name === current)?.settings?.tempo) || 1;
-  // Preview instantly: the current file plays at (wanted / baked) rate.
-  $('vid').playbackRate = v / was;
-  $('vidMeta').textContent = `${current} · re-rendering at ${v}× — Download will have it in a few seconds…`;
+// ---- speed: how fast it plays HERE. The download changes only when asked. ----
+// Changing the player's speed used to re-render the download at once, unasked. Now it only plays faster or
+// slower; when that differs from the download's own speed, one line says so and offers the re-render.
+const bakedTempo = (name) => Number(demos.find((x) => x.name === name)?.settings?.tempo) || 1;
+let making = false;
+function setPlayback(v) {
+  const sel = $('vidSpeed');
+  if (![...sel.options].some((o) => Number(o.value) === v)) sel.add(new Option(v + '×', String(v)), [...sel.options].find((o) => Number(o.value) > v) || null);
+  sel.value = [...sel.options].find((o) => Number(o.value) === v).value;
+  const rate = v / bakedTempo(current);
+  $('vid').defaultPlaybackRate = rate;
+  $('vid').playbackRate = rate;
+  drawSpeedOffer();
+}
+function drawSpeedOffer() {
+  const v = Number($('vidSpeed').value), was = bakedTempo(current);
+  const same = !current || Math.abs(v - was) < 1e-6;
+  $('speedOffer').hidden = same;
+  if (same) return;
+  $('speedSay').textContent = `Playing at ${v}× here. The download is at ${was}×.`;
+  // A recording whose demo file is gone has no speed to change.
+  $('speedMake').hidden = !!demos.find((x) => x.name === current)?.orphan;
+  if (!making) { $('speedMake').disabled = false; $('speedMake').textContent = `Make the download at ${v}×`; }
+}
+$('vidSpeed').addEventListener('change', () => setPlayback(Number($('vidSpeed').value)));
+
+/** A new video from the take already there: the render only, never the browser. Waits for it to land. */
+async function remake(name) {
+  const before = (await api('/api/take/' + name)).stamp;
+  await api('/api/run/' + name + '?mode=render', { method: 'POST' });
+  for (let i = 0; i < 80; i++) {
+    await new Promise((r) => setTimeout(r, 1500));
+    const d = await api('/api/take/' + name).catch(() => null);
+    if (d && d.stamp !== before) break;
+  }
+  await drawDemos();
+  if (current === name) await pin(name);
+}
+$('speedMake').onclick = async () => {
+  const name = current, v = Number($('vidSpeed').value);
+  making = true;
+  $('speedMake').disabled = true;
+  $('speedMake').textContent = `Making the download at ${v}×…`;
   try {
-    await api('/api/demos/' + current + '/settings', { method: 'PATCH', body: JSON.stringify({ tempo: v === 1 ? null : v }) });
-    const before = (await api('/api/take/' + current)).stamp;
-    await api('/api/run/' + current + '?mode=render', { method: 'POST' });
-    for (let i = 0; i < 60; i++) {
-      await new Promise((r) => setTimeout(r, 1500));
-      const d = await api('/api/take/' + current).catch(() => null);
-      if (d && d.stamp !== before) break;
-    }
-    await drawDemos();
-    await pin(current);
-  } catch (e) { $('vidMeta').textContent = `${current} · could not re-render: ${e.message}`; }
-});
+    await api('/api/demos/' + name + '/settings', { method: 'PATCH', body: JSON.stringify({ tempo: v === 1 ? null : v }) });
+    await remake(name);
+    making = false;
+    if (current === name) setPlayback(v);
+  } catch (e) {
+    making = false;
+    $('speedSay').textContent = `The download could not be made: ${e.message}`;
+    $('speedMake').disabled = false;
+    $('speedMake').textContent = `Make the download at ${v}×`;
+  }
+};
+
+// ---- Edit: the scene lines, the ends and the poster. A re-render, never a new recording. ----
+let editBase = { caps: {}, head: 0, tail: 0 };
+function openEdit() {
+  const d = demos.find((x) => x.name === current);
+  if (!d) return;
+  const st = d.settings || {};
+  editBase = { caps: Object.fromEntries((st.scenes || []).map((sc) => [sc.label, sc.caption || ''])), head: Number(st.trim?.head) || 0, tail: Number(st.trim?.tail) || 0 };
+  // The lines show only when they are painted on the video: otherwise editing them changes nothing anyone sees.
+  const scenes = st.captions ? (st.scenes || []) : [];
+  $('editCaps').innerHTML = scenes.map((sc) => `<div class="erow"><span>${esc(sc.label)}</span><input type="text" data-scene="${esc(sc.label)}" value="${esc(sc.caption)}" placeholder="No line on this scene" aria-label="The line on ${esc(sc.label)}"></div>`).join('');
+  $('trimHead').value = String(editBase.head);
+  $('trimTail').value = String(editBase.tail);
+  if (!making) $('editSay').textContent = scenes.length ? 'Change a line or the ends, then make the new video.' : 'Change the ends, then make the new video.';
+  $('edit').hidden = false;
+  $('vidEdit').setAttribute('aria-expanded', 'true');
+  syncEdit();
+}
+function closeEdit() { $('edit').hidden = true; $('vidEdit').setAttribute('aria-expanded', 'false'); }
+function editChanges() {
+  const caps = [...$('editCaps').querySelectorAll('input[data-scene]')]
+    .filter((i) => i.value.trim() !== (editBase.caps[i.dataset.scene] || ''))
+    .map((i) => ({ label: i.dataset.scene, caption: i.value.trim() }));
+  const head = Math.max(0, Number($('trimHead').value) || 0), tail = Math.max(0, Number($('trimTail').value) || 0);
+  return { caps, ends: head !== editBase.head || tail !== editBase.tail ? { head, tail } : null };
+}
+function syncEdit() {
+  const c = editChanges();
+  $('editMake').disabled = making || (!c.caps.length && !c.ends);
+}
+$('edit').addEventListener('input', syncEdit);
+$('vidEdit').onclick = () => ($('edit').hidden ? openEdit() : closeEdit());
+$('editClose').onclick = closeEdit;
+$('editMake').onclick = async () => {
+  const name = current, c = editChanges();
+  making = true; syncEdit();
+  $('editMake').textContent = 'Making the new video…';
+  $('editSay').textContent = 'The same recording, with your changes. Nothing is recorded again.';
+  try {
+    for (const x of c.caps) await api(`/api/demos/${name}/scene`, { method: 'PATCH', body: JSON.stringify(x) });
+    if (c.ends) await api(`/api/demos/${name}/trim`, { method: 'PATCH', body: JSON.stringify(c.ends) });
+    await remake(name);
+    making = false;
+    $('editMake').textContent = 'Make the new video';
+    if (current === name) { openEdit(); $('editSay').textContent = 'The new video is in. Download has it.'; }
+  } catch (e) {
+    making = false;
+    $('editMake').textContent = 'Make the new video';
+    $('editSay').textContent = `It could not be made: ${e.message}`;
+    syncEdit();
+  }
+};
+
+// ---- New demo: the first-recording wizard again, beside the library ----
+$('newDemo').onclick = () => {
+  if (!onboardingSubmitted) {
+    // A fresh card for a fresh demo, on the app of the demo being looked at.
+    document.querySelector('.ob-card').innerHTML = OB_CARD;
+    wireOnboarding();
+    const from = demos.find((x) => x.name === current);
+    onboardingStep = 1;
+    onboardingState = { url: (from && from.url) || '', app: '', describe: '', voice: onboardingState.voice || 'silent', consent: false };
+    brandRead = { state: 'idle', url: '', data: null, style: 'showcase' };
+    nativeCheck = { state: 'idle', data: null };
+  }
+  creating = true;
+  $('newDemo').disabled = true;
+  closeEdit();
+  $('vid').pause();
+  $('pin').classList.add('away');
+  drawDemos();
+  showOnboarding();
+};
 
 // ---- secrets: the agent asks by name; the value goes to .env, never to it ----
 const secretOpen = new Set();
@@ -2052,7 +2264,7 @@ api('/api/watch/where').then(() => {
   $('areas').hidden = false;
   // The same header as Watch: the project switcher. Picking a project opens it in Watch.
   const p = window.retakeProject ? window.retakeProject.get() : null;
-  api('/api/watch/journeys' + (p ? '?project=' + encodeURIComponent(p) : '')).then((J) => { if (J && J.projects && J.projects.length && window.retakeProject) window.retakeProject.draw(J.projects, J.project, () => { location.href = '/watch'; }); }).catch(() => {});
+  api('/api/watch/journeys' + (p ? '?project=' + encodeURIComponent(p) : '')).then((J) => { if (J && J.projects && J.projects.length && window.retakeProject) window.retakeProject.draw(J.projects, J.project, () => { location.href = '/watch'; }, { always: true }); }).catch(() => {});
 }).catch(() => {});
 (async () => { settings = await api('/api/settings').catch(() => null); await drawDemos(); await newest(); watchActivity(); setInterval(drawDemos, 30000); })();
 </script>

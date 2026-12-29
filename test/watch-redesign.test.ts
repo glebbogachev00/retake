@@ -118,12 +118,13 @@ test("Activity's answer: the project's requests, each in a line with its steps a
   const A = (await ask(routes)("/api/watch/activity?project=shop")).json;
   assert.equal(A.requests.length, 1);
   const r = A.requests[0];
-  assert.deepEqual([r.what, r.state, r.times, r.pr], ["“Press Pay” failed", "seen", ["2026-12-03T10:00:00Z", "2026-12-03T10:05:00Z", null, null], null]);
+  // Named by its test, so two requests about the same step of two tests never read the same.
+  assert.deepEqual([r.what, r.state, r.times, r.pr], ["“Shop – pay” failed at “Press Pay”", "seen", ["2026-12-03T10:00:00Z", "2026-12-03T10:05:00Z", null, null], null]);
   assert.equal(r.pic.src, `/watch-files/${w.pay.id}/shots/flag-01.jpg`, "the note's own picture");
   assert.equal(r.href, `/watch/request?s=${w.pay.id}&r=fix-request`);
   assert.deepEqual(A.sessions.map((s: { journey: string }) => s.journey).sort(), ["book", "home", "pay"]);
   const Q = (await ask(routes)(`/api/watch/request?s=${w.pay.id}&r=fix-request`)).json;
-  assert.deepEqual(Q.places, [{ text: "“Press Pay” failed", step: 2, intent: "Press Pay", time: "0:02", href: `/watch/${w.pay.id}?t=2`, pic: r.pic }]);
+  assert.deepEqual(Q.places, [{ text: "“Shop – pay” failed at “Press Pay”", step: 2, intent: "Press Pay", time: "0:02", href: `/watch/${w.pay.id}?t=2`, pic: r.pic }]);
   assert.equal((await ask(routes)(`/api/watch/request?s=${w.pay.id}&r=../../etc`)).code, 404);
 });
 
@@ -144,12 +145,14 @@ test("Needs you is an agent waiting on the person: only an agent's sign-in ask n
 test("Activity: what needs you first, each request on one line from Sent to Fixed, then what happened earlier, a day at a time; a request opens on its own page", { timeout: 60_000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   try {
-    const now = new Date();
+    // One fixed clock for the page and the data, never the wall clock: noon on 28 Dec 2026, local time.
+    const now = new Date(2026, 11, 28, 12, 0, 0);
     const iso = (minAgo: number) => new Date(now.getTime() - minAgo * 60_000).toISOString();
     const req = { session: "s1", request: "fix-request", what: "“Press Pay” failed", state: "working", times: [iso(30), iso(25), iso(10), null], pr: "https://github.com/o/r/pull/24", pic: { src: "/watch-files/s1/shots/flag-01.jpg", width: 1280, height: 800, boxes: [], mark: null }, href: "/watch/request?s=s1&r=fix-request", sessionTitle: "Shop – pay",
       places: [{ text: "“Press Pay” failed", step: 2, intent: "Press Pay", time: "0:02", href: "/watch/s1?t=2", pic: { src: "/watch-files/s1/shots/flag-01.jpg", width: 1280, height: 800, boxes: [], mark: null } }] };
     const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
     const page = await browser.newPage();
+    await page.clock.install({ time: now });
     const posts: string[] = [];
     await page.route("http://a.test/**", (route: Route) => {
       const u = new URL(route.request().url());
@@ -158,7 +161,7 @@ test("Activity: what needs you first, each request on one line from Sent to Fixe
       if (u.pathname.startsWith("/watch-files/")) return route.fulfill({ contentType: "image/png", body: PNG });
       if (u.pathname.startsWith("/watch")) return route.fulfill({ contentType: "text/html", body: read("watch.html").replace("</head>", `<script>window.__retakeToken="t"</script></head>`) });
       if (route.request().method() === "POST") { posts.push(u.pathname); return json({ ok: true }); }
-      if (u.pathname === "/api/logins/pending") return json([{ id: "l1", site: "shop.test", url: "https://shop.test/", why: "The demo starts behind a sign-in.", at: Date.now(), asker: "agent", store: "the Keychain" }, { id: "l2", site: "mine.test", url: "https://mine.test/", why: "", at: Date.now(), asker: "window" }]);
+      if (u.pathname === "/api/logins/pending") return json([{ id: "l1", site: "shop.test", url: "https://shop.test/", why: "The demo starts behind a sign-in.", at: now.getTime(), asker: "agent", store: "the Keychain" }, { id: "l2", site: "mine.test", url: "https://mine.test/", why: "", at: now.getTime(), asker: "window" }]);
       if (u.pathname === "/api/watch/activity") return json({ project: "shop", requests: [req], sessions: [{ id: "s0", title: "Shop – home", startedAt: iso(60), endedAt: iso(59), steps: 3, passed: 3, failed: 0, byHand: false, live: false, journey: "home", pic: null }] });
       if (u.pathname === "/api/watch/request") return json(req);
       if (u.pathname === "/api/watch/journeys") return json({ project: "shop", projects: [{ id: "shop", name: "Shop", loud: 1 }], journeys: [], run: [] });
@@ -170,10 +173,11 @@ test("Activity: what needs you first, each request on one line from Sent to Fixe
     assert.deepEqual(await text(".gh > span:first-child"), ["Needs you", "In progress", "Earlier"]);
     assert.deepEqual(await text(".needs .nr .x"), ["Sign in to shop.test"], "only the agent's ask needs you, not the window's own form");
     assert.equal(await page.isVisible("#hactdot"), true, "a dot on Activity, never a number");
-    assert.deepEqual(await text(".prow .st4 i"), ["Sent", "Seen", "Working", "Fixed"]);
+    // Saved, not sent: the request waits in the workspace until the agent next works there.
+    assert.deepEqual(await text(".prow .st4 i"), ["Saved", "Seen", "Working", "Fixed"]);
     assert.deepEqual(await text(".prow .st4 i.cur"), ["Working"]);
     assert.deepEqual(await text(".rows.faded .day"), ["Today"]);
-    assert.deepEqual(await text(".rows.faded .row .t"), ["Sent “Press Pay” failed to your agent", "The run: all 1 passed"]);
+    assert.deepEqual(await text(".rows.faded .row .t"), ["Saved “Press Pay” failed for your agent", "The run: it passed"]);
     // Answering it, right there.
     await page.click("[data-signin='l1']");
     await page.fill("#lu", "tester@shop.test");
@@ -185,7 +189,7 @@ test("Activity: what needs you first, each request on one line from Sent to Fixe
     await page.goto("http://a.test/watch/request?s=s1&r=fix-request");
     await page.waitForSelector(".p4");
     assert.equal(await page.textContent("h1"), "“Press Pay” failed");
-    assert.deepEqual(await text(".p4 li b"), ["Sent", "Seen", "Working on it", "Fixed"]);
+    assert.deepEqual(await text(".p4 li b"), ["Saved for your agent", "Seen", "Working on it", "Fixed"]);
     assert.deepEqual(await text(".p4 li.cur b"), ["Working on it"]);
     assert.deepEqual(await text(".pmeta"), ["Pull request #24"]);
     assert.equal(await page.getAttribute(".pmeta", "href"), "https://github.com/o/r/pull/24");
@@ -214,8 +218,8 @@ test("a picture never shows Retake's marks without its frame: a frame that will 
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(u.pathname === "/api/watch/journeys" ? J : u.pathname === "/api/logins/pending" ? [] : {}) });
     });
     await page.goto("http://p.test/watch");
-    await page.waitForFunction(() => document.querySelectorAll(".trow .pv.ok").length === 2, null, { timeout: 10_000 });
-    const rows = await page.$$eval(".trow", (els) => els.map((r) => { const pv = r.querySelector(".pv")!; const im = pv.querySelector("img"); return { tile: pv.classList.contains("ico"), src: im ? new URL(im.src).pathname : null, marks: [...pv.querySelectorAll(".bx")].filter((b) => getComputedStyle(b).display !== "none").length }; }));
+    await page.waitForFunction(() => document.querySelectorAll(".tcard .pv.ok").length === 2, null, { timeout: 10_000 });
+    const rows = await page.$$eval(".tcard", (els) => els.map((r) => { const pv = r.querySelector(".pv")!; const im = pv.querySelector("img"); return { tile: pv.classList.contains("ico"), src: im ? new URL(im.src).pathname : null, marks: [...pv.querySelectorAll(".bx")].filter((b) => getComputedStyle(b).display !== "none").length }; }));
     assert.deepEqual(rows, [
       { tile: false, src: "/watch-files/s0/snapshots/step-02.png", marks: 0 },
       { tile: true, src: null, marks: 0 },

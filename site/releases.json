@@ -2,6 +2,23 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.22.0",
+      "date": "2026-12-28",
+      "headline": "Show your client the fix, and try other versions of a screen",
+      "notes": [
+        "Show the fix: when a test failed before and passes now, Share offers one page for your client. The run before the fix sits beside the run after, with one Play for both, and your client answers Looks right or Still an issue. It is one folder, ready to send.",
+        "Check again runs the project's tests from the window. A test that failed and passes again says Fixed, with the time it first passed.",
+        "When your app isn't running, Watch says so once, with its address, instead of one failure for every test. What the browser reports reads in plain words.",
+        "Describe a test in your own words, like \"the ticket keeps its owner after a refresh\", and press Write it. Retake writes the steps from what it saw of your app and runs the test once before adding it. A test can now refresh the page.",
+        "Suggested tests are named for what they really check, and a sign-in step checks that you really got in.",
+        "Tell your agent says Saved for your agent: it picks the request up the next time it works in this folder.",
+        "Each test is a card with a picture of where it ended, and its video plays when you point at it. A first run says it is now the normal.",
+        "The page you send someone opens with your project's name and one line on what it is. What needs a look comes first, each step is said once, and a screen with nothing on it shows no empty box. Show the folder opens it ready to send, and making it again replaces it at the same link.",
+        "Demos: New demo sits in the library, the recording comes first, and Edit sits beside Download. Changing the playback speed only changes how it plays here; the download is made again only when you ask.",
+        "Prototype, a new tab: try other versions of one screen of your app, switched in place, and keep the one you like. It starts with a working sample, the pictures show where versions differ, and each round keeps its own decisions."
+      ]
+    },
+    {
       "version": "0.21.0",
       "date": "2026-12-03",
       "headline": "A calmer Watch window, with a picture on every line",
