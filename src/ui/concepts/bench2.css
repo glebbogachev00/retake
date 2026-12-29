@@ -8,7 +8,7 @@ html[data-concept="bench2"] { --b2-face:#161511; --b2-ink:#f3efe4; --b2-dim:rgba
 
 /* ---- one column: the instrument is the centre, nothing beside it ---- */
 html[data-concept="bench2"] .home.col { padding-top:44px; }
-html[data-concept="bench2"] .home .beside { display:block; }
+html[data-concept="bench2"] .home .beside { display:block; height:auto; }
 html[data-concept="bench2"] .home .side { position:static; display:block; }
 html[data-concept="bench2"] .home .main { margin-top:56px; }
 

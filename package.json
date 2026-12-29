@@ -1,6 +1,6 @@
 {
   "name": "retake-demos",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "description": "Video recording for your coding agent: demos of your app, and testing you can watch. Tell your agent what to show or what to check; it records it, you review the take.",
   "keywords": [
     "demo",

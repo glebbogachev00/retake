@@ -98,6 +98,9 @@ for (const id of IDS) {
         // The kept screen's controls, by what they do: the concept must have the same.
         const base = await open(browser, { id, working, width: 1440, start: "current" });
         const want = await base.page.evaluate(CONTROLS);
+        // A control the kept screen leaves out at this moment (what was spotted, while a run goes) is left out here too.
+        const kept = new Set<string>();
+        for (const [, sel] of CONTROL_SELECTORS) if (await base.page.locator(sel).count()) kept.add(sel);
         await base.page.close();
         for (const width of [1440, 390]) {
           const { page, errors } = await open(browser, { id, working, width });
@@ -105,6 +108,7 @@ for (const id of IDS) {
           assert.deepEqual(await page.evaluate(CONTROLS), want, `${width}: the same controls, the same words, the same links`);
           for (const [what, sel] of CONTROL_SELECTORS) {
             if (width < 760 && sel.startsWith("#h")) continue;   // on a phone the header's links are in its second row
+            if (!kept.has(sel)) continue;
             const n = await page.locator(sel).count();
             assert.ok(n > 0, `${width}: ${what} (${sel}) is missing`);
             for (let k = 0; k < n; k++) {
