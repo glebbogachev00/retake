@@ -1,0 +1,111 @@
+/* Cyclops (minimal): one eye. The left side kept from round 1 (tally, REC, the run's own clock, what is being
+   recorded); the run becomes one big monitor with its specs printed under it, as a camera's box prints its own;
+   the takes sit under it, small and quiet. Calm paper around one dark screen. */
+
+/* ---------- the layout: a narrower side, so the monitor gets the room ---------- */
+html[data-concept="camera2"] .home .beside { grid-template-columns:360px minmax(0,1fr); gap:52px; }
+html[data-concept="camera2"] .home .card { padding:26px 26px; }
+
+/* ---------- the left side, kept: tally, REC, the run's clock, what is being recorded ---------- */
+html[data-concept="camera2"] .c2-hud { display:grid; gap:8px; margin:0 0 24px; font:500 12px/1 var(--mono); letter-spacing:.06em; color:var(--muted); font-variant-numeric:tabular-nums; }
+html[data-concept="camera2"] .c2-line { display:flex; align-items:center; gap:10px; height:20px; }
+html[data-concept="camera2"] .c2-tally { width:9px; height:9px; border-radius:50%; flex:none; box-shadow:inset 0 0 0 1.5px var(--line-dark); background:transparent; transition:background-color .25s ease, box-shadow .25s ease; }
+html[data-concept="camera2"] .c2-rec { display:none; font-weight:700; color:var(--rec); letter-spacing:.12em; }
+html[data-concept="camera2"] .c2-lab { text-transform:uppercase; letter-spacing:.12em; }
+html[data-concept="camera2"] .c2-lab:empty { display:none; }
+html[data-concept="camera2"] .c2-clock { color:var(--ink); font-size:13px; min-width:6ch; }
+html[data-concept="camera2"] .c2-now { display:flex; align-items:baseline; gap:10px; min-width:0; font-family:var(--sans); letter-spacing:0; }
+html[data-concept="camera2"] .c2-now[hidden] { display:none; }
+html[data-concept="camera2"] .c2-what { color:var(--ink); font-size:var(--small); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+html[data-concept="camera2"] .c2-n { font:500 12px/1 var(--mono); letter-spacing:.04em; white-space:nowrap; }
+html[data-concept="camera2"] .c2-hud.on .c2-tally { background:var(--rec); box-shadow:0 0 0 3px color-mix(in srgb, var(--rec) 18%, transparent), 0 0 12px 1px color-mix(in srgb, var(--rec) 55%, transparent); animation:c2-glow 2s ease-in-out infinite; }
+html[data-concept="camera2"] .c2-hud.on .c2-rec { display:inline; }
+@keyframes c2-glow { 50% { box-shadow:0 0 0 3px color-mix(in srgb, var(--rec) 8%, transparent), 0 0 6px 0 color-mix(in srgb, var(--rec) 35%, transparent); } }
+
+/* the rest of the side: quiet and exact; while a run goes, what it is on is said once, above */
+html[data-concept="camera2"][data-run="working"] .home .side .check { font-size:0; }
+html[data-concept="camera2"] .home .side .head { margin-bottom:20px; }
+html[data-concept="camera2"] [data-part="headline"] { letter-spacing:-.02em; }
+html[data-concept="camera2"] [data-part="progress"] { width:100%; height:2px; margin-top:10px; background:var(--line); border-radius:0; }
+html[data-concept="camera2"] [data-part="progress"] i { background:var(--rec); }
+html[data-concept="camera2"] .home .segs { gap:3px; margin-bottom:28px; }
+html[data-concept="camera2"] .home .segs i { height:4px; border-radius:1px; }
+
+/* ---------- the monitor ---------- */
+html[data-concept="camera2"] .c2-mon { display:grid; gap:14px; margin:0 0 8px; color:var(--ink); text-decoration:none; border-radius:12px; }
+html[data-concept="camera2"] .c2-mon[hidden] { display:none; }
+html[data-concept="camera2"] .c2-scr { position:relative; display:block; aspect-ratio:16/10; border-radius:12px; overflow:hidden; background:#121210; box-shadow:0 0 0 1px rgba(0,0,0,.06), 0 26px 60px -36px rgba(20,18,12,.55); }
+html[data-concept="camera2"] .c2-scr img, html[data-concept="camera2"] .c2-scr video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; display:block; background:transparent; }
+html[data-concept="camera2"] .c2-scr img[hidden] { display:none; }
+html[data-concept="camera2"] .c2-scr video { opacity:0; transition:opacity .2s ease; }
+html[data-concept="camera2"] .c2-mon.rolling .c2-scr video { opacity:1; }
+/* frame guides, as a camera's monitor marks its picture */
+html[data-concept="camera2"] .c2-guides {
+  --g:rgba(255,255,255,.55); position:absolute; inset:14px; pointer-events:none;
+  background:
+    linear-gradient(var(--g), var(--g)) top left / 16px 1px, linear-gradient(var(--g), var(--g)) top left / 1px 16px,
+    linear-gradient(var(--g), var(--g)) top right / 16px 1px, linear-gradient(var(--g), var(--g)) top right / 1px 16px,
+    linear-gradient(var(--g), var(--g)) bottom left / 16px 1px, linear-gradient(var(--g), var(--g)) bottom left / 1px 16px,
+    linear-gradient(var(--g), var(--g)) bottom right / 16px 1px, linear-gradient(var(--g), var(--g)) bottom right / 1px 16px;
+  background-repeat:no-repeat;
+}
+html[data-concept="camera2"] .c2-tc { position:absolute; right:26px; bottom:24px; padding:4px 7px; border-radius:4px; background:rgba(10,10,8,.62); color:#ecebe3; font:500 11.5px/1 var(--mono); letter-spacing:.05em; font-variant-numeric:tabular-nums; }
+html[data-concept="camera2"] .c2-tc:empty { display:none; }
+/* the test being recorded now carries the tally's colour */
+html[data-concept="camera2"] .c2-mon.live .c2-scr { box-shadow:0 0 0 2px var(--rec), 0 26px 60px -36px rgba(20,18,12,.55); }
+html[data-concept="camera2"] .c2-mon[data-status="failed"]:not(.live) .c2-scr { box-shadow:0 0 0 2px var(--fail), 0 26px 60px -36px rgba(20,18,12,.55); }
+html[data-concept="camera2"] .c2-mon[data-status="changed"]:not(.live) .c2-scr { box-shadow:0 0 0 2px var(--amber), 0 26px 60px -36px rgba(20,18,12,.55); }
+html[data-concept="camera2"] .c2-mon:focus-visible { outline:2px solid var(--amber-ink); outline-offset:6px; }
+
+/* the spec plate: the name, and its specs worn in monospace */
+html[data-concept="camera2"] .c2-plate { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:6px 16px; padding:0 2px; }
+html[data-concept="camera2"] .c2-title { font-size:19px; font-weight:600; letter-spacing:-.01em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html[data-concept="camera2"] .c2-open { font-size:var(--small); color:var(--muted); white-space:nowrap; transition:color .16s ease; }
+html[data-concept="camera2"] .c2-mon:hover .c2-open, html[data-concept="camera2"] .c2-mon:focus-visible .c2-open { color:var(--ink); }
+html[data-concept="camera2"] .c2-specs { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:4px 0; font:500 11.5px/1.4 var(--mono); letter-spacing:.07em; text-transform:uppercase; color:var(--muted); font-variant-numeric:tabular-nums; }
+html[data-concept="camera2"] .c2-specs span + span::before { content:"·"; margin:0 10px; color:var(--faint); }
+html[data-concept="camera2"] .c2-mon[data-status="failed"] .c2-specs span:first-child { color:var(--fail); font-weight:700; }
+html[data-concept="camera2"] .c2-mon[data-status="changed"] .c2-specs span:first-child { color:var(--amber-ink); font-weight:700; }
+html[data-concept="camera2"] .c2-mon.live .c2-specs span:first-child { color:var(--rec); font-weight:700; }
+
+html[data-concept="camera2"] .home .main .c2-mon + .grp { margin-top:44px; }
+
+/* ---------- the takes: under the monitor, small and quiet, each a proper card ---------- */
+html[data-concept="camera2"] .home .main .gh { border-bottom-color:var(--line); }
+html[data-concept="camera2"] .home .cards { grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px; padding:14px 0 8px; }
+html[data-concept="camera2"] .home .day { font-size:var(--small); color:var(--muted); font-weight:500; }
+html[data-concept="camera2"] .home .tcard { --pad:10px; gap:10px; border-radius:14px; }
+html[data-concept="camera2"] .home .tcard .tframe { border-radius:8px; }
+html[data-concept="camera2"] .home .tcard .tt { font-size:13.5px; }
+html[data-concept="camera2"] .home .tcard .tab { font-size:12px; }
+html[data-concept="camera2"] .home .tcard .tmeta { flex-wrap:wrap; gap:2px 7px; font-size:12px; }
+html[data-concept="camera2"] .home .tcard .tmeta .m, html[data-concept="camera2"] .home .tcard .tmeta .s { font-size:12px; }
+html[data-concept="camera2"] .home .tcard .tmeta .sp { font-family:var(--mono); font-size:11px; letter-spacing:.03em; }
+html[data-concept="camera2"] .home .tcard .tmeta .sp { order:2; }
+html[data-concept="camera2"] .home .tcard .tmeta .sp::before { margin-right:7px; }
+/* how it went on one line, its specs on the next */
+html[data-concept="camera2"] .home .tcard .tmeta::before { content:""; order:1; flex-basis:100%; height:0; }
+html[data-concept="camera2"] .home .tcard .tmeta .s + .sp::before, html[data-concept="camera2"] .home .tcard .tmeta .m + .sp::before { content:none; }
+html[data-concept="camera2"] .home .tcard.now { box-shadow:inset 0 0 0 2px var(--rec); }
+html[data-concept="camera2"] .home .tcard .s.now { color:var(--rec); }
+
+/* ---------- the header's "Running now" is the same light ---------- */
+html[data-concept="camera2"] .live-top .dot, html[data-concept="camera2"] .subnav .dot { background:var(--rec); }
+
+/* ---------- narrow: the side, then the monitor, then the takes ---------- */
+@container (max-width: 960px) {
+  html[data-concept="camera2"] .home .beside { grid-template-columns:1fr; gap:40px; }
+}
+@media (max-width: 600px) {
+  html[data-concept="camera2"] .home .cards { grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; }
+  html[data-concept="camera2"] .c2-title { font-size:17px; }
+  html[data-concept="camera2"] .c2-scr { aspect-ratio:var(--c2-ar, 16 / 10); max-height:72vh; }
+  html[data-concept="camera2"] .c2-plate { grid-template-columns:minmax(0,1fr); }
+  html[data-concept="camera2"] .c2-open { grid-row:3; }
+  html[data-concept="camera2"] .c2-guides { inset:10px; }
+  html[data-concept="camera2"] .c2-tc { right:18px; bottom:16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-concept="camera2"] .c2-hud.on .c2-tally { animation:none; }
+  html[data-concept="camera2"] .c2-scr video { transition:none; }
+}

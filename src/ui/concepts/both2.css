@@ -1,0 +1,102 @@
+/* Hardmount (balanced): the camera's left side, a compact measured trace in place of the marks, and the run as proper
+   cards on the right. Calm paper, one light (the tally), times in monospace so they line up and can be found again.
+   Every rule is under html[data-concept="both2"]. */
+
+/* the screen is rebuilt in place: the scroll stays where the person left it */
+html[data-concept="both2"], html[data-concept="both2"] body { overflow-anchor:none; }
+
+/* ---- the camera's line: tally, REC or RUN, this run's own clock, time left ---- */
+html[data-concept="both2"] .h2-cam { display:grid; gap:12px; margin:0 0 22px; }
+html[data-concept="both2"] .h2-line { display:flex; align-items:center; gap:10px; min-height:24px; font:500 12px/1 var(--mono); letter-spacing:.08em; color:var(--muted); font-variant-numeric:tabular-nums; }
+html[data-concept="both2"] .h2-dot { width:10px; height:10px; border-radius:50%; flex:none; box-shadow:inset 0 0 0 1.5px var(--line-dark); transition:background-color .25s ease, box-shadow .25s ease; }
+html[data-concept="both2"] .h2-rec { font-weight:700; letter-spacing:.14em; }
+html[data-concept="both2"] .h2-tc { font:600 20px/1 var(--mono); letter-spacing:-.02em; color:var(--ink); }
+html[data-concept="both2"] .h2-tc:empty { display:none; }
+html[data-concept="both2"] .h2-left { margin-left:auto; color:var(--ink); letter-spacing:.01em; font:var(--small)/1.2 var(--sans); }
+html[data-concept="both2"] .h2-left:empty { display:none; }
+html[data-concept="both2"] .h2-cam.on .h2-dot { background:var(--rec); box-shadow:0 0 0 3px color-mix(in srgb, var(--rec) 20%, transparent), 0 0 10px 1px color-mix(in srgb, var(--rec) 50%, transparent); }
+html[data-concept="both2"] .h2-cam.on .h2-rec { color:var(--rec); }
+
+/* what is being recorded: its own picture, its name, its time so far */
+html[data-concept="both2"] .h2-mon { display:grid; grid-template-columns:104px minmax(0,1fr); gap:14px; align-items:center; padding:8px; border-radius:12px; background:var(--soft); }
+html[data-concept="both2"] .h2-mon[hidden] { display:none; }
+html[data-concept="both2"] .h2-mpic { position:relative; display:block; aspect-ratio:16/10; border-radius:7px; overflow:hidden; background:var(--panel); outline:1.5px solid var(--rec); outline-offset:-1.5px; }
+html[data-concept="both2"] .h2-mpic img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center top; }
+html[data-concept="both2"] .h2-mt { display:grid; gap:4px; min-width:0; }
+html[data-concept="both2"] .h2-mt b { font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html[data-concept="both2"] .h2-me { font:12px var(--mono); color:var(--muted); font-variant-numeric:tabular-nums; }
+
+/* ---- the head, then the trace in the marks' place ---- */
+html[data-concept="both2"] .home .side .head { margin-bottom:18px; }
+html[data-concept="both2"] .home [data-part="headline"] { font-weight:650; letter-spacing:-.025em; }
+html[data-concept="both2"] .home [data-part="status"] { font-variant-numeric:tabular-nums; }
+html[data-concept="both2"] .home [data-part="progress"] { display:none; }
+html[data-concept="both2"] .home [data-part="marks"] { display:none; }
+html[data-concept="both2"] .h2-trace { position:relative; margin:0 0 26px; height:112px; }
+html[data-concept="both2"] .h2-svg { display:block; max-width:100%; overflow:visible; }
+html[data-concept="both2"] .h2-rule { stroke:var(--line); stroke-width:1; shape-rendering:crispEdges; }
+html[data-concept="both2"] .h2-base { stroke:var(--line-dark); stroke-width:1; shape-rendering:crispEdges; }
+html[data-concept="both2"] .h2-loss { fill:var(--fail-soft); }
+html[data-concept="both2"] .h2-ideal { fill:none; stroke:var(--muted); stroke-width:1; stroke-dasharray:4 4; opacity:.7; }
+html[data-concept="both2"] .h2-seg { stroke:var(--ink); stroke-width:2.5; stroke-linecap:round; }
+html[data-concept="both2"] .h2-seg.chg { stroke:var(--amber); }
+html[data-concept="both2"] .h2-seg.fail { stroke:var(--fail); }
+html[data-concept="both2"] .h2-seg.ahead { stroke:var(--line-dark); stroke-width:1.5; stroke-dasharray:2 4; }
+html[data-concept="both2"] .h2-seg.live { stroke:var(--rec); }
+html[data-concept="both2"] .h2-needle { stroke:var(--rec); stroke-width:1.25; }
+html[data-concept="both2"] .h2-read { font:700 28px/1 var(--mono); letter-spacing:-.04em; fill:var(--ink); }
+html[data-concept="both2"] .h2-of { font-size:13px; font-weight:500; fill:var(--muted); letter-spacing:0; }
+html[data-concept="both2"] .h2-pts { position:absolute; inset:0; pointer-events:none; }
+html[data-concept="both2"] .h2-pt { z-index:2; position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; display:grid; place-items:center; pointer-events:auto; border-radius:50%; }
+html[data-concept="both2"] .h2-pt i { width:8px; height:8px; border-radius:50%; background:var(--ink); box-shadow:0 0 0 2px var(--paper); transition:transform .16s var(--ease); }
+html[data-concept="both2"] .h2-pt[data-status="changed"] i { background:var(--amber); }
+html[data-concept="both2"] .h2-pt[data-status="failed"] i { background:var(--fail); }
+html[data-concept="both2"] .h2-pt[data-phase="ahead"] i, html[data-concept="both2"] .h2-pt[data-status="none"] i { background:var(--paper); box-shadow:inset 0 0 0 1.5px var(--line-dark), 0 0 0 2px var(--paper); }
+html[data-concept="both2"] .h2-pt[data-phase="now"] { z-index:1; }
+html[data-concept="both2"] .h2-pt[data-phase="now"] i { background:var(--rec); }
+html[data-concept="both2"] .h2-pt:hover i, html[data-concept="both2"] .h2-pt:focus-visible i, html[data-concept="both2"] .h2-pt.h2-hot i { transform:scale(1.6); }
+html[data-concept="both2"] .h2-pt:focus-visible { outline:2px solid var(--amber-ink); outline-offset:0; }
+
+/* ---- the run: the screen's own cards give way to proper ones ---- */
+html[data-concept="both2"] .home [data-part="run"]:has(> .h2-run) > .cards,
+html[data-concept="both2"] .home [data-part="run"]:has(> .h2-run) > .day:not(:has(+ [data-part="spotted"])) { display:none; }
+html[data-concept="both2"] .h2-cards { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:22px; padding:18px 0 10px; }
+html[data-concept="both2"] .h2-card { position:relative; display:grid; gap:5px; align-content:start; padding:10px 10px 14px; background:var(--panel); border:1px solid var(--line-dark); border-radius:16px; color:var(--ink); text-decoration:none; min-width:0;
+  transform-origin:center; transition:transform .2s var(--ease), box-shadow .2s var(--ease), opacity .2s var(--ease); }
+html[data-concept="both2"] .h2-card[data-status="failed"] { border-color:var(--fail); }
+html[data-concept="both2"] .h2-card[data-status="changed"] { border-color:color-mix(in srgb, var(--amber) 70%, var(--line-dark)); }
+html[data-concept="both2"] .h2-card[data-phase="ahead"] { opacity:.7; }
+html[data-concept="both2"] .h2-card[data-phase="now"] { border-color:var(--rec); box-shadow:inset 0 0 0 1px var(--rec); }
+html[data-concept="both2"] .h2-frame { position:relative; display:block; aspect-ratio:16/10; margin-bottom:6px; border-radius:9px; overflow:hidden; background:var(--soft); outline:1px solid var(--line); outline-offset:-1px; }
+html[data-concept="both2"] .h2-frame img, html[data-concept="both2"] .h2-frame video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center top; display:block; }
+html[data-concept="both2"] .h2-nopic { position:absolute; inset:0; display:grid; place-items:center; font-size:var(--small); color:var(--muted); }
+html[data-concept="both2"] .h2-tally { position:absolute; top:8px; left:8px; z-index:1; display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:6px; background:rgba(20,19,16,.82); color:#f3efe4; font:700 10.5px/1 var(--mono); letter-spacing:.1em; }
+html[data-concept="both2"] .h2-tally i { width:7px; height:7px; border-radius:50%; background:var(--rec); }
+html[data-concept="both2"] .h2-tally .h2-live { font-weight:500; letter-spacing:.02em; }
+html[data-concept="both2"] .h2-nm { padding:0 4px; font-size:15px; font-weight:600; letter-spacing:-.01em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html[data-concept="both2"] .h2-ab { padding:0 4px; font-size:13px; line-height:1.4; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html[data-concept="both2"] .h2-sp { display:flex; flex-wrap:wrap; gap:2px 12px; padding:3px 4px 0; font:11.5px/1.4 var(--mono); color:var(--muted); font-variant-numeric:tabular-nums; }
+html[data-concept="both2"] .h2-sp b { font:600 12.5px/1.4 var(--sans); color:var(--ink); }
+html[data-concept="both2"] .h2-sp b.fail { color:var(--fail); }
+html[data-concept="both2"] .h2-sp b.chg { color:var(--amber-ink); }
+html[data-concept="both2"] .h2-sp b.now { color:var(--rec); }
+html[data-concept="both2"] .h2-sp b.none { color:var(--muted); font-weight:500; }
+/* pointed at, here or on the trace: the whole card lifts as one; its video plays inside its frame */
+html[data-concept="both2"] .h2-card:hover, html[data-concept="both2"] .h2-card:focus-visible, html[data-concept="both2"] .h2-card.playing { transform:scale(1.03); z-index:3; opacity:1; box-shadow:0 20px 40px -24px rgba(0,0,0,.45); }
+html[data-concept="both2"] .h2-card.h2-hot:not(:hover):not(:focus-visible) { box-shadow:0 0 0 2px var(--amber); opacity:1; }
+html[data-concept="both2"] .h2-card:focus-visible { outline:2px solid var(--amber-ink); outline-offset:3px; }
+
+/* ---- the card: quiet, its one next move loud ---- */
+html[data-concept="both2"] .home .card { border-radius:16px; }
+html[data-concept="both2"] .home .card .lab { font:500 11.5px/1.4 var(--mono); letter-spacing:.05em; text-transform:uppercase; }
+html[data-concept="both2"][data-result="broke"] .home .card .lab { color:var(--fail); }
+html[data-concept="both2"][data-result="different"] .home .card .lab { color:var(--amber-ink); }
+
+/* the times in the run, in monospace on one edge */
+html[data-concept="both2"] .home .gh .gx { font-family:var(--mono); font-size:12px; letter-spacing:.02em; font-variant-numeric:tabular-nums; }
+
+@media (max-width: 600px) { html[data-concept="both2"] .h2-cards { grid-template-columns:minmax(0,1fr); gap:18px; } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-concept="both2"] .h2-card, html[data-concept="both2"] .h2-pt i, html[data-concept="both2"] .h2-dot { transition:none; }
+  html[data-concept="both2"] .h2-card:hover, html[data-concept="both2"] .h2-card:focus-visible, html[data-concept="both2"] .h2-card.playing, html[data-concept="both2"] .h2-pt:hover i, html[data-concept="both2"] .h2-pt.h2-hot i { transform:none; }
+}

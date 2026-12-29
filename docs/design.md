@@ -78,6 +78,39 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
 - **Guided, not driven.** The guide points and never moves the person; one switch turns it off.
   *(23 Dec 2026)*
 
+## Showing a client what changed (Watch)
+
+*Approved 28 Dec 2026, comparing the two inboxes in the ticket #1042 demo.*
+
+- **The first frame has to work without Play.** Show the result of the same action in both
+  versions. One plain sentence says what changed. Mark the difference where it happened.
+  On refresh, the old ticket went back to **Unassigned**. The fixed one kept **Maya Chen**.
+  Two identical starting screens made the client wait to find out what to look for.
+- **Simplify around the app. Keep the whole app.** Keep Retake's own look. Show both complete
+  windows, labelled **Before the fix** and **After the fix**. Keep the subject, customer message,
+  owner and assignment controls in context. Stack the windows on a phone instead of cropping
+  them to the field that changed. Put secondary controls in **More options**.
+- **One Play above both windows.** One set of steps moves both versions together. The space
+  below is for the client's answer: **Still an issue** or **Looks right**. Open the reply
+  only when they choose one.
+- **Play comes before Replay.** Seeing the result isn't the same as watching the run.
+  No autoplay. Start on **Play**, show **Pause** while playing, and return to **Play** when
+  paused. Only a full run earns **Replay**. Jumping to the last step doesn't count. A fresh
+  visit starts on **Play** again. *(28 Dec 2026: “the name should be play”)*
+
+- **Slow enough to follow.** Each step holds long enough for someone new to read it,
+  and the step where the versions differ holds longest. *(28 Dec 2026: “too fast… it's going
+  by too fast”)*
+- **Show the action.** A cursor moves to what each step touched and clicks it, so the
+  client sees what happened and doesn't have to work it out. *(28 Dec 2026: “the cursor, there is no…”)*
+- **Make the difference obvious.** A thin outline isn't enough. Where the versions differ, it
+  has to stand out at a glance: bring that part forward and let the rest recede. *(28 Dec 2026:
+  “You don't highlight what changed. So it's very hard to see what's going on”)*
+
+**Check it without clicking:** can a new client tell which action triggered the bug, what
+went wrong and what happens now? Then press Play. Both windows should show the same steps
+up to the moment the results differ.
+
 ## Before showing Gleb a screen
 
 1. **Walk the whole flow as him:** the first open, the click after the first, the next item, the
@@ -159,6 +192,16 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
   fully and keeps one obvious next move. *(23 Dec 2026)*
   This round: minimal, the camera and the dailies; balanced, the set and the rehearsal;
   maximal, the control room and the test bench.
+- **The Prototype tab: Aside's "Test live" version, kept.** "I actually prefer this version of
+  prototype." *(29 Dec 2026)* What it is:
+  - An overview: "2 prototypes to try.", each prototype a big card with its real screen, its
+    name, the task to do ("Book a room with a screen."), a main **Test live** button and a quiet
+    "Compare 4 layouts". A **Kept** section below lists the decisions in his words.
+  - A review page: the task as the headline; the layouts named in a row above the app (Cards ·
+    List), not a stepper; **Keep my pick** and Edit note; the app itself, working.
+  - **Test live:** the chosen layout full size, with no review controls; Esc or Exit test returns.
+  This replaces the stepper on the right edge for the Prototype tab (round 4's pick); the bar
+  and stepper inside a person's own app stay until he says otherwise.
 
 ## Asked for, next
 

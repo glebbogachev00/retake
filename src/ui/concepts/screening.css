@@ -1,0 +1,103 @@
+/* Lights Out (minimal): the screening room. The sentence above, then a dark room with one large screen and the
+   run as a strip of frames under it; the next move and the rest of the screen below, on paper again. Watch first,
+   read second. The room uses Retake's own dark palette; nothing in it is decoration. */
+
+/* ---------- the layout: one column of rooms, top to bottom (set the moment the room is built, never before) ---------- */
+html[data-concept="screening"].lo-on .home {
+  display:grid; grid-template-columns:360px minmax(0,1fr); column-gap:52px; align-items:start; margin-top:-36px;
+  grid-template-areas:"share share" "head head" "scr scr" "cap cap" "strip strip" "card main";
+}
+html[data-concept="screening"].lo-on .home .beside, html[data-concept="screening"].lo-on .home .side { display:contents; }
+html[data-concept="screening"].lo-on .home #sharebox { grid-area:share; }
+html[data-concept="screening"].lo-on .home .side .head { grid-area:head; margin:0 0 44px; display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px 24px; }
+html[data-concept="screening"].lo-on .home .side .head .check { min-width:min(100%, 320px); text-align:right; }
+html[data-concept="screening"].lo-on [data-part="progress"] { width:100%; height:2px; margin-top:8px; background:var(--line); }
+html[data-concept="screening"].lo-on [data-part="progress"] i { background:var(--rec); }
+/* the marks say what the strip already shows, frame by frame */
+html[data-concept="screening"].lo-on .home .segs { display:none; }
+html[data-concept="screening"].lo-on .home .card { grid-area:card; margin-top:56px; }
+html[data-concept="screening"].lo-on .home .main { grid-area:main; margin-top:56px; min-width:0; }
+/* the run's own cards: the strip is them now */
+html[data-concept="screening"].lo-on .home .main .cards, html[data-concept="screening"].lo-on .home .main .day:has(+ .cards) { display:none; }
+
+/* ---------- the room ---------- */
+html[data-concept="screening"] .lo-room { grid-row:scr-start / strip-end; grid-column:1 / -1; align-self:stretch; margin:-26px 0 -34px; background:#11110e; box-shadow:0 0 0 100vmax #11110e; clip-path:inset(0 -100vmax); pointer-events:none; }
+html[data-concept="screening"] .lo-screen, html[data-concept="screening"] .lo-cap, html[data-concept="screening"] .lo-strip {
+  --ink:#ecebe3; --muted:#9d9c91; --faint:#5e5d55; --line:#2b2b26; --soft:#22221e; --panel:#1c1c18; --paper:#151512;
+  --amber:#e8b04b; --amber-ink:#e6b562; --rec:#e66a52; --fail:#f08b75; position:relative; z-index:1; color:var(--ink);
+}
+
+/* the screen: the take, whole, never cropped */
+html[data-concept="screening"] .lo-screen { grid-area:scr; display:block; height:clamp(280px, 46vh, 640px); border-radius:4px; overflow:hidden; background:#060605; text-decoration:none; }
+html[data-concept="screening"] .lo-screen[hidden], html[data-concept="screening"] .lo-cap[hidden] { display:none; }
+html[data-concept="screening"] .lo-screen img, html[data-concept="screening"] .lo-screen video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; display:block; }
+html[data-concept="screening"] .lo-screen img[hidden] { display:none; }
+html[data-concept="screening"] .lo-screen video { opacity:0; transition:opacity .2s ease; }
+html[data-concept="screening"] .lo-screen.rolling video { opacity:1; }
+html[data-concept="screening"] .lo-screen:focus-visible { outline:2px solid var(--amber); outline-offset:4px; }
+
+/* the caption: what is on the screen, its specs, and the way into its moment */
+html[data-concept="screening"] .lo-cap { grid-area:cap; display:flex; align-items:baseline; justify-content:space-between; gap:8px 24px; padding:18px 2px 0; min-width:0; }
+html[data-concept="screening"] .lo-what { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 18px; min-width:0; }
+html[data-concept="screening"] .lo-name { font-size:19px; font-weight:600; letter-spacing:-.01em; }
+html[data-concept="screening"] .lo-about { color:var(--muted); font-size:var(--small); }
+html[data-concept="screening"] .lo-about[hidden] { display:none; }
+html[data-concept="screening"] .lo-specs { display:flex; flex-wrap:wrap; font:500 11.5px/1.4 var(--mono); letter-spacing:.07em; text-transform:uppercase; color:var(--muted); font-variant-numeric:tabular-nums; }
+html[data-concept="screening"] .lo-specs span + span::before { content:"·"; margin:0 9px; color:var(--faint); }
+html[data-concept="screening"] .lo-cap[data-status="failed"] .lo-specs span:first-child { color:var(--fail); font-weight:700; }
+html[data-concept="screening"] .lo-cap[data-status="changed"] .lo-specs span:first-child { color:var(--amber); font-weight:700; }
+html[data-concept="screening"] .lo-cap.live .lo-specs span:first-child { color:var(--rec); font-weight:700; }
+html[data-concept="screening"] .lo-open { flex:none; color:var(--muted); font-size:var(--small); text-decoration:none; white-space:nowrap; transition:color .16s ease; }
+html[data-concept="screening"] .lo-open:hover, html[data-concept="screening"] .lo-open:focus-visible { color:var(--ink); }
+
+/* ---------- the strip: every test as a frame, its own picture, in the run's order ---------- */
+html[data-concept="screening"] .lo-strip { grid-area:strip; display:grid; grid-template-columns:repeat(auto-fill, minmax(124px, 1fr)); gap:10px; margin-top:24px; }
+html[data-concept="screening"] .lo-frame { position:relative; display:grid; align-content:start; gap:8px; padding:6px 6px 9px; border-radius:10px; background:var(--panel); transform-origin:center; transition:transform .2s var(--ease), box-shadow .2s var(--ease), background-color .2s ease; }
+html[data-concept="screening"] .lo-frame[data-status="failed"] { box-shadow:inset 0 0 0 1.5px var(--fail); }
+html[data-concept="screening"] .lo-frame[data-status="changed"] { box-shadow:inset 0 0 0 1.5px var(--amber); }
+html[data-concept="screening"] .lo-frame.lo-now { box-shadow:inset 0 0 0 2px var(--rec); }
+/* the one on the screen */
+html[data-concept="screening"] .lo-frame.lo-onscreen { background:#2c2c26; }
+html[data-concept="screening"] .lo-frame.lo-onscreen::before { content:""; position:absolute; left:10px; right:10px; top:-9px; height:2px; border-radius:1px; background:var(--ink); }
+html[data-concept="screening"] .lo-fpic { position:relative; display:block; width:100%; aspect-ratio:16/10; padding:0; border:0; border-radius:6px; overflow:hidden; background:var(--paper); cursor:pointer; }
+html[data-concept="screening"] .lo-fpic img, html[data-concept="screening"] .lo-fpic video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center top; display:block; }
+html[data-concept="screening"] .lo-fpic:focus-visible { outline:2px solid var(--amber); outline-offset:2px; }
+html[data-concept="screening"] .lo-fcap { display:grid; gap:2px; padding:0 2px; min-width:0; color:var(--ink); text-decoration:none; font-size:12px; line-height:1.35; }
+html[data-concept="screening"] .lo-fname { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-underline-offset:3px; }
+html[data-concept="screening"] .lo-fcap:hover .lo-fname, html[data-concept="screening"] .lo-fcap:focus-visible .lo-fname { text-decoration:underline; }
+html[data-concept="screening"] .lo-fcap:focus-visible { outline:none; }
+html[data-concept="screening"] .lo-fmeta { display:flex; gap:5px; align-items:baseline; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html[data-concept="screening"] .lo-fmeta i { font-style:normal; }
+html[data-concept="screening"] .lo-frame[data-status="failed"] .lo-fmeta { color:var(--fail); font-weight:600; }
+html[data-concept="screening"] .lo-frame[data-status="changed"] .lo-fmeta { color:var(--amber); }
+html[data-concept="screening"] .lo-frame.lo-now .lo-fmeta { color:var(--rec); font-weight:600; }
+html[data-concept="screening"] .lo-fspec { font:500 10.5px/1.4 var(--mono); letter-spacing:.03em; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* the sixth exception: the frame grows a little and plays itself, muted */
+html[data-concept="screening"] .lo-frame.playing { transform:scale(1.05); z-index:3; box-shadow:0 22px 44px -22px rgba(0,0,0,.8); }
+html[data-concept="screening"] .lo-frame.playing[data-status="failed"] { box-shadow:inset 0 0 0 1.5px var(--fail), 0 22px 44px -22px rgba(0,0,0,.8); }
+html[data-concept="screening"] .lo-frame.playing[data-status="changed"] { box-shadow:inset 0 0 0 1.5px var(--amber), 0 22px 44px -22px rgba(0,0,0,.8); }
+
+/* the header's "Running now" is the same light as the frame being checked */
+html[data-concept="screening"] .live-top .dot, html[data-concept="screening"] .subnav .dot { background:var(--rec); }
+
+/* ---------- narrow: the same rooms, one under another; the strip slides sideways inside itself ---------- */
+@media (max-width: 1000px) {
+  html[data-concept="screening"].lo-on .home { grid-template-columns:minmax(0,1fr); grid-template-areas:"share" "head" "scr" "cap" "strip" "card" "main"; }
+  html[data-concept="screening"].lo-on .home .side .head .check { text-align:left; }
+  html[data-concept="screening"] .lo-screen { height:auto; aspect-ratio:16 / 10; }
+  html[data-concept="screening"].lo-on .home .card { margin-top:48px; }
+  html[data-concept="screening"].lo-on .home .main { margin-top:40px; }
+}
+@media (max-width: 600px) {
+  html[data-concept="screening"].lo-on .home { margin-top:-12px; }
+  html[data-concept="screening"] .lo-room { margin:-20px 0 -26px; }
+  html[data-concept="screening"] .lo-screen { aspect-ratio:4 / 5; max-height:64vh; }
+  html[data-concept="screening"] .lo-cap { flex-direction:column; gap:10px; padding-top:14px; }
+  html[data-concept="screening"] .lo-name { font-size:17px; }
+  html[data-concept="screening"] .lo-strip { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:136px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; padding:4px 2px 10px; margin-top:18px; scrollbar-width:none; }
+  html[data-concept="screening"] .lo-frame { scroll-snap-align:start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-concept="screening"] .lo-frame, html[data-concept="screening"] .lo-frame.playing { transform:none; transition:none; }
+  html[data-concept="screening"] .lo-screen video { transition:none; }
+}
