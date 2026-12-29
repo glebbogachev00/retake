@@ -966,6 +966,8 @@ export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
       }
     }
     endMs = Date.now();
+    // Every step is done: what follows is the video being put together, not a step that is stuck.
+    if (watchdog) { clearInterval(watchdog); watchdog = undefined; }
 
     // testreel: close context, save video, composite cursor/zoom/chrome, mp4.
     // Its ffmpeg pass prints multi-kilobyte expression dumps and, when the

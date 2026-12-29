@@ -180,11 +180,11 @@
   .home .tframe.dim { opacity:.42; filter:grayscale(.6); }
   .home .ins-none { margin:0; font-size:22px; font-weight:600; line-height:1.3; letter-spacing:-.01em; }
   .home .ins-reads { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; margin:22px 0 0; padding-top:18px; border-top:1px solid var(--line-dark); }
-  .home .ins-reads.two { grid-template-columns:repeat(2, minmax(0,1fr)); margin-top:18px; }
+  .home .ins-reads.two, .home .ins-reads.one { grid-template-columns:repeat(2, minmax(0,1fr)); margin-top:18px; }
   .home .ins-reads > div { margin:0; }
   .home .ins-reads dt { font-size:var(--small); color:var(--muted); }
   .home .ins-reads dd { margin:2px 0 0; font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
-  .home .ins-reads.two dd { font-size:var(--body); }
+  .home .ins-reads.two dd, .home .ins-reads.one dd { font-size:var(--body); }
   .home .ins-run { margin-top:18px; padding-top:18px; border-top:1px solid var(--line-dark); }
   .home .ins-what-now { margin:2px 0 0; font-weight:600; }
   .home .ins-what-now a { color:var(--ink); text-decoration:none; }
@@ -556,6 +556,8 @@
   .into select { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line-dark); border-radius:6px; padding:6px 8px; }
   .wait { color:var(--muted); min-height:1.6em; }
   .addbar { display:block; height:3px; margin:0 0 14px; border-radius:2px; background:var(--line); overflow:hidden; max-width:520px; }
+  .add .addlive { display:block; width:100%; max-width:520px; margin-top:22px; border-radius:10px; border:1px solid var(--line); }
+  .add .addlive[hidden] { display:none; }
   .addbar[hidden] { display:none; }
   .addbar i { display:block; height:100%; width:0; background:var(--amber); transition:width .4s var(--ease); }
   .add .small { color:var(--muted); font-size:var(--small); margin:0; }
@@ -1015,6 +1017,8 @@ const spotKey = J => J && J.spotted ? [J.spotted.line, J.spotted.first, J.spotte
 let RUNCLOCK = { run: null, cur: null, since: 0, left: Infinity };
 
 // The header: Share makes a page of this project's run, on the project screen; the page you are on is marked.
+// "Show your client", wherever a fix is said: the share, opened on the fix.
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-showfix]'); if (!b) return; e.preventDefault(); shareHere(); const el = document.getElementById('sharebox'); if (el) el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
 const shareHere = () => { const el = document.getElementById('sharebox'); if (el && location.pathname === '/watch') shareBox(project.get() || 'all', el, 'this project'); else location.href = '/watch?share=1'; };
 document.getElementById('hshare').onclick = shareHere;
 document.getElementById('hshare2').onclick = shareHere;
@@ -1332,11 +1336,11 @@ function drawHome() {
   } else if (HS.starting) {
     when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">Starting the run…</p><p class="ins-v">0 of ${R.length}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></span></div>`;
   } else {
-    // When it was checked, and when next: a run with no schedule is checked when the person asks, with Check again right here.
+    // When it was checked, with Check again right here. When it is checked next is not said: a nightly check
+    // set up by hand still runs, quietly, and what it finds shows here like any run.
     const m = /^(?:Checked (.+?)|Not checked yet) · (?:next check (.+)|no regular check set up)$/.exec(J.status || '');
     const checked = m ? (m[1] || 'Not yet') : (at ? at[1] : '');
-    const next = m ? (m[2] || 'When you check again') : (at ? at[2] : '');
-    when = m || at ? `<div class="check ins-run ins-rest" data-part="status"><dl class="ins-reads two"><div><dt>Checked</dt><dd>${esc(checked)}</dd></div><div><dt>Next check</dt><dd>${esc(next)}</dd></div></dl>${J.outage || !P.ran.length || (counts.broke && toldKey(J.project)) ? '' : `<p class="ins-again">${checkAgainBtn(J, 'rt-btn')}</p>`}<p class="said" id="againsaid"></p></div>`
+    when = m || at ? `<div class="check ins-run ins-rest" data-part="status"><dl class="ins-reads one"><div><dt>Checked</dt><dd>${esc(checked)}</dd></div></dl>${J.outage || !P.ran.length || (counts.broke && toldKey(J.project)) ? '' : `<p class="ins-again">${checkAgainBtn(J, 'rt-btn')}</p>`}<p class="said" id="againsaid"></p></div>`
       : `<p class="check ins-k" data-part="status">${esc(J.status || '')}</p>`;
   }
   // Something broke: the problem and its one move are the loudest thing here; the numbers sit quietly under them.
@@ -1377,7 +1381,7 @@ function drawHome() {
   }).join('');
   // Fixed since the last time it broke, while something else still needs a look: said once, quietly, under the problems.
   const fixedNow = need ? fixedLine(R, J) : '';
-  const fixedRow = fixedNow ? `<div class="ins-row ok"><p class="ins-name"><span class="mk ok" aria-hidden="true">✓</span>${esc(fixedNow)}</p></div>` : '';
+  const fixedRow = fixedNow ? `<div class="ins-row ok"><p class="ins-name"><span class="mk ok" aria-hidden="true">✓</span>${esc(fixedNow)}</p>${/^Fixed:/.test(fixedNow) ? '<div class="ins-moves"><button class="rt-quiet" type="button" data-showfix="">Show your client</button></div>' : ''}</div>` : '';
   side += `<div class="ins-list">${loud ? '' : P.card}${rows}${fixedRow}</div>`;
   let h = `<div class="col wide home" data-part="screen"><div class="beside"><div class="side" data-part="side"><div id="sharebox" data-part="share"></div>${side}`;
   h += `</div><div class="main" data-part="main">`;
@@ -1605,7 +1609,9 @@ function homeCard(J, R, S, seen, word) {
   const first = ran.every(x => x.firstRun);
   const ct = fixedNow ? fixedNow : first ? 'This was the first run, so it is now the normal.' : 'Every test went as it did before.';
   const cw = first && !fixedNow ? 'Each later check is compared with it.' : '';
-  return `<section class="card" data-part="card"><p class="ct">${fixedNow ? '<span class="mk ok" aria-hidden="true">✓</span>' : ''}${esc(ct)}</p>${cw ? `<p class="cw">${esc(cw)}</p>` : ''}<div class="btns"><a class="${quiet}" id="move" href="${runHref}">${esc(runWordBtn)}</a></div></section>`;
+  // A fix is what a client wants to see: showing it is the next move, the run a quiet link beside it.
+  const showFix = /^Fixed:/.test(fixedNow) ? `<button class="rt-btn go" type="button" data-showfix="">Show your client</button>` : '';
+  return `<section class="card" data-part="card"><p class="ct">${fixedNow ? '<span class="mk ok" aria-hidden="true">✓</span>' : ''}${esc(ct)}</p>${cw ? `<p class="cw">${esc(cw)}</p>` : ''}<div class="btns">${showFix}<a class="${showFix ? 'rt-quiet' : quiet}" id="move" href="${runHref}">${esc(runWordBtn)}</a></div></section>`;
 }
 
 /** The runs before this one, a line a day. */
@@ -2187,7 +2193,7 @@ async function runPage() {
       stills(i, x.session, steps.filter(z => z.screenshot && (!folded.includes(z) || z === folded.at(-1))), steps, stopped ? null : M, folded.map(z => z.n), { startN: y ? y.n : null, note: 'The video could not keep up here, so this test plays as its pictures' });
     };
     const frame = (now, meta) => {
-      if (!video.isConnected || at !== i || fellBack) return;
+      if (!video || !video.isConnected || at !== i || fellBack) return;
       if (lastFrameAt && !video.paused && !pace.holding() && !beat && now - lastFrameAt > 250 && ++gaps >= 3) { fallBack(); return; }
       lastFrameAt = now;
       const t = meta && typeof meta.mediaTime === 'number' ? meta.mediaTime * 1000 : video.currentTime * 1000;
@@ -2197,10 +2203,10 @@ async function runPage() {
       video.requestVideoFrameCallback(frame);
     };
     if (typeof video.requestVideoFrameCallback === 'function') video.requestVideoFrameCallback(frame);
-    else { const tick = () => { if (!video.isConnected || at !== i) return; shownT = video.currentTime * 1000; onShown(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+    else { const tick = () => { if (!video || !video.isConnected || at !== i) return; shownT = video.currentTime * 1000; onShown(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
     // And a video whose picture does not move on while it plays (no frame at all, or the same one) is stalled too.
     const watchdog = setInterval(() => {
-      if (!video.isConnected || at !== i || fellBack) { clearInterval(watchdog); return; }
+      if (!video || !video.isConnected || at !== i || fellBack) { clearInterval(watchdog); return; }
       if (video.paused || pace.holding() || beat || video.readyState < 2) { progressAt = performance.now(); return; }
       if (performance.now() - progressAt > 600) { progressAt = performance.now(); if (++gaps >= 3) { clearInterval(watchdog); fallBack(); } }
     }, 200);
@@ -2616,9 +2622,33 @@ async function addApp() {
   if (given) { u.value = given; form.requestSubmit(); }
 }
 
+const agentWord = id => id === 'codex' ? 'Codex' : 'Claude Code';
+
+/** The coding agent is here but signed out: its own sign-in, from a button. Retake never sees the password. */
+function agentSignIn(el, provider, done) {
+  const agent = agentWord(provider);
+  el.innerHTML = `<p class="small">${agent} isn’t signed in on this Mac, so these come from the pages themselves. Signed in, it suggests better tests and writes one from your own words.</p><div class="btnrow"><button class="rt-btn" type="button" id="aisign">Sign in to ${agent}</button></div><p class="small" id="aisaid"></p>`;
+  const btn = el.querySelector('#aisign'), said = el.querySelector('#aisaid');
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = 'Waiting for you to sign in…';
+    await api('/api/signin', { provider }).catch(() => null);
+    said.textContent = `Finish signing in on the ${agent} page that opened.`;
+    const poll = setInterval(async () => {
+      if (!el.isConnected) { clearInterval(poll); return; }
+      const st = await api('/api/signin?provider=' + provider).catch(() => null);
+      if (!st) return;
+      if (st.url && !said.querySelector('a')) said.innerHTML = `If no page opened, <a href="${esc(st.url)}" target="_blank" rel="noopener">open the sign-in page</a>.`;
+      if (st.signedIn) { clearInterval(poll); said.textContent = 'Signed in.'; done(); }
+      else if (st.failed) { clearInterval(poll); btn.disabled = false; btn.textContent = `Sign in to ${agent}`; said.textContent = 'The sign-in did not finish. Try once more.'; }
+    }, 2000);
+  };
+}
+
 /** What the look or the adding is doing, from the job: a line, who does the choosing, and how far (0–1) when known. */
 function waitWords(J) {
-  const ai = J.ai === undefined ? '' : J.ai ? `${J.ai}, the AI set up on this Mac, picks what is worth watching from what Retake saw.` : 'No AI is set up on this Mac, so the suggestions come from the pages themselves.';
+  const ai = J.ai === undefined ? '' : J.ai ? `${J.ai}, the AI set up on this Mac, picks what is worth watching from what Retake saw.`
+    : J.aiSignIn ? `${agentWord(J.aiSignIn)} isn’t signed in on this Mac, so the suggestions come from the pages themselves.`
+    : 'No AI is set up on this Mac, so the suggestions come from the pages themselves.';
   if (J.phase === 'adding') {
     const A = J.adding || { n: 0, total: 0, title: '' };
     const line = A.n ? `Running each one once: ${A.n} of ${A.total}, “${A.title}”.` : 'Running each one once.';
@@ -2637,7 +2667,7 @@ async function follow(jobId) {
   const key = J.phase + (J.phase === 'adding' || J.phase === 'exploring' ? '' : ':' + J.id);
   if (J.phase === 'exploring' || J.phase === 'adding') {
     if (shown !== key) {
-      app.innerHTML = `<section class="add"><h1 class="display">${esc(J.host)}</h1><p class="sub" id="wait"></p><span class="addbar" id="addbar"><i></i></span><p class="small" id="waitwho"></p></section>`;
+      app.innerHTML = `<section class="add"><h1 class="display">${esc(J.host)}</h1><p class="sub" id="wait"></p><span class="addbar" id="addbar"><i></i></span><p class="small" id="waitwho"></p><img class="addlive" id="addlive" alt="The test running now" hidden></section>`;
       shown = key;
     }
     // Where it has got to, said plainly and only changed when it changes: no typing, no going back a stage.
@@ -2646,6 +2676,9 @@ async function follow(jobId) {
     if (el && el.textContent !== w.line) el.textContent = w.line;
     if (who && who.textContent !== w.who) who.textContent = w.who;
     if (bar) { bar.hidden = w.part == null; if (w.part != null) bar.firstChild.style.width = Math.round(w.part * 100) + '%'; }
+    // The first run, as it happens: its newest picture, so the person sees their app being tested.
+    const live = document.getElementById('addlive');
+    if (live && J.livePic && live.getAttribute('src') !== J.livePic) { live.onload = () => { live.hidden = false; }; live.src = J.livePic; }
     followTimer = setTimeout(() => follow(jobId), 1000);
     return;
   }
@@ -2673,7 +2706,7 @@ const signInForm = (id, extra = '') => `<form id="${id}" class="fields" autocomp
 
 /** Save a sign-in for a site, here: the form, and a quiet way to do it in a terminal instead. */
 async function signInInline(url, el, done) {
-  const req = await api('/api/logins/request', { url, why: 'A journey needs a sign-in. Use a test account.', asker: 'window' });
+  const req = await api('/api/logins/request', { url, why: 'A test needs a sign-in. Use a test account.', asker: 'window' });
   const pending = await api('/api/logins/pending').catch(() => []);
   const store = (pending.find(x => x.id === req.id) || {}).store || 'this computer';
   el.innerHTML = `<div class="signin">${signInForm('lf', '<button type="button" class="rt-quiet" id="lcancel">Not now</button><button class="rt-btn go" type="submit">Save the sign-in</button>')}<p class="small">Use a test account, not your own. It stays in ${esc(storeWords(store))}, and the next run signs in with it.</p><p class="err" id="err"></p></div>`;
@@ -2685,8 +2718,10 @@ async function signInInline(url, el, done) {
     e.preventDefault();
     const user = $('lu').value, password = $('lp').value, totp = $('lt').value;
     if (!user.trim() || !password) { (user.trim() ? $('lp') : $('lu')).focus(); return; }
+    const sb = $('lf').querySelector('button[type=submit]');
+    sb.disabled = true; sb.textContent = 'Saving…'; $('err').textContent = '';
     const r = await api(`/api/logins/${req.id}/save`, { user, password, totp });
-    if (r.error) { $('err').textContent = 'Could not save: ' + r.error; return; }
+    if (r.error) { sb.disabled = false; sb.textContent = 'Save the sign-in'; $('err').textContent = 'Could not save: ' + r.error; return; }
     el.innerHTML = `<p class="small">Saved in ${esc(storeWords(r.where || store))}. The next run signs in with it.</p>`;
     done(true);
   };
@@ -2698,7 +2733,7 @@ async function signInStep(J) {
   const pending = await api('/api/logins/pending').catch(() => []);
   const store = (pending.find(x => x.id === req.id) || {}).store || 'this computer';
   app.innerHTML = `<section class="add">
-      <h1 class="display">This app needs a sign-in.</h1>
+      <h1 class="display">${J.host && !/[:\/]/.test(J.host) ? esc(J.host) : 'This app'} needs a sign-in.</h1>
       <p class="sub">Use a test account, not your own: every check signs in with it. It stays in ${esc(storeWords(store))}.</p>
       ${signInForm('lf', '<button type="button" class="rt-quiet" id="skip" title="Only the pages before the sign-in are looked at">Look without signing in</button><button class="rt-btn go" type="submit">Save and look again</button>')}
       <p class="err" id="err"></p>
@@ -2711,8 +2746,10 @@ async function signInStep(J) {
     e.preventDefault();
     const user = $('lu').value, password = $('lp').value, totp = $('lt').value;
     if (!user.trim() || !password) { (user.trim() ? $('lp') : $('lu')).focus(); return; }
+    const sb = $('lf').querySelector('button[type=submit]');
+    sb.disabled = true; sb.textContent = 'Saving…'; $('err').textContent = '';
     const r = await api(`/api/logins/${req.id}/save`, { user, password, totp });
-    if (r.error) { $('err').textContent = 'Could not save: ' + r.error; return; }
+    if (r.error) { sb.disabled = false; sb.textContent = 'Save and look again'; $('err').textContent = 'Could not save: ' + r.error; return; }
     await api(`/api/watch/suggest/${J.id}/continue`, {});
     shown = null; follow(J.id);
   };
@@ -2744,7 +2781,7 @@ function proposals(J, keep) {
         const tag = p.own ? '<span class="pk own">Yours</span>' : mixed && p.changes === 'data' ? '<span class="pk data">Changes data</span>' : '<span class="pk"></span>';
         return `<li><label><input type="checkbox" value="${i + 1}"${isTicked(p) && !p.watched ? ' checked' : ''}${p.watched ? ' disabled' : ''}><span class="pt">${esc(p.title)}</span>${tag}<span class="pc">${esc(p.checks)}${esc(why)}</span></label></li>`;
       }).join('')}</ul>
-      ${J.ai ? `<form class="own" id="ownf"><label class="ownl" for="ownw">Or describe a test in your own words</label><div class="ownrow"><input id="ownw" type="text" autocomplete="off" spellcheck="true" maxlength="400" placeholder="e.g. the ticket keeps its owner after a refresh" aria-describedby="ownerr"><button class="rt-btn" type="submit" id="ownb">Write it</button></div><p class="small" id="ownsaid">${esc(J.ai)}, the AI set up on this Mac, writes its steps from what Retake saw. It is added to the list above.</p><p class="err" id="ownerr">${esc(J.describeError || '')}</p></form>` : ''}
+      ${!J.ai && J.aiSignIn ? '<div class="own" id="aiown"></div>' : ''}${J.ai ? `<form class="own" id="ownf"><label class="ownl" for="ownw">Or describe a test in your own words</label><div class="ownrow"><input id="ownw" type="text" autocomplete="off" spellcheck="true" maxlength="400" placeholder="e.g. the ticket keeps its owner after a refresh" aria-describedby="ownerr"><button class="rt-btn" type="submit" id="ownb">Write it</button></div><p class="small" id="ownsaid">${esc(J.ai)}, the AI set up on this Mac, writes its steps from what Retake saw. It is added to the list above.</p><p class="err" id="ownerr">${esc(J.describeError || '')}</p></form>` : ''}
       <div class="btnrow">${into}<span class="sp"></span><button class="rt-btn go" id="addb">Add</button></div>
       <p class="err" id="err"></p>
     </section>`;
@@ -2753,6 +2790,12 @@ function proposals(J, keep) {
   // The button says how many it adds: "Add 1 test", "Add 3 tests".
   const sync = () => { const n = boxes.filter(b => b.checked).length; btn.disabled = !n; btn.textContent = n ? `Add ${n} test${n === 1 ? '' : 's'}` : 'Add'; };
   boxes.forEach(b => b.onchange = sync); sync();
+  // Signed in from here: the list stays as ticked, and the own-words test opens.
+  const aiown = document.getElementById('aiown');
+  if (aiown) agentSignIn(aiown, J.aiSignIn, async () => {
+    const k = new Set(boxes.filter(b => b.checked).map(b => J.proposals[Number(b.value) - 1].title)); k.seen = new Set(J.proposals.map(p => p.title));
+    for (let i = 0; i < 10; i++) { const r = await api('/api/watch/suggest/' + J.id).catch(() => null); if (r && r.ai) return proposals(r, k); await new Promise(ok => setTimeout(ok, 1000)); }
+  });
   const of = document.getElementById('ownf');
   if (of) of.onsubmit = async e => {
     e.preventDefault();

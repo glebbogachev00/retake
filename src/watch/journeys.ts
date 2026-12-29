@@ -29,7 +29,7 @@ import { loginKey, readLogin, siteOf } from "../logins.js";
 import { totp } from "../manifest.js";
 import { NO_CURSOR, startWatch, type Watch, type WatchInternal } from "../watch.js";
 import { readWindow } from "../ui/guard.js";
-import { compareSnapshots, keyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotGroup, type SnapshotItem } from "./compare.js";
+import { compareSnapshots, countsOnly, keyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotGroup, type SnapshotItem } from "./compare.js";
 import { acceptRun, adoptWaiting, baselineDir, listJourneys, loadPicture, pruneQuietRuns, readBaseline, readSnapshots, TRIED_BY_HAND, triedTitle, writeRun, type RunRecord } from "./journey-store.js";
 import { readSteps, writeJson } from "./session.js";
 import { gate, journeyMeta, originOf, withScheme } from "./spaces.js";
@@ -489,7 +489,8 @@ export async function runJourney(o: {
     // The window running for this workspace, wherever it listens.
     const ui = o.ui !== undefined ? o.ui : process.env.RETAKE_UI || readWindow(o.root) || undefined;
     const watch = await startWatch(page, { title, ui, out: o.out });
-    const t = tracked(watch, page, madeOnApp(o.root, { name: o.name, file: o.file }));
+    const made = madeOnApp(o.root, { name: o.name, file: o.file });
+    const t = tracked(watch, page, made);
     const startedAt = new Date().toISOString();
     let error: string | null = null;
     try {
@@ -516,6 +517,9 @@ export async function runJourney(o: {
       ? compareSnapshots(baseline.steps, after, (s, side) => loadPicture(side === "before" ? bdir : dir, s))
         // A step still waiting for its first pass is not "new": its failure is the verdict's business.
         .filter((c) => !(c.kinds.length === 1 && c.kinds[0] === "new" && waiting.has(keyOf(c))))
+        // Counts that move with the data this app's own tests add (a total, "3 orders") are not a change.
+        .map((c) => made.length && c.kinds.includes("text") && countsOnly(c.text) ? { ...c, kinds: c.kinds.filter((k) => k !== "text"), text: undefined } : c)
+        .filter((c) => c.kinds.length)
       : [];
     const status = verdict({ error, steps: after, changes });
     rec = { journey: o.name, title, at: startedAt, session, dir, status, scheduled: !!o.scheduled, error, steps: after.length, changes };

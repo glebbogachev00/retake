@@ -83,7 +83,9 @@ const FACTS_SCRIPT = String.raw`(() => {
   };
   const labelOf = (inp) => {
     const id = inp.getAttribute("id");
-    const l = (id && document.querySelector('label[for="' + esc(id) + '"]')) || inp.closest("label");
+    let l = (id && document.querySelector('label[for="' + esc(id) + '"]')) || inp.closest("label");
+    // A label wrapped round its control reads as the label alone, never with a select's options in it.
+    if (l && l.querySelector("input, select, textarea")) { l = l.cloneNode(true); l.querySelectorAll("input, select, textarea").forEach((c) => c.remove()); }
     return (words(l) || inp.getAttribute("aria-label") || inp.getAttribute("placeholder") || inp.getAttribute("name") || "").slice(0, 60);
   };
   const forms = Array.from(document.querySelectorAll("form")).filter(vis).slice(0, 6).map((f) => {

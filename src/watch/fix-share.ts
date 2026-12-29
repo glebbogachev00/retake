@@ -29,11 +29,13 @@ import { shareRoot } from "../share.js";
 import { compareSnapshots, keyOf, maskEmails, normLine, textDiff, type Snapshot, type StepChange } from "./compare.js";
 import { baselineDir, listJourneys, loadPicture, problemOf, readBaseline, readRuns, readSnapshots, type RunRecord } from "./journey-store.js";
 import { readFlagsIn, readJson, readMeta, readSteps, safeId, type StepRecord } from "./session.js";
+import { journeyMeta } from "./spaces.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 /** The sentence the page carries when there is nothing from before the fix. */
+const SAME_HEADLINE = "Both runs pass, and look the same.";
 export const NO_BEFORE = "No run from before the fix was recorded; this shows how it works now.";
 /** The one line said once the folder is made. */
 export const PUT_IT_ONLINE = "To send it, put this folder online — that is your call.";
@@ -166,6 +168,10 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   const aSnaps = readSnapshots(after.dir), bSnaps = before ? readSnapshots(before.dir) : [];
   const snapOf = (snaps: Snapshot[], n: number) => snaps.find((s) => s.n === n) ?? null;
   const flagsOf = (run: FixRun | null) => (o.notes && run ? readFlagsIn(run.dir).filter((f) => f.note.trim()) : []);
+  // The client never saw the test's own sample value ("Watch check"): it is "the test entry" to them.
+  let made: string[] = [];
+  try { const j = o.root ? listJourneys(o.root).find((x) => x.name === o.journey) : null; if (j) made = journeyMeta(fs.readFileSync(j.file, "utf8")).makes; } catch { /* no file: the words stay */ }
+  const plainForClient = (t: string) => made.reduce((w, v) => w.split(quoted(v)).join("the test entry"), t);
 
   // Steps are matched by what they say they do, as Watch matches a run with its normal.
   const pool = new Map<string, StepRecord[]>();
@@ -179,7 +185,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
     const from = snap?.shot ? path.join(run.dir, snap.shot) : s.screenshot ? path.join(run.dir, s.screenshot) : null;
     const pic = from ? o.copy(from, `${label}-${String(s.n).padStart(2, "0")}`) : null;
     const reason = (s.note || (s.result !== "pass" ? run.record?.error ?? "" : "")).trim();
-    const said = reason ? sentence(s.result === "pass" ? reason : problemOf(reason).broke) : "";
+    const said = reason ? sentence(plainForClient(s.result === "pass" ? reason : problemOf(reason).broke)) : "";
     const word = s.result === "pass" ? "Passed." : s.result === "fail" ? "Failed." : "Didn’t finish.";
     // Said only where the result is the same and the page is not: a step that now passes says so already.
     const different = looks && label === "after" && s.result === "pass" ? " Looks different from before the fix." : "";
@@ -244,13 +250,22 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
     focus = pairOf(st);
     headline = doing(st) ? `${doing(st)} works now.` : "Did the fix hold?";
   } else if (changedNs.length) headline = `Both runs pass. ${changedNs.length === 1 ? `Step ${changedNs[0]} looks` : `Steps ${list(changedNs)} look`} different.`;
-  else headline = "Both runs pass, and look the same.";
+  else headline = SAME_HEADLINE;
   // Under it, what that step did before the fix and after, in the runs' own words.
+  // A step that failed on a page saying what went wrong ("Something went wrong"): those words, the client's evidence.
+  const pageSaid = (st: StepRecord, snaps: Snapshot[], other: Snapshot[]) => {
+    const mine = snapOf(snaps, st.n), theirs = snapOf(other, st.n);
+    if (!mine || !theirs) return null;
+    const there = new Set(theirs.text.map(normLine));
+    const own = mine.text.map(normLine).find((l) => l && !there.has(l) && l.length <= 80 && /\p{L}{3}/u.test(l));
+    return own ?? null;
+  };
   const did = (st: StepRecord | null, run: FixRun | null) => {
     if (!st || !run) return null;
+    if (st.result !== "pass" && run === before) { const p = pageSaid(st, bSnaps, aSnaps); if (p) return `the page said ${quoted(maskEmails(p))}`; }
     const why = (st.note || (st.result !== "pass" ? run.record?.error ?? "" : "")).trim();
     const said = why ? (st.result === "pass" ? why : problemOf(why).broke) : "";
-    return said ? clause(maskEmails(said)) : st.result === "pass" ? "it passes" : "it fails";
+    return said ? clause(maskEmails(plainForClient(said))) : st.result === "pass" ? "it passes" : "it fails";
   };
   const line = before && focus && focus[0] && focus[1] && focus[0].result !== focus[1].result || before && stillBroken && focus?.[0] && focus[1]
     ? `Before the fix: ${did(focus![0], before)}. After it: ${did(focus![1], after)}.`
@@ -472,10 +487,16 @@ export function changeMarks(b: Snapshot, a: Snapshot, change: StepChange): { bef
     const top = ab.y + ab.height + edge, bottom = r.y - edge;
     if (bottom - top < 6 / vh) return;
     const ghost: Mark = { x: after[k].x, y: top, width: after[k].width, height: bottom - top, gap: true };
+    // One mark per place: a slot already marked (a line the before run shows there instead, or another
+    // row's ghost) is not marked twice, or two "Missing here" labels would sit on top of each other.
+    const meets = (m: Box) => m.x < ghost.x + ghost.width && m.x + m.width > ghost.x && m.y < ghost.y + ghost.height && m.y + m.height > ghost.y;
+    if (before.some(meets)) return;
     if (k === mainA) { ghost.main = true; const z = spotA!.zoom; spotB = { bright: ghost, zoom: { x: z.x, width: z.width, y: ghost.y, height: ghost.height } }; }
     before.push(ghost);
   });
-  if (mainA < 0 && before.length) {
+  // No ghost for the main change (the before page shows something else in its place): the biggest
+  // thing the before run shows instead is what its side is about.
+  if ((mainA < 0 || !spotB) && before.length) {
     const m = before.indexOf([...before].sort((x, y) => area(y) - area(x))[0]);
     before[m].main = true; spotB = { bright: before[m], zoom: before[m] };
   }
@@ -512,7 +533,13 @@ export function buildFixShare(o: { root: string; outRoot: string; journey: strin
     fs.copyFileSync(from, path.join(dir, "v", file));
     return `v/${file}`;
   };
-  const view = fixView({ journey: o.journey, before: runs.before, after: runs.after, notes: o.notes, copy, root: o.root });
+  let view = fixView({ journey: o.journey, before: runs.before, after: runs.after, notes: o.notes, copy, root: o.root });
+  // A "before" that only looked different from the normal, and is the same as now, is no before: nothing
+  // was fixed between them. Said honestly, as a page with no run from before, unless one was named.
+  if (view.before && !o.before && !view.before.failed && view.headline === SAME_HEADLINE) {
+    fs.rmSync(path.join(dir, "v"), { recursive: true, force: true }); fs.mkdirSync(path.join(dir, "v"), { recursive: true });
+    view = fixView({ journey: o.journey, before: null, after: runs.after, notes: o.notes, copy, root: o.root });
+  }
   fs.writeFileSync(path.join(dir, "index.html"), fixPage(view, { by: o.by }));
   return { name, dir, view };
 }

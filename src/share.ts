@@ -20,7 +20,8 @@ import { videoDuration } from "./media-bin.js";
 import type { Take } from "./record.js";
 import { sharePage } from "./share-page.js";
 
-export const SHARE_PORT = 4790;
+/** Where shares are served: 4790, or RETAKE_SHARE_PORT when that port is spoken for on this Mac. */
+export const SHARE_PORT = Number(process.env.RETAKE_SHARE_PORT) || 4790;
 export const shareRoot = (outRoot: string) => path.join(outRoot, ".shares");
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 

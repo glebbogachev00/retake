@@ -88,7 +88,7 @@ export async function firstRun(address: string | null, deps: FirstRunDeps, cwd =
   // Looking around an app needs a browser; better now, once, than as a silent
   // minute inside the window's first wait.
   if (!deps.browser.present()) {
-    deps.say("Getting a browser ready. This happens once.");
+    deps.say("Getting a browser ready: a one-time download, about 550 MB on disk. It takes a minute or two, and the window opens when it is done.");
     if (!deps.browser.install(() => {})) throw new Error("could not download Chromium — run `npx playwright install chromium`, then try again");
   }
 

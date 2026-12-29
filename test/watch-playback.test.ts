@@ -200,7 +200,7 @@ test("the project screen: through a run the problem stays the sentence; nothing 
   assert.equal(await w.pg.textContent('.tcard[data-journey="b"] .s'), "Waiting · last time: couldn’t start, 8 s");
   assert.deepEqual(await w.pg.$$eval('.tcard[data-journey="b"] img', (els) => els.map((e) => e.getAttribute("src"))), ["/watch-files/s0/shots/good.jpg"], "its last good picture, never the blank frame");
   assert.equal(await w.pg.$eval('.tcard[data-journey="b"] .tframe', (e) => e.classList.contains("dim")), true, "dimmed");
-  assert.deepEqual(await texts(w.pg, ".ins-reads:not(.two) dt"), ["Passed", "Didn’t start", "Look different"], "they did not break: they did not start");
+  assert.deepEqual(await texts(w.pg, ".ins-reads:not(.one) dt"), ["Passed", "Didn’t start", "Look different"], "they did not break: they did not start");
   assert.equal(await w.pg.getAttribute('.tcard[data-journey="b"]', "data-video"), null);
   await w.close();
 });

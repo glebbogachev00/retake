@@ -61,7 +61,7 @@ export const projectOfJourney = (projects: Project[], name: string) => projects.
 /** The project a new app belongs in. An address on a site a project already
     watches goes there, without asking. Otherwise a new project named after
     the site is the default, and the person may pick an existing one. */
-export function projectForSite(root: string, origin: string): { existing: Project | null; fresh: { id: string; name: string } } {
+export function projectForSite(root: string, origin: string, siteName?: string | null): { existing: Project | null; fresh: { id: string; name: string } } {
   let host = origin;
   try { host = new URL(origin).host; } catch { /* already a host */ }
   const key = siteKey(host);
@@ -72,7 +72,8 @@ export function projectForSite(root: string, origin: string): { existing: Projec
     const o = j ? journeyOrigin(root, j) : null;
     return !!o && siteKey(hostOf(o)) === key;
   })) ?? null;
-  const name = hostName(key) ?? key;
+  // A name from the address ("larkspur.app" is Larkspur), else the app's own (its pages' titles), never "localhost:4391".
+  const name = hostName(key) ?? siteName ?? key;
   let id = slug(name);
   while (projects.some((p) => p.id === id)) id = `${id}-2`;
   return { existing, fresh: { id, name } };

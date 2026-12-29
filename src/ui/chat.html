@@ -662,7 +662,7 @@ async function api(u, o) {
   if (opt.body && !opt.headers['content-type']) opt.headers['content-type'] = 'application/json';
   // A window whose Retake has stopped cannot reach it; say that, not the
   // browser's "Failed to fetch".
-  const r = await fetch(u, opt).catch(() => { throw new Error('Retake has stopped running. Start it again with `retake ui`, then try once more.'); });
+  const r = await fetch(u, opt).catch(() => { throw new Error('Retake has stopped running. Open it again the way you started it, then try once more.'); });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
@@ -809,6 +809,14 @@ function showOnboarding() {
   $('onboarding').style.display = '';
   if (onboardingSubmitted) return;
   renderOnboarding();
+  // The app this project already watches is where a first demo starts: its address is filled in, never asked again.
+  if (onboardingStep === 1 && !onboardingState.url && !onboardingState.app) {
+    let p = null; try { p = localStorage.getItem('retake-project'); } catch (e) {}
+    api('/api/watch/journeys' + (p ? '?project=' + encodeURIComponent(p) : '')).then(J => {
+      if (!J || !J.appUrl || onboardingStep !== 1 || $('onboard-url').value.trim()) return;
+      onboardingState.url = J.appUrl; saveOnboarding(); renderOnboarding();
+    }).catch(() => {});
+  }
   setTimeout(() => (onboardingStep === 1 ? $('onboard-url') : onboardingStep === 3 ? $('onboard-describe') : null)?.focus(), 40);
   // Back from signing the agent in: start the same draft again, once. A
   // voice that needs consent stops at that step instead — consent is asked
@@ -991,7 +999,7 @@ function finishOnboardingOperator(data) {
   }
   if (data?.signIn) {
     const agent = data.signIn === 'codex' ? 'Codex' : 'Claude Code';
-    card.innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">↻</div><h2>Sign in to ${agent}</h2><p class="ob-lead">Your first draft is made by ${agent}, and its sign-in has expired. Sign in on its own page — Retake never sees your password — and the draft starts again.</p><p class="ob-operator-status" data-signin-status></p><button class="ob-retry" data-signin type="button">Sign in to ${agent}</button></div>`;
+    card.innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">↻</div><h2>Sign in to ${agent}</h2><p class="ob-lead">Your first draft is made by ${agent}, and it isn’t signed in on this Mac. Sign in on its own page — Retake never sees your password — and the draft starts again.</p><p class="ob-operator-status" data-signin-status></p><button class="ob-retry" data-signin type="button">Sign in to ${agent}</button></div>`;
     const btn = card.querySelector('[data-signin]');
     const status = card.querySelector('[data-signin-status]');
     btn.onclick = async () => {
@@ -1480,7 +1488,8 @@ async function pin(name) {
   }
   const t = d.take;
   const failed = (t.timeline || []).find((e) => e.ok === false);
-  $('vidName').textContent = name;
+  // Its title, as written; the file name only where there is none.
+  $('vidName').textContent = demos.find((x) => x.name === name)?.title || name;
   // The video's frame says what it is, as on the landing page's player.
   $('vidFile').textContent = name + '.mp4';
   $('vidSize').textContent = d.facts ? `${d.facts.width} × ${d.facts.height}` : '';
@@ -1711,7 +1720,7 @@ async function drawDemos() {
       const badge = busy
         ? `<span class="busy">${esc(PHASE_SHORT[busy.phase] || busy.phase)}${busy.of ? ` ${busy.step}/${busy.of}` : ''}</span>`
         : `<small>${esc(when)}</small>`;
-      el.innerHTML = `<input type="checkbox" class="pick"${picked.has(p.name) ? ' checked' : ''}><span class="dot ${busy ? 'live' : dot}"></span><span class="nm">${esc(p.name)}</span>${badge}<button class="zap" title="Archive this demo">✕</button>`;
+      el.innerHTML = `<input type="checkbox" class="pick"${picked.has(p.name) ? ' checked' : ''}><span class="dot ${busy ? 'live' : dot}"></span><span class="nm" title="${esc(p.name)}">${esc(p.title || p.name)}</span>${badge}<button class="zap" title="Archive this demo">✕</button>`;
       const box = el.querySelector('.pick');
       const syncGroup = () => { const gb = det.querySelector('.gpick'); if (gb) gb.checked = items.every((x) => picked.has(x.name)); };
       box.onclick = (ev) => { ev.stopPropagation(); box.checked ? picked.add(p.name) : picked.delete(p.name); syncGroup(); drawSelBar(); };

@@ -42,3 +42,30 @@ export function groupName(titles: string[], host: string | null): { name: string
   }
   return { name: hostName(host) ?? host ?? "Other journeys", ...keep };
 }
+
+/** The app's own name, from its pages' titles: the part every titled page shares ("Orders · Fernleaf" and
+    "Sign in · Fernleaf" are Fernleaf), or a lone page's last part when its title has one. Null when the
+    titles say no name ("Untitled", only words a page is about). */
+export function siteName(x: { pages: { title?: string }[] }): string | null {
+  const parts = x.pages.map((p) => (p.title || "").split(/\s+[·|•–—-]\s+|\s+:\s+/u).map((t) => t.trim()).filter(Boolean)).filter((t) => t.length);
+  if (!parts.length) return null;
+  const generic = /^(home|sign ?in|log ?in|sign ?up|register|untitled|dashboard|welcome|index|loading.*|not found|error)$/i;
+  const ok = (t: string) => t.length >= 2 && t.length <= 40 && !generic.test(t) && !/^https?:|localhost|\d+\.\d+\.\d+/i.test(t);
+  if (parts.length === 1) { const t = parts[0]; return t.length > 1 && ok(t[t.length - 1]) ? t[t.length - 1] : null; }
+  const counts = new Map<string, number>();
+  for (const t of parts) for (const w of new Set(t)) counts.set(w, (counts.get(w) ?? 0) + 1);
+  const best = [...counts].filter(([w, n]) => n === parts.length && ok(w)).sort((a, b) => a[0].length - b[0].length)[0];
+  if (best) return best[0];
+  // One title for every page, with no separator: that is the name.
+  const whole = new Set(x.pages.map((p) => (p.title || "").trim()));
+  const only = [...whole][0];
+  return whole.size === 1 && only && ok(only) ? only : null;
+}
+
+/** The name in one page's title: its first part that is not a page's job ("Sign in · Fernleaf" is
+    Fernleaf, "Fernleaf — plants for offices" is Fernleaf). The whole title when it has one part. */
+export function titleName(title: string): string {
+  const parts = title.split(/\s+[—–|·•-]\s+|\s+:\s+/u).map((t) => t.trim()).filter(Boolean);
+  const generic = /^(home|sign ?in|log ?in|sign ?up|register|untitled|dashboard|welcome|index|not found|error)$/i;
+  return (parts.find((t) => !generic.test(t)) ?? parts[0] ?? title).trim();
+}

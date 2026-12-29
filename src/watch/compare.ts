@@ -219,6 +219,17 @@ export function textDiff(before: string[], after: string[]): { added: string[]; 
   return { added, removed };
 }
 
+/** Is this text change only numbers moving ("Total: $244" now "Total: $282"), every line the same once its
+    digits are set aside? On an app where Retake's own tests add data, such counts move with that data, run
+    after run; they are not the app changing. */
+export function countsOnly(t: { added: string[]; removed: string[] } | undefined): boolean {
+  if (!t || !t.added.length || t.added.length !== t.removed.length) return false;
+  const shape = (l: string) => normLine(l).replace(/\d[\d,.]*/g, "#");
+  const left = t.removed.map(shape);
+  for (const a of t.added.map(shape)) { const i = left.indexOf(a); if (i < 0 || !/#/.test(a)) return false; left.splice(i, 1); }
+  return true;
+}
+
 // ---------- steps ----------
 
 /** What a journey's step looked like when it ended: kept for every run, and

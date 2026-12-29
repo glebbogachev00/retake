@@ -45,6 +45,8 @@ import { readFlags } from "../ext/flags.js";
 import { findOrphans } from "../ext/heal.js";
 import { readChecks } from "../ext/checked.js";
 import { productName } from "../ext/intent.js";
+import { projectForSite } from "../watch/projects.js";
+import { hostName } from "../watch/names.js";
 import { running } from "../progress.js";
 import { MAX_BODY, checkRequest, clearToken, clearWindow, newToken, readBodyLimited, writeToken, writeWindow } from "./guard.js";
 import { startOffer, startApp, listeningPorts } from "../appserver.js";
@@ -178,8 +180,12 @@ function shortGroup(url: string): string {
   if (!url) return "unsorted";
   try {
     const u = new URL(url);
-    const seg = u.pathname.split("/").filter(Boolean).pop();
-    if (seg) return seg.slice(0, 24);
+    // One app, one group: the Watch project already watching it, else a name from its address. Never the
+    // page it opens on ("login", "orders"): demos of one app start on different pages.
+    const watched = (() => { try { return projectForSite(ROOT, u.origin).existing?.name ?? null; } catch { return null; } })();
+    if (watched) return watched.slice(0, 24);
+    const named = hostName(u.host);
+    if (named) return named.slice(0, 24);
     if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return `localhost:${u.port || "80"}`;
     return u.hostname.replace(/^www\./, "").replace(/\.[a-z]{2,}$/i, "").slice(0, 24);
   } catch { return url.replace(/^https?:\/\//, "").slice(0, 24); }
@@ -705,6 +711,7 @@ export function serve(port: number) {
         try { target = new URL(String(b.url ?? "")); if (!/^https?:$/.test(target.protocol)) throw new Error(); }
         catch { return json(res, 400, { error: "paste a web address" }); }
         const { readBrand, decideBrand, nameForUrl } = await import("../setup.js");
+        const { titleName } = await import("../watch/names.js");
         const name = nameForUrl(target.href);
         const read = await readBrand(target.href, path.join(DEMOS, "brand", `${name}-mark`), { shot: true }).catch(() => null);
         if (!read || !read.facts) return json(res, 200, { name, brand: null, title: read?.title ?? "" });
@@ -714,7 +721,7 @@ export function serve(port: number) {
         const uri = (f: string | Buffer, type: string) => `data:${type};base64,${(typeof f === "string" ? fs.readFileSync(f) : f).toString("base64")}`;
         return json(res, 200, {
           name,
-          title: (read.title || name).split(/\s+[—–|·-]\s+/)[0].slice(0, 60),
+          title: titleName(read.title || name).slice(0, 60),
           brand: { ground: brand.ground, ink: brand.ink, matte: brand.matte, orb: brand.orb, accent: brand.accent },
           logo: read.logo ? uri(read.logo, read.logo.endsWith(".svg") ? "image/svg+xml" : "image/png") : null,
           shot: read.shot ? uri(read.shot, "image/jpeg") : null,
@@ -1059,7 +1066,10 @@ export function serve(port: number) {
         if (provider !== "claude-code" && provider !== "codex") return json(res, 400, { error: "provider is claude-code or codex" });
         const { startSignIn, signInState } = await import("../operator/run.js");
         if (req.method === "POST") startSignIn(provider);
-        return json(res, 200, signInState(provider));
+        const st = signInState(provider);
+        // Watch's suggestions name the AI they use: signed in now, it is asked about again at once.
+        if (st.signedIn) void import("./watch-routes.js").then((m) => m.forgetAi()).catch(() => {});
+        return json(res, 200, st);
       }
       if (p === "/api/operator" && req.method === "POST") {
         const b = JSON.parse(await readBody(req)) as { describe: string; url?: string; app?: string; project?: string; name?: string; narration?: "silent" | "edge" | "aiden" | "kokoro" };
