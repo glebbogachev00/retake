@@ -42,8 +42,9 @@ The one way to see whether shaping helps.
   whole (up to 6000 tall, the same for both) and at 2×, so small text stays sharp. The model reads
   a 1× picture.
 - **The pick page** (the command serves it, on port 4371 by default, and opens it): one pair at a
-  time, two pictures side by side, unlabelled, sides random, scrolling together at a size small
-  text reads at (at least 70% of real size), with the two **Keep this one** buttons pinned at the
+  time, two pictures side by side, unlabelled, sides random, each whole across its half and
+  scrolling together; a press on a picture brings both to real size at that spot (and back),
+  so small text can be read; it is never a pick. The two **Keep this one** buttons sit pinned at the
   foot, each under its own picture. The only question is "Which would you keep?" Only a Keep
   button picks; a click on a picture never does. When the plain one wins, the heading becomes one
   optional line: "Why? (optional)". On a phone the page says it is best on a laptop: these are

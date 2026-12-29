@@ -20,7 +20,8 @@
   .pick .head .where { margin-bottom:10px; }
   .panes { flex:1; min-height:0; display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:0 14px; }
   .pane { overflow:auto; border-radius:12px; background:var(--panel); box-shadow:var(--shadow-sm); outline:2px solid transparent; outline-offset:-2px; overscroll-behavior:contain; }
-  .pane img { display:block; width:max(100%, 1008px); height:auto; }
+  .pane img { display:block; width:100%; height:auto; cursor:zoom-in; }
+  .pane.close img { width:1440px; cursor:zoom-out; }
   .pane.kept { outline-color:var(--amber); }
   .pane.other { opacity:.45; }
   .bar { display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:14px; border-top:1px solid var(--line); background:var(--paper); }
@@ -57,7 +58,7 @@
   .wait p { color:var(--muted); margin:0; }
   @media (max-width: 900px) {
     main { padding:28px 18px 60px; }
-    .pick .panes, .pick .bar { display:none; }
+    .pick .panes, .pick .bar, .pick .head h1 { display:none; }
     .pick .laptop { display:block; padding:0 28px; color:var(--muted); font-size:16px; line-height:1.5; }
     .pair { grid-template-columns:1fr; }
     h1 { font-size:24px; }
@@ -117,6 +118,17 @@ function ask(s) {
     if (syncing) return;
     syncing = true;
     for (const o of panes) if (o !== p) { o.scrollTop = p.scrollTop; o.scrollLeft = p.scrollLeft; }
+    requestAnimationFrame(() => { syncing = false; });
+  });
+  // A press on a picture never picks: it brings both to real size at that spot, and back. Both stay in step.
+  for (const p of panes) p.querySelector("img").addEventListener("click", (e) => {
+    const img = e.currentTarget, r = img.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+    const close = !p.classList.contains("close");
+    for (const o of panes) o.classList.toggle("close", close);
+    const w = img.getBoundingClientRect().width, h = img.getBoundingClientRect().height;
+    syncing = true;
+    for (const o of panes) { o.scrollLeft = fx * w - (e.clientX - pr.left); o.scrollTop = fy * h - (e.clientY - pr.top); }
     requestAnimationFrame(() => { syncing = false; });
   });
   let chosen = false;
