@@ -565,6 +565,8 @@ export function serve(port: number) {
     if (p === "/api/vandal" && req.method === "GET") {
       const project = url.searchParams.get("project");
       if (!okProject(project)) { json(res, 400, { error: "Which project?" }); return true; }
+      // The project screen asks only this: is there anything Vandal could bend here?
+      if (url.searchParams.get("can")) { json(res, 200, { project, can: V.canBend(ROOT, project) }); return true; }
       const state = V.readState(outRoot(), project);
       const mine = going() && vandal!.project === project;
       // Pressed, and the run has not written its first line yet: starting.

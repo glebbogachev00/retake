@@ -12,7 +12,7 @@ import vm from "node:vm";
 import {
   commitOf, commitMoves, deriveAbuses, readAttempt, liveWindow, keepWhatBroke, refuseJourney, swapIn, typedOf,
   receiptCounts, receiptText, receiptView, damageLine, statusOf, toRetry, sendVandal, fixAll, sendToAgent, stateFile, vandalRoot,
-  tidyAfter, scratchRoot, frameOf, LEFT_ROWS, pressBefore, provenance, receiptHtml, shareLayout, shareData, SHARE_DESIGNS, ONLY_ON_DEMOS, ON_JOURNEYS, LINES, letLoose, postText, worstOf, xIntent, SHARE_SIZES, type Trace, type VandalState, type Attempt, type Outcome,
+  tidyAfter, scratchRoot, canBend, describeState, frameOf, LEFT_ROWS, pressBefore, newRows, provenance, receiptHtml, shareLayout, shareData, SHARE_DESIGNS, ONLY_ON_DEMOS, ON_JOURNEYS, LINES, letLoose, postText, worstOf, xIntent, SHARE_SIZES, type Trace, type VandalState, type Attempt, type Outcome,
 } from "../src/ext/vandal.js";
 import { LONG, WEIRD } from "../src/ext/destroy.js";
 import { readFlagsIn, readMeta, queueFile } from "../src/watch/session.js";
@@ -101,6 +101,18 @@ test("each outcome means what that abuse says it means", () => {
   assert.match(r.note, /^After the reload, step 1 broke\. It promised/);
   // Refusing to be rushed is the app being careful.
   assert.equal(readAttempt("impatient", out({ failed: true }), 1).verdict, "held");
+  // A check that fails only because Vandal typed something else is no break: the journey looks for what it typed.
+  assert.equal(readAttempt("long-input", out({ failed: true, failNote: "step 5 broke. It promised “The form says what it is for” and showed this: Design review.", shown: 1 }), null).verdict, "held");
+  assert.equal(readAttempt("long-input", out({ failed: true, shown: 0 }), null).verdict, "look");
+  assert.equal(readAttempt("awkward-input", out({ failed: true, intact: true }), null).verdict, "held");
+  assert.equal(readAttempt("awkward-input", out({ failed: true }), null).verdict, "look");
+  // What the app really did is: the value cut, a page that would not go on.
+  assert.deepEqual(readAttempt("long-input", out({ cut: true, shown: 1 }), null), { verdict: "broke", note: "540 characters went in, fewer came back.", moment: "end" });
+  assert.equal(readAttempt("long-input", out({ failed: true, stuck: true, shown: 1 }), null).note, "With 540 characters, the page wouldn't go on.");
+  assert.equal(readAttempt("awkward-input", out({ failed: true, stuck: true }), null).verdict, "broke");
+  // Two of what it typed after one double press is named for what it is, even when the journey's check said "not in the list".
+  assert.deepEqual(readAttempt("double-submit", out({ failed: true, failNote: "step 6 broke. It promised “Your bookings opens, with the new one” and showed this: The new booking is not in the list.", made: 2, second: "landed" }), 1, "“Design review”"),
+    { verdict: "broke", note: "One go made 2 “Design review”.", moment: "after" });
   // Long names: measured, not guessed.
   assert.equal(readAttempt("long-input", out({ shown: 1, spills: 0 }), 1).verdict, "held");
   assert.equal(readAttempt("long-input", out({ shown: 1, spills: 1 }), 1).verdict, "broke");
@@ -181,7 +193,9 @@ test("the refusals: nothing remote that is not a test space, nothing that e-mail
   const { root, j } = workspace();
   assert.equal(refuseJourney(root, j("local", 'export const url = "http://127.0.0.1:4431";\nexport const changesData = true;\n')), null);
   assert.match(refuseJourney(root, j("mail", 'export const url = "http://127.0.0.1:4431";\nexport const onlyWhenAsked = true;\n'))!, /e-mails real people/);
-  assert.match(refuseJourney(root, j("nowhere", "export default async () => {};\n"))!, /doesn't say which app/);
+  assert.equal(refuseJourney(root, j("nowhere", "export default async () => {};\n")), "it doesn't say which app it tests");
+  // Reasons a person reads carry no code.
+  for (const why of [refuseJourney(root, j("nowhere2", "export default async () => {};\n"))!]) assert.doesNotMatch(why, /export|const|\(|\)|`/);
   const remote = j("remote", 'export const url = "https://shop.example.com";\n');
   assert.match(refuseJourney(root, remote)!, /not on this computer and not marked as a test space/);
   fs.writeFileSync(path.join(root, "watch", ".spaces.json"), JSON.stringify({ "https://shop.example.com": { test: true, at: "2026-12-30" } }));
@@ -209,12 +223,14 @@ test("the receipt counts only what happened, and ends on its total damage", () =
   assert.deepEqual(receiptCounts(s), { tried: 5, held: 2, broke: 2, look: 1, fixed: 0 });
   const v = receiptView(s);
   assert.equal(v.countsLine, "Tried 5 · Held 2 · Worth a look 1 · Broke 2");
-  assert.equal(v.damage, "TOTAL DAMAGE: 2 things broke. 2 held. Tougher than it looks.");
+  assert.equal(v.damage, "TOTAL DAMAGE: 2 things broke. 2 held. Softer than it looks.");
   assert.deepEqual(v.lines.map((l) => l.status), ["broke", "broke", "look"], "broke first, then worth a look; held is one line");
   assert.equal(v.held, "Held: the reload and no waiting.");
   assert.equal(v.unsent, 2);
   assert.equal(damageLine(0, 6), "Vandal gave up. Nothing broke.");
   assert.equal(damageLine(1, 4), "TOTAL DAMAGE: 1 thing broke. 4 held. Tougher than it looks.");
+  // The wink matches the result: five of six broke is no praise.
+  assert.equal(damageLine(5, 1), "TOTAL DAMAGE: 5 things broke. 1 held. Softer than it looks.");
 });
 
 test("Copy as text: the receipt as a till slip, the counts, each broken line, what held, the total", () => {
@@ -227,7 +243,7 @@ test("Copy as text: the receipt as a till slip, the counts, each broken line, wh
   assert.match(t, /BROKE {2}Double-clicking “Place order” like an\n {7}impatient intern\.\n {7}One go made 2 “Watch check”\.\n {7}Place an order/);
   assert.match(t, /Held: the reload\./);
   const total = lines.findIndex((l) => l.startsWith("TOTAL DAMAGE"));
-  assert.equal(lines.slice(total, total + 2).join(" "), "TOTAL DAMAGE: 1 thing broke. 1 held. Tougher than it looks.");
+  assert.equal(lines.slice(total, total + 2).join(" "), "TOTAL DAMAGE: 1 thing broke. 1 held. Softer than it looks.");
   // Signed by the work at its foot: where it was seen, and a small useretake.app.
   assert.match(t.replace(/\n/g, " "), /Seen in a real browser\. 2 tries, 30 Dec, \d\d:\d\d\. Retake\./);
   assert.equal(lines.at(-1), "useretake.app");
@@ -287,7 +303,7 @@ test("Send to agent and Fix all use Watch's own queue: one session, one request,
 
 test("the post, in Gleb's voice, and X's compose link carrying it", () => {
   const s = stateOf([attempt(1, "double-submit", "broke"), attempt(2, "reload-midway", "held"), attempt(3, "awkward-input", "broke")]);
-  assert.equal(postText(s), "Let Vandal loose on Shop. 3 tries, 2 broke. Tougher than it looks.");
+  assert.equal(postText(s), "Let Vandal loose on Shop. 3 tries, 2 broke. Softer than it looks.");
   assert.equal(postText(stateOf([attempt(1, "reload-midway", "held")])), "Let Vandal loose on Shop. 1 try, nothing broke. Vandal gave up.");
   assert.equal(xIntent("A b. C"), "https://x.com/intent/tweet?text=A%20b.%20C");
   assert.ok(postText(s).length <= 280);
@@ -333,6 +349,8 @@ test("every share design renders from the run's real data: its name, its real co
   // Stamped puts the worst break's stamp on its own press; a break from elsewhere is never placed on a spot.
   const st = shareLayout(s, v, "landscape", "stamped");
   assert.match(st, /class="st" style="left:\d+px;top:\d+px/);
+  // Too long for one line: the name, then what happened whole, never cut mid-word.
+  assert.match(st, /<small>Double-submit<\/small><small>One go made 2 “Watch check”<\/small>/);
   // Nothing broken: the dare and the total say so, with nothing invented.
   const calm = stateOf([attempt(1, "reload-midway", "held"), attempt(2, "impatient", "held")]);
   assert.match(flat(shareLayout(calm, v, "landscape", "dare")), /Broke 0\/2 .*All two held\. Vandal gave up\./);
@@ -360,6 +378,29 @@ test("the click: brackets around what was pressed last before the moment, on the
   const V = vandalPage();
   const M = V.model({ project: "shop", state: s, receipt: receiptView(s) });
   assert.match(V.view(M), /class="vd-press" style="left:60\.00%;top:40\.00%;width:10\.00%;height:5\.00%"/);
+});
+
+test("a duplicate's picture outlines just the rows that one go made, so it counts what the line says", () => {
+  const row = (sig: string, y: number) => ({ sig, y });
+  // Added under the rows that were there, or above them; identical rows read the same either way.
+  assert.deepEqual(newRows(["A", "Watch check"], [row("A", 0), row("Watch check", 1), row("Watch check", 2), row("Watch check", 3)])!.map((r) => r.y), [2, 3]);
+  assert.deepEqual(newRows(["Old · 1"], [row("New · 2", 0), row("New · 2", 1), row("Old · 1", 2)])!.map((r) => r.y), [0, 1]);
+  // Nothing new, or rows that changed under it: nothing is said to be new.
+  assert.equal(newRows(["A"], [row("A", 0)]), null);
+  assert.equal(newRows(["A", "B"], [row("B", 0), row("C", 1), row("A", 2)]), null);
+  const out = tmp();
+  const v = vandalRoot(out, "shop");
+  fs.mkdirSync(path.join(v, "r"), { recursive: true });
+  fs.writeFileSync(path.join(v, "r", "s.png"), "png");
+  const made = [{ x: 0.1, y: 0.5, width: 0.8, height: 0.04 }, { x: 0.1, y: 0.54, width: 0.8, height: 0.04 }];
+  const s = stateOf([attempt(1, "double-submit", "broke", { still: "r/s.png", made, note: "One go made 2 “Watch check”." })]);
+  // On the receipt picture, in the window, and on the picture that goes out.
+  assert.equal((receiptHtml(s, v).match(/class="mk"/g) || []).length, 2);
+  const V = vandalPage();
+  const h = V.view(V.model({ project: "shop", state: s, receipt: receiptView(s) }));
+  assert.equal((h.match(/class="vd-made"/g) || []).length, 2);
+  assert.match(h, /class="vd-made" style="left:10\.00%;top:50\.00%;width:80\.00%;height:4\.00%"/);
+  assert.equal((shareLayout(s, v, "landscape", "stamped").match(/class="mk"/g) || []).length, 2);
 });
 
 test("the live picture is framed on where things happen, with room so no word is cut, and fixed for the journey", () => {
@@ -428,12 +469,11 @@ test("the screen: every state decided, one obvious move, and no versions left", 
   const s = stateOf([attempt(1, "double-submit", "broke", { still: "r/01/still@2x.png", width: 2560, height: 1600, live: { clip: "r/01/live.mp4", frames: [{ file: "r/01/live/001.jpg", t: 0 }], ms: 2600 } }), attempt(2, "reload-midway", "held")]);
   s.receipt = { text: "r/receipt.txt", image: "r/receipt.png", share: Object.fromEntries(SHARE_DESIGNS.map((k) => [k, { landscape: `r/share-${k}-landscape.png`, portrait: `r/share-${k}-portrait.png` }])) };
   const done = V.model({ project: "shop", state: s, receipt: receiptView(s) });
-  assert.equal(done.share.text, "Let Vandal loose on Shop. 2 tries, 1 broke. Tougher than it looks.");
+  assert.equal(done.share.text, "Let Vandal loose on Shop. 2 tries, 1 broke. Softer than it looks.");
   // Stamped first; the other four one press away; nothing chosen for them.
   assert.deepEqual(done.share.designs.map((x: { id: string }) => x.id), ["stamped", "evidence", "tally", "dare", "midair"]);
   assert.equal(done.phase, "done");
   assert.equal(done.move.words, "Fix it", "one broken line: Fix it is its Send to agent");
-  assert.equal(done.lineSend, false);
   const two = stateOf([...s.attempts, attempt(3, "awkward-input", "broke")]);
   assert.equal(V.model({ project: "shop", state: two, receipt: receiptView(two) }).move.words, "Fix all 2");
   const held = stateOf([attempt(1, "reload-midway", "held")]);
@@ -451,7 +491,7 @@ test("the screen: every state decided, one obvious move, and no versions left", 
   assert.match(r, /data-verdict="broke"/, "what landed, stamped");
   assert.match(r, /data-move="stop"/, "a way out");
   const d = V.view(done);
-  assert.match(d, /TOTAL DAMAGE: 1 thing broke\. 1 held\. Tougher than it looks\./, "the receipt's total");
+  assert.match(d, /TOTAL DAMAGE: 1 thing broke\. 1 held\. Softer than it looks\./, "the receipt's total");
   assert.match(d.replace(/<[^>]+>/g, ""), /Tried 2\s*·\s*Held 1\s*·\s*Broke 1/, "the counts");
   assert.match(d, /still%402x\.png/, "the 2× screenshot");
   assert.match(d, /data-frames=/, "the live screenshot");
@@ -460,9 +500,16 @@ test("the screen: every state decided, one obvious move, and no versions left", 
   assert.match(d, /<p class="vd-hold">Hold to play the moment it broke · 2\.6 s<\/p>/, "the caption");
   assert.equal((d.match(/rt-btn [^"]*go/g) || []).length, 1, "one obvious move");
   assert.match(d, /data-move="fix-all"[^>]*>Fix it</, "Fix it is that move");
-  assert.match(d, /data-receipt="copy-text"/, "Copy as text");
-  assert.match(d, /download="vandal-receipt-shop\.txt"/, "Save as text");
   assert.match(d, /data-move="fix-all"[^]*?data-move="share">Share</, "Share, quietly, after Fix all");
+  // Sharp, not crowded: the next move and Share are the receipt's only two controls.
+  assert.equal((d.match(/<button\b/g) || []).length, 2, "Fix it and Share, nothing else");
+  assert.doesNotMatch(d, /data-send|data-copy|data-clip|data-receipt|Retry what broke|Let Vandal loose again/, "no per-finding controls, nothing that competes");
+  // What Share holds instead: the pictures, the receipt to copy or save, the moment's clip.
+  assert.ok(done.share.files && done.share.clip === 1);
+  // In the Share panel the picture's words and the receipt's words never repeat each other.
+  const panel = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "ui", "vandal.js"), "utf8").split("\n").filter((l) => /data-share="x"|vd-share-rest|data-receipt="copy-text"/.test(l)).join("\n");
+  const words = [...panel.matchAll(/>([A-Z][a-z][^<>$]*)<\/(?:button|a)>/g)].map((m) => m[1]);
+  assert.deepEqual(words, ["Post on X", "Copy image", "Save image", "Copy receipt", "Save receipt", "Copy as text", "Save as text"]);
   assert.match(V.view(idle), /data-move="start"/, "idle starts it");
   assert.doesNotMatch(d + r + V.view(idle), /!(?!--)|simply|\bjust\b|powerful|magic/i, "the voice");
 });
@@ -511,6 +558,10 @@ export default async function (page, w) {
     const by = Object.fromEntries(s.attempts.map((a) => [a.shape, a]));
     assert.equal(by["double-submit"].verdict, "broke");
     assert.equal(by["double-submit"].note, "One go made 2 “Watch check”.");
+    // The happy path's own row is on the screen too: only the two this go made are outlined, one under the other.
+    const made = by["double-submit"].made!;
+    assert.equal(made?.length, 2, "the two rows one go made");
+    assert.ok(made[0].y < made[1].y && made[0].height > 0);
     assert.equal(by["reload-midway"].verdict, "held");
     assert.equal(by["long-input"].verdict, "held");
     assert.equal(by["awkward-input"].verdict, "held");
@@ -518,6 +569,20 @@ export default async function (page, w) {
     const kept = path.join(vandalRoot(outRoot, "shop"), s.run);
     assert.ok(by["double-submit"].width! >= 2560, "the screenshot is at 2×");
     assert.ok(by["double-submit"].live!.frames.length > 3);
+    // The brackets sit on the control the try used, on the screen they are drawn on: the Place order button.
+    const pr = by["double-submit"].press!;
+    assert.ok(pr, "the press is bracketed");
+    {
+      const { chromium } = await import("playwright");
+      const b = await chromium.launch();
+      try {
+        const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+        await p.goto(`http://127.0.0.1:${port}`);
+        const bb = (await p.locator("#place").boundingBox())!;
+        const near = (a: number, e: number) => Math.abs(a - e) < 0.01;
+        assert.ok(near(pr.x, bb.x / 1280) && near(pr.y, bb.y / 800) && near(pr.width, bb.width / 1280), `on #place: ${JSON.stringify(pr)} vs ${JSON.stringify(bb)}`);
+      } finally { await b.close(); }
+    }
     assert.deepEqual(fs.readdirSync(kept).filter((f) => !/^(receipt|share)/.test(f)), ["01-double-submit"]);
     assert.ok(fs.existsSync(path.join(kept, "receipt.txt")));
     assert.equal(fs.existsSync(path.join(outRoot, ".vandal")), false);
@@ -549,6 +614,41 @@ export default async function (page, w) {
       assert.ok(darkest.secret[1] - darkest.secret[0] < 40, `the masked text is covered: one flat fill, no letters on paper (${darkest.secret})`);
     } finally { await b.close(); }
   } finally { server.close(); }
+});
+
+test("Vandal is offered only where it can bend something, and a run that tries nothing says so plainly", async () => {
+  const { root, j } = workspace();
+  fs.writeFileSync(path.join(root, "watch", "shop", "project.json"), JSON.stringify({ name: "Shop" }));
+  const server = http.createServer((_q, r) => { r.writeHead(200, { "content-type": "text/html" }); r.end("<h1>Team</h1><p>Ada, Ben</p>"); });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", () => ok()));
+  const port = (server.address() as { port: number }).port;
+  try {
+    j("check-the-team", `export const title = "Check the team page";\nexport const url = "http://127.0.0.1:${port}";\nexport default async function (page, w) { await w.step("Open the team", "Ada is there"); await page.goto(url); await w.result(await page.getByText("Ada").first().isVisible(), "Ada"); }\n`);
+    // Every test only looks: nothing to bend, so the project screen does not offer it.
+    assert.equal(canBend(root, "shop"), false);
+    const outRoot = path.join(root, "outputs");
+    const s = await letLoose({ root, outRoot, project: "shop", ui: false });
+    assert.equal(s.phase, "refused");
+    assert.equal(s.nothing, true);
+    assert.equal(s.refused, "Every test in Shop only looks, so there's nothing to break.");
+    assert.equal(s.attempts.length, 0);
+    // No receipt, so no damage total.
+    assert.equal(s.receipt, undefined);
+    const V = vandalPage();
+    const M = V.model({ project: "shop", state: s });
+    assert.equal(M.headline, "Nothing for Vandal to try.");
+    const h = V.view(M);
+    assert.doesNotMatch(h, /TOTAL DAMAGE|Tried 0|Let Vandal loose again/);
+    assert.match(h, /Every test in Shop only looks, so there's nothing to break\./);
+    assert.equal((h.match(/only looks/g) || []).length, 1, "said once");
+    assert.match(describeState(s).join("\n"), /^Vandal tried nothing: Every test in Shop only looks/);
+    // A test that types into a field, or changes data, is something to bend.
+    j("add-a-note", `export const url = "http://127.0.0.1:${port}";\nexport default async function (page) { await page.fill("#n", "Hi"); }\n`);
+    assert.equal(canBend(root, "shop"), true);
+  } finally { server.close(); }
+  // The project screen asks before it offers.
+  const html = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "ui", "watch.html"), "utf8");
+  assert.match(html.split("\n").find((l) => l.includes('href="/watch/vandal"'))!, /HS\.vandalCan\[J\.project\] === true/);
 });
 
 test("the project screen offers Vandal only when nothing needs you", () => {
