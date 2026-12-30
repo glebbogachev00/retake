@@ -38,6 +38,7 @@ const HUMAN_ONLY = new Set([
   "takes", "restore", "tidy",            // housekeeping over the whole workspace
   "describe", "contact", "gif", "check", // covered by draft / receipts / the run tool's own report
   "golden",                                // explicit human approval; agents may not approve their own references
+  "update",                                // replaces Retake's own files; it updates itself, and a person presses Update
 ]);
 
 /**

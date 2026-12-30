@@ -31,7 +31,7 @@ export const VERSION: string = (() => {
 
 /** How to spawn one of Retake's own entry points as a child process — the
     same way whether we are the source tree or the built package. */
-export function entry(name: "cli" | "operator/tools"): { command: string; args: string[] } {
+export function entry(name: "cli" | "operator/tools" | "update-worker"): { command: string; args: string[] } {
   const file = path.join(HERE, `${name}.${FROM_SOURCE ? "ts" : "js"}`);
   if (!FROM_SOURCE) return { command: process.execPath, args: [file] };
   const require = createRequire(import.meta.url);

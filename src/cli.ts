@@ -57,6 +57,7 @@ import { SECRET_NAME, writeEnvFile } from "./env.js";
 import { captureMatchesTake, notePreviewCapture, notePreviewRender, readPreviewReceipt } from "./preview.js";
 import { SENTENCE, organise, withAliases } from "./areas.js";
 import { asAddress, firstRun, viaNpx } from "./first-run.js";
+import { atStart } from "./update.js";
 
 // The manifest may reference ${VARS}; load .env before any command reads one.
 // (`describe` and the UI used to do this individually, so a plain `run` from
@@ -77,7 +78,10 @@ const parseLine = program.parseAsync.bind(program);
 program.parseAsync = async (argv?: readonly string[], o?: Parameters<typeof parseLine>[1]) => {
   organise(program);
   const line = [...(argv ?? process.argv)];
-  // The front door: an address (`retake https://your.app`), or `npx retake-demos`
+  // Retake keeps itself up to date (src/update.ts): "updated" said once, and
+  // the daily check started in the background. Never waits, never throws.
+  atStart(line);
+  // The front door: an address (`retake https://your.app`), or `npx retake-demos@latest`
   // alone, opens the window at Watch's "Add an app" — no workspace needed first.
   const address = line.length === 3 ? asAddress(line[2]) : null;
   if (address || (line.length === 2 && viaNpx())) {
@@ -788,7 +792,8 @@ program
   .command("doctor")
   .description("check that everything Retake needs is in place")
   .option("--native", "also check what recording Mac apps needs", false)
-  .action(async (opts: { native: boolean }) => {
+  .option("--fix", "fix what it found that reaches the wrong Retake (asks before renaming a shell alias)", false)
+  .action(async (opts: { native: boolean; fix: boolean }) => {
     let bad = 0;
     const ok = (l: string) => say(`✓ ${l}`);
     const no = (l: string) => { bad++; say(`✗ ${l}`); };
@@ -822,7 +827,69 @@ program
     } else {
       say("· Mac apps: not set up (optional) — `retake doctor --native` shows what recording one needs");
     }
+    // Is this the newest Retake, and does everything reach it: the command in
+    // the person's shell, the agents' tools, the agents' skill.
+    const { updateLines, health, healthLines } = await import("./update-health.js");
+    say("");
+    for (const l of await updateLines()) { if (l.bad) bad++; say(l.line); }
+    const h = await health();
+    const wrong = healthLines(h);
+    for (const l of wrong) { bad++; say(`✗ ${l.line}`); }
+    if (!wrong.length) ok("`retake` in your shell, your agents' tools and their skill all reach this Retake");
+    if (opts.fix) await fixHealth(h);
     if (bad) process.exitCode = 1;
+  });
+
+/** `retake doctor --fix`: point the agents' tools at this Retake, refresh the
+    skill, and rename a shadowing alias only after a yes typed in a terminal. */
+async function fixHealth(h: import("./update-health.js").Health): Promise<void> {
+  const { reRegister, refreshSkill, renameDefinition } = await import("./update-health.js");
+  say("");
+  if (h.mcp.state === "other" || h.mcp.state === "missing") {
+    const r = reRegister();
+    say(r.ok ? "✓ Your agents' Retake tools now run this Retake. Restart your agent sessions to use them." : `✗ ${r.why}.`);
+  }
+  if (h.skill === "old" && refreshSkill()) say("✓ Your agents' Retake skill is this Retake's.");
+  const d = h.definition;
+  if (d && (h.shell.kind === "alias" || h.shell.kind === "function")) {
+    say(`In ${d.file}, line ${d.line}:`);
+    say(`  before  ${d.before}`);
+    say(`  after   ${d.after}`);
+    if (!process.stdin.isTTY) { say("· Renaming it needs your yes: run `command retake doctor --fix` in your own terminal, or press Rename it in the Retake window."); return; }
+    const yes = /^y(es)?$/i.test(await promptLine("Rename it? A copy of the file is kept first. [y/N] ", false));
+    if (!yes) { say("· Left as it was."); return; }
+    try {
+      const { backup } = renameDefinition(d);
+      say(`✓ Renamed. The old file is kept as ${backup}. New terminal windows run Retake when you type retake; the old one is now ${d.newName}.`);
+    } catch (e) { say(`✗ ${(e as Error).message}`); }
+  }
+}
+
+program
+  .command("update")
+  .description("update Retake now: npm for a global install, a safe fast-forward and rebuild for a clone")
+  .action(async () => {
+    const { askRegistry, installGlobal, installKind, newer, runAfterUpdate } = await import("./update.js");
+    const { stateDir } = await import("./busy.js");
+    const k = installKind();
+    if (k.kind === "npx") { say("This Retake came through npx. `npx retake-demos@latest` always starts the newest; there is nothing to update."); return; }
+    if (k.kind === "other") { say(`This Retake is part of the project in ${path.resolve(PKG_ROOT, "..", "..")}; update retake-demos there.`); return; }
+    if (k.kind === "clone") {
+      const { updateClone } = await import("./update-clone.js");
+      say(`Updating the copy of Retake in ${k.dir}…`);
+      const r = await updateClone(k.dir);
+      if (!r.ok) { say(`✗ ${r.why}`); process.exitCode = 1; return; }
+      runAfterUpdate(k.dir);
+      say(`✓ ${r.message}${r.rebuilt ? " Rebuilt." : ""} Restart your agent sessions and the Retake window to use it.`);
+      return;
+    }
+    const got = await askRegistry();
+    if (!got) { say("✗ Couldn't reach the npm registry; check the internet connection and try again."); process.exitCode = 1; return; }
+    if (!newer(got.latest, VERSION)) { say(`✓ Retake ${VERSION} is the newest.`); return; }
+    say(`Updating Retake ${VERSION} to ${got.latest}…`);
+    const r = await installGlobal(k.prefix, got.latest, { dir: stateDir(), version: VERSION });
+    if (!r.ok) { say(`✗ Retake couldn't update itself: ${r.why}.`); process.exitCode = 1; return; }
+    say(`✓ Retake updated to ${got.latest}. Restart your agent sessions and the Retake window to use it.`);
   });
 
 program
