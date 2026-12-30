@@ -2549,7 +2549,7 @@ function fixBox(what, el, words, fixes) {
         <p><b>${esc(r.headline)}</b> The page is ready: one folder, with its pictures. <button class="rt-quiet copyline" id="shline" type="button">Copy the line</button></p>
         <p class="said small" id="shlinesaid"></p>
         <div class="btns moves"><button class="rt-btn go" id="shzip" type="button">Zip it to send</button><button class="rt-quiet" id="shfolder" type="button">Show the folder</button><a class="rt-quiet" href="${esc(r.url)}" target="_blank" rel="noopener">Open it here</a></div>
-        <p class="small said" id="shsaid">A link your client can open is coming.</p>
+        <p class="small said" id="shsaid"></p>
         <div><button class="rt-quiet edge" id="shdone" type="button">Done</button></div>
       </div>`;
     $('shzip').onclick = async () => {

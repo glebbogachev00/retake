@@ -15,7 +15,7 @@ import { chromium, type Page } from "playwright";
 import { encodePng, type Snapshot } from "../src/watch/compare.js";
 import { acceptRun, writeRun, type RunRecord } from "../src/watch/journey-store.js";
 import { writeMeta, writeSteps, writeFlagsIn, type StepRecord } from "../src/watch/session.js";
-import { actsOn, outageRun, pointerIn, buildFixShare, changeMarks, doingOf, fixesIn, fixRuns, fixShareReport, NO_BEFORE, PUT_IT_ONLINE, twoTimes } from "../src/watch/fix-share.js";
+import { actsOn, amountCaption, amountNote, outageRun, pointerIn, buildFixShare, changeMarks, doingOf, fixesIn, fixRuns, fixShareReport, NO_BEFORE, PUT_IT_ONLINE, twoTimes } from "../src/watch/fix-share.js";
 import { watchRoutes } from "../src/ui/watch-routes.js";
 
 const workspace = () => {
@@ -238,19 +238,17 @@ test("the headline is a sure sentence or the plain question: a step's name is tu
     fs.writeFileSync(g, fs.readFileSync(g, "utf8").replace(/"Save the booking"/g, '"Checkout"'));
   }
   const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
-  // No sentence in the step's name: what the fixed step showed after the fix, in the run's own words.
-  assert.equal(s.view.headline, "Saved and listed.");
+  // No sentence in the step's name, and notes that are not a count and an amount: plainly, by the test's name.
+  assert.equal(s.view.headline, "Book a room works again.");
   assert.equal(s.view.line, "Before the fix: the new booking is not in the list. After it: saved and listed.");
-  assert.equal(s.view.okReply, "“Book a room”: looks right. Saved and listed.");
-  // With no words either, the plain question, and never in the reply.
+  assert.equal(s.view.okReply, "“Book a room”: looks right. Book a room works again.");
+  // A fix that held never asks whether it held.
   for (const d of [before.dir, path.join(root, "outputs", "watch", "book-2")]) {
     const f = path.join(d, "steps.json");
     fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/"Saved and listed"/g, '""'));
   }
   const q = buildFixShare({ root, outRoot: out(root), journey: "book" });
-  assert.equal(q.view.headline, "Did the fix hold?");
-  assert.equal(q.view.okReply, "“Book a room”: looks right.", "a question is never put in the reply");
-  assert.equal(q.view.fixedAt, -1);
+  assert.equal(q.view.headline, "Book a room works again.");
 });
 
 test("How it works tells the two runs apart: the date once, the seconds when the minutes are the same", () => {
@@ -497,4 +495,34 @@ test("the page works from disk and over http: pictures load, nothing outside is 
     await browser.close();
     srv.close();
   }
+});
+
+test("a cart whose steps are counts: the headline, the line under it and the bar all speak of the same step, as plain sentences, from the notes alone", () => {
+  assert.deepEqual(amountNote("3 plants: $114.00"), { label: "3 plants", value: "$114.00" });
+  assert.deepEqual(amountNote("3 plants: $38.00, not $114.00"), { label: "3 plants", value: "$38.00" });
+  assert.equal(amountNote("Saved and listed"), null);
+  assert.equal(amountCaption("3 plants: $38.00, not $114.00", "3 plants: $114.00"), "Before the fix, 3 plants came to $38.00; after it, $114.00.");
+  const root = workspace();
+  const notes = (r: string[]) => r;
+  void notes;
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "pass"]);
+  // The steps are counts, and their notes say the subtotal, as a cart test writes them.
+  for (const [d, failed] of [[path.join(root, "outputs", "watch", "book-1"), true], [path.join(root, "outputs", "watch", "book-2"), false]] as const) {
+    for (const f of ["steps.json", "snapshots.json"]) {
+      const file = path.join(d, f);
+      const x = JSON.parse(fs.readFileSync(file, "utf8")) as { intent: string; note?: string }[];
+      x[0].intent = "1 item"; x[1].intent = "2 items";
+      if (f === "steps.json") { x[0].note = "1 item: $34.00"; x[1].note = failed ? "2 items: $34.00, not $68.00" : "2 items: $68.00"; }
+      fs.writeFileSync(file, JSON.stringify(x));
+    }
+  }
+  const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
+  assert.equal(s.view.headline, "Book a room is right again: 2 items come to $68.00.");
+  assert.equal(s.view.line, "Before the fix, 2 items came to $34.00 instead of $68.00.");
+  assert.equal(s.view.steps[s.view.start].name, "2 items", "the page opens on the step the headline is about");
+  assert.equal(s.view.steps[s.view.start].caption, "Before the fix, 2 items came to $34.00; after it, $68.00.");
+  assert.doesNotMatch(`${s.view.headline} ${s.view.line} ${s.view.steps[s.view.start].caption}`, /:[^:]*:/, "no doubled colons");
+  // What Copy the line puts into an e-mail.
+  assert.equal(`${s.view.headline} The before and after are attached.`, "Book a room is right again: 2 items come to $68.00. The before and after are attached.");
 });
