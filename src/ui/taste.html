@@ -34,6 +34,17 @@
   .why input { flex:1; font:inherit; font-size:17px; padding:12px 16px; border-radius:10px; border:1px solid var(--line-dark); background:var(--panel); color:var(--ink); }
   .why input:focus { outline:2px solid var(--amber); outline-offset:-1px; border-color:transparent; }
   .laptop { display:none; }
+  /* How far along: one dot a pair, filled once picked, ringed where you are; any dot goes back to its pair. */
+  .dots { display:flex; gap:9px; align-items:center; margin:14px 0 0; padding:0; }
+  .dot { width:11px; height:11px; padding:0; border-radius:50%; border:1.5px solid var(--line-dark); background:transparent; cursor:pointer; }
+  .dot.picked { background:var(--ink); border-color:var(--ink); }
+  .dot.here { box-shadow:0 0 0 2.5px var(--paper), 0 0 0 4px var(--amber); }
+  .dot:hover, .dot:focus-visible { border-color:var(--amber); outline:none; }
+  /* Where the two differ: a faint outline round each spot, on both pictures alike, a moment after they show. */
+  .shotbox { position:relative; }
+  .pane.close .shotbox { width:1440px; }
+  .spot { position:absolute; border:1.5px solid var(--amber); border-radius:5px; pointer-events:none; opacity:0; transition:opacity .7s ease .5s; }
+  .shotbox.marked .spot { opacity:.5; }
   .btn { font:inherit; font-size:15px; font-weight:600; padding:13px 22px; border-radius:10px; border:0; background:var(--ink); color:var(--on-ink); cursor:pointer; }
   .btn:hover { background:var(--ink-hover); }
   .quiet { font:inherit; font-size:14px; background:none; border:0; color:var(--muted); cursor:pointer; padding:0; text-decoration:underline; text-underline-offset:3px; }
@@ -77,13 +88,43 @@ const post = (u, b) => fetch(u, { method: "POST", headers: H, body: JSON.stringi
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
 const pic = (round, id, side) => `/pic/${round}/${id}/${side}?t=${encodeURIComponent(TOKEN)}`;
 
-async function show() {
+async function show(at) {
   document.body.classList.remove("picking");
   const s = await get("/api/state");
   if (s.preparing) return waiting(s.preparing);
   if (s.none) return nothing(s);
+  const back = at && s.open && s.pairs ? s.pairs.find((x) => x.id === at) : null;
+  if (back) return ask(s, back);
   if (s.next) return ask(s);
+  if (s.all && s.open) return ready(s);
   return end(s);
+}
+
+const dots = (s, here) => s.pairs ? `<nav class="dots" aria-label="Pairs">${s.pairs.map((x, i) => `<button class="dot${x.side ? " picked" : ""}${x.id === here ? " here" : ""}" data-at="${esc(x.id)}" aria-label="${esc(x.name)}, ${i + 1} of ${s.total}${x.side ? ", picked" : ""}" title="${esc(x.name)}"></button>`).join("")}</nav>` : "";
+const wireDots = () => { for (const d of app.querySelectorAll(".dot")) d.onclick = () => show(d.dataset.at); };
+
+// Every pair picked, nothing shown yet: any pick can still change from the dots, until they ask to see how it went.
+function ready(s) {
+  app.innerHTML = `<div class="end"><h1>All ${s.total} picked.</h1><p class="note">Change any of them from the dots first, if you like. Once you see how it went, the picks stand.</p>${dots(s, null)}<p style="margin-top:28px"><button class="btn" id="fin">See how it went</button></p></div>`;
+  wireDots();
+  document.getElementById("fin").onclick = async () => { await post("/api/finish", { round: s.round }); show(); };
+}
+
+// Where the two pictures differ, drawn faintly on both: the server says only left and right.
+async function mark(round, id) {
+  const d = await get(`/api/diff/${round}/${id}`).catch(() => null);
+  if (!d || !d.left) return;
+  for (const side of ["left", "right"]) {
+    const box = app.querySelector(`.pane[data-side="${side}"] .shotbox`), img = box && box.querySelector("img");
+    if (!img) continue;
+    const draw = () => {
+      if (!img.naturalWidth) return;
+      const tall = img.naturalHeight * d.width / img.naturalWidth;
+      box.insertAdjacentHTML("beforeend", d[side].filter((r) => r.y < tall).map((r) => `<span class="spot" style="left:${r.x / d.width * 100}%;top:${r.y / tall * 100}%;width:${r.w / d.width * 100}%;height:${Math.min(r.h, tall - r.y) / tall * 100}%"></span>`).join(""));
+      requestAnimationFrame(() => box.classList.add("marked"));
+    };
+    img.complete ? draw() : img.addEventListener("load", draw, { once: true });
+  }
 }
 
 function waiting(p) {
@@ -97,19 +138,22 @@ function nothing(s) {
   if (go) go.onclick = async () => { await post("/api/round"); show(); };
 }
 
-function ask(s) {
-  const { round } = s, { id, name, n } = s.next;
+function ask(s, at) {
+  const { round } = s;
+  const one = at ? { id: at.id, name: at.name, n: s.pairs.indexOf(at) + 1 } : s.next;
+  const { id, name, n } = one;
+  const was = s.pairs ? (s.pairs.find((x) => x.id === id) || {}).side : null;
   document.body.classList.add("picking");
   app.innerHTML = `<div class="pick">
-    <div class="head"><p class="where">Round ${round} · ${esc(name)} · ${n} of ${s.total}${round > 1 ? ` · the same screens, shaped again with what you kept in round ${round - 1}` : ""}</p><h1 id="q">Which would you keep?</h1></div>
+    <div class="head"><p class="where">Round ${round} · ${esc(name)} · ${n} of ${s.total}${round > 1 ? ` · the same screens, shaped again with what you kept in round ${round - 1}` : ""}</p><h1 id="q">${was ? "You kept this one. Keep the other instead?" : "Which would you keep?"}</h1>${dots(s, id)}</div>
     <p class="laptop">Best on a laptop: these are laptop screens, and judging them needs both side by side.</p>
     <div class="panes">
-      <div class="pane" data-side="left"><img alt="" src="${pic(round, id, "left")}"></div>
-      <div class="pane" data-side="right"><img alt="" src="${pic(round, id, "right")}"></div>
+      <div class="pane${was ? (was === "left" ? " kept" : "") : ""}" data-side="left"><div class="shotbox"><img alt="" src="${pic(round, id, "left")}"></div></div>
+      <div class="pane${was ? (was === "right" ? " kept" : "") : ""}" data-side="right"><div class="shotbox"><img alt="" src="${pic(round, id, "right")}"></div></div>
     </div>
     <div class="bar" id="bar">
-      <div><button class="keepbtn" data-side="left" aria-label="Keep the left one">Keep this one</button></div>
-      <div><button class="keepbtn" data-side="right" aria-label="Keep the right one">Keep this one</button></div>
+      <div><button class="keepbtn" data-side="left" aria-label="Keep the left one">${was === "left" ? "Kept" : "Keep this one"}</button></div>
+      <div><button class="keepbtn" data-side="right" aria-label="Keep the right one">${was === "right" ? "Kept" : "Keep this one"}</button></div>
     </div></div>`;
   // One scroll moves both pictures, so the same part of each is always side by side.
   const panes = [...app.querySelectorAll(".pane")];
@@ -152,6 +196,8 @@ function ask(s) {
     };
   };
   for (const b of app.querySelectorAll(".keepbtn")) b.onclick = () => choose(b.dataset.side);
+  wireDots();
+  mark(round, id);
 }
 
 function end(s) {

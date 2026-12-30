@@ -24,7 +24,9 @@ import { readTaste, shapeHtml, shoot, type Ask, type Change } from "./taste-shap
 export type Side = "plain" | "shaped";
 export type Pair = { id: string; name: string; brief: string; left: Side; changes: Change[] };
 export type Round = { round: number; made: string; taste: string; pairs: Pair[]; missed: { id: string; name: string; why: string }[] };
-export type Picks = { picks: Record<string, { kept: Side; side: "left" | "right"; at: string }>; why: Record<string, string> };
+// `open`: the round is still being picked, so any pick can change and nothing has gone into taste.md yet. A round
+// finishes when the person asks to see how it went; a picks file from before rounds could stay open has no `open`.
+export type Picks = { picks: Record<string, { kept: Side; side: "left" | "right"; at: string }>; why: Record<string, string>; open?: boolean };
 
 export const scoreDir = (out: string) => path.join(out, "taste-score");
 export const plainFile = (out: string, id: string) => path.join(scoreDir(out), "plain", `${id}.html`);
@@ -45,12 +47,13 @@ export function listRounds(out: string): number[] {
   return names.filter((d) => /^\d+$/.test(d) && fs.existsSync(path.join(roundDir(out, Number(d)), "round.json"))).map(Number).sort((a, b) => a - b);
 }
 export const readRound = (out: string, n: number) => readJson<Round>(path.join(roundDir(out, n), "round.json"));
-export const readPicks = (out: string, n: number): Picks => readJson<Picks>(path.join(roundDir(out, n), "picks.json")) ?? { picks: {}, why: {} };
+export const readPicks = (out: string, n: number): Picks => readJson<Picks>(path.join(roundDir(out, n), "picks.json")) ?? { picks: {}, why: {}, open: true };
 
 /** How a round went: how many shaped screens were kept, of how many pairs, and whether every pair is picked. */
-export function tally(r: Round, p: Picks): { kept: number; of: number; done: boolean } {
+export function tally(r: Round, p: Picks): { kept: number; of: number; all: boolean; done: boolean } {
   const picked = r.pairs.filter((x) => p.picks[x.id]);
-  return { kept: picked.filter((x) => p.picks[x.id].kept === "shaped").length, of: r.pairs.length, done: r.pairs.length > 0 && picked.length === r.pairs.length };
+  const all = r.pairs.length > 0 && picked.length === r.pairs.length;
+  return { kept: picked.filter((x) => p.picks[x.id].kept === "shaped").length, of: r.pairs.length, all, done: all && !p.open };
 }
 
 /** The round's one sentence once it is finished, with the last finished round before it: null until then. */
@@ -168,13 +171,34 @@ export function pick(o: { out: string; round: number; id: string; side: "left" |
   const pair = r?.pairs.find((x) => x.id === o.id);
   if (!r || !pair) throw new Error("no such pair in this round");
   const p = readPicks(o.out, o.round);
-  if (!p.picks[o.id]) {
+  // While the round is open a pick can change; once it is finished, the first stands.
+  if (!p.picks[o.id] || p.open) {
     const kept: Side = o.side === "left" ? pair.left : pair.left === "plain" ? "shaped" : "plain";
+    if (p.picks[o.id]?.kept !== kept) delete p.why[o.id];
     p.picks[o.id] = { kept, side: o.side, at: (o.at ?? new Date()).toISOString() };
     writeJson(path.join(roundDir(o.out, o.round), "picks.json"), p);
   }
   const kept = p.picks[o.id].kept;
   return { kept, ask: kept === "plain" && !(o.id in p.why) };
+}
+
+/** The person has picked every pair and asks to see how it went: the round closes, its picks stand, and each line
+    of why the plain one won goes into taste.md. Returns the taste file when a line went into it. */
+export function finish(o: { root: string; out: string; round: number; at?: Date }): string | null {
+  const r = readRound(o.out, o.round);
+  const p = readPicks(o.out, o.round);
+  if (!r || !tally(r, p).all) throw new Error("the round is not fully picked yet");
+  if (!p.open) return null;
+  delete p.open;
+  writeJson(path.join(roundDir(o.out, o.round), "picks.json"), p);
+  let file: string | null = null;
+  for (const x of r.pairs) {
+    const words = (p.why[x.id] ?? "").trim();
+    if (p.picks[x.id].kept !== "plain" || !words) continue;
+    const entry = scoreWhyEntry({ at: o.at ?? new Date(), screen: x.name, round: r.round, words });
+    if (entry) file = appendTaste(o.root, entry) ?? file;
+  }
+  return file;
 }
 
 /** Why the plain one won, in their words: kept with the round, and appended to taste.md so the next round is shaped
@@ -183,10 +207,12 @@ export function why(o: { root: string; out: string; round: number; id: string; w
   const r = readRound(o.out, o.round);
   const pair = r?.pairs.find((x) => x.id === o.id);
   const p = readPicks(o.out, o.round);
-  if (!r || !pair || p.picks[o.id]?.kept !== "plain" || o.id in p.why) return null;
+  if (!r || !pair || p.picks[o.id]?.kept !== "plain" || (!p.open && o.id in p.why)) return null;
   const words = o.words.trim();
   p.why[o.id] = words;
   writeJson(path.join(roundDir(o.out, o.round), "picks.json"), p);
+  // An open round keeps the line with its pick; it goes into taste.md when the round is finished.
+  if (p.open) return null;
   const entry = scoreWhyEntry({ at: o.at ?? new Date(), screen: pair.name, round: r.round, words });
   return entry ? appendTaste(o.root, entry) : null;
 }
