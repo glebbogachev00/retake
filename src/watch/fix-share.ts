@@ -734,18 +734,29 @@ function frames(i) {
 }
 // The camera: both windows always get the same point and scale, so their rows line up. It is
 // centred on what it looks at, never shows past a picture's edge, and keeps all of it in the frame.
+// Moving from step to step it behaves like a person filming: the zoom stays as it is while what it
+// looks at still fits, and a step whose presses are already well inside the frame moves nothing.
+let shot = null;
 function camera(box, most, instant) {
   let t = '';
   // How much of a picture's height its frame shows: the content's extent, or less where the frame
   // is capped to fit the screen.
   const ab = $('afterShell').querySelector('.appbody'), im = $('afterPic');
   const E = ab && im && im.clientHeight ? Math.min(1, ab.clientHeight / im.clientHeight) : (V.extent || 1);
+  let f = 1, tx = 0, ty = 0;
   if (box) {
-    const f = Math.max(1, Math.min(most, 0.96 / box.width, 0.9 * E / box.height));
+    f = Math.max(1, Math.min(most, 0.96 / box.width, 0.9 * E / box.height));
+    if (!instant && shot && most === CAM && box.width * shot.f <= 0.96 && box.height * shot.f <= 0.9 * E) {
+      f = shot.f;
+      const x0 = shot.tx + f * box.x, x1 = shot.tx + f * (box.x + box.width);
+      const y0 = (shot.ty + f * box.y) / E, y1 = (shot.ty + f * (box.y + box.height)) / E;
+      if (x0 >= 0.08 && x1 <= 0.92 && y0 >= 0.08 && y1 <= 0.92) return;
+    }
     const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-    const tx = Math.max(1 - f, Math.min(0, 0.5 - f * cx)), ty = Math.max(E - f, Math.min(0, E / 2 - f * cy));
+    tx = Math.max(1 - f, Math.min(0, 0.5 - f * cx)); ty = Math.max(E - f, Math.min(0, E / 2 - f * cy));
     if (f > 1.001) t = 'translate(' + tx * 100 + '%,' + ty * 100 + '%) scale(' + f + ')';
   }
+  shot = t ? { f, tx, ty } : null;
   for (const k of slots) { const z = $(k + 'Zoom'); z.classList.toggle('instant', !!instant); if (instant) void z.offsetWidth; z.style.transform = t; }
 }
 const union = (bs) => { bs = bs.filter(Boolean); if (!bs.length) return null; const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y)); return { x, y, width: Math.max(...bs.map((b) => b.x + b.width)) - x, height: Math.max(...bs.map((b) => b.y + b.height)) - y }; };
@@ -955,7 +966,7 @@ main{margin:0 auto;width:min(var(--wrap),calc(100% - 56px));padding:clamp(18px,3
 .failwhy{position:absolute;left:10px;bottom:10px;padding:2px 8px;border-radius:4px;background:#fffefa;color:#b5432f;font:650 12px/1.35 var(--sans);box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .shot{cursor:zoom-in;position:relative;display:block;width:100%}.shot:focus-visible{outline-offset:-3px}.capture{display:block;width:100%;height:auto;pointer-events:none}
 /* Each picture sits in a layer that can ease in onto the change; the next picture fades in over it. */
-.zoomer{position:relative;display:block;transform-origin:0 0;transition:transform .65s cubic-bezier(.3,.7,.2,1)}.zoomer.instant{transition:none}
+.zoomer{position:relative;display:block;transform-origin:0 0;transition:transform 1s cubic-bezier(.45,.05,.25,1)}.zoomer.instant{transition:none}
 .capture.next{position:absolute;inset:0;opacity:0}.capture.next.in{opacity:1;transition:opacity .26s cubic-bezier(.75,0,.25,1)}
 .spot{position:absolute;border-radius:7px;pointer-events:none;opacity:0;z-index:2;box-shadow:0 0 0 4000px rgba(251,250,247,.62);transition:opacity .5s ease}.spot.on{opacity:1}.spot.instant{transition:none}
 .spotlit .bracket:not(.main){opacity:.55}

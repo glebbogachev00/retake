@@ -1894,7 +1894,8 @@ function markLayer(stage, media) {
     /** A press where a step touched the screen: on a phone the camera goes there first; the arrow arrives, then
         the ring opens out from the point. */
     press(a, o = {}) {
-      if (narrow()) look(a.x, a.y, 1.35);
+      // A press already well inside the frame moves nothing: the camera does not chase every click.
+      if (narrow()) { const W = stage.clientWidth, H = stage.clientHeight, [px, py] = at(a.x, a.y); if (cam.k !== 1.35 || px < W * 0.2 || px > W * 0.8 || py < H * 0.2 || py > H * 0.8) look(a.x, a.y, 1.35); }
       let c = L.querySelector('.mk-cur');
       if (!c) { c = document.createElement('span'); c.className = 'mk-cur'; c.innerHTML = ARROW + '<i></i>'; L.appendChild(c); }
       const [x, y] = at(a.x, a.y);
