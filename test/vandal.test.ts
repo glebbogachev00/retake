@@ -491,8 +491,9 @@ test("the screen: every state decided, one obvious move, and no versions left", 
   assert.match(r, /data-verdict="broke"/, "what landed, stamped");
   assert.match(r, /data-move="stop"/, "a way out");
   const d = V.view(done);
-  assert.match(d, /TOTAL DAMAGE: 1 thing broke\. 1 held\. Softer than it looks\./, "the receipt's total");
-  assert.match(d.replace(/<[^>]+>/g, ""), /Tried 2\s*·\s*Held 1\s*·\s*Broke 1/, "the counts");
+  assert.match(d.replace(/\u00a0/g, " "), /TOTAL DAMAGE: 1 thing broke\. 1 held\. Softer than it looks\./, "the receipt's total");
+  assert.match(d, /1\u00a0held/, "a number and its word never part at a line's end");
+  assert.match(d.replace(/<[^>]+>/g, "").replace(/\u00a0/g, " "), /Tried 2\s*·\s*Held 1\s*·\s*Broke 1/, "the counts");
   assert.match(d, /still%402x\.png/, "the 2× screenshot");
   assert.match(d, /data-frames=/, "the live screenshot");
   // Once it is over nothing says Live over the picture: the moment's caption sits under it.

@@ -126,7 +126,9 @@
   const leftLine = (M) => M.left && M.left.length ? `<p class="vd-left">${escH(M.left.join(' '))}</p>` : '';
   const ledgerRows = (M) => (M.landed || []).map((x) => `<li class="vd-row" data-n="${x.n}"><span class="vd-w">${escH(x.words)}</span>${stamp(x.verdict)}</li>`).join('');
   const nowLine = (M, cls) => `<p class="vd-now ${cls || ''}" data-typed="${escH(M.now.words)}">${escH(M.now.words)}…</p>${M.wait ? `<p class="vd-small vd-wait">${escH(M.wait)}</p>` : ''}`;
-  const tallyOf = (M, cls) => `<p class="vd-tally ${cls || ''}" aria-live="polite">${escH(M.tallyLine || (M.retrying ? 'Trying again' : 'Nothing back yet'))}</p>`;
+  /** A number and its word never part at a line's end ("4 HELD", "Tried 5"): a no-break space joins them. */
+  const nb = (t) => escH(t).replace(/(\d)\s+(?=\p{L})/gu, '$1\u00a0').replace(/(\p{L})\s+(?=\d)/gu, '$1\u00a0');
+  const tallyOf = (M, cls) => `<p class="vd-tally ${cls || ''}" aria-live="polite">${nb(M.tallyLine || (M.retrying ? 'Trying again' : 'Nothing back yet'))}</p>`;
   const idle = (M) => `<section class="vd-idle"><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1>${M.line ? `<p class="vd-line">${escH(M.line)}</p>` : ''}<div class="vd-moves">${moveBtn(M)}</div>${M.small ? `<p class="vd-small">${escH(M.small)}</p>` : ''}</section>`;
   const refused = (M) => `<section class="vd-idle"><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1><p class="vd-line">${escH(M.line)}</p><div class="vd-moves">${moveBtn(M)}</div>${leftLine(M)}</section>`;
 
@@ -135,12 +137,12 @@
     const R = M.receipt;
     const rows = R.lines.map((c) => `<div class="vd-ln ${c.status}" data-n="${c.n}">`
       + `<p class="vd-ln-top">${stamp(c.again ? 'still' : c.status)}<span class="vd-ln-w">${escH(c.words)}.</span></p>`
-      + `${c.was ? `<p class="vd-ln-of">${escH(c.was)}</p>` : ''}<p class="vd-ln-note">${escH(c.note)}</p><p class="vd-ln-of">${escH(c.title)}</p>`
+      + `${c.was ? `<p class="vd-ln-of">${escH(c.was)}</p>` : ''}<p class="vd-ln-note">${nb(c.note)}</p><p class="vd-ln-of">${escH(c.title)}</p>`
       + (c.status === 'fixed' ? '' : liveShot(M, c, 'full'))
       + '</div>').join('');
     return `<section class="vd-slip" aria-label="Receipt"><p class="vd-slip-h">Vandal</p><p class="vd-c">${escH(M.name)}</p><p class="vd-c vd-dim">${escH(R.when)}</p>`
-      + `<hr><p class="vd-c vd-counts-line">${escH(R.countsLine)}</p><hr>${rows}${rows ? '<hr>' : ''}${R.held ? `<p class="vd-held">${escH(R.held)}</p><hr>` : ''}`
-      + `<p class="vd-total">${escH(R.damage)}</p>${M.stopped ? '<p class="vd-c vd-dim">Stopped before the end.</p>' : ''}${R.leftRows ? `<p class="vd-c vd-dim vd-rows">${escH(R.leftRows)}</p>` : ''}</section>`;
+      + `<hr><p class="vd-c vd-counts-line">${nb(R.countsLine)}</p><hr>${rows}${rows ? '<hr>' : ''}${R.held ? `<p class="vd-held">${nb(R.held)}</p><hr>` : ''}`
+      + `<p class="vd-total">${nb(R.damage)}</p>${M.stopped ? '<p class="vd-c vd-dim">Stopped before the end.</p>' : ''}${R.leftRows ? `<p class="vd-c vd-dim vd-rows">${escH(R.leftRows)}</p>` : ''}</section>`;
   }
 
   // ---------- the screen ----------
