@@ -2,6 +2,14 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.23.0",
+      "date": "2026-12-30",
+      "headline": "The camera moves like a person filming",
+      "notes": [
+        "The camera moves like a person filming: it zooms in once, stays in for the whole scene, glides from one thing to the next at the same zoom, and leaves things alone when they are already in view. It no longer zooms out and straight back in between scenes, steps back out when your demo clicks somewhere it isn't looking, and slow zooms no longer shimmer. Render your takes again to get it; nothing needs recording again."
+      ]
+    },
+    {
       "version": "0.22.0",
       "date": "2026-12-28",
       "headline": "Show your client the fix, and try other versions of a screen",
