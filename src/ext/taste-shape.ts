@@ -33,7 +33,8 @@ export function claudeAsk(model = "opus"): Ask | null {
   };
 }
 
-export type Taste = { taste: string | null; tasteFile: string; rules: string | null; rulesFile: string | null };
+// `picks`: what their choices in the taste score said, screen by screen (taste-score.ts, picksText), when there are any.
+export type Taste = { taste: string | null; tasteFile: string; rules: string | null; rulesFile: string | null; picks?: string | null };
 
 /** The workspace's taste.md and its design rules (watch/<project>/design.md, else watch/design.md), as written. */
 export function readTaste(root: string, projectFolder: string | null = null): Taste {
@@ -55,6 +56,7 @@ export function shapePrompt(t: Taste, html: string, problem?: string): string {
     "Their taste is in two parts:",
     "- TASTE: what they called good and bad, in their own words, while choosing between versions of screens. Much of it is about other screens: carry over what it says about how a screen should look, read and work, never those screens' particular features.",
     "- RULES: the design rules they wrote for everything they make. Anything under a heading that says \"Not yet decided\" is not a rule: never act on it.",
+    "- PICKS: what they chose when shown an original screen beside a version you shaped, with or without words. Where they kept the original, the changes your version made there lost: don't make those changes again, on that screen or one like it, whatever line seems to allow them. Where they kept your version, its changes worked. PICKS outrank TASTE and RULES, because they are what the person did.",
     "",
     "How to shape it:",
     "1. Look at the screenshot first (the screen as it renders at 1440 wide), then read its HTML.",
@@ -78,6 +80,7 @@ export function shapePrompt(t: Taste, html: string, problem?: string): string {
     "",
     block("TASTE (taste.md)", t.taste),
     block("RULES (design.md)", t.rules),
+    block("PICKS (the taste score)", t.picks ?? null),
     block("THE SCREEN'S HTML", html),
   ].join("\n");
 }
@@ -104,7 +107,8 @@ const norm = (s: string) => s.toLowerCase().replace(/[’‘`]/g, "'").replace(/
 /** Where each quote is, word for word (case, curly quotes, emphasis and line breaks aside; an ellipsis may join
     parts of one line): taste.md first, then the rules. A quote found in neither is from no line of theirs. */
 export function checkQuotes(changes: { what: string; quote: string }[], t: Taste): Change[] {
-  const taste = norm(t.taste ?? ""), rules = norm(t.rules ?? "");
+  // A change that rests on their picks quotes the picks: that counts as their taste.
+  const taste = norm([t.taste ?? "", t.picks ?? ""].join("\n")), rules = norm(t.rules ?? "");
   return changes.map((c) => {
     const q = c.quote.replace(/^["“”'‘’\s]+|["“”'‘’\s.]+$/g, "");
     const parts = q.split(/…|\.\.\./).map(norm).filter((p) => p.length >= 3);
@@ -230,7 +234,8 @@ export type ShapeResult = { input: string; shaped: string; before: string; after
  * address → `outputs/taste/<name>.shaped.html`), its two pictures in `outputs/taste/<name>/`, and what changed.
  */
 export async function shapeScreen(o: { root: string; out: string; input: string; ask?: Ask; projectFolder?: string | null }): Promise<ShapeResult> {
-  const taste = readTaste(o.root, o.projectFolder ?? null);
+  const { picksText } = await import("./taste-score.js");
+  const taste = { ...readTaste(o.root, o.projectFolder ?? null), picks: picksText(o.out) };
   if (!taste.taste && !taste.rules) throw new Error(`there is no taste here yet: ${tasteFile(o.root)} is written when you pick between versions of a screen with Retake Prototype`);
   const ask = o.ask ?? claudeAsk();
   if (!ask) throw new Error("shaping needs the claude CLI signed in on this machine (it uses your own subscription, never a key)");

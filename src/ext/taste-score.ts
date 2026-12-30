@@ -66,6 +66,40 @@ export function scoreSentence(out: string, n: number): string | null {
   return `Shaped with your taste: kept ${t.kept} of ${t.of}.${last ? ` Last round: ${last.kept} of ${last.of}.` : ""}`;
 }
 
+/** What the person's picks said, screen by screen, over the last few finished rounds: where they kept the original,
+    what the shaped version had done there (so it is not done again), and where they kept the shaped one, what worked.
+    Every pick counts, with or without a line of why. Null before any round is finished. */
+export function picksText(out: string, rounds = 3): string | null {
+  const done = listRounds(out).map((n) => ({ n, r: readRound(out, n), p: readPicks(out, n) }))
+    .filter((x): x is { n: number; r: Round; p: Picks } => !!x.r && tally(x.r, x.p).done).slice(-rounds);
+  if (!done.length) return null;
+  const screens = new Map<string, { name: string; kept: Record<Side, number[]>; last: Partial<Record<Side, { n: number; changes: string[] }>>; why: string[] }>();
+  for (const { n, r, p } of done) for (const x of r.pairs) {
+    const k = p.picks[x.id]?.kept;
+    if (!k) continue;
+    const s = screens.get(x.id) ?? { name: x.name, kept: { plain: [], shaped: [] }, last: {}, why: [] };
+    s.kept[k].push(n);
+    s.last[k] = { n, changes: x.changes.map((c) => c.what).filter(Boolean).slice(0, 6) };
+    const w = (p.why[x.id] ?? "").trim();
+    if (w) s.why.push(`round ${n}: “${w}”`);
+    screens.set(x.id, s);
+  }
+  const rs = (ns: number[]) => ns.length === 1 ? `round ${ns[0]}` : `rounds ${ns.slice(0, -1).join(", ")} and ${ns.at(-1)}`;
+  const out_: string[] = [];
+  for (const s of screens.values()) {
+    out_.push(`${s.name}:`);
+    if (s.kept.plain.length) {
+      out_.push(`- They kept the original in ${rs(s.kept.plain)}${s.why.length ? `, saying ${s.why.join("; ")}` : ""}. What your version did there that lost (round ${s.last.plain!.n}):`);
+      for (const c of s.last.plain!.changes) out_.push(`  - ${c}`);
+    }
+    if (s.kept.shaped.length) {
+      out_.push(`- They kept your version in ${rs(s.kept.shaped)}. What it did that worked (round ${s.last.shaped!.n}):`);
+      for (const c of s.last.shaped!.changes) out_.push(`  - ${c}`);
+    }
+  }
+  return out_.join("\n");
+}
+
 /** Which side the shaped screen is on, pair by pair: a fair coin each time, recorded in round.json as it fell. */
 export function sides(n: number, rng: () => number = Math.random): Side[] {
   return Array.from({ length: n }, () => (rng() < 0.5 ? "shaped" : "plain"));
@@ -129,7 +163,7 @@ export async function prepareRound(o: { root: string; out: string; ask: Ask; rng
   await ensurePlain({ out: o.out, ask: o.ask, bench, log: o.log });
   const n = (listRounds(o.out).at(-1) ?? 0) + 1;
   const dir = roundDir(o.out, n);
-  const taste = readTaste(o.root);
+  const taste = { ...readTaste(o.root), picks: picksText(o.out) };
   const hash = tasteHash(o.root);
   const coin = sides(bench.length, o.rng);
   const browser = await launchChromium({ headless: true });

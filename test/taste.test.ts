@@ -10,8 +10,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
-import { brokenWhy, checkQuotes, parseShaped, type Shot, type Taste } from "../src/ext/taste-shape.js";
-import { ensurePlain, finish, listRounds, pick, picture, plainFile, prepareRound, readPicks, readRound, roundDir, scoreSentence, sides, tally, why, type Picks, type Round } from "../src/ext/taste-score.js";
+import { brokenWhy, checkQuotes, parseShaped, shapePrompt, type Shot, type Taste } from "../src/ext/taste-shape.js";
+import { ensurePlain, finish, listRounds, pick, picksText, picture, plainFile, prepareRound, readPicks, readRound, roundDir, scoreSentence, sides, tally, why, type Picks, type Round } from "../src/ext/taste-score.js";
 import { scoreServer } from "../src/ext/taste-page.js";
 import { tasteFile } from "../src/prototype/taste.js";
 import { earlierRounds, readTaste } from "../src/ui/prototype-tab.js";
@@ -219,4 +219,18 @@ test("the outlines mark only the text one side has, on that side, a few at most"
   // Spots close together join; at most twelve stay.
   assert.equal(gather([{ x: 0, y: 0, w: 10, h: 10 }, { x: 15, y: 0, w: 10, h: 10 }]).length, 1);
   assert.equal(gather(Array.from({ length: 30 }, (_, i) => ({ x: 0, y: i * 100, w: 10, h: 10 }))).length, 12);
+});
+
+test("every finished pick goes back into the shaping, with or without a why: what lost, and what worked", () => {
+  const out = tmp();
+  round(out, 1, [["a", "plain"], ["b", "shaped"]], { a: "plain", b: "shaped" });
+  const r = readRound(out, 1)!;
+  r.pairs[0].changes = [{ what: "Cut the line that explains the form.", quote: null, from: null }];
+  r.pairs[1].changes = [{ what: "Removed the unread badges.", quote: null, from: null }];
+  fs.writeFileSync(path.join(roundDir(out, 1), "round.json"), JSON.stringify(r));
+  const t = picksText(out)!;
+  assert.match(t, /kept the original in round 1\. What your version did there that lost[^\n]*\n  - Cut the line that explains the form\./);
+  assert.match(t, /kept your version in round 1\. What it did that worked[^\n]*\n  - Removed the unread badges\./);
+  assert.equal(picksText(tmp()), null, "no finished round, no picks");
+  assert.ok(shapePrompt({ taste: null, tasteFile: "", rules: null, rulesFile: null, picks: t }, "<html></html>").includes("Cut the line that explains the form."));
 });
