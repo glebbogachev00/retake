@@ -20,7 +20,7 @@ import { execFileSync, execSync, spawn } from "node:child_process";
 import YAML from "yaml";
 import type { BrowserContext, Page } from "playwright";
 import { recordPage, moveCursorToPoint, type PageRecorder } from "testreel";
-import { expandEnv, signInAt, resolve, type Manifest, type Point, type Resolved, type Seed, type Step, type Stub } from "./manifest.js";
+import { expandEnv, signInAt, resolve, usesCamera, type Manifest, type Point, type Resolved, type Seed, type Step, type Stub } from "./manifest.js";
 import { ffmpegBin, videoDuration } from "./media-bin.js";
 import { assessActionProof, proofMatches, snapshotActionProof, waitForActionProof } from "./action-proof.js";
 
@@ -48,7 +48,7 @@ export type TimelineEntry = {
       goes to it instead of keeping the shot's steady zoom. `focusSet`: the
       scene named its own focus, so the camera stays on it whatever the scene
       does (auto focus lets go when the demo acts somewhere else). */
-  camera?: { zoom: number; box: { x: number; y: number; width: number; height: number }; focus: string; holdMs?: number; easeMs?: number; zoomSet?: boolean; focusSet?: boolean; lines?: number[][] };
+  camera?: { zoom: number; box: { x: number; y: number; width: number; height: number }; focus: string; holdMs?: number; easeMs?: number; zoomSet?: boolean; focusSet?: boolean; lines?: number[][]; textPx?: number };
   /** The scene said `camera: static`: the camera is wide for all of it. */
   cameraStatic?: boolean;
   /** Where the step acted on the page (video px), so the camera can follow it
@@ -61,6 +61,8 @@ export type TimelineEntry = {
       y1], video px), so the camera's top and bottom edges can sit between
       them instead of cutting one in half. */
   lines?: number[][];
+  /** The size of the text there (video px), to decide whether it needs a zoom to be read. */
+  textPx?: number;
   /** Callout-only: the box the ring is drawn around (video px) and its label. */
   callout?: { box: { x: number; y: number; width: number; height: number }; label?: string; ms: number };
 };
@@ -639,7 +641,7 @@ export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
   const rawDir = fs.mkdtempSync(path.join(os.tmpdir(), `retake-${m.name}-`));
   const q = resolve(m);
   // Only a demo that uses the camera pays for noting where each step acts.
-  const followCamera = m.camera !== "static" || m.steps.some((s) => s.action === "scene" && !!s.camera && s.camera !== "static");
+  const followCamera = usesCamera(m);
   log(`preset ${q.name} · canvas ${q.width}×${q.height} · viewport ${q.viewport.width}×${q.viewport.height} @ ${q.fps}fps · page scale ${q.scale}×`);
 
   if (!opts.skipSeed) {
@@ -947,6 +949,7 @@ export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
           const b = ctx.where.box, k = q.scale; // page px → video px, as resolveCamera does
           entry.lands = { x: b.x * k, y: b.y * k, width: b.width * k, height: b.height * k };
           if (ctx.where.lines) entry.lines = scaleLines(ctx.where.lines, k);
+          if (ctx.where.text) entry.textPx = ctx.where.text * k;
         }
         if (ctx.where?.scrolled !== undefined) entry.scrolled = ctx.where.scrolled * q.scale;
       } catch (e) {
@@ -1140,6 +1143,31 @@ export function autoFocus(steps: Step[], index: number): string | undefined {
   return undefined;
 }
 
+/** The size of the text a viewer has to read in an element (CSS px): the
+    font size most of its characters are set in, so a footnote does not decide
+    for a form. A field or a button with no text of its own uses its own font.
+    Runs in the page. */
+export function textSizeOf(el: Element): number {
+  const sizes: [number, number][] = [];
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n && sizes.length < 500; n = walk.nextNode()) {
+    const text = (n.textContent ?? "").trim();
+    const parent = n.parentElement;
+    if (!text || !parent || parent.getClientRects().length === 0) continue;
+    sizes.push([parseFloat(getComputedStyle(parent).fontSize) || 16, text.length]);
+  }
+  for (const f of Array.from(el.querySelectorAll("input, select, textarea")).concat(el.matches("input, select, textarea, button") ? [el] : [])) {
+    const v = (f as HTMLInputElement).value ?? "";
+    sizes.push([parseFloat(getComputedStyle(f).fontSize) || 16, Math.max(8, v.length)]);
+  }
+  if (!sizes.length) return parseFloat(getComputedStyle(el).fontSize) || 16;
+  sizes.sort((a, b) => a[0] - b[0]);
+  const total = sizes.reduce((t, x) => t + x[1], 0);
+  let seen = 0;
+  for (const [size, n] of sizes) { seen += n; if (seen >= total / 2) return size; }
+  return sizes[sizes.length - 1][0];
+}
+
 /** The lines of text, controls and rows on screen ([x0, y0, x1, y1], page
     px): what a camera edge must not cut in half. Runs in the page. */
 export function linesOnScreen(): number[][] {
@@ -1183,7 +1211,8 @@ async function resolveCamera(page: Page, m: Manifest, q: Resolved, step: Extract
     const box = { x: raw.x * k, y: raw.y * k, width: raw.width * k, height: raw.height * k };
     const own = typeof step.camera === "object" ? step.camera : undefined;
     const lines = await page.evaluate(linesOnScreen).then((ls) => scaleLines(ls, k)).catch(() => undefined);
-    return { zoom, box, focus, holdMs, easeMs, zoomSet: own?.zoom ? true : undefined, focusSet: own && "focus" in own && own.focus ? true : undefined, lines };
+    const text = await page.locator(focus).first().evaluate(textSizeOf, undefined, { timeout: 500 }).catch(() => undefined);
+    return { zoom, box, focus, holdMs, easeMs, zoomSet: own?.zoom ? true : undefined, focusSet: own && "focus" in own && own.focus ? true : undefined, lines, textPx: text === undefined ? undefined : text * k };
   } catch {
     return undefined;
   }
@@ -1383,7 +1412,7 @@ type StepCtx = {
   fast?: boolean;
   /** Set while on camera when the demo uses the camera: runStep writes where
       the step acted (page px) and how far a scroll moved the page. */
-  where?: { box?: { x: number; y: number; width: number; height: number }; scrolled?: number; lines?: number[][] };
+  where?: { box?: { x: number; y: number; width: number; height: number }; scrolled?: number; lines?: number[][]; text?: number };
 };
 
 /** Log several short cursor segments instead of one start/end teleport. The
@@ -1427,7 +1456,11 @@ export async function runStep(rec: PageRecorder, page: Page, step: Step, m: Mani
     if (!ctx.where) return;
     try {
       const b = await page.locator(selector).first().boundingBox({ timeout: 300 });
-      if (b) { ctx.where.box = b; ctx.where.lines = await page.evaluate(linesOnScreen); }
+      if (b) {
+        ctx.where.box = b;
+        ctx.where.lines = await page.evaluate(linesOnScreen);
+        ctx.where.text = await page.locator(selector).first().evaluate(textSizeOf, undefined, { timeout: 300 }).catch(() => undefined);
+      }
     } catch { /* not followed */ }
   };
   if ((step.action === "click" || step.action === "type" || step.action === "fill" || step.action === "hover" || step.action === "select" || step.action === "upload" || step.action === "download") && "selector" in step && step.selector) await lands(step.selector);

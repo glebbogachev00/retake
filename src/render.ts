@@ -291,34 +291,62 @@ export function captionWindows(take: Take): { text: string; from: number; to: nu
 export type CameraKey = { t: number; z: number; cx: number; cy: number };
 
 /* How the camera moves when the person has not said. Chosen by watching
-   renders of real takes side by side, not by arithmetic:
-   - a move in or across takes about a second, a move back out a little
-     longer, so the camera settles in and drifts out like a person's hands;
-   - nothing moves for less than the eye can follow, and the camera rests
-     between moves, so one move reads as one idea;
-   - an unfocused stretch shorter than GAP is held, not zoomed out and back. */
+   renders of real takes side by side, with Gleb's words as the brief: zoom
+   only when the words would not be readable otherwise; when it does, few
+   moves, slow ones, and never in, out, in, out.
+   - going in takes about 1.8 s and coming back out about 2.3 s, pans 1.5 to
+     2.5 s by distance, all eased at both ends, with a rest between moves;
+   - one zoom cycle per BUDGET seconds at most; needs close in time share one
+     shot that holds and pans;
+   - a shot that cannot hold MINSHOT before it has to go out is not made, and
+     after going out the camera stays out at least GAP. */
 const CAM = {
-  in: 1.1,
-  pan: 1.0,
-  panMax: 1.5,
-  out: 1.4,
+  in: 1.8,
+  out: 2.3,
+  pan: 1.5,
+  panMax: 2.5,
   minMove: 0.6,
   calm: 0.8,
   /** A shot that cannot hold at least this long is not made: the camera stays wide. */
   minShot: 2.5,
+  /** The least time out between two shots, and the longest quiet stretch a shot holds through. */
   gap: 3.0,
+  /** At most one zoom cycle starts in this many seconds (a person's own camera excepted). */
+  budget: 15,
+  /** Two needs this close in time share one shot. */
+  merge: 8,
   /** A target this far inside the frame (fraction of the frame) needs no move. */
   dead: 0.08,
   /** A reframe shorter than this (fraction of the frame) is not worth making. */
   nudge: 0.05,
-  /** Go tighter mid-shot only for a real difference in zoom. */
-  push: 0.2,
-  margin: 28,
+  /** Room kept around a target, as a fraction of the picture's width. */
+  margin: 0.025,
   /** A page scroll shorter than this (fraction of the frame's height) leaves the shot as it is. */
   scroll: 0.2,
   /** How far ahead the framing looks for the demo's next places, to have them in frame already. */
   ahead: 4.0,
+  /** A place this far from the frame's centre (fraction of the frame) is far:
+      reached by pulling back and pushing in, not by a long pan at full zoom. */
+  far: 0.45,
+  /** The widest a pull-back between two far places goes. */
+  mid: 1.12,
+  /** A needed zoom smaller than this is not worth a move. */
+  least: 1.08,
 };
+
+/** The font size (output px) that reads without effort in the finished video.
+ *
+ * What matters is how big the words are where the video is watched: 12 CSS
+ * px is about the smallest UI text people read comfortably (the caption sizes
+ * of Apple's and Google's systems are 11 to 12). A landscape video is watched
+ * in a player about 1100 px wide on a laptop; a square or vertical one full
+ * width on a phone, about 390 px. So a 1080p landscape needs 21 px text in
+ * the file, and a 1080×1920 vertical 33 px: the same page can need no zoom in
+ * one and a zoom in the other, which is right. */
+export function readablePx(outW: number, outH: number): number {
+  const watchedAt = outW > outH * 1.2 ? 1100 : 390;
+  return 12 * outW / watchedAt;
+}
 
 /** Steps that happen somewhere on the page, which the viewer must see. */
 const ACTIVE = new Set(["click", "drag", "fill", "hover", "keyboard", "navigate", "scroll", "select", "type", "upload", "download", "zoom"]);
@@ -370,191 +398,214 @@ export function cameraAt(keys: CameraKey[], t: number, W: number, H: number): { 
 
 type Framing = { z: number; cx: number; cy: number };
 type Box = { x: number; y: number; width: number; height: number };
-/** A stretch of the take the camera treats as one thing: a scene's start, or
-    a step inside it the camera follows or cannot place. */
-type Seg = {
-  t0: number;
-  next: number;
-  frame?: Framing & { box: Box; lines?: number[][] };
-  /** A step's landing place: followed inside a shot, never the start of one. */
-  follow?: boolean;
-  /** Part of a scene with no focus of its own. */
-  gap?: boolean;
-  /** Something happens here the camera cannot place: wide by t0. */
-  active?: boolean;
-  /** The scene said `camera: static`. */
-  still?: boolean;
+/** A place the camera may look: a scene's focus, or a step the demo acts on. */
+type Target = {
+  t: number;
+  box: Box;
+  lines?: number[][];
+  /** The zoom its words need to be read (1: readable as it is). */
+  need: number;
+  /** The deepest zoom that still keeps it whole with room around it. */
+  fitZ: number;
+  sceneEnd: number;
   ease?: number;
   hold?: number;
+  /** The person's own camera for the scene: it wins over readability and budget. */
+  asked?: boolean;
   zoomSet?: boolean;
 };
+/** Where the camera has to be wide: a step it cannot place, a static scene. */
+type Blind = { t: number; until: number };
+
+/** How the finished video shows the take: output px per recorded px, and the
+    text size that reads at the output (see readablePx). */
+export type CameraView = { scale: number; readPx: number };
 
 /** Camera choreography in output time, as a person filming would do it.
  *
- * A run of focused scenes is ONE shot: the camera goes in once, pans from
- * target to target at a steady zoom, and changes zoom only when the next
- * target will not fit. A target already well inside the frame is not chased.
- * It stays in for the whole of each scene, and goes back out only before an
- * unfocused stretch long enough to matter, or before the end; a short gap is
- * held, never zoomed out and straight back in, and after going out it stays
- * out for at least `gap` before going in again. Moves are slow, eased at both
- * ends, never overlap, and the camera rests between them. A shot that cannot
- * hold `minShot` before it has to go out again is not made. While the demo
- * keeps acting on steps the take placed, the shot goes on and follows them,
- * and each framing takes in the next few places it will act. Frame edges sit
- * between lines of text and rows, not through them.
+ * The camera goes in only where the words would not be readable in the
+ * finished video otherwise, and only as far as reading needs (a person's own
+ * `camera: { zoom | focus }` excepted). Needs close in time are one shot that
+ * holds and pans from place to place; a target already in frame is not
+ * chased, and each framing takes in the next places the demo acts. A far
+ * target that needs the zoom too is reached by pulling back slowly, travelling
+ * and pushing in; a far one that does not ends the shot. At most one zoom
+ * cycle per `budget` seconds, never one that cannot hold `minShot`, and after
+ * going out the camera stays out `gap`. Where the demo acts somewhere the
+ * take did not place (an older take, a navigation, a big scroll), the camera
+ * is wide by then. The take always ends wide.
  *
- * The demo's own steps are followed: where a take recorded where a step
- * acted (`lands`), the camera pans there if it is not already in view (or
- * goes in on it, in a focused scene that acts at once); a small scroll is
- * ignored. A step it cannot place (an older take, a
- * navigation, a big scroll) needs the wide shot by the moment it starts.
- *
- * What the person wrote for a scene still wins: its zoom, its easeMs for the
- * moves into and out of it, its holdMs (hold that long, then back to wide,
- * unless the next scene is focused), its own focus (held whatever the scene
- * does), and `camera: static` keeps it wide.
+ * Without `view` (an older caller), a focus needs its recorded zoom.
  */
-export function cameraKeys(take: Take, W: number, H: number): { keys: CameraKey[]; count: number } {
+export function cameraKeys(take: Take, W: number, H: number, view?: CameraView): { keys: CameraKey[]; count: number } {
   const sc = scenes(take);
   const end = Math.max(0, take.duration - take.trimBefore);
   const wide: Framing = { z: 1, cx: W / 2, cy: H / 2 };
-  const fit = (b: Box, cap: number) => Math.min(cap, W / (b.width + 2 * CAM.margin), H / (b.height + 2 * CAM.margin));
-  const segs: Seg[] = [];
+  const m = CAM.margin * W;
+  const fit = (b: Box) => Math.min(3, W / (b.width + 2 * m), H / (b.height + 2 * m));
+  const needFor = (textPx: number | undefined, fallback: number) =>
+    view && textPx ? view.readPx / (textPx * view.scale) : view ? 1 : fallback;
+  const targets: Target[] = [];
+  const blinds: Blind[] = [];
   sc.forEach((s, index) => {
     const rawNext = sc[index + 1]?.start ?? take.duration;
     // A scene whose whole interval was removed by the head trim cannot affect
-    // the retained camera. Keeping it would clamp both ends to t=0 and leave
-    // its zoom target as the final key forever.
+    // the retained camera.
     if (rawNext <= take.trimBefore) return;
     const t0 = Math.max(0, s.start - take.trimBefore);
-    let frame: Seg["frame"];
-    if (s.camera) {
-      const b = s.camera.box;
-      const f = fit(b, s.camera.zoom);
-      if (f < 1.08) s.camera = undefined; // focus already fills the frame; moving would only distract
-      else {
-        const z = Math.round(f * 100) / 100;
-        s.camera.zoom = z; // proof log records the crop-safe zoom actually used
-        frame = { z, ...place(b, z, s.camera.lines, W, H), box: b, lines: s.camera.lines };
-      }
-    }
+    const next = Math.min(end, Math.max(t0, rawNext - take.trimBefore));
+    if (s.cameraStatic) { blinds.push({ t: t0, until: next }); return; }
     const cam = s.camera;
     const ease = cam?.easeMs !== undefined ? Math.max(0.2, cam.easeMs / 1000) : undefined;
-    segs.push({ t0, next: end, frame, gap: !frame, still: !!s.cameraStatic, ease, hold: cam?.holdMs, zoomSet: !!cam?.zoomSet });
+    if (cam) {
+      const f = fit(cam.box);
+      if (f < CAM.least || (cam.zoomSet && cam.zoom < CAM.least)) s.camera = undefined; // focus already fills the frame
+      else {
+        const asked = !!(cam.zoomSet || cam.focusSet);
+        const need = asked ? cam.zoom : needFor(cam.textPx, cam.zoom);
+        cam.zoom = Math.round(Math.max(1, Math.min(need, f)) * 100) / 100; // the proof log records what is used
+        targets.push({ t: t0, box: cam.box, lines: cam.lines, need, fitZ: f, sceneEnd: next, ease, hold: cam.holdMs, asked, zoomSet: !!cam.zoomSet });
+      }
+    }
     if (cam?.focusSet) return; // the person's own focus holds whatever the scene does
     for (const e of take.timeline) {
       if (!ACTIVE.has(e.action) || e.start < s.start || e.start >= rawNext) continue;
       if (cam && e.summary.includes(cam.focus)) continue; // acting on the focus: already in frame
       if (e.action === "scroll" && e.scrolled !== undefined && Math.abs(e.scrolled) <= CAM.scroll * H) continue;
       const at = Math.max(t0, e.start - take.trimBefore);
-      const b = e.lands;
-      // In a focused scene a step is framed at the scene's zoom; between
-      // scenes it only has to fit, since it never pulls the camera closer.
-      const z = b ? Math.round(fit(b, frame ? frame.z : 3) * 100) / 100 : 0;
-      if (b && z >= 1.08) {
-        segs.push({ t0: at, next: end, frame: { z, ...place(b, z, e.lines, W, H), box: b, lines: e.lines }, follow: true, gap: !frame, ease });
+      if (e.lands && fit(e.lands) >= 1) {
+        targets.push({ t: at, box: e.lands, lines: e.lines, need: needFor(e.textPx, 1), fitZ: fit(e.lands), sceneEnd: next, ease });
         continue;
       }
-      // Nowhere the camera can place: wide from here to the scene's end.
-      segs.push({ t0: at, next: end, gap: true, active: true });
+      blinds.push({ t: at, until: next }); // nowhere the camera can place: wide to the scene's end
       break;
     }
   });
-  for (let i = 0; i < segs.length; i++) segs[i].next = Math.max(segs[i].t0, segs[i + 1]?.t0 ?? end);
-  // Frame what comes next too: each target takes in the places the demo acts
-  // on in the next few seconds while they still fit at its zoom, so the next
-  // control (a Save button) is already in frame before it is pressed.
-  for (let i = 0; i < segs.length; i++) {
-    const f = segs[i].frame;
-    if (!f) continue;
-    let box = f.box;
-    for (let k = i + 1; k < segs.length && segs[k].t0 <= segs[i].t0 + CAM.ahead && !segs[k].active && !segs[k].still; k++) {
-      const nb = segs[k].frame?.box;
-      if (!nb) continue;
-      const u = union(box, nb);
-      if (fit(u, f.z) < f.z - 0.001) break;
-      box = u;
-    }
-    if (box !== f.box) segs[i].frame = { ...f, ...place(box, f.z, f.lines, W, H), box };
-  }
-
-  // A stretch with no focus of its own, between two focused ones, is held when
-  // it is short, nothing in it needs the wide shot, nobody asked for it to be
-  // wide, and the scene before did not ask to let go.
-  // A step the take placed counts as focus too: while the demo keeps acting
-  // on placed things the shot goes on and follows, it is not a gap.
-  const focus = (i: number) => !!segs[i]?.frame && (!segs[i].gap || !!segs[i].follow);
-  const held = segs.map(() => false);
-  for (let i = 0; i < segs.length; i++) {
-    if (focus(i)) continue;
-    let j = i;
-    while (j + 1 < segs.length && !focus(j + 1)) j++;
-    const run = segs.slice(i, j + 1);
-    const hold = focus(i - 1) && focus(j + 1) && segs[i - 1].hold === undefined
-      && segs[j + 1].t0 - segs[i].t0 < CAM.gap && run.every((x) => !x.still && !x.active);
-    for (let k = i; k <= j; k++) held[k] = hold;
-    i = j;
-  }
-  const stillIn = (i: number) => i < segs.length && (focus(i) || held[i]);
+  targets.sort((a, b) => a.t - b.t);
+  const deep = (x: Target) => Math.min(x.need, x.fitZ) >= CAM.least;
+  const blindIn = (a: number, b: number) => blinds.find((x) => x.t > a - 0.001 && x.t <= b + 0.001 && x.until > x.t)
+    ?? blinds.find((x) => x.t <= a && x.until > a);
 
   const keys: CameraKey[] = [];
-  let cur: Framing = wide;
-  let at = 0; // when the camera arrived at `cur`
-  let free = 0; // the earliest the next move may start
-  let reenter = 0; // the earliest the camera may go back in after going out
-  let inShot = false;
-  let count = 0;
+  let cur: Framing = wide, curBox: Box | undefined;
+  let at = 0, free = 0, reenter = 0, lastIn = -Infinity, count = 0;
   const move = (start: number, dur: number, to: Framing) => {
     keys.push({ t: start, ...cur }, { t: start + dur, ...to });
     cur = to;
     at = start + dur;
     free = at + CAM.calm;
   };
-  for (const [i, sg] of segs.entries()) {
-    if (!sg.frame || !stillIn(i)) continue;
-    if (!sg.follow) count++;
-    if (sg.follow && sg.gap && !inShot) continue; // between scenes a step is followed, never the start of a shot
-    const out = sg.ease ?? CAM.out;
-    // How long this shot may last: to where it has to be wide again (the
-    // first stretch it does not cover), and to a moment that needs the wide
-    // shot or the end of the take.
-    let j = i + 1;
-    while (stillIn(j)) j++;
-    const last = j >= segs.length;
-    const shotEnd = last ? end : segs[j].t0;
-    let limit = last ? end : Infinity;
-    for (let k = j; k < segs.length && !stillIn(k); k++) if (segs[k].active || segs[k].still) { limit = segs[k].t0; break; }
-    const to = inShot ? reframe(cur, sg.frame, !!sg.zoomSet, !!sg.follow, W, H) : { z: sg.frame.z, cx: sg.frame.cx, cy: sg.frame.cy };
-    if (to) {
-      const start = Math.max(sg.t0, free, inShot ? 0 : reenter);
-      const dur = sg.ease ?? (inShot ? panTime(cur, to, W) : CAM.in);
-      // A scene over before the camera could start toward it is let go, and
-      // so is a move with no room to land, rest and still leave in time; a
-      // shot is only begun if it can hold minShot before it has to go out.
-      // A target the next one takes over from before the camera is half way
-      // there is skipped: the camera goes straight to where the demo acts.
-      const overtaken = stillIn(i + 1) && start + dur / 2 > sg.next;
-      const room = inShot ? start + dur + CAM.calm + out <= limit : start + dur + CAM.minShot + out <= Math.min(limit, shotEnd);
-      if (!overtaken && room && start < sg.next && start + dur + CAM.calm + CAM.minMove <= end) {
-        move(start, dur, to);
-        inShot = true;
-      }
+  const frameAt = (x: Target, z: number, also: Target[]): Framing & { box: Box } => {
+    // Take in the next places the demo acts while they still fit.
+    let box = x.box;
+    for (const y of also) {
+      if (y.t > x.t + CAM.ahead) break;
+      const u = union(box, y.box);
+      if (fit(u) < z - 0.001) break;
+      box = u;
     }
-    if (!inShot || stillIn(i + 1)) continue;
-    // The shot ends here: back to wide before the next scene, or the end.
-    const until = segs[i + 1]?.t0 ?? end;
-    const wideBy = last ? Infinity : limit;
-    let start = sg.hold !== undefined
-      ? Math.max(at, sg.t0) + sg.hold / 1000
-      : Math.max(at + CAM.calm, until - out, free);
-    if (sg.hold === undefined && start + out > wideBy) start = Math.max(at, wideBy - out);
-    // Never leave the last frame zoomed in: near the end the hold and then
-    // the ease shorten to fit (every move left room for both).
-    if (start + out > end) start = Math.max(at + CAM.calm, end - out);
-    move(start, end - start < out ? end - start : out, wide);
+    return { z, ...place(box, z, x.lines, W, H), box };
+  };
+
+  let i = 0;
+  while (i < targets.length) {
+    const first = targets[i];
+    if (!deep(first) || (!first.asked && first.t < lastIn + CAM.budget)) { i++; continue; }
+    // The shot: this need, the needs close enough to share it, and the places
+    // the demo acts on in between, until the camera has to or may go out.
+    const shot: Target[] = [first];
+    let until = first.sceneEnd;
+    let lastNeedT = first.t;
+    let j = i + 1;
+    for (; j < targets.length; j++) {
+      const y = targets[j], prev = shot[shot.length - 1];
+      const blind = blindIn(prev.t, y.t);
+      if (blind) { until = Math.min(until, blind.t); break; }
+      if (deep(y) && (y.t - lastNeedT <= CAM.merge || y.t < first.t + CAM.budget)) { shot.push(y); lastNeedT = y.t; until = y.sceneEnd; continue; }
+      // Within the scenes the shot covers, the demo's next place is followed
+      // whenever it comes; past them, only after a short quiet stretch.
+      if (deep(y) || (y.t >= until && y.t - until >= CAM.gap)) break;
+      // A place that needs no zoom is followed while it is near; a far one ends the shot.
+      const zNow = Math.min(...shot.filter(deep).map((x) => Math.min(x.need, x.fitZ)), ...[cur.z > 1 ? cur.z : 3]);
+      const vw = W / zNow, vh = H / zNow;
+      const pb = prev.box, yb = y.box;
+      if (Math.abs((yb.x + yb.width / 2) - (pb.x + pb.width / 2)) > vw * CAM.far || Math.abs((yb.y + yb.height / 2) - (pb.y + pb.height / 2)) > vh * CAM.far) { until = Math.min(until, y.t); break; }
+      shot.push(y);
+      until = Math.max(until, y.sceneEnd);
+    }
+    const blindAfter = blinds.filter((x) => x.t >= first.t).map((x) => x.t);
+    until = Math.min(until, end, ...blindAfter.filter((t) => t >= shot[shot.length - 1].t));
+    const z = Math.min(Math.max(...shot.filter(deep).map((x) => x.need)), first.fitZ);
+    const zIn = first.zoomSet ? first.need : z;
+    const inDur = first.ease ?? CAM.in, outDur = shot[shot.length - 1].ease ?? CAM.out;
+    const start = Math.max(first.t, free, reenter, ...blinds.filter((x) => x.t <= first.t).map((x) => x.until));
+    if (start >= first.sceneEnd && shot.length === 1 || start + inDur + CAM.minShot + outDur > until + 1e-9 || start + inDur + CAM.calm + CAM.minMove > end) {
+      i = Math.max(i + 1, j); // no room to hold: stay wide
+      continue;
+    }
+    // In.
+    const later = targets.slice(i + 1, j);
+    move(start, inDur, frameAt(first, Math.max(CAM.least, zIn), later));
+    curBox = frameAt(first, cur.z, later).box;
+    lastIn = start;
+    count += shot.filter(deep).length;
+    // Across the shot.
+    for (let k = 1; k < shot.length; k++) {
+      const y = shot[k];
+      const rest = targets.slice(targets.indexOf(y) + 1, j);
+      // The zoom stays as it is, unless this place will not fit, or needs a
+      // closer look to be read (then only as close as that).
+      const yz = y.zoomSet ? y.need : deep(y) ? Math.min(Math.max(cur.z, y.need), y.fitZ) : Math.min(cur.z, y.fitZ);
+      const f = frameAt(y, yz, rest);
+      const to = reframe(cur, f, !!y.zoomSet || yz > cur.z + 0.1, W, H);
+      if (!to) continue;
+      const nextT = shot[k + 1]?.t ?? until;
+      const vw = W / cur.z, vh = H / cur.z;
+      // Far: wholly outside the frame the camera is on, or a long way across it.
+      const fx0 = cur.cx - vw / 2, fy0 = cur.cy - vh / 2, yb = y.box;
+      const outside = yb.x >= fx0 + vw || yb.x + yb.width <= fx0 || yb.y >= fy0 + vh || yb.y + yb.height <= fy0;
+      const far = outside || Math.abs(to.cx - cur.cx) >= vw * CAM.far || Math.abs(to.cy - cur.cy) >= vh * CAM.far;
+      if (far && deep(y) && curBox && cur.z - 0.15 >= CAM.mid) {
+        // Pull back slowly to see both, travel, push in.
+        // Never all the way out: a pull-back keeps a little zoom, so it reads
+        // as one move across, not as out and in again.
+        const both = union(curBox, f.box);
+        const zMid = Math.max(CAM.mid, Math.min(fit(both), cur.z - 0.15));
+        // Both in view when they fit; otherwise the place the demo goes to is.
+        const mid = { z: zMid, ...centreOn(fit(both) >= zMid ? both : f.box, zMid, W, H) };
+        const s1 = Math.max(free, y.t - CAM.out * 0.6);
+        const s2 = s1 + CAM.out + CAM.calm;
+        if (s2 + CAM.in + CAM.calm + outDur <= until && s2 + CAM.in <= nextT + 0.3) {
+          move(s1, CAM.out, mid);
+          move(s2, CAM.in, to);
+          curBox = f.box;
+          continue;
+        }
+        // No time to push in before the demo moves on: pull back and stay there.
+        if (s1 + CAM.out + CAM.calm + outDur <= until) {
+          move(s1, CAM.out, mid);
+          curBox = both;
+          continue;
+        }
+        until = Math.max(free + CAM.calm, Math.min(until, y.t)); // no room for it: leave instead
+        break;
+      }
+      const dur = y.ease ?? panTime(cur, to, W);
+      const s1 = Math.max(free, y.t - dur / 2);
+      // A place the next one takes over from before the camera is half way
+      // there is skipped; so is one with no room to land and still leave.
+      if (s1 + dur / 2 > nextT || s1 + dur + CAM.calm + outDur > until) continue;
+      move(s1, dur, to);
+      curBox = f.box;
+    }
+    // Out, once.
+    const last = shot[shot.length - 1];
+    let out = last.hold !== undefined ? Math.max(at, last.t) + last.hold / 1000 : Math.max(at + CAM.calm, until - outDur, free);
+    if (out + outDur > end) out = Math.max(at + CAM.calm, end - outDur);
+    move(out, Math.min(outDur, end - out), wide);
     reenter = at + CAM.gap;
-    inShot = false;
+    curBox = undefined;
+    i = Math.max(i + 1, j);
   }
   return { keys, count };
 }
@@ -576,7 +627,6 @@ export function place(b: Box, z: number, lines: number[][] | undefined, W: numbe
     const top = cy - vh / 2, bottom = cy + vh / 2;
     return across.filter((l) => (l[1] < top - 0.5 && l[3] > top + 0.5) || (l[1] < bottom - 0.5 && l[3] > bottom + 0.5)).length;
   };
-  // Where the box still fits inside the frame, and the frame in the picture.
   const lo = Math.max(vh / 2, b.y + b.height - vh / 2), hi = Math.min(H - vh / 2, b.y + vh / 2);
   if (lo > hi) return c;
   const tries = [c.cy];
@@ -590,7 +640,7 @@ export function place(b: Box, z: number, lines: number[][] | undefined, W: numbe
   return { cx: c.cx, cy: best };
 }
 
-function centreOn(b: { x: number; y: number; width: number; height: number }, z: number, W: number, H: number) {
+function centreOn(b: Box, z: number, W: number, H: number) {
   const halfW = W / (2 * z), halfH = H / (2 * z);
   return {
     cx: Math.min(Math.max(b.x + b.width / 2, halfW), W - halfW),
@@ -599,11 +649,10 @@ function centreOn(b: { x: number; y: number; width: number; height: number }, z:
 }
 
 /** The framing for the next target within a shot, or null when the camera
-    should stay where it is. */
-function reframe(cur: Framing, f: Framing & { box: Box; lines?: number[][] }, zoomSet: boolean, follow: boolean, W: number, H: number): Framing | null {
-  let z = cur.z;
-  // A followed step never pulls the camera closer; it only makes room when it must.
-  if (zoomSet ? Math.abs(f.z - cur.z) > 0.01 : f.z < cur.z - 0.01 || (!follow && f.z > cur.z + CAM.push)) z = f.z;
+    should stay where it is: the zoom stays unless the target will not fit
+    (or the person asked for another), and a target well inside is not chased. */
+function reframe(cur: Framing, f: Framing & { box: Box }, zoomSet: boolean, W: number, H: number): Framing | null {
+  const z = zoomSet || f.z < cur.z - 0.01 ? f.z : cur.z;
   if (z === cur.z) {
     const vw = W / z, vh = H / z;
     const x0 = cur.cx - vw / 2, y0 = cur.cy - vh / 2;
@@ -611,16 +660,28 @@ function reframe(cur: Framing, f: Framing & { box: Box; lines?: number[][] }, zo
     const b = f.box;
     if (b.x >= x0 + ix && b.x + b.width <= x0 + vw - ix && b.y >= y0 + iy && b.y + b.height <= y0 + vh - iy) return null;
   }
-  const c = place(f.box, z, f.lines, W, H);
+  const c = z === f.z ? { cx: f.cx, cy: f.cy } : centreOn(f.box, z, W, H);
   // A nudge of a few pixels reads as a wobble, not as a new framing.
   if (z === cur.z && Math.hypot(c.cx - cur.cx, c.cy - cur.cy) < CAM.nudge * (W / z)) return null;
   return { z, ...c };
 }
 
-/** Longer travel takes a little longer, the way a hand would. */
+/** Longer travel takes longer, the way a hand would: 1.5 s, up to 2.5 s. */
 function panTime(a: Framing, b: Framing, W: number): number {
   const across = Math.hypot(b.cx - a.cx, b.cy - a.cy) / (W / a.z) + Math.abs(Math.log(b.z / a.z)) * 2;
-  return Math.min(CAM.panMax, CAM.pan + 0.4 * across);
+  return Math.min(CAM.panMax, CAM.pan + 1.0 * across);
+}
+
+/** How the finished video shows the recording, for the camera: how big the
+    recording ends up in the frame decides whether a place's words need a zoom
+    to be read. */
+export function cameraView(q: Resolved, take: Take): CameraView {
+  const SW = take.quality?.width ?? q.viewport.width, SH = take.quality?.height ?? q.viewport.height;
+  const W = q.width, H = q.height;
+  const bandH = bandHeightFor(q, captionWindows(take).map((w) => w.text));
+  const scale = q.layout === "card" ? cardGeometry(W, H, SW, SH, bandH).vw / SW
+    : q.layout === "band" ? Math.min(W / SW, (H - bandH) / SH) : Math.min(W / SW, H / SH);
+  return { scale, readPx: readablePx(W, H) };
 }
 
 /** Build the ffmpeg filter for the camera.
@@ -631,8 +692,8 @@ function panTime(a: Framing, b: Framing, W: number): number {
  * forwards 2 px, then back 1, in a zoom that should move it 0.4 px a frame).
  * Only the frames where the camera is off the wide shot are resampled.
  */
-function cameraFilter(take: Take, W: number, H: number, fps: number): { filter: string; count: number } {
-  const { keys, count } = cameraKeys(take, W, H);
+function cameraFilter(take: Take, W: number, H: number, fps: number, view?: CameraView): { filter: string; count: number } {
+  const { keys, count } = cameraKeys(take, W, H, view);
   if (!count || !keys.length) return { filter: "", count };
   const T = `((in-1)/${fps})`; // perspective counts frames from 1
   const r = keys.map((k) => rectOf(k, W, H));
@@ -948,7 +1009,9 @@ export async function render(m: Manifest, takeIn: Take, outDir: string, opts: Re
   const filters: string[] = [...(tempo !== 1 ? [`setpts=PTS/${tempo}`] : []), `fps=${fps}`];
   // Scenes decided their cameras at record time (manifest policy + per-scene
   // overrides); render just honours whatever boxes were captured.
-  const cam = cameraFilter(take, SW, SH, fps);
+  // One band height for the whole take, from its captions (see captions.ts).
+  const bandH = bandHeightFor(q, captionWindows(take).map((w) => w.text));
+  const cam = cameraFilter(take, SW, SH, fps, cameraView(q, take));
   if (cam.filter) filters.push(cam.filter);
 
   let capY = "";
@@ -957,8 +1020,6 @@ export async function render(m: Manifest, takeIn: Take, outDir: string, opts: Re
   let frameInput: string | null = null;
   let geom: CardGeom | null = null;
   const capSize = q.captions ? q.captions.fontSize : 0;
-  // One band height for the whole take, from its captions (see captions.ts).
-  const bandH = bandHeightFor(q, captionWindows(take).map((w) => w.text));
 
   if (layout === "band") {
     // Site fills the frame; caption strip below it — none at all if captions are off.

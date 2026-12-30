@@ -872,6 +872,16 @@ export type Resolved = Preset & {
   theme: { background: string; ink: string };
 };
 
+/** Whether the demo moves the camera anywhere (auto, or a scene of its own). */
+export function usesCamera(m: Pick<Manifest, "camera" | "steps">): boolean {
+  return m.camera !== "static" || m.steps.some((s) => s.action === "scene" && !!s.camera && s.camera !== "static");
+}
+
+/** A demo that uses the camera records at this many times the pixels, with
+    the same page layout, so that a zoom, when one is needed, stays as crisp as
+    the wide shot. A static demo records exactly as before. */
+export const CAMERA_SHARPNESS = 1.5;
+
 export function resolve(m: Manifest): Resolved {
   const p = PRESETS[m.preset] ?? PRESETS[DEFAULT_PRESET];
   // The page is the canvas minus the caption strip, so the finished video is
@@ -882,7 +892,9 @@ export function resolve(m: Manifest): Resolved {
   const anyCaption = m.captions !== false && m.steps.some((st) => st.action === "scene" && Boolean(st.caption?.trim()));
   const layout = m.layout ?? p.layout;
   const band = anyCaption && (layout === "band" || layout === "card") ? p.bandHeight : 0;
-  const viewport = { width: m.viewport?.width ?? p.width, height: m.viewport?.height ?? p.height - band };
+  // Supersampled for the camera: same CSS layout, more pixels (see CAMERA_SHARPNESS).
+  const k = usesCamera(m) && !m.viewport ? CAMERA_SHARPNESS : 1;
+  const viewport = { width: Math.round((m.viewport?.width ?? p.width) * k), height: Math.round((m.viewport?.height ?? p.height - band) * k) };
   const gifOverride = m.outputs.gif;
   /* `gif: true` means "yes, a GIF" on any preset. Only docs-gif carries GIF
      settings, so asking for one anywhere else used to resolve to the preset's
@@ -892,12 +904,12 @@ export function resolve(m: Manifest): Resolved {
     : gifOverride === true ? (p.gif === false ? GIF_DEFAULT : p.gif)
     : p.gif === false ? { width: gifOverride.width ?? GIF_DEFAULT.width, fps: gifOverride.fps ?? GIF_DEFAULT.fps }
     : { width: gifOverride.width ?? p.gif.width, fps: gifOverride.fps ?? p.gif.fps };
-  const cursor = m.cursor === false ? (false as const) : { style: (m.cursor === true ? "default" : m.cursor.style ?? "default") as "default" | "pointer" | "text" | "touch", size: m.cursor === true ? p.cursorSize : m.cursor.size ?? p.cursorSize, rippleColor: m.cursor === true ? undefined : m.cursor.rippleColor, rippleSize: m.cursor === true ? undefined : m.cursor.rippleSize, transitionMs: m.cursor === true ? undefined : m.cursor.transitionMs, idleHideMs: m.cursor === true ? 2000 : m.cursor.idleHideMs ?? 2000, idleHide: m.cursor === true ? undefined : m.cursor.idleHide };
+  const cursor = m.cursor === false ? (false as const) : { style: (m.cursor === true ? "default" : m.cursor.style ?? "default") as "default" | "pointer" | "text" | "touch", size: Math.round((m.cursor === true ? p.cursorSize : m.cursor.size ?? p.cursorSize) * k), rippleColor: m.cursor === true ? undefined : m.cursor.rippleColor, rippleSize: m.cursor === true ? undefined : m.cursor.rippleSize, transitionMs: m.cursor === true ? undefined : m.cursor.transitionMs, idleHideMs: m.cursor === true ? 2000 : m.cursor.idleHideMs ?? 2000, idleHide: m.cursor === true ? undefined : m.cursor.idleHide };
   const captions = m.captions === false ? (false as const) : { fontSize: m.captions === true ? p.captionFontSize : m.captions.fontSize ?? p.captionFontSize, color: m.captions === true ? undefined : m.captions.color };
   return {
     ...p,
     viewport,
-    scale: m.scale ?? p.scale,
+    scale: (m.scale ?? p.scale) * k,
     fps: m.fps ?? p.fps,
     crf: m.crf ?? p.crf,
     layout,

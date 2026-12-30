@@ -1,11 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyManifest, cameraAt, cameraKeys } from "../src/render.js";
+import { applyManifest, cameraAt, cameraKeys, cameraView, readablePx } from "../src/render.js";
+import { Manifest, resolve } from "../src/manifest.js";
 import type { Take } from "../src/record.js";
-import type { Manifest } from "../src/manifest.js";
 
 type Entry = Take["timeline"][number];
 const W = 1920, H = 1080;
+/** As a 1080p video shows a recording made at its own size. */
+const VIEW = { scale: 1, readPx: readablePx(1920, 1080) };
 
 function take(timeline: Entry[], duration = 10): Take {
   return {
@@ -26,204 +28,214 @@ const scene = (label: string, start: number, camera?: NonNullable<Entry["camera"
 const step = (action: Entry["action"], start: number, summary = `${action} #elsewhere`): Entry => ({
   index: start, action, summary, start, end: start + 0.3, ok: true,
 });
-
-const cam = (x: number, more: Partial<NonNullable<Entry["camera"]>> = {}, y = 300) => ({
-  zoom: 1.3,
-  box: { x, y, width: 180, height: 100 },
-  focus: `#target-${x}`,
-  ...more,
+const landing = (action: Entry["action"], start: number, lands?: { x: number; y: number; width: number; height: number }, textPx?: number, scrolled?: number): Entry => ({
+  ...step(action, start, `${action} #at-${start}`), ...(lands ? { lands } : {}), ...(textPx ? { textPx } : {}), ...(scrolled === undefined ? {} : { scrolled }),
+});
+/** A focus whose words are `textPx` tall in the recording (small = needs a zoom at 1080p). */
+const cam = (x: number, textPx = 14, more: Partial<NonNullable<Entry["camera"]>> = {}, y = 300) => ({
+  zoom: 1.25, box: { x, y, width: 300, height: 120 }, focus: `#target-${x}`, textPx, ...more,
 });
 
-/** The camera as the video has it, sampled every frame. */
-const at = (t: Take, s: number) => cameraAt(cameraKeys(structuredClone(t), W, H).keys, s, W, H);
+type View = typeof VIEW | null;
+const keysOf = (t: Take, view: View = VIEW) => cameraKeys(structuredClone(t), W, H, view ?? undefined).keys;
+const at = (t: Take, s: number, view: View = VIEW) => cameraAt(keysOf(t, view), s, W, H);
 const zoomBetween = (t: Take, from: number, to: number) => {
-  const out: number[] = [];
-  for (let s = from; s <= to; s += 1 / 30) out.push(at(t, s).z);
+  const k = keysOf(t), out: number[] = [];
+  for (let s = from; s <= to; s += 1 / 30) out.push(cameraAt(k, s, W, H).z);
   return out;
 };
-const moves = (t: Take) => {
-  const { keys } = cameraKeys(structuredClone(t), W, H);
-  const m: { start: number; end: number }[] = [];
+const moves = (t: Take, view: View = VIEW) => {
+  const keys = keysOf(t, view), m: { start: number; end: number; from: number; to: number }[] = [];
   for (let i = 1; i < keys.length; i++) {
     const a = keys[i - 1], b = keys[i];
-    if (a.z !== b.z || Math.abs(a.cx - b.cx) > 0.5 || Math.abs(a.cy - b.cy) > 0.5) m.push({ start: a.t, end: b.t });
+    if (a.z !== b.z || Math.abs(a.cx - b.cx) > 0.5 || Math.abs(a.cy - b.cy) > 0.5) m.push({ start: a.t, end: b.t, from: a.z, to: b.z });
   }
   return m;
 };
+const cycles = (t: Take, view: View = VIEW) => moves(t, view).filter((m) => m.from === 1 && m.to > 1).length;
 
-test("a focused scene stays in for the whole scene, then returns to wide before the next section", () => {
-  const t = take([scene("focus", 1, cam(200)), scene("wide", 8)], 14);
-  assert.ok(zoomBetween(t, 2.2, 6.5).every((z) => z > 1.25), "no release a second into the scene");
-  const { keys } = cameraKeys(structuredClone(t), W, H);
-  assert.equal(keys[0].z, 1, "starts wide");
-  assert.equal(keys.at(-1)?.z, 1, "returns wide instead of locking zoom");
-  assert.ok((keys.at(-1)?.t ?? 99) <= 8 + 1e-9, "is wide by the time the next section starts");
+test("readable text needs no zoom at all", () => {
+  // 30 px words in a 1080p video read fine (the bar is about 21 px).
+  const t = take([scene("form", 1, cam(200, 30)), landing("click", 3, { x: 800, y: 600, width: 120, height: 40 }, 30), scene("wide", 9)], 12);
+  assert.deepEqual(keysOf(t), []);
+  // A small button whose label is readable is not zoomed on either.
+  const button = take([scene("b", 1, { zoom: 1.25, box: { x: 900, y: 500, width: 60, height: 24 }, focus: "#ok", textPx: 24 }), scene("wide", 9)], 12);
+  assert.deepEqual(keysOf(button), []);
 });
 
-test("a short quiet gap between focused scenes is held, not zoomed out and back in", () => {
-  const t = take([scene("first", 1, cam(200)), scene("gap", 4), step("wait", 4, "wait 800ms"), scene("second", 5, cam(1500, {}, 700)), scene("wide", 9)], 14);
-  assert.ok(zoomBetween(t, 2.2, 7.5).every((z) => z > 1.25), "stays in across the gap");
-  assert.equal(moves(t).filter((m) => m.end > 2.2 && m.start < 7.5).length, 1, "one pan to the second target, nothing else");
+test("the same page needs a zoom in a vertical video, and not in a landscape one", () => {
+  const m = (preset: string) => Manifest.parse({ name: "p", title: "p", url: "https://example.com", preset, camera: "auto", steps: [{ action: "scene", label: "a", caption: "A" }] });
+  const land = resolve(m("post-landscape")), vert = resolve(m("post-vertical"));
+  // 14 px text, recorded at each preset's own size.
+  const shot = (q: typeof land) => {
+    const k = q.scale, w = q.viewport.width, h = q.viewport.height;
+    const t: Take = { ...take([scene("form", 1, { zoom: 1.25, box: { x: w * 0.3, y: h * 0.3, width: w * 0.3, height: h * 0.15 }, focus: "#f", textPx: 14 * k }), scene("wide", 10)], 13), quality: { preset: q.name, width: w, height: h, scale: k, fps: 30 } };
+    return cameraKeys(t, w, h, cameraView(q, t)).keys;
+  };
+  assert.deepEqual(shot(land), [], "1080p landscape: 28 px words, readable");
+  const v = shot(vert);
+  assert.ok(v.length > 0, "1080×1920 vertical: the same words need a zoom");
+  const depth = Math.max(...v.map((k) => k.z));
+  assert.ok(depth > 1.1 && depth < 1.3, `only as deep as reading needs (${depth.toFixed(2)})`);
+  assert.equal(Math.round(readablePx(1920, 1080)), 21);
+  assert.equal(Math.round(readablePx(1080, 1920)), 33);
 });
 
-test("a long unfocused stretch, or one where the demo acts, goes wide", () => {
-  const long = take([scene("first", 1, cam(200)), scene("rest", 4), scene("second", 8, cam(1500)), scene("wide", 11)], 14);
-  assert.ok(zoomBetween(long, 4.8, 7.8).every((z) => z === 1), "a 4 s rest is wide");
-  const click = take([scene("first", 1, cam(200)), scene("open", 4.5), step("click", 4.5), scene("second", 5.5, cam(1500)), scene("wide", 10)], 14);
-  assert.equal(at(click, 4.5).z, 1, "wide by the moment the click happens, so it is seen");
+test("the zoom goes only as deep as the words need", () => {
+  const t = take([scene("form", 1, cam(200, 15)), scene("wide", 10)], 13);
+  const z = Math.max(...keysOf(t).map((k) => k.z));
+  assert.ok(Math.abs(z - VIEW.readPx / 15) < 0.02, `zoom ${z.toFixed(2)} makes 15 px words ${(15 * z).toFixed(1)} px`);
 });
 
-test("auto focus lets go before the scene acts somewhere else; a focus the person chose holds", () => {
-  const auto = take([scene("focus", 1, cam(200)), step("wait", 1), step("click", 6), scene("wide", 9)], 12);
-  assert.ok(at(auto, 4).z > 1.25, "in while nothing happens");
-  assert.equal(at(auto, 6).z, 1, "wide when the click lands elsewhere");
-  const onFocus = take([scene("focus", 1, cam(200)), step("click", 6, "click #target-200"), scene("wide", 9)], 12);
-  assert.ok(at(onFocus, 6).z > 1.25, "a click on the focus itself is in the frame already");
-  const chosen = take([scene("focus", 1, cam(200, { focusSet: true })), step("type", 6), scene("wide", 9)], 12);
-  assert.ok(at(chosen, 6).z > 1.25, "the person's own focus stays");
-  const tooSoon = take([scene("focus", 1, cam(200)), step("click", 1.5), scene("wide", 9)], 12);
-  assert.ok(zoomBetween(tooSoon, 0, 12).every((z) => z === 1), "no zoom in just to come straight out");
+test("camera: static, and a camera demo, record as they should", () => {
+  const m = (camera: unknown) => Manifest.parse({ name: "p", title: "p", url: "https://example.com", preset: "post-landscape", camera, steps: [{ action: "scene", label: "a", caption: "A" }] });
+  const still = resolve(m("static")), auto = resolve(m("auto"));
+  const preset = resolve({ ...m("static"), preset: "post-landscape" });
+  assert.equal(still.scale, 2, "a static demo records exactly as before");
+  assert.equal(still.viewport.width, 1920);
+  assert.deepEqual(preset.viewport, still.viewport);
+  assert.equal(auto.viewport.width / auto.scale, still.viewport.width / still.scale, "the same page layout");
+  assert.ok(auto.viewport.width >= still.viewport.width * 1.5, "with more pixels, so a zoom stays crisp");
+  assert.equal(auto.cursor && still.cursor && auto.cursor.size / still.cursor.size, 1.5, "and the cursor looks the same size");
 });
 
-test("a target already well inside the frame is not chased", () => {
-  const t = take([scene("first", 1, cam(400)), scene("near", 4, cam(700)), scene("wide", 8)], 12);
-  const first = at(t, 3.5), later = at(t, 6);
-  assert.equal(later.cx, first.cx);
-  assert.equal(later.cy, first.cy);
-  assert.equal(moves(t).length, 2, "in once, out once");
-});
-
-test("the zoom stays steady across a stretch and changes only when a target will not fit", () => {
-  const steady = take([scene("a", 1, cam(200)), scene("b", 4, cam(1500, {}, 800)), scene("c", 7, cam(200, {}, 800)), scene("wide", 10)], 13);
-  const zs = zoomBetween(steady, 2.2, 8.5);
-  assert.ok(zs.every((z) => Math.abs(z - 1.3) < 1e-6), "pans at one zoom");
-  const big = take([scene("a", 1, cam(200)), scene("big", 4, { zoom: 1.3, box: { x: 100, y: 100, width: 1500, height: 600 }, focus: "#big" }), scene("wide", 8)], 12);
-  const inBig = at(big, 6.2);
-  assert.ok(inBig.z < 1.25 && inBig.z > 1.1, "zooms out just enough for the big target");
-  const x0 = inBig.cx - W / (2 * inBig.z);
-  assert.ok(x0 <= 100 - 20 && x0 + W / inBig.z >= 1600 + 20, "and the whole target is in frame");
-});
-
-test("moves are slow, never overlap, and the camera rests between them", () => {
-  const t = take([scene("a", 1, cam(200)), scene("b", 3, cam(1500, {}, 800)), scene("c", 4, cam(200, {}, 800)), scene("d", 5, cam(1500)), scene("wide", 9)], 12);
+test("moves are slow: in about 1.8 s, out about 2.3 s, pans 1.5 to 2.5 s", () => {
+  const t = take([scene("a", 1, cam(200, 18)), landing("click", 6, { x: 1600, y: 600, width: 120, height: 40 }, 18), scene("wide", 14)], 17);
   const m = moves(t);
-  for (const x of m) assert.ok(x.end - x.start >= 0.6 - 1e-9, `a move of ${(x.end - x.start).toFixed(2)} s is too quick to follow`);
+  const inMove = m.find((x) => x.from === 1)!, outMove = m.find((x) => x.to === 1)!, pans = m.filter((x) => x.from > 1 && x.to > 1);
+  assert.ok(inMove.end - inMove.start >= 1.6 && inMove.end - inMove.start <= 2, "in");
+  assert.ok(outMove.end - outMove.start >= 2 && outMove.end - outMove.start <= 2.5, "out");
+  assert.ok(pans.length >= 1);
+  for (const p of pans) assert.ok(p.end - p.start >= 1.5 && p.end - p.start <= 2.5, `pan ${(p.end - p.start).toFixed(2)} s`);
   for (let i = 1; i < m.length; i++) assert.ok(m[i].start >= m[i - 1].end + 0.8 - 1e-9, "a rest between moves");
 });
 
-test("the person's own camera values still win", () => {
-  // zoom
-  const zoomed = take([scene("a", 1, cam(200)), scene("closer", 4, cam(900, { zoom: 1.8, zoomSet: true })), scene("wide", 9)], 12);
-  assert.ok(Math.abs(at(zoomed, 7).z - 1.8) < 1e-6, "an asked zoom is used, even mid-shot");
-  // easeMs
-  const quick = take([scene("a", 1, cam(200, { easeMs: 400 })), scene("wide", 6)], 9);
-  const { keys } = cameraKeys(structuredClone(quick), W, H);
-  assert.ok(Math.abs(keys[1].t - keys[0].t - 0.4) < 1e-6, "an asked ease sets the move");
-  // holdMs: hold that long, then back out, even with a long scene left
-  const held = take([scene("a", 1, cam(200, { holdMs: 1400 })), scene("wide", 9)], 12);
-  assert.ok(at(held, 3).z > 1.25, "holds");
-  assert.equal(at(held, 5).z, 1, "then lets go as asked");
-  // camera: static in a short gap
-  const still = take([scene("a", 1, cam(200)), Object.assign(scene("still", 4), { cameraStatic: true }), scene("b", 5, cam(1500)), scene("wide", 9)], 12);
-  assert.equal(at(still, 4.2).z, 1, "a scene the person made static is wide");
+test("needs close in time share one shot that holds and pans", () => {
+  const t = take([
+    scene("a", 1, cam(200, 14)), landing("click", 4, { x: 700, y: 450, width: 120, height: 40 }, 14),
+    scene("b", 6, cam(600, 14, {}, 500)), landing("type", 9, { x: 400, y: 650, width: 300, height: 40 }, 14),
+    scene("wide", 14),
+  ], 17);
+  assert.equal(cycles(t), 1, "in once");
+  assert.ok(zoomBetween(t, 3, 11).every((z) => z > 1.2), "and stays in across all of it");
 });
 
-test("applyManifest marks what the person set for the camera", () => {
-  const m = {
-    steps: [
-      { action: "scene", label: "a", camera: { zoom: 1.6 } },
-      { action: "scene", label: "b", camera: { focus: "#x" } },
-      { action: "scene", label: "c", camera: "static" },
-    ],
-    trim: {},
-  } as unknown as Manifest;
-  const out = applyManifest(m, take([scene("a", 1, cam(200)), scene("b", 3, cam(400)), scene("c", 5, cam(600))]));
-  const [a, b, c] = out.timeline;
-  assert.equal(a.camera?.zoomSet, true);
-  assert.equal(a.camera?.zoom, 1.6);
-  assert.equal(b.camera?.focusSet, true);
-  assert.equal(c.camera, undefined);
-  assert.equal(c.cameraStatic, true);
+test("at most one zoom cycle per 15 s", () => {
+  // Two needs 8 s apart with a navigation between them: they cannot share a shot, and a second cycle so soon is not made.
+  const t = take([scene("a", 1, cam(200, 14)), scene("away", 8), step("navigate", 8), scene("b", 12, cam(1500, 14, {}, 700)), scene("wide", 20)], 24);
+  assert.equal(cycles(t), 1);
+  // Far enough apart, both get their shot.
+  const later = take([scene("a", 1, cam(200, 14)), scene("away", 8), step("navigate", 8), scene("b", 18, cam(1500, 14, {}, 700)), scene("wide", 26)], 30);
+  assert.equal(cycles(later), 2);
 });
 
-test("the take always ends wide, even when its last scene is focused", () => {
-  for (const len of [3, 4, 6]) {
-    const t = take([scene("intro", 0), scene("last", 10 - len, cam(1500, {}, 800))], 10);
-    const { keys } = cameraKeys(structuredClone(t), W, H);
-    assert.ok(keys.length === 0 || (keys.at(-1)!.z === 1 && keys.at(-1)!.t <= 10 + 1e-9), `ends wide (${len} s scene)`);
-    assert.equal(at(t, 10).z, 1);
-  }
-  const explicit = take([scene("last", 1, cam(500, { holdMs: 30_000 }))], 8);
-  assert.equal(at(explicit, 8).z, 1, "even a long asked hold lets go by the end");
+test("a far place that needs the zoom: pull back slowly, travel, push in; never all the way out and back", () => {
+  const t = take([
+    scene("a", 1, cam(80, 13, {}, 80)), landing("click", 7, { x: 1700, y: 950, width: 150, height: 40 }, 13),
+    scene("wide", 16),
+  ], 19);
+  const m = moves(t);
+  assert.equal(cycles(t), 1);
+  const back = m.find((x) => x.from > 1 && x.to < x.from - 0.1);
+  assert.ok(back, "pulls back to a wider shot");
+  assert.ok(back!.end - back!.start >= 2, "slowly");
+  assert.ok(m.some((x) => x.start >= back!.end && x.to > back!.to + 0.1), "then pushes in on the far place");
+  assert.ok(zoomBetween(t, 3, 12).every((z) => z > 1), "never back to wide in between");
 });
 
-test("every frame on the way stays inside the picture", () => {
-  const t = take([scene("corner", 1, cam(0, {}, 0)), scene("far", 4, cam(1740, {}, 980)), scene("big", 7, { zoom: 1.3, box: { x: 0, y: 0, width: 1600, height: 700 }, focus: "#b" }), scene("wide", 10)], 13);
-  for (let s = 0; s <= 13; s += 1 / 30) {
-    const c = at(t, s);
-    const vw = W / c.z, vh = H / c.z;
-    assert.ok(c.cx - vw / 2 >= -0.01 && c.cx + vw / 2 <= W + 0.01 && c.cy - vh / 2 >= -0.01 && c.cy + vh / 2 <= H + 0.01, `in frame at ${s.toFixed(2)}`);
+test("a far place that needs no zoom ends the shot, once", () => {
+  const t = take([
+    scene("a", 1, cam(80, 13, {}, 80)), landing("click", 8, { x: 1700, y: 950, width: 150, height: 40 }, 30),
+    scene("more", 10), step("wait", 10, "wait 5000ms"), scene("end", 15),
+  ], 18);
+  assert.equal(cycles(t), 1);
+  assert.equal(at(t, 8).z, 1, "wide by the time the demo acts there");
+  assert.equal(moves(t).filter((x) => x.to === 1).length, 1, "one move out");
+});
+
+test("a shot that cannot hold 2.5 s is not made, and the camera stays out 3 s after one", () => {
+  const short = take([scene("a", 1, cam(200, 14)), scene("rest", 5), step("navigate", 5)], 12);
+  assert.deepEqual(keysOf(short), [], "1.8 s in, 2.5 s held, 2.3 s out do not fit in 4 s");
+  const t = take([scene("a", 1, cam(200, 14)), scene("x", 8.5), step("navigate", 8.5), scene("b", 25, cam(1500, 14)), scene("wide", 33)], 36);
+  const m = moves(t);
+  for (let i = 1; i < m.length; i++) if (m[i - 1].to === 1 && m[i].from === 1) assert.ok(m[i].start >= m[i - 1].end + 3 - 1e-9);
+});
+
+test("placed steps are followed in a shot; what the take did not place needs the wide shot", () => {
+  const shot = (acts: Entry[]) => take([scene("a", 1, cam(200, 14)), ...acts, scene("wide", 14)], 17);
+  assert.ok(zoomBetween(shot([landing("click", 6, { x: 300, y: 330, width: 100, height: 40 })]), 3, 10).every((z) => z > 1.2), "in frame: stays");
+  assert.ok(zoomBetween(shot([landing("scroll", 6, undefined, undefined, 40)]), 3, 10).every((z) => z > 1.2), "a small scroll: stays");
+  assert.equal(at(shot([step("click", 8)]), 8).z, 1, "an unplaced click: wide by then");
+  assert.equal(at(shot([landing("scroll", 8, undefined, undefined, 600)]), 8).z, 1, "a big scroll: wide by then");
+});
+
+test("the framing takes in the next control before it is pressed", () => {
+  const t = take([
+    scene("note", 1, { zoom: 1.25, box: { x: 700, y: 520, width: 400, height: 80 }, focus: "#note", textPx: 15 }),
+    landing("click", 4, { x: 700, y: 640, width: 120, height: 40 }, 15),
+    scene("wide", 11),
+  ], 14);
+  const c = at(t, 3.5), vh = H / c.z;
+  assert.ok(c.z > 1.2);
+  assert.ok(c.cy - vh / 2 <= 620 && c.cy + vh / 2 >= 700, "Save is in frame before the click");
+  assert.equal(moves(t).length, 2, "no pan needed for it: in, then out");
+});
+
+test("the person's own camera values win over readability and the budget", () => {
+  const asked = take([scene("a", 1, cam(200, 40, { zoom: 1.8, zoomSet: true })), scene("wide", 10)], 13);
+  assert.ok(Math.abs(Math.max(...keysOf(asked).map((k) => k.z)) - 1.8) < 1e-6, "an asked zoom is used though the words are readable");
+  const quick = take([scene("a", 1, cam(200, 14, { easeMs: 400 })), scene("wide", 9)], 12);
+  const k = keysOf(quick);
+  assert.ok(Math.abs(k[1].t - k[0].t - 0.4) < 1e-6, "an asked ease");
+  const held = take([scene("a", 1, cam(200, 14, { holdMs: 2600 })), scene("wide", 14)], 16);
+  assert.ok(at(held, 4).z > 1.2 && at(held, 8.5).z === 1, "an asked hold, then out");
+  const still = take([scene("a", 1, cam(200, 14)), Object.assign(scene("still", 7), { cameraStatic: true }), scene("b", 8, cam(260, 14)), scene("wide", 14)], 16);
+  assert.equal(at(still, 7.2).z, 1, "a scene the person made static is wide");
+});
+
+test("an older take, without text sizes, zooms its focus as it was recorded", () => {
+  const t = take([scene("a", 1, { zoom: 1.25, box: { x: 200, y: 300, width: 300, height: 120 }, focus: "#a" }), scene("wide", 10)], 13);
+  assert.ok(Math.abs(Math.max(...keysOf(t, null).map((k) => k.z)) - 1.25) < 1e-6);
+});
+
+test("every take ends wide, stays in the picture, and never goes out and in within 3 s", () => {
+  const takes = [
+    take([scene("a", 1, cam(0, 13, {}, 0)), landing("click", 5, { x: 1700, y: 1000, width: 200, height: 60 }, 13), scene("b", 9, cam(900, 13)), scene("end", 16, cam(1500, 13))], 19),
+    take([scene("a", 0.5, cam(200, 13)), scene("x", 3), step("click", 3), scene("b", 4, cam(1500, 13)), scene("c", 9), scene("d", 11, cam(300, 13))], 14),
+  ];
+  for (const t of takes) {
+    const k = keysOf(t);
+    if (k.length) assert.equal(k.at(-1)!.z, 1);
+    let wideSince = -1, wasIn = false;
+    for (let s = 0; s <= t.duration; s += 1 / 30) {
+      const c = cameraAt(k, s, W, H), vw = W / c.z, vh = H / c.z;
+      assert.ok(c.cx - vw / 2 >= -0.01 && c.cx + vw / 2 <= W + 0.01 && c.cy - vh / 2 >= -0.01 && c.cy + vh / 2 <= H + 0.01);
+      if (c.z > 1.0001) { if (wasIn && wideSince >= 0) assert.ok(s - wideSince >= 3, `in again ${(s - wideSince).toFixed(2)} s after going out`); wasIn = true; wideSince = -1; }
+      else if (wasIn && wideSince < 0) wideSince = s;
+    }
   }
 });
 
 test("camera scenes removed by head trim cannot lock the retained video zoomed", () => {
-  const source = take([scene("trimmed-focus", 1, cam(200)), scene("trimmed-wide", 2), scene("retained-wide", 6)], 10);
+  const source = take([scene("trimmed-focus", 1, cam(200, 14)), scene("trimmed-wide", 2), scene("retained-wide", 6)], 10);
   source.trimBefore = 5;
-  const motion = cameraKeys(source, W, H);
-  assert.equal(motion.count, 0, "does not choreograph camera shots outside the retained timeline");
-  assert.deepEqual(motion.keys, []);
+  assert.deepEqual(cameraKeys(source, W, H, VIEW).keys, []);
 });
 
-test("an explicit hold inside adjacent focused scenes does not pump back to wide", () => {
-  const t = take([scene("first", 1, cam(200, { holdMs: 1200 })), scene("second", 3, cam(900)), scene("wide", 7)], 10);
-  assert.ok(zoomBetween(t, 2.2, 5.5).every((z) => z > 1), "stays focused through the adjacent shot");
-  assert.equal(cameraKeys(structuredClone(t), W, H).keys.at(-1)?.z, 1, "releases only after the grouped shot ends");
-});
-
-const landing = (action: Entry["action"], start: number, lands?: { x: number; y: number; width: number; height: number }, scrolled?: number): Entry => ({
-  ...step(action, start), ...(lands ? { lands } : {}), ...(scrolled === undefined ? {} : { scrolled }),
-});
-
-test("inside a shot, a step the take placed is followed, not a reason to go wide", () => {
-  const shot = (acts: Entry[]) => take([scene("a", 1, cam(200)), ...acts, scene("b", 6, cam(1650, {}, 850)), scene("wide", 10)], 13);
-  // In frame already: nothing moves.
-  const inFrame = shot([landing("click", 3.5, { x: 300, y: 350, width: 120, height: 40 })]);
-  assert.ok(zoomBetween(inFrame, 2.2, 8.5).every((z) => z > 1.25), "stays in");
-  assert.equal(moves(inFrame).filter((m) => m.start > 2.2 && m.start < 8.5).length, 1, "only the pan to b");
-  // Near but outside: a pan at the same zoom, never out and back in.
-  const near = shot([landing("click", 3.5, { x: 1600, y: 900, width: 120, height: 40 })]);
-  assert.ok(zoomBetween(near, 2.2, 8.5).every((z) => z > 1.25), "stays in while it pans");
-  assert.ok(at(near, 5).cx > at(near, 3).cx + 100, "and goes to where the click lands");
-  // A small scroll leaves the shot alone; a big one, or a click the take did not place, needs wide.
-  assert.ok(zoomBetween(shot([landing("scroll", 3.5, undefined, 40)]), 2.2, 8.5).every((z) => z > 1.25), "a small scroll is ignored");
-  assert.equal(at(shot([landing("scroll", 4.8, undefined, 600)]), 4.8).z, 1, "a big scroll goes wide");
-  assert.equal(at(shot([step("click", 4.8)]), 4.8).z, 1, "an older take's click, not placed, still goes wide");
-});
-
-test("a short unfocused stretch with a placed click is held and followed", () => {
-  const t = take([scene("a", 1, cam(200)), scene("open", 4.5), landing("click", 4.6, { x: 700, y: 360, width: 200, height: 40 }), scene("b", 5.4, cam(800, {}, 500)), scene("wide", 10)], 13);
-  assert.ok(zoomBetween(t, 2.2, 8.5).every((z) => z > 1.25), "no out and back in for the click that opens the next screen");
-});
-
-test("after going out, the camera stays out at least 3 s before going in again", () => {
-  const t = take([scene("a", 1, cam(200)), step("click", 4.2), scene("b", 5, cam(1500)), scene("c", 8, cam(1500)), scene("wide", 12)], 14);
-  const m = moves(t);
-  for (let i = 1; i < m.length; i++) {
-    const out = cameraKeys(structuredClone(t), W, H).keys.find((k) => Math.abs(k.t - m[i - 1].end) < 1e-9)!;
-    if (out.z === 1) assert.ok(m[i].start >= m[i - 1].end + 3 - 1e-9, `back in ${(m[i].start - m[i - 1].end).toFixed(2)} s after going out`);
-  }
-  for (let s = 0; s < 14; s += 0.1) {
-    // never out-then-in within 3 s: a wide frame between two zoomed ones spans at least 3 s
-    if (at(t, s).z > 1.01 && at(t, s + 1.5).z === 1) assert.ok(zoomBetween(t, s + 1.5, s + 4.5).every((z) => z < 1.25), `in again too soon after ${s.toFixed(1)} s`);
-  }
-});
-
-test("a last scene too short to hold about 2 s before the end is not zoomed", () => {
-  const short = take([scene("intro", 0), scene("last", 7, cam(1500, {}, 800))], 10);
-  assert.deepEqual(cameraKeys(structuredClone(short), W, H).keys, [], "3 s: in, 2 s, out does not fit");
-  const long = take([scene("intro", 0), scene("last", 4, cam(1500, {}, 800))], 10);
-  assert.ok(at(long, 7).z > 1.25, "6 s: room to hold");
-  assert.equal(at(long, 10).z, 1);
+test("while the demo works in a form, the shot goes on and follows it", () => {
+  const form = { zoom: 1.2, box: { x: 498, y: 96, width: 434, height: 301 }, focus: "#f", textPx: 13 };
+  const t = take([
+    scene("lead", 0.7, form), landing("fill", 0.72, { x: 498, y: 119, width: 420, height: 40 }, 13),
+    scene("status", 1.9), landing("select", 1.93, { x: 498, y: 194, width: 420, height: 37 }, 13),
+    scene("note", 2.65), landing("type", 2.67, { x: 498, y: 265, width: 420, height: 70 }, 13), landing("click", 5.48, { x: 498, y: 357, width: 101, height: 40 }, 13),
+    scene("read", 9.5), step("wait", 9.5, "wait 3500ms"),
+  ], 14);
+  const v = { scale: 1, readPx: 16 };
+  const k = cameraKeys(structuredClone(t), 960, 464, v).keys;
+  const zs: number[] = [];
+  for (let s = 2.6; s <= 6.5; s += 1 / 15) zs.push(cameraAt(k, s, 960, 464).z);
+  assert.ok(zs.every((z) => z > 1.15), "in through the typing and the Save click");
+  assert.equal(k.filter((x, i) => i > 0 && k[i - 1].z === 1 && x.z > 1).length, 1, "one shot");
 });
 
 test("a camera focus is grown to the whole block of text it sits in", async () => {
@@ -251,25 +263,6 @@ test("a camera focus is grown to the whole block of text it sits in", async () =
   }
 });
 
-test("while the demo keeps acting on placed steps the shot goes on, however long the stretch", () => {
-  // As Fieldbook records it: the form is focused for a moment, then scenes with no focus of their own fill, select, type and save in it.
-  const form = { zoom: 1.2, box: { x: 498, y: 96, width: 434, height: 301 }, focus: "#f" };
-  const t = take([
-    scene("lead", 0.7, form), landing("fill", 0.72, { x: 498, y: 119, width: 420, height: 40 }),
-    scene("status", 1.9), landing("select", 1.93, { x: 498, y: 194, width: 420, height: 37 }),
-    scene("note", 2.65), landing("type", 2.67, { x: 498, y: 265, width: 420, height: 70 }), landing("click", 5.48, { x: 498, y: 357, width: 101, height: 40 }),
-    scene("read", 7.4), step("wait", 7.4, "wait 3500ms"),
-  ], 12);
-  t.quality = { ...t.quality!, width: 960, height: 464 };
-  const m = cameraKeys(structuredClone(t), 960, 464);
-  const zs: number[] = [];
-  for (let s = 1.9; s <= 5.9; s += 1 / 15) zs.push(cameraAt(m.keys, s, 960, 464).z);
-  assert.ok(zs.every((z) => z > 1.15), "in from the form through the Save click");
-  const ins = m.keys.filter((k, i) => i > 0 && m.keys[i - 1].z === 1 && k.z > 1).length;
-  assert.equal(ins, 1, "one shot: in once");
-  assert.equal(m.keys.at(-1)!.z, 1, "and out once");
-});
-
 test("auto focus comes from fill and select too", async () => {
   const { autoFocus } = await import("../src/record.js");
   const steps = [
@@ -280,29 +273,6 @@ test("auto focus comes from fill and select too", async () => {
   assert.equal(autoFocus(steps, 2), "#lead");
   assert.equal(autoFocus(steps, 4), "#status");
   assert.equal(autoFocus(steps, 0), undefined);
-});
-
-test("a shot that cannot hold about 2.5 s is not made", () => {
-  const short = take([scene("a", 1, cam(200)), scene("rest", 4.5), step("wait", 4.5, "wait 5000ms")], 12);
-  assert.deepEqual(cameraKeys(structuredClone(short), W, H).keys, [], "1.1 s in, 2.5 s held and 1.4 s out do not fit in 3.5 s");
-  const long = take([scene("a", 1, cam(200)), scene("rest", 6.5), step("wait", 6.5, "wait 5000ms")], 12);
-  const k = cameraKeys(structuredClone(long), W, H).keys;
-  assert.ok(k.length > 0);
-  const hold = k[2].t - k[1].t;
-  assert.ok(hold >= 2.5 - 1e-9, `held ${hold.toFixed(2)} s`);
-});
-
-test("the framing takes in the next control before it is pressed", () => {
-  // The focus is the note field; Save sits just below it and is pressed 3 s later.
-  const t = take([
-    scene("note", 1, { zoom: 1.3, box: { x: 700, y: 600, width: 400, height: 80 }, focus: "#note" }),
-    landing("click", 4, { x: 700, y: 800, width: 120, height: 40 }),
-    scene("wide", 9),
-  ], 12);
-  const before = at(t, 3.5);
-  const vh = H / before.z;
-  assert.ok(before.cy - vh / 2 <= 800 - 20 && before.cy + vh / 2 >= 840 + 20, "Save is in frame before the click");
-  assert.equal(moves(t).length, 2, "no pan needed for it: in, then out");
 });
 
 test("frame edges sit between lines of text, never through one", async () => {
@@ -329,6 +299,39 @@ test("recording notes the lines on screen for the camera's edges", async () => {
     const ls = await page.evaluate(linesOnScreen);
     assert.ok(ls.some((l) => l[1] === 0 && l[3] === 30), "a list row");
     assert.ok(ls.length >= 4 && ls.every((l) => l[1] < 400), "rows, words and the button on screen; nothing off screen");
+  } finally {
+    await browser.close();
+  }
+});
+
+test("applyManifest marks what the person set for the camera", () => {
+  const m = {
+    steps: [
+      { action: "scene", label: "a", camera: { zoom: 1.6 } },
+      { action: "scene", label: "b", camera: { focus: "#x" } },
+      { action: "scene", label: "c", camera: "static" },
+    ],
+    trim: {},
+  } as unknown as Manifest;
+  const out = applyManifest(m, take([scene("a", 1, cam(200)), scene("b", 3, cam(400)), scene("c", 5, cam(600))]));
+  const [a, b, c] = out.timeline;
+  assert.equal(a.camera?.zoomSet, true);
+  assert.equal(a.camera?.zoom, 1.6);
+  assert.equal(b.camera?.focusSet, true);
+  assert.equal(c.camera, undefined);
+  assert.equal(c.cameraStatic, true);
+});
+
+test("recording measures the size of the words a viewer reads", async () => {
+  const { chromium } = await import("playwright");
+  const { textSizeOf } = await import("../src/record.js");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<form id="f" style="font-size:14px"><label style="font-size:12px">Lead</label><input id="lead" value="Rosa Lindqvist" style="font-size:15px"><p>Most of the words in this form are set at fourteen pixels, like this sentence.</p><small style="font-size:9px">fine print</small></form><button id="b" style="font-size:11px">Save</button>`);
+    assert.equal(await page.locator("#f").evaluate(textSizeOf), 14, "the size most of its words are in, not the fine print");
+    assert.equal(await page.locator("#lead").evaluate(textSizeOf), 15, "a field: its own text");
+    assert.equal(await page.locator("#b").evaluate(textSizeOf), 11);
   } finally {
     await browser.close();
   }
