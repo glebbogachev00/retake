@@ -247,3 +247,17 @@
 @media (prefers-reduced-motion: reduce) { .vd-press { animation: none; } }
 .vd-split.solo { grid-template-columns: minmax(0, 520px); justify-content: center; }
 .vd-brk-t b .vd-stamp { display: inline-block; color: var(--vd-ink); margin-left: 10px; vertical-align: 1px; font-size: 10px; padding: 3px 6px 2px; }
+
+/* The moment's caption, under its picture: nothing drawn over the app. */
+.vd-hold { margin: 6px 0 0; font: 500 var(--small)/1.35 var(--sans); color: var(--muted); }
+.vd-ln .vd-hold, .vd-ln .vd-acts { padding-left: 74px; }
+.vd-brk .vd-hold { font-size: 10.5px; margin-top: 4px; }
+.vd-left-col > .vd-hold { margin-top: 10px; }
+.vd-rnote { margin-top: 12px; font-size: 10.5px; color: #72736b; }
+.vd-rows { font-family: var(--sans); font-size: var(--small); margin-top: 10px; }
+.vd-frame img.vd-app.next { opacity: 0; }
+.vd-frame img.vd-app[style] { max-width: none; }
+@media (max-width: 600px) { .vd-ln .vd-hold, .vd-ln .vd-acts { padding-left: 0; } }
+/* While it runs, the live app gets the room: its text reads at about the app's own size. */
+.vd-caught.working .vd-split { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); }
+.vd-brk-p { min-width: 0; }

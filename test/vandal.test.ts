@@ -12,7 +12,7 @@ import vm from "node:vm";
 import {
   commitOf, commitMoves, deriveAbuses, readAttempt, liveWindow, keepWhatBroke, refuseJourney, swapIn, typedOf,
   receiptCounts, receiptText, receiptView, damageLine, statusOf, toRetry, sendVandal, fixAll, sendToAgent, stateFile, vandalRoot,
-  tidyAfter, scratchRoot, pressBefore, provenance, receiptHtml, shareLayout, shareData, SHARE_DESIGNS, ONLY_ON_DEMOS, ON_JOURNEYS, LINES, letLoose, postText, worstOf, xIntent, SHARE_SIZES, type Trace, type VandalState, type Attempt, type Outcome,
+  tidyAfter, scratchRoot, frameOf, LEFT_ROWS, pressBefore, provenance, receiptHtml, shareLayout, shareData, SHARE_DESIGNS, ONLY_ON_DEMOS, ON_JOURNEYS, LINES, letLoose, postText, worstOf, xIntent, SHARE_SIZES, type Trace, type VandalState, type Attempt, type Outcome,
 } from "../src/ext/vandal.js";
 import { LONG, WEIRD } from "../src/ext/destroy.js";
 import { readFlagsIn, readMeta, queueFile } from "../src/watch/session.js";
@@ -362,6 +362,40 @@ test("the click: brackets around what was pressed last before the moment, on the
   assert.match(V.view(M, "current"), /class="vd-press" style="left:60\.00%;top:40\.00%;width:10\.00%;height:5\.00%"/);
 });
 
+test("the live picture is framed on where things happen, with room so no word is cut, and fixed for the journey", () => {
+  // Larder: a 720-wide column in a 1280 × 800 screen, its header left out.
+  const f = frameOf({ l: 280, t: 80, r: 1000, b: 420, vw: 1280, vh: 800 })!;
+  assert.ok(f.width > (720 + 56) / 1280 - 1e-6 && f.width < 0.7, `wide enough for the column and its margin: ${f.width}`);
+  assert.equal(f.height, f.width, "the pane's own shape");
+  assert.ok(f.x <= (280 - 28) / 1280 + 1e-6 && f.x + f.width >= (1000 + 28) / 1280 - 1e-6, "nothing of the column is cut");
+  assert.ok(f.y <= (80 - 28) / 800 + 1e-6);
+  // Never past the screen's edges, never tighter than 45%, and no framing when it would be the whole screen.
+  const corner = frameOf({ l: 1200, t: 740, r: 1270, b: 790, vw: 1280, vh: 800 })!;
+  assert.equal(corner.width, 0.45);
+  assert.ok(corner.x + corner.width <= 1 && corner.y + corner.height <= 1);
+  assert.equal(frameOf({ l: 0, t: 0, r: 1280, b: 800, vw: 1280, vh: 800 }), null);
+  assert.equal(frameOf(null), null);
+  // In the window, the same framing on the live picture.
+  const V = vandalPage();
+  const running = V.model({ project: "shop", state: { ...stateOf([]), phase: "running", now: { journey: "x", title: "T", shape: "double-submit", words: "W", session: "vandal-s1", frame: { x: 0.2, y: 0.1, width: 0.5, height: 0.5 } } } });
+  assert.match(V.view(running, "caught"), /class="vd-app"[^>]*style="position:absolute;width:200\.000%;height:200\.000%;left:-40\.000%;top:-20\.000%/);
+});
+
+test("the receipt says once when Vandal's rows are left in the test copy, and the skipped tests in plain words", () => {
+  const s = stateOf([attempt(1, "double-submit", "broke"), attempt(2, "reload-midway", "held")], { leftRows: true, skipped: [{ journey: "m", title: "Check the menu", why: "it only looks, so there's nothing to break" }] });
+  assert.match(receiptText(s).replace(/\n/g, " "), /Vandal's test rows are left in the test copy, and comparisons don't see them\./);
+  assert.equal(receiptView(s).leftRows, LEFT_ROWS);
+  assert.equal(receiptView(stateOf([attempt(1, "double-submit", "broke")])).leftRows, null);
+  const V = vandalPage();
+  const M = V.model({ project: "shop", state: s, receipt: receiptView(s) });
+  for (const v of V.IDS) {
+    const h = V.view(M, v);
+    assert.equal((h.match(/left in the test copy/g) || []).length, 1, `${v}: said once`);
+    assert.match(h, /Skipped Check the menu: it only looks, so there&#39;s nothing to break\.|Skipped Check the menu: it only looks, so there's nothing to break\./, `${v}: plain words`);
+    assert.doesNotMatch(h, /Left alone:/);
+  }
+});
+
 // ---------- the screen ----------
 
 function vandalPage() {
@@ -414,6 +448,9 @@ test("the screen: every state decided, one obvious move, in all three versions",
     assert.match(d.replace(/<[^>]+>/g, ""), /Tried 2\s*·\s*Held 1\s*·\s*Broke 1/, `${v}: the counts`);
     assert.match(d, /still%402x\.png/, `${v}: the 2× screenshot`);
     assert.match(d, /data-frames=/, `${v}: the live screenshot`);
+    // Once it is over nothing says Live over the picture: the moment's caption sits under it.
+    assert.doesNotMatch(d, /vd-live-tag|>Live</, `${v}: no Live over a finished picture`);
+    assert.match(d, /<p class="vd-hold">Hold to play the moment it broke · 2\.6 s<\/p>/, `${v}: the caption`);
     assert.equal((d.match(/rt-btn [^"]*go/g) || []).length, 1, `${v}: one obvious move`);
     assert.match(d, /data-move="fix-all"[^>]*>Fix it</, `${v}: Fix it is that move`);
     assert.match(d, /data-receipt="copy-text"/, `${v}: Copy as text`);

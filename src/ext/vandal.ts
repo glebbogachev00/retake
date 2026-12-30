@@ -286,7 +286,9 @@ export type VandalState = {
   host?: string;
   phase: "running" | "done" | "stopped" | "refused" | "failed";
   /** What it is trying now, and the live session showing it. */
-  now: { journey: string; title: string; shape: JourneyShape | null; words: string; session: string | null; since?: string } | null;
+  now: { journey: string; title: string; shape: JourneyShape | null; words: string; session: string | null; since?: string;
+    /** The live picture's framing for this journey, the same for all its tries. */
+    frame?: Box | null } | null;
   /** What is still to come on the journey being tried, in the order it will be tried. */
   next: string[];
   attempts: Attempt[];
@@ -298,6 +300,8 @@ export type VandalState = {
   refused?: string; problem?: string;
   /** Trying again only what broke. */
   retrying?: boolean;
+  /** Vandal's test rows stay in the test copy: a journey it bent makes data and has no tidy-up of its own. */
+  leftRows?: boolean;
   /** The receipt, written when it finishes: as text, and as a picture when it could be drawn. */
   receipt?: { text: string; image: string | null; share?: Partial<Record<ShareDesign, { landscape: string; portrait: string }>> };
 };
@@ -487,9 +491,44 @@ type AttemptResult = {
   trace: Trace; made: number | null; storage?: Awaited<ReturnType<import("playwright").BrowserContext["storageState"]>>;
   /** Every press the session saw, with the box of what was pressed, as shares of the viewport, on the session's clock. */
   presses: { t: number; box: Box }[];
+  /** The happy path's framing of the live picture. */
+  frame: Box | null;
 };
 /** A box as shares of the viewport (0–1), the way Watch records what a press touched. */
 export type Box = { x: number; y: number; width: number; height: number };
+
+/** On the page: the box holding everything a person reads or presses, leaving out the site's own header and
+    menus, in CSS pixels of the viewport. */
+export type ContentBox = { l: number; t: number; r: number; b: number; vw: number; vh: number };
+const CONTENT_BOX = `(() => {
+  const vw = innerWidth, vh = innerHeight; let l = vw, t = vh, r = 0, b = 0;
+  const take = (rc) => { if (rc.width < 2 || rc.height < 2 || rc.bottom < 0 || rc.top > vh || rc.right < 0 || rc.left > vw) return;
+    l = Math.min(l, Math.max(0, rc.left)); t = Math.min(t, Math.max(0, rc.top)); r = Math.max(r, Math.min(vw, rc.right)); b = Math.max(b, Math.min(vh, rc.bottom)); };
+  const skip = (el) => !!el.closest('nav, header, [role=navigation], [role=banner]');
+  const walk = document.body ? document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT) : null, range = document.createRange();
+  let n;
+  while (walk && (n = walk.nextNode())) { const el = n.parentElement; if (!el || !(n.nodeValue || '').trim() || skip(el)) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') continue; range.selectNodeContents(n); take(range.getBoundingClientRect()); }
+  for (const el of document.querySelectorAll('input, textarea, select, button')) { if (!skip(el)) take(el.getBoundingClientRect()); }
+  return r > l && b > t ? { l, t, r, b, vw, vh } : null;
+})()`;
+
+/**
+ * The live picture's framing: the smallest region of the screen holding what the person reads and presses
+ * (with a margin, so no word is cut at the edge), in the pane's own shape, so the app's text is drawn large
+ * enough to read. Never tighter than 45% of the screen, never past its edges. Null: the whole screen.
+ */
+export function frameOf(c: ContentBox | null, pad = 28): Box | null {
+  if (!c || c.vw <= 0 || c.vh <= 0) return null;
+  const w = Math.min(1, Math.max(0.45, (c.r - c.l + 2 * pad) / c.vw, (c.b - c.t + 2 * pad) / c.vh));
+  if (w > 0.94) return null;
+  const cx = (c.l + c.r) / 2 / c.vw;
+  const x = Math.min(1 - w, Math.max(0, cx - w / 2));
+  const y = Math.min(1 - w, Math.max(0, (c.t - pad) / c.vh));
+  // Rounded outwards: the frame may grow by a hair, never cut one.
+  const down = (v: number) => Math.floor(v * 10000) / 10000, up = (v: number) => Math.min(1, Math.ceil(v * 10000) / 10000);
+  const wx = up(w + (x - down(x)));
+  return { x: down(x), y: down(y), width: wx, height: wx };
+}
 
 /** What was pressed last before a moment, for the brackets drawn around it on the screenshot. */
 export function pressBefore(presses: { t: number; box: Box }[], at: number): Box | null {
@@ -524,6 +563,8 @@ async function attempt(o: {
   j: { name: string; file: string; title: string; mod: JourneyModule; makes: string[]; changesData: boolean; origin: string };
   plan: Try | null; trace: Trace | null; storage?: AttemptResult["storage"];
   onSession: (id: string) => void;
+  /** The happy path's framing of the live picture, as soon as its first page has painted. */
+  onFrame?: (f: Box | null) => void;
 }): Promise<AttemptResult> {
   const mod = o.j.mod;
   const viewport = mod.viewport && mod.viewport.width > 0 && mod.viewport.height > 0 ? { width: Math.round(mod.viewport.width), height: Math.round(mod.viewport.height) } : DESKTOP;
@@ -532,6 +573,16 @@ async function attempt(o: {
   const context = await o.browser.newContext({ viewport, deviceScaleFactor: 2, isMobile: phone, hasTouch: phone, ...(o.storage ? { storageState: o.storage } : {}) });
   const page = await context.newPage();
   const shape = o.plan?.shape ?? null;
+  // The app's own first page, painted before the live picture starts: the viewer never sees a blank tab.
+  // On the happy path it also gives the framing: the part of the page where things happen, kept for the run.
+  const start = typeof o.j.mod.url === "string" && /^https?:\/\//i.test(o.j.mod.url) ? o.j.mod.url : null;
+  let frame: Box | null = null;
+  if (start) {
+    await page.goto(start, { waitUntil: "domcontentloaded", timeout: 15_000 }).catch(() => {});
+    await page.waitForLoadState("networkidle", { timeout: 3000 }).catch(() => {});
+    if (!o.plan) frame = frameOf((await page.evaluate(CONTENT_BOX).catch(() => null)) as ContentBox | null);
+  }
+  o.onFrame?.(frame);
   const watch: WatchInternal = await startWatch(page, { title: `Vandal · ${o.j.title}${shape ? ` · ${shape}` : ""}`, ui: o.ui, out: o.scratch, brisk: true, keepFrames: true });
   install(page);
   const h: Hooks = { signingIn: false, acts: [], results: [], swap: o.plan?.swap ?? [], force: shape === "impatient", commit: o.plan ? o.plan.commit : null, committed: false };
@@ -652,7 +703,7 @@ async function attempt(o: {
   await context.close().catch(() => {});
   const idx = readJson<{ frames?: Frame0[] }>(path.join(watch.dir, ".frames", "index.json"), {});
   const presses = readSteps(watch.dir).flatMap((st) => (st.acts ?? []).filter((x) => x.box).map((x) => ({ t: x.t, box: x.box! })));
-  return { outcome, sessionDir: watch.dir, session: path.basename(watch.dir), frames: idx.frames ?? [], stills, trace: { acts: h.acts, results: h.results }, made: outcome.made, storage, presses };
+  return { outcome, sessionDir: watch.dir, session: path.basename(watch.dir), frames: idx.frames ?? [], stills, trace: { acts: h.acts, results: h.results }, made: outcome.made, storage, presses, frame };
 }
 
 // ---------- the whole run ----------
@@ -740,17 +791,19 @@ export async function letLoose(o: LooseOptions): Promise<VandalState> {
   const scratch = scratchRoot(o.outRoot, o.project);
   fs.rmSync(scratch, { recursive: true, force: true });
   fs.mkdirSync(scratch, { recursive: true });
-  let browser: Browser | null = null;
+  let browser: Browser | null = null, drawn = false;
   let n = 0;
   try {
     browser = await launchChromium({ headless: true });
     for (const j of chosen) {
       if (o.stopped?.()) return finish("stopped");
       const happy = await happyPath({ browser, o, j, state, save, log });
-      if (!happy) continue;
+      if (!happy) { state.skipped.push({ journey: j.name, title: j.title, why: "it already fails the normal way, and Watch has it" }); save(); continue; }
       const { tries, skipped } = deriveAbuses(happy.trace, { changesData: j.changesData });
       for (const s of skipped) state.notTried.push({ journey: j.name, ...s });
-      if (!tries.length) { state.skipped.push({ journey: j.name, title: j.title, why: "it only looks around: nothing to break" }); save(); continue; }
+      if (!tries.length) { state.skipped.push({ journey: j.name, title: j.title, why: "it only looks, so there's nothing to break" }); save(); continue; }
+      // What it makes stays in the test copy unless the journey tidies up after itself (its own finally).
+      if (j.changesData && !/\bfinally\b/.test(fs.readFileSync(j.file, "utf8"))) state.leftRows = true;
       // Anything Vandal types into the test space is hidden from the nightly comparison, like a journey's own `makes`.
       if (tries.some((t) => t.swap.length)) addToolMade(o.root, j.origin, [LONG, WEIRD]);
       for (const [k, t] of tries.entries()) {
@@ -761,11 +814,14 @@ export async function letLoose(o: LooseOptions): Promise<VandalState> {
         save();
       }
     }
+    // The receipt and its pictures first, so the finished screen arrives whole.
+    await writeReceipt(state, vroot, browser).catch(() => {});
+    drawn = true;
     return finish("done");
   } catch (e) {
     return finish("failed", `Vandal stopped: ${(e as Error).message.split("\n")[0]}`);
   } finally {
-    await writeReceipt(state, vroot, browser).catch(() => {});
+    if (!drawn) await writeReceipt(state, vroot, browser).catch(() => {});
     save();
     await browser?.close().catch(() => {});
     release();
@@ -779,7 +835,7 @@ async function happyPath(a: { browser: Browser; o: LooseOptions; j: J; state: Va
   state.now = { journey: j.name, title: j.title, shape: null, words: walkLine(j.title), session: null, since: new Date().toISOString() };
   a.save();
   a.log(`▶ ${j.title}: the happy path first`);
-  const happy = await attempt({ browser: a.browser, root: a.o.root, scratch: scratchRoot(a.o.outRoot, a.o.project), ui: a.o.ui, j, plan: null, trace: null, onSession: (id) => { state.now!.session = id; a.save(); } });
+  const happy = await attempt({ browser: a.browser, root: a.o.root, scratch: scratchRoot(a.o.outRoot, a.o.project), ui: a.o.ui, j, plan: null, trace: null, onFrame: (f) => { state.now!.frame = f; a.save(); }, onSession: (id) => { state.now!.session = id; a.save(); } });
   fs.rmSync(happy.sessionDir, { recursive: true, force: true });
   if (happy.outcome.failed || happy.outcome.threw) return null;
   return happy;
@@ -787,7 +843,7 @@ async function happyPath(a: { browser: Browser; o: LooseOptions; j: J; state: Va
 
 async function oneTry(a: { browser: Browser; o: LooseOptions; j: J; t: Try; happy: Happy; state: VandalState; save: () => void; log: (l: string) => void; rel: string }): Promise<Reading & { kept: Kept }> {
   const { j, t, state } = a;
-  state.now = { journey: j.name, title: j.title, shape: t.shape, words: t.words, session: null, since: new Date().toISOString() };
+  state.now = { journey: j.name, title: j.title, shape: t.shape, words: t.words, session: null, since: new Date().toISOString(), frame: a.happy.frame };
   a.save();
   a.log(`  ${t.words}…`);
   const r = await attempt({ browser: a.browser, root: a.o.root, scratch: scratchRoot(a.o.outRoot, a.o.project), ui: a.o.ui, j, plan: t, trace: a.happy.trace, storage: a.happy.storage, onSession: (id) => { state.now!.session = id; a.save(); } });
@@ -827,7 +883,7 @@ export async function retryBroke(o: LooseOptions): Promise<VandalState> {
   const scratch = scratchRoot(o.outRoot, o.project);
   fs.rmSync(scratch, { recursive: true, force: true });
   fs.mkdirSync(scratch, { recursive: true });
-  let browser: Browser | null = null;
+  let browser: Browser | null = null, drawn = false;
   const skipped: VandalState["skipped"] = [];
   try {
     browser = await launchChromium({ headless: true });
@@ -852,11 +908,14 @@ export async function retryBroke(o: LooseOptions): Promise<VandalState> {
       }
       mark({ verdict: got.verdict, note: got.note });
     }
+    // The receipt and its pictures first, so the finished screen arrives whole.
+    await writeReceipt(state, vroot, browser).catch(() => {});
+    drawn = true;
     return finish("done");
   } catch (e) {
     return finish("failed", `Vandal stopped: ${(e as Error).message.split("\n")[0]}`);
   } finally {
-    await writeReceipt(state, vroot, browser).catch(() => {});
+    if (!drawn) await writeReceipt(state, vroot, browser).catch(() => {});
     save();
     await browser?.close().catch(() => {});
     release();
@@ -888,6 +947,8 @@ export function countsLine(c: ReturnType<typeof receiptCounts>): string {
 }
 /** Each abuse by its name, as the receipt prints it. */
 export const LABEL: Record<JourneyShape, string> = { "double-submit": "Double-submit", "reload-midway": "Reload midway", "back-button": "Back button", "long-input": "Long input", "awkward-input": "Awkward input", impatient: "Impatient" };
+/** Said once on the receipt when Vandal's rows stay in the test copy. */
+export const LEFT_ROWS = "Vandal's test rows are left in the test copy, and comparisons don't see them.";
 /** The receipt's foot: where it was seen, how many tries, when. Signed by the work, not a logo. */
 export function provenance(s: Pick<VandalState, "attempts" | "endedAt" | "startedAt">): string {
   const d = new Date(s.endedAt ?? s.startedAt);
@@ -938,7 +999,7 @@ export function receiptView(s: VandalState) {
   const h = heldLine(s);
   return { when: when(s.endedAt ?? s.startedAt), counts: c, countsLine: countsLine(c), damage: damageLine(c.broke, c.held + c.fixed), held: h ? `Held: ${h}.` : null, lines,
     unsent: lines.filter((l) => l.status === "broke" && !l.sent).length, text: receiptText(s), files: s.receipt ?? null,
-    host: s.host ?? null, provenance: provenance(s), heldLabels: s.attempts.filter((a) => statusOf(a) === "held").map((a) => LABEL[a.shape]),
+    host: s.host ?? null, provenance: provenance(s), leftRows: s.leftRows ? LEFT_ROWS : null, heldLabels: s.attempts.filter((a) => statusOf(a) === "held").map((a) => LABEL[a.shape]),
     post: { text: postText(s), x: xIntent(postText(s)) },
     designs: SHARE_DESIGNS.filter((k) => s.receipt?.share?.[k]).map((k) => ({ id: k, name: SHARE_NAMES[k], ...s.receipt!.share![k]! })) };
 }
@@ -963,6 +1024,7 @@ export function receiptText(s: VandalState): string {
   const h = heldLine(s);
   if (h) { wrap(`Held: ${h}.`, W).forEach((l) => out.push(l)); out.push(rule); }
   out.push(...wrap(damageLine(c.broke, c.held + c.fixed), W));
+  if (s.leftRows) out.push("", ...wrap(LEFT_ROWS, W));
   out.push("", ...wrap(provenance(s), W), "useretake.app");
   return out.join("\n") + "\n";
 }
@@ -989,7 +1051,7 @@ export function receiptHtml(s: VandalState, vroot: string): string {
   <div class="score">Tried ${c.tried}<i>·</i><span class="h">Held ${c.held + c.fixed}</span><i>·</i><span class="b">Broke ${c.broke}</span></div><hr>
   ${sec("BROKE", "", broke)}${sec("WORTH A LOOK", "l", look)}${sec("FIXED", "h", fixed)}${v.heldLabels.length ? `<h5 class="h">HELD</h5><div class="held">${esc(v.heldLabels.join(" · "))}</div>` : ""}<hr>
   <div class="damage">${esc(v.damage)}</div>${c.broke ? `<div class="stamprow"><span class="stamp">BROKE ${c.broke}</span></div>` : ""}
-  <div class="foot">${esc(v.provenance)}</div><div class="foot faint">useretake.app</div></div>`;
+  ${v.leftRows ? `<div class="note">${esc(v.leftRows)}</div>` : ""}<div class="foot">${esc(v.provenance)}</div><div class="foot faint">useretake.app</div></div>`;
 }
 
 /** The Balanced receipt's look, for the picture. The window draws the same slip with its own styles (vandal.css). */
@@ -1013,6 +1075,7 @@ const RECEIPT_CSS = `
   .damage{margin-top:6px;font-weight:700;font-size:12.5px}
   .stamprow{display:flex;justify-content:flex-end;margin-top:14px}
   .stamp{color:#b5432f;border:3px solid currentColor;outline:1.5px solid currentColor;outline-offset:3px;border-radius:5px;padding:8px 14px 6px;font:800 22px/.9 "Avenir Next Condensed","DIN Condensed","Arial Narrow",sans-serif;letter-spacing:.06em;transform:rotate(-4deg)}
+  .note{margin-top:12px;font-size:10.5px;color:#72736b}
   .foot{margin-top:16px;font-size:10.5px;color:#72736b;border-top:1px solid #e6e5dd;padding-top:10px}.foot.faint{margin-top:4px;border:0;padding:0;color:#b3b2a7}`;
 
 /** The share picture's layout: one function. It gets the state, where the kept files are, the shape and the

@@ -57,7 +57,7 @@
     if (S.phase === 'running') {
       return { ...base, phase: 'running', retrying: !!S.retrying, run: S.run,
         headline: S.retrying ? `Vandal is back in ${name}, for what broke.` : loose,
-        now: S.now ? { words: S.now.words, title: S.now.title, shape: S.now.shape, session: S.now.session } : { words: 'Getting ready', session: null },
+        now: S.now ? { words: S.now.words, title: S.now.title, shape: S.now.shape, session: S.now.session, frame: S.now.frame || null } : { words: 'Getting ready', session: null },
         // A long one says so, truthfully, and asks nobody to keep watching.
         wait: S.now && S.now.since && (o.now || Date.now()) - Date.parse(S.now.since) > 15000 ? `Still at it: ${Math.round(((o.now || Date.now()) - Date.parse(S.now.since)) / 1000)} seconds on this one. No need to stare at it.` : '',
         landed: S.retrying ? attempts.filter((x) => x.retry && Date.parse(x.retry.at) >= Date.parse(S.startedAt)).map((x) => ({ n: x.n, words: x.words, verdict: x.retry.verdict === 'held' ? 'fixed' : x.retry.verdict }))
@@ -67,7 +67,7 @@
     if (S.phase === 'refused') {
       const space = (S.skipped || []).find((k) => k.origin);
       return { ...base, phase: 'refused', headline: 'Vandal didn’t start.', line: S.refused || '',
-        left: (S.skipped || []).map((k) => `${k.title}: ${k.why}.`),
+        left: (S.skipped || []).map((k) => `Skipped ${k.title}: ${k.why}.`),
         move: space ? { kind: 'space', words: `Yes, ${hostOf(space.origin)} is a test space`, origin: space.origin } : { kind: 'back', words: `Back to ${name}` } };
     }
     // Finished: the receipt, decided. Its main move is Fix all; once everything broken is with the agent, Retry what broke.
@@ -82,7 +82,7 @@
       // One broken line: Fix it is its Send to agent, so the line does not carry a second one.
       lineSend: broke.length > 1, sentAll,
       after: sentAll ? 'With your agent. Once it is fixed, retry what broke.' : '',
-      left: (S.skipped || []).map((k) => `${k.title}: ${k.why}.`), move,
+      left: (S.skipped || []).map((k) => `Skipped ${k.title}: ${k.why}.`), move,
       // Sharing is the person's press, never automatic, and shows the picture before anything leaves.
       // Every design from the board, Stamped first; nothing chosen is remembered.
       share: R.designs && R.designs.length ? { designs: R.designs, text: R.post ? R.post.text : '' } : null,
@@ -98,8 +98,10 @@
   const file = (M, rel) => `/vandal-files/${encodeURIComponent(M.project)}/${rel.split('/').map(encodeURIComponent).join('/')}`;
   const stamp = (v, cls) => `<span class="vd-stamp ${cls || ''}" data-verdict="${escH(v)}">${STAMP[v] || ''}</span>`;
   /** The app, live: the attempt's own Watch session, streamed by the window. */
+  // Framed on the part of the app where things happen (the same for the journey's whole run), so its text reads.
+  const framing = (f) => f && f.width > 0 && f.width < 1 ? ` style="position:absolute;width:${(100 / f.width).toFixed(3)}%;height:${(100 / f.width).toFixed(3)}%;left:${(-f.x / f.width * 100).toFixed(3)}%;top:${(-f.y / f.width * 100).toFixed(3)}%;object-fit:fill"` : '';
   const liveApp = (M, T) => M.now && M.now.session
-    ? `<img class="vd-app" alt="The app, live" data-session="${escH(M.now.session)}" src="/api/watch/${encodeURIComponent(M.now.session)}/live.mjpg?t=${encodeURIComponent(T || '')}">`
+    ? `<img class="vd-app" alt="The app, live" data-session="${escH(M.now.session)}"${framing(M.now.frame)} src="/api/watch/${encodeURIComponent(M.now.session)}/live.mjpg?t=${encodeURIComponent(T || '')}">`
     : `<span class="vd-app vd-app-wait">${escH(M.phase === 'starting' ? 'Opening the app…' : 'Opening the next one…')}</span>`;
   /** A live screenshot: the moment at 2×, and the 2–3 seconds before it, played while it is held. */
   function liveShot(M, c, cls) {
@@ -110,8 +112,10 @@
       + `<img class="vd-still" alt="" src="${file(M, c.still)}"${c.width ? ` width="${Math.round(c.width / 2)}" height="${Math.round(c.height / 2)}"` : ''}>`
       // The click: corner brackets snap around what was pressed, on the moment (Balanced, the brand board's pick).
       + (c.press ? `<i class="vd-press" style="left:${(c.press.x * 100).toFixed(2)}%;top:${(c.press.y * 100).toFixed(2)}%;width:${(c.press.width * 100).toFixed(2)}%;height:${(c.press.height * 100).toFixed(2)}%" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '')
-      + (c.live ? `<img class="vd-play" alt="" hidden><span class="vd-live-tag">Live</span><figcaption>Hold to play · ${secs} s</figcaption>` : '')
-      + '</figure>';
+      + (c.live ? '<img class="vd-play" alt="" hidden>' : '')
+      + '</figure>'
+      // Said beside the picture, covering nothing: the run is over, so it is a moment to replay, not live.
+      + (c.live ? `<p class="vd-hold">Hold to play the moment it broke · ${secs} s</p>` : '');
   }
   /** A line's own moves: Send to agent (when Fix all is not the same press), Copy, Copy as clip. */
   function acts(M, c) {
@@ -131,7 +135,7 @@
   const quietMoves = (M) => (M.quiet || []).map((q) => `<button class="rt-quiet" type="button" data-move="${q.kind}">${escH(q.words)}</button>`).join('');
   const moves = (M, cls) => `<div class="vd-moves">${moveBtn(M, cls)}${M.share ? '<button class="rt-quiet" type="button" data-move="share">Share</button>' : ''}${quietMoves(M)}<span class="vd-said" data-said="move" role="status"></span></div>${M.after ? `<p class="vd-small">${escH(M.after)}</p>` : ''}`;
   const backLink = (M) => `<a class="back" href="/watch">‹ ${escH(M.name)}</a>`;
-  const leftLine = (M) => M.left && M.left.length ? `<p class="vd-left">Left alone: ${escH(M.left.join(' '))}</p>` : '';
+  const leftLine = (M) => M.left && M.left.length ? `<p class="vd-left">${escH(M.left.join(' '))}</p>` : '';
   const ledgerRows = (M) => (M.landed || []).map((x) => `<li class="vd-row" data-n="${x.n}"><span class="vd-w">${escH(x.words)}</span>${stamp(x.verdict)}</li>`).join('');
   const nowLine = (M, cls) => `<p class="vd-now ${cls || ''}" data-typed="${escH(M.now.words)}">${escH(M.now.words)}…</p>${M.wait ? `<p class="vd-small vd-wait">${escH(M.wait)}</p>` : ''}`;
   const tallyOf = (M, cls) => `<p class="vd-tally ${cls || ''}" aria-live="polite">${escH(M.tallyLine || (M.retrying ? 'Trying again' : 'Nothing back yet'))}</p>`;
@@ -151,7 +155,7 @@
       + `<span class="vd-gap">Save</span>${F.image ? `<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.png" href="${file(M, F.image)}">image</a>·` : ''}<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.txt" href="${file(M, F.text)}">text</a><span class="vd-said" data-said="receipt" role="status"></span></div>` : '';
     return `<section class="vd-slip ${o.cls || ''}" aria-label="Receipt"><p class="vd-slip-h">Vandal</p><p class="vd-c">${escH(M.name)}</p><p class="vd-c vd-dim">${escH(R.when)}</p>`
       + `<hr><p class="vd-c vd-counts-line">${escH(R.countsLine)}</p><hr>${rows}${rows ? '<hr>' : ''}${R.held ? `<p class="vd-held">${escH(R.held)}</p><hr>` : ''}`
-      + `<p class="vd-total">${escH(R.damage)}</p>${M.stopped ? '<p class="vd-c vd-dim">Stopped before the end.</p>' : ''}${out}</section>`;
+      + `<p class="vd-total">${escH(R.damage)}</p>${M.stopped ? '<p class="vd-c vd-dim">Stopped before the end.</p>' : ''}${R.leftRows ? `<p class="vd-c vd-dim vd-rows">${escH(R.leftRows)}</p>` : ''}${out}</section>`;
   }
 
   /** The receipt in the Balanced look picked on the brand board: an ink bar, the score, BROKE and HELD,
@@ -159,7 +163,7 @@
   function slipBalanced(M, sel) {
     const R = M.receipt, c = R.counts;
     const row = (l) => `<div class="vd-brk ${l.status}${sel === l.n ? ' on' : ''}" data-n="${l.n}" data-pick="1">`
-      + (l.status === 'fixed' ? '' : liveShot(M, l, 'thumb'))
+      + (l.status === 'fixed' ? '' : `<div class="vd-brk-p">${liveShot(M, l, 'thumb')}</div>`)
       + `<div class="vd-brk-t"><b>${escH(l.label)}${l.status === 'fixed' ? ` ${stamp('fixed')}` : l.again ? ` ${stamp('still')}` : ''}</b><span>${escH(l.note)}</span>${l.was ? `<span class="vd-dim">${escH(l.was)}</span>` : ''}<span class="vd-of">${escH(l.title)} · ${escH(l.words)}</span>${l.status === 'fixed' ? '' : acts(M, l)}</div></div>`;
     const sec = (h, cls, ls) => ls.length ? `<h5 class="${cls}">${h}</h5>${ls.map(row).join('')}` : '';
     const broke = R.lines.filter((l) => l.status === 'broke'), look = R.lines.filter((l) => l.status === 'look'), fixed = R.lines.filter((l) => l.status === 'fixed');
@@ -173,6 +177,7 @@
       + `<p class="vd-damage">${escH(R.damage)}</p>`
       + `<div class="vd-fixrow">${main}${c.broke ? `<span class="vd-stamp vd-rstamp" data-verdict="broke">Broke ${c.broke}</span>` : ''}</div>`
       + `<span class="vd-said" data-said="move" role="status"></span>${M.after ? `<p class="vd-small">${escH(M.after)}</p>` : ''}`
+      + (R.leftRows ? `<p class="vd-rnote">${escH(R.leftRows)}</p>` : '')
       + `<p class="vd-rfoot">${escH(R.provenance || '')}</p><p class="vd-rfoot faint">useretake.app</p>`
       + (F ? `<div class="vd-slip-foot"><span>Copy</span>${F.image ? '<button class="rt-quiet" type="button" data-receipt="copy-image">image</button>·' : ''}<button class="rt-quiet" type="button" data-receipt="copy-text">text</button><span class="vd-gap">Save</span>${F.image ? `<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.png" href="${file(M, F.image)}">image</a>·` : ''}<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.txt" href="${file(M, F.text)}">text</a><span class="vd-said" data-said="receipt" role="status"></span></div>` : '')
       + '</section>';
@@ -240,7 +245,7 @@
   // ---------- in the window ----------
 
   function mount(root, ctx) {
-    let A = null, version = readVersion(), drawnKey = null, timer = null, pressed = false, sel = null;
+    let A = null, version = readVersion(), drawnKey = null, timer = null, pressed = false, sel = null, shownPhase = null;
     function readVersion() { try { return pickVersion(localStorage.getItem('retake.version')); } catch (e) { return 'current'; } }
     const projectId = () => ctx.project() || '';
     async function load() {
@@ -258,7 +263,11 @@
       document.title = `Vandal · ${M.name}`;
       const key = [version, M.phase, M.run || '', JSON.stringify(M.receipt || null), M.move && M.move.kind, sel].join('|');
       const html = view(M, version, ctx.T, sel);
-      if (key !== drawnKey || !root.querySelector('.vd')) { root.innerHTML = html; drawnKey = key; wire(); }
+      if (key !== drawnKey || !root.querySelector('.vd')) {
+        root.innerHTML = html; drawnKey = key; wire();
+        // A new phase is a new screen: it starts at its top, wherever the press that started it was.
+        if (M.phase !== shownPhase) { if (shownPhase !== null) scrollTo(0, 0); shownPhase = M.phase; }
+      }
       else patch(html);
       typing();
     }
@@ -275,8 +284,20 @@
           if (a && b && a.dataset.typed === b.dataset.typed && a.className === b.className) continue;
         }
         if (part.dataset.k === 'app') {
-          const a = part.querySelector('[data-session]'), b = here.querySelector('[data-session]');
+          const a = part.querySelector('[data-session]'), b = here.querySelector('img.vd-app:not(.next)');
           if ((a && a.dataset.session) === (b && b.dataset.session)) continue;
+          // Between tries the last painted picture stays until the next one has painted: never a blank pane.
+          if (b && !a) continue;
+          if (b && a) {
+            if (here.querySelector(`img.next[data-session="${a.dataset.session}"]`)) continue;
+            here.querySelectorAll('img.next').forEach((x) => x.remove());
+            const n = a.cloneNode(true); n.classList.add('next');
+            const show = () => { if (!n.isConnected) return; here.querySelectorAll('img.vd-app').forEach((x) => { if (x !== n) x.remove(); }); n.classList.remove('next'); };
+            n.addEventListener('load', show, { once: true });
+            setTimeout(show, 2500);
+            here.appendChild(n);
+            continue;
+          }
         }
         if (here.innerHTML !== part.innerHTML) here.innerHTML = part.innerHTML;
       }

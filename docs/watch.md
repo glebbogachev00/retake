@@ -587,6 +587,13 @@ the abuse; a long name that spills out of its box or pushes the page
 sideways is broke; a tag that ran as a tag is broke; text that reads back
 exactly as typed held. Anything the app throws is broke.
 
+**While it runs**, the app is shown live, framed on the part of its page
+where things happen (everything a person reads or presses, leaving out the
+site's own header and menus, with a margin so no word is cut), fixed for the
+journey's whole run, so its text reads at about its own size. Each try opens
+on the app's own first page before the picture starts, and the last picture
+stays until the next one has painted: never a blank pane.
+
 **What it keeps.** Each broke keeps its screenshot at 2× and a live
 screenshot: the 2–3 seconds of the run's own screencast frames before that
 moment (held, it plays them; let go, it is the moment again), with a short
@@ -601,7 +608,10 @@ nightly comparison (`watch/.made.json`), as a journey's own `makes` is.
 Held 4 · Broke 1", one line per broken thing with its screenshot and live
 screenshot, one line of what held, and `TOTAL DAMAGE: 1 thing broke. 4 held.
 Tougher than it looks.` (nothing broken: "Vandal gave up. Nothing broke.").
-Only counts, never points. Copy and Save it as a picture or as text. In
+A finished picture is never labelled live: "Hold to play the moment it
+broke" sits under it. When a journey Vandal bent makes data and has no tidy-up
+of its own (its `finally`), the receipt says once: "Vandal's test rows are
+left in the test copy, and comparisons don't see them." Only counts, never points. Copy and Save it as a picture or as text. In
 the Balanced version (and the receipt picture) it is the slip picked on the
 brand board: an ink bar ("VANDAL · DAMAGE RECEIPT · 5 TRIES"), BROKE and HELD
 sections, Fix all beside a red "BROKE 1" stamp, and at its foot, under a

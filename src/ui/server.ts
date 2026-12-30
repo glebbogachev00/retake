@@ -538,7 +538,9 @@ export function serve(port: number) {
       const state = V.readState(outRoot(), project);
       const mine = going() && vandal!.project === project;
       // Pressed, and the run has not written its first line yet: starting.
-      const starting = mine && (!state || state.phase !== "running");
+      // Pressed, and the run has not said it is going yet: starting. Once it has ended (it still draws its
+      // receipt for a moment after), it is finished, never starting again.
+      const starting = mine && (!state || (state.phase !== "running" && !(state.endedAt && Date.parse(state.endedAt) >= vandal!.at)));
       const { listProjects } = await import("../watch/projects.js");
       const name = listProjects(ROOT).find((x) => x.id === project)?.name ?? project;
       json(res, 200, { project, name, state: starting ? null : state, receipt: state && !starting && state.phase !== "running" && state.attempts.length ? V.receiptView(state) : null, starting, running: mine && !starting && state?.phase === "running", busy: going() && vandal!.project !== project, onlyOnDemos: V.ONLY_ON_DEMOS, onJourneys: V.ON_JOURNEYS });
