@@ -2242,7 +2242,9 @@ function drawRunning(job, others) {
     $('liveCount').textContent = '';
   }
   // The step it is on, or nothing — never a leftover from a previous phase.
-  $('liveQuip').textContent = job.label ? plainStep(String(job.label)).slice(0, 70) : '';
+  // Never the heading's words twice on one line ("putting the app in a known state" in both).
+  const said = job.label ? plainStep(String(job.label)).slice(0, 70) : '';
+  $('liveQuip').textContent = job.phase === 'recording' || job.phase === 'opening' ? said : '';
   // Everything else happening at the same time, named rather than hidden.
   const rest = (others || []).map((o) => `${o.demo} · ${PHASE_SHORT[o.phase] || o.phase}`).join('   ');
   $('liveLines').textContent = rest ? 'also: ' + rest : '';
