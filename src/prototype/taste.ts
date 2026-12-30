@@ -10,6 +10,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { roundKey, versionLabel, type Prototype, type VersionId } from "./versions.js";
 
 export const tasteFile = (root: string) => path.join(root, "taste.md");
@@ -55,4 +56,23 @@ export function appendTaste(root: string, entry: string): string {
   const sep = had ? (had.endsWith("\n\n") ? "" : had.endsWith("\n") ? "\n" : "\n\n") : `${HEAD}\n`;
   fs.writeFileSync(f, had + sep + entry);
   return f;
+}
+
+/**
+ * A why line from the taste score (`retake taste score`): the person kept the screen made without their taste over
+ * the one shaped with it, and said why. Their words, whole, as one quoted line, the same as a note. The heading names
+ * the screen and the round; it has no brackets and no "Kept:" line, so the Prototype tab never takes it for a round of
+ * versions. Null when they said nothing: an empty line teaches nothing and nothing is inferred.
+ */
+export function scoreWhyEntry(o: { at: Date; screen: string; round: number; words: string }): string | null {
+  if (!o.words.trim()) return null;
+  return [`## ${when(o.at)} · ${o.screen} · taste score, round ${o.round}`, "",
+    `- Chose the screen made without this file over the one shaped with it: ${quote(o.words)}`].join("\n") + "\n";
+}
+
+/** Which taste a screen was shaped with: the first 12 characters of the sha256 of the file as it was (none: "none"). */
+export function tasteHash(root: string): string {
+  let text: string;
+  try { text = fs.readFileSync(tasteFile(root), "utf8"); } catch { return "none"; }
+  return createHash("sha256").update(text).digest("hex").slice(0, 12);
 }

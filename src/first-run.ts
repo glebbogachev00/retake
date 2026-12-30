@@ -60,7 +60,7 @@ async function retakeWindowAt(port: number): Promise<"retake" | "other" | "free"
   }
 }
 
-function openBrowser(url: string): void {
+export function openBrowser(url: string): void {
   if (process.env.RETAKE_NO_OPEN === "1") return;
   const [cmd, args] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
   try { spawn(cmd, args as string[], { stdio: "ignore", detached: true }).unref(); } catch { /* the address is printed anyway */ }

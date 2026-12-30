@@ -163,6 +163,9 @@ The guide is the bar's lines: what the shown version changes and what to try. (W
   on it, and each other note with its version. Their words as written; never paraphrased, never a
   preference inferred. Agents read it, with `docs/design.md`, before building versions of any
   screen, and never edit it.
+- **Taste memory, put to work** (`docs/taste.md`): the taste agent reshapes any screen an AI made
+  to `taste.md` (`retake taste shape`, MCP `taste_shape`), and `retake taste score` shows whether
+  that helps, one pair at a time. A why line said there is written into `taste.md` the same way.
 - Retake's checks (`sweep`) may report defects in a version, as facts. They never choose.
 - No recording unless the person asks for one; a recording is a receipt.
 
