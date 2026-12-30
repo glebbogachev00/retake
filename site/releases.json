@@ -6,7 +6,7 @@
       "date": "2026-12-30",
       "headline": "The camera moves like a person filming",
       "notes": [
-        "The camera moves like a person filming: it zooms in once, stays in for the whole scene, glides from one thing to the next at the same zoom, and leaves things alone when they are already in view. It no longer zooms out and straight back in between scenes, steps back out when your demo clicks somewhere it isn't looking, and slow zooms no longer shimmer. Render your takes again to get it; nothing needs recording again."
+        "The camera moves like a person filming: it zooms in once, stays in for the whole scene, glides from one thing to the next at the same zoom, and leaves things alone when they are already in view. It follows your demo's own clicks and typing, keeps whole lines of text in the frame, never zooms out and straight back in, and slow zooms no longer shimmer. Render your takes again to get the smoother camera; record a demo again to have it follow the clicks."
       ]
     },
     {
