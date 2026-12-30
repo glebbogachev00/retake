@@ -27,16 +27,22 @@ html[data-concept="dial"] .rt-menu { --panel:#1d1d19; --soft:#2a2a25; }
 html[data-concept="dial"] .col.home { max-width:1180px; padding-top:44px; }
 html[data-concept="dial"] .home .beside { display:block; height:auto; }
 html[data-concept="dial"] .home .side { position:relative; display:flex; flex-direction:column; align-items:flex-start; min-height:340px; padding:6px 0 56px 400px; overflow:visible; }
-html[data-concept="dial"] .home .ins, html[data-concept="dial"] .home .ins-list { display:contents; }
+html[data-concept="dial"] .home .ins, html[data-concept="dial"] .home .ins-list, html[data-concept="dial"][data-run="working"] .home .check { display:contents; }
 html[data-concept="dial"] .home .side > *, html[data-concept="dial"] .home .ins > *, html[data-concept="dial"] .home .ins-list > * { max-width:720px; align-self:stretch; }
 html[data-concept="dial"] .home #sharebox { order:0; }
 html[data-concept="dial"] .home .ins-whose { order:1; }
 html[data-concept="dial"] .home .ins-none { order:2; }
 html[data-concept="dial"] .home .card { order:3; }
-html[data-concept="dial"] .home .ins-row { order:4; }
-html[data-concept="dial"] .home [data-part="marks"] { order:5; }
-html[data-concept="dial"] .home .check { order:6; }
-html[data-concept="dial"] .home .ins-vandal { order:7; }
+html[data-concept="dial"] .home .check > *, html[data-concept="dial"] .home .ins-run > *, html[data-concept="dial"] .home .dl-left { order:4; }
+html[data-concept="dial"] .home .ins-row { order:5; }
+html[data-concept="dial"] .home [data-part="marks"], html[data-concept="dial"] .home .dna-last { order:6; }
+html[data-concept="dial"] .home .check { order:7; }
+html[data-concept="dial"] .home .ins-vandal { order:8; }
+html[data-concept="dial"] .home .dna-gone { display:none; }
+/* one line over the verdict at most: the dial already says how many need you, and a run going is said once */
+html[data-concept="dial"] .home .side:has(.card) .ins-none, html[data-concept="dial"][data-run="working"] .home .ins-none { display:none; }
+/* broke: the dial and the verdict say it already, so the counts do not */
+html[data-concept="dial"][data-result="broke"]:not([data-run="working"]) .home [data-part="marks"] > div:nth-child(2) { display:none; }
 html[data-concept="dial"] .home .ins > .ins-k, html[data-concept="dial"] .home .ins-big { display:none; }
 
 /* the dial itself */
@@ -50,17 +56,17 @@ html[data-concept="dial"] .dl-dial .seg { fill:none; stroke-width:20; stroke-lin
 html[data-concept="dial"] .dl-dial .seg.ok { stroke:#d9d7cb; }
 html[data-concept="dial"] .dl-dial .seg.chg { stroke:var(--amber); }
 html[data-concept="dial"] .dl-dial .seg.fail { stroke:var(--rec); }
-html[data-concept="dial"] .dl-dial .seg.wait { opacity:.28; }
-html[data-concept="dial"] .dl-dial .seg.now { stroke:var(--amber); opacity:1; animation:dl-now 1.4s ease-in-out infinite; }
-@keyframes dl-now { 50% { opacity:.35; } }
 html[data-concept="dial"] .dl-dial text { text-anchor:middle; fill:var(--ink); }
-html[data-concept="dial"] .dl-dial .big { font:800 118px/1 var(--dl-cond); letter-spacing:-.02em; }
+html[data-concept="dial"] .dl-dial .big { font:800 112px/1 var(--dl-cond); letter-spacing:-.02em; }
+html[data-concept="dial"] .dl-dial .mid { font:800 60px/1 var(--dl-cond); letter-spacing:.02em; text-transform:uppercase; fill:#efeee6; }
+html[data-concept="dial"] .dl-dial .track { fill:none; stroke:#2e2e28; stroke-width:20; }
+html[data-concept="dial"] .dl-dial .prog { fill:none; stroke:#efeee6; stroke-width:20; transition:d .4s ease; }
 html[data-concept="dial"] .dl-dial .big.fail { fill:var(--rec); }
 html[data-concept="dial"] .dl-dial .big.chg { fill:var(--amber); }
 html[data-concept="dial"] .dl-dial .big.run { fill:var(--amber); }
 html[data-concept="dial"] .dl-dial .top, html[data-concept="dial"] .dl-dial .under { font:600 11px/1 var(--mono); letter-spacing:.2em; text-transform:uppercase; fill:var(--muted); }
 html[data-concept="dial"] .dl-dial .under { fill:var(--ink); }
-@media (prefers-reduced-motion: reduce) { html[data-concept="dial"] .dl-dial .seg.now { animation:none; } html[data-concept="dial"] .dl-dial .seg { transition:none; } }
+@media (prefers-reduced-motion: reduce) { html[data-concept="dial"] .dl-dial .seg, html[data-concept="dial"] .dl-dial .prog { transition:none; } }
 
 /* the label over the verdict */
 html[data-concept="dial"] .home .ins-whose { margin:0 0 16px; font:600 11px/1.6 var(--mono); letter-spacing:.2em; text-transform:uppercase; color:var(--amber-ink); }
@@ -72,6 +78,10 @@ html[data-concept="dial"] .home .card, html[data-concept="dial"] .home .ins.has-
 html[data-concept="dial"] .home .card .ct, html[data-concept="dial"] .home .ins.has-problem .card .ct { display:block; font:800 76px/.92 var(--dl-cond); letter-spacing:-.005em; text-transform:uppercase; color:var(--ink); text-wrap:balance; }
 html[data-concept="dial"] .home .card:not(.loud) .ct { font-size:48px; line-height:.98; }
 html[data-concept="dial"] .home .card .ct .mk { display:none; }
+html[data-concept="dial"] .home .dna-h { order:-1; margin:0; font:800 76px/.92 var(--dl-cond); letter-spacing:-.005em; text-transform:uppercase; color:var(--ink); text-wrap:balance; }
+html[data-concept="dial"] .home .card.dna-fixed .ct { display:none; }
+/* the page's own words, as the page has them: never in capitals */
+html[data-concept="dial"] .home .card.dna-sub:not(.loud) .ct { margin:18px 0 0; font:500 20px/1.45 var(--sans); letter-spacing:0; text-transform:none; color:var(--muted); max-width:34em; }
 html[data-concept="dial"] .home .card.loud .ct::after { content:" broke."; color:var(--rec); }
 /* what broke, on a WARNING label */
 html[data-concept="dial"] .home .card .cw, html[data-concept="dial"] .home .ins.has-problem .card .cw, html[data-concept="dial"] .home .ins.has-problem .card:has(.mk) .cw { display:flex; align-items:baseline; gap:14px; margin:20px 0 0; padding:12px 16px 12px 12px; background:#f2f0e6; color:#141411; border-radius:3px; font:500 14px/1.5 var(--mono); max-width:620px; }
@@ -112,12 +122,16 @@ html[data-concept="dial"] .home .ins-again .rt-btn { min-height:34px; padding:6p
 html[data-concept="dial"] .home .ins-again .rt-btn:hover { border-color:var(--ink); }
 html[data-concept="dial"] .home .check .said { flex-basis:100%; color:var(--muted); }
 html[data-concept="dial"] .home .check .said:empty { display:none; }
-html[data-concept="dial"] .home .ins-run:not(.ins-rest) { flex-direction:column; align-items:flex-start; gap:4px; }
-html[data-concept="dial"] .home .ins-run .ins-k { font:600 11px/1.5 var(--mono); letter-spacing:.18em; text-transform:uppercase; color:var(--amber-ink); }
-html[data-concept="dial"] .home .ins-run .ins-what-now { font:800 30px/1 var(--dl-cond); letter-spacing:.04em; text-transform:uppercase; }
-html[data-concept="dial"] .home .ins-run .ins-what-now a { color:var(--ink); }
-html[data-concept="dial"] .home .ins-run .ins-v { font:600 12px/1.5 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
-html[data-concept="dial"] .home .ins-run .ins-bar { width:100%; max-width:520px; height:4px; background:#2e2e28; margin-top:8px; }
+/* a run going: "Checking Book a room…" is the verdict, how long is left under it; "1 of 4" is the dial's */
+html[data-concept="dial"] .home .ins-run .ins-k, html[data-concept="dial"] .home .ins-run .ins-v, html[data-concept="dial"] .home .ins-run .ins-bar { display:none; }
+html[data-concept="dial"] .home .ins-run .ins-what-now { margin:0; font:800 76px/.92 var(--dl-cond); letter-spacing:-.005em; text-transform:uppercase; }
+html[data-concept="dial"] .home .side:has(.card) .ins-run .ins-what-now { margin-top:-4px; font-size:30px; line-height:1; letter-spacing:.04em; }
+html[data-concept="dial"] .home .ins-what-now .ins-now::before { content:"Checking "; }
+html[data-concept="dial"] .home .ins-what-now .ins-now::after { content:"…"; }
+html[data-concept="dial"] .home .ins-run .ins-what-now a { color:var(--ink); text-decoration:none; }
+html[data-concept="dial"] .home .dl-left { margin:16px 0 30px; font:500 15px/1.5 var(--sans); color:var(--muted); }
+html[data-concept="dial"][data-run="working"] .home [data-part="marks"] { display:none; }
+html[data-concept="dial"] .home .dna-last { margin:0; padding-top:16px; border-top:1px solid var(--line-dark); font:600 12px/1.5 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
 html[data-concept="dial"] .home .ins-rest .ins-bar { display:none; }
 html[data-concept="dial"] .home .ins-vandal { margin:18px 0 0; }
 
@@ -127,11 +141,11 @@ html[data-concept="dial"] .home .main [data-part="run"] > .gh, html[data-concept
 html[data-concept="dial"] .home .main [data-part="run"] > .gh::after { display:none; }
 html[data-concept="dial"] .home .gh .gx { font:600 11px/1 var(--mono); letter-spacing:.16em; }
 html[data-concept="dial"] .home .day { font:600 11px/1.6 var(--mono); letter-spacing:.2em; text-transform:uppercase; color:var(--amber-ink); border-bottom:0; padding:28px 0 0; }
-html[data-concept="dial"] .home .cards { grid-template-columns:repeat(3, minmax(0,1fr)); gap:22px; padding-top:14px; }
+html[data-concept="dial"] .home .cards { grid-template-columns:repeat(4, minmax(0,1fr)); gap:18px; padding-top:14px; }
 html[data-concept="dial"] .home .tcard { --pad:14px; background:#1d1d19; border-radius:14px; box-shadow:inset 0 0 0 1px #2e2e28; gap:16px; }
 html[data-concept="dial"] .home .tcard .tframe { border-radius:8px; background:#0b0b09; box-shadow:0 0 0 6px #0b0b09, inset 0 0 0 1px #000; margin:6px 6px 2px; }
 html[data-concept="dial"] .home .tcard .tbody { padding:6px 4px 4px; gap:4px; }
-html[data-concept="dial"] .home .tcard .tt { font:800 22px/1 var(--dl-cond); letter-spacing:.06em; text-transform:uppercase; }
+html[data-concept="dial"] .home .tcard .tt { font:800 20px/1 var(--dl-cond); letter-spacing:.06em; text-transform:uppercase; }
 html[data-concept="dial"] .home .tcard .tab { font-size:13px; color:var(--muted); }
 html[data-concept="dial"] .home .tcard .tmeta { margin-top:10px; font:600 10.5px/1.5 var(--mono); letter-spacing:.14em; text-transform:uppercase; }
 html[data-concept="dial"] .home .tcard .tmeta .m, html[data-concept="dial"] .home .tcard .tmeta .s { font:inherit; }
@@ -162,5 +176,14 @@ html[data-concept="dial"] .home .row.trow .t { color:var(--ink); }
   html[data-concept="dial"] .home [data-part="marks"] > div { padding-right:18px; margin-right:18px; }
   html[data-concept="dial"] .home [data-part="marks"] dd, html[data-concept="dial"] .home .ins.has-problem [data-part="marks"] dd { font-size:42px; }
   html[data-concept="dial"] .home .card .rt-btn { font-size:16px; padding:12px 20px; }
+  html[data-concept="dial"] .home .dna-h, html[data-concept="dial"] .home .ins-run .ins-what-now { font-size:52px; }
+  html[data-concept="dial"] .home .card.dna-sub:not(.loud) .ct { font-size:17px; }
+  html[data-concept="dial"] .home .card .btns, html[data-concept="dial"] .home .ins.has-problem .card:has(.mk) .btns, html[data-concept="dial"] .home .card:has(.mk) .btns { display:grid; grid-template-columns:auto auto; justify-content:start; gap:14px 24px; }
+  html[data-concept="dial"] .home .card .btns > .rt-btn.go { grid-column:1 / -1; justify-self:start; }
   html[data-concept="dial"] .home .cards { grid-template-columns:1fr; }
 }
+/* the run's words on a card wrap inside it, never past its edge */
+html[data-concept="dial"] .home .tcard .tmeta { flex-wrap:wrap; row-gap:2px; letter-spacing:.1em; }
+html[data-concept="dial"] .home .tcard .tmeta .s { white-space:normal; }
+@media (min-width: 861px) { html[data-concept="dial"] .home .side { min-height:400px; } }
+html[data-concept="dial"] .home .tcard.waiting .tmeta .s { font:500 12px/1.45 var(--sans); letter-spacing:0; text-transform:none; }

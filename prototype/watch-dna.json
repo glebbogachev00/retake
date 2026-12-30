@@ -12,15 +12,15 @@
     "sentence": {
       "name": "One sentence",
       "spectrum": "minimal",
-      "idea": "Few words, done for real: the screen says one sentence as large as a headline and gives its one move; the numbers are one quiet line under it, and the run is its pictures.",
-      "try": "Read the one sentence at the top and press the button under it; then find the test it is about among the pictures.",
-      "card": "One large sentence, one move, the run as pictures"
+      "idea": "Few words, done for real: the screen says one sentence as large as a headline and gives its one move; the numbers are one quiet line under it, and the run is a strip of film, its frames side by side.",
+      "try": "Read the one sentence at the top and press the button under it; then find the test it is about on the strip of film.",
+      "card": "One large sentence, one move, the run on a strip of film"
     },
     "sheet": {
       "name": "The spec sheet",
       "spectrum": "balanced",
-      "idea": "Watch as a product sheet: the verdict in bold with its stamp, the run's numbers printed on an ink-headed spec plate, every test a named variant with its specs, and the one move ringed in amber.",
-      "try": "Read the verdict and its stamp, check the numbers on the spec plate, then press the move ringed in amber.",
+      "idea": "Watch as a product sheet: the verdict in bold under its stamp, the run's numbers printed on an ink-headed spec plate, every test a named variant with its specs, and the one move ringed in amber.",
+      "try": "Read the stamp and the verdict under it, check the numbers on the spec plate, then press the move ringed in amber.",
       "card": "A bold verdict, a stamp, a spec plate"
     },
     "dial": {

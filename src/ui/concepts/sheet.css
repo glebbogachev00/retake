@@ -18,19 +18,22 @@ html[data-concept="sheet"] nav.subnav { border-bottom:1.5px solid var(--ink); }
 html[data-concept="sheet"] .col.home { max-width:1200px; padding-top:40px; }
 html[data-concept="sheet"] .home .beside { grid-template-columns:420px minmax(0,1fr); gap:64px; }
 html[data-concept="sheet"] .home .side { display:flex; flex-direction:column; padding:8px 8px 28px; margin:-8px -8px 0; }
-html[data-concept="sheet"] .home .ins, html[data-concept="sheet"] .home .ins-list { display:contents; }
+html[data-concept="sheet"] .home .ins, html[data-concept="sheet"] .home .ins-list, html[data-concept="sheet"][data-run="working"] .home .check { display:contents; }
 @container (min-width: 961px) {
   html[data-concept="sheet"] .home .side { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
 }
 html[data-concept="sheet"] .home #sharebox { order:0; }
 html[data-concept="sheet"] .home .ins-whose { order:1; }
 html[data-concept="sheet"] .home .ins-none { order:2; }
+html[data-concept="sheet"] .home .sh-checking { order:2; }
 html[data-concept="sheet"] .home .card { order:3; }
-html[data-concept="sheet"] .home .ins-row { order:4; }
-html[data-concept="sheet"] .home [data-part="marks"] { order:5; }
-html[data-concept="sheet"] .home .check { order:6; }
-html[data-concept="sheet"] .home .ins-vandal { order:7; }
-html[data-concept="sheet"] .home .sh-prov { order:8; }
+html[data-concept="sheet"] .home .check > *, html[data-concept="sheet"] .home .ins-run > * { order:4; }
+html[data-concept="sheet"] .home .ins-row { order:5; }
+html[data-concept="sheet"] .home [data-part="marks"] { order:6; }
+html[data-concept="sheet"] .home .check { order:7; }
+html[data-concept="sheet"] .home .ins-vandal { order:8; }
+html[data-concept="sheet"] .home .dna-gone { display:none; }
+html[data-concept="sheet"][data-run="working"] .home .ins-none { display:none; }
 html[data-concept="sheet"] .home .ins > .ins-k, html[data-concept="sheet"] .home .ins-big { display:none; }
 
 /* the label: a real one, in brackets */
@@ -44,6 +47,9 @@ html[data-concept="sheet"] .home .side:not(:has(.card)) .ins-none { font-size:40
 html[data-concept="sheet"] .home .card, html[data-concept="sheet"] .home .ins.has-problem .card { display:flex; flex-direction:column; align-items:flex-start; background:none; border:0; border-radius:0; padding:0 0 30px; gap:0; }
 html[data-concept="sheet"] .home .card .ct, html[data-concept="sheet"] .home .ins.has-problem .card .ct { display:block; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; text-wrap:balance; }
 html[data-concept="sheet"] .home .card .ct .mk { display:none; }
+html[data-concept="sheet"] .home .dna-h { order:-1; margin:0; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; text-wrap:balance; }
+html[data-concept="sheet"] .home .card.dna-fixed .ct { display:none; }
+html[data-concept="sheet"] .home .card.dna-sub:not(.loud) .ct { margin:14px 0 0; font-size:17px; font-weight:400; line-height:1.45; letter-spacing:0; color:var(--ink); }
 html[data-concept="sheet"] .home .card:not(.loud) .ct { font-size:32px; letter-spacing:-.035em; line-height:1.08; }
 html[data-concept="sheet"] .home .card .cw, html[data-concept="sheet"] .home .ins.has-problem .card .cw, html[data-concept="sheet"] .home .ins.has-problem .card:has(.mk) .cw { margin:14px 0 0; padding:0; font-size:17px; line-height:1.45; color:var(--ink); }
 html[data-concept="sheet"] .home .card .btns, html[data-concept="sheet"] .home .ins.has-problem .card:has(.mk) .btns, html[data-concept="sheet"] .home .card:has(.mk) .btns { display:flex; flex-wrap:wrap; align-items:center; gap:12px 22px; margin:26px 0 0; padding:0; }
@@ -55,10 +61,15 @@ html[data-concept="sheet"] .home .card .rt-btn { min-height:46px; padding:11px 2
 html[data-concept="sheet"] .home .card .rt-btn.go { box-shadow:0 0 0 3px var(--paper), 0 0 0 5.5px var(--amber); }
 html[data-concept="sheet"] .home .card .rt-quiet { font-size:14px; font-weight:600; color:var(--ink); padding:6px 0; }
 
-/* the stamp: one ink, a little crooked, the time it was seen */
-html[data-concept="sheet"] .sh-stamp { --sh-ink:var(--ink); order:-1; display:inline-flex; flex-direction:column; align-items:center; margin:0 0 18px 2px; padding:8px 14px 6px; color:var(--sh-ink); border:2.5px solid var(--sh-ink); outline:1.25px solid var(--sh-ink); outline-offset:2.5px; border-radius:5px; font:800 22px/0.95 "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", var(--sans); letter-spacing:.07em; text-transform:uppercase; transform:rotate(-3.5deg); opacity:.9; mix-blend-mode:multiply; pointer-events:none; }
+/* the stamp: one ink, a little crooked, on a real verdict only */
+html[data-concept="sheet"] .sh-stamp { --sh-ink:var(--ink); order:-2; display:inline-flex; flex-direction:column; align-items:center; margin:0 0 18px 2px; padding:8px 14px 6px; color:var(--sh-ink); border:2.5px solid var(--sh-ink); outline:1.25px solid var(--sh-ink); outline-offset:2.5px; border-radius:5px; font:800 22px/0.95 "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", var(--sans); letter-spacing:.07em; text-transform:uppercase; transform:rotate(-3.5deg); opacity:.9; mix-blend-mode:multiply; pointer-events:none; }
 html[data-concept="sheet"] .sh-stamp small { margin-top:5px; font:600 8.5px/1.2 var(--mono); letter-spacing:.12em; }
 html[data-concept="sheet"] .sh-stamp.broke { --sh-ink:var(--fail); }
+html[data-concept="sheet"] .sh-stamp.different { --sh-ink:var(--amber-ink); }
+/* a run going: no verdict to stamp yet, only its label, pulsing while the run really goes */
+html[data-concept="sheet"] .sh-checking { align-self:flex-start; margin:0 0 16px; padding:5px 10px 4px; border:1.5px solid var(--amber-ink); border-radius:4px; color:var(--amber-ink); font:700 11px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; animation:sh-pulse 1.6s ease-in-out infinite; }
+@keyframes sh-pulse { 50% { opacity:.4; } }
+@media (prefers-reduced-motion: reduce) { html[data-concept="sheet"] .sh-checking { animation:none; } }
 @media (prefers-color-scheme: dark) { html[data-concept="sheet"]:not([data-theme="light"]) .sh-stamp { mix-blend-mode:normal; } }
 html[data-concept="sheet"][data-theme="dark"] .sh-stamp { mix-blend-mode:normal; }
 
@@ -83,22 +94,28 @@ html[data-concept="sheet"] .home .ins-again { margin:4px 14px 0; }
 html[data-concept="sheet"] .home .ins-again .rt-btn { min-height:34px; width:100%; font:600 11.5px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; border-color:var(--ink); border-radius:4px; }
 html[data-concept="sheet"] .home .check .said { margin:8px 14px 0; font-size:13px; }
 html[data-concept="sheet"] .home .check .said:empty { display:none; }
-/* a run going: the plate's last rows say what it is on now */
-html[data-concept="sheet"] .home .ins-run:not(.ins-rest) { padding:10px 14px 14px; }
-html[data-concept="sheet"] .home .ins-run .ins-k { font:500 11px/1.5 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--amber-ink); }
-html[data-concept="sheet"] .home .ins-run .ins-what-now { margin-top:4px; font-size:15px; }
-html[data-concept="sheet"] .home .ins-run .ins-v { font:500 12px/1.6 var(--mono); }
-html[data-concept="sheet"] .home .ins-run .ins-bar { height:4px; border-radius:0; background:var(--line); margin-top:10px; }
+/* a run going: CHECKING, then "Book a room…" as the verdict, "1 of 4 · about 1 min left" and the bar under it,
+   and the plate is the last run's */
+html[data-concept="sheet"] .home .ins-run .ins-k { display:none; }
+html[data-concept="sheet"] .home .ins-run .ins-what-now { margin:0; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; }
+html[data-concept="sheet"] .home .side:has(.card) .ins-run .ins-what-now { margin-top:-8px; font-size:17px; letter-spacing:-.01em; }
+/* the CHECKING label over it says the verb: the verdict line is the test, "Book a room…" */
+html[data-concept="sheet"] .home .ins-what-now .ins-now::after { content:"…"; }
+html[data-concept="sheet"] .home .ins-what-now a { color:var(--ink); text-decoration:none; }
+html[data-concept="sheet"] .home .ins-run .ins-v { margin:12px 0 0; font:500 12px/1.6 var(--mono); color:var(--muted); }
+html[data-concept="sheet"] .home .ins-run .ins-bar { height:4px; border-radius:0; background:var(--line); margin:10px 0 30px; }
+html[data-concept="sheet"][data-run="working"] .home [data-part="marks"]::before { content:"Last run"; }
+html[data-concept="sheet"][data-run="working"] .home [data-part="marks"] { border-bottom:1.5px solid var(--ink); border-radius:4px; }
 html[data-concept="sheet"] .home .ins-rest .ins-bar { display:none; }
 html[data-concept="sheet"] .home .ins-vandal { margin:16px 0 0; }
 
-/* the provenance line: what was seen and when, signed with the name */
-html[data-concept="sheet"] .sh-prov { margin:18px 0 0; padding-top:12px; border-top:1px dashed var(--line-dark); font:11.5px/1.6 var(--mono); color:var(--muted); }
-html[data-concept="sheet"] .sh-prov b { color:var(--ink); font-weight:700; }
 
 /* ---------- the run: named variants, each with its specs ---------- */
 html[data-concept="sheet"] .home .main [data-part="run"] > .gh, html[data-concept="sheet"] .home .gh { border-bottom:1.5px solid var(--ink); font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--ink); padding:4px 0 10px; }
 html[data-concept="sheet"] .home .gh .gx { font:inherit; letter-spacing:inherit; }
+/* the time is said once, on the plate: the run is named only as the run */
+html[data-concept="sheet"] .home .main [data-part="run"] > .gh > span:first-child { font-size:0; }
+html[data-concept="sheet"] .home .main [data-part="run"] > .gh > span:first-child::before { content:"The run"; font-size:11px; }
 html[data-concept="sheet"] .home .day { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); border-bottom:0; padding:30px 0 0; }
 html[data-concept="sheet"] .home .day::before { content:"[ "; color:var(--faint); }
 html[data-concept="sheet"] .home .day::after { content:" ]"; color:var(--faint); }
@@ -125,6 +142,12 @@ html[data-concept="sheet"] .home .tcard.playing.chg { box-shadow:inset 0 0 0 2px
   html[data-concept="sheet"] .col.home { padding-top:28px; }
   html[data-concept="sheet"] .home .card .ct, html[data-concept="sheet"] .home .ins.has-problem .card .ct, html[data-concept="sheet"] .home .side:not(:has(.card)) .ins-none { font-size:34px; }
   html[data-concept="sheet"] .home .card:not(.loud) .ct { font-size:26px; }
-  html[data-concept="sheet"] .home .card .cw, html[data-concept="sheet"] .home .ins.has-problem .card .cw { font-size:16px; }
+  html[data-concept="sheet"] .home .card .cw, html[data-concept="sheet"] .home .ins.has-problem .card .cw, html[data-concept="sheet"] .home .card.dna-sub:not(.loud) .ct { font-size:16px; }
+  html[data-concept="sheet"] .home .dna-h, html[data-concept="sheet"] .home .ins-run .ins-what-now { font-size:34px; }
+  /* before the run, only the three counts and Check again */
+  html[data-concept="sheet"] .home .check .ins-reads, html[data-concept="sheet"] .home [data-part="marks"] > .sh-row { display:none; }
+  html[data-concept="sheet"] .home .check { padding-top:14px; }
+  html[data-concept="sheet"] .home .card .btns, html[data-concept="sheet"] .home .ins.has-problem .card:has(.mk) .btns, html[data-concept="sheet"] .home .card:has(.mk) .btns { display:grid; grid-template-columns:auto auto; justify-content:start; gap:14px 22px; }
+  html[data-concept="sheet"] .home .card .btns > .rt-btn.go { grid-column:1 / -1; justify-self:start; }
 }
 html[data-concept="sheet"] .home .side:has(.sh-stamp) .ins-none { display:none; }
