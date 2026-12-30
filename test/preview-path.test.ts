@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { Manifest, type Manifest as ManifestType } from "../src/manifest.js";
+import { Manifest, resolve, type Manifest as ManifestType } from "../src/manifest.js";
 import { acquireLock, captureHash, releaseLock, type Take } from "../src/record.js";
 import {
   assertFinalReceipt,
@@ -38,7 +38,9 @@ function takeFor(m: ManifestType, video: string): Take {
     startedAt: "2026-09-18T08:00:00Z",
     finishedAt: "2026-09-18T08:00:10Z",
     captureSec: 10,
-    quality: { preset: "preview-fast", width: 1920, height: 1080, scale: 2, fps: 24 },
+    // As the recorder writes it: the resolved recording size (a demo that
+    // uses the camera records supersampled).
+    quality: { preset: "preview-fast", width: resolve(m).viewport.width, height: resolve(m).viewport.height, scale: resolve(m).scale, fps: 24 },
   };
 }
 
