@@ -160,14 +160,14 @@
     const R = M.receipt, c = R.counts;
     const row = (l) => `<div class="vd-brk ${l.status}${sel === l.n ? ' on' : ''}" data-n="${l.n}" data-pick="1">`
       + (l.status === 'fixed' ? '' : liveShot(M, l, 'thumb'))
-      + `<div class="vd-brk-t"><b>${escH(l.label)}</b><span>${escH(l.note)}</span>${l.was ? `<span class="vd-dim">${escH(l.was)}</span>` : ''}<span class="vd-of">${escH(l.title)} · ${escH(l.words)}</span>${l.status === 'fixed' ? '' : acts(M, l)}</div></div>`;
+      + `<div class="vd-brk-t"><b>${escH(l.label)}${l.status === 'fixed' ? ` ${stamp('fixed')}` : l.again ? ` ${stamp('still')}` : ''}</b><span>${escH(l.note)}</span>${l.was ? `<span class="vd-dim">${escH(l.was)}</span>` : ''}<span class="vd-of">${escH(l.title)} · ${escH(l.words)}</span>${l.status === 'fixed' ? '' : acts(M, l)}</div></div>`;
     const sec = (h, cls, ls) => ls.length ? `<h5 class="${cls}">${h}</h5>${ls.map(row).join('')}` : '';
     const broke = R.lines.filter((l) => l.status === 'broke'), look = R.lines.filter((l) => l.status === 'look'), fixed = R.lines.filter((l) => l.status === 'fixed');
     const main = M.move.kind === 'fix-all' || M.move.kind === 'retry' || M.move.kind === 'again' ? `<button class="rt-btn go" type="button" data-move="${M.move.kind}">${escH(M.move.words)}</button>` : '';
     const F = R.files;
     return `<section class="vd-rcpt" aria-label="Damage receipt"><div class="vd-bar"><span>Vandal · damage receipt</span><span>${c.tried} ${c.tried === 1 ? 'try' : 'tries'}</span></div>`
       + `<p class="vd-rapp">${escH(M.name)}</p><p class="vd-meta">${escH([R.host, R.when].filter(Boolean).join(' · '))}</p><hr>`
-      + `<p class="vd-score">Tried ${c.tried}<i>·</i><span class="h">Held ${c.held + c.fixed}</span><i>·</i><span class="b">Broke ${c.broke}</span></p><hr>`
+      + `<p class="vd-rscore">Tried ${c.tried}<i>·</i><span class="h">Held ${c.held + c.fixed}</span><i>·</i><span class="b">Broke ${c.broke}</span></p><hr>`
       + sec('Broke', '', broke) + sec('Worth a look', 'l', look) + sec('Fixed', 'h', fixed)
       + (R.heldLabels && R.heldLabels.length ? `<h5 class="h">Held</h5><p class="vd-heldl">${escH(R.heldLabels.join(' · '))}</p>` : '') + '<hr>'
       + `<p class="vd-damage">${escH(R.damage)}</p>`
@@ -211,7 +211,7 @@
     // The line it shows is marked on the slip: its words stand once, there.
     const hero = pick ? `<div class="vd-left-col vd-hero-col">${liveShot(M, pick, 'hero')}</div>` : '';
     const quiet = `<div class="vd-moves quiet">${M.share ? '<button class="rt-quiet" type="button" data-move="share">Share</button>' : ''}${quietMoves(M)}</div>`;
-    return `<div class="vd vd-caught done">${backLink(M)}<div class="vd-split">${hero}<aside class="vd-right-col">${slipBalanced(M, pick ? pick.n : null)}${quiet}${M.problem ? `<p class="vd-left">${escH(M.problem)}</p>` : ''}${leftLine(M)}</aside></div></div>`;
+    return `<div class="vd vd-caught done">${backLink(M)}<div class="vd-split${hero ? '' : ' solo'}">${hero}<aside class="vd-right-col">${slipBalanced(M, pick ? pick.n : null)}${quiet}${M.problem ? `<p class="vd-left">${escH(M.problem)}</p>` : ''}${leftLine(M)}</aside></div></div>`;
   }
   const counts = (M) => {
     const t = M.tally || { held: 0, broke: 0, look: 0 };

@@ -621,17 +621,22 @@ was pressed last before the moment (from the press Watch recorded).
   with `retry`), after a fix, tries again only the broken lines, each the
   same way it broke. Each comes back stamped **FIXED** or **STILL BROKEN**,
   with the new screenshot.
-- **Share**, a quiet move after Fix all, is always the person's press. The
-  picture's layout is one function, `shareLayout` in `src/ext/vandal.ts`, to
-  swap when its design is picked. It
-  shows the picture that goes out first: the receipt in the Balanced look,
-  1200 × 675 or 1080 × 1350, with the app's name, the counts, each break as
-  one line, the worst break's screenshot (masks kept), the total and a small
-  useretake.app at its foot. Post on X copies the image and opens X's compose
-  page (`https://x.com/intent/tweet?text=…`) with the post filled in: "Let
-  Vandal loose on Larder. 5 tries, 1 broke. Tougher than it looks.", editable
-  first; the image is pasted in. Copy image and Save image are for anywhere
-  else.
+- **Share**, a quiet move after Fix all, is always the person's press. It
+  shows the picture that goes out first, in one of the five designs from the
+  brand board, drawn from the run's real data and its kept screenshot (masks
+  kept): **Stamped on the scene** (the default; BROKE stamped on the spot it
+  broke, HELD tags, the receipt taped in a corner), **Evidence** (the screen
+  faded, Exhibit tags on strings, a case-file line), **The tally** (one
+  stroke per try, the broken ones red and named), **A dare** ("BROKE 1/5",
+  "Four held. One didn't.") and **Caught mid-air** (the receipt tilted over
+  the blurred app). The other four are one press away; nothing is chosen or
+  remembered for the person. Each comes at 1200 × 675 and 1080 × 1350, with a
+  small useretake.app at its foot. Post on X copies the picture and opens X's
+  compose page (`https://x.com/intent/tweet?text=…`) with the post filled
+  in, editable first: "Let Vandal loose on Larder. 5 tries, 1 broke. Tougher
+  than it looks."; the picture is pasted in. Copy image and Save image are for
+  anywhere else. The designs live in `src/ext/vandal-share.ts`, one function
+  (`shareDesign`) with the design as its argument.
 
 **The refusals**, kept from Destroy: only an app on this computer or one the
 person marked as a test space; never a journey that e-mails real people

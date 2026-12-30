@@ -89,12 +89,14 @@ function stamped(d: ShareData, shape: ShareShape): string {
     } else { x = land ? 60 : 50; y = (land ? 210 : 330) + free++ * 150; right = true; }
     placed.push(`<div class="st" style="${right ? `right:${x}px` : `left:${Math.round(x)}px`};top:${Math.round(y)}px;transform:rotate(${i % 2 ? 4 : -6}deg)"><span class="stamp">${b.again ? "Still broken" : "Broke"}<small>${esc(cut(small, 34))}</small></span></div>`);
   });
-  const held = d.heldLabels.slice(0, land ? 3 : 4).map((h, i) => `<span class="held" style="top:${18 + i * 40}px">HELD · ${esc(h.toLowerCase())}</span>`).join("")
-    + (d.heldLabels.length > (land ? 3 : 4) ? `<span class="held" style="top:${18 + (land ? 3 : 4) * 40}px">+${d.heldLabels.length - (land ? 3 : 4)} more held</span>` : "");
+  // What held, as tags stacked up from the foot on the right, clear of the stamps on the screen.
+  const shown = d.heldLabels.slice(0, land ? 3 : 4), more = d.heldLabels.length - shown.length;
+  const tagsList = [...shown.map((h) => `HELD · ${esc(h.toLowerCase())}`), ...(more > 0 ? [`+${more} more held`] : [])];
+  const held = tagsList.map((t, i) => `<span class="held" style="bottom:${(tagsList.length - 1 - i) * 40}px">${t}</span>`).join("");
   return `<!doctype html><meta charset="utf-8"><style>${BASE(width, height)}
     .bg{position:absolute;display:block;${sc.css}}
     .st{position:absolute;transform-origin:center}
-    .helds{position:absolute;right:20px;top:0}.helds .held{position:absolute;right:0;white-space:nowrap}
+    .helds{position:absolute;right:30px;bottom:84px}.helds .held{position:absolute;right:0;white-space:nowrap}
     .slip{position:absolute;left:${land ? 60 : 50}px;bottom:${land ? 56 : 90}px;width:${land ? 400 : 560}px;background:#fffefb;box-shadow:0 26px 50px -24px rgba(0,0,0,.45);transform:rotate(-3deg);font:${land ? 15 : 20}px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;padding:0 22px 18px}
     .slip .bar{background:#252720;color:#fffefb;margin:0 -22px 14px;padding:9px 22px;font-weight:700;font-size:.78em;letter-spacing:.18em}
     .slip .sc{font-weight:700;font-size:1.3em}.slip .sc .h{color:#5d6f48}.slip .sc .b{color:#b5432f}
