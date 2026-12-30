@@ -611,7 +611,8 @@ Tougher than it looks.` (nothing broken: "Vandal gave up. Nothing broke.").
 A finished picture is never labelled live: "Hold to play the moment it
 broke" sits under it. When a journey Vandal bent makes data and has no tidy-up
 of its own (its `finally`), the receipt says once: "Vandal's test rows are
-left in the test copy, and comparisons don't see them." Only counts, never points. Copy and Save it as a picture or as text. The
+left in the test copy, and comparisons don't see them." Only counts, never points. Under Share it copies and saves as a picture
+(Copy receipt, Save receipt) or as text (Copy as text, Save as text). The
 receipt picture is the slip picked on the brand board: an ink bar ("VANDAL · DAMAGE RECEIPT · 5 TRIES"), BROKE and HELD
 sections, Fix all beside a red "BROKE 1" stamp, and at its foot, under a
 hairline, "Seen in a real browser. 5 tries, 30 Dec, 13:24. Retake." and a
@@ -619,8 +620,7 @@ small useretake.app. On every screenshot, corner brackets snap around what
 was pressed last before the moment (from the press Watch recorded).
 
 - **Fix all** (the receipt's one main move; "Fix it" when one thing broke)
-  sends every broken line to the agent as one fix request. Send to agent on a
-  line sends that one. Both write a session of its own under
+  sends every broken line to the agent as one fix request. It writes a session of its own under
   `outputs/watch/vandal-…/` and call `writeFixRequest`, the function every
   Watch note goes through, so the request lands on `outputs/watch/fix-queue.jsonl`
   like the person's notes and Spotted's Fix all. A Vandal request is never
@@ -630,6 +630,9 @@ was pressed last before the moment (from the press Watch recorded).
   with `retry`), after a fix, tries again only the broken lines, each the
   same way it broke. Each comes back stamped **FIXED** or **STILL BROKEN**,
   with the new screenshot.
+  Once everything broken is with the agent, the main move becomes Retry what
+  broke; when nothing broke, it is Let Vandal loose again. Nothing else sits
+  beside it but Share.
 - **Share**, a quiet move after Fix all, is always the person's press. It
   shows the picture that goes out first, in one of the five designs from the
   brand board, drawn from the run's real data and its kept screenshot (masks

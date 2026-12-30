@@ -81,7 +81,9 @@ function stamped(d: ShareData, shape: ShareShape): string {
   let free = 0;
   const used: { x: number; y: number }[] = [];
   d.breaks.slice(0, 3).forEach((b, i) => {
-    const small = `${b.label} · ${b.note}`.replace(/[.]$/, "");
+    // Its name and what happened, on one line when both fit, else on two, so the line is never cut mid-word.
+    const note = b.note.replace(/[.]$/, ""), both = `${b.label} · ${note}`;
+    const small = both.length <= 34 ? `<small>${esc(both)}</small>` : `<small>${esc(b.label)}</small><small>${esc(cut(note, 34))}</small>`;
     let x: number, y: number, right = false;
     if (b.onScreen && b.press && d.pic) {
       const p = sc.at(b.press);
@@ -89,7 +91,7 @@ function stamped(d: ShareData, shape: ShareShape): string {
       while (used.some((u) => Math.abs(u.x - x) < 200 && Math.abs(u.y - y) < 110)) y += 130;
       used.push({ x, y });
     } else { x = land ? 60 : 50; y = (land ? 210 : 330) + free++ * 150; right = true; }
-    placed.push(`<div class="st" style="${right ? `right:${x}px` : `left:${Math.round(x)}px`};top:${Math.round(y)}px;transform:rotate(${i % 2 ? 4 : -6}deg)"><span class="stamp">${b.again ? "Still broken" : "Broke"}<small>${esc(cut(small, 34))}</small></span></div>`);
+    placed.push(`<div class="st" style="${right ? `right:${x}px` : `left:${Math.round(x)}px`};top:${Math.round(y)}px;transform:rotate(${i % 2 ? 4 : -6}deg)"><span class="stamp">${b.again ? "Still broken" : "Broke"}${small}</span></div>`);
   });
   // What held, as tags stacked up from the foot on the right, clear of the stamps on the screen.
   const shown = d.heldLabels.slice(0, land ? 3 : 4), more = d.heldLabels.length - shown.length;
@@ -98,6 +100,7 @@ function stamped(d: ShareData, shape: ShareShape): string {
   return `<!doctype html><meta charset="utf-8"><style>${BASE(width, height)}
     .bg{position:absolute;display:block;${sc.css}}
     .st{position:absolute;transform-origin:center}
+    .st small+small{margin-top:2px}
     .helds{position:absolute;right:30px;bottom:84px}.helds .held{position:absolute;right:0;white-space:nowrap}
     .slip{position:absolute;left:${land ? 60 : 50}px;bottom:${land ? 56 : 90}px;width:${land ? 400 : 560}px;background:#fffefb;box-shadow:0 26px 50px -24px rgba(0,0,0,.45);transform:rotate(-3deg);font:${land ? 15 : 20}px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;padding:0 22px 18px}
     .slip .bar{background:#252720;color:#fffefb;margin:0 -22px 14px;padding:9px 22px;font-weight:700;font-size:.78em;letter-spacing:.18em}

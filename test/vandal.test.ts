@@ -349,6 +349,8 @@ test("every share design renders from the run's real data: its name, its real co
   // Stamped puts the worst break's stamp on its own press; a break from elsewhere is never placed on a spot.
   const st = shareLayout(s, v, "landscape", "stamped");
   assert.match(st, /class="st" style="left:\d+px;top:\d+px/);
+  // Too long for one line: the name, then what happened whole, never cut mid-word.
+  assert.match(st, /<small>Double-submit<\/small><small>One go made 2 “Watch check”<\/small>/);
   // Nothing broken: the dare and the total say so, with nothing invented.
   const calm = stateOf([attempt(1, "reload-midway", "held"), attempt(2, "impatient", "held")]);
   assert.match(flat(shareLayout(calm, v, "landscape", "dare")), /Broke 0\/2 .*All two held\. Vandal gave up\./);
@@ -481,6 +483,10 @@ test("the screen: every state decided, one obvious move, and no versions left", 
   assert.doesNotMatch(d, /data-send|data-copy|data-clip|data-receipt|Retry what broke|Let Vandal loose again/, "no per-finding controls, nothing that competes");
   // What Share holds instead: the pictures, the receipt to copy or save, the moment's clip.
   assert.ok(done.share.files && done.share.clip === 1);
+  // In the Share panel the picture's words and the receipt's words never repeat each other.
+  const panel = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "ui", "vandal.js"), "utf8").split("\n").filter((l) => /data-share="x"|vd-share-rest|data-receipt="copy-text"/.test(l)).join("\n");
+  const words = [...panel.matchAll(/>([A-Z][a-z][^<>$]*)<\/(?:button|a)>/g)].map((m) => m[1]);
+  assert.deepEqual(words, ["Post on X", "Copy image", "Save image", "Copy receipt", "Save receipt", "Copy as text", "Save as text"]);
   assert.match(V.view(idle), /data-move="start"/, "idle starts it");
   assert.doesNotMatch(d + r + V.view(idle), /!(?!--)|simply|\bjust\b|powerful|magic/i, "the voice");
 });

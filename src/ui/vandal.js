@@ -274,8 +274,8 @@
         + `<label class="vd-post"><span class="rt-label">The post</span><textarea rows="2" maxlength="280">${escH(M.share.text)}</textarea></label>`
         + `<div class="vd-moves"><button class="rt-btn go" type="button" data-share="x">Post on X</button><button class="rt-quiet" type="button" data-share="copy">Copy image</button><a class="rt-quiet" data-share="save" href="${src()}">Save image</a></div>` : '';
       // The receipt itself, for a bug report or a message, and the moment's clip.
-      const rest = `<div class="vd-share-rest"><span>The receipt</span>${F.image ? '<button class="rt-quiet" type="button" data-receipt="copy-image">Copy image</button>' : ''}<button class="rt-quiet" type="button" data-receipt="copy-text">Copy text</button>`
-        + `${F.image ? `<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.png" href="${file(M, F.image)}">Save image</a>` : ''}<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.txt" href="${file(M, F.text)}">Save text</a>`
+      const rest = `<div class="vd-share-rest">${F.image ? '<button class="rt-quiet" type="button" data-receipt="copy-image">Copy receipt</button>' : ''}`
+        + `${F.image ? `<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.png" href="${file(M, F.image)}">Save receipt</a>` : ''}<button class="rt-quiet" type="button" data-receipt="copy-text">Copy as text</button><a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.txt" href="${file(M, F.text)}">Save as text</a>`
         + `${M.share.clip ? `<button class="rt-quiet" type="button" data-clip="${M.share.clip}">Copy the moment as a clip</button>` : ''}</div>`;
       box.innerHTML = `<div class="vd-share-in"><div class="vd-top"><h2 class="vd-h2">Share</h2><button class="rt-quiet" type="button" data-share="close">Close</button></div>`
         + pics + rest + `<p class="vd-said" data-said="share" role="status"></p></div>`;
