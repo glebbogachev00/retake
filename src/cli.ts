@@ -2086,7 +2086,7 @@ watchCmd
   .command("share")
   .argument("<what>", "all, a journey, or a session")
   .option("--notes", "put your notes on these runs on the page too", false)
-  .option("--fix", "the client view of a fix: the journey's run before the fix and the run after, side by side, as one folder to send", false)
+  .option("--fix", "the page that shows a fix held: the journey's run before the fix and the run after, side by side, as one folder to send", false)
   .option("--before <session>", "with --fix: the run before the fix (default: the newest earlier run that failed or looked different)")
   .option("--after <session>", "with --fix: the run after the fix (default: the journey's newest run)")
   .option("--name <name>", "the share's name, and its address (default: watch, watch-<what>, or fix-<journey>)")

@@ -99,6 +99,8 @@ type SuggestJob = {
   suggestion: Suggestion | null;
   signInError: string | null;
   results: Added[] | null;
+  /** The project the picked tests go into, once Add was pressed: the window goes there when they are in. */
+  addedTo?: { id: string; name: string } | null;
   error: string | null;
   at: number;
 };
@@ -463,7 +465,7 @@ export function watchRoutes(deps: WatchDeps) {
     const rows = mine.map((j) => {
       const file = files.get(j.name)!;
       const g = gate(deps.root, { name: j.name, file });
-      if (!g.run && g.origin && spaceAnswer(deps.root, g.origin) === null && !ask) ask = { url: g.origin, question: spaceQuestion(g.origin) };
+      if (!g.run && g.origin && spaceAnswer(deps.root, g.origin) === null && !ask) ask = { url: g.origin, question: spaceQuestion(g.origin, chosen?.name ?? null) };
       let title = j.title;
       if (title === j.name) { try { title = journeyMeta(fs.readFileSync(file, "utf8")).title ?? j.title; } catch { /* the name */ } }
       const look = glance(j.last);
@@ -671,6 +673,7 @@ export function watchRoutes(deps: WatchDeps) {
   };
   const jobView = (j: SuggestJob) => ({
     livePic: addingPic(j),
+    addedTo: j.addedTo ?? null,
     id: j.id, origin: j.origin, host: appName(j) ?? j.host, phase: j.phase, line: j.line, error: j.error, signInError: j.signInError,
     pages: j.pages ?? 0, choosing: !!j.choosing, adding: j.adding ?? null, ai: aiName(), aiSignIn: aiSignIn(), describing: !!j.describing, describeError: j.describeError ?? null,
     signIn: j.exploration?.signIn ?? null, signedIn: j.exploration?.signedIn ?? false, by: j.suggestion?.by ?? null,
@@ -694,7 +697,7 @@ export function watchRoutes(deps: WatchDeps) {
       }
       return all;
     })(),
-    testSpace: spaceAnswer(deps.root, j.origin), question: spaceQuestion(j.origin),
+    testSpace: spaceAnswer(deps.root, j.origin), question: spaceQuestion(j.origin, appName(j)),
     results: j.results,
     // The project its journeys go in: decided when the site is already watched, else asked.
     ...(() => { const w = projectForSite(deps.root, j.origin, appName(j)); return { projectDecided: w.existing ? { id: w.existing.id, name: w.existing.name } : null, newProject: w.fresh, projects: listProjects(deps.root).map((x) => ({ id: x.id, name: x.name })) }; })(),
@@ -1181,6 +1184,7 @@ export function watchRoutes(deps: WatchDeps) {
       const w = projectForSite(deps.root, job.origin, appName(job));
       const picked = w.existing ?? listProjects(deps.root).find((x) => x.id === b.project) ?? null;
       const folder = projectFolder(deps.root, picked ?? w.fresh, !picked);
+      job.addedTo = { id: (picked ?? w.fresh).id, name: (picked ?? w.fresh).name };
       job.phase = "adding"; job.line = "";
       void (async () => {
         try {

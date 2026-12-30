@@ -289,17 +289,23 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   else headline = SAME_HEADLINE;
   // Under it, what that step did before the fix and after, in the runs' own words.
   // A step that failed on a page saying what went wrong ("Something went wrong"): those words, the client's evidence.
+  // What the page itself said when the step failed: only a heading or an alert of its own ("Something went
+  // wrong"), never a count, a name tag or a status chip ("4 coming up · Maya Okafor").
   const pageSaid = (st: StepRecord, snaps: Snapshot[], other: Snapshot[]) => {
     const mine = snapOf(snaps, st.n), theirs = snapOf(other, st.n);
     if (!mine || !theirs) return null;
     const there = new Set(theirs.text.map(normLine));
-    const own = mine.text.map(normLine).find((l) => l && !there.has(l) && l.length <= 80 && /\p{L}{3}/u.test(l));
-    return own ?? null;
+    const said = mine.text.map((t, i) => ({ l: normLine(t), tag: mine.items?.[i]?.tag ?? "" }))
+      .find(({ l, tag }) => l && !there.has(l) && /^(h[1-3]|alert)$/.test(tag) && l.length >= 6 && l.length <= 80 && !/\d|·|•|\|/.test(l) && /\p{L}{3}/u.test(l));
+    return said ? said.l : null;
   };
+  // The test's own words when they say what was wrong; the page's words only where the test's speak of its
+  // own sample ("The test entry did not appear") and the page said something plainer.
+  const ownSample = (t: string) => /\btest entry\b/i.test(plainForClient(t)) || made.some((v) => t.includes(v));
   const did = (st: StepRecord | null, run: FixRun | null) => {
     if (!st || !run) return null;
-    if (st.result !== "pass" && run === before) { const p = pageSaid(st, bSnaps, aSnaps); if (p) return `the page said ${quoted(maskEmails(p))}`; }
     const why = (st.note || (st.result !== "pass" ? run.record?.error ?? "" : "")).trim();
+    if (st.result !== "pass" && run === before && (!why || ownSample(why))) { const p = pageSaid(st, bSnaps, aSnaps); if (p) return `the page said ${quoted(maskEmails(p))}`; }
     const said = why ? (st.result === "pass" ? why : problemOf(why).broke) : "";
     return said ? clause(maskEmails(plainForClient(said))) : st.result === "pass" ? "it passes" : "it fails";
   };
@@ -673,8 +679,8 @@ export function fixShareReport(s: FixShare, o: { notes?: boolean } = {}): string
   const v = s.view;
   return [
     v.before
-      ? `✓ client view of ${quoted(v.title)} · before the fix: ${when(v.before.at)}, ${runWords(v.before, v.steps, "before")} · after: ${when(v.after.at)}, ${runWords(v.after, v.steps, "after")}`
-      : `✓ client view of ${quoted(v.title)} · no run from before the fix was recorded, so it shows how it works now (${when(v.after.at)}, ${runWords(v.after, v.steps, "after")})`,
+      ? `✓ fix review of ${quoted(v.title)} · before the fix: ${when(v.before.at)}, ${runWords(v.before, v.steps, "before")} · after: ${when(v.after.at)}, ${runWords(v.after, v.steps, "after")}`
+      : `✓ fix review of ${quoted(v.title)} · no run from before the fix was recorded, so it shows how it works now (${when(v.after.at)}, ${runWords(v.after, v.steps, "after")})`,
     `  ${v.headline}`,
     `  ${s.dir}${path.sep}index.html`,
     o.notes ? "  Your notes on these runs are on the page." : "  Your notes are not on the page (--notes puts them there).",

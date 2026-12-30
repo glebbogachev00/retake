@@ -98,7 +98,8 @@ export function gate(root: string, j: { name: string; file: string }, originGues
 }
 
 /** The question, asked once per app, word for word. */
-export const spaceQuestion = (url: string) => `Is ${hostName(url)} a test space (a copy of your app where test data can be added safely)? Tests that change data run only there.`;
+/** The question, about the app by its name ("Larkspur"), the address only when it has none. */
+export const spaceQuestion = (url: string, name?: string | null) => `Is ${name?.trim() || hostName(url)} a test space (a copy of your app where test data can be added safely)? Tests that change data run only there.`;
 
 /** The journey already watching this on this app, by its title, or null:
     adding the same app twice must not make two of everything. */
