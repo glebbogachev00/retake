@@ -259,6 +259,11 @@ export type Snapshot = {
   menuShots?: MenuShot[];
   /** The viewport, in CSS pixels, when the picture was taken. */
   view?: { width: number; height: number };
+  /** A data journey's own result, as the person saw it: the picture with the rows it made left in
+      (`shot` hides them, for the comparison), and where the newest of them is, as shares of that
+      picture. Only for a journey that says what it makes, and only when one is on the page. */
+  madeShot?: string;
+  madeBox?: { x: number; y: number; width: number; height: number };
   /** The tables, lists, forms and dialogs the lines sit in (an item's `group`), each with the
       heading just before it. Read by what Watch spots in the interface; older snapshots have none. */
   groups?: SnapshotGroup[];

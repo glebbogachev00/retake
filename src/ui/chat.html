@@ -254,6 +254,8 @@
   .modal .btn { border:1px solid var(--rule2); background:var(--panel); border-radius:10px; padding:8px 15px; cursor:pointer; font-size:14px; }
   .modal .linkish { background:none; border:0; padding:0; font:inherit; color:var(--muted); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
   .modal .linkish:hover { color:var(--ink); }
+  .ob-success .linkish { background:none; border:0; padding:0; margin-top:14px; font:inherit; font-size:13px; color:var(--muted); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+  .ob-success .linkish:hover { color:var(--ink); }
   .modal .btn:hover { border-color:var(--ink); }
   .modal .btn.danger { background:var(--bad); border-color:var(--bad); color:#fff; }
   .modal .btn.danger:hover { filter:brightness(.92); }
@@ -584,7 +586,7 @@
 
         <div class="ob-step" data-step="2">
           <h2 id="brand-title">Your videos, in your colours</h2>
-          <p class="ob-lead" id="brand-lead">Reading your site…</p>
+          <p class="ob-lead" id="brand-lead">Reading your site’s colours and logo: about 15 seconds.</p>
           <div class="ob-brand" id="ob-brand" aria-live="polite"></div>
         </div>
 
@@ -879,7 +881,7 @@ async function readBrand(url) {
   if (brandRead.url === url && brandRead.state !== 'failed') return;
   brandRead = { state:'reading', url, data:null, style:'showcase' };
   $('brand-title').textContent = 'Your videos, in your colours';
-  $('brand-lead').textContent = 'Reading your site…';
+  $('brand-lead').textContent = 'Reading your site’s colours and logo: about 15 seconds.';
   $('ob-brand').innerHTML = '<div class="empty">Looking at your colours and logo</div>';
   renderOnboarding();
   try {
@@ -993,13 +995,15 @@ function finishOnboardingOperator(data) {
   if (data?.signIn && sessionStorage.getItem(ONBOARD_SIGNED_KEY) === '1') {
     sessionStorage.removeItem(ONBOARD_SIGNED_KEY);
     const agent = data.signIn === 'codex' ? 'Codex' : 'Claude Code';
-    card.innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">!</div><h2>${agent} is signed in, but not from here</h2><p class="ob-lead">Retake is running somewhere that cannot use your ${agent} sign-in. Start Retake from your own terminal with <code>retake ui</code>, then make the draft again.</p><button class="ob-retry" data-operator-retry type="button">Try again</button></div>`;
+    card.innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">!</div><h2>${agent} is signed in, but not from here</h2><p class="ob-lead">Retake is running somewhere that cannot use your ${agent} sign-in. Close Retake and open it again on its own, not from inside another app, then make the draft again.</p><button class="ob-retry" data-operator-retry type="button">Try again</button></div>`;
     card.querySelector('[data-operator-retry]').onclick = () => retry(false);
     return;
   }
   if (data?.signIn) {
     const agent = data.signIn === 'codex' ? 'Codex' : 'Claude Code';
-    card.innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">↻</div><h2>Sign in to ${agent}</h2><p class="ob-lead">Your first draft is made by ${agent}, and it isn’t signed in on this Mac. Sign in on its own page — Retake never sees your password — and the draft starts again.</p><p class="ob-operator-status" data-signin-status></p><button class="ob-retry" data-signin type="button">Sign in to ${agent}</button></div>`;
+    card.innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">↻</div><h2>Sign in to ${agent}</h2><p class="ob-lead">Your first draft is made by ${agent}, and it isn’t signed in on this Mac. Sign in on its own page — Retake never sees your password — and the draft starts again.</p><p class="ob-operator-status" data-signin-status></p><button class="ob-retry" data-signin type="button">Sign in to ${agent}</button><p><button class="linkish" data-signin-back type="button">Back</button></p></div>`;
+    // A way out: back to what was being made, every answer kept.
+    card.querySelector('[data-signin-back]').onclick = () => retry(false);
     const btn = card.querySelector('[data-signin]');
     const status = card.querySelector('[data-signin-status]');
     btn.onclick = async () => {
@@ -1058,7 +1062,7 @@ async function submitOnboarding() {
     if (!started?.id) throw new Error('Retake did not return an operator session. Try again.');
     onboardingSubmitted = true;
     creating = true;
-    document.querySelector('.ob-card').innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">●</div><h2>Retake is making the first draft</h2><p class="ob-lead">Keep this window open. Questions and the finished recording will appear here.</p><p class="ob-operator-status">Inspecting the page…</p><div class="ob-operator-slot"></div></div>`;
+    document.querySelector('.ob-card').innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">●</div><h2>Retake is making the first draft</h2><p class="ob-lead">Keep this window open. Questions and the finished recording will appear here.</p><p class="ob-operator-status">Inspecting the page: about 20 seconds, then the steps are planned and recorded.</p><div class="ob-operator-slot"></div></div>`;
     watchOnboardingOperator(started.id);
   } catch (e) {
     $('onboard-submit-error').textContent = e.message;
@@ -1653,7 +1657,7 @@ function drawFlagged(name, f, q) {
 
 // Short enough for a library row; the panel above uses the long ones.
 const PHASE_SHORT = {
-  seeding: 'seeding', opening: 'opening', recording: 'recording',
+  seeding: 'seeding', opening: 'opening', recording: 'recording', finishing: 'putting it together',
   rendering: 'rendering', checking: 'checking',
   sweeping: 'sweeping', verifying: 'verifying', sensing: 'sensing',
 };
@@ -2185,18 +2189,35 @@ const PHASE_WORDS = {
   seeding:   'putting the app in a known state',
   opening:   'opening the browser',
   recording: 'recording',
+  finishing: 'putting the video together',
   rendering: 'rendering the video',
   checking:  'checking the result',
   sweeping:  'looking at every frame',
   verifying: 'answering what the scenes ask',
   sensing:   'checking whether the run adds up',
 };
+/** A step as a person reads it, never its selector: "click button:has-text('Add order')" is Pressing “Add order”. */
+function plainStep(l) {
+  const named = (sel) => { const m = /has-text\((['"])(.+?)\1\)|text=["']?([^"'\]]+)|\[name=["']?([^"'\]]+)|aria-label=["']([^"']+)/.exec(sel || ''); return m ? (m[2] || m[3] || m[4] || m[5] || '').trim() : ''; };
+  let m;
+  if ((m = /^click (.+)$/.exec(l))) { const n = named(m[1]); return n ? `Pressing “${n}”` : 'Pressing a control'; }
+  if ((m = /^type "(.*)" →/.exec(l))) return `Typing “${m[1]}”`;
+  if ((m = /^select "(.*)" in /.exec(l))) return `Choosing “${m[1]}”`;
+  if (/^fill /.test(l)) return 'Filling in a field';
+  if (/^wait for /.test(l)) return 'Waiting for the page';
+  if (/^wait \d+ms$/.test(l)) return 'Holding the frame';
+  if ((m = /^scene: (.+)$/.exec(l))) return `Scene: ${m[1].replace(/[-_]+/g, ' ')}`;
+  if (/^(navigate|goto|open) /.test(l)) return 'Opening a page';
+  if ((m = /^(scroll|hover|keyboard|press)\b/.exec(l))) return { scroll: 'Scrolling', hover: 'Pointing at something', keyboard: 'Pressing a key', press: 'Pressing a key' }[m[1]];
+  return /[#.\[\]:=>()]/.test(l) ? 'Working through the steps' : l;
+}
 function drawRunning(job, others) {
   const box = $('live');
   box.style.display = 'block';
   liveFromDisk = true;
   startLiveTickers(Date.parse(job.startedAt));
-  $('liveWho').textContent = job.demo;
+  // The demo by its title; the file name only where it has none.
+  $('liveWho').textContent = (demos.find((x) => x.name === job.demo) || {}).title || job.demo;
   $('liveWhat').textContent = ' · ' + (PHASE_WORDS[job.phase] || job.phase);
   $('liveProg').style.display = '';
   $('liveElapsed').textContent = fmtElapsed(Date.now() - runStart);
@@ -2206,6 +2227,11 @@ function drawRunning(job, others) {
     // person stops believing the rest of the window.
     $('liveBar').style.width = Math.min(96, Math.round((job.step / job.of) * 96)) + '%';
     $('liveCount').textContent = job.phase === 'recording' ? `step ${job.step} of ${job.of}` : `${job.step} of ${job.of}`;
+  } else if (job.phase === 'finishing') {
+    // Every step is recorded; the frames are being made into the video. How long it has taken so far, said.
+    const since = Date.parse(job.at || '') || Date.now();
+    $('liveBar').style.width = '97%';
+    $('liveCount').textContent = `${fmtElapsed(Date.now() - since)} so far, usually about as long as the take`;
   } else if (job.phase === 'rendering' || job.phase === 'checking') {
     // The heading already says which phase this is; repeating it in the
     // counter just makes the same words appear twice on one line.
@@ -2216,7 +2242,7 @@ function drawRunning(job, others) {
     $('liveCount').textContent = '';
   }
   // The step it is on, or nothing — never a leftover from a previous phase.
-  $('liveQuip').textContent = job.label ? String(job.label).slice(0, 70) : '';
+  $('liveQuip').textContent = job.label ? plainStep(String(job.label)).slice(0, 70) : '';
   // Everything else happening at the same time, named rather than hidden.
   const rest = (others || []).map((o) => `${o.demo} · ${PHASE_SHORT[o.phase] || o.phase}`).join('   ');
   $('liveLines').textContent = rest ? 'also: ' + rest : '';

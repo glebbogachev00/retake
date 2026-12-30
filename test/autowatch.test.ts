@@ -197,7 +197,7 @@ test("a journey that changes data runs only where the app is a test space; the q
   assert.equal(no.run, false);
   assert.match((no as { why: string }).why, /changes data, and app\.example\.com is not marked as a test space/);
   assert.equal(spaceAnswer(root, "https://app.example.com"), null, "nobody asked yet");
-  assert.equal(spaceQuestion("https://app.example.com/x"), "Is app.example.com a test space? Journeys that change data run only there.");
+  assert.equal(spaceQuestion("https://app.example.com/x"), "Is app.example.com a test space (a copy of your app where test data can be added safely)? Tests that change data run only there.");
   markSpace(root, "https://app.example.com/anything", false);
   assert.equal(gate(root, { name: "create", file: writes }).run, false, "a no is a no");
   markSpace(root, "app.example.com", true);

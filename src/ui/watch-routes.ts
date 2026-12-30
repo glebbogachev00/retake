@@ -658,7 +658,9 @@ export function watchRoutes(deps: WatchDeps) {
     try {
       const base = path.join(deps.outRoot(), "watch");
       const dirs = fs.readdirSync(base).filter((d) => safeId(d)).map((d) => ({ d, t: fs.statSync(path.join(base, d)).birthtimeMs })).filter((x) => x.t >= j.adding!.since! - 1000).sort((a, b) => b.t - a.t);
-      for (const { d } of dirs.slice(0, 2)) {
+      for (const { d } of dirs.slice(0, 3)) {
+        // Only the test being made now: a picture from the one before it would say the wrong thing.
+        if (j.adding.title && readMeta(path.join(base, d))?.title !== j.adding.title) continue;
         const shots = path.join(base, d, "shots");
         const files = fs.existsSync(shots) ? fs.readdirSync(shots).filter((f) => /\.(jpe?g|png)$/i.test(f)).map((f) => ({ f, t: fs.statSync(path.join(shots, f)).mtimeMs })).sort((a, b) => b.t - a.t) : [];
         if (files.length) return `/watch-files/${d}/shots/${files[0].f}`;

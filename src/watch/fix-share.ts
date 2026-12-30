@@ -38,7 +38,7 @@ const NAME = /^[a-z0-9][a-z0-9-]*$/;
 const SAME_HEADLINE = "Both runs pass, and look the same.";
 export const NO_BEFORE = "No run from before the fix was recorded; this shows how it works now.";
 /** The one line said once the folder is made. */
-export const PUT_IT_ONLINE = "To send it, put this folder online — that is your call.";
+export const PUT_IT_ONLINE = "Send the folder as it is: zip it and attach it. A link your client can open is coming.";
 
 type Box = { x: number; y: number; width: number; height: number };
 /** Where a window marks what changed, as shares of its picture: a box round what is new or
@@ -73,6 +73,10 @@ export type FixSide =
          recorded it: where it was pressed, or the list chosen from. Empty when nothing was
          recorded or it happened on a screen that is not pictured. Never made up. */
       acts: { x: number; y: number; click: boolean; box?: Box; stays?: boolean }[];
+      /** A step that did its work on pages of its own (one step that fills a form and sends it): each
+         press it made there, on the screen as it was at that press (the run's own still), for Play to
+         show before the result. Presses on a sign-in page are left out. Never made up. */
+      walk?: { pic: string; x: number; y: number; click: boolean }[];
     }
   | { absent: string };
 export type FixStep = { name: string; changed: boolean; before: FixSide | null; after: FixSide };
@@ -182,7 +186,9 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   const side = (run: FixRun, s: StepRecord, all: StepRecord[], snaps: Snapshot[], changed: boolean, label: "before" | "after", looks = false, marks: Mark[] = [], spot: Spot | null = null): FixSide => {
     const snap = snapOf(snaps, s.n);
     // The picture Watch compared, else the step's own screenshot: the session's files, masks and all.
-    const from = snap?.shot ? path.join(run.dir, snap.shot) : s.screenshot ? path.join(run.dir, s.screenshot) : null;
+    // A data journey's own result after the fix: the picture with the row it added still in it.
+    const own = label === "after" && s.result === "pass" && snap?.madeShot && snap.madeBox && fs.existsSync(path.join(run.dir, snap.madeShot)) ? snap.madeShot : null;
+    const from = own ? path.join(run.dir, own) : snap?.shot ? path.join(run.dir, snap.shot) : s.screenshot ? path.join(run.dir, s.screenshot) : null;
     const pic = from ? o.copy(from, `${label}-${String(s.n).padStart(2, "0")}`) : null;
     const reason = (s.note || (s.result !== "pass" ? run.record?.error ?? "" : "")).trim();
     const said = reason ? sentence(plainForClient(s.result === "pass" ? reason : problemOf(reason).broke)) : "";
@@ -199,6 +205,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
       notes: flagsOf(run).filter((f) => f.step === s.n).map((f) => maskEmails(f.note.trim())),
       marks, spot,
       acts: actsOn(s, all, snaps, run.dir),
+      walk: walkOf(s, run.dir, (from, as) => o.copy(from, as), label),
     };
   };
   // Where the before run stopped short: the first step that did not pass.
@@ -217,6 +224,15 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
     if (before && b && a && b.result !== "pass" && a.result === "pass") fixed.push(n);
     const sb = b ? snapOf(bSnaps, b.n) : null, sa = a ? snapOf(aSnaps, a.n) : null;
     const marks = change && sb && sa ? changeMarks(sb, sa, change) : { before: [], after: [], spot: { before: null, after: null } };
+    // What the test added, after the fix, is the one thing marked on that side: the exact row it made,
+    // not every line that differs from a page that broke (the heading, the table's header, older rows).
+    if (sa?.madeShot && sa.madeBox && a?.result === "pass" && before && b && b.result !== "pass") {
+      const m = sa.madeBox, vw = sa.view?.width || sa.width || 1280, vh = sa.view?.height || sa.height || 800;
+      const px = 10 / vw, py = 6 / vh;
+      const bright: Mark = { x: Math.max(0, m.x - px), y: Math.max(0, m.y - py), width: Math.min(1, m.width + 2 * px), height: Math.min(1, m.height + 2 * py), main: true };
+      marks.after = [bright];
+      marks.spot.after = { bright, zoom: { x: m.x, y: m.y, width: m.width, height: m.height } };
+    }
     const absentBefore = (): FixSide => ({ absent: bStop && bStop.n < n ? `Before the fix, the test stopped at step ${bStop.n}, so it never got here.` : "This step was not in the run before the fix." });
     return {
       name: maskEmails((a ?? b)!.intent),
@@ -298,7 +314,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   // The frame holds what the pages show, not the empty page under it: the lowest line any step of
   // either run shows, and 32 pixels of room. A picture without line positions keeps it whole.
   const all = [...aSnaps, ...bSnaps].filter((x) => x.shot);
-  const lowest = all.map((x) => x.items?.length ? Math.max(...x.items.map((it) => (it.box ? it.box.y + it.box.height : 0))) + 32 / (x.view?.height || x.height || 625) : 1);
+  const lowest = all.map((x) => x.items?.length ? Math.max(...x.items.map((it) => (it.box ? it.box.y + it.box.height : 0)), x.madeBox ? x.madeBox.y + x.madeBox.height : 0) + 32 / (x.view?.height || x.height || 625) : 1);
   const extent = all.length ? Math.min(1, Math.max(0.35, ...lowest)) : 1;
   return { journey: o.journey, title, headline, line, sub, before, after, steps, start, okReply, fixedAt, extent, againstNormal };
 }
@@ -336,6 +352,20 @@ export function pointerIn(s: Snapshot, dir?: string): boolean {
 /** What a step touched on the screen before it: its recorded presses and choices, kept only
     where they happened on the page the previous step ended on, which is the picture they are
     shown on. A step with nothing recorded, or acts on a screen that is not pictured, shows none. */
+/** The presses a step made on the last page it worked on, each on its own still (Watch keeps one per press), for
+    a step with no earlier screen to show them on. Sign-in pages are left out: a client never needs to see one. */
+export function walkOf(s: StepRecord & { acts?: (StepAct & { still?: string })[] }, dir: string, copy: (from: string, as: string) => string | null, label: string): { pic: string; x: number; y: number; click: boolean }[] {
+  const acts = (Array.isArray(s.acts) ? s.acts : []).filter((a) => a && (a.kind === "click" || a.kind === "choose") && typeof a.x === "number" && typeof a.y === "number" && typeof a.still === "string" && /^shots\/[A-Za-z0-9._-]+$/.test(a.still) && fs.existsSync(path.join(dir, a.still)));
+  if (!acts.length) return [];
+  const page = (u: string) => String(u || "").replace(/[?#].*$/, "");
+  const signIn = (u: string) => /\/(log-?in|sign-?in|auth|session)s?\b/i.test(page(u));
+  const lastPage = page(acts[acts.length - 1].url);
+  return acts.filter((a) => page(a.url) === lastPage && !signIn(a.url)).slice(-6).flatMap((a, k) => {
+    const pic = copy(path.join(dir, a.still!), `${label}-${String(s.n).padStart(2, "0")}-press-${k + 1}`);
+    return pic ? [{ pic, x: a.x, y: a.y, click: a.kind === "click" }] : [];
+  });
+}
+
 export function actsOn(s: StepRecord & { acts?: StepAct[] }, all: StepRecord[], snaps: Snapshot[], dir?: string): { x: number; y: number; click: boolean; box?: Box; stays?: boolean }[] {
   const prev = all[all.indexOf(s) - 1];
   if (!prev || !Array.isArray(s.acts) || !s.acts.length) return [];
@@ -848,7 +878,7 @@ async function cursor(k, acts, tok) {
     if (a.click) { c.classList.remove('click'); void c.offsetWidth; c.classList.add('click'); await wait(CLICK, tok); }
   }
 }
-const FADE = 260, MOVE = 650, CLICK = 420, HOLD = 3800, DIFF = 6000, ZOOM = 2, CAM = 1.35;
+const FADE = 260, MOVE = 650, CLICK = 420, HOLD = 3800, DIFF = 6000, ZOOM = 2, CAM = 1.35, WALK = 700;
 let run = 0;
 const wait = (ms, tok) => new Promise((ok, no) => setTimeout(() => (tok === run ? ok() : no(new Error('stopped'))), ms));
 // One step, played: the cursor does what the step did on the screen before it, the result fades in,
@@ -858,6 +888,16 @@ async function playStep(i, tok) {
   spot(step, false);
   rail(i);
   const s = V.steps[i];
+  // A step that worked on pages of its own: its presses, each on the screen as it was, in both windows together.
+  const walks = slots.map((k) => (s[k] && !s[k].absent && s[k].walk) || []);
+  const most = Math.max(0, ...walks.map((w) => w.length));
+  if (most) {
+    camera(null, 1, true);
+    for (let p = 0; p < most; p++) {
+      await Promise.all(slots.map((k, j) => { const w = walks[j][p]; if (!w) return Promise.resolve(); $(k + 'Pic').src = w.pic; $(k + 'Marks').innerHTML = ''; return cursor(k, [w], tok); }));
+      await wait(WALK, tok);
+    }
+  }
   // The camera is already on where this step presses: it went there while the screen before held.
   await Promise.all(slots.map((k) => cursor(k, s[k] && !s[k].absent ? s[k].acts : [], tok)));
   step = i;

@@ -1331,7 +1331,7 @@ function drawHome() {
   if (C) {
     // About how long is left: what each test still to come took last time (the card's own number), less how long
     // the one being checked has been going. It only ever counts down.
-    let left = '';
+    let left = '', within = 0;
     const order = Array.isArray(C.names) ? C.names : [];
     if (order.length && C.n >= 1) {
       if (RUNCLOCK.run !== (C.startedAt || order.join())) RUNCLOCK = { run: C.startedAt || order.join(), cur: null, since: 0, left: Infinity };
@@ -1343,9 +1343,15 @@ function drawHome() {
       const secs = Math.max(sum(rest) - (Date.now() - RUNCLOCK.since) / 1000, sum(rest.slice(1)), 0);
       RUNCLOCK.left = Math.min(RUNCLOCK.left, secs);
       left = RUNCLOCK.left < 60 ? 'under a minute left' : `about ${Math.round(RUNCLOCK.left / 60)} min left`;
+      // The bar moves through the test being checked too, by how long it took last time, and never quite fills
+      // before the test has: a long last test is not a frozen bar.
+      const cur = took.get(C.current) || avg;
+      within = Math.min(0.92, (Date.now() - RUNCLOCK.since) / 1000 / Math.max(4, cur));
+      if (RUNCLOCK.left <= 0 || (Date.now() - RUNCLOCK.since) / 1000 > cur + 5) left = 'finishing the last steps';
     }
+    const pct = Math.round((C.n - 1 + within) / C.total * 100);
     const what = C.title ? (J.live ? `<a class="ins-now" href="/watch/${esc(J.live)}" title="Watch it live">${esc(C.title)}</a>` : `<span class="ins-now">${esc(C.title)}</span>`) : '';
-    when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">${what}</p><p class="ins-v">${C.n} of ${C.total}${left ? ` · ${esc(left)}` : ''}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="${Math.round((C.n - 1) / C.total * 100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.round((C.n - 1) / C.total * 100)}%"></i></span></div>`;
+    when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">${what}</p><p class="ins-v">${C.n} of ${C.total}${left ? ` · ${esc(left)}` : ''}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span></div>`;
   } else if (HS.starting) {
     when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">Starting the run…</p><p class="ins-v">0 of ${R.length}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></span></div>`;
   } else {
@@ -1617,6 +1623,8 @@ function homeCard(J, R, S, seen, word) {
       <div class="btns">${S.different.some(n => checkedAgain(J).has(n)) ? '' : `<button class="${quiet}" id="move" type="button" data-move="expected">That’s expected</button>`}<a class="rt-quiet" href="${runHref}">${esc(runWordBtn)}</a>${S.closeup ? '<button class="rt-quiet" id="showme" type="button" aria-expanded="false">See what changed</button>' : ''}</div><p class="said" id="said"></p><div id="more"></div></section>`;
   }
   if (!ran.length) return `<section class="card" data-part="card"><p class="ct">Nothing has run yet.</p><p class="cw">Check them now, or open a test to try it yourself.</p><div class="btns">${checkAgainBtn(J, 'rt-btn go', 'Run them now')}</div><p class="said" id="said"></p></section>`;
+  // A run going now: how the last one went is not said until this one has finished (the panel says it is checking).
+  if (J.checking || HS.starting) return '';
   // It passed: what is true of this run, said once (the panel above already says nothing needs you).
   const fixedNow = fixedLine(R, J);
   const first = ran.every(x => x.firstRun);
@@ -2528,14 +2536,23 @@ function fixBox(what, el, words, fixes) {
     b.disabled = true; b.textContent = 'Making it…';
     const r = await api('/api/watch/share/fix', { journey: b.dataset.fix }).catch(e => ({ error: String(e) }));
     if (r.error) { $('sherr').textContent = r.error; b.disabled = false; b.textContent = label; return; }
+    // Ready to send: zipped, one file to attach. The link only opens on this Mac, so it is a quiet look, never the thing sent.
     el.innerHTML = `<div class="sheet">
-        <p><b>${esc(r.headline)}</b></p>
-        <p class="small">The page for your client is one folder: the page and its pictures. ${esc(r.online)}</p>
-        <div class="btns"><a class="rt-btn go" href="${esc(r.url)}" target="_blank" rel="noopener">Open the page</a><button class="rt-btn" id="shfolder" type="button">Show the folder</button></div>
+        <p><b>${esc(r.headline)}</b> The page for your client is ready: one folder, with its pictures.</p>
+        <div class="btns"><button class="rt-btn go" id="shzip" type="button">Zip it to send</button><button class="rt-quiet" id="shfolder" type="button">Show the folder</button><a class="rt-quiet" href="${esc(r.url)}" target="_blank" rel="noopener">Open it here</a></div>
+        <p class="small said" id="shsaid">A link your client can open is coming.</p>
         <div><button class="rt-quiet edge" id="shdone" type="button">Done</button></div>
       </div>`;
+    $('shzip').onclick = async () => {
+      $('shzip').disabled = true; $('shzip').textContent = 'Zipping…';
+      const z = await api('/api/watch/share/zip', { name: r.name }).catch(e => ({ error: String(e) }));
+      $('shzip').disabled = false; $('shzip').textContent = 'Zip it to send';
+      $('shsaid').textContent = z.error ? z.error : z.zip + ' is beside the folder, shown in Finder. Attach it to an e-mail.';
+    };
     $('shfolder').onclick = () => api('/api/watch/share/reveal', { name: r.name }).catch(() => {});
     $('shdone').onclick = () => { el.innerHTML = ''; holdHome = false; };
+    // The made box in view, under the header.
+    el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
 }
 function plainShare(what, el, words) {
@@ -2692,6 +2709,7 @@ async function follow(jobId) {
     // The first run, as it happens: its newest picture, so the person sees their app being tested.
     const live = document.getElementById('addlive');
     if (live && J.livePic && live.getAttribute('src') !== J.livePic) { live.onload = () => { live.hidden = false; }; live.src = J.livePic; }
+    else if (live && !J.livePic && !live.hidden) { live.hidden = true; live.removeAttribute('src'); }
     followTimer = setTimeout(() => follow(jobId), 1000);
     return;
   }
@@ -2837,7 +2855,7 @@ function proposals(J, keep) {
 function askSpace(J, pick) {
   app.innerHTML = `<section class="add">
       <h1 class="display">Is ${esc(J.host)} a test space?</h1>
-      <p class="sub">Journeys that change data run only there.</p>
+      <p class="sub">A test space is a copy of your app where test data can be added safely. Tests that change data run only there.</p>
       <div class="btnrow"><button class="rt-btn go" id="yes">Yes, a test space</button><button class="rt-btn" id="no">No</button></div>
     </section>`;
   document.getElementById('yes').onclick = async () => { await api('/api/watch/spaces', { url: J.origin, test: true }); add(J, pick); };

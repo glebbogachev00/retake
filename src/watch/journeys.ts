@@ -72,6 +72,8 @@ export type JourneyModule = {
   title?: string;
   viewport?: { width: number; height: number };
   url?: string;
+  /** What a data journey creates, by its exact text (`export const makes = ["Watch check"]`). */
+  makes?: unknown;
   changesData?: boolean;
 };
 
@@ -217,11 +219,46 @@ const SHOW_MADE = `() => {
 }`;
 const inFrames = (page: Page, fn: string, arg?: unknown) => Promise.all(page.frames().map((f) => f.evaluate(`(${fn})(${JSON.stringify(arg ?? null)})`).catch(() => {})));
 
-async function capture(page: Page, dir: string, n: number, settleMasks: () => Promise<void>, made: string[] = []): Promise<Pick<Snapshot, "text" | "shot" | "masks" | "width" | "height" | "items" | "menuShots" | "view" | "groups" | "fieldAt">> {
+async function capture(page: Page, dir: string, n: number, settleMasks: () => Promise<void>, made: string[] = [], own: string[] = []): Promise<Pick<Snapshot, "text" | "shot" | "masks" | "width" | "height" | "items" | "menuShots" | "view" | "groups" | "fieldAt" | "madeShot" | "madeBox">> {
   await page.waitForLoadState("domcontentloaded", { timeout: 5000 }).catch(() => {});
   if (made.length) await inFrames(page, HIDE_MADE, made);
-  try { return await captureNow(page, dir, n, settleMasks); }
+  let snap: Awaited<ReturnType<typeof captureNow>>;
+  try { snap = await captureNow(page, dir, n, settleMasks); }
   finally { if (made.length) await inFrames(page, SHOW_MADE); }
+  return { ...snap, ...(own.length ? await captureMade(page, dir, n, settleMasks, own) : {}) };
+}
+
+/** The newest row this journey made (its own `makes`), seen: brought into view if it is below the fold,
+    pictured with everything else as it is, and the scroll put back. What a client is shown as "added". */
+const FIND_MADE = `(values) => {
+  const vs = new Set(values.map((v) => v.trim()));
+  const own = (e) => (e.textContent || "").replace(/\\s+/g, " ").trim();
+  const rows = [];
+  for (const el of document.querySelectorAll("body *")) {
+    if (!vs.has(own(el)) || [...el.children].some((c) => own(c) === own(el))) continue;
+    const row = el.closest("li, tr, [role=row], [role=listitem], [role=option]") || el;
+    if (row !== document.body && !rows.includes(row)) rows.push(row);
+  }
+  const row = rows.at(-1);
+  if (!row) return null;
+  const was = scrollY;
+  const r0 = row.getBoundingClientRect();
+  if (r0.bottom > innerHeight || r0.top < 0) row.scrollIntoView({ block: "center" });
+  const r = row.getBoundingClientRect();
+  return { was, box: { x: r.left / innerWidth, y: r.top / innerHeight, width: r.width / innerWidth, height: r.height / innerHeight } };
+}`;
+async function captureMade(page: Page, dir: string, n: number, settleMasks: () => Promise<void>, own: string[]): Promise<Pick<Snapshot, "madeShot" | "madeBox">> {
+  try {
+    const at = (await page.evaluate(`(${FIND_MADE})(${JSON.stringify(own)})`)) as { was: number; box: Snapshot["madeBox"] } | null;
+    if (!at || !at.box || at.box.width <= 0 || at.box.height <= 0) return {};
+    await settleMasks().catch(() => {});
+    const rel = `snapshots/step-${String(n).padStart(2, "0")}-made.png`;
+    fs.writeFileSync(path.join(dir, rel), await stillShot(page));
+    await page.evaluate(`scrollTo(scrollX, ${Number(at.was) || 0})`).catch(() => {});
+    const c = (v: number) => Math.max(0, Math.min(1, v));
+    const b = at.box;
+    return { madeShot: rel, madeBox: { x: c(b.x), y: c(b.y), width: c(b.x + b.width) - c(b.x), height: c(b.y + b.height) - c(b.y) } };
+  } catch { return {}; }
 }
 
 type Where = { x?: number; y?: number; width?: number; height?: number; menu: number; tag?: string; group?: number; filled?: true };
@@ -286,7 +323,7 @@ async function captureNow(page: Page, dir: string, n: number, settleMasks: () =>
 
 /** The Watch the journey is given: the same calls, plus a capture at every
     result, kept as snapshots.json in the session folder. */
-function tracked(w: WatchInternal, page: Page, made: string[] = []): { w: Watch; open: () => boolean; snapshots: Snapshot[] } {
+function tracked(w: WatchInternal, page: Page, made: string[] = [], own: string[] = []): { w: Watch; open: () => boolean; snapshots: Snapshot[] } {
   let n = 0, open = false;
   const snapshots: Snapshot[] = [];
   const t: Watch = {
@@ -296,7 +333,7 @@ function tracked(w: WatchInternal, page: Page, made: string[] = []): { w: Watch;
     async step(intent, expect) { await w.step(intent, expect); n++; open = true; },
     async result(ok, note) {
       if (n === 0) n = 1;
-      const snap = await capture(page, w.dir, n, () => w.settleMasks(), made);
+      const snap = await capture(page, w.dir, n, () => w.settleMasks(), made, ok ? own : []);
       await w.result(ok, note);
       open = false;
       const s = readSteps(w.dir).find((x) => x.n === n);
@@ -490,7 +527,9 @@ export async function runJourney(o: {
     const ui = o.ui !== undefined ? o.ui : process.env.RETAKE_UI || readWindow(o.root) || undefined;
     const watch = await startWatch(page, { title, ui, out: o.out });
     const made = madeOnApp(o.root, { name: o.name, file: o.file });
-    const t = tracked(watch, page, made);
+    // What this journey itself makes: its newest one is pictured as the person saw it, for a client.
+    const own = Array.isArray(mod.makes) ? (mod.makes as unknown[]).filter((v): v is string => typeof v === "string" && !!v.trim()) : [];
+    const t = tracked(watch, page, made, own);
     const startedAt = new Date().toISOString();
     let error: string | null = null;
     try {

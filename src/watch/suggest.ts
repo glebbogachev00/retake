@@ -546,7 +546,7 @@ export function journeySource(p: Proposal, o: { origin: string; signInUrl?: stri
       const s = steps[i];
       if (i === landsAt) {
         lines.push(`  const before = await page.getByText(${js(made)}, { exact: true }).count();`, `  await page.click(${js((s as { selector: string }).selector)}, { timeout: 10_000 });`,
-          `  const landed = await grew(page, ${js(made)}, before);`, `  await w.result(landed, landed ? ${js(`“${made}” is there`)} : ${js(`“${made}” did not appear`)});`);
+          `  const landed = await grew(page, ${js(made)}, before);`, `  await w.result(landed, landed ? ${js("The test entry is there")} : ${js("The test entry did not appear")});`);
         break;
       }
       if (s.do === "signIn") lines.push(`  await page.goto(${js(signInUrl ?? o.origin)});`, `  await signIn(url);`);
@@ -580,7 +580,7 @@ export function journeySource(p: Proposal, o: { origin: string; signInUrl?: stri
       lines.push(`  await page.reload();`, ...(next ? [] : [`  await w.result(true, "Loaded again");`]));
     } else if (s.do === "click" && lands.has(i)) {
       lines.push(`  const before${i} = await page.getByText(${js(next!)}, { exact: true }).count();`, `  await page.click(${js(s.selector)}, { timeout: 10_000 });`,
-        `  const landed${i} = await grew(page, ${js(next!)}, before${i});`, `  await w.result(landed${i}, landed${i} ? ${js(`“${next}” is there`)} : ${js(`“${next}” did not appear`)});`);
+        `  const landed${i} = await grew(page, ${js(next!)}, before${i});`, `  await w.result(landed${i}, landed${i} ? ${js("The test entry is there")} : ${js("The test entry did not appear")});`);
       i++;
       continue;
     } else if (s.do === "click") {

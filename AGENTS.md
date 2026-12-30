@@ -176,8 +176,8 @@ passing run is added, and it becomes the normal.
   Call `watch_suggest` again once they say done. Journeys sign in with
   `await signIn(url)`; never a value in a file.
 - **Data journeys run only on a test space.** Pass `test_space` only with the
-  person's own answer to "Is <app> a test space? Journeys that change data
-  run only there." A journey you write that changes anything says
+  person's own answer to "Is <app> a test space (a copy of your app where test
+  data can be added safely)? Tests that change data run only there." A journey you write that changes anything says
   `export const changesData = true`, and every journey says which app it is
   about: `export const url = "https://…"`. Without a yes, it is skipped.
 - **Say what a data journey makes:** `export const makes = ["Watch check"]`,

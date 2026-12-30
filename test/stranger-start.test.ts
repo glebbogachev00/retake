@@ -58,3 +58,34 @@ test("a Keychain that refuses a sign-in is not a dead end: it is kept in the pri
   assert.equal(s.get("localhost:4391", "password"), "secret");
   assert.match(s.where, /readable by you only/, "it says where it went");
 });
+
+test("a one-step test that fills a form plays its own presses for the client, never its sign-in", async () => {
+  const { walkOf } = await import("../src/watch/fix-share.js");
+  const os = await import("node:os");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "retake-walk-"));
+  fs.mkdirSync(path.join(dir, "shots"));
+  for (let i = 1; i <= 4; i++) fs.writeFileSync(path.join(dir, "shots", `press-00${i}.jpg`), "x");
+  const acts = [
+    { kind: "click", x: 0.3, y: 0.2, url: "http://a.test/login", still: "shots/press-001.jpg" },
+    { kind: "click", x: 0.3, y: 0.3, url: "http://a.test/orders/new", still: "shots/press-002.jpg" },
+    { kind: "choose", x: 0.3, y: 0.4, url: "http://a.test/orders/new", still: "shots/press-003.jpg" },
+    { kind: "click", x: 0.3, y: 0.5, url: "http://a.test/orders/new", still: "shots/press-004.jpg" },
+  ];
+  const copied: string[] = [];
+  const walk = walkOf({ n: 1, acts } as never, dir, (from, as) => { copied.push(path.basename(from)); return `v/${as}.jpg`; }, "after");
+  assert.deepEqual(walk.map((w) => [w.y, w.click]), [[0.3, true], [0.4, false], [0.5, true]], "the form's presses, in order; the sign-in left out");
+  assert.deepEqual(copied, ["press-002.jpg", "press-003.jpg", "press-004.jpg"]);
+});
+
+test("a recording's step reads in words in the Demos window, never as its selector", () => {
+  const chat = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "ui", "chat.html"), "utf8");
+  const src = /function plainStep\(l\) \{[\s\S]*?\n\}/.exec(chat)![0];
+  const plainStep = new Function(`${src}; return plainStep;`)() as (l: string) => string;
+  assert.equal(plainStep("click button:has-text('Add order')"), "Pressing “Add order”");
+  assert.equal(plainStep('type "Juniper Cafe" → #customer'), "Typing “Juniper Cafe”");
+  assert.equal(plainStep('select "Fiddle-leaf fig" in #item'), "Choosing “Fiddle-leaf fig”");
+  assert.equal(plainStep("wait 2500ms"), "Holding the frame");
+  assert.equal(plainStep("wait for .ok"), "Waiting for the page");
+  assert.equal(plainStep("fill #qty"), "Filling in a field");
+  assert.match(chat, /finishing: 'putting the video together'/, "after the last step it says the video is being put together");
+});
