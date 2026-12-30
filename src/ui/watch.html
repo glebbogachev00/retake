@@ -2883,7 +2883,7 @@ function proposals(J, keep) {
 
 function askSpace(J, pick) {
   app.innerHTML = `<section class="add">
-      <h1 class="display">Is ${esc(J.host)} a test space?</h1>
+      <h1 class="display">Is ${esc((J.projectDecided && J.projectDecided.name) || (J.newProject && J.newProject.name) || J.host)} a test space?</h1>
       <p class="sub">A test space is a copy of your app where test data can be added safely. Tests that change data run only there.</p>
       <div class="btnrow"><button class="rt-btn go" id="yes">Yes, a test space</button><button class="rt-btn" id="no">No</button></div>
     </section>`;
