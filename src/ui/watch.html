@@ -160,6 +160,8 @@
   .sheet .said:empty { display:none; }
   /* A quiet control on a line of its own starts on the same edge as the buttons above it. */
   .sheet .edge { padding-left:0; }
+  /* While the page for a client is open above, Show your client has done its job: one next move on screen, not two. */
+  body:has(#sharebox .sheet) [data-showfix] { display:none; }
   /* The three moves on one row: the one to make, and two quiet ones beside it. */
   .sheet .moves { flex-wrap:nowrap; gap:16px; }
   .sheet .moves .rt-quiet { padding:8px 0; white-space:nowrap; }
