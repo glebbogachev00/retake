@@ -34,6 +34,7 @@ import path from "node:path";
 import type { RunRecord } from "./journey-store.js";
 import { listJourneys, readBaseline, readLast, readSnapshots } from "./journey-store.js";
 import { readJson, writeJson } from "./session.js";
+import { markBusy } from "../busy.js";
 
 /** How often the light check wakes, in minutes. Decided, not a setting. */
 export const CHECK_EVERY_MIN = 5;
@@ -265,7 +266,9 @@ export function takeRunLock(root: string): (() => void) | null {
     if (held && held !== process.pid && alive(held)) return null;
   } catch { /* free */ }
   fs.writeFileSync(f, String(process.pid));
-  return () => { try { if (fs.readFileSync(f, "utf8").trim() === String(process.pid)) fs.rmSync(f); } catch { /* gone */ } };
+  // An update of Retake waits while this runs (src/busy.ts).
+  const busy = markBusy("watch run");
+  return () => { busy(); try { if (fs.readFileSync(f, "utf8").trim() === String(process.pid)) fs.rmSync(f); } catch { /* gone */ } };
 }
 
 // ---------- a run going now: how far it has got ----------

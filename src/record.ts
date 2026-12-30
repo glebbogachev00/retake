@@ -8,6 +8,7 @@
  * answers, so no one can script timings up front.
  */
 import { isRawTake } from "./paths.js";
+import { markBusy } from "./busy.js";
 import { siteOf } from "./logins.js";
 import { launchChromium } from "./browser-home.js";
 import fs from "node:fs";
@@ -1271,6 +1272,8 @@ export function acquireLock(outDir: string): true {
       const fd = fs.openSync(lock, "wx", 0o600);
       try { fs.writeFileSync(fd, String(process.pid)); }
       finally { fs.closeSync(fd); }
+      // An update of Retake waits while this runs (src/busy.ts).
+      busyFor.set(path.resolve(outDir), markBusy("recording"));
       return true;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
@@ -1290,7 +1293,10 @@ export function acquireLock(outDir: string): true {
     }
   }
 }
+const busyFor = new Map<string, () => void>();
 export function releaseLock(outDir: string) {
+  busyFor.get(path.resolve(outDir))?.();
+  busyFor.delete(path.resolve(outDir));
   const lock = path.join(outDir, ".retake-lock");
   try {
     if (Number(fs.readFileSync(lock, "utf8")) === process.pid) fs.rmSync(lock, { force: true });

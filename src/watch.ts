@@ -28,6 +28,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import type { CDPSession, Locator, Page } from "playwright";
 import { PKG_ROOT } from "./paths.js";
+import { markBusy } from "./busy.js";
 import {
   MaskList, WATCH_INTENT_MS, concatList, gateDecision, isCssSelector, isSpeed, jpegSize, readFlagsIn, sessionId,
   runFix, writeFixRequest, writeMeta, writeReport, writeSteps, writeFlagsIn,
@@ -192,6 +193,8 @@ function cleanAct(a: unknown, t: number): StepAct | null {
 
 export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchInternal> {
   const title = String(opts?.title ?? "").trim() || "Watch session";
+  // An update of Retake waits while a session runs (src/busy.ts).
+  const notBusy = markBusy("watch session");
   const t0 = Date.now();
   const startedAt = new Date(t0).toISOString();
 
@@ -532,6 +535,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
     async end() {
       if (ended) return { dir, flags: readFlagsIn(dir) };
       ended = true;
+      notBusy();
       if (current) { const s = current as StepRecord; await shoot(s); closeCurrent(); writeSteps(dir, steps); }
       clearInterval(settle); clearInterval(remark); clearInterval(heartbeat);
       page.off("domcontentloaded", onLoad);
