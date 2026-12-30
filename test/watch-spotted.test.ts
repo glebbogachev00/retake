@@ -20,7 +20,7 @@ import { createRequire } from "node:module";
 import { runJourney } from "../src/watch/journeys.js";
 import { readLast, readSnapshots } from "../src/watch/journey-store.js";
 import { readFlagsIn } from "../src/watch/session.js";
-import { KIND_WORDS, LOOK_FILE, NOTHING, dismiss, groupForAll, latestSteps, lookAt, parseRules, readSpotState, spot, spotReport, termPattern, type Finding, type Looker } from "../src/watch/spotted.js";
+import { KIND_WORDS, LOOK_FILE, NOTHING, dismiss, groupForAll, latestSteps, lookAt, parseRules, quote, readSpotState, spot, spotReport, termPattern, type Finding, type Looker } from "../src/watch/spotted.js";
 import { runBatch } from "../src/watch/auto.js";
 import { watchRoutes } from "../src/ui/watch-routes.js";
 
@@ -207,6 +207,16 @@ test("more than one main action counts buttons, never a glyph inside one: the �
   assert.equal(f.places.length, 1);
   assert.equal(f.places[0].intent, "Open two");
   assert.equal(f.places[0].boxes.length, 2, "one box per lit button, as many as the title counts");
+});
+
+test("a quote in a finding is cut at a word, never mid-word", () => {
+  const long = "Every licence renews on a 65-item schedule that the office keeps in the shared calendar";
+  const cut = quote(long, 30);
+  assert.equal(cut, "“Every licence renews on a…”");
+  const words = new Set(long.split(" "));
+  assert.ok(cut.slice(1, -2).split(" ").every((w) => words.has(w)), `only whole words: ${cut}`);
+  assert.equal(quote("Short enough", 30), "“Short enough”", "a short one is kept whole, no ellipsis");
+  assert.equal(quote("Ends on a comma, then more words that run on and on", 18), "“Ends on a comma…”", "no comma left hanging before the ellipsis");
 });
 
 test("a run with nothing to find says exactly “Nothing spotted by these checks”", () => {

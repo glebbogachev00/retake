@@ -260,7 +260,15 @@ type Found = { draft: Draft; places: Place[] };
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 const hash = (s: string) => createHash("sha1").update(s).digest("hex").slice(0, 12);
-const q = (s: string, max = 70) => { const t = maskEmails(norm(s)); return `“${t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t}”`; };
+/** A quote, cut at a word: never half a word ("a 65-i…"), only whole ones and the ellipsis. */
+const q = (s: string, max = 70) => {
+  const t = maskEmails(norm(s));
+  if (t.length <= max) return `“${t}”`;
+  const cut = t.slice(0, max);
+  const at = cut.search(/\s\S*$/);
+  return `“${(at > max / 2 ? cut.slice(0, at) : cut.slice(0, max - 1)).replace(/[\s,;:.–—-]+$/, "")}…”`;
+};
+export { q as quote };
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 const listOr = (xs: string[], joiner = "or") => xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${joiner} ${xs.at(-1)}`;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
