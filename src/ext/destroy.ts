@@ -77,8 +77,8 @@ function submitIndex(s: Step[]): number {
   return s.findIndex((x) => x.action === "click");
 }
 
-const LONG = "Nguyen".repeat(90);                       // 540 characters, no spaces
-const WEIRD = `Ω 𝔘nicode "quotes" <b>tags</b> 'and' \\backslash\\ 🎉🎉 ${"عربى"} ${"表意文字"}`;
+export const LONG = "Nguyen".repeat(90);                // 540 characters, no spaces
+export const WEIRD = `Ω 𝔘nicode "quotes" <b>tags</b> 'and' \\backslash\\ 🎉🎉 ${"عربى"} ${"表意文字"}`;
 
 export const SHAPES: Shape[] = [
   {

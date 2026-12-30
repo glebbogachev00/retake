@@ -249,6 +249,8 @@
   .home .ins.has-problem .ins-reads { margin-top:18px; }
   .home .ins.has-problem .ins-reads dd { font-size:var(--body); font-weight:500; }
   .home .ins-again { margin:10px 0 0; }
+  .home .ins-vandal { margin:6px 0 0; }
+  .home .ins-vandal .rt-quiet { padding:4px 0; font-size:var(--small); }
   /* At rest (when, next, Check again) and during a run (what it is on, how far): one height, so nothing under it moves. */
   .home .ins-run { min-height:125px; box-sizing:border-box; }
   .home .ins-again .rt-btn { min-height:34px; padding:5px 14px; }
@@ -1029,6 +1031,7 @@ else if (id === 'tests') testsPage();
 else if (id === 'activity') activityPage();
 else if (id === 'finding') findingPage();
 else if (id === 'request') requestPage();
+else if (id === 'vandal') vandalPage();
 else if (!id) home();
 else session(id);
 
@@ -1336,7 +1339,7 @@ function drawHome() {
     const m = /^(?:Checked (.+?)|Not checked yet) · (?:next check (.+)|no regular check set up)$/.exec(J.status || '');
     const checked = m ? (m[1] || 'Not yet') : (at ? at[1] : '');
     const next = m ? (m[2] || 'When you check again') : (at ? at[2] : '');
-    when = m || at ? `<div class="check ins-run ins-rest" data-part="status"><dl class="ins-reads two"><div><dt>Checked</dt><dd>${esc(checked)}</dd></div><div><dt>Next check</dt><dd>${esc(next)}</dd></div></dl>${J.outage || !P.ran.length || (counts.broke && toldKey(J.project)) ? '' : `<p class="ins-again">${checkAgainBtn(J, 'rt-btn')}</p>`}<p class="said" id="againsaid"></p></div>`
+    when = m || at ? `<div class="check ins-run ins-rest" data-part="status"><dl class="ins-reads two"><div><dt>Checked</dt><dd>${esc(checked)}</dd></div><div><dt>Next check</dt><dd>${esc(next)}</dd></div></dl>${J.outage || !P.ran.length || (counts.broke && toldKey(J.project)) ? '' : `<p class="ins-again">${checkAgainBtn(J, 'rt-btn')}</p>`}<p class="said" id="againsaid"></p>${P.ran.length ? '<p class="ins-vandal"><a class="rt-quiet" id="vandal" href="/watch/vandal">Let Vandal loose</a></p>' : ''}</div>`
       : `<p class="check ins-k" data-part="status">${esc(J.status || '')}</p>`;
   }
   // Something broke: the problem and its one move are the loudest thing here; the numbers sit quietly under them.
@@ -3152,6 +3155,15 @@ function session(id) {
     setTimeout(() => { fixAsked = false; }, 12000);
   }
   addEventListener('pagehide', () => askFix());
+}
+
+// ---------- Vandal: let Retake loose on the project's app (src/ui/vandal.js) ----------
+function vandalPage() {
+  listOf(project.get()).then(J => { header(J, J.project); if (J.project && !project.get()) project.set(J.project); }).catch(() => {});
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/vandal.css'; document.head.appendChild(css);
+  const js = document.createElement('script'); js.src = '/vandal.js';
+  js.onload = () => window.retakeVandal.mount(app, { api, T, project: () => project.get(), setProject: p => project.set(p), listOf });
+  document.head.appendChild(js);
 }
 
 // ---------- motion: the press ring from where it landed ----------

@@ -1,0 +1,27 @@
+{
+  "screen": "Vandal · let Retake loose on your app",
+  "url": "http://localhost:4430/watch/vandal",
+  "made": "2026-12-30",
+  "task": "Let Vandal loose on your app and see what broke.",
+  "voice": "Every word on these screens is in the voice picked on 30 Dec 2026: few words, total confidence, one wink. The joke is on the app or the bug, never on you.",
+  "versions": {
+    "current": {
+      "name": "The ledger",
+      "spectrum": "minimal",
+      "idea": "The app live under “Vandal is loose in <app>. Try not to watch.”, one typed line saying what is being tried, a ledger stamped Held or Broke line by line; it ends on the receipt as a till slip, screenshots in it, Fix all under it.",
+      "try": "Press Let Vandal loose, watch the ledger fill, then hold the screenshot on the receipt to play the seconds before it broke."
+    },
+    "caught": {
+      "name": "Caught in the act",
+      "spectrum": "balanced",
+      "idea": "The app live on the left, every attempt stacking up on the right as it lands stamped, what is still to come under it; it ends with the chosen line's live screenshot large beside the receipt.",
+      "try": "Press Let Vandal loose, read the stack as it grows, then pick a line on the receipt to see its moment large."
+    },
+    "damage": {
+      "name": "Total damage",
+      "spectrum": "maximal",
+      "idea": "“Vandal is loose in <app>. Try not to watch.” in large type, each verdict stamped across the live app as it lands; it ends on “Total damage” in large type and the receipt poster-sized.",
+      "try": "Press Let Vandal loose and watch each verdict land on the app, then press Fix it."
+    }
+  }
+}

@@ -379,11 +379,11 @@ export function watchRoutes(deps: WatchDeps) {
     const dir = dirFor(id);
     if (!dir) return null;
     type Note = { note?: string; kind?: string; time?: string; at?: string; url?: string; screenshot?: string | null; step?: { n: number; intent: string } | null };
-    let brief: { title?: string; at?: string; notes?: Note[]; spotted?: { project?: string; all?: boolean } } = {};
+    let brief: { title?: string; at?: string; notes?: Note[]; spotted?: { project?: string; all?: boolean }; vandal?: { project?: string } } = {};
     try { brief = JSON.parse(fs.readFileSync(path.join(dir, `${t.request}.json`), "utf8")); } catch { /* the queue line alone */ }
     const notes = brief.notes ?? [];
     const journey = journeyOfDir(dir);
-    const project = brief.spotted?.project ?? (journey ? projectOfJourney(listProjects(deps.root), journey)?.id ?? null : null);
+    const project = brief.spotted?.project ?? brief.vandal?.project ?? (journey ? projectOfJourney(listProjects(deps.root), journey)?.id ?? null : null);
     const sessionTitle = maskEmails(brief.title ?? readMeta(dir)?.title ?? id);
     const firstLine = (s: string) => { const m = /^(.+?[.!?])(\s|$)/.exec(s); return (m ? m[1] : s).replace(/\.$/, ""); };
     const said = (n: Note) => {
@@ -400,7 +400,7 @@ export function watchRoutes(deps: WatchDeps) {
     const places = notes.map((n) => ({ text: maskEmails(said(n)), step: n.step?.n ?? null, intent: n.step ? maskEmails(n.step.intent) : null, time: n.time ?? null, href: fs.existsSync(path.join(dir, "session.json")) ? `/watch/${id}${clockSec(n.time) !== null ? `?t=${clockSec(n.time)}` : ""}` : null, pic: notePic(id, n.screenshot) }));
     return {
       session: id, request: t.request, what: maskEmails(what), sessionTitle, journey, project, notes: t.notes || notes.length, state: t.state,
-      times: [t.times[0] ?? brief.at ?? null, ...t.times.slice(1)], pr: t.pr, spotted: !!brief.spotted || !!spotTitle,
+      times: [t.times[0] ?? brief.at ?? null, ...t.times.slice(1)], pr: t.pr, spotted: !!brief.spotted || !!spotTitle, vandal: !!brief.vandal,
       pic: places.find((x) => x.pic)?.pic ?? (journey ? journeyPic(readLast(deps.root, journey)) : null),
       href: `/watch/request?s=${encodeURIComponent(id)}&r=${encodeURIComponent(t.request)}`, places,
     };
@@ -418,7 +418,8 @@ export function watchRoutes(deps: WatchDeps) {
     // A request about a test that passes again since it was saved is fixed, whoever fixed it: it says so, and
     // never sits open above the passing run.
     const passesAgain = (r: NonNullable<ReturnType<typeof requestView>>) => {
-      if (r.state === "fixed" || !r.journey || !r.times[0]) return r;
+      // What Vandal broke happens off the test's happy path: the test passing again says nothing about it.
+      if (r.state === "fixed" || !r.journey || !r.times[0] || r.vandal) return r;
       // Passed at any run after it was saved: answered, even if a later outage stopped it again.
       const since = passedAfter(deps.root, r.journey, r.times[0]);
       return since ? { ...r, state: "fixed" as const, times: [r.times[0], r.times[1], r.times[2], since], passesAgain: true } : r;
@@ -689,7 +690,8 @@ export function watchRoutes(deps: WatchDeps) {
   function list() {
     let ids: string[] = [];
     try { ids = fs.readdirSync(watchRoot()).filter((x) => safeId(x)); } catch { /* none yet */ }
-    for (const id of live.keys()) if (!ids.includes(id)) ids.push(id);
+    // Vandal's attempts are its own scratch (outputs/.vandal/): shown live on its screen, never listed as sessions.
+    for (const [id, l] of live) if (!ids.includes(id) && !l.dir.includes(`${path.sep}.vandal${path.sep}`)) ids.push(id);
     return ids.map((id) => {
       const dir = dirFor(id);
       const meta = dir ? readMeta(dir) : null;

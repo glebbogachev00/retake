@@ -1,0 +1,462 @@
+/** Vandal: the abuses a journey's own steps allow, what each outcome means, what is kept (only what broke),
+    the live screenshot's frames, the refusals, the receipt, the one send path, retrying only what broke, and
+    the screen's states in all three versions. One test drives a real browser against a small app with a
+    planted double-submit bug and proves the whole loop. */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import vm from "node:vm";
+import {
+  commitOf, commitMoves, deriveAbuses, readAttempt, liveWindow, keepWhatBroke, refuseJourney, swapIn, typedOf,
+  receiptCounts, receiptText, receiptView, damageLine, statusOf, toRetry, sendVandal, fixAll, sendToAgent, stateFile, vandalRoot,
+  tidyAfter, scratchRoot, ONLY_ON_DEMOS, ON_JOURNEYS, LINES, letLoose, postText, worstOf, shareHtml, xIntent, SHARE_SIZES, type Trace, type VandalState, type Attempt, type Outcome,
+} from "../src/ext/vandal.js";
+import { LONG, WEIRD } from "../src/ext/destroy.js";
+import { readFlagsIn, readMeta, queueFile } from "../src/watch/session.js";
+import { madeOnApp, addToolMade } from "../src/watch/journeys.js";
+
+const tmp = (p = "vandal-") => fs.mkdtempSync(path.join(os.tmpdir(), p));
+
+// A data journey's happy path, as the hooks see it: sign-in left out, the order form filled, Place order pressed.
+const order: Trace = {
+  acts: [
+    { kind: "click", selector: "nav >> text=Orders", label: "Orders", url: "http://localhost:4431/" },
+    { kind: "fill", selector: "#name", label: "Name", text: true, value: "Watch check" },
+    { kind: "fill", selector: "#qty", label: "Quantity", text: false, value: "2" },
+    { kind: "click", selector: "#place", label: "Place order", url: "http://localhost:4431/orders" },
+  ],
+  results: [{ ok: true, after: 1, url: "http://localhost:4431/orders" }, { ok: true, after: 4, url: "http://localhost:4431/orders" }],
+};
+
+test("the press that commits is the last checked press whose words say it commits", () => {
+  assert.equal(commitOf(order, true), 3);
+  // A journey that only reads and never says so commits nothing, whatever it presses.
+  const look: Trace = { acts: [{ kind: "click", selector: "text=Menu", label: "Menu", url: "http://x/" }], results: [{ ok: true, after: 1, url: "http://x/menu" }] };
+  assert.equal(commitOf(look, false), null);
+  // A data journey whose button says nothing still commits with its last checked press.
+  const plain: Trace = { acts: [{ kind: "click", selector: "#go", label: "Go", url: "http://x/" }], results: [{ ok: true, after: 1, url: "http://x/" }] };
+  assert.equal(commitOf(plain, true), 0);
+  // A press never checked afterwards is not the commit.
+  assert.notEqual(commitOf({ acts: order.acts, results: [{ ok: true, after: 1 }] }, true), 3);
+});
+
+test("the abuses come from the journey's own steps, and the rest say why", () => {
+  const d = deriveAbuses(order, { changesData: true });
+  const tried = d.tries.map((t) => t.shape);
+  // Place order stays on /orders: Back would only leave the app, so it is not tried.
+  assert.deepEqual(tried, ["double-submit", "reload-midway", "long-input", "awkward-input", "impatient"]);
+  assert.match(d.skipped.find((s) => s.shape === "back-button")!.why, /stays on its page/);
+  // Only the free-text field gets the long and awkward names; the quantity is left alone.
+  assert.deepEqual(typedOf(order).map((f) => f.value), ["Watch check"]);
+  assert.deepEqual(d.tries.find((t) => t.shape === "long-input")!.swap, [["Watch check", LONG]]);
+  assert.deepEqual(d.tries.find((t) => t.shape === "awkward-input")!.swap, [["Watch check", WEIRD]]);
+  // Every line says what is really being done, in the journey's own words.
+  assert.equal(d.tries[0].words, "Double-clicking “Place order” like an impatient intern");
+  assert.match(d.tries.find((t) => t.shape === "long-input")!.words, /540-character name into “Name”/);
+  // The three that need a demo are named, each with its reason.
+  for (const k of Object.keys(ONLY_ON_DEMOS)) assert.ok(d.skipped.some((s) => s.shape === k && /demo/.test(s.why)), k);
+  assert.equal(ON_JOURNEYS.length + Object.keys(ONLY_ON_DEMOS).length, 9);
+  // All nine have a line, none shouting.
+  for (const [k, f] of Object.entries(LINES)) assert.doesNotMatch(f({ button: "“Save”", fields: "“Name”" }), /!|simply|just|powerful|magic/i, k);
+});
+
+test("Back is tried only when the press that commits moves to a new page", () => {
+  const moves: Trace = { ...order, results: [order.results[0], { ok: true, after: 4, url: "http://localhost:4431/thanks" }] };
+  assert.equal(commitMoves(moves, 3), true);
+  assert.ok(deriveAbuses(moves, { changesData: true }).tries.some((t) => t.shape === "back-button"));
+  // A journey that only looks around gets nothing.
+  const look: Trace = { acts: [{ kind: "click", selector: "text=Menu", label: "Menu", url: "http://x/" }], results: [{ ok: true, after: 1, url: "http://x/menu" }] };
+  assert.deepEqual(deriveAbuses(look, { changesData: false }).tries, []);
+});
+
+test("a check that looks for the typed value looks for what was typed instead", () => {
+  const swap: [string, string][] = [["Watch check", LONG]];
+  assert.equal(swapIn('internal:text="Watch check"s', swap), `internal:text=${JSON.stringify(LONG)}s`);
+  assert.equal(swapIn("text=Watch check", swap), `text=${JSON.stringify(LONG)}`);
+  assert.equal(swapIn('li:has-text("Watch check")', swap), `li:has-text(${JSON.stringify(LONG)})`);
+  assert.equal(swapIn("#name", swap), "#name");
+  // Quotes and backslashes in the awkward name stay a valid quoted string.
+  assert.equal(JSON.parse(swapIn('"Watch check"', [["Watch check", WEIRD]])), WEIRD);
+});
+
+const out = (o: Partial<Outcome> = {}): Outcome => ({ failed: false, failNote: "", threw: null, made: null, ...o });
+test("each outcome means what that abuse says it means", () => {
+  // One go making more than the happy path made is broke, whatever the shape.
+  assert.deepEqual(readAttempt("double-submit", out({ made: 2, second: "landed" }), 1, "“Watch check”"), { verdict: "broke", note: "One go made 2 “Watch check”.", moment: "after" });
+  assert.equal(readAttempt("reload-midway", out({ made: 2 }), 1).verdict, "broke");
+  // The button gone or locked after the first press is the app defending itself.
+  assert.equal(readAttempt("double-submit", out({ second: "gone" }), 1).verdict, "held");
+  assert.equal(readAttempt("double-submit", out({ second: "disabled" }), 1).verdict, "held");
+  assert.equal(readAttempt("double-submit", out({ second: "landed", made: 1 }), 1).verdict, "held");
+  // Without a count, a press that landed is for a person to look at.
+  assert.equal(readAttempt("double-submit", out({ second: "landed" }), null).verdict, "look");
+  // Anything the app throws is broke.
+  assert.equal(readAttempt("impatient", out({ threw: "TypeError: x is undefined" }), 1).verdict, "broke");
+  // A failed check reads in the voice: the step, its promise, the moment.
+  const r = readAttempt("reload-midway", out({ failed: true, failNote: "step 1 broke. It promised “One more appears” and showed this: it did not appear. Here’s the moment it happened." }), 1);
+  assert.equal(r.verdict, "broke");
+  assert.match(r.note, /^After the reload, step 1 broke\. It promised/);
+  // Refusing to be rushed is the app being careful.
+  assert.equal(readAttempt("impatient", out({ failed: true }), 1).verdict, "held");
+  // Long names: measured, not guessed.
+  assert.equal(readAttempt("long-input", out({ shown: 1, spills: 0 }), 1).verdict, "held");
+  assert.equal(readAttempt("long-input", out({ shown: 1, spills: 1 }), 1).verdict, "broke");
+  assert.equal(readAttempt("long-input", out({ sideways: true, shown: 1 }), 1).verdict, "broke");
+  assert.equal(readAttempt("long-input", out({ shown: 0 }), 1).verdict, "look");
+  // A tag that ran as a tag is broke; text read back intact held.
+  assert.equal(readAttempt("awkward-input", out({ ranTag: true }), 1).verdict, "broke");
+  assert.equal(readAttempt("awkward-input", out({ intact: true }), 1).verdict, "held");
+  // Back to a blank page is broke; to the browser's resubmit page, worth a look.
+  assert.equal(readAttempt("back-button", out({ blank: true }), 1).verdict, "broke");
+  assert.equal(readAttempt("back-button", out({ resubmit: true }), 1).verdict, "look");
+});
+
+test("the live screenshot is the 2–3 seconds of frames before the moment, starting on what was showing", () => {
+  const frames = [0, 500, 4000, 4300, 5200, 6100, 9000].map((t, i) => ({ file: `.frames/${i}.jpg`, t }));
+  const w = liveWindow(frames, 6500);
+  // 3900 … 6500: the frame showing at 3900 (t=500) opens it, then every frame inside, none after.
+  assert.deepEqual(w.frames.map((f) => f.file), [".frames/1.jpg", ".frames/2.jpg", ".frames/3.jpg", ".frames/4.jpg", ".frames/5.jpg"]);
+  assert.equal(w.frames[0].t, 0);
+  assert.equal(w.frames[1].t, 100);
+  assert.equal(w.ms, 2600);
+  // Thinned evenly, never losing the last.
+  const many = Array.from({ length: 300 }, (_, i) => ({ file: `${i}.jpg`, t: i * 10 }));
+  const thin = liveWindow(many, 2990, { max: 20 });
+  assert.equal(thin.frames.length, 20);
+  assert.equal(thin.frames.at(-1)!.file, "299.jpg");
+  assert.deepEqual(liveWindow([], 100), { frames: [], ms: 0 });
+});
+
+function fakeSession(root: string) {
+  const dir = path.join(root, "scratch", "s1");
+  fs.mkdirSync(path.join(dir, ".frames"), { recursive: true });
+  const png = Buffer.alloc(40); png.writeUInt32BE(2560, 16); png.writeUInt32BE(1600, 20);
+  fs.writeFileSync(path.join(dir, "vandal-after.png"), png);
+  for (let i = 0; i < 6; i++) fs.writeFileSync(path.join(dir, ".frames", `00000${i}.jpg`), "jpg");
+  fs.writeFileSync(path.join(dir, "session.json"), "{}");
+  return { dir, frames: Array.from({ length: 6 }, (_, i) => ({ file: `.frames/00000${i}.jpg`, t: 1000 + i * 400 })), still: { file: path.join(dir, "vandal-after.png"), t: 3000 } };
+}
+
+test("keep only what broke: broke keeps 2× still and live screenshot, look one still, held nothing; the session goes", async () => {
+  const root = tmp();
+  const encoded: string[] = [];
+  const encode = async (dir: string, _f: unknown, _ms: number, o: string) => { encoded.push(dir); fs.writeFileSync(o, "mp4"); };
+  for (const verdict of ["broke", "look", "held"] as const) {
+    const s = fakeSession(root);
+    const dest = path.join(root, "kept", verdict);
+    const k = await keepWhatBroke({ verdict, sessionDir: s.dir, dest, rel: `run/${verdict}`, still: s.still, frames: s.frames, encode });
+    assert.equal(fs.existsSync(s.dir), false, `${verdict}: the session is deleted`);
+    if (verdict === "held") { assert.deepEqual(k, {}); assert.equal(fs.existsSync(dest), false); continue; }
+    assert.equal(k.still, `run/${verdict}/still@2x.png`);
+    assert.equal(k.width, 2560);
+    if (verdict === "look") { assert.equal(k.live, undefined); assert.deepEqual(fs.readdirSync(dest), ["still@2x.png"]); continue; }
+    assert.ok(k.live && k.live.frames.length >= 4 && k.live.clip === "run/broke/live.mp4");
+    assert.deepEqual(fs.readdirSync(dest).sort(), ["live", "live.mp4", "still@2x.png"]);
+  }
+  assert.equal(encoded.length, 1, "only the broke one is cut into a clip");
+});
+
+test("tidying after a run leaves only this run's kept files", () => {
+  const out = tmp();
+  const v = vandalRoot(out, "shop");
+  for (const d of ["20261201-100000", "20261230-120000"]) fs.mkdirSync(path.join(v, d), { recursive: true });
+  fs.writeFileSync(path.join(v, "state.json"), "{}");
+  fs.mkdirSync(path.join(scratchRoot(out, "shop"), "watch", "x"), { recursive: true });
+  tidyAfter(out, "shop", "20261230-120000");
+  assert.deepEqual(fs.readdirSync(v).sort(), ["20261230-120000", "state.json"]);
+  assert.equal(fs.existsSync(path.join(out, ".vandal")), false);
+});
+
+function workspace() {
+  const root = tmp("vandal-ws-");
+  fs.mkdirSync(path.join(root, "watch", "shop"), { recursive: true });
+  const j = (name: string, src: string) => { const f = path.join(root, "watch", "shop", `${name}.mjs`); fs.writeFileSync(f, src); return { name, file: f }; };
+  return { root, j };
+}
+
+test("the refusals: nothing remote that is not a test space, nothing that e-mails people, nothing that does not say its app", () => {
+  const { root, j } = workspace();
+  assert.equal(refuseJourney(root, j("local", 'export const url = "http://127.0.0.1:4431";\nexport const changesData = true;\n')), null);
+  assert.match(refuseJourney(root, j("mail", 'export const url = "http://127.0.0.1:4431";\nexport const onlyWhenAsked = true;\n'))!, /e-mails real people/);
+  assert.match(refuseJourney(root, j("nowhere", "export default async () => {};\n"))!, /doesn't say which app/);
+  const remote = j("remote", 'export const url = "https://shop.example.com";\n');
+  assert.match(refuseJourney(root, remote)!, /not on this computer and not marked as a test space/);
+  fs.writeFileSync(path.join(root, "watch", ".spaces.json"), JSON.stringify({ "https://shop.example.com": { test: true, at: "2026-12-30" } }));
+  assert.equal(refuseJourney(root, remote), null, "a test space the person declared is allowed");
+});
+
+test("what Vandal types into a test space is hidden from the nightly comparison", () => {
+  const { root, j } = workspace();
+  const one = j("a", 'export const url = "http://127.0.0.1:4431";\nexport const changesData = true;\nexport const makes = ["Watch check"];\n');
+  assert.deepEqual(madeOnApp(root, one), ["Watch check"]);
+  addToolMade(root, "http://127.0.0.1:4431", [LONG, WEIRD]);
+  assert.deepEqual(madeOnApp(root, one), ["Watch check", LONG, WEIRD]);
+});
+
+const at = "2026-12-30T06:00:00.000Z";
+const attempt = (n: number, shape: Attempt["shape"], verdict: Attempt["verdict"], extra: Partial<Attempt> = {}): Attempt =>
+  ({ n, journey: "place-an-order", title: "Place an order", shape, words: `Words ${n}`, verdict, note: `Note ${n}.`, at, ...extra });
+const stateOf = (attempts: Attempt[], o: Partial<VandalState> = {}): VandalState => ({
+  project: "shop", name: "Shop", run: "20261230-060000", startedAt: at, endedAt: at, phase: "done", now: null, next: [],
+  attempts, tally: { held: 0, broke: 0, look: 0 }, skipped: [], notTried: [], ...o,
+});
+
+test("the receipt counts only what happened, and ends on its total damage", () => {
+  const s = stateOf([attempt(1, "double-submit", "broke"), attempt(2, "reload-midway", "held"), attempt(3, "long-input", "look"), attempt(4, "impatient", "held"), attempt(5, "awkward-input", "broke")]);
+  assert.deepEqual(receiptCounts(s), { tried: 5, held: 2, broke: 2, look: 1, fixed: 0 });
+  const v = receiptView(s);
+  assert.equal(v.countsLine, "Tried 5 · Held 2 · Worth a look 1 · Broke 2");
+  assert.equal(v.damage, "TOTAL DAMAGE: 2 things broke. 2 held. Tougher than it looks.");
+  assert.deepEqual(v.lines.map((l) => l.status), ["broke", "broke", "look"], "broke first, then worth a look; held is one line");
+  assert.equal(v.held, "Held: the reload and no waiting.");
+  assert.equal(v.unsent, 2);
+  assert.equal(damageLine(0, 6), "Vandal gave up. Nothing broke.");
+  assert.equal(damageLine(1, 4), "TOTAL DAMAGE: 1 thing broke. 4 held. Tougher than it looks.");
+});
+
+test("Copy as text: the receipt as a till slip, the counts, each broken line, what held, the total", () => {
+  const s = stateOf([attempt(1, "double-submit", "broke", { words: "Double-clicking “Place order” like an impatient intern", note: "One go made 2 “Watch check”." }), attempt(2, "reload-midway", "held")]);
+  const t = receiptText(s);
+  const lines = t.trimEnd().split("\n");
+  assert.equal(lines[0], "VANDAL");
+  assert.equal(lines[1], "Shop");
+  assert.ok(lines.includes("Tried 2 · Held 1 · Broke 1"));
+  assert.match(t, /BROKE {2}Double-clicking “Place order” like an\n {7}impatient intern\.\n {7}One go made 2 “Watch check”\.\n {7}Place an order/);
+  assert.match(t, /Held: the reload\./);
+  assert.equal(lines.slice(-2).join(" "), "TOTAL DAMAGE: 1 thing broke. 1 held. Tougher than it looks.");
+  assert.ok(lines.every((l) => l.length <= 44), "44 characters wide, like a slip");
+  // No points, no scores: only counts.
+  assert.doesNotMatch(t, /score|points|%/i);
+});
+
+test("Retry what broke: only the broken lines; each comes back FIXED or STILL BROKEN", () => {
+  const s = stateOf([attempt(1, "double-submit", "broke"), attempt(2, "reload-midway", "held"), attempt(3, "long-input", "look"), attempt(4, "awkward-input", "broke")]);
+  assert.deepEqual(toRetry(s).map((a) => a.n), [1, 4]);
+  s.attempts[0].retry = { at, verdict: "held", note: "The button locked after the first press." };
+  s.attempts[3].retry = { at, verdict: "broke", note: "It ran the tag." };
+  assert.equal(statusOf(s.attempts[0]), "fixed");
+  assert.equal(statusOf(s.attempts[3]), "broke");
+  // Retrying again tries only what is still broken.
+  assert.deepEqual(toRetry(s).map((a) => a.n), [4]);
+  const v = receiptView(s);
+  assert.deepEqual(receiptCounts(s), { tried: 4, held: 1, broke: 1, look: 1, fixed: 1 });
+  assert.equal(v.countsLine, "Tried 4 · Held 1 · Fixed 1 · Worth a look 1 · Broke 1");
+  const fixed = v.lines.find((l) => l.n === 1)!, still = v.lines.find((l) => l.n === 4)!;
+  assert.equal(fixed.status, "fixed");
+  assert.equal(fixed.note, "After the fix: The button locked after the first press.");
+  assert.equal(fixed.was, "Before: Note 1.");
+  assert.equal(still.again, true);
+  const t = receiptText(s);
+  assert.match(t, /FIXED {2}Words 1/);
+  assert.match(t, /STILL BROKEN\n {7}Words 4/);
+});
+
+test("Send to agent and Fix all use Watch's own queue: one session, one request, every line a vandal note", () => {
+  const { root } = workspace();
+  const outRoot = path.join(root, "outputs");
+  const s = stateOf([attempt(1, "double-submit", "broke"), attempt(2, "reload-midway", "held"), attempt(3, "awkward-input", "broke"), attempt(4, "long-input", "look")]);
+  fs.mkdirSync(vandalRoot(outRoot, "shop"), { recursive: true });
+  fs.writeFileSync(stateFile(outRoot, "shop"), JSON.stringify(s));
+  assert.deepEqual(sendToAgent({ root, outRoot, project: "shop", n: 2 }), { error: "It held: there is nothing to fix." });
+  // One line on its own.
+  const one = sendToAgent({ root, outRoot, project: "shop", n: 4 });
+  assert.ok("session" in one);
+  // Fix all: every broken line not sent yet, in one request.
+  const all = fixAll({ root, outRoot, project: "shop" });
+  assert.ok("session" in all && all.sent === 2);
+  const dir = path.join(outRoot, "watch", all.session);
+  assert.deepEqual(readFlagsIn(dir).map((f) => f.source), ["vandal", "vandal"]);
+  assert.equal(readMeta(dir)!.title, "Vandal · Shop: 2 things broke");
+  const brief = JSON.parse(fs.readFileSync(path.join(dir, "fix-request.json"), "utf8"));
+  assert.equal(brief.vandal.project, "shop");
+  assert.equal(brief.vandal.all, true);
+  // The queue the window and the agent already read: outputs/watch/fix-queue.jsonl.
+  const q = fs.readFileSync(queueFile(path.join(outRoot, "watch")), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(q.length, 2);
+  assert.ok(q.every((l) => l.status === "sent" && l.request === "fix-request"));
+  assert.match(fs.readFileSync(all.md, "utf8"), /Vandal took one of this app's tests just off its happy path/);
+  assert.deepEqual(fixAll({ root, outRoot, project: "shop" }), { error: "Nothing broken is left to send." });
+});
+
+test("the post, in Gleb's voice, and X's compose link carrying it", () => {
+  const s = stateOf([attempt(1, "double-submit", "broke"), attempt(2, "reload-midway", "held"), attempt(3, "awkward-input", "broke")]);
+  assert.equal(postText(s), "Let Vandal loose on Shop. 3 tries, 2 broke. Tougher than it looks.");
+  assert.equal(postText(stateOf([attempt(1, "reload-midway", "held")])), "Let Vandal loose on Shop. 1 try, nothing broke. Vandal gave up.");
+  assert.equal(xIntent("A b. C"), "https://x.com/intent/tweet?text=A%20b.%20C");
+  assert.ok(postText(s).length <= 280);
+});
+
+test("the share image shows only the receipt: counts, each break, the worst break's kept screenshot, the total, useretake.app", () => {
+  const out = tmp();
+  const v = vandalRoot(out, "shop");
+  fs.mkdirSync(path.join(v, "r", "01"), { recursive: true });
+  fs.mkdirSync(path.join(v, "r", "03"), { recursive: true });
+  fs.writeFileSync(path.join(v, "r", "01", "still@2x.png"), "THE-KEPT-MASKED-STILL-01");
+  fs.writeFileSync(path.join(v, "r", "03", "still@2x.png"), "THE-KEPT-MASKED-STILL-03");
+  const s = stateOf([
+    attempt(1, "long-input", "broke", { still: "r/01/still@2x.png", moment: "end", words: "Typing a 540-character name into “Name”" }),
+    attempt(2, "reload-midway", "held"),
+    attempt(3, "double-submit", "broke", { still: "r/03/still@2x.png", moment: "after", words: "Double-clicking “Place order” like an impatient intern" }),
+  ]);
+  // One go making two is worse than a long name spilling out.
+  assert.equal(worstOf(s)!.n, 3);
+  for (const shape of ["landscape", "portrait"] as const) {
+    const h = shareHtml(s, v, shape);
+    assert.match(h, /<h1>VANDAL<\/h1><p class="app">Shop<\/p>/);
+    assert.match(h, /Tried 3 · Held 1 · Broke 2/);
+    assert.match(h, /BROKE<\/b><span>Double-clicking “Place order” like an impatient intern\.<\/span>/);
+    assert.match(h, /BROKE<\/b><span>Typing a 540-character name into “Name”\.<\/span>/);
+    assert.match(h, /TOTAL DAMAGE: 2 things broke\. 1 held\. Tougher than it looks\./);
+    assert.match(h, /<p class="foot">useretake\.app<\/p>/);
+    // The screenshot is the kept one, byte for byte (taken with every mask painted over), and the only picture.
+    assert.ok(h.includes(Buffer.from("THE-KEPT-MASKED-STILL-03").toString("base64")));
+    assert.equal((h.match(/data:image/g) || []).length, 1);
+    assert.match(h, new RegExp(`width:${SHARE_SIZES[shape].width}px;height:${SHARE_SIZES[shape].height}px`));
+  }
+  assert.deepEqual(SHARE_SIZES, { landscape: { width: 1200, height: 675 }, portrait: { width: 1080, height: 1350 } });
+});
+
+// ---------- the screen ----------
+
+function vandalPage() {
+  const src = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "ui", "vandal.js"), "utf8");
+  const win: Record<string, unknown> = {};
+  vm.runInNewContext(src, { window: win, URL, JSON, Date, Math, Set });
+  return win.retakeVandal as { IDS: string[]; model: (a: unknown, o?: unknown) => Record<string, any>; view: (m: unknown, v: string, t?: string) => string; pickVersion: (v: unknown) => string }; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+test("the screen: every state decided, one obvious move, in all three versions", () => {
+  const V = vandalPage();
+  assert.deepEqual([...V.IDS], ["current", "caught", "damage"]);
+  assert.equal(V.pickVersion("nonsense"), "current");
+  const idle = V.model({ project: "shop", name: "Shop", state: null });
+  assert.equal(idle.phase, "idle");
+  assert.equal(idle.move.words, "Let Vandal loose");
+  const running = V.model({ project: "shop", state: { ...stateOf([attempt(1, "double-submit", "broke")]), tally: { held: 0, broke: 1, look: 0 }, phase: "running", now: { journey: "x", title: "Place an order", shape: "reload-midway", words: "Reloading while “Place order” is still thinking", session: "vandal-s1", since: at } } }, { now: Date.parse(at) + 23_000 });
+  assert.equal(running.phase, "running");
+  assert.equal(running.headline, "Vandal is loose in Shop. Try not to watch.");
+  assert.equal(running.tallyLine, "1 broke · 0 held");
+  assert.equal(running.wait, "Still at it: 23 seconds on this one. No need to stare at it.");
+  const s = stateOf([attempt(1, "double-submit", "broke", { still: "r/01/still@2x.png", width: 2560, height: 1600, live: { clip: "r/01/live.mp4", frames: [{ file: "r/01/live/001.jpg", t: 0 }], ms: 2600 } }), attempt(2, "reload-midway", "held")]);
+  s.receipt = { text: "r/receipt.txt", image: "r/receipt.png", share: { landscape: "r/share-landscape.png", portrait: "r/share-portrait.png" } };
+  const done = V.model({ project: "shop", state: s, receipt: receiptView(s) });
+  assert.equal(done.share.text, "Let Vandal loose on Shop. 2 tries, 1 broke. Tougher than it looks.");
+  assert.equal(done.phase, "done");
+  assert.equal(done.move.words, "Fix it", "one broken line: Fix it is its Send to agent");
+  assert.equal(done.lineSend, false);
+  const two = stateOf([...s.attempts, attempt(3, "awkward-input", "broke")]);
+  assert.equal(V.model({ project: "shop", state: two, receipt: receiptView(two) }).move.words, "Fix all 2");
+  const held = stateOf([attempt(1, "reload-midway", "held")]);
+  const calm = V.model({ project: "shop", state: held, receipt: receiptView(held) });
+  assert.equal(calm.headline, "Vandal gave up. Nothing broke.");
+  assert.equal(calm.move.kind, "again");
+  const sentAll = stateOf([attempt(1, "double-submit", "broke", { sent: { session: "x", request: "fix-request" } })]);
+  assert.equal(V.model({ project: "shop", state: sentAll, receipt: receiptView(sentAll) }).move.words, "Retry what broke");
+  const refused = V.model({ project: "shop", state: { ...stateOf([]), phase: "refused", refused: "Nothing in Shop is Vandal's to touch.", skipped: [{ journey: "a", title: "Buy", why: "shop.example.com is not on this computer and not marked as a test space", origin: "https://shop.example.com" }] } });
+  assert.equal(refused.move.words, "Yes, shop.example.com is a test space", "the refusal comes with its button");
+
+  for (const v of V.IDS) {
+    const r = V.view(running, v, "tok");
+    assert.match(r, /live\.mjpg\?t=tok/, `${v}: the app live`);
+    assert.match(r, /Reloading while “Place order” is still thinking…/, `${v}: what is being tried`);
+    assert.match(r, /data-verdict="broke"/, `${v}: what landed, stamped`);
+    assert.match(r, /data-move="stop"/, `${v}: a way out`);
+    const d = V.view(done, v);
+    assert.match(d, /TOTAL DAMAGE: 1 thing broke\. 1 held\. Tougher than it looks\./, `${v}: the receipt's total`);
+    assert.match(d, /Tried 2 · Held 1 · Broke 1/, `${v}: the counts`);
+    assert.match(d, /still%402x\.png/, `${v}: the 2× screenshot`);
+    assert.match(d, /data-frames=/, `${v}: the live screenshot`);
+    assert.equal((d.match(/rt-btn [^"]*go/g) || []).length, 1, `${v}: one obvious move`);
+    assert.match(d, /data-move="fix-all"[^>]*>Fix it</, `${v}: Fix it is that move`);
+    assert.match(d, /data-receipt="copy-text"/, `${v}: Copy as text`);
+    assert.match(d, /download="vandal-receipt-shop\.txt"/, `${v}: Save as text`);
+    assert.match(d, /data-move="fix-all"[^]*?data-move="share">Share</, `${v}: Share, quietly, after Fix all`);
+    assert.match(V.view(idle, v), /data-move="start"/, `${v}: idle starts it`);
+    assert.doesNotMatch(d + r + V.view(idle, v), /!(?!--)|simply|\bjust\b|powerful|magic/i, `${v}: the voice`);
+  }
+});
+
+// ---------- the whole loop, for real ----------
+
+test("for real: Vandal finds the planted double-submit, keeps only that, and holds the rest", { timeout: 240_000 }, async () => {
+  let orders: string[] = [];
+  const page = `<!doctype html><meta charset="utf-8"><title>Desk</title><p id="secret" style="position:fixed;top:0;left:0;margin:0;width:420px;height:70px;font:bold 48px sans-serif;color:#000;background:#fff">SECRET 4242</p><p id="control" style="position:fixed;top:0;right:0;margin:0;width:420px;height:70px;font:bold 48px sans-serif;color:#000;background:#fff">CONTROL</p><main style="margin-top:90px"><input id="name" aria-label="Name"><button id="place">Place order</button><ul id="list"></ul></main>
+<script>
+const list = document.getElementById('list');
+const load = async () => { const all = await (await fetch('/api/orders')).json(); list.replaceChildren(...all.map((n) => { const li = document.createElement('li'); li.textContent = n; li.style.overflowWrap = 'anywhere'; return li; })); };
+// Planted: nothing stops a second press while the first is saving.
+document.getElementById('place').onclick = async () => { const name = document.getElementById('name').value; await fetch('/api/orders', { method: 'POST', body: name }); await load(); };
+load();
+</script>`;
+  const server = http.createServer((req, res) => {
+    if (req.url === "/api/orders" && req.method === "POST") { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { orders.push(b); setTimeout(() => { res.writeHead(201); res.end(); }, 600); }); return; }
+    if (req.url === "/api/orders") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify(orders)); }
+    res.writeHead(200, { "content-type": "text/html" }); res.end(page);
+  });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", () => ok()));
+  const port = (server.address() as { port: number }).port;
+  try {
+    const { root, j } = workspace();
+    fs.writeFileSync(path.join(root, "watch", "shop", "project.json"), JSON.stringify({ name: "Shop" }));
+    j("place-an-order", `export const title = "Place an order";
+export const url = "http://127.0.0.1:${port}";
+export const changesData = true;
+export const makes = ["Watch check"];
+const grew = async (page, text, before) => { for (let i = 0; i < 12; i++) { if ((await page.getByText(text, { exact: true }).count()) > before) return true; await page.waitForTimeout(500); } return false; };
+export default async function (page, w) {
+  await w.mask("#secret");
+  await w.step("Place an order", "One more “Watch check” appears");
+  await page.goto(url);
+  await page.fill("#name", "Watch check");
+  const before = await page.getByText("Watch check", { exact: true }).count();
+  await page.click("#place");
+  const landed = await grew(page, "Watch check", before);
+  await w.result(landed, landed ? "There" : "It did not appear");
+}
+`);
+    const outRoot = path.join(root, "outputs");
+    const s = await letLoose({ root, outRoot, project: "shop", ui: false });
+    assert.equal(s.phase, "done", s.problem ?? s.refused);
+    const by = Object.fromEntries(s.attempts.map((a) => [a.shape, a]));
+    assert.equal(by["double-submit"].verdict, "broke");
+    assert.equal(by["double-submit"].note, "One go made 2 “Watch check”.");
+    assert.equal(by["reload-midway"].verdict, "held");
+    assert.equal(by["long-input"].verdict, "held");
+    assert.equal(by["awkward-input"].verdict, "held");
+    // Kept: the broke one's 2× still and its live screenshot; nothing of what held; no scratch left.
+    const kept = path.join(vandalRoot(outRoot, "shop"), s.run);
+    assert.ok(by["double-submit"].width! >= 2560, "the screenshot is at 2×");
+    assert.ok(by["double-submit"].live!.frames.length > 3);
+    assert.deepEqual(fs.readdirSync(kept).filter((f) => !/^(receipt|share)/.test(f)), ["01-double-submit"]);
+    assert.ok(fs.existsSync(path.join(kept, "receipt.txt")));
+    assert.equal(fs.existsSync(path.join(outRoot, ".vandal")), false);
+    assert.equal(fs.existsSync(path.join(outRoot, "watch")), false, "no sessions left behind");
+    assert.match(fs.readFileSync(path.join(kept, "receipt.txt"), "utf8"), /TOTAL DAMAGE: 1 thing broke\./);
+    // The share images, at X's and the portrait size.
+    const size = (f: string) => { const b = fs.readFileSync(path.join(kept, f)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+    assert.deepEqual(size("share-landscape.png"), [1200, 675]);
+    assert.deepEqual(size("share-portrait.png"), [1080, 1350]);
+    // Masks kept: in the kept screenshot (the one the share image uses) the masked secret is blurred past
+    // reading, while the same black text left unmasked is still black.
+    const { chromium } = await import("playwright");
+    const b = await chromium.launch();
+    try {
+      const p = await b.newPage();
+      const still = fs.readFileSync(path.join(vandalRoot(outRoot, "shop"), by["double-submit"].still!)).toString("base64");
+      // As a string: the test runner rewrites named functions in a way the page cannot run.
+      const darkest = await p.evaluate(`(async () => {
+        const img = new Image(); img.src = "data:image/png;base64,${still}"; await img.decode();
+        const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+        const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+        const range = (sx, sy, w, h) => { const d = x.getImageData(sx, sy, w, h).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { const v = (d[i] + d[i + 1] + d[i + 2]) / 3; lo = Math.min(lo, v); hi = Math.max(hi, v); } return [lo, hi]; };
+        // The secret's box is 840 × 140 device pixels from the top left; its right half holds no label of the mask's.
+        return { secret: range(320, 10, 480, 110), control: range(${by["double-submit"].width!} - 820, 10, 780, 110) };
+      })()`) as { secret: [number, number]; control: [number, number] };
+      assert.ok(darkest.control[0] < 60 && darkest.control[1] > 230, `the unmasked text is black on white (${darkest.control})`);
+      assert.ok(darkest.secret[1] - darkest.secret[0] < 40, `the masked text is covered: one flat fill, no letters on paper (${darkest.secret})`);
+    } finally { await b.close(); }
+  } finally { server.close(); }
+});
