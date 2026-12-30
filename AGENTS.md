@@ -418,7 +418,9 @@ Full reference: `README.md` → "Demo-as-code". The short version:
 - **Scenes carry the story.** `{ action: scene, label, caption }` at each beat;
   captions burn into the video. The camera is still by default; `camera: auto`
   eases toward the last thing touched, or per scene `camera: { focus:
-  <selector>, zoom: 1.3 }`. Add zoom only when the person asks.
+  <selector>, zoom: 1.3 }`. Add zoom only when the person asks. Focused
+  scenes in a row are one shot (in once, pan, out once); don't add `holdMs`
+  or `easeMs` to make it calm, it already is — they are for the person's asks.
 - **Logins go in `auth.setup`**, never in `steps` — see "Logins" below.
 - **Backend not available?** `stub:` answers API calls with canned JSON for the
   take, and a `stub` step swaps the answer mid-demo. Every stub is named in the

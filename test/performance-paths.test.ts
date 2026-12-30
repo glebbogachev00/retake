@@ -57,7 +57,8 @@ test("camera interpolation and initial readiness avoid abrupt and fixed waits", 
   const render = fs.readFileSync(path.join(process.cwd(), "src", "render.ts"), "utf8");
   const record = fs.readFileSync(path.join(process.cwd(), "src", "record.ts"), "utf8");
   const dry = fs.readFileSync(path.join(process.cwd(), "src", "dryrun.ts"), "utf8");
-  assert.match(render, /\*\$\{p\}\*\$\{p\}\*\(3-2\*\$\{p\}\)/, "camera path must use smoothstep easing");
+  assert.match(render, /\*\$\{p\}\*\$\{p\}\*\$\{p\}\*\(\$\{p\}\*\(6\*\$\{p\}-15\)\+10\)/, "camera path must ease in and out (smootherstep)");
+  assert.match(render, /perspective=x0=/, "camera resamples a sub-pixel rectangle, never zoompan's whole-pixel crop");
   assert.doesNotMatch(record.slice(record.indexOf("await page.goto(expandEnv(m.url)"), record.indexOf("layoutWidth =")), /networkidle/);
   assert.doesNotMatch(dry.slice(dry.indexOf("await page.goto(expandEnv(m.url)"), dry.indexOf("if \(opts.seed")), /networkidle/);
 });

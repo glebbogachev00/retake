@@ -43,8 +43,14 @@ export type TimelineEntry = {
   screenshot?: string;
   /** Where the browser actually was when it failed. */
   url?: string;
-  /** Where the camera looks (video-pixel box) and how far in. */
-  camera?: { zoom: number; box: { x: number; y: number; width: number; height: number }; focus: string; holdMs?: number; easeMs?: number };
+  /** Where the camera looks (video-pixel box) and how far in. `zoomSet`:
+      this scene's own `camera: { zoom }` asked for that zoom, so the camera
+      goes to it instead of keeping the shot's steady zoom. `focusSet`: the
+      scene named its own focus, so the camera stays on it whatever the scene
+      does (auto focus lets go when the demo acts somewhere else). */
+  camera?: { zoom: number; box: { x: number; y: number; width: number; height: number }; focus: string; holdMs?: number; easeMs?: number; zoomSet?: boolean; focusSet?: boolean };
+  /** The scene said `camera: static`: the camera is wide for all of it. */
+  cameraStatic?: boolean;
   /** Callout-only: the box the ring is drawn around (video px) and its label. */
   callout?: { box: { x: number; y: number; width: number; height: number }; label?: string; ms: number };
 };
@@ -1117,7 +1123,8 @@ async function resolveCamera(page: Page, m: Manifest, q: Resolved, step: Extract
     // Page coordinates are canvas÷scale; the camera works on the video.
     const k = q.scale;
     const box = { x: raw.x * k, y: raw.y * k, width: raw.width * k, height: raw.height * k };
-    return { zoom, box, focus, holdMs, easeMs };
+    const own = typeof step.camera === "object" ? step.camera : undefined;
+    return { zoom, box, focus, holdMs, easeMs, zoomSet: own?.zoom ? true : undefined, focusSet: own && "focus" in own && own.focus ? true : undefined };
   } catch {
     return undefined;
   }
