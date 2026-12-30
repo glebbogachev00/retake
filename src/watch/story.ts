@@ -150,8 +150,8 @@ export function tellStory(rows: StoryRow[], o: { root: string; sessionDir: (r: S
     const page = said.filter((l) => !l.menu);
     const pageJourneys = new Set(page.flatMap((l) => [...l.journeys]));
     const add = page.filter((l) => l.added).map((l) => l.text), gone = page.filter((l) => !l.added).map((l) => l.text);
-    if (phrases.length && pageJourneys.size && !only) phrases.push(`${plural(pageJourneys.size, "journey")} also ${pageJourneys.size === 1 ? "shows" : "show"} other changes`);
-    else if (page.length > 3) phrases.push(only ? `${plural(page.length, "line")} changed on the page` : `${plural(pageJourneys.size, "journey")} ${pageJourneys.size === 1 ? "shows" : "show"} changes on the page`);
+    if (phrases.length && pageJourneys.size && !only) phrases.push(`${plural(pageJourneys.size, "test")} also ${pageJourneys.size === 1 ? "shows" : "show"} other changes`);
+    else if (page.length > 3) phrases.push(only ? `${plural(page.length, "line")} changed on the page` : `${plural(pageJourneys.size, "test")} ${pageJourneys.size === 1 ? "shows" : "show"} changes on the page`);
     else if (add.length === 1 && gone.length === 1) { const [was, now] = rewording(gone[0], add[0]); phrases.push(`on the page, “${was}” now reads “${now}”`); }
     else if (add.length && gone.length) phrases.push(`on the page, new: ${list(add)}; gone: ${list(gone)}`);
     else if (add.length) phrases.push(add.length === 1 ? `on the page, “${add[0]}” is new` : `on the page, ${plural(add.length, "new line")}: ${list(add)}`);

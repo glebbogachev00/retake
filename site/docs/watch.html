@@ -46,6 +46,7 @@
           <a href="#run">Watch the run</a>
           <a href="#share">Send a run to someone</a>
           <a href="#spotted">What Watch spotted</a>
+          <a href="#vandal">Vandal</a>
           <span class="docs-nav-label">FOR DEVELOPERS</span>
           <a href="#install">Install &amp; import</a>
           <a href="#script">A minimal script</a>
@@ -248,6 +249,17 @@ retake watch share capture --serve   # serve it on this Mac (port 4790)</code></
 retake watch spot all --look         # a model looks at every screenshot too
 retake watch spot capture --send-all # Fix all: every finding to your agent, one request</code></pre></div>
       </section>
+      <section id="vandal" data-doc-section>
+        <h2>Vandal</h2>
+        <p>Your tests check the happy path. Vandal checks what people really do just off it, and keeps only what broke. On the project screen, press <strong>Let Vandal loose</strong>. The app plays live while each try is said as it happens (“Double-clicking “Place order” like an impatient intern…”) and lands stamped <strong>Held</strong> or <strong>Broke</strong>.</p>
+        <p>For each test it may touch, it walks the normal way once to learn the steps, then tries what those steps allow: the press that saves something, twice and fast; a reload while it is still saving; Back once it is done; a 540-character name and then quotes, tags, emoji and right-to-left text in every text field; every press without waiting. Three more (a service that is down, a service that answers with nothing, an empty app) need a demo, and run with <code>retake demo destroy</code>.</p>
+        <p>Each thing that broke keeps its screenshot at twice the size and a live screenshot: hold it to play the two or three seconds before it broke. Something worth a look keeps one screenshot. What held is one line, and everything else is deleted. Secrets stay hidden in every picture.</p>
+        <p>It ends on a receipt: Tried, Held and Broke, one line for each broken thing, what held, and the total damage. The one move is <strong>Fix all</strong>, which sends every broken line to your agent as one request; each line can also go on its own. After a fix, <strong>Retry what broke</strong> tries only those again, and each comes back <strong>Fixed</strong> or <strong>Still broken</strong>. Copy or save the receipt as a picture or as text, and <strong>Share</strong> makes a picture for posting, shown to you before it goes anywhere.</p>
+        <p>It runs only on an app on this computer or one you said is a test space, never on a test that sends real e-mail, and never while another run is using the test space.</p>
+        <div class="docs-code"><div class="docs-code-head"><span>Terminal · in your workspace</span></div><pre><code>retake watch vandal capture          # let Vandal loose on a project
+retake watch vandal capture --retry  # after a fix: only what broke, again
+retake watch vandal capture --fix-all # every broken line to your agent, one request</code></pre></div>
+      </section>
       <section id="try" data-doc-section>
         <h2>Try one yourself</h2>
         <p><code>retake watch try &lt;journey&gt;</code> opens a browser and lets you do the journey. A card in the corner says what each step is, and the thing to press is outlined. Every value is ready to copy or fill in, and Retake signs you in, opens the pages and puts the test space back at the end. <strong>Do it for me</strong> does a step you would rather skip.</p>
@@ -261,7 +273,7 @@ retake watch spot capture --send-all # Fix all: every finding to your agent, one
         <div class="docs-code"><div class="docs-code-head"><span>Terminal · in your test project</span></div><pre><code>npm install --save-dev retake-demos</code></pre></div>
         <div class="docs-code"><div class="docs-code-head"><span>The import</span></div><pre><code>import { startWatch } from 'retake-demos/dist/watch.js';</code></pre></div>
         <p>From a clone of the Retake repository, import <code>&lt;clone&gt;/dist/watch.js</code> after <code>npm run build</code>, or <code>&lt;clone&gt;/src/watch.ts</code> under tsx. To use Retake’s own copy of Chromium, import <code>retake-demos/dist/browser-home.js</code> before you import <code>playwright</code>.</p>
-        <p>For a live view, the Retake window must be running on the same computer: <code>npx retake ui</code> in the project, or <code>retake ui</code> if you installed Retake globally. Sessions are saved in the window’s outputs folder: <code>outputs/watch/</code> in the folder you started it from, unless you changed it in the window’s Settings. With no window, the test still runs at Watch pace, saves its session and prints where; set the <code>out</code> option to choose the folder.</p>
+        <p>For a live view, the Retake window must be running on the same computer: <code>npx retake-demos@latest ui</code> in the project, or <code>retake ui</code> if you installed Retake globally. Sessions are saved in the window’s outputs folder: <code>outputs/watch/</code> in the folder you started it from, unless you changed it in the window’s Settings. With no window, the test still runs at Watch pace, saves its session and prints where; set the <code>out</code> option to choose the folder.</p>
       </section>
       <section id="script" data-doc-section>
         <h2>A minimal script</h2>
@@ -303,6 +315,8 @@ await browser.close();</code></pre></div>
           <li><code>mask</code>: a selector or locator, or a list of them, hidden from the very first frame. The same as calling <code>w.mask()</code> at once.</li>
           <li><code>fix</code>: <code>{ repo, command }</code>. Off unless given. See <a href="#agents">Fix requests, for agents</a>.</li>
           <li><code>byHand</code>: the person does the steps themselves, as in Try it yourself. No pauses between steps, and what Retake types for them is filled at once.</li>
+          <li><code>brisk</code>: for a tool that keeps its own pace, as Vandal does. A short fixed hold between steps, never the window’s Pause.</li>
+          <li><code>keepFrames</code>: no video. The live picture’s frames stay in the session folder with their times, for a tool that keeps only the moments it needs.</li>
         </ul>
         <h3 id="api-step"><code>w.step(intent, expect)</code></h3>
         <p>Starts a step. <code>intent</code> is what the test is about to do; <code>expect</code> is what should happen. Both are short plain sentences, shown to the person as they are. Its screenshot is taken once the action has settled (the first change on screen, then half a second of stillness), or at <code>result</code> if nothing changed. It holds briefly so the person can read it first.</p>
@@ -404,7 +418,8 @@ retake watch check                   # look for a new version now
 retake watch suggest &lt;url&gt;           # journeys Retake would add for an app
 retake watch add &lt;url&gt; --pick 1,3    # add the ones you pick
 retake watch share &lt;project|all&gt;     # one page to send someone
-retake watch spot &lt;project|all&gt;      # what was spotted in the interface</code></pre></div>
+retake watch spot &lt;project|all&gt;      # what was spotted in the interface
+retake watch vandal &lt;project&gt;       # what people really do, just off the path; keeps only what broke</code></pre></div>
         <p><code>retake watch run</code> exits <code>0</code> when nothing changed, <code>3</code> when something changed and <code>2</code> when a journey failed, so it also fits a CI step. A journey that runs longer than 10 minutes has failed.</p>
         <p>The schedule uses launchd on a Mac and cron on Linux, under its own name, so it never replaces <code>retake routine schedule</code>. What the nightly runs printed is in <code>.retake/watch-schedule.log</code>. Quiet unchanged nights are tidied as the next one runs; nights that changed or failed, and any session with a note on it, are kept.</p>
         <p>Coding agents get a <code>watch</code> tool that lists the journeys and runs them. Accepting a change as normal and turning on the nightly run stay with the person: in the window, or at their own terminal.</p>

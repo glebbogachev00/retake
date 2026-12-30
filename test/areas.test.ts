@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { DEMO_AREA, DEMO_GROUPS, SENTENCE, SHARED, withAliases } from "../src/areas.js";
+import { DEMO_AREA, DEMO_GROUPS, PERSON_USES, SENTENCE, SHARED, withAliases } from "../src/areas.js";
 
 const tsx = createRequire(import.meta.url).resolve("tsx/cli");
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "retake-areas-"));
@@ -64,16 +64,26 @@ test("`retake` and `retake --help` say the sentence, the areas, and where the re
 test("each area's help lists its own commands, and the shared ones once", () => {
   const demo = cli("demo", "--help");
   assert.equal(demo.status, 0, demo.stderr);
-  for (const [heading, names] of DEMO_GROUPS) {
-    assert.match(demo.stdout, new RegExp(`^${heading}$`, "m"));
-    for (const n of names) assert.match(demo.stdout, new RegExp(`^  ${n}\\b`, "m"), `${n} missing from demo --help`);
-  }
+  // What a person types, and only that; the rest a line away, under --all.
+  for (const n of PERSON_USES.demo) assert.match(demo.stdout, new RegExp(`^  ${n}\\b`, "m"), `${n} missing from demo --help`);
+  for (const n of ["verify", "sweep", "calibrate", "golden", "heal"]) assert.doesNotMatch(demo.stdout, new RegExp(`^  ${n}\\b`, "m"), `${n} is plumbing: only under --all`);
+  assert.match(demo.stdout, /retake demo --help --all/);
   assert.match(demo.stdout, /^Shared: retake install · retake ui/m);
+  const every = cli("demo", "--help", "--all");
+  assert.equal(every.status, 0, every.stderr);
+  for (const [heading, names] of DEMO_GROUPS) {
+    assert.match(every.stdout, new RegExp(`^${heading}$`, "m"));
+    for (const n of names) assert.match(every.stdout, new RegExp(`^  ${n}\\b`, "m"), `${n} missing from demo --help --all`);
+  }
   const watch = cli("watch", "--help");
   assert.equal(watch.status, 0, watch.stderr);
-  for (const n of ["sessions", "journeys", "run", "accept", "schedule"]) assert.match(watch.stdout, new RegExp(`^  ${n}\\b`, "m"));
-  assert.ok(watch.stdout.indexOf("  sessions") < watch.stdout.indexOf("  run "), "sessions come before run");
+  for (const n of ["suggest", "run", "try", "share", "accept", "sessions"]) assert.match(watch.stdout, new RegExp(`^  ${n}\\b`, "m"));
+  for (const n of ["schedule", "check", "journeys"]) assert.doesNotMatch(watch.stdout, new RegExp(`^  ${n}\\b`, "m"), `${n} is not listed: it still works, under --all`);
+  assert.doesNotMatch(watch.stdout, /night/i, "nightly checks are not presented");
+  assert.ok(watch.stdout.indexOf("  suggest") < watch.stdout.indexOf("  run "), "suggest comes first: it is where a newcomer starts");
   assert.doesNotMatch(watch.stdout, /^ {2}(verify|render)\b/m, "video commands stay out of Watch");
+  const watchAll = cli("watch", "--help", "--all");
+  for (const n of ["schedule", "check", "journeys"]) assert.match(watchAll.stdout, new RegExp(`^  ${n}\\b`, "m"));
 });
 
 test("an old name behaves exactly as the new one: same output, same exit code", () => {

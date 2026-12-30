@@ -33,10 +33,19 @@ export const DEMO_GROUPS: [heading: string, names: string[]][] = [
 export const DEMO_AREA = new Set(DEMO_GROUPS.flatMap(([, names]) => names));
 
 /** The Watch commands, in the order `retake watch --help` lists them. */
-export const WATCH_ORDER = ["sessions", "journeys", "run", "try", "prototype", "suggest", "add", "accept", "share", "check", "schedule"];
+export const WATCH_ORDER = ["suggest", "add", "run", "try", "share", "accept", "sessions", "spot", "prototype", "journeys", "check", "schedule"];
+
+/** What a person types, the only commands `--help` lists in each area; every other one still works, is an
+    MCP tool where it was, and is listed by `--help --all`. */
+export const PERSON_USES: Record<"watch" | "demo", string[]> = {
+  demo: ["describe", "run", "render", "share"],
+  watch: ["suggest", "add", "run", "try", "accept", "share", "sessions", "prototype", "spot"],
+};
+/** `--help --all`: every command, plumbing included. */
+const wantsAll = (argv: string[] = process.argv) => argv.includes("--all");
 
 /** Shared by both areas: they stay top-level. */
-export const SHARED = ["install", "ui", "login", "logins", "doctor", "tidy"];
+export const SHARED = ["install", "ui", "login", "logins", "doctor", "update", "tidy"];
 
 /** Plumbing a person rarely types (or an agent must not): top-level, listed nowhere. */
 export const UNLISTED = ["mcp", "init", "agent", "secret", "signin"];
@@ -50,7 +59,6 @@ const FEATURED: Record<"watch" | "demo", [name: string, args: string, says: stri
     ["run", "<journey|all>", "run them, compared with the last good run"],
     ["try", "<journey>", "do one yourself, with every step and value ready"],
     ["sessions", "", "every session, newest first"],
-    ["schedule", "daily", "every night, silent unless something changed"],
   ],
   demo: [
     ["describe", "<name> <url> \"<what>\"", "draft a demo from one sentence"],
@@ -98,16 +106,21 @@ export function organise(program: Command): void {
     }
   }
   find(demo, "describe")?.alias("draft");
-  demo.addHelpText("after", SHARED_LINE + "\nThe old names still work: `retake run` is `retake demo run`.\n");
+  const all = wantsAll();
+  demo.option("--all", "with --help: every command, the tools and checks included");
+  demo.addHelpText("after", SHARED_LINE + (all ? "" : "\nThe rest (checks, tools, takes): retake demo --help --all\n") + "\nThe old names still work: `retake run` is `retake demo run`.\n");
+  if (!all) for (const c of demo.commands as Command[]) if (!PERSON_USES.demo.includes(c.name())) (c as unknown as { _hidden: boolean })._hidden = true;
 
   const watch = find(program, "watch");
   if (watch) {
-    watch.description("Watch: testing you can watch. Your agent runs your app's key flows, live or overnight, and says what broke or looks unclear");
+    watch.description("Watch: testing you can watch. Your agent runs your app's key flows while you watch or replay them, and says what broke or looks unclear");
     watchLists(watch);
     // The order a newcomer meets them in; anything not named keeps its place after these.
     const rank = (c: Command) => { const i = WATCH_ORDER.indexOf(c.name()); return i < 0 ? WATCH_ORDER.length : i; };
     (watch.commands as Command[]).sort((a, b) => rank(a) - rank(b));
-    watch.addHelpText("after", SHARED_LINE);
+    if (!wantsAll()) for (const c of watch.commands as Command[]) if (!PERSON_USES.watch.includes(c.name())) (c as unknown as { _hidden: boolean })._hidden = true;
+    if (!watch.options.some((o) => o.long === "--all")) watch.option("--all", "with --help: every command, the plumbing included");
+    watch.addHelpText("after", (wantsAll() ? "" : "\nThe rest: retake watch --help --all\n") + SHARED_LINE);
   }
 
   for (const name of UNLISTED) { const c = find(program, name); if (c) (c as unknown as { _hidden: boolean })._hidden = true; }

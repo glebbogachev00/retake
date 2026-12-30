@@ -36,13 +36,13 @@ the tools and the skill with Claude Code, so the loops below become tool calls.
 The shortest way in is one line, with nothing installed or set up first:
 
 ```
-npx retake-demos https://their.app      # or `retake <address>` once installed
+npx retake-demos@latest https://their.app   # or `retake <address>` once installed
 ```
 
 It makes a workspace at `~/Retake` (or uses the folder it is run in, when
 that already has `demos/` or `watch/`), opens the window at Watch's "Add an
 app" with the address filled in, and starts looking around the app. No YAML,
-no account. `npx retake-demos` alone opens "Add an app" and asks for the
+no account. `npx retake-demos@latest` alone opens "Add an app" and asks for the
 address. For the agent tools and the Demos area, install as below.
 
 ```
@@ -57,6 +57,12 @@ in the session that ran the install, use the CLI loops below and tell the
 person to restart you afterwards. `retake doctor` says what, if anything,
 is missing. Always tell the person the window's address — they may not know
 it exists.
+
+Retake keeps itself up to date: a global install updates itself when nothing
+is recording, and a tool result says once when this session needs a restart
+to use the new tools. `retake doctor` also says when `retake` in the shell, the
+tools or the skill reach a different Retake (`command retake …` gets past a
+shell alias). `RETAKE_NO_UPDATE=1` turns updating off; it is off when `CI` is set.
 
 ## Watch: testing your app — `retake watch`
 
@@ -130,6 +136,19 @@ them; when they keep one, delete the others, the switch and the file.
 Prototype session) and `docs/design.md`, and build each version to them.
 Retake writes `taste.md`; never edit it yourself.
 
+**Shape a screen before you show it.** When you have made or changed a
+screen and are about to show it to the person, run `taste_shape` on it (CLI:
+`retake taste shape <file.html|url>`). Retake reshapes it to their taste
+(`taste.md` and `watch/design.md`) with their own signed-in `claude`, writes
+`<name>.shaped.html` next to it, and lists each change with the line of
+theirs it came from, quoted word for word. Show them the shaped screen with
+that list; it is a candidate, never applied to their code by itself, and a
+change marked "from no line of yours" is the model's own idea: say so.
+Whether shaping helps is theirs to judge: `retake taste score` shows eight
+everyday screens, plain and shaped, one pair at a time, and ends with how many
+shaped ones they kept against last round. Start it only when they ask. See
+`docs/taste.md`.
+
 **Send a run to someone** with `retake watch share <project|journey|session|all>`
 (MCP: `watch_share`): one page, one thing at a time with Next, what needs a
 look first. It holds only the runs' videos, pictures and words; the person's
@@ -159,6 +178,20 @@ because of a finding they have not sent you, and do not write or edit
 `watch/design.md` unless they ask. `--look` (MCP `look`) has a model look at
 every screenshot: minutes, only when they want it.
 
+**Vandal, the thorough mode** (`retake watch vandal <project>`, MCP: `vandal`):
+the off-path check. Each test's happy path once, then what people really do
+just off it: the press that commits twice, a reload mid-save, Back, 540
+characters and awkward text in every text field, no waiting. Six of Destroy's
+nine run on journeys; provider-down, provider-empty and empty-state need a
+demo. It keeps only what broke (a 2× screenshot and a live screenshot of the
+2–3 s before it), deletes the rest, and ends on a receipt with TOTAL DAMAGE,
+returned as text. Its findings are `[reproduced]`. `--retry` after a fix
+tries only what broke (FIXED or STILL BROKEN). `--fix-all` (MCP `fix_all`)
+sends every broken line as one request on Watch's queue: only when the person
+asks. It refuses anything not local and not a test space, every journey with
+`onlyWhenAsked`, and a busy test space; never try to get round those. See
+`docs/watch.md`, "Vandal".
+
 ## Watch for any app, with nothing set up — `watch_suggest`, `watch_write`
 
 When the person wants their app watched, start from its address, not from a
@@ -176,11 +209,11 @@ passing run is added, and it becomes the normal.
   Call `watch_suggest` again once they say done. Journeys sign in with
   `await signIn(url)`; never a value in a file.
 - **Data journeys run only on a test space.** Pass `test_space` only with the
-  person's own answer to "Is <app> a test space? Journeys that change data
-  run only there." A journey you write that changes anything says
+  person's own answer to "Is <app> a test space (a copy of your app where test
+  data can be added safely)? Tests that change data run only there." A journey you write that changes anything says
   `export const changesData = true`, and every journey says which app it is
   about: `export const url = "https://…"`. Without a yes, it is skipped.
-- **Say what a data journey makes:** `export const makes = ["Watch check"]`,
+- **Say what a data journey makes:** `export const makes = ["Test entry"]`,
   the exact text of what it creates. Those rows are hidden from every capture
   of every journey on that app, so the list it adds to never reads as a
   change anywhere; and journeys that only read run first. Don't fold or mask
@@ -418,7 +451,11 @@ Full reference: `README.md` → "Demo-as-code". The short version:
 - **Scenes carry the story.** `{ action: scene, label, caption }` at each beat;
   captions burn into the video. The camera is still by default; `camera: auto`
   eases toward the last thing touched, or per scene `camera: { focus:
-  <selector>, zoom: 1.3 }`. Add zoom only when the person asks.
+  <selector>, zoom: 1.3 }`. Add zoom only when the person asks. `auto`
+  zooms only where the words would be too small to read at the preset (a
+  vertical post zooms where a landscape one need not), only as close as
+  reading needs, in one slow shot per stretch of work; don't add `holdMs` or
+  `easeMs` to make it calm, it already is — they are for the person's asks.
 - **Logins go in `auth.setup`**, never in `steps` — see "Logins" below.
 - **Backend not available?** `stub:` answers API calls with canned JSON for the
   take, and a `stub` step swaps the answer mid-demo. Every stub is named in the

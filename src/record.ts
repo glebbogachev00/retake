@@ -8,6 +8,7 @@
  * answers, so no one can script timings up front.
  */
 import { isRawTake } from "./paths.js";
+import { markBusy } from "./busy.js";
 import { siteOf } from "./logins.js";
 import { launchChromium } from "./browser-home.js";
 import fs from "node:fs";
@@ -20,7 +21,7 @@ import { execFileSync, execSync, spawn } from "node:child_process";
 import YAML from "yaml";
 import type { BrowserContext, Page } from "playwright";
 import { recordPage, moveCursorToPoint, type PageRecorder } from "testreel";
-import { expandEnv, signInAt, resolve, type Manifest, type Point, type Resolved, type Seed, type Step, type Stub } from "./manifest.js";
+import { expandEnv, signInAt, resolve, usesCamera, type Manifest, type Point, type Resolved, type Seed, type Step, type Stub } from "./manifest.js";
 import { ffmpegBin, videoDuration } from "./media-bin.js";
 import { assessActionProof, proofMatches, snapshotActionProof, waitForActionProof } from "./action-proof.js";
 
@@ -43,8 +44,26 @@ export type TimelineEntry = {
   screenshot?: string;
   /** Where the browser actually was when it failed. */
   url?: string;
-  /** Where the camera looks (video-pixel box) and how far in. */
-  camera?: { zoom: number; box: { x: number; y: number; width: number; height: number }; focus: string; holdMs?: number; easeMs?: number };
+  /** Where the camera looks (video-pixel box) and how far in. `zoomSet`:
+      this scene's own `camera: { zoom }` asked for that zoom, so the camera
+      goes to it instead of keeping the shot's steady zoom. `focusSet`: the
+      scene named its own focus, so the camera stays on it whatever the scene
+      does (auto focus lets go when the demo acts somewhere else). */
+  camera?: { zoom: number; box: { x: number; y: number; width: number; height: number }; focus: string; holdMs?: number; easeMs?: number; zoomSet?: boolean; focusSet?: boolean; lines?: number[][]; textPx?: number };
+  /** The scene said `camera: static`: the camera is wide for all of it. */
+  cameraStatic?: boolean;
+  /** Where the step acted on the page (video px), so the camera can follow it
+      instead of stepping back out to be safe. Recorded only when the demo uses
+      the camera; absent on older takes. */
+  lands?: { x: number; y: number; width: number; height: number };
+  /** How far a scroll step moved the page (video px, down is positive). */
+  scrolled?: number;
+  /** The lines of text and rows on screen when the step acted ([x0, y0, x1,
+      y1], video px), so the camera's top and bottom edges can sit between
+      them instead of cutting one in half. */
+  lines?: number[][];
+  /** The size of the text there (video px), to decide whether it needs a zoom to be read. */
+  textPx?: number;
   /** Callout-only: the box the ring is drawn around (video px) and its label. */
   callout?: { box: { x: number; y: number; width: number; height: number }; label?: string; ms: number };
 };
@@ -622,6 +641,8 @@ export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
   // the shared output dir, so nothing else can delete it mid-take.
   const rawDir = fs.mkdtempSync(path.join(os.tmpdir(), `retake-${m.name}-`));
   const q = resolve(m);
+  // Only a demo that uses the camera pays for noting where each step acts.
+  const followCamera = usesCamera(m);
   log(`preset ${q.name} · canvas ${q.width}×${q.height} · viewport ${q.viewport.width}×${q.viewport.height} @ ${q.fps}fps · page scale ${q.scale}×`);
 
   if (!opts.skipSeed) {
@@ -922,8 +943,16 @@ export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
           }));
         } catch { /* a resume hint is a courtesy, never a reason to fail */ }
       }
+      ctx.where = followCamera && !fastForward ? {} : undefined;
       try {
         await runStep(rec, page, step, m, ctx);
+        if (ctx.where?.box) {
+          const b = ctx.where.box, k = q.scale; // page px → video px, as resolveCamera does
+          entry.lands = { x: b.x * k, y: b.y * k, width: b.width * k, height: b.height * k };
+          if (ctx.where.lines) entry.lines = scaleLines(ctx.where.lines, k);
+          if (ctx.where.text) entry.textPx = ctx.where.text * k;
+        }
+        if (ctx.where?.scrolled !== undefined) entry.scrolled = ctx.where.scrolled * q.scale;
       } catch (e) {
         ok = false;
         entry.ok = false;
@@ -966,6 +995,9 @@ export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
       }
     }
     endMs = Date.now();
+    // Every step is done: what follows is the video being put together, not a step that is stuck.
+    if (watchdog) { clearInterval(watchdog); watchdog = undefined; }
+    setPhase(opts.outDir, { phase: "finishing" });
 
     // testreel: close context, save video, composite cursor/zoom/chrome, mp4.
     // Its ffmpeg pass prints multi-kilobyte expression dumps and, when the
@@ -1084,6 +1116,80 @@ export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
   return take;
 }
 
+/** The box a camera should frame for an element: the element, grown to the
+    whole line or block of text it is part of, so a zoom never cuts the words
+    that belong with it (a link's whole row, a phrase's whole paragraph). A
+    control (a button, a field) is whole already. Runs in the page. */
+export function textBlockOf(el: Element): { x: number; y: number; width: number; height: number } {
+  const control = /^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.getAttribute("role") === "button";
+  let n: Element = el;
+  while (!control && n.parentElement && n.parentElement !== document.body) {
+    const d = getComputedStyle(n).display;
+    const r = n.getBoundingClientRect(), p = n.parentElement.getBoundingClientRect();
+    // Inline text belongs to its block; a line of text (a link, a label) to
+    // the row it sits on; a block of its own is whole.
+    if (d !== "inline" && d !== "contents" && (r.height > 60 || p.height > r.height * 1.8 + 16)) break;
+    n = n.parentElement;
+  }
+  const a = el.getBoundingClientRect(), b = n.getBoundingClientRect();
+  const x = Math.min(a.left, b.left), y = Math.min(a.top, b.top);
+  return { x, y, width: Math.max(a.right, b.right) - x, height: Math.max(a.bottom, b.bottom) - y };
+}
+
+/** `camera: auto`'s focus for the scene at `index`: the last thing the demo
+    touched before it (a waitFor result beats a click target), if any. */
+export function autoFocus(steps: Step[], index: number): string | undefined {
+  for (let j = index - 1; j >= 0; j--) {
+    const s = steps[j];
+    if (s.action === "scene") break;
+    if ("selector" in s && s.selector && (s.action === "waitFor" || s.action === "click" || s.action === "type" || s.action === "fill" || s.action === "select" || s.action === "hover")) return s.selector;
+  }
+  return undefined;
+}
+
+/** The size of the text a viewer has to read in an element (CSS px): the
+    font size most of its characters are set in, so a footnote does not decide
+    for a form. A field or a button with no text of its own uses its own font.
+    Runs in the page. */
+export function textSizeOf(el: Element): number {
+  const sizes: [number, number][] = [];
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n && sizes.length < 500; n = walk.nextNode()) {
+    const text = (n.textContent ?? "").trim();
+    const parent = n.parentElement;
+    if (!text || !parent || parent.getClientRects().length === 0) continue;
+    sizes.push([parseFloat(getComputedStyle(parent).fontSize) || 16, text.length]);
+  }
+  for (const f of Array.from(el.querySelectorAll("input, select, textarea")).concat(el.matches("input, select, textarea, button") ? [el] : [])) {
+    const v = (f as HTMLInputElement).value ?? "";
+    sizes.push([parseFloat(getComputedStyle(f).fontSize) || 16, Math.max(8, v.length)]);
+  }
+  if (!sizes.length) return parseFloat(getComputedStyle(el).fontSize) || 16;
+  sizes.sort((a, b) => a[0] - b[0]);
+  const total = sizes.reduce((t, x) => t + x[1], 0);
+  let seen = 0;
+  for (const [size, n] of sizes) { seen += n; if (seen >= total / 2) return size; }
+  return sizes[sizes.length - 1][0];
+}
+
+/** The lines of text, controls and rows on screen ([x0, y0, x1, y1], page
+    px): what a camera edge must not cut in half. Runs in the page. */
+export function linesOnScreen(): number[][] {
+  const out: number[][] = [];
+  const vh = window.innerHeight;
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
+  for (let n = walk.nextNode() as Element | null; n && out.length < 400; n = walk.nextNode() as Element | null) {
+    const own = /^(INPUT|SELECT|TEXTAREA|BUTTON|IMG|LI|TR)$/.test(n.tagName) || n.getAttribute("role") === "row"
+      || Array.from(n.childNodes).some((c) => c.nodeType === 3 && (c.textContent ?? "").trim() !== "");
+    if (!own) continue;
+    const r = n.getBoundingClientRect();
+    if (r.width <= 0 || r.height < 6 || r.height > 160 || r.bottom <= 0 || r.top >= vh) continue;
+    out.push([Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]);
+  }
+  return out;
+}
+const scaleLines = (ls: number[][], k: number) => ls.map((l) => l.map((v) => Math.round(v * k)));
+
 /** Decide where the camera looks for a scene: explicit focus, else (auto) the
     last selector the demo touched, if it is on screen now. Boxes are video px. */
 async function resolveCamera(page: Page, m: Manifest, q: Resolved, step: Extract<Step, { action: "scene" }>, index: number): Promise<TimelineEntry["camera"] | undefined> {
@@ -1099,25 +1205,18 @@ async function resolveCamera(page: Page, m: Manifest, q: Resolved, step: Extract
     holdMs = "holdMs" in policy ? policy.holdMs : undefined;
     easeMs = "easeMs" in policy ? policy.easeMs : undefined;
   }
-  if (!focus) {
-    // auto: walk back to the last step with a selector (a waitFor result beats a click target).
-    for (let j = index - 1; j >= 0; j--) {
-      const s = m.steps[j];
-      if (s.action === "scene") break;
-      if ("selector" in s && s.selector && (s.action === "waitFor" || s.action === "click" || s.action === "type" || s.action === "hover")) {
-        focus = s.selector;
-        break;
-      }
-    }
-  }
+  if (!focus) focus = autoFocus(m.steps, index);
   if (!focus) return undefined;
   try {
-    const raw = await page.locator(focus).first().boundingBox({ timeout: 1500 });
+    const raw = await page.locator(focus).first().evaluate(textBlockOf, undefined, { timeout: 1500 });
     if (!raw || raw.width < 4 || raw.height < 4) return undefined;
     // Page coordinates are canvas÷scale; the camera works on the video.
     const k = q.scale;
     const box = { x: raw.x * k, y: raw.y * k, width: raw.width * k, height: raw.height * k };
-    return { zoom, box, focus, holdMs, easeMs };
+    const own = typeof step.camera === "object" ? step.camera : undefined;
+    const lines = await page.evaluate(linesOnScreen).then((ls) => scaleLines(ls, k)).catch(() => undefined);
+    const text = await page.locator(focus).first().evaluate(textSizeOf, undefined, { timeout: 500 }).catch(() => undefined);
+    return { zoom, box, focus, holdMs, easeMs, zoomSet: own?.zoom ? true : undefined, focusSet: own && "focus" in own && own.focus ? true : undefined, lines, textPx: text === undefined ? undefined : text * k };
   } catch {
     return undefined;
   }
@@ -1271,6 +1370,8 @@ export function acquireLock(outDir: string): true {
       const fd = fs.openSync(lock, "wx", 0o600);
       try { fs.writeFileSync(fd, String(process.pid)); }
       finally { fs.closeSync(fd); }
+      // An update of Retake waits while this runs (src/busy.ts).
+      busyFor.set(path.resolve(outDir), markBusy("recording"));
       return true;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
@@ -1290,7 +1391,10 @@ export function acquireLock(outDir: string): true {
     }
   }
 }
+const busyFor = new Map<string, () => void>();
 export function releaseLock(outDir: string) {
+  busyFor.get(path.resolve(outDir))?.();
+  busyFor.delete(path.resolve(outDir));
   const lock = path.join(outDir, ".retake-lock");
   try {
     if (Number(fs.readFileSync(lock, "utf8")) === process.pid) fs.rmSync(lock, { force: true });
@@ -1315,6 +1419,9 @@ type StepCtx = {
       pauses are skipped. Selector waits are NOT touched — those are the ones
       holding the app's actual state together. */
   fast?: boolean;
+  /** Set while on camera when the demo uses the camera: runStep writes where
+      the step acted (page px) and how far a scroll moved the page. */
+  where?: { box?: { x: number; y: number; width: number; height: number }; scrolled?: number; lines?: number[][]; text?: number };
 };
 
 /** Log several short cursor segments instead of one start/end teleport. The
@@ -1351,6 +1458,27 @@ export async function runStep(rec: PageRecorder, page: Page, step: Step, m: Mani
   if (step.waitFor) await page.waitForSelector(step.waitFor, { timeout });
   if ((step.action === "click" || step.action === "type" || step.action === "fill" || step.action === "hover") && "selector" in step && step.selector) {
     await bringIntoView(page, step.selector, timeout);
+  }
+  // Where the step is about to act, for the camera (see StepCtx.where). A
+  // short look: a target that is not there yet is simply not followed.
+  const lands = async (selector: string) => {
+    if (!ctx.where) return;
+    try {
+      const b = await page.locator(selector).first().boundingBox({ timeout: 300 });
+      if (b) {
+        ctx.where.box = b;
+        ctx.where.lines = await page.evaluate(linesOnScreen);
+        ctx.where.text = await page.locator(selector).first().evaluate(textSizeOf, undefined, { timeout: 300 }).catch(() => undefined);
+      }
+    } catch { /* not followed */ }
+  };
+  if ((step.action === "click" || step.action === "type" || step.action === "fill" || step.action === "hover" || step.action === "select" || step.action === "upload" || step.action === "download") && "selector" in step && step.selector) await lands(step.selector);
+  if ((step.action === "click" || step.action === "hover") && typeof step.at === "string") await lands(step.at);
+  if (step.action === "keyboard" && ctx.where) {
+    try {
+      const b = await page.evaluate(() => { const e = document.activeElement; if (!e || e === document.body) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+      if (b && b.width > 0) ctx.where.box = b;
+    } catch { /* not followed */ }
   }
   const proof = step.action === "click" ? step.proof : undefined;
   const beforeProof = proof ? await snapshotActionProof(page, proof) : undefined;
@@ -1389,6 +1517,7 @@ export async function runStep(rec: PageRecorder, page: Page, step: Step, m: Mani
     // pointer does the same. For canvases, and for elements whose own
     // handlers make Playwright's actionability checks time out.
     const pt = await resolvePoint(page, step.at, timeout);
+    if (ctx.where) ctx.where.box = { x: pt.x - 24, y: pt.y - 24, width: 48, height: 48 };
     await moveCursorVia(page, step.via, pt, q, timeout);
     if (step.action === "click") { await page.mouse.click(pt.x, pt.y); await verifyProof(); }
     if (step.pauseAfter && !ctx.fast) await page.waitForTimeout(step.pauseAfter);
@@ -1431,6 +1560,7 @@ export async function runStep(rec: PageRecorder, page: Page, step: Step, m: Mani
       break;
     }
     case "scroll": {
+      const y0 = ctx.where ? await page.evaluate(() => window.scrollY).catch(() => undefined) : undefined;
       let dy = step.y;
       if (step.to === "top" || step.to === "bottom") {
         // Absolute: the page's ends. A relative y: 0 is, correctly, no move.
@@ -1456,6 +1586,11 @@ export async function runStep(rec: PageRecorder, page: Page, step: Step, m: Mani
       const autoMs = Math.min(2500, Math.max(400, (dist / 1100) * 1000));
       const scrollSpeed = step.speed ?? (dist ? 600 / autoMs : 1);
       if (dy || step.x) await rec.scroll({ x: step.x, y: dy, scrollSpeed });
+      // Only the page's own scroll is known; a sideways or panel scroll is not.
+      if (ctx.where && y0 !== undefined && !step.x) {
+        const y1 = await page.evaluate(() => window.scrollY).catch(() => undefined);
+        if (y1 !== undefined) ctx.where.scrolled = y1 - y0;
+      }
       break;
     }
     case "zoom":

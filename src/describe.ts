@@ -58,6 +58,21 @@ function cliPath(bin: string): string | null {
   }
 }
 
+/** The `claude` CLI signed in on this machine, as a provider, or null when it is not installed. The person's own
+    subscription: never a key. */
+export function claudeProvider(model = "default"): Provider | null {
+  const c = cliPath("claude");
+  return c ? { name: "claude-code", baseUrl: c, key: "", model } : null;
+}
+
+/** The environment a signed-in CLI is spawned with. When Retake itself runs inside a Claude Code session, the
+    inherited CLAUDE and ANTHROPIC variables would point the child at the wrong auth (or at an API key), so they go. */
+export function cliEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !/^(CLAUDE|ANTHROPIC)/i.test(k)) env[k] = v;
+  return env;
+}
+
 export function pickProvider(): Provider | null {
   const want = process.env.RETAKE_MODEL;
   const claude = cliPath("claude"), codex = cliPath("codex");
@@ -105,8 +120,7 @@ function chatCli(p: Provider, system: string, user: string, projectDir?: string)
   const modelArgs = p.model && p.model !== "default" ? ["--model", p.model] : [];
   // A clean env: when Retake itself runs inside a Claude Code session, the
   // inherited CLAUDE*/ANTHROPIC* vars would point the child at the wrong auth.
-  const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !/^(CLAUDE|ANTHROPIC)/i.test(k)) env[k] = v;
+  const env = cliEnv();
   let r;
   if (p.name === "claude-code") {
     // With a project folder, let it read the repo itself — that is where the

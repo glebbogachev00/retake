@@ -219,6 +219,17 @@ export function textDiff(before: string[], after: string[]): { added: string[]; 
   return { added, removed };
 }
 
+/** Is this text change only numbers moving ("Total: $244" now "Total: $282"), every line the same once its
+    digits are set aside? On an app where Retake's own tests add data, such counts move with that data, run
+    after run; they are not the app changing. */
+export function countsOnly(t: { added: string[]; removed: string[] } | undefined): boolean {
+  if (!t || !t.added.length || t.added.length !== t.removed.length) return false;
+  const shape = (l: string) => normLine(l).replace(/\d[\d,.]*/g, "#");
+  const left = t.removed.map(shape);
+  for (const a of t.added.map(shape)) { const i = left.indexOf(a); if (i < 0 || !/#/.test(a)) return false; left.splice(i, 1); }
+  return true;
+}
+
 // ---------- steps ----------
 
 /** What a journey's step looked like when it ended: kept for every run, and
@@ -248,6 +259,11 @@ export type Snapshot = {
   menuShots?: MenuShot[];
   /** The viewport, in CSS pixels, when the picture was taken. */
   view?: { width: number; height: number };
+  /** A data journey's own result, as the person saw it: the picture with the rows it made left in
+      (`shot` hides them, for the comparison), and where the newest of them is, as shares of that
+      picture. Only for a journey that says what it makes, and only when one is on the page. */
+  madeShot?: string;
+  madeBox?: { x: number; y: number; width: number; height: number };
   /** The tables, lists, forms and dialogs the lines sit in (an item's `group`), each with the
       heading just before it. Read by what Watch spots in the interface; older snapshots have none. */
   groups?: SnapshotGroup[];

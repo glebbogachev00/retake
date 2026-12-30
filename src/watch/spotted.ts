@@ -161,14 +161,19 @@ function ruleOf(words: string): Rule | null {
   return null;
 }
 
+/** The workspace's own design rules, as written: watch/<project>/design.md, else watch/design.md, else null. */
+export function rulesText(root: string, projectFolder: string | null): { file: string; text: string } | null {
+  const tries = [projectFolder ? path.join(journeysDir(root), projectFolder, "design.md") : null, path.join(journeysDir(root), "design.md")].filter((f): f is string => !!f);
+  for (const file of tries) {
+    try { return { file, text: fs.readFileSync(file, "utf8") }; } catch { continue; }
+  }
+  return null;
+}
+
 /** watch/<project>/design.md, else watch/design.md, else the built-in set. */
 export function readRules(root: string, projectFolder: string | null): Rules {
-  const tries = [projectFolder ? path.join(journeysDir(root), projectFolder, "design.md") : null, path.join(journeysDir(root), "design.md")].filter((f): f is string => !!f);
-  for (const f of tries) {
-    let text: string;
-    try { text = fs.readFileSync(f, "utf8"); } catch { continue; }
-    return { from: "your rules", file: f, ...parseRules(text) };
-  }
+  const own = rulesText(root, projectFolder);
+  if (own) return { from: "your rules", file: own.file, ...parseRules(own.text) };
   return { from: "built in", file: null, ...parseRules(DEFAULT_RULES) };
 }
 
@@ -796,7 +801,13 @@ export async function lookAt(steps: SpotStep[], looker: Looker, o: { changedOnly
       f.steps = [...f.steps.filter((x) => x.n !== s.snap.n), { n: s.snap.n, shot: s.snap.shot!, at: new Date().toISOString(), looks }].sort((a, b) => a.n - b.n);
       writeJson(file, f);
       looked++;
-    } catch (e) { failed++; o.log?.(`  could not look at ${s.title}, step ${s.snap.n}: ${String((e as Error).message).split("\n")[0].slice(0, 120)}`); }
+    } catch (e) {
+      // A judge that does not answer once will not answer for the next screen either: said once, in words.
+      failed += todo.length - looked - failed;
+      const why = String((e as Error).message).split("\n")[0];
+      o.log?.(/exited \d|not logged in|sign/i.test(why) ? "  The screens were not looked at this time: the AI that looks at them did not answer (is it signed in on this Mac?)." : `  The screens were not looked at this time: ${why.slice(0, 120)}`);
+      break;
+    }
   }
   return { looked, failed };
 }

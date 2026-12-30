@@ -37,7 +37,7 @@ import { PRESETS } from "../presets.js";
 import { draftManifest, loadDotenv, pickProvider, proposeEdits, providerStatus, scout, suggestIdeas, type Scout } from "../describe.js";
 import { applyEdits, receiptsFor } from "../edits.js";
 import { dryRun } from "../dryrun.js";
-import { startOperator, getSession, addPending, answerPending, markDone, stopSession } from "../operator/run.js";
+import { startOperator, getSession, addPending, answerPending, markDone, stopSession, liveSessions } from "../operator/run.js";
 import { ffmpegBin, gifskiBin, makeGif } from "../render.js";
 import { restorePrevious, type Take } from "../record.js";
 import { digest } from "../digest.js";
@@ -45,8 +45,12 @@ import { readFlags } from "../ext/flags.js";
 import { findOrphans } from "../ext/heal.js";
 import { readChecks } from "../ext/checked.js";
 import { productName } from "../ext/intent.js";
+import { projectForSite } from "../watch/projects.js";
+import { hostName } from "../watch/names.js";
 import { running } from "../progress.js";
-import { MAX_BODY, checkRequest, clearToken, clearWindow, newToken, readBodyLimited, writeToken, writeWindow } from "./guard.js";
+import { MAX_BODY, checkRequest, clearToken, clearWindow, newToken, readBodyLimited, readToken, writeToken, writeWindow } from "./guard.js";
+import { updateRoutes } from "./update-routes.js";
+import { busyRuns } from "../busy.js";
 import { startOffer, startApp, listeningPorts } from "../appserver.js";
 import { PKG_ROOT, PROJECT_ROOT, VERSION, entry, isDemoFile } from "../paths.js";
 import { SECRET_NAME, missingSecrets, writeEnvFile } from "../env.js";
@@ -178,8 +182,12 @@ function shortGroup(url: string): string {
   if (!url) return "unsorted";
   try {
     const u = new URL(url);
-    const seg = u.pathname.split("/").filter(Boolean).pop();
-    if (seg) return seg.slice(0, 24);
+    // One app, one group: the Watch project already watching it, else a name from its address. Never the
+    // page it opens on ("login", "orders"): demos of one app start on different pages.
+    const watched = (() => { try { return projectForSite(ROOT, u.origin).existing?.name ?? null; } catch { return null; } })();
+    if (watched) return watched.slice(0, 24);
+    const named = hostName(u.host);
+    if (named) return named.slice(0, 24);
     if (u.hostname === "localhost" || u.hostname === "127.0.0.1") return `localhost:${u.port || "80"}`;
     return u.hostname.replace(/^www\./, "").replace(/\.[a-z]{2,}$/i, "").slice(0, 24);
   } catch { return url.replace(/^https?:\/\//, "").slice(0, 24); }
@@ -517,14 +525,106 @@ export function serve(port: number) {
   // so the browser has it. A site on the open web can do neither.
   const TOKEN = newToken();
   writeToken(ROOT, TOKEN);
-  for (const sig of ["exit", "SIGINT", "SIGTERM"] as const) process.on(sig, () => { clearToken(ROOT); clearWindow(ROOT); if (sig !== "exit") process.exit(0); });
+  // After a restart onto a new version, this process only waits for the one
+  // that replaced it: the token and the window file are the successor's then.
+  let successor: ChildProcess | null = null;
+  for (const sig of ["exit", "SIGINT", "SIGTERM"] as const) process.on(sig, () => {
+    if (sig !== "exit") successor?.kill(sig);
+    if (readToken(ROOT) === TOKEN) clearToken(ROOT);
+    clearWindow(ROOT);
+    if (sig !== "exit") process.exit(0);
+  });
   // Watch mode: a person watching an AI test their app (src/ui/watch-routes.ts).
   // A plug-in: loaded, not linked. Without it the window is Demos alone.
   const watchP: Promise<ReturnType<typeof watchRoutes> | null> = import("./watch-routes.js")
     .then((m) => m.watchRoutes({ root: ROOT, outRoot, token: TOKEN, port, activity: (type, data) => { for (const w of activityWatchers) w({ type, data }); } }))
     .catch((e) => { process.stderr.write(`Watch is not available in this window: ${(e as Error).message.split("\n")[0]}\n`); return null; });
+  // Retake itself: updated, behind, or reaching the wrong Retake — one line, one button (src/ui/update-routes.ts).
+  const updates = updateRoutes({
+    quiet: () => busyRuns().length ? "A recording or a run is going. Restart the window when it has finished."
+      : liveSessions() ? "An agent is working in this window. Restart it when the agent has finished." : null,
+    restart: () => {
+      // The new code on the same port: stop listening, start it, and stay
+      // only to pass on its exit (whoever started this window waits on us).
+      server.close();
+      server.closeAllConnections();
+      const cli = entry("cli");
+      successor = spawn(cli.command, [...cli.args, "ui", "--port", String(port)], { stdio: "inherit", cwd: process.cwd(), env: process.env });
+      successor.on("exit", (code) => process.exit(code ?? 0));
+    },
+  });
   // Prototype: the screens with versions, and the taste they left (src/ui/prototype-tab.ts).
   const proto = prototypeRoutes({ root: ROOT, outRoot, token: TOKEN, port });
+  // Vandal (src/ext/vandal.ts): let Retake loose on a project's app, keep only what broke. One run at a time, in a
+  // process of its own, like a Watch run; the window reads the state it writes and shows the attempt live.
+  let vandal: { child: ChildProcess; project: string; at: number } | null = null;
+  const vandalApi = async (req: http.IncomingMessage, res: http.ServerResponse, url: URL, p: string): Promise<boolean> => {
+    const V = await import("../ext/vandal.js");
+    const okProject = (x: unknown): x is string => typeof x === "string" && /^[a-z0-9][a-z0-9-]{0,60}$/.test(x);
+    const going = () => !!vandal && vandal.child.exitCode === null && vandal.child.signalCode === null;
+    if (p === "/api/vandal" && req.method === "GET") {
+      const project = url.searchParams.get("project");
+      if (!okProject(project)) { json(res, 400, { error: "Which project?" }); return true; }
+      // The project screen asks only this: is there anything Vandal could bend here?
+      if (url.searchParams.get("can")) { json(res, 200, { project, can: V.canBend(ROOT, project) }); return true; }
+      const state = V.readState(outRoot(), project);
+      const mine = going() && vandal!.project === project;
+      // Pressed, and the run has not written its first line yet: starting.
+      // Pressed, and the run has not said it is going yet: starting. Once it has ended (it still draws its
+      // receipt for a moment after), it is finished, never starting again.
+      const starting = mine && (!state || (state.phase !== "running" && !(state.endedAt && Date.parse(state.endedAt) >= vandal!.at)));
+      const { listProjects } = await import("../watch/projects.js");
+      const name = listProjects(ROOT).find((x) => x.id === project)?.name ?? project;
+      json(res, 200, { project, name, state: starting ? null : state, receipt: state && !starting && state.phase !== "running" && state.attempts.length ? V.receiptView(state) : null, starting, running: mine && !starting && state?.phase === "running", busy: going() && vandal!.project !== project, onlyOnDemos: V.ONLY_ON_DEMOS, onJourneys: V.ON_JOURNEYS });
+      return true;
+    }
+    if (req.method !== "POST") return false;
+    const b = JSON.parse((await readBody(req)) || "{}") as { project?: string; n?: number; retry?: boolean };
+    if (!okProject(b.project)) { json(res, 400, { error: "Which project?" }); return true; }
+    if (p === "/api/vandal") {
+      if (going()) { json(res, 409, { error: "Vandal is already loose. One at a time." }); return true; }
+      // Retry what broke: only the broken lines of the last run, the same way, after a fix.
+      const child = spawn(process.execPath, [...process.execArgv, process.argv[1], "watch", "vandal", b.project, ...(b.retry ? ["--retry"] : [])], { cwd: ROOT, env: { ...process.env, RETAKE_UI: `http://localhost:${port}` }, stdio: "ignore" });
+      vandal = { child, project: b.project, at: Date.now() };
+      child.on("error", () => { vandal = null; });
+      json(res, 200, { started: b.project });
+      return true;
+    }
+    if (p === "/api/vandal/stop") {
+      // Only the run this window started, by its own process.
+      if (going() && vandal!.project === b.project) vandal!.child.kill("SIGTERM");
+      json(res, 200, { stopping: true });
+      return true;
+    }
+    if (p === "/api/vandal/send" && typeof b.n === "number") {
+      const r = V.sendToAgent({ root: ROOT, outRoot: outRoot(), project: b.project, n: b.n });
+      json(res, "error" in r ? 409 : 200, r);
+      return true;
+    }
+    if (p === "/api/vandal/fix-all") {
+      const r = V.fixAll({ root: ROOT, outRoot: outRoot(), project: b.project });
+      json(res, "error" in r ? 409 : 200, r);
+      return true;
+    }
+    if (p === "/api/vandal/copy-clip" && typeof b.n === "number") {
+      const r = await V.copyClip({ outRoot: outRoot(), project: b.project, n: b.n });
+      json(res, "error" in r ? 409 : 200, r);
+      return true;
+    }
+    return false;
+  };
+  const vandalFile = async (req: http.IncomingMessage, res: http.ServerResponse, p: string): Promise<boolean> => {
+    let decoded = p;
+    try { decoded = decodeURIComponent(p); } catch { return false; }
+    const m = /^\/vandal-files\/([a-z0-9][a-z0-9-]{0,60})\/((?:[A-Za-z0-9._@-]+\/){1,3}[A-Za-z0-9._@-]+)$/.exec(decoded);
+    if (!m || m[2].split("/").some((x) => x.startsWith("."))) return false;
+    const { vandalRoot } = await import("../ext/vandal.js");
+    const f = path.join(vandalRoot(outRoot(), m[1]), m[2]);
+    if (!fs.existsSync(f) || !fs.statSync(f).isFile()) { json(res, 404, { error: "not found" }); return true; }
+    res.writeHead(200, { "content-type": MIME[path.extname(f)] ?? "application/octet-stream", "content-length": fs.statSync(f).size, "cache-control": "no-store" });
+    stream(f, res);
+    return true;
+  };
   const chatPage = fs.readFileSync(path.join(HERE, "chat.html"), "utf8")
     .replace("</head>", `<script>window.__retakeToken=${JSON.stringify(TOKEN)}</script></head>`);
   const server = http.createServer(async (req, res) => {
@@ -539,7 +639,10 @@ export function serve(port: number) {
         const watch = p.startsWith("/api/watch") ? await watchP : null;
         if (watch && await watch.handleApi(req, res, url, p, () => readBody(req))) return;
         if (p.startsWith("/api/prototype") && await proto.handleApi(req, res, url, p, () => readBody(req))) return;
-      } else if (p.startsWith("/watch")) { const watch = await watchP; if (watch?.handlePage(req, res, p)) return; }
+        if (p === "/api/update" && await updates.handleApi(req, res, p, () => readBody(req), json)) return;
+        if (p.startsWith("/api/vandal") && await vandalApi(req, res, url, p)) return;
+      } else if (p.startsWith("/vandal-files/") && req.method === "GET") { if (await vandalFile(req, res, p)) return; }
+      else if (p.startsWith("/watch")) { const watch = await watchP; if (watch?.handlePage(req, res, p)) return; }
       else if (p.startsWith("/prototype") && proto.handlePage(req, res, p)) return;
       // Watch is the front door: `/` opens it, and Demos lives at /demos.
       // Without Watch the window is Demos alone, at `/` as it always was.
@@ -619,6 +722,12 @@ export function serve(port: number) {
       if (p === "/brand.js" && req.method === "GET") {
         res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store, must-revalidate" });
         return res.end(fs.readFileSync(path.join(HERE, "brand.js")));
+      }
+      // Vandal's screen in the Watch window, read each time like the pages.
+      const vm = /^\/vandal\.(css|js)$/.exec(p);
+      if (vm && req.method === "GET") {
+        res.writeHead(200, { "content-type": vm[1] === "css" ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8", "cache-control": "no-store, must-revalidate" });
+        return res.end(fs.readFileSync(path.join(HERE, `vandal.${vm[1]}`)));
       }
       // Retake Prototype's concepts: a look over the project screen, one id each (docs/prototype.md, "Concepts").
       // A concept named in a prototype file but not built yet is an empty file: the screen as it is.
@@ -705,6 +814,7 @@ export function serve(port: number) {
         try { target = new URL(String(b.url ?? "")); if (!/^https?:$/.test(target.protocol)) throw new Error(); }
         catch { return json(res, 400, { error: "paste a web address" }); }
         const { readBrand, decideBrand, nameForUrl } = await import("../setup.js");
+        const { titleName } = await import("../watch/names.js");
         const name = nameForUrl(target.href);
         const read = await readBrand(target.href, path.join(DEMOS, "brand", `${name}-mark`), { shot: true }).catch(() => null);
         if (!read || !read.facts) return json(res, 200, { name, brand: null, title: read?.title ?? "" });
@@ -714,7 +824,7 @@ export function serve(port: number) {
         const uri = (f: string | Buffer, type: string) => `data:${type};base64,${(typeof f === "string" ? fs.readFileSync(f) : f).toString("base64")}`;
         return json(res, 200, {
           name,
-          title: (read.title || name).split(/\s+[—–|·-]\s+/)[0].slice(0, 60),
+          title: titleName(read.title || name).slice(0, 60),
           brand: { ground: brand.ground, ink: brand.ink, matte: brand.matte, orb: brand.orb, accent: brand.accent },
           logo: read.logo ? uri(read.logo, read.logo.endsWith(".svg") ? "image/svg+xml" : "image/png") : null,
           shot: read.shot ? uri(read.shot, "image/jpeg") : null,
@@ -1059,7 +1169,10 @@ export function serve(port: number) {
         if (provider !== "claude-code" && provider !== "codex") return json(res, 400, { error: "provider is claude-code or codex" });
         const { startSignIn, signInState } = await import("../operator/run.js");
         if (req.method === "POST") startSignIn(provider);
-        return json(res, 200, signInState(provider));
+        const st = signInState(provider);
+        // Watch's suggestions name the AI they use: signed in now, it is asked about again at once.
+        if (st.signedIn) void import("./watch-routes.js").then((m) => m.forgetAi()).catch(() => {});
+        return json(res, 200, st);
       }
       if (p === "/api/operator" && req.method === "POST") {
         const b = JSON.parse(await readBody(req)) as { describe: string; url?: string; app?: string; project?: string; name?: string; narration?: "silent" | "edge" | "aiden" | "kokoro" };

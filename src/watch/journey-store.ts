@@ -308,7 +308,7 @@ export function summaryLine(lasts: (RunRecord | null)[], now = new Date(), word 
 export function problemOf(reason: string): { broke: string; todo: string | null; signIn: string | null; command: string | null } {
   const r = reason.trim();
   const login = /^no saved login for (\S+) — run `(retake login (\S+))`/.exec(r);
-  if (login) return { broke: `There is no saved sign-in for ${login[1]}.`, todo: "Save the test account’s sign-in once. Every journey on that site uses it from then on.", signIn: login[3], command: login[2] };
+  if (login) return { broke: `There is no saved sign-in for ${login[1]}.`, todo: "Save the test account’s sign-in once. Every test on that site uses it from then on.", signIn: login[3], command: login[2] };
   return { broke: plainWords(r), todo: null, signIn: null, command: null };
 }
 
@@ -331,7 +331,7 @@ export function plainWords(reason: string): string {
 }
 
 /** A screen with nothing of the app on it: a browser's own error page, or a failed step with no words. */
-const emptyScreen = (s: { result: string | null; text: string[]; url: string }) => /^(?:chrome-error|about):/i.test(s.url || "") || (s.result === "fail" && !s.text.some((t) => t.trim()));
+export const emptyScreen = (s: { result: string | null; text: string[]; url: string }) => /^(?:chrome-error|about):/i.test(s.url || "") || (s.result === "fail" && !s.text.some((t) => t.trim()));
 
 /** Where a test landed: its last step's screen once that step had done its work (the picture taken
     at its result), else the step's own picture. A sign-in step's own picture is the sign-in form;

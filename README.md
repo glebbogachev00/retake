@@ -15,10 +15,10 @@
 
 Retake has two areas. Every command lives in one of them.
 
-- **Retake Watch** (`retake watch`), testing you can watch: your agent runs your app's key flows while you watch live or replay them, you flag what looks unclear, and the nightly run says something only when a step changed or broke. See [docs/watch.md](docs/watch.md).
+- **Retake Watch** (`retake watch`), testing you can watch: your agent runs your app's key flows while you watch live or replay them, you flag what looks unclear, and each run says only what changed or broke. When a fix holds, one page shows your client the run before it beside the run after. See [docs/watch.md](docs/watch.md).
 - **Retake Demos** (`retake demo`), videos: everything below. A short manifest in, a product walkthrough out.
 
-Works with websites, web apps and Mac apps. `retake install`, `retake ui`, `retake login`, `retake doctor` and `retake tidy` are shared and stay top-level. `retake --help` shows the two areas; `retake watch --help` and `retake demo --help` show the rest. The old top-level names (`retake run`, `retake verify`, …) still work.
+Works with websites, web apps and Mac apps. `retake install`, `retake ui`, `retake login`, `retake doctor` and `retake tidy` are shared and stay top-level. `retake --help` shows the two areas; `retake watch --help` and `retake demo --help` show what you type, and `--help --all` shows every command. The old top-level names (`retake run`, `retake verify`, …) still work.
 
 You choose what to show: a URL and one sentence about the result. Your coding agent looks at the page and prepares the steps: what to click, type and wait for. Retake performs them in a browser (Chromium) and records the page. You get an MP4 of your site doing what you asked, a still of every scene, and a proof log of each step. Captions and voiceover are optional. Retake records websites and web apps in one browser tab, not your desktop or native mobile apps.
 
@@ -42,10 +42,10 @@ Everything below is for the person; it is accurate for you too.
 ## Try it in one line
 
 ```bash
-npx retake-demos https://your.app
+npx retake-demos@latest https://your.app
 ```
 
-No setup first. Retake makes a workspace at `~/Retake`, opens its window at Watch's "Add an app" with your address filled in, looks around the app and suggests what to watch. Pick the journeys; each runs once, and you have your first Watch session. `npx retake-demos` on its own opens the same screen and asks for the address.
+No setup first. Retake makes a workspace at `~/Retake`, opens its window at Watch's "Add an app" with your address filled in, looks around the app and suggests what to watch. Pick the journeys; each runs once, and you have your first Watch session. `npx retake-demos@latest` on its own opens the same screen and asks for the address.
 
 ## Install
 
@@ -69,7 +69,9 @@ Start `retake ui` and open http://localhost:4310. On an empty workspace, Retake 
 
 The first draft is always silent. Choosing a local voice plays a packaged sample and asks for consent, but it does not download a model or generate speech. Narration starts only after you approve the recording and its continuous script.
 
-Prefer not to install globally? `npx retake-demos install` works the same. Don't use Claude Code? `retake agent` prints the MCP config for Codex, Cursor, or another MCP client.
+Prefer not to install globally? `npx retake-demos@latest install` works the same. Don't use Claude Code? `retake agent` prints the MCP config for Codex, Cursor, or another MCP client.
+
+Retake keeps itself up to date: a global install updates itself when nothing is recording, and a clone shows an Update button. `RETAKE_NO_UPDATE=1` turns that off (it is already off when `CI` is set).
 
 If you already have demos, ask your agent directly:
 

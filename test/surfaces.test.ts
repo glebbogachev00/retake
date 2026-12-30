@@ -38,6 +38,7 @@ const HUMAN_ONLY = new Set([
   "takes", "restore", "tidy",            // housekeeping over the whole workspace
   "describe", "contact", "gif", "check", // covered by draft / receipts / the run tool's own report
   "golden",                                // explicit human approval; agents may not approve their own references
+  "update",                                // replaces Retake's own files; it updates itself, and a person presses Update
 ]);
 
 /**
@@ -62,7 +63,9 @@ test("every CLI verb is either agent-facing or deliberately human-only", () => {
   // The point is that adding a verb forces the decision. A verb that is
   // neither is a verb somebody forgot to finish.
   const tools = new Set(mcpTools());
-  const invisible = cliVerbs().filter((v) => !HUMAN_ONLY.has(v) && !tools.has(v));
+  // A verb with parts (`retake taste shape`) is reached by a tool named for its part (`taste_shape`).
+  const reached = (v: string) => tools.has(v) || [...tools].some((t) => t.startsWith(`${v.replace(/-/g, "_")}_`));
+  const invisible = cliVerbs().filter((v) => !HUMAN_ONLY.has(v) && !reached(v));
   assert.deepEqual(invisible, [], `these verbs exist but no agent can reach them: ${invisible.join(", ")}\n` +
     "Give each one an MCP tool, or add it to HUMAN_ONLY with a reason.");
 });

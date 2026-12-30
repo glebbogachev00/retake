@@ -205,7 +205,7 @@ capture is still hidden.
 
 Rows that a data journey made are not part of the app either. A journey that
 creates things says what, by their exact text: `export const makes =
-["Watch check"]`. At every capture of every journey on that app, list items
+["Test entry"]`. At every capture of every journey on that app, list items
 and table rows with exactly that text are hidden for the moment of the
 capture and then put back, so a list that grows each run never reads as a
 change, in that journey or in one that only looks. And in every run, the
@@ -553,6 +553,123 @@ run, and tables are found by their header row (short labels side by side on
 one line); a second table below the fold counts only when it shares three or
 more column names with one in view.
 
+### Vandal: what people really do, just off the path
+
+The thorough mode. Journeys check the happy path; Vandal checks what people
+do just off it, on a Watch project, live in the window, and keeps only what
+broke. The project screen has it as one quiet move, **Let Vandal loose**
+(`/watch/vandal`); an agent runs it with `retake watch vandal <project>`
+(MCP: `vandal`).
+
+For each journey it may touch, it walks the happy path once. That walk is how
+it learns the journey's steps without changing a line of it: every press and
+every field goes through the page's frames, so it sees which press commits
+(the last press the journey checked, preferring one whose words say it
+commits, "Place order") and which fields take free text. Then it tries what
+those steps allow, each in its own run:
+
+| Abuse | On a journey | What it does |
+|---|---|---|
+| double-submit | yes | the press that commits, twice, fast |
+| reload-midway | yes | a reload 0.4 s after that press |
+| back-button | yes, when that press moves to a new page | Back once the journey is done |
+| long-input | yes, when it types into a text field | 540 characters, no spaces, in each one |
+| awkward-input | yes, the same | quotes, `<b>tags</b>`, emoji and right-to-left text |
+| impatient | yes | every press without waiting for it to be ready |
+| provider-down, provider-empty, empty-state | demos only | they need a demo's `stub:` or `seed:` (`retake demo destroy`) |
+
+A check that looks for the typed value looks for what was typed instead, so
+"one more Watch check appears" still means something with 540 characters in
+it. Three verdicts, as in Destroy: **broke**, **worth a look**, **held**. Some
+are measured, not guessed: a journey that declares `makes` is counted on a
+fresh load of the page it made it on, so one go making two is broke whatever
+the abuse; a long name that spills out of its box or pushes the page
+sideways is broke; a tag that ran as a tag is broke; text that reads back
+exactly as typed held. Anything the app throws is broke.
+
+**While it runs**, the app is shown live, framed on the part of its page
+where things happen (everything a person reads or presses, leaving out the
+site's own header and menus, with a margin so no word is cut), fixed for the
+journey's whole run, so its text reads at about its own size. Each try opens
+on the app's own first page before the picture starts, and the last picture
+stays until the next one has painted: never a blank pane.
+
+**What it keeps.** Each broke keeps its screenshot at 2× and a live
+screenshot: the 2–3 seconds of the run's own screencast frames before that
+moment (held, it plays them; let go, it is the moment again), with a short
+clip of them for Copy as clip. Worth a look keeps one screenshot. Held is one
+line, with no pictures. Every session it ran, its frames and its scratch
+folder (`outputs/.vandal/`) are deleted when it finishes, and so is any
+earlier run of the project. Screenshots are taken with every mask painted
+over, as Watch's are. What it typed into the test space is hidden from the
+nightly comparison (`watch/.made.json`), as a journey's own `makes` is.
+
+**The receipt.** It ends on a till slip: the app and the time, "Tried 5 ·
+Held 4 · Broke 1", one line per broken thing with its screenshot and live
+screenshot, one line of what held, and `TOTAL DAMAGE: 1 thing broke. 4 held.
+Tougher than it looks.` (nothing broken: "Vandal gave up. Nothing broke.").
+A finished picture is never labelled live: "Hold to play the moment it
+broke" sits under it. When a journey Vandal bent makes data and has no tidy-up
+of its own (its `finally`), the receipt says once: "Vandal's test rows are
+left in the test copy, and comparisons don't see them." Only counts, never points. Under Share it copies and saves as a picture
+(Copy receipt, Save receipt) or as text (Copy as text, Save as text). The
+receipt picture is the slip picked on the brand board: an ink bar ("VANDAL · DAMAGE RECEIPT · 5 TRIES"), BROKE and HELD
+sections, Fix all beside a red "BROKE 1" stamp, and at its foot, under a
+hairline, "Seen in a real browser. 5 tries, 30 Dec, 13:24. Retake." and a
+small useretake.app. On every screenshot, corner brackets snap around what
+was pressed last before the moment (from the press Watch recorded). When one
+go made too many, a faint red outline marks just the rows it made (read
+against the rows on that page before the press), so the picture counts what
+the line says; when they can't be told from the rows already there, the line
+says how many were there before ("…; 1 was there before.").
+
+- **Fix all** (the receipt's one main move; "Fix it" when one thing broke)
+  sends every broken line to the agent as one fix request. It writes a session of its own under
+  `outputs/watch/vandal-…/` and call `writeFixRequest`, the function every
+  Watch note goes through, so the request lands on `outputs/watch/fix-queue.jsonl`
+  like the person's notes and Spotted's Fix all. A Vandal request is never
+  marked fixed by the test passing again: the test's happy path was never
+  the problem.
+- **Retry what broke** (`retake watch vandal <project> --retry`, MCP `vandal`
+  with `retry`), after a fix, tries again only the broken lines, each the
+  same way it broke. Each comes back stamped **FIXED** or **STILL BROKEN**,
+  with the new screenshot.
+  Once everything broken is with the agent, the main move becomes Retry what
+  broke; when nothing broke, it is Let Vandal loose again. Nothing else sits
+  beside it but Share.
+- **Share**, a quiet move after Fix all, is always the person's press. It
+  shows the picture that goes out first, in one of the five designs from the
+  brand board, drawn from the run's real data and its kept screenshot (masks
+  kept): **Stamped on the scene** (the default; BROKE stamped on the spot it
+  broke, HELD tags, the receipt taped in a corner), **Evidence** (the screen
+  faded, Exhibit tags on strings, a case-file line), **The tally** (one
+  stroke per try, the broken ones red and named), **A dare** ("BROKE 1/5",
+  "Four held. One didn't.") and **Caught mid-air** (the receipt tilted over
+  the blurred app). The other four are one press away; nothing is chosen or
+  remembered for the person. Each comes at 1200 × 675 and 1080 × 1350, with a
+  small useretake.app at its foot. Post on X copies the picture and opens X's
+  compose page (`https://x.com/intent/tweet?text=…`) with the post filled
+  in, editable first: "Let Vandal loose on Larder. 5 tries, 1 broke. Tougher
+  than it looks."; the picture is pasted in. Copy image and Save image are for
+  anywhere else. The designs live in `src/ext/vandal-share.ts`, one function
+  (`shareDesign`) with the design as its argument.
+
+**The refusals**, kept from Destroy: only an app on this computer or one the
+person marked as a test space; never a journey that e-mails real people
+(`onlyWhenAsked`); never one that does not say its app (`export const url`);
+never while a Watch run is going or another run holds the test space. None
+of them has an override: a remote app becomes Vandal's when the person says
+it is a test space, the question Watch already asks.
+
+The words are in the voice Gleb picked: few words, total confidence, one
+wink, the joke always on the app ("Double-clicking “Place order” like an
+impatient intern…"), every line true to what is being tried.
+
+A session Vandal runs uses `startWatch` with `brisk` (a short fixed hold
+between steps, never the window's Pause) and `keepFrames` (no video; the
+frames stay in `.frames/` with their times in `.frames/index.json`, for it to
+cut only what broke).
+
 ### Where it is kept
 
 | | |
@@ -565,6 +682,8 @@ more column names with one in view.
 | `outputs/watch/<session>/spotted-look.json` | What a model saw in that run's screenshots, when one looked. |
 | `outputs/watch/<session>/snapshots.json`, `snapshots/` | The run's own capture of each step. |
 | `outputs/watch/<session>/journey.json` | That run's verdict and every change. |
+| `outputs/vandal/<project>/state.json`, `<run>/` | Vandal's last run: its state, and only what broke (each `still@2x.png`, `live/`, `live.mp4`), the receipt (`receipt.txt`, `receipt.png`) and the share images. |
+| `watch/.made.json` | What Retake's own tools typed into each app's test space, hidden from every comparison there. |
 | `.retake/window.json` | Where the window running for this workspace listens, while it runs. Runs and scripts look here after `$RETAKE_UI` and before port 4310. |
 
 ## Watch with nothing to set up
@@ -623,7 +742,7 @@ don't want and press **Add journeys**.
   pages themselves are the proposals.
 - **A data journey Retake writes** checks that one more of the thing it made
   appeared (a count before and after), and says what it makes
-  (`export const makes = ["Watch check"]`), so those rows are hidden from every
+  (`export const makes = ["Test entry"]`), so those rows are hidden from every
   capture on that app (see What counts as changed).
 - **After "Not now"** on the sign-in, journeys that need it start unticked. An
   app added again shows what is already watched, and never adds it twice.
@@ -655,7 +774,7 @@ A written journey says which app it is about and whether it writes:
 export const title = "Create a project";
 export const url = "https://staging.example.com";   // the app: what the deploy check watches
 export const changesData = true;                     // runs only where this app is a test space
-export const makes = ["Watch check"];                // what it creates: hidden from every capture on this app
+export const makes = ["Test entry"];                // what it creates: hidden from every capture on this app
 export const onlyWhenAsked = true;                   // optional: never nightly or on a new version, only when run by name or project
 ```
 

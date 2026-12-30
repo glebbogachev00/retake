@@ -56,7 +56,8 @@ import { STYLES, VOICES, RoutineSchema, applyToManifest, environmentFor, compare
 import { SECRET_NAME, writeEnvFile } from "./env.js";
 import { captureMatchesTake, notePreviewCapture, notePreviewRender, readPreviewReceipt } from "./preview.js";
 import { SENTENCE, organise, withAliases } from "./areas.js";
-import { asAddress, firstRun, viaNpx } from "./first-run.js";
+import { asAddress, firstRun, openBrowser, viaNpx } from "./first-run.js";
+import { atStart } from "./update.js";
 
 // The manifest may reference ${VARS}; load .env before any command reads one.
 // (`describe` and the UI used to do this individually, so a plain `run` from
@@ -77,7 +78,10 @@ const parseLine = program.parseAsync.bind(program);
 program.parseAsync = async (argv?: readonly string[], o?: Parameters<typeof parseLine>[1]) => {
   organise(program);
   const line = [...(argv ?? process.argv)];
-  // The front door: an address (`retake https://your.app`), or `npx retake-demos`
+  // Retake keeps itself up to date (src/update.ts): "updated" said once, and
+  // the daily check started in the background. Never waits, never throws.
+  atStart(line);
+  // The front door: an address (`retake https://your.app`), or `npx retake-demos@latest`
   // alone, opens the window at Watch's "Add an app" — no workspace needed first.
   const address = line.length === 3 ? asAddress(line[2]) : null;
   if (address || (line.length === 2 && viaNpx())) {
@@ -86,6 +90,8 @@ program.parseAsync = async (argv?: readonly string[], o?: Parameters<typeof pars
       cli: entry("cli"),
       browser: { present: () => !!chromiumPath(), install: installChromium },
       say,
+      // The window's usual port is 4310; RETAKE_PORT starts the search elsewhere.
+      port: Number(process.env.RETAKE_PORT) || undefined,
     });
     return program;
   }
@@ -788,7 +794,8 @@ program
   .command("doctor")
   .description("check that everything Retake needs is in place")
   .option("--native", "also check what recording Mac apps needs", false)
-  .action(async (opts: { native: boolean }) => {
+  .option("--fix", "fix what it found that reaches the wrong Retake (asks before renaming a shell alias)", false)
+  .action(async (opts: { native: boolean; fix: boolean }) => {
     let bad = 0;
     const ok = (l: string) => say(`✓ ${l}`);
     const no = (l: string) => { bad++; say(`✗ ${l}`); };
@@ -822,7 +829,69 @@ program
     } else {
       say("· Mac apps: not set up (optional) — `retake doctor --native` shows what recording one needs");
     }
+    // Is this the newest Retake, and does everything reach it: the command in
+    // the person's shell, the agents' tools, the agents' skill.
+    const { updateLines, health, healthLines } = await import("./update-health.js");
+    say("");
+    for (const l of await updateLines()) { if (l.bad) bad++; say(l.line); }
+    const h = await health();
+    const wrong = healthLines(h);
+    for (const l of wrong) { bad++; say(`✗ ${l.line}`); }
+    if (!wrong.length) ok("`retake` in your shell, your agents' tools and their skill all reach this Retake");
+    if (opts.fix) await fixHealth(h);
     if (bad) process.exitCode = 1;
+  });
+
+/** `retake doctor --fix`: point the agents' tools at this Retake, refresh the
+    skill, and rename a shadowing alias only after a yes typed in a terminal. */
+async function fixHealth(h: import("./update-health.js").Health): Promise<void> {
+  const { reRegister, refreshSkill, renameDefinition } = await import("./update-health.js");
+  say("");
+  if (h.mcp.state === "other" || h.mcp.state === "missing") {
+    const r = reRegister();
+    say(r.ok ? "✓ Your agents' Retake tools now run this Retake. Restart your agent sessions to use them." : `✗ ${r.why}.`);
+  }
+  if (h.skill === "old" && refreshSkill()) say("✓ Your agents' Retake skill is this Retake's.");
+  const d = h.definition;
+  if (d && (h.shell.kind === "alias" || h.shell.kind === "function")) {
+    say(`In ${d.file}, line ${d.line}:`);
+    say(`  before  ${d.before}`);
+    say(`  after   ${d.after}`);
+    if (!process.stdin.isTTY) { say("· Renaming it needs your yes: run `command retake doctor --fix` in your own terminal, or press Rename it in the Retake window."); return; }
+    const yes = /^y(es)?$/i.test(await promptLine("Rename it? A copy of the file is kept first. [y/N] ", false));
+    if (!yes) { say("· Left as it was."); return; }
+    try {
+      const { backup } = renameDefinition(d);
+      say(`✓ Renamed. The old file is kept as ${backup}. New terminal windows run Retake when you type retake; the old one is now ${d.newName}.`);
+    } catch (e) { say(`✗ ${(e as Error).message}`); }
+  }
+}
+
+program
+  .command("update")
+  .description("update Retake now: npm for a global install, a safe fast-forward and rebuild for a clone")
+  .action(async () => {
+    const { askRegistry, installGlobal, installKind, newer, runAfterUpdate } = await import("./update.js");
+    const { stateDir } = await import("./busy.js");
+    const k = installKind();
+    if (k.kind === "npx") { say("This Retake came through npx. `npx retake-demos@latest` always starts the newest; there is nothing to update."); return; }
+    if (k.kind === "other") { say(`This Retake is part of the project in ${path.resolve(PKG_ROOT, "..", "..")}; update retake-demos there.`); return; }
+    if (k.kind === "clone") {
+      const { updateClone } = await import("./update-clone.js");
+      say(`Updating the copy of Retake in ${k.dir}…`);
+      const r = await updateClone(k.dir);
+      if (!r.ok) { say(`✗ ${r.why}`); process.exitCode = 1; return; }
+      runAfterUpdate(k.dir);
+      say(`✓ ${r.message}${r.rebuilt ? " Rebuilt." : ""} Restart your agent sessions and the Retake window to use it.`);
+      return;
+    }
+    const got = await askRegistry();
+    if (!got) { say("✗ Couldn't reach the npm registry; check the internet connection and try again."); process.exitCode = 1; return; }
+    if (!newer(got.latest, VERSION)) { say(`✓ Retake ${VERSION} is the newest.`); return; }
+    say(`Updating Retake ${VERSION} to ${got.latest}…`);
+    const r = await installGlobal(k.prefix, got.latest, { dir: stateDir(), version: VERSION });
+    if (!r.ok) { say(`✗ Retake couldn't update itself: ${r.why}.`); process.exitCode = 1; return; }
+    say(`✓ Retake updated to ${got.latest}. Restart your agent sessions and the Retake window to use it.`);
   });
 
 program
@@ -1921,6 +1990,34 @@ watchCmd
   });
 
 watchCmd
+  .command("vandal")
+  .argument("[project]", "a project (watch/<project>/, or the one the window shows); with only one project, that one")
+  .option("--retry", "after a fix: try again only what broke last time; each line comes back Fixed or Broke", false)
+  .option("--fix-all", "send every broken line of the last run to the agent as one fix request (Fix all) — only when the person asks", false)
+  .description("let Vandal loose on a project: each test's happy path once, then what people really do just off it (a second press, a reload, Back, 540-character and awkward names, no waiting); keeps only what broke, and ends on a receipt")
+  .action(async (which: string | undefined, opts: { retry: boolean; fixAll: boolean }) => {
+    const { letLoose, retryBroke, fixAll, describeState } = await import("./ext/vandal.js");
+    const { listProjects } = await import("./watch/projects.js");
+    const { readWindow } = await import("./ui/guard.js");
+    const root = process.cwd();
+    const projects = listProjects(root);
+    const project = which ?? (projects.length === 1 ? projects[0].id : null);
+    if (!project) throw new Error(projects.length ? `which project? ${projects.map((p) => p.id).join(", ")}` : "no projects yet: a project is a folder of journeys under watch/");
+    // Stop between attempts; what it made so far is still tidied.
+    if (opts.fixAll) {
+      const r = fixAll({ root, outRoot: watchOut(root), project });
+      if ("error" in r) { say(r.error); process.exitCode = 1; } else say(`Sent ${r.sent} to your agent in one request: ${path.relative(root, r.md) || r.md}`);
+      return;
+    }
+    let stop = false;
+    for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { stop = true; });
+    const s = await (opts.retry ? retryBroke : letLoose)({ root, outRoot: watchOut(root), project, ui: process.env.RETAKE_UI || readWindow(root) || false, log: say, stopped: () => stop });
+    for (const l of describeState(s)) say(l);
+    if (s.phase === "refused" || s.phase === "failed") process.exitCode = 1;
+    else if (s.tally.broke) process.exitCode = 2;
+  });
+
+watchCmd
   .command("try")
   .argument("<journey>", "a journey's name (watch/<name>.mjs)")
   .option("--next", "at the end of each test, offer the next one in its project: Next on the card goes on in the same browser", false)
@@ -1989,7 +2086,7 @@ watchCmd
   .command("share")
   .argument("<what>", "all, a journey, or a session")
   .option("--notes", "put your notes on these runs on the page too", false)
-  .option("--fix", "the client view of a fix: the journey's run before the fix and the run after, side by side, as one folder to send", false)
+  .option("--fix", "the page that shows a fix held: the journey's run before the fix and the run after, side by side, as one folder to send", false)
   .option("--before <session>", "with --fix: the run before the fix (default: the newest earlier run that failed or looked different)")
   .option("--after <session>", "with --fix: the run after the fix (default: the journey's newest run)")
   .option("--name <name>", "the share's name, and its address (default: watch, watch-<what>, or fix-<journey>)")
@@ -2193,8 +2290,56 @@ watchCmd
     const res = await addJourneys({ root, out: watchOut(root), suggestion: s, pick, folder, log: (l) => process.stderr.write(`  ${l}\n`) });
     for (const r of res) say(r.added ? `✓ ${r.title} — watch/${r.name}.mjs` : r.already ? `· ${r.title} — ${r.why}` : `✗ ${r.title} — ${r.why}`);
     const added = res.filter((r) => r.added).length;
-    if (added) say(`  ${added} added; each one's first run is its normal. \`retake watch schedule on\` runs them each night and whenever the app changes.`);
+    if (added) say(`  ${added} added; each one's first run is its normal. \`retake watch run all\` checks them again.`);
     if (res.some((r) => !r.added && !r.already)) process.exitCode = 2;
+  });
+
+// ---------- Taste: taste memory in action ----------
+// A plug-in: shaping a screen to the person's taste (taste.md and the workspace's design rules), and the score that
+// shows whether it helps. Loaded only when `retake taste` is typed.
+
+const tasteCmd = program
+  .command("taste")
+  .description("taste memory in action: reshape a screen an AI made to your taste, and see whether it helps")
+  .action(() => { tasteCmd.outputHelp(); });
+
+tasteCmd
+  .command("shape")
+  .argument("<screen>", "an HTML file, or the address of a live screen")
+  .description("reshape a screen to your taste (taste.md and watch/design.md): the shaped screen next to it, and each change with the line of yours it came from")
+  .action(async (screen: string) => {
+    const { shapeScreen, shapeReport } = await import("./ext/taste-shape.js");
+    const root = process.cwd();
+    say(`▶ Shaping ${screen} with your taste. It takes a few minutes.`);
+    const { picksText } = await import("./ext/taste-score.js");
+    const r = await shapeScreen({ root, out: watchOut(root), input: screen, picks: picksText(watchOut(root)) });
+    for (const l of shapeReport(r, (f) => { const x = path.relative(root, f); return x && !x.startsWith("..") ? x : f; })) say(l);
+  });
+
+tasteCmd
+  .command("score")
+  .option("-p, --port <port>", "the pick page's port", "4371")
+  .option("--no-open", "don't open the pick page in the browser")
+  .description("does shaping help? Eight everyday screens, each made plain and shaped with your taste; you keep one of each pair, and the round ends in one sentence")
+  .action(async (opts: { port: string; open: boolean }) => {
+    const { claudeAsk } = await import("./ext/taste-shape.js");
+    const { listRounds, readPicks, readRound, scoreSentence, tally } = await import("./ext/taste-score.js");
+    const { scoreServer } = await import("./ext/taste-page.js");
+    const root = process.cwd(), out = watchOut(root), port = Number(opts.port);
+    for (const n of listRounds(out)) { const s = scoreSentence(out, n); if (s) say(`Round ${n}: ${s}`); }
+    const ask = claudeAsk();
+    const last = listRounds(out).at(-1);
+    const r = last ? readRound(out, last) : null;
+    const { server, startRound } = scoreServer({ root, out, port, ask, log: say });
+    await new Promise<void>((ok, no) => { server.once("error", no); server.listen(port, "127.0.0.1", () => ok()); });
+    if (!r || tally(r, readPicks(out, r.round)).done) {
+      if (!ask) throw new Error("shaping needs the claude CLI signed in on this machine (your own subscription, never a key)");
+      say(`▶ Shaping round ${(last ?? 0) + 1}: the eight screens with your taste as it is now. The page shows them when they are ready.`);
+      startRound();
+    }
+    const url = `http://127.0.0.1:${port}/`;
+    say(`▶ Which would you keep? ${url} (Ctrl-C to stop)`);
+    if (opts.open) openBrowser(url);
   });
 
 program.parseAsync(process.argv).catch((e) => {

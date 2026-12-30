@@ -1,5 +1,5 @@
 /**
- * The first run: `npx retake-demos https://your.app`, or `retake <address>`.
+ * The first run: `npx retake-demos@latest https://your.app`, or `retake <address>`.
  *
  * Nothing to set up first. When this folder is not a Retake workspace, one is
  * made quietly at ~/Retake (the same place every time, so the second run finds
@@ -7,7 +7,7 @@
  * in, and the suggestion flow takes it from there: look around the app,
  * propose journeys, run the picked ones once. No YAML, no login to Retake.
  *
- * With no address (`npx retake-demos` alone) the window opens at "Add an app",
+ * With no address (`npx retake-demos@latest` alone) the window opens at "Add an app",
  * asking for one.
  */
 import fs from "node:fs";
@@ -40,7 +40,7 @@ export const isWorkspace = (dir: string) => ["demos", "watch"].some((d) => fs.ex
 /** This folder when it is a workspace; otherwise ~/Retake. */
 export const workspaceFor = (cwd: string, home = HOME_WORKSPACE) => (isWorkspace(cwd) ? cwd : home);
 
-/** Started as `npx retake-demos`: npm says so. (`retake` alone prints the help.) */
+/** Started as `npx retake-demos@latest`: npm says so. (`retake` alone prints the help.) */
 export const viaNpx = (env: NodeJS.ProcessEnv = process.env) => env.npm_command === "exec";
 
 /** Where the window opens. */
@@ -60,7 +60,7 @@ async function retakeWindowAt(port: number): Promise<"retake" | "other" | "free"
   }
 }
 
-function openBrowser(url: string): void {
+export function openBrowser(url: string): void {
   if (process.env.RETAKE_NO_OPEN === "1") return;
   const [cmd, args] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
   try { spawn(cmd, args as string[], { stdio: "ignore", detached: true }).unref(); } catch { /* the address is printed anyway */ }
@@ -88,7 +88,7 @@ export async function firstRun(address: string | null, deps: FirstRunDeps, cwd =
   // Looking around an app needs a browser; better now, once, than as a silent
   // minute inside the window's first wait.
   if (!deps.browser.present()) {
-    deps.say("Getting a browser ready. This happens once.");
+    deps.say("Getting a browser ready: a one-time download, about 550 MB on disk. It takes a minute or two, and the window opens when it is done.");
     if (!deps.browser.install(() => {})) throw new Error("could not download Chromium — run `npx playwright install chromium`, then try again");
   }
 

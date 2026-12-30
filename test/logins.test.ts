@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
@@ -69,7 +70,8 @@ test("`retake login` saves from the terminal; `retake logins` shows sites, never
 test("the window asks per site, saves to the store, and never sends a value back", async () => {
   const root = fs.mkdtempSync(path.join(DIR, "ws-"));
   fs.mkdirSync(path.join(root, "demos"));
-  const port = 4300 + Math.floor(Math.random() * 600);
+  // A port the system says is free, never a guess in the range other windows and apps on this Mac use.
+  const port = await new Promise<number>((ok, no) => { const s = net.createServer().once("error", no).listen(0, "127.0.0.1", () => { const p = (s.address() as net.AddressInfo).port; s.close(() => ok(p)); }); });
   const env = { ...process.env, RETAKE_OPEN: "0", RETAKE_ROOT: root, RETAKE_OUT: path.join(root, "outputs"), RETAKE_LOGIN_FILE: path.join(DIR, "window.json") };
   const ui = spawn(process.execPath, [path.resolve("dist/cli.js"), "ui", "--port", String(port)], { stdio: "ignore", env });
   try {

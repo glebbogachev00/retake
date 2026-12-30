@@ -197,7 +197,7 @@ test("a journey that changes data runs only where the app is a test space; the q
   assert.equal(no.run, false);
   assert.match((no as { why: string }).why, /changes data, and app\.example\.com is not marked as a test space/);
   assert.equal(spaceAnswer(root, "https://app.example.com"), null, "nobody asked yet");
-  assert.equal(spaceQuestion("https://app.example.com/x"), "Is app.example.com a test space? Journeys that change data run only there.");
+  assert.equal(spaceQuestion("https://app.example.com/x"), "Is app.example.com a test space (a copy of your app where test data can be added safely)? Tests that change data run only there.");
   markSpace(root, "https://app.example.com/anything", false);
   assert.equal(gate(root, { name: "create", file: writes }).run, false, "a no is a no");
   markSpace(root, "app.example.com", true);
@@ -303,9 +303,9 @@ test("without a model, the pages themselves are the proposals; writes start unti
 test("a journey written from a proposal says which app it is about, whether it writes, and never holds a secret", () => {
   const ps = plainProposals(X);
   const src = journeySource(ps[2], { origin: X.origin, signInUrl: X.signIn!.url, at: new Date("2026-11-25T10:00:00Z") });
-  assert.deepEqual(journeyMeta(src), { url: "https://app.example.com", changesData: true, onlyWhenAsked: false, title: "Create a project", makes: ["Watch check"] });
+  assert.deepEqual(journeyMeta(src), { url: "https://app.example.com", changesData: true, onlyWhenAsked: false, title: "Create a project", makes: ["Test entry"] });
   assert.match(src, /await signIn\(url\);/);
-  assert.match(src, /const before = await page\.getByText\("Watch check", \{ exact: true \}\)\.count\(\);/, "it checks one more landed, not that one exists");
+  assert.match(src, /const before = await page\.getByText\("Test entry", \{ exact: true \}\)\.count\(\);/, "it checks one more landed, not that one exists");
   assert.equal((src.match(/w\.step\(/g) ?? []).length, 1, "one step: made, then checked");
   assert.ok(!/password|correct-horse/i.test(src));
   const read = journeySource(ps[1], { origin: X.origin });
@@ -432,7 +432,7 @@ test("a journey that cannot pass its first run is not added; one that changes da
     assert.equal(made.added, true, made.why);
     const again = await runJourney({ root, name: made.name!, file: path.join(root, "watch", `${made.name}.mjs`), out, ui: false });
     assert.equal(again.status, "unchanged", JSON.stringify(again.changes));
-    assert.ok(app.state.projects.filter((p: string) => p === "Watch check").length >= 2, "it really made one each time");
+    assert.ok(app.state.projects.filter((p: string) => p === "Test entry").length >= 2, "it really made one each time");
   } finally {
     await app.close();
     if (was === undefined) delete process.env.RETAKE_LOGIN_FILE; else process.env.RETAKE_LOGIN_FILE = was;

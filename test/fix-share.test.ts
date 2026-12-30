@@ -15,7 +15,7 @@ import { chromium, type Page } from "playwright";
 import { encodePng, type Snapshot } from "../src/watch/compare.js";
 import { acceptRun, writeRun, type RunRecord } from "../src/watch/journey-store.js";
 import { writeMeta, writeSteps, writeFlagsIn, type StepRecord } from "../src/watch/session.js";
-import { actsOn, outageRun, pointerIn, buildFixShare, changeMarks, doingOf, fixesIn, fixRuns, fixShareReport, NO_BEFORE, PUT_IT_ONLINE, twoTimes } from "../src/watch/fix-share.js";
+import { actsOn, amountCaption, amountNote, outageRun, pointerIn, buildFixShare, changeMarks, doingOf, fixesIn, fixRuns, fixShareReport, NO_BEFORE, PUT_IT_ONLINE, twoTimes } from "../src/watch/fix-share.js";
 import { watchRoutes } from "../src/ui/watch-routes.js";
 
 const workspace = () => {
@@ -130,8 +130,8 @@ test("with no run from before the fix, the page says so and shows no before", ()
   assert.ok(s.view.steps.every((x) => x.before === null && !x.changed), "the after run is never shown as a before");
   const html = fs.readFileSync(path.join(s.dir, "index.html"), "utf8");
   assert.ok(html.includes(NO_BEFORE));
-  assert.ok(!html.includes('<span class="rt-label">Before the fix</span>'), "no window for a run that does not exist");
-  assert.ok(html.includes('<span class="rt-label">Now</span>'));
+  assert.ok(!html.includes('<span class="fl">Before fix</span>'), "no window for a run that does not exist");
+  assert.ok(html.includes('<span class="fl">Now</span>'));
   assert.deepEqual(fs.readdirSync(path.join(s.dir, "v")).sort(), ["after-01.png", "after-02.png"]);
   assert.equal(dataOf(html).okReply, "“Book a room”: looks right.", "the reply claims no fix it did not see");
   assert.match(fixShareReport(s)[0], /no run from before the fix was recorded/);
@@ -238,10 +238,17 @@ test("the headline is a sure sentence or the plain question: a step's name is tu
     fs.writeFileSync(g, fs.readFileSync(g, "utf8").replace(/"Save the booking"/g, '"Checkout"'));
   }
   const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
-  assert.equal(s.view.headline, "Did the fix hold?");
+  // No sentence in the step's name, and notes that are not a count and an amount: plainly, by the test's name.
+  assert.equal(s.view.headline, "Book a room works again.");
   assert.equal(s.view.line, "Before the fix: the new booking is not in the list. After it: saved and listed.");
-  assert.equal(s.view.okReply, "“Book a room”: looks right.", "a question is never put in the reply");
-  assert.equal(s.view.fixedAt, -1);
+  assert.equal(s.view.okReply, "“Book a room”: looks right. Book a room works again.");
+  // A fix that held never asks whether it held.
+  for (const d of [before.dir, path.join(root, "outputs", "watch", "book-2")]) {
+    const f = path.join(d, "steps.json");
+    fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/"Saved and listed"/g, '""'));
+  }
+  const q = buildFixShare({ root, outRoot: out(root), journey: "book" });
+  assert.equal(q.view.headline, "Book a room works again.");
 });
 
 test("How it works tells the two runs apart: the date once, the seconds when the minutes are the same", () => {
@@ -442,6 +449,10 @@ test("the page works from disk and over http: pictures load, nothing outside is 
       await page.keyboard.press("Escape");
       // Play goes through both runs from the start; Pause while it plays; only a run to its end earns Replay.
       // Slow enough to follow, measured: a step holds about 3.8 s; the step where the runs differ, 6 s.
+      // One line under both windows says what the step shows, and the clock counts the whole of Play.
+      assert.match((await page.textContent("#caption"))!, /^Save the booking: before the fix, the new booking is not in the list; after it, saved and listed\.$/);
+      assert.match((await page.textContent("#clock"))!, /^\d:\d\d \/ \d:\d\d$/);
+      const cam = await page.$eval("#afterZoom", (e) => (e as HTMLElement).style.transform);
       await page.click("#play");
       const t0 = Date.now();
       assert.equal(await name(), "Open Rooms");
@@ -450,15 +461,18 @@ test("the page works from disk and over http: pictures load, nothing outside is 
       await page.waitForFunction(() => document.querySelector(".stop[aria-current=step]")!.getAttribute("title") === "Save the booking", null, { timeout: 6000 });
       const first = Date.now() - t0;
       assert.ok(first > 3400 && first < 4600, `the first step held ${first} ms`);
-      // The cursor goes to what the step pressed on the screen before it, in both windows, and clicks.
-      await page.waitForSelector("#afterCursor.on", { timeout: 2000 });
+      // Split Click: one amber cursor comes in, splits into one per window, and both press what the step pressed.
+      await page.waitForSelector("#splitCursor.on", { timeout: 2000 });
+      await page.waitForSelector("#afterCursor.on", { timeout: 2500 });
       await page.waitForSelector("#beforeCursor.on", { timeout: 2000 });
-      await page.waitForSelector("#afterCursor.click", { timeout: 2000 });
-      assert.equal(await page.$eval("#afterCursor", (e) => (e as HTMLElement).style.left), "50%");
-      // Then the difference comes forward: dimmed around, zoomed in, and it holds.
+      await page.waitForSelector("#afterCursor.click", { timeout: 2500 });
+      const inside = await page.evaluate(() => { const c = document.getElementById("afterCursor")!.getBoundingClientRect(), w = document.getElementById("afterShell")!.getBoundingClientRect(); return c.left >= w.left && c.left <= w.right && c.top >= w.top && c.top <= w.bottom; });
+      assert.ok(inside, "the after window's cursor presses inside the after window");
+      await page.waitForSelector("#afterMarks .acted", { timeout: 2000 });
+      // Then the difference comes forward and holds; the camera, chosen once, never moved.
       await page.waitForSelector("#afterShell.spotlit", { timeout: 3000 });
       const t1 = Date.now();
-      assert.match((await page.$eval("#afterZoom", (e) => (e as HTMLElement).style.transform)), /scale\((1\.[2-9]|2)/);
+      assert.equal(await page.$eval("#afterZoom", (e) => (e as HTMLElement).style.transform), cam, "a fixed camera: no zooming in and out");
       assert.ok(await page.$eval("#afterSpot", (e) => e.classList.contains("on")));
       await page.waitForFunction(() => document.getElementById("play")!.textContent!.trim() === "Replay", null, { timeout: 9000 });
       const held = Date.now() - t1;
@@ -481,4 +495,49 @@ test("the page works from disk and over http: pictures load, nothing outside is 
     await browser.close();
     srv.close();
   }
+});
+
+test("a cart whose steps are counts: the headline, the line under it and the bar all speak of the same step, as plain sentences, from the notes alone", () => {
+  assert.deepEqual(amountNote("3 plants: $114.00"), { label: "3 plants", value: "$114.00" });
+  assert.deepEqual(amountNote("3 plants: $38.00, not $114.00"), { label: "3 plants", value: "$38.00" });
+  assert.equal(amountNote("Saved and listed"), null);
+  assert.equal(amountCaption("3 plants: $38.00, not $114.00", "3 plants: $114.00"), "Before the fix, 3 plants came to $38.00; after it, $114.00.");
+  const root = workspace();
+  const notes = (r: string[]) => r;
+  void notes;
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "pass"]);
+  // The steps are counts, and their notes say the subtotal, as a cart test writes them.
+  for (const [d, failed] of [[path.join(root, "outputs", "watch", "book-1"), true], [path.join(root, "outputs", "watch", "book-2"), false]] as const) {
+    for (const f of ["steps.json", "snapshots.json"]) {
+      const file = path.join(d, f);
+      const x = JSON.parse(fs.readFileSync(file, "utf8")) as { intent: string; note?: string }[];
+      x[0].intent = "1 item"; x[1].intent = "2 items";
+      if (f === "steps.json") { x[0].note = "1 item: $34.00"; x[1].note = failed ? "2 items: $34.00, not $68.00" : "2 items: $68.00"; }
+      fs.writeFileSync(file, JSON.stringify(x));
+    }
+  }
+  const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
+  assert.equal(s.view.headline, "Book a room is right again: 2 items come to $68.00.");
+  assert.equal(s.view.line, "Before the fix, 2 items came to $34.00 instead of $68.00.");
+  assert.equal(s.view.steps[s.view.start].name, "2 items", "the page opens on the step the headline is about");
+  assert.equal(s.view.steps[s.view.start].caption, "Before the fix, 2 items came to $34.00; after it, $68.00.");
+  assert.doesNotMatch(`${s.view.headline} ${s.view.line} ${s.view.steps[s.view.start].caption}`, /:[^:]*:/, "no doubled colons");
+  // What Copy the line puts into an e-mail.
+  assert.equal(`${s.view.headline} The before and after are attached.`, "Book a room is right again: 2 items come to $68.00. The before and after are attached.");
+});
+
+test("the line under the headline says what was wrong in the test's own words, never a count or a status chip the page showed", () => {
+  const root = workspace();
+  const before = run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "pass"]);
+  // The page before the fix showed a count chip the page after it did not: it is never what was wrong.
+  const f = path.join(before.dir, "snapshots.json");
+  const x = JSON.parse(fs.readFileSync(f, "utf8")) as Snapshot[];
+  x[1].text = ["Your bookings", "4 coming up · Maya Okafor", "Save the booking"];
+  x[1].items = [{ box: { x: 0.1, y: 0.1, width: 0.3, height: 0.05 }, tag: "h2" }, { box: { x: 0.1, y: 0.16, width: 0.3, height: 0.04 }, tag: "span" }, { box: { x: 0.1, y: 0.3, width: 0.3, height: 0.05 }, tag: "p" }];
+  fs.writeFileSync(f, JSON.stringify(x));
+  const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
+  assert.equal(s.view.line, "Before the fix: the new booking is not in the list. After it: saved and listed.");
+  assert.doesNotMatch(s.view.line ?? "", /coming up|Maya/);
 });

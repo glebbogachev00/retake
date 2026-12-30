@@ -215,7 +215,7 @@ test("the window: one outage is one problem with Check again as its move; the pr
   assert.equal(await w.pg.locator(".ins-row").count(), 0, "the three tests it stopped are not listed again, one row each");
   assert.equal(await w.pg.locator(".ins-big").count(), 0);
   assert.deepEqual(await w.pg.$$eval(".go", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Check again"], "its one move");
-  assert.deepEqual(await text(w.pg, ".ins-reads.two > div"), ["Checkedtoday at 16:23", "Next checkWhen you check again"]);
+  assert.deepEqual(await text(w.pg, ".ins-reads.one > div"), ["Checkedtoday at 16:23"]);
   // The tests are fine: the outage stopped them before they could start, and each card says so, with no blank frame.
   assert.deepEqual(await text(w.pg, ".tcard .s"), ["Couldn’t start", "Couldn’t start", "Couldn’t start"]);
   // Check again runs the project from the window, and the panel says it has started.
@@ -460,7 +460,8 @@ test("a test's card shows where it landed: after “Sign in”, the page signing
   await routes.handleApi({ method: "GET" } as import("node:http").IncomingMessage, res, u, u.pathname, async () => "{}");
   const run = JSON.parse(body).run as { name: string; pic: { src: string } | null }[];
   assert.equal(run.find((x) => x.name === "sign-in")!.pic!.src, "/watch-files/sign-in-run/snapshots/step-01.png", "the screen once signing in was done");
-  assert.equal(run.find((x) => x.name === "rooms")!.pic!.src, "/watch-files/rooms-run/shots/step-01.jpg", "a failure keeps the picture of where it stopped");
+  // Where it stopped is the screen when the step failed (its kept result), not the one it began on.
+  assert.equal(run.find((x) => x.name === "rooms")!.pic!.src, "/watch-files/rooms-run/snapshots/step-01.png", "a failure keeps the picture of where it stopped");
 });
 
 test("the window's Share box: the link works on this Mac, the folder is a button, notes say what they add, and making it again says it replaced the page", { timeout: 60_000 }, async () => {

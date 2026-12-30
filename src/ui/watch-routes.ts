@@ -67,9 +67,9 @@ import {
   appendFlag, isSpeed, queueStatus, readFlagsIn, readMeta, readSteps, requestTimelines, runFix, safeId, stepAt, unsent, updateFlag, writeFlagsIn,
   writeFixRequest, writeReport, type FlagRecord, type RequestTimeline, type Speed,
 } from "../watch/session.js";
-import { acceptLast, baselineDir, journeyNameOk, journeyStates, landedShot, listJourneys, momentOf, problemOf, readBaseline, readLast, readSnapshots, shortDate, summaryLine, TRIED_BY_HAND, TRIED_BY_RETAKE, TRIED_RE, whenWord, type RunRecord } from "../watch/journey-store.js";
+import { acceptLast, baselineDir, emptyScreen, journeyNameOk, journeyStates, landedShot, listJourneys, momentOf, problemOf, readBaseline, readLast, readSnapshots, shortDate, summaryLine, TRIED_BY_HAND, TRIED_BY_RETAKE, TRIED_RE, whenWord, type RunRecord } from "../watch/journey-store.js";
 import { describeChange, maskEmails, shownStep } from "../watch/compare.js";
-import { groupName } from "../watch/names.js";
+import { groupName, siteName as siteNameOf } from "../watch/names.js";
 import { listProjects, projectFolder, projectForSite, projectOfJourney } from "../watch/projects.js";
 import { fixedOf, outageOf, passedAfter, stepsOf } from "../watch/outcome.js";
 import { readRuns, type Baseline } from "../watch/journey-store.js";
@@ -92,13 +92,15 @@ type SuggestJob = {
   /** What it is doing, in a line, while it works. */
   line: string;
   /** How far it has got: pages looked at; while adding, which test of how many is on its first run. */
-  pages?: number; choosing?: boolean; adding?: { n: number; total: number; title: string };
+  pages?: number; choosing?: boolean; adding?: { n: number; total: number; title: string; since?: number };
   /** A test being written from the person's own words, and why the last one could not be. */
   describing?: boolean; describeError?: string | null;
   exploration: Exploration | null;
   suggestion: Suggestion | null;
   signInError: string | null;
   results: Added[] | null;
+  /** The project the picked tests go into, once Add was pressed: the window goes there when they are in. */
+  addedTo?: { id: string; name: string } | null;
   error: string | null;
   at: number;
 };
@@ -106,19 +108,37 @@ type SuggestJob = {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /** The AI set up on this Mac that suggestions and new tests use, in plain words; null when there is none.
-    Read once: it is what `describe` uses, by the same rule. */
-let aiCached: { name: string | null; at: number } | null = null;
+    Read once a minute: it is what `describe` uses, by the same rule. A coding agent that is there but not
+    signed in is not an AI anyone can use: it is named apart (`aiSignIn`), so the window can say so and
+    offer its sign-in, rather than claim an AI that will not answer. */
+let aiCached: { name: string | null; signIn: "claude-code" | "codex" | null; at: number } | null = null;
 let aiLoading = false;
 const AI_WORDS: Record<string, string> = { "claude-code": "Claude Code", codex: "Codex", groq: "Groq", mistral: "Mistral", local: "The local model" };
-/** undefined while it is still being found out: the window then names nothing rather than guess. */
-function aiName(): string | null | undefined {
-  if (!aiLoading && (!aiCached || Date.now() - aiCached.at > 60_000)) {
-    aiLoading = true;
-    void import("../describe.js").then((m) => { const p = m.pickProvider(); aiCached = { name: p ? AI_WORDS[p.name] ?? p.name : null, at: Date.now() }; })
-      .catch(() => { aiCached = { name: null, at: Date.now() }; }).finally(() => { aiLoading = false; });
-  }
-  return aiCached ? aiCached.name : undefined;
+/** Is this coding agent signed in? Asked of the agent itself, off the window's thread. */
+const agentSignedIn = (provider: "claude-code" | "codex", bin: string) => new Promise<boolean>((done) => {
+  const args = provider === "claude-code" ? ["auth", "status"] : ["login", "status"];
+  execFile(bin, args, { timeout: 10_000, encoding: "utf8" }, (_e, out) => {
+    const said = String(out || "");
+    if (provider === "claude-code") { try { done(JSON.parse(said).loggedIn === true); } catch { done(false); } }
+    else done(/^\s*logged in/im.test(said));
+  });
+});
+function refreshAi(): void {
+  if (aiLoading || (aiCached && Date.now() - aiCached.at < 60_000)) return;
+  aiLoading = true;
+  void import("../describe.js").then(async (m) => {
+    const p = m.pickProvider();
+    const cli = p && (p.name === "claude-code" || p.name === "codex") ? p.name : null;
+    const ok = !cli || (await agentSignedIn(cli as "claude-code" | "codex", p!.baseUrl));
+    aiCached = { name: p && ok ? AI_WORDS[p.name] ?? p.name : null, signIn: cli && !ok ? (cli as "claude-code" | "codex") : null, at: Date.now() };
+  }).catch(() => { aiCached = { name: null, signIn: null, at: Date.now() }; }).finally(() => { aiLoading = false; });
 }
+/** undefined while it is still being found out: the window then names nothing rather than guess. */
+function aiName(): string | null | undefined { refreshAi(); return aiCached ? aiCached.name : undefined; }
+/** The coding agent that is here but signed out, when that is why there is no AI. */
+function aiSignIn(): "claude-code" | "codex" | null { refreshAi(); return aiCached ? aiCached.signIn : null; }
+/** Signed in just now: ask again at once rather than in a minute. */
+export function forgetAi(): void { aiCached = null; }
 export const FIX_UNDO_MS = 10_000;
 /** A script that has said nothing for this long has died without ending. */
 const GONE_MS = 45_000;
@@ -293,6 +313,10 @@ function sessionPic(dir: string, id: string, steps = readSteps(dir)): Pic | null
   const frames = nearestFrames(dir, steps, want.n);
   const landed = failed ? null : landedShot(dir, steps);
   if (landed && frameOk(dir, landed)) return picOf(dir, id, landed, frames, [], null);
+  // The step that failed, as it looked when it failed (its own picture is from when it began: often the
+  // page before, a sign-in form where the broken save should be).
+  const broke = failed ? readSnapshots(dir).find((x) => x.n === failed.n && !emptyScreen(x)) : null;
+  if (broke && frameOk(dir, broke.shot)) return picOf(dir, id, broke.shot, frames, [], "fail");
   if (!frames.length) return null;
   return picOf(dir, id, frames[0], frames, [], failed ? "fail" : null);
 }
@@ -379,11 +403,11 @@ export function watchRoutes(deps: WatchDeps) {
     const dir = dirFor(id);
     if (!dir) return null;
     type Note = { note?: string; kind?: string; time?: string; at?: string; url?: string; screenshot?: string | null; step?: { n: number; intent: string } | null };
-    let brief: { title?: string; at?: string; notes?: Note[]; spotted?: { project?: string; all?: boolean } } = {};
+    let brief: { title?: string; at?: string; notes?: Note[]; spotted?: { project?: string; all?: boolean }; vandal?: { project?: string } } = {};
     try { brief = JSON.parse(fs.readFileSync(path.join(dir, `${t.request}.json`), "utf8")); } catch { /* the queue line alone */ }
     const notes = brief.notes ?? [];
     const journey = journeyOfDir(dir);
-    const project = brief.spotted?.project ?? (journey ? projectOfJourney(listProjects(deps.root), journey)?.id ?? null : null);
+    const project = brief.spotted?.project ?? brief.vandal?.project ?? (journey ? projectOfJourney(listProjects(deps.root), journey)?.id ?? null : null);
     const sessionTitle = maskEmails(brief.title ?? readMeta(dir)?.title ?? id);
     const firstLine = (s: string) => { const m = /^(.+?[.!?])(\s|$)/.exec(s); return (m ? m[1] : s).replace(/\.$/, ""); };
     const said = (n: Note) => {
@@ -400,7 +424,7 @@ export function watchRoutes(deps: WatchDeps) {
     const places = notes.map((n) => ({ text: maskEmails(said(n)), step: n.step?.n ?? null, intent: n.step ? maskEmails(n.step.intent) : null, time: n.time ?? null, href: fs.existsSync(path.join(dir, "session.json")) ? `/watch/${id}${clockSec(n.time) !== null ? `?t=${clockSec(n.time)}` : ""}` : null, pic: notePic(id, n.screenshot) }));
     return {
       session: id, request: t.request, what: maskEmails(what), sessionTitle, journey, project, notes: t.notes || notes.length, state: t.state,
-      times: [t.times[0] ?? brief.at ?? null, ...t.times.slice(1)], pr: t.pr, spotted: !!brief.spotted || !!spotTitle,
+      times: [t.times[0] ?? brief.at ?? null, ...t.times.slice(1)], pr: t.pr, spotted: !!brief.spotted || !!spotTitle, vandal: !!brief.vandal,
       pic: places.find((x) => x.pic)?.pic ?? (journey ? journeyPic(readLast(deps.root, journey)) : null),
       href: `/watch/request?s=${encodeURIComponent(id)}&r=${encodeURIComponent(t.request)}`, places,
     };
@@ -418,7 +442,8 @@ export function watchRoutes(deps: WatchDeps) {
     // A request about a test that passes again since it was saved is fixed, whoever fixed it: it says so, and
     // never sits open above the passing run.
     const passesAgain = (r: NonNullable<ReturnType<typeof requestView>>) => {
-      if (r.state === "fixed" || !r.journey || !r.times[0]) return r;
+      // What Vandal broke happens off the test's happy path: the test passing again says nothing about it.
+      if (r.state === "fixed" || !r.journey || !r.times[0] || r.vandal) return r;
       // Passed at any run after it was saved: answered, even if a later outage stopped it again.
       const since = passedAfter(deps.root, r.journey, r.times[0]);
       return since ? { ...r, state: "fixed" as const, times: [r.times[0], r.times[1], r.times[2], since], passesAgain: true } : r;
@@ -440,7 +465,7 @@ export function watchRoutes(deps: WatchDeps) {
     const rows = mine.map((j) => {
       const file = files.get(j.name)!;
       const g = gate(deps.root, { name: j.name, file });
-      if (!g.run && g.origin && spaceAnswer(deps.root, g.origin) === null && !ask) ask = { url: g.origin, question: spaceQuestion(g.origin) };
+      if (!g.run && g.origin && spaceAnswer(deps.root, g.origin) === null && !ask) ask = { url: g.origin, question: spaceQuestion(g.origin, chosen?.name ?? null) };
       let title = j.title;
       if (title === j.name) { try { title = journeyMeta(fs.readFileSync(file, "utf8")).title ?? j.title; } catch { /* the name */ } }
       const look = glance(j.last);
@@ -549,6 +574,8 @@ export function watchRoutes(deps: WatchDeps) {
       story,
       outage,
       appName,
+      // The address the project's tests are about, for the Demos tab to start from.
+      appUrl: (() => { const u = run.map((x) => x.url).find((x) => !!x); try { return u ? new URL(u).origin : null; } catch { return null; } })(),
       // What was spotted in the interface: one quiet line under the sentence, or nothing.
       spotted: (() => { try { const f = chosen ? spotProjectCached(deps.root, chosen).findings : []; return { count: f.length, line: spottedLine(f.length), first: f[0]?.title ? maskEmails(f[0].title) : null }; } catch { return { count: 0, line: null, first: null }; } })(),
     };
@@ -625,9 +652,30 @@ export function watchRoutes(deps: WatchDeps) {
       job.phase = "ready";
     } catch (e) { job.phase = "error"; job.error = (e as Error).message.split("\n")[0]; }
   }
+  /** What to call the app being added: its own name, once its pages have been seen, else its address. */
+  const appName = (j: SuggestJob) => j.exploration ? siteNameOf(j.exploration) : null;
+  /** The first run being made now, as its newest picture: the session folder begun last since the adding
+      started, and the newest frame it has kept. Watching it is seeing it, without slowing it down. */
+  const addingPic = (j: SuggestJob): string | null => {
+    if (j.phase !== "adding" || !j.adding?.since) return null;
+    try {
+      const base = path.join(deps.outRoot(), "watch");
+      const dirs = fs.readdirSync(base).filter((d) => safeId(d)).map((d) => ({ d, t: fs.statSync(path.join(base, d)).birthtimeMs })).filter((x) => x.t >= j.adding!.since! - 1000).sort((a, b) => b.t - a.t);
+      for (const { d } of dirs.slice(0, 3)) {
+        // Only the test being made now: a picture from the one before it would say the wrong thing.
+        if (j.adding.title && readMeta(path.join(base, d))?.title !== j.adding.title) continue;
+        const shots = path.join(base, d, "shots");
+        const files = fs.existsSync(shots) ? fs.readdirSync(shots).filter((f) => /\.(jpe?g|png)$/i.test(f)).map((f) => ({ f, t: fs.statSync(path.join(shots, f)).mtimeMs })).sort((a, b) => b.t - a.t) : [];
+        if (files.length) return `/watch-files/${d}/shots/${files[0].f}`;
+      }
+    } catch { /* nothing to show yet */ }
+    return null;
+  };
   const jobView = (j: SuggestJob) => ({
-    id: j.id, origin: j.origin, host: j.host, phase: j.phase, line: j.line, error: j.error, signInError: j.signInError,
-    pages: j.pages ?? 0, choosing: !!j.choosing, adding: j.adding ?? null, ai: aiName(), describing: !!j.describing, describeError: j.describeError ?? null,
+    livePic: addingPic(j),
+    addedTo: j.addedTo ?? null,
+    id: j.id, origin: j.origin, host: appName(j) ?? j.host, phase: j.phase, line: j.line, error: j.error, signInError: j.signInError,
+    pages: j.pages ?? 0, choosing: !!j.choosing, adding: j.adding ?? null, ai: aiName(), aiSignIn: aiSignIn(), describing: !!j.describing, describeError: j.describeError ?? null,
     signIn: j.exploration?.signIn ?? null, signedIn: j.exploration?.signedIn ?? false, by: j.suggestion?.by ?? null,
     proposals: (() => {
       const all = (j.suggestion?.proposals ?? []).map((p) => {
@@ -649,10 +697,10 @@ export function watchRoutes(deps: WatchDeps) {
       }
       return all;
     })(),
-    testSpace: spaceAnswer(deps.root, j.origin), question: spaceQuestion(j.origin),
+    testSpace: spaceAnswer(deps.root, j.origin), question: spaceQuestion(j.origin, appName(j)),
     results: j.results,
     // The project its journeys go in: decided when the site is already watched, else asked.
-    ...(() => { const w = projectForSite(deps.root, j.origin); return { projectDecided: w.existing ? { id: w.existing.id, name: w.existing.name } : null, newProject: w.fresh, projects: listProjects(deps.root).map((x) => ({ id: x.id, name: x.name })) }; })(),
+    ...(() => { const w = projectForSite(deps.root, j.origin, appName(j)); return { projectDecided: w.existing ? { id: w.existing.id, name: w.existing.name } : null, newProject: w.fresh, projects: listProjects(deps.root).map((x) => ({ id: x.id, name: x.name })) }; })(),
   });
 
   function state(id: string) {
@@ -689,7 +737,8 @@ export function watchRoutes(deps: WatchDeps) {
   function list() {
     let ids: string[] = [];
     try { ids = fs.readdirSync(watchRoot()).filter((x) => safeId(x)); } catch { /* none yet */ }
-    for (const id of live.keys()) if (!ids.includes(id)) ids.push(id);
+    // Vandal's attempts are its own scratch (outputs/.vandal/): shown live on its screen, never listed as sessions.
+    for (const [id, l] of live) if (!ids.includes(id) && !l.dir.includes(`${path.sep}.vandal${path.sep}`)) ids.push(id);
     return ids.map((id) => {
       const dir = dirFor(id);
       const meta = dir ? readMeta(dir) : null;
@@ -1132,19 +1181,20 @@ export function watchRoutes(deps: WatchDeps) {
       const pick = (b.pick ?? []).filter((n) => Number.isInteger(n) && n >= 1 && n <= (job.suggestion?.proposals.length ?? 0));
       if (!job.suggestion || !pick.length) return json(res, 400, { error: "Tick at least one." });
       // Which project: the one already watching this site, else the person's pick, else a new one for it.
-      const w = projectForSite(deps.root, job.origin);
+      const w = projectForSite(deps.root, job.origin, appName(job));
       const picked = w.existing ?? listProjects(deps.root).find((x) => x.id === b.project) ?? null;
       const folder = projectFolder(deps.root, picked ?? w.fresh, !picked);
+      job.addedTo = { id: (picked ?? w.fresh).id, name: (picked ?? w.fresh).name };
       job.phase = "adding"; job.line = "";
       void (async () => {
         try {
           const { addJourneys } = await import("../watch/suggest.js");
           // Each test's first run, counted: "2 of 3". The line only ever moves on, never back to an earlier stage.
-          job.adding = { n: 0, total: pick.length, title: "" };
+          job.adding = { n: 0, total: pick.length, title: "", since: Date.now() };
           job.results = await addJourneys({ root: deps.root, out: deps.outRoot(), suggestion: job.suggestion!, pick, folder, log: (l) => {
             job.line = l.replace(/^[▶✓✗]\s*/, "");
             const m = /^▶ (.+): its first run$/.exec(l);
-            if (m && job.adding) job.adding = { n: Math.min(job.adding.total, job.adding.n + 1), total: job.adding.total, title: m[1] };
+            if (m && job.adding) job.adding = { n: Math.min(job.adding.total, job.adding.n + 1), total: job.adding.total, title: m[1], since: job.adding.since };
           } });
           job.phase = "done";
           deps.activity("journeys-added", { origin: job.origin, added: job.results.filter((r) => r.added).map((r) => r.name) });

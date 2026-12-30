@@ -1,0 +1,130 @@
+/* Vandal's screen (src/ui/vandal.js), in Retake's own look: paper, ink and amber, with one stamp ink for every
+   verdict (Retake's REC red). Held and Broke are told apart by their word, never by their colour. */
+.vd { --vd-ink: var(--rec); max-width: 980px; margin: 0 auto; padding: 36px 32px 120px; }
+.vd .back { margin-bottom: 18px; }
+.vd .rt-label i.dot { background: var(--rec); }
+.vd-h { font-size: 34px; font-weight: 650; letter-spacing: -.025em; line-height: 1.12; margin: 14px 0 0; text-wrap: balance; }
+.vd-h2 { font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
+.vd-h3 { font-size: 20px; font-weight: 650; letter-spacing: -.015em; margin: 0 0 14px; }
+.vd-line { font-size: 17px; color: var(--muted); max-width: 40em; margin-top: 14px; text-wrap: pretty; }
+.vd-small { font-size: var(--small); color: var(--muted); margin-top: 14px; }
+.vd-wait { margin-top: 6px; }
+.vd-dim { color: var(--muted); }
+.vd-moves { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 26px; }
+.vd-moves .rt-btn.go { min-height: 46px; padding: 12px 22px; font-size: 15px; }
+.vd-left { font-size: var(--small); color: var(--muted); margin-top: 18px; max-width: 46em; }
+.vd-said { font-size: var(--small); color: var(--muted); }
+.vd-said:empty { display: none; }
+.vd-top { display: flex; align-items: center; gap: 18px; justify-content: space-between; margin-bottom: 14px; }
+.vd-top .vd-tally { margin-left: auto; }
+.vd-tally { font: 600 13px/1 var(--mono); letter-spacing: .04em; color: var(--ink); }
+
+/* ---------- the stamp: one ink, a little crooked, pressed on when it lands ---------- */
+.vd-stamp { display: inline-block; flex: none; font: 800 11px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--vd-ink);
+  border: 2px solid currentColor; border-radius: 4px; padding: 4px 7px 3px; transform: rotate(-4deg); opacity: .92; mix-blend-mode: multiply; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .vd-stamp { mix-blend-mode: normal; } }
+:root[data-theme="dark"] .vd-stamp { mix-blend-mode: normal; }
+.vd-stamp[data-verdict="held"], .vd-stamp[data-verdict="fixed"] { transform: rotate(3deg); }
+.vd-stamp[data-verdict="still"] { white-space: nowrap; }
+@keyframes vd-press { 0% { transform: scale(1.7) rotate(-9deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1) rotate(-4deg); opacity: .92; } }
+.vd-row:last-child .vd-stamp { animation: vd-press .26s cubic-bezier(.2,.8,.2,1) both; }
+
+/* ---------- the app, live: framed on where things happen; never a blank pane between tries ---------- */
+.vd-frame { position: relative; border-radius: 10px; overflow: hidden; background: var(--soft); border: 1px solid var(--line-dark); box-shadow: var(--shadow); aspect-ratio: 16 / 10; }
+.vd-app { display: block; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.vd-app-wait { display: grid; place-items: center; color: var(--muted); font-size: var(--small); background: var(--soft); }
+.vd-frame img.vd-app.next { opacity: 0; }
+.vd-frame img.vd-app[style] { max-width: none; }
+.vd-now { margin-top: 18px; font-size: 18px; min-height: 1.5em; }
+.vd-now.typed { color: var(--ink); }
+.vd-caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -.15em; background: var(--amber); animation: vd-blink 1s steps(1) infinite; }
+@keyframes vd-blink { 50% { opacity: 0; } }
+
+/* ---------- the ledger: one line per attempt, stamped ---------- */
+.vd-ledger-rows { list-style: none; margin: 18px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.vd-row { display: flex; align-items: center; gap: 16px; justify-content: space-between; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.vd-row .vd-w { color: var(--muted); }
+
+/* ---------- the receipt: a till slip ---------- */
+.vd-slip { width: 100%; max-width: 480px; margin: 0 auto; background: var(--panel); color: var(--ink); font: 13px/1.5 var(--mono); padding: 26px 26px 22px;
+  box-shadow: var(--shadow); position: relative; border-radius: 2px; }
+.vd-slip::before, .vd-slip::after { content: ""; position: absolute; left: 0; right: 0; height: 8px;
+  background: radial-gradient(circle at 6px 0, transparent 5px, var(--panel) 5.5px) 0 0 / 12px 8px repeat-x; }
+.vd-slip::before { top: -7px; transform: scaleY(-1); }
+.vd-slip::after { bottom: -7px; }
+.vd-slip hr { border: 0; border-top: 1px dashed var(--faint); margin: 14px 0; }
+.vd-slip-h { text-align: center; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; font-size: 15px; }
+.vd-c { text-align: center; }
+.vd-counts-line { font-weight: 600; }
+/* Each line: the stamp in its own column, everything it says in the next, indented at every width. */
+.vd-ln { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; padding: 2px 0; }
+.vd-ln > * { grid-column: 2; }
+.vd-ln + .vd-ln { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line-dark); }
+.vd-ln-top { display: contents; }
+.vd-ln-top .vd-stamp { grid-column: 1; min-width: 62px; text-align: center; align-self: baseline; }
+.vd-ln-w { grid-column: 2; align-self: baseline; }
+.vd-ln-w { font-weight: 600; }
+.vd-ln-of { color: var(--muted); }
+.vd-ln .vd-shot { margin: 12px 0 0; }
+.vd-held { color: var(--ink); }
+.vd-total { text-align: center; font-weight: 800; letter-spacing: .08em; font-size: 15px; text-transform: uppercase; padding: 4px 0 2px; }
+.vd-rows { font-family: var(--sans); font-size: var(--small); margin-top: 10px; }
+.vd-ledger.done .vd-moves, .vd-ledger.done > .vd-small, .vd-ledger.done > .vd-left { justify-content: center; text-align: center; max-width: 480px; margin-left: auto; margin-right: auto; }
+.vd-ledger.done .vd-moves { margin-top: 30px; }
+
+/* ---------- a live screenshot: the moment; held, the seconds before it ---------- */
+.vd-shot { position: relative; margin: 0; border-radius: 6px; overflow: hidden; border: 1px solid var(--line-dark); background: var(--soft); cursor: default; user-select: none; -webkit-user-select: none; touch-action: none; }
+.vd-shot.is-live { cursor: pointer; }
+.vd-shot img { display: block; width: 100%; height: auto; }
+.vd-shot .vd-play { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.vd-shot:focus-visible { outline: 2px solid var(--amber-ink); outline-offset: 3px; }
+/* Framed the way the live view was: the app at its own size, nothing cut. */
+.vd-shot.framed { aspect-ratio: 16 / 10; }
+.vd-shot.framed img.vd-still { max-width: none; }
+/* The moment's caption, under its picture: the run is over, so nothing says Live over the app. */
+.vd-hold { margin: 6px 0 0; font: 500 var(--small)/1.35 var(--sans); color: var(--muted); }
+
+/* ---------- the click: corner brackets snap around what was pressed ---------- */
+.vd-press { position: absolute; margin: -5px; padding: 5px; box-sizing: content-box; pointer-events: none; animation: vd-snap .22s cubic-bezier(.2,.8,.2,1) both; }
+.vd-press b { position: absolute; width: 10px; height: 10px; border: 0 solid var(--amber-ink); }
+.vd-press b:nth-child(1) { left: 0; top: 0; border-width: 2px 0 0 2px; }
+.vd-press b:nth-child(2) { right: 0; top: 0; border-width: 2px 2px 0 0; }
+.vd-press b:nth-child(3) { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
+.vd-press b:nth-child(4) { left: 0; bottom: 0; border-width: 0 0 2px 2px; }
+.vd-shot.playing .vd-press, .vd-shot.playing .vd-made { opacity: 0; }
+.vd-made { position: absolute; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--fail) 55%, transparent); border-radius: 3px; pointer-events: none; }
+@keyframes vd-snap { from { transform: scale(1.35); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* ---------- sharing the receipt: the picture first, then where it goes ---------- */
+.vd-share { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--ink) 34%, transparent); display: grid; place-items: center; padding: 24px; }
+.vd-share-in { width: min(680px, 100%); max-height: calc(100vh - 48px); overflow: auto; background: var(--paper); border-radius: 12px; box-shadow: var(--shadow); padding: 22px 24px 20px; }
+.vd-share-img { display: block; width: 100%; max-height: 52vh; object-fit: contain; margin-top: 14px; border-radius: 6px; border: 1px solid var(--line-dark); background: var(--soft); }
+.vd-designs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.vd-design { border: 1px solid var(--line-dark); background: var(--panel); border-radius: 7px; padding: 4px 4px 6px; cursor: pointer; text-align: left; color: var(--muted); font-size: 11px; line-height: 1.25; }
+.vd-design img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; margin-bottom: 5px; }
+.vd-design.on { border-color: var(--ink); color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.vd-design:focus-visible { outline: 2px solid var(--amber-ink); outline-offset: 2px; }
+.vd-shape { display: inline-flex; gap: 2px; margin-top: 10px; background: var(--soft); border-radius: 7px; padding: 2px; }
+.vd-shape button { border: 0; background: none; padding: 6px 12px; border-radius: 5px; font-size: var(--small); color: var(--muted); cursor: pointer; }
+.vd-shape button.on { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.vd-post { display: block; margin-top: 16px; }
+.vd-post textarea { display: block; width: 100%; margin-top: 6px; font: var(--body)/1.45 var(--sans); color: var(--ink); background: var(--panel); border: 1px solid var(--line-dark); border-radius: 8px; padding: 10px 12px; resize: vertical; }
+.vd-share .vd-moves { margin-top: 16px; }
+.vd-share .vd-said { display: block; margin-top: 10px; }
+/* The receipt itself and the moment's clip: quiet words under the picture, for a bug report or a message. */
+.vd-share-rest { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: var(--small); color: var(--muted); }
+.vd-share-rest .rt-quiet { padding: 4px 0; font-size: var(--small); }
+.vd-share-in > .vd-share-rest:nth-child(2) { margin-top: 6px; border-top: 0; padding-top: 0; }
+
+@media (max-width: 600px) {
+  .vd { padding: 24px 16px 88px; }
+  .vd-h { font-size: 27px; }
+  .vd-top { flex-wrap: wrap; }
+  .vd-slip { padding: 22px 16px 18px; }
+  /* The picture and its caption take the slip's full width; the words stay beside the stamp. */
+  .vd-ln .vd-shot, .vd-ln .vd-hold { grid-column: 1 / -1; }
+  .vd-designs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vd-stamp, .vd-caret, .vd-press { animation: none !important; }
+}

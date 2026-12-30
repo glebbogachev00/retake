@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Manifest } from "./manifest.js";
+import { resolve, type Manifest } from "./manifest.js";
 import { canReuse, type Take } from "./record.js";
 
 export const FAST_PATH_TARGET_SEC = 180;
@@ -112,12 +112,17 @@ export function readPreviewReceipt(outDir: string): PreviewReceipt | null {
  */
 export function captureMatchesTake(take: Take | null | undefined, manifest: Manifest, manifestDir = process.cwd()): boolean {
   if (!take?.quality) return false;
-  const normalized = {
-    ...manifest,
-    preset: take.quality.preset,
+  // The take's own preset and size. Where the preset alone already gives that
+  // size (a demo that uses the camera records supersampled, see
+  // CAMERA_SHARPNESS), it is not pinned as an explicit viewport, which would
+  // switch the supersampling off and make an identical capture look different.
+  const base = { ...manifest, preset: take.quality.preset, fps: take.quality.fps } as Manifest;
+  const q = resolve(base);
+  const same = q.viewport.width === take.quality.width && q.viewport.height === take.quality.height && q.scale === take.quality.scale;
+  const normalized = same ? base : {
+    ...base,
     viewport: { width: take.quality.width, height: take.quality.height },
     scale: take.quality.scale,
-    fps: take.quality.fps,
   } as Manifest;
   return canReuse(take, normalized, manifestDir);
 }

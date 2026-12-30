@@ -36,6 +36,8 @@ export type Session = {
 
 const sessions = new Map<string, Session>();
 export const getSession = (id: string) => sessions.get(id);
+/** Agents still working in this window. */
+export const liveSessions = () => [...sessions.values()].filter((s) => !s.done && s.proc).length;
 
 function push(s: Session, type: string, data: unknown) {
   // Keep everything a person might want to re-read; the UI decides what to show.
