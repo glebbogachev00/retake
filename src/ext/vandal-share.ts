@@ -35,6 +35,8 @@ export type ShareData = {
   /** The worst break's kept screenshot, as a data URL, and its height over its width. */
   pic: string; aspect: number;
   damage: string;
+  /** The wink at the end, true to the result. */
+  closer: string;
 };
 
 const esc = (x: string) => x.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]!));
@@ -168,7 +170,7 @@ function tally(d: ShareData, shape: ShareShape): string {
 function dare(d: ShareData, shape: ShareShape): string {
   const { width, height } = SHARE_SIZES[shape];
   const land = shape === "landscape";
-  const line = d.broke ? `${Word(d.held)} held. ${Word(d.broke)} didn't. Tougher than it looks.` : `All ${word(d.held)} held. Vandal gave up.`;
+  const line = d.broke ? `${Word(d.held)} held. ${Word(d.broke)} didn't. ${d.closer}` : `All ${word(d.held)} held. Vandal gave up.`;
   return `<!doctype html><meta charset="utf-8"><style>${BASE(width, height)}
     .big{position:absolute;left:50%;top:${land ? 48 : 230}px;transform:translateX(-50%) rotate(-7deg)}
     .big .stamp{font-size:${land ? 230 : 280}px;line-height:.85;padding:${land ? "20px 70px 12px" : "30px 80px 18px"};border-width:12px;outline-width:4px;outline-offset:10px;border-radius:22px;background:transparent}

@@ -61,16 +61,12 @@
 .vd-ln-top { display: flex; gap: 12px; align-items: baseline; }
 .vd-ln-top .vd-stamp { min-width: 62px; text-align: center; }
 .vd-ln-w { font-weight: 600; }
-.vd-ln-note, .vd-ln-of, .vd-ln .vd-hold, .vd-ln .vd-acts { padding-left: 74px; }
+.vd-ln-note, .vd-ln-of, .vd-ln .vd-hold { padding-left: 74px; }
 .vd-ln-of { color: var(--muted); }
 .vd-ln .vd-shot { margin: 12px 0 0 74px; }
 .vd-held { color: var(--ink); }
 .vd-total { text-align: center; font-weight: 800; letter-spacing: .08em; font-size: 15px; text-transform: uppercase; padding: 4px 0 2px; }
 .vd-rows { font-family: var(--sans); font-size: var(--small); margin-top: 10px; }
-.vd-slip-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; margin-top: 16px; font: var(--small)/1.4 var(--sans); color: var(--muted); }
-.vd-slip-foot .rt-quiet { padding: 4px 2px; font-size: var(--small); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--faint); }
-.vd-slip-foot .vd-gap { margin-left: 14px; }
-.vd-slip-foot .vd-said { flex-basis: 100%; text-align: center; }
 .vd-ledger.done .vd-moves, .vd-ledger.done > .vd-small, .vd-ledger.done > .vd-left { justify-content: center; text-align: center; max-width: 480px; margin-left: auto; margin-right: auto; }
 .vd-ledger.done .vd-moves { margin-top: 30px; }
 
@@ -85,10 +81,6 @@
 .vd-shot.framed img.vd-still { max-width: none; }
 /* The moment's caption, under its picture: the run is over, so nothing says Live over the app. */
 .vd-hold { margin: 6px 0 0; font: 500 var(--small)/1.35 var(--sans); color: var(--muted); }
-.vd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-top: 8px; font-family: var(--sans); font-size: var(--small); }
-.vd-acts .rt-quiet { font-size: var(--small); padding: 6px 0; }
-.vd-acts .vd-send { color: var(--ink); font-weight: 600; }
-.vd-sent { font-size: var(--small); color: var(--pass); font-weight: 600; padding: 6px 0; }
 
 /* ---------- the click: corner brackets snap around what was pressed ---------- */
 .vd-press { position: absolute; margin: -5px; padding: 5px; box-sizing: content-box; pointer-events: none; animation: vd-snap .22s cubic-bezier(.2,.8,.2,1) both; }
@@ -116,13 +108,17 @@
 .vd-post textarea { display: block; width: 100%; margin-top: 6px; font: var(--body)/1.45 var(--sans); color: var(--ink); background: var(--panel); border: 1px solid var(--line-dark); border-radius: 8px; padding: 10px 12px; resize: vertical; }
 .vd-share .vd-moves { margin-top: 16px; }
 .vd-share .vd-said { display: block; margin-top: 10px; }
+/* The receipt itself and the moment's clip: quiet words under the picture, for a bug report or a message. */
+.vd-share-rest { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); font-size: var(--small); color: var(--muted); }
+.vd-share-rest .rt-quiet { padding: 4px 0; font-size: var(--small); }
+.vd-share-in > .vd-share-rest:nth-child(2) { margin-top: 6px; border-top: 0; padding-top: 0; }
 
 @media (max-width: 600px) {
   .vd { padding: 24px 16px 88px; }
   .vd-h { font-size: 27px; }
   .vd-top { flex-wrap: wrap; }
   .vd-slip { padding: 22px 16px 18px; }
-  .vd-ln-note, .vd-ln-of, .vd-ln .vd-hold, .vd-ln .vd-acts { padding-left: 0; }
+  .vd-ln-note, .vd-ln-of, .vd-ln .vd-hold { padding-left: 0; }
   .vd-ln .vd-shot { margin-left: 0; }
   .vd-ln-top .vd-stamp { min-width: 0; }
   .vd-designs { grid-template-columns: repeat(3, minmax(0, 1fr)); }

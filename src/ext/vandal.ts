@@ -237,7 +237,7 @@ export function refuseJourney(root: string, j: { name: string; file: string }): 
   const m = journeyMeta(src);
   if (m.onlyWhenAsked) return "it e-mails real people, so it runs only when you ask for it by name";
   const origin = m.url ? originOf(m.url) : null;
-  if (!origin) return "it doesn't say which app it is about (export const url)";
+  if (!origin) return "it doesn't say which app it tests";
   let host = "";
   try { host = new URL(origin).hostname; } catch { /* checked below */ }
   if (!(LOCAL.test(origin) || isLocalHost(host)) && !isTestSpace(root, origin)) return `${hostName(origin)} is not on this computer and not marked as a test space`;
@@ -805,8 +805,8 @@ async function journeysOf(root: string, pr: Project, skipped: VandalState["skipp
     if (no) { skipped.push({ journey: name, title, why: no, ...(/not marked as a test space/.test(no) && meta.url ? { origin: originOf(meta.url) ?? undefined } : {}) }); continue; }
     let mod: JourneyModule;
     try { mod = (await import(`${pathToFileURL(file).href}?v=${fs.statSync(file).mtimeMs}`)) as JourneyModule; }
-    catch (e) { skipped.push({ journey: name, title, why: `it would not load (${(e as Error).message.split("\n")[0]})` }); continue; }
-    if (typeof mod.default !== "function") { skipped.push({ journey: name, title, why: "it has no default export" }); continue; }
+    catch (e) { skipped.push({ journey: name, title, why: "its file would not open as a test" }); continue; }
+    if (typeof mod.default !== "function") { skipped.push({ journey: name, title, why: "its file has no steps to run" }); continue; }
     const phone = !!mod.viewport && mod.viewport.width <= 480;
     chosen.push({ name, file, title: String(mod.title ?? title), mod, makes: meta.makes, changesData: meta.changesData, origin: originOf(meta.url!)!, phone });
   }
@@ -1018,8 +1018,10 @@ export function receiptCounts(s: Pick<VandalState, "attempts">) {
   return { tried: s.attempts.length, held: c("held"), broke: c("broke"), look: c("look"), fixed: c("fixed") };
 }
 /** The receipt's last line. Nothing broken: Vandal gave up. */
+/** The wink at the end, true to the result: the app held more than it broke, or it did not. */
+export const closer = (broke: number, held: number) => broke < held ? "Tougher than it looks." : "Softer than it looks.";
 export const damageLine = (broke: number, held: number) => broke
-  ? `TOTAL DAMAGE: ${broke} thing${broke === 1 ? "" : "s"} broke. ${held} held. Tougher than it looks.`
+  ? `TOTAL DAMAGE: ${broke} thing${broke === 1 ? "" : "s"} broke. ${held} held. ${closer(broke, held)}`
   : "Vandal gave up. Nothing broke.";
 export function countsLine(c: ReturnType<typeof receiptCounts>): string {
   return [`Tried ${c.tried}`, `Held ${c.held}`, ...(c.fixed ? [`Fixed ${c.fixed}`] : []), ...(c.look ? [`Worth a look ${c.look}`] : []), `Broke ${c.broke}`].join(" · ");
@@ -1175,7 +1177,7 @@ export function worstOf(s: Pick<VandalState, "attempts">): Attempt | null {
 export function postText(s: Pick<VandalState, "attempts" | "name">): string {
   const c = receiptCounts(s);
   const tries = `${c.tried} ${c.tried === 1 ? "try" : "tries"}`;
-  return c.broke ? `Let Vandal loose on ${s.name}. ${tries}, ${c.broke} broke. Tougher than it looks.` : `Let Vandal loose on ${s.name}. ${tries}, nothing broke. Vandal gave up.`;
+  return c.broke ? `Let Vandal loose on ${s.name}. ${tries}, ${c.broke} broke. ${closer(c.broke, c.held + c.fixed)}` : `Let Vandal loose on ${s.name}. ${tries}, nothing broke. Vandal gave up.`;
 }
 
 /** X's compose page with the post filled in (x.com/intent/tweet, its documented web intent). It carries
@@ -1196,7 +1198,7 @@ export function shareData(s: VandalState, vroot: string): ShareData {
     name: s.name, when, tried: c.tried, held: c.held + c.fixed, broke: c.broke,
     breaks: broke.map((a) => ({ label: LABEL[a.shape], note: lineWords(a).note, again: !!a.retry, press: a.press ?? null, onScreen: !!worst && a.journey === worst.journey })),
     heldLabels: s.attempts.filter((a) => statusOf(a) === "held").map((a) => LABEL[a.shape]),
-    pic, aspect: worst?.width && worst.height ? worst.height / worst.width : 0.625, damage: damageLine(c.broke, c.held + c.fixed),
+    pic, aspect: worst?.width && worst.height ? worst.height / worst.width : 0.625, damage: damageLine(c.broke, c.held + c.fixed), closer: closer(c.broke, c.held + c.fixed),
   };
 }
 

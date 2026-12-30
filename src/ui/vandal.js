@@ -66,15 +66,13 @@
       : sentAll ? { kind: 'retry', words: 'Retry what broke' } : { kind: 'again', words: 'Let Vandal loose again' };
     return { ...base, phase: S.phase === 'failed' ? 'failed' : 'done', stopped: S.phase === 'stopped', run: S.run, problem: S.problem || '',
       headline: broke.length ? `Total damage: ${broke.length} thing${broke.length === 1 ? '' : 's'} broke.` : R.damage,
-      receipt: { ...R, lines: R.lines.map(line) }, counts: R.counts, damage: R.damage,
-      // One broken line: Fix it is its Send to agent, so the line does not carry a second one.
-      lineSend: broke.length > 1, sentAll,
+      receipt: { ...R, lines: R.lines.map(line) }, counts: R.counts, damage: R.damage, sentAll,
       after: sentAll ? 'With your agent. Once it is fixed, retry what broke.' : '',
       left: (S.skipped || []).map((k) => `Skipped ${k.title}: ${k.why}.`), move,
-      // Sharing is the person's press, never automatic, and shows the picture before anything leaves.
-      // Every design from the board, Stamped first; nothing chosen is remembered.
-      share: R.designs && R.designs.length ? { designs: R.designs, text: R.post ? R.post.text : '' } : null,
-      quiet: [move.kind !== 'retry' && broke.length ? { kind: 'retry', words: 'Retry what broke' } : null, move.kind !== 'again' ? { kind: 'again', words: 'Let Vandal loose again' } : null].filter(Boolean) };
+      // One next move, and everything else behind one quiet Share: the pictures to post, the receipt to copy
+      // or save, the clip of the moment. Sharing is the person's press, never automatic.
+      share: R.files ? { designs: R.designs || [], text: R.post ? R.post.text : '', files: R.files,
+        clip: (R.lines.find((l) => l.status === 'broke' && l.live && l.live.clip) || {}).n || null } : null };
   }
   function line(l) {
     return { n: l.n, status: l.status, again: !!l.again, label: l.label || l.shape, press: l.press || null, frame: l.frame || null, title: l.title, words: l.words, note: l.note, was: l.was, shape: l.shape, still: l.still || null, width: l.width || 0, height: l.height || 0,
@@ -112,14 +110,6 @@
       + '</figure>'
       + (o.caption === false ? '' : holdLine(c));
   }
-  /** A line's own moves: Send to agent (when Fix all is not the same press), Copy, Copy as clip. */
-  function acts(M, c) {
-    const canSend = c.status === 'look' || (c.status === 'broke' && M.lineSend);
-    const send = c.sent ? '<span class="vd-sent">With your agent</span>' : canSend ? `<button class="rt-quiet vd-send" type="button" data-send="${c.n}">Send to agent</button>` : '';
-    const copy = c.still && c.status !== 'fixed' ? `<button class="rt-quiet" type="button" data-copy="${c.n}">Copy</button>` : '';
-    const clip = c.live && c.live.clip && c.status !== 'fixed' ? `<button class="rt-quiet" type="button" data-clip="${c.n}">Copy as clip</button>` : '';
-    return send || copy || clip ? `<div class="vd-acts">${send}${copy}${clip}<span class="vd-said" data-said="${c.n}" role="status"></span></div>` : '';
-  }
   const moveBtn = (M, cls) => {
     const m = M.move;
     if (m.kind === 'wait') return `<p class="vd-small">${escH(m.words)}.</p>`;
@@ -127,8 +117,7 @@
     if (m.kind === 'stop') return `<button class="rt-quiet vd-stop" type="button" data-move="stop">${escH(m.words)}</button>`;
     return `<button class="rt-btn ${cls || 'go'}" type="button" data-move="${m.kind}"${m.origin ? ` data-origin="${escH(m.origin)}"` : ''}>${escH(m.words)}</button>`;
   };
-  const quietMoves = (M) => (M.quiet || []).map((q) => `<button class="rt-quiet" type="button" data-move="${q.kind}">${escH(q.words)}</button>`).join('');
-  const moves = (M, cls) => `<div class="vd-moves">${moveBtn(M, cls)}${M.share ? '<button class="rt-quiet" type="button" data-move="share">Share</button>' : ''}${quietMoves(M)}<span class="vd-said" data-said="move" role="status"></span></div>${M.after ? `<p class="vd-small">${escH(M.after)}</p>` : ''}`;
+  const moves = (M, cls) => `<div class="vd-moves">${moveBtn(M, cls)}${M.share ? '<button class="rt-quiet" type="button" data-move="share">Share</button>' : ''}<span class="vd-said" data-said="move" role="status"></span></div>${M.after ? `<p class="vd-small">${escH(M.after)}</p>` : ''}`;
   const backLink = (M) => `<a class="back" href="/watch">‹ ${escH(M.name)}</a>`;
   const leftLine = (M) => M.left && M.left.length ? `<p class="vd-left">${escH(M.left.join(' '))}</p>` : '';
   const ledgerRows = (M) => (M.landed || []).map((x) => `<li class="vd-row" data-n="${x.n}"><span class="vd-w">${escH(x.words)}</span>${stamp(x.verdict)}</li>`).join('');
@@ -144,13 +133,10 @@
       + `<p class="vd-ln-top">${stamp(c.again ? 'still' : c.status)}<span class="vd-ln-w">${escH(c.words)}.</span></p>`
       + `${c.was ? `<p class="vd-ln-of">${escH(c.was)}</p>` : ''}<p class="vd-ln-note">${escH(c.note)}</p><p class="vd-ln-of">${escH(c.title)}</p>`
       + (c.status === 'fixed' ? '' : liveShot(M, c, 'full'))
-      + (c.status === 'fixed' ? '' : acts(M, c)) + '</div>').join('');
-    const F = R.files;
-    const out = F ? `<div class="vd-slip-foot"><span>Copy</span>${F.image ? '<button class="rt-quiet" type="button" data-receipt="copy-image">image</button>·' : ''}<button class="rt-quiet" type="button" data-receipt="copy-text">text</button>`
-      + `<span class="vd-gap">Save</span>${F.image ? `<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.png" href="${file(M, F.image)}">image</a>·` : ''}<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.txt" href="${file(M, F.text)}">text</a><span class="vd-said" data-said="receipt" role="status"></span></div>` : '';
+      + '</div>').join('');
     return `<section class="vd-slip" aria-label="Receipt"><p class="vd-slip-h">Vandal</p><p class="vd-c">${escH(M.name)}</p><p class="vd-c vd-dim">${escH(R.when)}</p>`
       + `<hr><p class="vd-c vd-counts-line">${escH(R.countsLine)}</p><hr>${rows}${rows ? '<hr>' : ''}${R.held ? `<p class="vd-held">${escH(R.held)}</p><hr>` : ''}`
-      + `<p class="vd-total">${escH(R.damage)}</p>${M.stopped ? '<p class="vd-c vd-dim">Stopped before the end.</p>' : ''}${R.leftRows ? `<p class="vd-c vd-dim vd-rows">${escH(R.leftRows)}</p>` : ''}${out}</section>`;
+      + `<p class="vd-total">${escH(R.damage)}</p>${M.stopped ? '<p class="vd-c vd-dim">Stopped before the end.</p>' : ''}${R.leftRows ? `<p class="vd-c vd-dim vd-rows">${escH(R.leftRows)}</p>` : ''}</section>`;
   }
 
   // ---------- the screen ----------
@@ -266,65 +252,49 @@
           else { b.disabled = false; say('move', (r && r.error) || 'It could not be sent.'); }
         }
       });
-      root.querySelectorAll('[data-send]').forEach((b) => b.onclick = async (e) => {
-        e.stopPropagation();
-        b.disabled = true;
-        const r = await ctx.api('/api/vandal/send', { project: projectId(), n: Number(b.dataset.send) }).catch(() => null);
-        if (r && r.session) { drawnKey = null; await load(); }
-        else { b.disabled = false; say(b.dataset.send, (r && r.error) || 'It could not be sent.'); }
-      });
-      root.querySelectorAll('[data-copy]').forEach((b) => b.onclick = async (e) => {
-        e.stopPropagation();
-        const img = root.querySelector(`[data-shot="${b.dataset.copy}"] .vd-still`);
-        try {
-          const blob = await fetch(img.src).then((r) => r.blob());
-          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-          say(b.dataset.copy, 'Copied the screenshot.');
-        } catch (err) { say(b.dataset.copy, 'It could not be copied here.'); }
-      });
-      root.querySelectorAll('[data-clip]').forEach((b) => b.onclick = async (e) => {
-        e.stopPropagation();
-        const r = await ctx.api('/api/vandal/copy-clip', { project: projectId(), n: Number(b.dataset.clip) }).catch(() => null);
-        say(b.dataset.clip, r && r.ok ? 'Copied the clip. Paste it anywhere.' : (r && r.error) || 'It could not be copied.');
-      });
-      root.querySelectorAll('[data-receipt]').forEach((b) => b.onclick = async () => {
-        const F = A && A.receipt && A.receipt.files;
-        if (!F) return;
-        const M = model(A);
-        try {
-          if (b.dataset.receipt === 'copy-text') await navigator.clipboard.writeText(A.receipt.text);
-          else { const blob = await fetch(file(M, F.image)).then((r) => r.blob()); await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); }
-          say('receipt', b.dataset.receipt === 'copy-text' ? 'Copied the receipt as text.' : 'Copied the receipt.');
-        } catch (err) { say('receipt', 'It could not be copied here.'); }
-      });
       root.querySelectorAll('.vd-shot.is-live').forEach(holdToPlay);
     }
     /** Share: the picture they are about to post (Stamped first, the other designs one press away), the post's
         words to edit, then X, Copy or Save. Nothing is chosen for them and nothing is remembered. */
     function openShare(M) {
       if (!M.share || root.querySelector('.vd-share')) return;
-      const D = M.share.designs;
-      let design = D[0].id, shape = 'landscape', blob = null;
+      const D = M.share.designs, F = M.share.files;
+      let design = D.length ? D[0].id : null, shape = 'landscape', blob = null;
       const now = () => D.find((x) => x.id === design) || D[0];
-      const src = () => file(M, now()[shape]);
+      const src = () => D.length ? file(M, now()[shape]) : '';
       const warm = () => { blob = null; const want = src(); fetch(want).then((r) => r.blob()).then((b) => { if (want === src()) blob = b; }).catch(() => {}); };
       const box = document.createElement('div');
       box.className = 'vd-share';
       box.setAttribute('role', 'dialog');
       box.setAttribute('aria-label', 'Share the receipt');
-      box.innerHTML = `<div class="vd-share-in"><div class="vd-top"><h2 class="vd-h2">Share the receipt</h2><button class="rt-quiet" type="button" data-share="close">Close</button></div>`
-        + `<p class="vd-small">This is the picture that goes out: only what is on the receipt, secrets still hidden.</p>`
+      const pics = D.length ? `<p class="vd-small">This is the picture that goes out: only what is on the receipt, secrets still hidden.</p>`
         + `<img class="vd-share-img" alt="The share picture" src="${src()}">`
         + `<div class="vd-designs" role="group" aria-label="Design">${D.map((x, i) => `<button type="button" class="vd-design${i ? '' : ' on'}" data-design="${escH(x.id)}" aria-pressed="${i ? 'false' : 'true'}"><img alt="" src="${file(M, x.landscape)}"><span>${escH(x.name)}</span></button>`).join('')}</div>`
         + `<div class="vd-shape" role="group" aria-label="Shape"><button type="button" class="on" data-shape="landscape">Landscape</button><button type="button" data-shape="portrait">Portrait</button></div>`
         + `<label class="vd-post"><span class="rt-label">The post</span><textarea rows="2" maxlength="280">${escH(M.share.text)}</textarea></label>`
-        + `<div class="vd-moves"><button class="rt-btn go" type="button" data-share="x">Post on X</button><button class="rt-quiet" type="button" data-share="copy">Copy image</button><a class="rt-quiet" data-share="save" href="${src()}">Save image</a></div>`
-        + `<p class="vd-said" data-said="share" role="status"></p></div>`;
+        + `<div class="vd-moves"><button class="rt-btn go" type="button" data-share="x">Post on X</button><button class="rt-quiet" type="button" data-share="copy">Copy image</button><a class="rt-quiet" data-share="save" href="${src()}">Save image</a></div>` : '';
+      // The receipt itself, for a bug report or a message, and the moment's clip.
+      const rest = `<div class="vd-share-rest"><span>The receipt</span>${F.image ? '<button class="rt-quiet" type="button" data-receipt="copy-image">Copy image</button>' : ''}<button class="rt-quiet" type="button" data-receipt="copy-text">Copy text</button>`
+        + `${F.image ? `<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.png" href="${file(M, F.image)}">Save image</a>` : ''}<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.txt" href="${file(M, F.text)}">Save text</a>`
+        + `${M.share.clip ? `<button class="rt-quiet" type="button" data-clip="${M.share.clip}">Copy the moment as a clip</button>` : ''}</div>`;
+      box.innerHTML = `<div class="vd-share-in"><div class="vd-top"><h2 class="vd-h2">Share</h2><button class="rt-quiet" type="button" data-share="close">Close</button></div>`
+        + pics + rest + `<p class="vd-said" data-said="share" role="status"></p></div>`;
       root.appendChild(box);
       const img = box.querySelector('.vd-share-img'), save = box.querySelector('[data-share="save"]'), text = box.querySelector('textarea');
       const said = (w) => { box.querySelector('[data-said="share"]').textContent = w; };
-      const show = () => { img.src = src(); save.href = src(); save.download = `vandal-${M.project}-${design}-${shape}.png`; said(''); warm(); };
+      const show = () => { if (!img) return; img.src = src(); save.href = src(); save.download = `vandal-${M.project}-${design}-${shape}.png`; said(''); warm(); };
       show();
+      box.querySelectorAll('[data-receipt]').forEach((b) => b.onclick = async () => {
+        try {
+          if (b.dataset.receipt === 'copy-text') await navigator.clipboard.writeText(A.receipt.text);
+          else { const r = await fetch(file(M, F.image)).then((x) => x.blob()); await navigator.clipboard.write([new ClipboardItem({ 'image/png': r })]); }
+          said(b.dataset.receipt === 'copy-text' ? 'Copied the receipt as text.' : 'Copied the receipt.');
+        } catch (e) { said('It could not be copied here. Save it instead.'); }
+      });
+      box.querySelectorAll('[data-clip]').forEach((b) => b.onclick = async () => {
+        const r = await ctx.api('/api/vandal/copy-clip', { project: projectId(), n: Number(b.dataset.clip) }).catch(() => null);
+        said(r && r.ok ? 'Copied the clip. Paste it anywhere.' : (r && r.error) || 'It could not be copied.');
+      });
       const close = () => { box.remove(); removeEventListener('keydown', esc); };
       const esc = (e) => { if (e.key === 'Escape') close(); };
       addEventListener('keydown', esc);
@@ -341,6 +311,7 @@
       });
       const copy = async () => { const b = blob || await fetch(src()).then((r) => r.blob()); await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); };
       box.querySelector('[data-share="close"]').onclick = close;
+      if (!D.length) return;
       box.querySelector('[data-share="copy"]').onclick = async () => { try { await copy(); said('Image copied.'); } catch (e) { said('It could not be copied here. Save it instead.'); } };
       // X's compose page carries words, not pictures: the picture is copied first, then the page opens with the post.
       box.querySelector('[data-share="x"]').onclick = async () => {

@@ -193,7 +193,9 @@ test("the refusals: nothing remote that is not a test space, nothing that e-mail
   const { root, j } = workspace();
   assert.equal(refuseJourney(root, j("local", 'export const url = "http://127.0.0.1:4431";\nexport const changesData = true;\n')), null);
   assert.match(refuseJourney(root, j("mail", 'export const url = "http://127.0.0.1:4431";\nexport const onlyWhenAsked = true;\n'))!, /e-mails real people/);
-  assert.match(refuseJourney(root, j("nowhere", "export default async () => {};\n"))!, /doesn't say which app/);
+  assert.equal(refuseJourney(root, j("nowhere", "export default async () => {};\n")), "it doesn't say which app it tests");
+  // Reasons a person reads carry no code.
+  for (const why of [refuseJourney(root, j("nowhere2", "export default async () => {};\n"))!]) assert.doesNotMatch(why, /export|const|\(|\)|`/);
   const remote = j("remote", 'export const url = "https://shop.example.com";\n');
   assert.match(refuseJourney(root, remote)!, /not on this computer and not marked as a test space/);
   fs.writeFileSync(path.join(root, "watch", ".spaces.json"), JSON.stringify({ "https://shop.example.com": { test: true, at: "2026-12-30" } }));
@@ -221,12 +223,14 @@ test("the receipt counts only what happened, and ends on its total damage", () =
   assert.deepEqual(receiptCounts(s), { tried: 5, held: 2, broke: 2, look: 1, fixed: 0 });
   const v = receiptView(s);
   assert.equal(v.countsLine, "Tried 5 · Held 2 · Worth a look 1 · Broke 2");
-  assert.equal(v.damage, "TOTAL DAMAGE: 2 things broke. 2 held. Tougher than it looks.");
+  assert.equal(v.damage, "TOTAL DAMAGE: 2 things broke. 2 held. Softer than it looks.");
   assert.deepEqual(v.lines.map((l) => l.status), ["broke", "broke", "look"], "broke first, then worth a look; held is one line");
   assert.equal(v.held, "Held: the reload and no waiting.");
   assert.equal(v.unsent, 2);
   assert.equal(damageLine(0, 6), "Vandal gave up. Nothing broke.");
   assert.equal(damageLine(1, 4), "TOTAL DAMAGE: 1 thing broke. 4 held. Tougher than it looks.");
+  // The wink matches the result: five of six broke is no praise.
+  assert.equal(damageLine(5, 1), "TOTAL DAMAGE: 5 things broke. 1 held. Softer than it looks.");
 });
 
 test("Copy as text: the receipt as a till slip, the counts, each broken line, what held, the total", () => {
@@ -239,7 +243,7 @@ test("Copy as text: the receipt as a till slip, the counts, each broken line, wh
   assert.match(t, /BROKE {2}Double-clicking “Place order” like an\n {7}impatient intern\.\n {7}One go made 2 “Watch check”\.\n {7}Place an order/);
   assert.match(t, /Held: the reload\./);
   const total = lines.findIndex((l) => l.startsWith("TOTAL DAMAGE"));
-  assert.equal(lines.slice(total, total + 2).join(" "), "TOTAL DAMAGE: 1 thing broke. 1 held. Tougher than it looks.");
+  assert.equal(lines.slice(total, total + 2).join(" "), "TOTAL DAMAGE: 1 thing broke. 1 held. Softer than it looks.");
   // Signed by the work at its foot: where it was seen, and a small useretake.app.
   assert.match(t.replace(/\n/g, " "), /Seen in a real browser\. 2 tries, 30 Dec, \d\d:\d\d\. Retake\./);
   assert.equal(lines.at(-1), "useretake.app");
@@ -299,7 +303,7 @@ test("Send to agent and Fix all use Watch's own queue: one session, one request,
 
 test("the post, in Gleb's voice, and X's compose link carrying it", () => {
   const s = stateOf([attempt(1, "double-submit", "broke"), attempt(2, "reload-midway", "held"), attempt(3, "awkward-input", "broke")]);
-  assert.equal(postText(s), "Let Vandal loose on Shop. 3 tries, 2 broke. Tougher than it looks.");
+  assert.equal(postText(s), "Let Vandal loose on Shop. 3 tries, 2 broke. Softer than it looks.");
   assert.equal(postText(stateOf([attempt(1, "reload-midway", "held")])), "Let Vandal loose on Shop. 1 try, nothing broke. Vandal gave up.");
   assert.equal(xIntent("A b. C"), "https://x.com/intent/tweet?text=A%20b.%20C");
   assert.ok(postText(s).length <= 280);
@@ -440,12 +444,11 @@ test("the screen: every state decided, one obvious move, and no versions left", 
   const s = stateOf([attempt(1, "double-submit", "broke", { still: "r/01/still@2x.png", width: 2560, height: 1600, live: { clip: "r/01/live.mp4", frames: [{ file: "r/01/live/001.jpg", t: 0 }], ms: 2600 } }), attempt(2, "reload-midway", "held")]);
   s.receipt = { text: "r/receipt.txt", image: "r/receipt.png", share: Object.fromEntries(SHARE_DESIGNS.map((k) => [k, { landscape: `r/share-${k}-landscape.png`, portrait: `r/share-${k}-portrait.png` }])) };
   const done = V.model({ project: "shop", state: s, receipt: receiptView(s) });
-  assert.equal(done.share.text, "Let Vandal loose on Shop. 2 tries, 1 broke. Tougher than it looks.");
+  assert.equal(done.share.text, "Let Vandal loose on Shop. 2 tries, 1 broke. Softer than it looks.");
   // Stamped first; the other four one press away; nothing chosen for them.
   assert.deepEqual(done.share.designs.map((x: { id: string }) => x.id), ["stamped", "evidence", "tally", "dare", "midair"]);
   assert.equal(done.phase, "done");
   assert.equal(done.move.words, "Fix it", "one broken line: Fix it is its Send to agent");
-  assert.equal(done.lineSend, false);
   const two = stateOf([...s.attempts, attempt(3, "awkward-input", "broke")]);
   assert.equal(V.model({ project: "shop", state: two, receipt: receiptView(two) }).move.words, "Fix all 2");
   const held = stateOf([attempt(1, "reload-midway", "held")]);
@@ -463,7 +466,7 @@ test("the screen: every state decided, one obvious move, and no versions left", 
   assert.match(r, /data-verdict="broke"/, "what landed, stamped");
   assert.match(r, /data-move="stop"/, "a way out");
   const d = V.view(done);
-  assert.match(d, /TOTAL DAMAGE: 1 thing broke\. 1 held\. Tougher than it looks\./, "the receipt's total");
+  assert.match(d, /TOTAL DAMAGE: 1 thing broke\. 1 held\. Softer than it looks\./, "the receipt's total");
   assert.match(d.replace(/<[^>]+>/g, ""), /Tried 2\s*·\s*Held 1\s*·\s*Broke 1/, "the counts");
   assert.match(d, /still%402x\.png/, "the 2× screenshot");
   assert.match(d, /data-frames=/, "the live screenshot");
@@ -472,9 +475,12 @@ test("the screen: every state decided, one obvious move, and no versions left", 
   assert.match(d, /<p class="vd-hold">Hold to play the moment it broke · 2\.6 s<\/p>/, "the caption");
   assert.equal((d.match(/rt-btn [^"]*go/g) || []).length, 1, "one obvious move");
   assert.match(d, /data-move="fix-all"[^>]*>Fix it</, "Fix it is that move");
-  assert.match(d, /data-receipt="copy-text"/, "Copy as text");
-  assert.match(d, /download="vandal-receipt-shop\.txt"/, "Save as text");
   assert.match(d, /data-move="fix-all"[^]*?data-move="share">Share</, "Share, quietly, after Fix all");
+  // Sharp, not crowded: the next move and Share are the receipt's only two controls.
+  assert.equal((d.match(/<button\b/g) || []).length, 2, "Fix it and Share, nothing else");
+  assert.doesNotMatch(d, /data-send|data-copy|data-clip|data-receipt|Retry what broke|Let Vandal loose again/, "no per-finding controls, nothing that competes");
+  // What Share holds instead: the pictures, the receipt to copy or save, the moment's clip.
+  assert.ok(done.share.files && done.share.clip === 1);
   assert.match(V.view(idle), /data-move="start"/, "idle starts it");
   assert.doesNotMatch(d + r + V.view(idle), /!(?!--)|simply|\bjust\b|powerful|magic/i, "the voice");
 });
