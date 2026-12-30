@@ -180,7 +180,7 @@ passing run is added, and it becomes the normal.
   data can be added safely)? Tests that change data run only there." A journey you write that changes anything says
   `export const changesData = true`, and every journey says which app it is
   about: `export const url = "https://…"`. Without a yes, it is skipped.
-- **Say what a data journey makes:** `export const makes = ["Watch check"]`,
+- **Say what a data journey makes:** `export const makes = ["Test entry"]`,
   the exact text of what it creates. Those rows are hidden from every capture
   of every journey on that app, so the list it adds to never reads as a
   change anywhere; and journeys that only read run first. Don't fold or mask

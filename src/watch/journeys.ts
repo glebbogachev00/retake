@@ -72,7 +72,7 @@ export type JourneyModule = {
   title?: string;
   viewport?: { width: number; height: number };
   url?: string;
-  /** What a data journey creates, by its exact text (`export const makes = ["Watch check"]`). */
+  /** What a data journey creates, by its exact text (`export const makes = ["Test entry"]`). */
   makes?: unknown;
   changesData?: boolean;
 };
@@ -196,7 +196,7 @@ async function stillShot(page: Page): Promise<Buffer> {
 }
 
 /** Rows that Watch's own data journeys made on this app (a project called
-    "Watch check"), hidden for the moment of capture and then put back, so
+    "Test entry", or "Watch check" in tests written before), hidden for the moment of capture and then put back, so
     the comparison sees the app as if they had never run. A row is the
     nearest list item or table row around text that is exactly one of them. */
 const HIDE_MADE = `(values) => {

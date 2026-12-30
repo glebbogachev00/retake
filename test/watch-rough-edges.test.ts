@@ -339,7 +339,7 @@ test("reads run before writes, and what a data journey makes never reads as a ch
     const quiet = await batch();
     assert.deepEqual(quiet.runs.map((r) => [r.journey, r.status]).sort(), [["check-the-pricing-page", "unchanged"], ["create-a-project", "unchanged"], ["sign-in", "unchanged"]],
       JSON.stringify(quiet.runs.map((r) => r.changes)));
-    assert.ok(app.state.projects.filter((p: string) => p === "Watch check").length >= 2, "projects really were made");
+    assert.ok(app.state.projects.filter((p: string) => p === "Test entry").length >= 2, "projects really were made");
     app.deploy({ plan: "Studio" });
     const after = await batch();
     assert.deepEqual(after.runs.filter((r) => r.status !== "unchanged").map((r) => r.journey), ["check-the-pricing-page"], "only the price changed");

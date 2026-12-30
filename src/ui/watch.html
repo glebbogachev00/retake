@@ -160,6 +160,10 @@
   .sheet .said:empty { display:none; }
   /* A quiet control on a line of its own starts on the same edge as the buttons above it. */
   .sheet .edge { padding-left:0; }
+  /* The three moves on one row: the one to make, and two quiet ones beside it. */
+  .sheet .moves { flex-wrap:nowrap; gap:16px; }
+  .sheet .moves .rt-quiet { padding:8px 0; white-space:nowrap; }
+  @media (max-width:480px) { .sheet .moves { flex-wrap:wrap; } }
 
   /* ---------- the project screen: the instrument beside the run ----------
      How it went and what needs you hold still on the left; only the run, the cards, scrolls beside it, on its
@@ -2539,7 +2543,7 @@ function fixBox(what, el, words, fixes) {
     // Ready to send: zipped, one file to attach. The link only opens on this Mac, so it is a quiet look, never the thing sent.
     el.innerHTML = `<div class="sheet">
         <p><b>${esc(r.headline)}</b> The page for your client is ready: one folder, with its pictures.</p>
-        <div class="btns"><button class="rt-btn go" id="shzip" type="button">Zip it to send</button><button class="rt-quiet" id="shfolder" type="button">Show the folder</button><a class="rt-quiet" href="${esc(r.url)}" target="_blank" rel="noopener">Open it here</a></div>
+        <div class="btns moves"><button class="rt-btn go" id="shzip" type="button">Zip it to send</button><button class="rt-quiet" id="shfolder" type="button">Show the folder</button><a class="rt-quiet" href="${esc(r.url)}" target="_blank" rel="noopener">Open it here</a></div>
         <p class="small said" id="shsaid">A link your client can open is coming.</p>
         <div><button class="rt-quiet edge" id="shdone" type="button">Done</button></div>
       </div>`;

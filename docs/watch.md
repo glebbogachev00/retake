@@ -205,7 +205,7 @@ capture is still hidden.
 
 Rows that a data journey made are not part of the app either. A journey that
 creates things says what, by their exact text: `export const makes =
-["Watch check"]`. At every capture of every journey on that app, list items
+["Test entry"]`. At every capture of every journey on that app, list items
 and table rows with exactly that text are hidden for the moment of the
 capture and then put back, so a list that grows each run never reads as a
 change, in that journey or in one that only looks. And in every run, the
@@ -623,7 +623,7 @@ don't want and press **Add journeys**.
   pages themselves are the proposals.
 - **A data journey Retake writes** checks that one more of the thing it made
   appeared (a count before and after), and says what it makes
-  (`export const makes = ["Watch check"]`), so those rows are hidden from every
+  (`export const makes = ["Test entry"]`), so those rows are hidden from every
   capture on that app (see What counts as changed).
 - **After "Not now"** on the sign-in, journeys that need it start unticked. An
   app added again shows what is already watched, and never adds it twice.
@@ -655,7 +655,7 @@ A written journey says which app it is about and whether it writes:
 export const title = "Create a project";
 export const url = "https://staging.example.com";   // the app: what the deploy check watches
 export const changesData = true;                     // runs only where this app is a test space
-export const makes = ["Watch check"];                // what it creates: hidden from every capture on this app
+export const makes = ["Test entry"];                // what it creates: hidden from every capture on this app
 export const onlyWhenAsked = true;                   // optional: never nightly or on a new version, only when run by name or project
 ```
 

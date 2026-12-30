@@ -172,7 +172,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   const aSnaps = readSnapshots(after.dir), bSnaps = before ? readSnapshots(before.dir) : [];
   const snapOf = (snaps: Snapshot[], n: number) => snaps.find((s) => s.n === n) ?? null;
   const flagsOf = (run: FixRun | null) => (o.notes && run ? readFlagsIn(run.dir).filter((f) => f.note.trim()) : []);
-  // The client never saw the test's own sample value ("Watch check"): it is "the test entry" to them.
+  // The client never saw the test's own sample value ("Test entry", "Watch check" in older tests): it is "the test entry" to them.
   let made: string[] = [];
   try { const j = o.root ? listJourneys(o.root).find((x) => x.name === o.journey) : null; if (j) made = journeyMeta(fs.readFileSync(j.file, "utf8")).makes; } catch { /* no file: the words stay */ }
   const plainForClient = (t: string) => made.reduce((w, v) => w.split(quoted(v)).join("the test entry"), t);
@@ -773,7 +773,9 @@ function frames(i) {
         if (z && m.width) e.style.setProperty('--at', Math.max(1, (z.x - m.x) * 100) + '%');
         if (m.gap) { const t = document.createElement('span'); t.className = 'gaplabel'; t.textContent = 'Missing here'; e.appendChild(t); }
         // "Added" beside the row when there is room to its right, so it never sits over the row above it.
-        else if (m.main && d.tone === 'pass') { const t = document.createElement('span'); t.className = 'addlabel' + (m.x + m.width < 0.86 ? ' side' : ''); t.textContent = 'Added'; e.appendChild(t); }
+        // "Added" in the margin beside the row, right or else left, so it never covers a line; only a row wider
+        // than the page leaves no margin, and then it sits inside the row's own right end.
+        else if (m.main && d.tone === 'pass') { const t = document.createElement('span'); t.className = 'addlabel ' + (m.x + m.width < 0.88 ? 'right' : m.x > 0.1 ? 'left' : 'inside'); t.textContent = 'Added'; e.appendChild(t); }
         Object.assign(e.style, { left: m.x * 100 + '%', top: m.y * 100 + '%', width: m.width * 100 + '%', height: m.height * 100 + '%' });
         marks.appendChild(e);
       }
@@ -1037,7 +1039,7 @@ main{margin:0 auto;width:min(var(--wrap),calc(100% - 56px));padding:clamp(18px,3
 .bracket{position:absolute;pointer-events:none;border:2px solid var(--amber);border-radius:7px;z-index:3}.bracket.pass{border-color:var(--pass)}.bracket.fail{border-color:var(--fail)}
 /* Over the app's own (light) picture, so in the light theme's colours whatever the page's theme. */
 .bracket.main.pass{background:rgba(93,111,72,.18)}
-.addlabel{position:absolute;left:var(--at,10%);top:0;transform:translateY(-118%);padding:0 5px;border-radius:3px;background:#fffefa;color:#4a5c37;font:650 10px/1.3 var(--sans);letter-spacing:.01em;white-space:nowrap}.addlabel.side{left:calc(100% + 6px);top:50%;transform:translateY(-50%)}.bracket.main.fail{background:rgba(181,67,47,.10)}
+.addlabel{position:absolute;left:var(--at,10%);top:0;transform:translateY(-118%);padding:0 5px;border-radius:3px;background:#fffefa;color:#4a5c37;font:650 10px/1.3 var(--sans);letter-spacing:.01em;white-space:nowrap}.addlabel.right,.addlabel.left,.addlabel.inside{top:50%;transform:translateY(-50%)}.addlabel.right{left:calc(100% + 6px)}.addlabel.left{left:auto;right:calc(100% + 6px)}.addlabel.inside{left:auto;right:4px}.bracket.main.fail{background:rgba(181,67,47,.10)}
 .ghost{position:absolute;pointer-events:none;z-index:3;border:1.5px dashed #b5432f;border-radius:6px;background:rgba(181,67,47,.09);display:flex;align-items:center;padding-left:var(--at,10%)}
 .ghost:not(.fail){border-color:#8a601e;background:rgba(221,165,71,.12)}
 .gaplabel{color:#b5432f;font:650 10px/1.1 var(--sans);letter-spacing:.01em;white-space:nowrap}

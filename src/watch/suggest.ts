@@ -289,8 +289,9 @@ export function sampleValue(f: Field): string {
   if (/tel|phone/.test(k)) return "+1 555 0100";
   if (/date/.test(k)) return "2030-01-15";
   if (f.type === "textarea") return "Written by a Retake Watch journey.";
-  if (/name|title/.test(k)) return "Watch check";
-  return "Watch check";
+  // A plain name that reads as test data to anyone (a client included), and never as Retake's own Watch.
+  if (/name|title/.test(k)) return "Test entry";
+  return "Test entry";
 }
 
 /** Proposals read straight off the pages, for when there is no model, and to
@@ -381,7 +382,7 @@ export function parseProposals(text: string, x?: Exploration): Proposal[] {
         if (!str("selector")) { ok = false; break; }
         const label = str("label") || undefined;
         if (d === "click") steps.push({ do: "click", selector: str("selector"), ...(label ? { label } : {}) });
-        else steps.push({ do: d as "fill" | "select", selector: str("selector"), value: str("value") || "Watch check", ...(label ? { label } : {}) });
+        else steps.push({ do: d as "fill" | "select", selector: str("selector"), value: str("value") || "Test entry", ...(label ? { label } : {}) });
       }
     }
     if (!ok) continue;
@@ -443,7 +444,7 @@ const SYSTEM = [
   '  {"do":"see","text":"<words that must be on the page after the step before>"}',
   '  {"do":"reload"}                                   load the page again (for anything that must still be there after a refresh)',
   "The title and checks promise only what the steps prove. After a click, fill or select, the see that follows must be words that only appear because the action worked (the result it names: a filtered row, a saved value, a new heading), never words that were already on the page before it, like the page's own heading. If no such words are known, title it by what it does and sees (\"Press 6+ on Rooms\") rather than by what you hope it proves.",
-  "Rules: use only selectors given below, verbatim. Every journey ends with a see. Never open the sign-in page or type into its fields: {\"do\":\"signIn\"} does that with the saved test account. Titles are short tasks in the app's own words (\"Create a project\", \"Invite a teammate\", \"Check the pricing page\"). changes is \"data\" for anything that creates, sends, saves or deletes; otherwise \"reads\". Prefer reads-only journeys; at most three that change data. No sign-out, no deleting, no payments. Test values are plain and the same every time (\"Watch check\").",
+  "Rules: use only selectors given below, verbatim. Every journey ends with a see. Never open the sign-in page or type into its fields: {\"do\":\"signIn\"} does that with the saved test account. Titles are short tasks in the app's own words (\"Create a project\", \"Invite a teammate\", \"Check the pricing page\"). changes is \"data\" for anything that creates, sends, saves or deletes; otherwise \"reads\". Prefer reads-only journeys; at most three that change data. No sign-out, no deleting, no payments. Test values are plain and the same every time (\"Test entry\").",
 ].join("\n");
 
 /** 4–8 proposals for an explored app: the drafting model's (the one `describe`
