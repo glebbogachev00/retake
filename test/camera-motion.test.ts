@@ -179,3 +179,74 @@ test("an explicit hold inside adjacent focused scenes does not pump back to wide
   assert.ok(zoomBetween(t, 2.2, 5.5).every((z) => z > 1), "stays focused through the adjacent shot");
   assert.equal(cameraKeys(structuredClone(t), W, H).keys.at(-1)?.z, 1, "releases only after the grouped shot ends");
 });
+
+const landing = (action: Entry["action"], start: number, lands?: { x: number; y: number; width: number; height: number }, scrolled?: number): Entry => ({
+  ...step(action, start), ...(lands ? { lands } : {}), ...(scrolled === undefined ? {} : { scrolled }),
+});
+
+test("inside a shot, a step the take placed is followed, not a reason to go wide", () => {
+  const shot = (acts: Entry[]) => take([scene("a", 1, cam(200)), ...acts, scene("b", 6, cam(1650, {}, 850)), scene("wide", 10)], 13);
+  // In frame already: nothing moves.
+  const inFrame = shot([landing("click", 3.5, { x: 300, y: 350, width: 120, height: 40 })]);
+  assert.ok(zoomBetween(inFrame, 2.2, 8.5).every((z) => z > 1.25), "stays in");
+  assert.equal(moves(inFrame).filter((m) => m.start > 2.2 && m.start < 8.5).length, 1, "only the pan to b");
+  // Near but outside: a pan at the same zoom, never out and back in.
+  const near = shot([landing("click", 3.5, { x: 1600, y: 900, width: 120, height: 40 })]);
+  assert.ok(zoomBetween(near, 2.2, 8.5).every((z) => z > 1.25), "stays in while it pans");
+  assert.ok(at(near, 5).cx > at(near, 3).cx + 100, "and goes to where the click lands");
+  // A small scroll leaves the shot alone; a big one, or a click the take did not place, needs wide.
+  assert.ok(zoomBetween(shot([landing("scroll", 3.5, undefined, 40)]), 2.2, 8.5).every((z) => z > 1.25), "a small scroll is ignored");
+  assert.equal(at(shot([landing("scroll", 4.8, undefined, 600)]), 4.8).z, 1, "a big scroll goes wide");
+  assert.equal(at(shot([step("click", 4.8)]), 4.8).z, 1, "an older take's click, not placed, still goes wide");
+});
+
+test("a short unfocused stretch with a placed click is held and followed", () => {
+  const t = take([scene("a", 1, cam(200)), scene("open", 4.5), landing("click", 4.6, { x: 700, y: 360, width: 200, height: 40 }), scene("b", 5.4, cam(800, {}, 500)), scene("wide", 10)], 13);
+  assert.ok(zoomBetween(t, 2.2, 8.5).every((z) => z > 1.25), "no out and back in for the click that opens the next screen");
+});
+
+test("after going out, the camera stays out at least 3 s before going in again", () => {
+  const t = take([scene("a", 1, cam(200)), step("click", 4.2), scene("b", 5, cam(1500)), scene("c", 8, cam(1500)), scene("wide", 12)], 14);
+  const m = moves(t);
+  for (let i = 1; i < m.length; i++) {
+    const out = cameraKeys(structuredClone(t), W, H).keys.find((k) => Math.abs(k.t - m[i - 1].end) < 1e-9)!;
+    if (out.z === 1) assert.ok(m[i].start >= m[i - 1].end + 3 - 1e-9, `back in ${(m[i].start - m[i - 1].end).toFixed(2)} s after going out`);
+  }
+  for (let s = 0; s < 14; s += 0.1) {
+    // never out-then-in within 3 s: a wide frame between two zoomed ones spans at least 3 s
+    if (at(t, s).z > 1.01 && at(t, s + 1.5).z === 1) assert.ok(zoomBetween(t, s + 1.5, s + 4.5).every((z) => z < 1.25), `in again too soon after ${s.toFixed(1)} s`);
+  }
+});
+
+test("a last scene too short to hold about 2 s before the end is not zoomed", () => {
+  const short = take([scene("intro", 0), scene("last", 7, cam(1500, {}, 800))], 10);
+  assert.deepEqual(cameraKeys(structuredClone(short), W, H).keys, [], "3 s: in, 2 s, out does not fit");
+  const long = take([scene("intro", 0), scene("last", 4, cam(1500, {}, 800))], 10);
+  assert.ok(at(long, 7).z > 1.25, "6 s: room to hold");
+  assert.equal(at(long, 10).z, 1);
+});
+
+test("a camera focus is grown to the whole block of text it sits in", async () => {
+  const { chromium } = await import("playwright");
+  const { textBlockOf } = await import("../src/record.js");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
+    await page.setContent(`<style>body{margin:0;font:16px sans-serif} li{display:flex;justify-content:space-between;width:900px;padding:8px} button{width:120px}</style>
+      <ul style="margin:0;padding:20px"><li><span>Book a room</span><a id="link" href="#">Changed last night</a></li></ul>
+      <div style="display:flex;gap:8px"><button id="btn">Accept as normal</button><button>Open the session</button></div>
+      <p style="width:400px">A long paragraph that wraps over more than one line, with <b id="phrase">a phrase</b> in the middle of it and more words after.</p>
+      <section style="width:1000px;height:110px"><div id="panel" style="width:300px;height:100px">Panel</div></section>`);
+    const link = await page.locator("#link").evaluate(textBlockOf);
+    const row = await page.locator("li").evaluate((e) => e.getBoundingClientRect().toJSON());
+    assert.ok(link.x <= row.x + 0.5 && link.width >= row.width - 1, "a link grows to its row, so the row's words stay in frame");
+    const btn = await page.locator("#btn").evaluate(textBlockOf);
+    assert.ok(Math.abs(btn.width - 120) < 1, "a button is whole already");
+    const phrase = await page.locator("#phrase").evaluate(textBlockOf);
+    assert.ok(Math.abs(phrase.width - 400) < 1, "a phrase grows to its paragraph");
+    const panel = await page.locator("#panel").evaluate(textBlockOf);
+    assert.ok(Math.abs(panel.width - 300) < 1, "a block is whole already");
+  } finally {
+    await browser.close();
+  }
+});
