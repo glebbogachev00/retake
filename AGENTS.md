@@ -36,13 +36,13 @@ the tools and the skill with Claude Code, so the loops below become tool calls.
 The shortest way in is one line, with nothing installed or set up first:
 
 ```
-npx retake-demos https://their.app      # or `retake <address>` once installed
+npx retake-demos@latest https://their.app   # or `retake <address>` once installed
 ```
 
 It makes a workspace at `~/Retake` (or uses the folder it is run in, when
 that already has `demos/` or `watch/`), opens the window at Watch's "Add an
 app" with the address filled in, and starts looking around the app. No YAML,
-no account. `npx retake-demos` alone opens "Add an app" and asks for the
+no account. `npx retake-demos@latest` alone opens "Add an app" and asks for the
 address. For the agent tools and the Demos area, install as below.
 
 ```
@@ -57,6 +57,12 @@ in the session that ran the install, use the CLI loops below and tell the
 person to restart you afterwards. `retake doctor` says what, if anything,
 is missing. Always tell the person the window's address — they may not know
 it exists.
+
+Retake keeps itself up to date: a global install updates itself when nothing
+is recording, and a tool result says once when this session needs a restart
+to use the new tools. `retake doctor` also says when `retake` in the shell, the
+tools or the skill reach a different Retake (`command retake …` gets past a
+shell alias). `RETAKE_NO_UPDATE=1` turns updating off; it is off when `CI` is set.
 
 ## Watch: testing your app — `retake watch`
 

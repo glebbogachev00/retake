@@ -1,5 +1,5 @@
 /**
- * The first run: `npx retake-demos https://your.app`, or `retake <address>`.
+ * The first run: `npx retake-demos@latest https://your.app`, or `retake <address>`.
  *
  * Nothing to set up first. When this folder is not a Retake workspace, one is
  * made quietly at ~/Retake (the same place every time, so the second run finds
@@ -7,7 +7,7 @@
  * in, and the suggestion flow takes it from there: look around the app,
  * propose journeys, run the picked ones once. No YAML, no login to Retake.
  *
- * With no address (`npx retake-demos` alone) the window opens at "Add an app",
+ * With no address (`npx retake-demos@latest` alone) the window opens at "Add an app",
  * asking for one.
  */
 import fs from "node:fs";
@@ -40,7 +40,7 @@ export const isWorkspace = (dir: string) => ["demos", "watch"].some((d) => fs.ex
 /** This folder when it is a workspace; otherwise ~/Retake. */
 export const workspaceFor = (cwd: string, home = HOME_WORKSPACE) => (isWorkspace(cwd) ? cwd : home);
 
-/** Started as `npx retake-demos`: npm says so. (`retake` alone prints the help.) */
+/** Started as `npx retake-demos@latest`: npm says so. (`retake` alone prints the help.) */
 export const viaNpx = (env: NodeJS.ProcessEnv = process.env) => env.npm_command === "exec";
 
 /** Where the window opens. */
