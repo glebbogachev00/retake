@@ -101,6 +101,18 @@ test("each outcome means what that abuse says it means", () => {
   assert.match(r.note, /^After the reload, step 1 broke\. It promised/);
   // Refusing to be rushed is the app being careful.
   assert.equal(readAttempt("impatient", out({ failed: true }), 1).verdict, "held");
+  // A check that fails only because Vandal typed something else is no break: the journey looks for what it typed.
+  assert.equal(readAttempt("long-input", out({ failed: true, failNote: "step 5 broke. It promised “The form says what it is for” and showed this: Design review.", shown: 1 }), null).verdict, "held");
+  assert.equal(readAttempt("long-input", out({ failed: true, shown: 0 }), null).verdict, "look");
+  assert.equal(readAttempt("awkward-input", out({ failed: true, intact: true }), null).verdict, "held");
+  assert.equal(readAttempt("awkward-input", out({ failed: true }), null).verdict, "look");
+  // What the app really did is: the value cut, a page that would not go on.
+  assert.deepEqual(readAttempt("long-input", out({ cut: true, shown: 1 }), null), { verdict: "broke", note: "540 characters went in, fewer came back.", moment: "end" });
+  assert.equal(readAttempt("long-input", out({ failed: true, stuck: true, shown: 1 }), null).note, "With 540 characters, the page wouldn't go on.");
+  assert.equal(readAttempt("awkward-input", out({ failed: true, stuck: true }), null).verdict, "broke");
+  // Two of what it typed after one double press is named for what it is, even when the journey's check said "not in the list".
+  assert.deepEqual(readAttempt("double-submit", out({ failed: true, failNote: "step 6 broke. It promised “Your bookings opens, with the new one” and showed this: The new booking is not in the list.", made: 2, second: "landed" }), 1, "“Design review”"),
+    { verdict: "broke", note: "One go made 2 “Design review”.", moment: "after" });
   // Long names: measured, not guessed.
   assert.equal(readAttempt("long-input", out({ shown: 1, spills: 0 }), 1).verdict, "held");
   assert.equal(readAttempt("long-input", out({ shown: 1, spills: 1 }), 1).verdict, "broke");
@@ -518,6 +530,20 @@ export default async function (page, w) {
     const kept = path.join(vandalRoot(outRoot, "shop"), s.run);
     assert.ok(by["double-submit"].width! >= 2560, "the screenshot is at 2×");
     assert.ok(by["double-submit"].live!.frames.length > 3);
+    // The brackets sit on the control the try used, on the screen they are drawn on: the Place order button.
+    const pr = by["double-submit"].press!;
+    assert.ok(pr, "the press is bracketed");
+    {
+      const { chromium } = await import("playwright");
+      const b = await chromium.launch();
+      try {
+        const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
+        await p.goto(`http://127.0.0.1:${port}`);
+        const bb = (await p.locator("#place").boundingBox())!;
+        const near = (a: number, e: number) => Math.abs(a - e) < 0.01;
+        assert.ok(near(pr.x, bb.x / 1280) && near(pr.y, bb.y / 800) && near(pr.width, bb.width / 1280), `on #place: ${JSON.stringify(pr)} vs ${JSON.stringify(bb)}`);
+      } finally { await b.close(); }
+    }
     assert.deepEqual(fs.readdirSync(kept).filter((f) => !/^(receipt|share)/.test(f)), ["01-double-submit"]);
     assert.ok(fs.existsSync(path.join(kept, "receipt.txt")));
     assert.equal(fs.existsSync(path.join(outRoot, ".vandal")), false);

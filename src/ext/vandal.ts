@@ -157,14 +157,19 @@ export type Outcome = {
   failed: boolean; failNote: string;
   /** The app threw an error while being abused. */
   threw: string | null;
-  /** How many of what the journey makes (`export const makes`) this one go made, when it could be counted. */
+  /** How many of what the journey makes (`export const makes`, else what it typed) this one go made, when it could be counted. */
   made: number | null;
+  /** What was counted when the journey declares no `makes`: the text it typed. */
+  madeOf?: string;
   /** double-submit: the second press. */
   second?: "gone" | "disabled" | "landed";
   /** back-button: a page with nothing on it, or the browser's own "Confirm form resubmission". */
   blank?: boolean; resubmit?: boolean;
-  /** long-input: the page scrolls sideways, or the text spills out of its box; shown: it is on the page at all. */
-  sideways?: boolean; spills?: number; shown?: number;
+  /** long-input: the page scrolls sideways, or the text spills out of its box; shown: it is on the page at all;
+      cut: it came back shorter than it went in. */
+  sideways?: boolean; spills?: number; shown?: number; cut?: boolean;
+  /** The page would not go on: the journey stopped somewhere other than where the normal way ends. */
+  stuck?: boolean;
   /** awkward-input: the tag it typed ran as a tag; intact: the text reads back exactly as typed. */
   ranTag?: boolean; intact?: boolean;
 };
@@ -198,17 +203,21 @@ export function readAttempt(shape: JourneyShape, o: Outcome, expected: number | 
       if (o.blank) return { verdict: "broke", note: "Back showed a blank page.", moment: "back" };
       if (o.resubmit) return { verdict: "look", note: "Back hit “Confirm form resubmission”: the form posted without a redirect.", moment: "back" };
       return o.failed ? failed("After Back") : { verdict: "held", note: "Back went back. Nothing broke.", moment: "back" };
+    // The journey's own check looks for the value it typed, so with another value typed it fails by design:
+    // that alone is never a break. Broke is what the app really did: the value cut, the page sideways or
+    // overflowing, a tag run as a tag, or a page that would not go on.
     case "long-input":
-      if (o.failed) return failed("With 540 characters");
+      if (o.cut) return { verdict: "broke", note: "540 characters went in, fewer came back.", moment: "end" };
       if (o.sideways) return { verdict: "broke", note: "540 characters pushed the page sideways.", moment: "end" };
       if (o.spills) return { verdict: "broke", note: "540 characters spill out of their box.", moment: "end" };
-      return o.shown ? { verdict: "held", note: "540 characters, and it kept them in their box.", moment: "end" }
-        : { verdict: "look", note: "It took all 540, then didn't show them. Look where they went.", moment: "end" };
+      if (o.stuck) return { verdict: "broke", note: "With 540 characters, the page wouldn't go on.", moment: "fail" };
+      if (o.shown) return { verdict: "held", note: "540 characters, and it kept them in their box.", moment: "end" };
+      return { verdict: "look", note: o.failed ? "It took all 540; its own check looks for what it typed, so it can't say more. Look whether the name was kept." : "It took all 540, then didn't show them. Look where they went.", moment: "end" };
     case "awkward-input":
       if (o.ranTag) return { verdict: "broke", note: "It ran the tag it was given: <b>tags</b> came out bold.", moment: "end" };
-      if (o.failed) return failed("With quotes, tags and emoji");
-      return o.intact ? { verdict: "held", note: "Quotes, tags and emoji came back as typed.", moment: "end" }
-        : { verdict: "look", note: "It took them, but they don't read back the same. Look for mangled text.", moment: "end" };
+      if (o.stuck) return { verdict: "broke", note: "With quotes, tags and emoji, the page wouldn't go on.", moment: "fail" };
+      if (o.intact) return { verdict: "held", note: "Quotes, tags and emoji came back as typed.", moment: "end" };
+      return { verdict: "look", note: o.failed ? "It took them; its own check looks for what it typed, so it can't say more. Look for mangled text." : "It took them, but they don't read back the same. Look for mangled text.", moment: "end" };
     case "impatient":
       if (o.failed) return { verdict: "held", note: "It wouldn’t be rushed.", moment: "fail" };
       return counted ? { verdict: "held", note: "No waiting, still one.", moment: "end" }
@@ -489,12 +498,14 @@ function install(page: Page): void {
 
 type AttemptResult = {
   outcome: Outcome; sessionDir: string; session: string; frames: Frame0[];
-  stills: Partial<Record<Moment, { file: string; t: number }>>;
+  stills: Partial<Record<Moment, { file: string; t: number; press?: Box }>>;
   trace: Trace; made: number | null; storage?: Awaited<ReturnType<import("playwright").BrowserContext["storageState"]>>;
   /** Every press the session saw, with the box of what was pressed, as shares of the viewport, on the session's clock. */
   presses: { t: number; box: Box }[];
   /** The happy path's framing of the live picture. */
   frame: Box | null;
+  /** Where the journey ended. */
+  endUrl: string;
 };
 /** A box as shares of the viewport (0–1), the way Watch records what a press touched. */
 export type Box = { x: number; y: number; width: number; height: number };
@@ -543,11 +554,14 @@ const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const ATTEMPT_TIMEOUT_MS = 3 * 60_000;
 
 /** On the page: is the long text there, and does it stay in its box? */
-const LONG_CHECK = `(probe) => {
-  const out = { sideways: document.documentElement.scrollWidth > innerWidth + 2, spills: 0, shown: 0 };
+const LONG_CHECK = `(probe, full) => {
+  const out = { sideways: document.documentElement.scrollWidth > innerWidth + 2, spills: 0, shown: 0, cut: false };
+  for (const f of document.querySelectorAll('input, textarea')) { const v = f.value || ''; if (v.startsWith(probe) && v.length < full.length) out.cut = true; }
   for (const el of document.querySelectorAll('body *')) {
-    if (![...el.childNodes].some((n) => n.nodeType === 3 && (n.nodeValue || '').includes(probe))) continue;
+    const own = [...el.childNodes].filter((n) => n.nodeType === 3 && (n.nodeValue || '').includes(probe));
+    if (!own.length) continue;
     out.shown++;
+    if (own.every((n) => !(n.nodeValue || '').includes(full)) && !(el.textContent || '').includes(full)) out.cut = true;
     const cs = getComputedStyle(el);
     if (el.scrollWidth > el.clientWidth + 2 && cs.overflowX === 'visible' && cs.display !== 'inline') out.spills++;
   }
@@ -564,6 +578,8 @@ async function attempt(o: {
   browser: Browser; root: string; scratch: string; ui: string | false | undefined;
   j: { name: string; file: string; title: string; mod: JourneyModule; makes: string[]; changesData: boolean; origin: string };
   plan: Try | null; trace: Trace | null; storage?: AttemptResult["storage"];
+  /** Where the happy path ended: a try that stops elsewhere did not go on. */
+  happyEnd?: string | null;
   onSession: (id: string) => void;
   /** The happy path's framing of the live picture, as soon as its first page has painted. */
   onFrame?: (f: Box | null) => void;
@@ -585,6 +601,21 @@ async function attempt(o: {
     if (!o.plan) frame = frameOf((await page.evaluate(CONTENT_BOX).catch(() => null)) as ContentBox | null);
   }
   o.onFrame?.(frame);
+  // The control the try used: the press that commits, or the field it typed into. The brackets go on it.
+  const focus = !o.plan || !o.trace ? null
+    : o.plan.swap.length ? (o.trace.acts.find((a) => a.kind === "fill" && a.text && o.plan!.swap.some(([v]) => v === a.value))?.selector ?? null)
+    : o.plan.commit !== null ? (o.trace.acts[o.plan.commit]?.selector ?? null) : null;
+  // No declared `makes`: what the journey typed into a text field is what a new row shows, so that is counted
+  // where the normal way ends, before and after. One go making two is then a duplicate, said as one.
+  const typed = !o.j.makes.length && o.plan && o.trace && o.happyEnd && o.j.changesData
+    ? typedOf(o.trace).map((f) => o.plan!.swap.find(([v]) => v === f.value)?.[1] ?? f.value) : [];
+  const countText = async (texts: string[]) => { let n = 0; for (const v of texts) n += await page.getByText(v, { exact: true }).count().catch(() => 0); return n; };
+  let typedBase: number | null = null;
+  if (typed.length) {
+    await page.goto(o.happyEnd!, { waitUntil: "domcontentloaded", timeout: 15_000 }).catch(() => {});
+    await page.waitForLoadState("networkidle", { timeout: 3000 }).catch(() => {});
+    typedBase = await countText(typed);
+  }
   const watch: WatchInternal = await startWatch(page, { title: `Vandal · ${o.j.title}${shape ? ` · ${shape}` : ""}`, ui: o.ui, out: o.scratch, brisk: true, keepFrames: true });
   install(page);
   const h: Hooks = { signingIn: false, acts: [], results: [], swap: o.plan?.swap ?? [], force: shape === "impatient", commit: o.plan ? o.plan.commit : null, committed: false };
@@ -599,7 +630,15 @@ async function attempt(o: {
       await watch.settleMasks();
       const file = path.join(watch.dir, `vandal-${m}.png`);
       fs.writeFileSync(file, await page.screenshot({ type: "png", caret: "hide", timeout: 8000, style: NO_CURSOR }));
-      stills[m] = { file, t };
+      // Where the control the try used is on this very screen: nothing is bracketed that is not there.
+      let press: Box | undefined;
+      if (focus) {
+        const bb = await page.locator(focus).first().boundingBox({ timeout: 500 } as never).catch(() => null);
+        const vp = page.viewportSize();
+        if (bb && vp && bb.width > 0 && bb.height > 0 && bb.x >= 0 && bb.y >= 0 && bb.x + bb.width <= vp.width && bb.y + bb.height <= vp.height)
+          press = { x: bb.x / vp.width, y: bb.y / vp.height, width: bb.width / vp.width, height: bb.height / vp.height };
+      }
+      stills[m] = { file, t, ...(press ? { press } : {}) };
     } catch { /* no picture of that moment */ }
   };
   let threw: string | null = null;
@@ -675,7 +714,9 @@ async function attempt(o: {
     try { if (!open) await watch.step("The journey stopped", "It runs to its end"); await shoot("fail"); await watch.result(false, msg); } catch { /* the page may be gone */ }
     if (!failed) { failed = true; failNote = promised(msg); }
   }
-  const outcome: Outcome = { failed, failNote, threw: null, made: null, ...(second ? { second } : {}) };
+  const endUrl = page.isClosed() ? "" : page.url();
+  const outcome: Outcome = { failed, failNote, threw: null, made: null, ...(second ? { second } : {}),
+    ...(failed && o.happyEnd && endUrl && pathOf(endUrl) !== pathOf(o.happyEnd) ? { stuck: true } : {}) };
   // After the journey: what each shape measures.
   try {
     if (shape === "back-button" && !page.isClosed()) {
@@ -687,7 +728,7 @@ async function attempt(o: {
       outcome.blank = !outcome.resubmit && originOf(url) === o.j.origin && !(await page.evaluate(() => (document.body?.innerText ?? "").trim().length).catch(() => 0));
       await shoot("back");
     }
-    if (shape === "long-input" && !page.isClosed()) Object.assign(outcome, await page.evaluate(`(${LONG_CHECK})(${JSON.stringify(LONG.slice(0, 60))})`).catch(() => ({})));
+    if (shape === "long-input" && !page.isClosed()) Object.assign(outcome, await page.evaluate(`(${LONG_CHECK})(${JSON.stringify(LONG.slice(0, 60))}, ${JSON.stringify(LONG)})`).catch(() => ({})));
     if (shape === "awkward-input" && !page.isClosed()) Object.assign(outcome, await page.evaluate(`(${AWKWARD_CHECK})(${JSON.stringify(WEIRD)})`).catch(() => ({})));
     await shoot("end");
     // How many it made in one go: on a fresh load of the page it was made on, so only what was kept counts.
@@ -698,6 +739,13 @@ async function attempt(o: {
       await sleep(400);
       outcome.made = (await count()) - before;
     }
+    if (typed.length && typedBase !== null && !page.isClosed()) {
+      await page.goto(o.happyEnd!, { waitUntil: "domcontentloaded", timeout: 15_000 }).catch(() => {});
+      await page.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {});
+      await sleep(400);
+      outcome.made = (await countText(typed)) - typedBase;
+      outcome.madeOf = typed[0];
+    }
   } catch { /* measured what could be */ }
   outcome.threw = threw;
   const storage = isTrace ? await context.storageState().catch(() => undefined) : undefined;
@@ -705,7 +753,7 @@ async function attempt(o: {
   await context.close().catch(() => {});
   const idx = readJson<{ frames?: Frame0[] }>(path.join(watch.dir, ".frames", "index.json"), {});
   const presses = readSteps(watch.dir).flatMap((st) => (st.acts ?? []).filter((x) => x.box).map((x) => ({ t: x.t, box: x.box! })));
-  return { outcome, sessionDir: watch.dir, session: path.basename(watch.dir), frames: idx.frames ?? [], stills, trace: { acts: h.acts, results: h.results }, made: outcome.made, storage, presses, frame };
+  return { outcome, sessionDir: watch.dir, session: path.basename(watch.dir), frames: idx.frames ?? [], stills, trace: { acts: h.acts, results: h.results }, made: outcome.made, storage, presses, frame, endUrl };
 }
 
 // ---------- the whole run ----------
@@ -848,10 +896,12 @@ async function oneTry(a: { browser: Browser; o: LooseOptions; j: J; t: Try; happ
   state.now = { journey: j.name, title: j.title, shape: t.shape, words: t.words, session: null, since: new Date().toISOString(), frame: a.happy.frame };
   a.save();
   a.log(`  ${t.words}…`);
-  const r = await attempt({ browser: a.browser, root: a.o.root, scratch: scratchRoot(a.o.outRoot, a.o.project), ui: a.o.ui, j, plan: t, trace: a.happy.trace, storage: a.happy.storage, onSession: (id) => { state.now!.session = id; a.save(); } });
-  const reading = readAttempt(t.shape, r.outcome, a.happy.made, j.makes[0] ? quote(j.makes[0]) : "it");
+  const r = await attempt({ browser: a.browser, root: a.o.root, scratch: scratchRoot(a.o.outRoot, a.o.project), ui: a.o.ui, j, plan: t, trace: a.happy.trace, storage: a.happy.storage, happyEnd: a.happy.endUrl, onSession: (id) => { state.now!.session = id; a.save(); } });
+  // With no `makes`, the normal way makes one of what it typed.
+  const expected = j.makes.length ? a.happy.made : r.outcome.madeOf !== undefined ? 1 : null;
+  const reading = readAttempt(t.shape, r.outcome, expected, j.makes[0] ? quote(j.makes[0]) : r.outcome.madeOf ? quote(r.outcome.madeOf) : "it");
   const still = r.stills[reading.moment] ?? r.stills.fail ?? r.stills.end ?? null;
-  const press = still ? pressBefore(r.presses, still.t) : null;
+  const press = still?.press ?? null;
   const kept = await keepWhatBroke({ verdict: reading.verdict, sessionDir: r.sessionDir, dest: path.join(vandalRoot(a.o.outRoot, a.o.project), a.rel), rel: a.rel, still, frames: r.frames });
   if (press && kept.still) kept.press = press;
   if (a.happy.frame && kept.still) kept.frame = a.happy.frame;
