@@ -2311,7 +2311,8 @@ tasteCmd
     const { shapeScreen, shapeReport } = await import("./ext/taste-shape.js");
     const root = process.cwd();
     say(`▶ Shaping ${screen} with your taste. It takes a few minutes.`);
-    const r = await shapeScreen({ root, out: watchOut(root), input: screen });
+    const { picksText } = await import("./ext/taste-score.js");
+    const r = await shapeScreen({ root, out: watchOut(root), input: screen, picks: picksText(watchOut(root)) });
     for (const l of shapeReport(r, (f) => { const x = path.relative(root, f); return x && !x.startsWith("..") ? x : f; })) say(l);
   });
 
