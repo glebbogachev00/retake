@@ -550,3 +550,10 @@ export default async function (page, w) {
     } finally { await b.close(); }
   } finally { server.close(); }
 });
+
+test("the project screen offers Vandal only when nothing needs you", () => {
+  const html = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "ui", "watch.html"), "utf8");
+  const line = html.split("\n").find((l) => l.includes('href="/watch/vandal"'));
+  assert.ok(line, "the quiet link is on the project screen");
+  assert.match(line!, /!need\b/, "while something is broken or different, fixing it is the one next move");
+});

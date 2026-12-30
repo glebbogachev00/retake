@@ -1413,7 +1413,8 @@ function drawHome() {
   const fixedRow = fixedNow ? `<div class="ins-row ok"><p class="ins-name"><span class="mk ok" aria-hidden="true">✓</span>${esc(fixedNow)}</p>${/^Fixed:/.test(fixedNow) ? '<div class="ins-moves"><button class="rt-quiet" type="button" data-showfix="">Show your client</button></div>' : ''}</div>` : '';
   side += `<div class="ins-list">${loud ? '' : P.card}${rows}${fixedRow}</div>`;
   // Vandal, the thorough mode: one quiet move, under everything, so nothing above it moves when it comes and goes.
-  if (P.ran.length && !C) side += '<p class="ins-vandal"><a class="rt-quiet" id="vandal" href="/watch/vandal">Let Vandal loose</a></p>';
+  // Only when nothing needs you: while something is broken or different, that is the one next move.
+  if (P.ran.length && !C && !need) side += '<p class="ins-vandal"><a class="rt-quiet" id="vandal" href="/watch/vandal">Let Vandal loose</a></p>';
   let h = `<div class="col wide home" data-part="screen"><div class="beside"><div class="side" data-part="side"><div id="sharebox" data-part="share"></div>${side}`;
   h += `</div><div class="main" data-part="main">`;
   h += P.agent;
