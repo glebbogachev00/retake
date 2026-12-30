@@ -118,3 +118,66 @@ window.retakeProject = {
   watch.observe(areas, { attributes: true, childList: true, subtree: true });
   for (const el of extras) watch.observe(el, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });
 })();
+
+/* Retake itself: one line under the header when there is something to say about Retake (it was updated, it is
+   behind, it couldn't update, or the shell or the agents reach a different Retake), with the one button that deals
+   with it. The server decides what, and at most one at a time (src/ui/update-routes.ts). Renaming a shell alias
+   shows the line before and after first; nothing is changed until that second press. */
+(function () {
+  const T = window.__retakeToken;
+  const top = document.querySelector('.rt-top');
+  if (!T || !top) return;
+  const H = { 'content-type': 'application/json', 'x-retake-token': T };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const bar = document.createElement('div');
+  bar.className = 'rt-note'; bar.id = 'rtNote'; bar.hidden = true; bar.setAttribute('role', 'status');
+  (document.querySelector('nav.subnav') || document.querySelector('nav.rt-tabs') || top).after(bar);
+  const show = (n, said) => {
+    if (!n && !said) { bar.hidden = true; bar.innerHTML = ''; return; }
+    const text = said ? `<span class="rt-note-said">${esc(said)}</span>${n && n.id !== 'updated' ? ' ' + esc(n.line) : ''}` : esc(n.line);
+    let html = `<span class="rt-note-text">${text}</span>`;
+    if (n && n.link) html += `<a class="rt-quiet" href="${esc(n.link.href)}">${esc(n.link.label)}</a>`;
+    if (n && n.button) html += `<button type="button" class="rt-btn go" data-act="${esc(n.button.action)}">${esc(n.button.label)}</button>`;
+    if (!n || n.closable || !n.button) html += `<button type="button" class="rt-quiet" data-close aria-label="Close">Close</button>`;
+    bar.innerHTML = html;
+    bar.hidden = false;
+    const b = bar.querySelector('[data-act]');
+    if (b) b.onclick = () => (n.confirm ? confirmFirst(n, b) : act(n.button.action, b));
+    const c = bar.querySelector('[data-close]');
+    if (c) c.onclick = () => show(null);
+  };
+  // The rename is the one action that edits a person's own file: say exactly what changes, then wait for the press.
+  const confirmFirst = (n, b) => {
+    const c = n.confirm;
+    const lines = document.createElement('dl');
+    lines.className = 'rt-note-lines';
+    lines.innerHTML = `<dt>File</dt><dd>${esc(c.file)}, line ${esc(c.line)}</dd><dt>Before</dt><dd>${esc(c.before)}</dd><dt>After</dt><dd>${esc(c.after)}</dd><dt></dt><dd>A copy of the file is kept first.</dd>`;
+    bar.append(lines);
+    b.textContent = 'Rename it now';
+    b.onclick = () => act(n.button.action, b);
+  };
+  const act = async (action, b) => {
+    b.disabled = true;
+    const was = b.textContent;
+    b.textContent = action === 'update' ? 'Updating…' : action === 'restart' ? 'Restarting…' : 'One moment…';
+    let r = null;
+    try { r = await fetch('/api/update', { method: 'POST', headers: H, body: JSON.stringify({ action }) }).then(x => x.json()); } catch (e) { r = null; }
+    if (!r) { b.disabled = false; b.textContent = was; show(null, 'The window didn\'t answer. Try again.'); return; }
+    if (action === 'restart' && r.ok) return waitForNew();
+    if (!r.ok) { show(r.notice, r.message || 'That didn\'t work.'); return; }
+    show(r.notice, r.message || '');
+  };
+  // After a restart the window comes back on the same address as a new process, with a token of its own
+  // inlined in its pages: reload once a page no longer carries this one.
+  const waitForNew = async () => {
+    for (let i = 0; i < 120; i++) {
+      await new Promise(ok => setTimeout(ok, 500));
+      try {
+        const r = await fetch('/demos', { method: 'GET', cache: 'no-store' });
+        if (r.ok && r.headers.get('x-retake-version') && !(await r.text()).includes(JSON.stringify(T))) { location.reload(); return; }
+      } catch (e) { /* not back yet */ }
+    }
+    show(null, 'The window didn\'t come back. Start Retake again.');
+  };
+  fetch('/api/update', { headers: H }).then(r => (r.ok ? r.json() : null)).then(d => { if (d) show(d.notice); }).catch(() => {});
+})();

@@ -150,3 +150,17 @@ button.rt-proj:hover, button.rt-proj[aria-expanded="true"] { border-color:var(--
   nav.subnav, .rt-tabs:not([hidden]) { gap:8px 10px; }
   nav.subnav a, nav.subnav button, nav.subnav span, .rt-tabs a, .rt-tabs button { font-size:12.5px; }
 }
+
+/* ---------- Retake itself: one line under the header, at most one at a time ----------
+   Updated, behind, couldn't update, or reaching the wrong Retake: the sentence, then the one button
+   that deals with it. Quiet: paper's own tint, no colour of alarm, nothing that moves. */
+.rt-note { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; padding:9px 24px; background:var(--tint); border-bottom:1px solid var(--line); font:13px/1.45 var(--sans); color:var(--ink); }
+.rt-note .rt-note-text { flex:1 1 320px; min-width:0; }
+.rt-note .rt-note-said { color:var(--muted); }
+.rt-note .rt-btn { min-height:32px; padding:6px 12px; font-size:12.5px; }
+.rt-note .rt-quiet { padding:4px 2px; font-size:12.5px; }
+.rt-note a.rt-quiet { text-decoration:underline; text-underline-offset:2px; }
+.rt-note-lines { flex-basis:100%; display:grid; grid-template-columns:auto 1fr; gap:2px 12px; margin:2px 0 0; font:12px/1.5 var(--mono); }
+.rt-note-lines dt { color:var(--muted); }
+.rt-note-lines dd { margin:0; overflow-wrap:anywhere; }
+@media (max-width: 520px) { .rt-note { padding:9px 16px; } }
