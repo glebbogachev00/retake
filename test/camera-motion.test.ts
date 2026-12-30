@@ -95,7 +95,7 @@ test("a target already well inside the frame is not chased", () => {
 
 test("the zoom stays steady across a stretch and changes only when a target will not fit", () => {
   const steady = take([scene("a", 1, cam(200)), scene("b", 4, cam(1500, {}, 800)), scene("c", 7, cam(200, {}, 800)), scene("wide", 10)], 13);
-  const zs = zoomBetween(steady, 2.2, 9.3);
+  const zs = zoomBetween(steady, 2.2, 8.5);
   assert.ok(zs.every((z) => Math.abs(z - 1.3) < 1e-6), "pans at one zoom");
   const big = take([scene("a", 1, cam(200)), scene("big", 4, { zoom: 1.3, box: { x: 100, y: 100, width: 1500, height: 600 }, focus: "#big" }), scene("wide", 8)], 12);
   const inBig = at(big, 6.2);
@@ -246,6 +246,89 @@ test("a camera focus is grown to the whole block of text it sits in", async () =
     assert.ok(Math.abs(phrase.width - 400) < 1, "a phrase grows to its paragraph");
     const panel = await page.locator("#panel").evaluate(textBlockOf);
     assert.ok(Math.abs(panel.width - 300) < 1, "a block is whole already");
+  } finally {
+    await browser.close();
+  }
+});
+
+test("while the demo keeps acting on placed steps the shot goes on, however long the stretch", () => {
+  // As Fieldbook records it: the form is focused for a moment, then scenes with no focus of their own fill, select, type and save in it.
+  const form = { zoom: 1.2, box: { x: 498, y: 96, width: 434, height: 301 }, focus: "#f" };
+  const t = take([
+    scene("lead", 0.7, form), landing("fill", 0.72, { x: 498, y: 119, width: 420, height: 40 }),
+    scene("status", 1.9), landing("select", 1.93, { x: 498, y: 194, width: 420, height: 37 }),
+    scene("note", 2.65), landing("type", 2.67, { x: 498, y: 265, width: 420, height: 70 }), landing("click", 5.48, { x: 498, y: 357, width: 101, height: 40 }),
+    scene("read", 7.4), step("wait", 7.4, "wait 3500ms"),
+  ], 12);
+  t.quality = { ...t.quality!, width: 960, height: 464 };
+  const m = cameraKeys(structuredClone(t), 960, 464);
+  const zs: number[] = [];
+  for (let s = 1.9; s <= 5.9; s += 1 / 15) zs.push(cameraAt(m.keys, s, 960, 464).z);
+  assert.ok(zs.every((z) => z > 1.15), "in from the form through the Save click");
+  const ins = m.keys.filter((k, i) => i > 0 && m.keys[i - 1].z === 1 && k.z > 1).length;
+  assert.equal(ins, 1, "one shot: in once");
+  assert.equal(m.keys.at(-1)!.z, 1, "and out once");
+});
+
+test("auto focus comes from fill and select too", async () => {
+  const { autoFocus } = await import("../src/record.js");
+  const steps = [
+    { action: "scene", label: "a" }, { action: "fill", selector: "#lead", text: "x" },
+    { action: "scene", label: "b" }, { action: "select", selector: "#status", value: "Active" },
+    { action: "scene", label: "c" },
+  ] as unknown as import("../src/manifest.js").Step[];
+  assert.equal(autoFocus(steps, 2), "#lead");
+  assert.equal(autoFocus(steps, 4), "#status");
+  assert.equal(autoFocus(steps, 0), undefined);
+});
+
+test("a shot that cannot hold about 2.5 s is not made", () => {
+  const short = take([scene("a", 1, cam(200)), scene("rest", 4.5), step("wait", 4.5, "wait 5000ms")], 12);
+  assert.deepEqual(cameraKeys(structuredClone(short), W, H).keys, [], "1.1 s in, 2.5 s held and 1.4 s out do not fit in 3.5 s");
+  const long = take([scene("a", 1, cam(200)), scene("rest", 6.5), step("wait", 6.5, "wait 5000ms")], 12);
+  const k = cameraKeys(structuredClone(long), W, H).keys;
+  assert.ok(k.length > 0);
+  const hold = k[2].t - k[1].t;
+  assert.ok(hold >= 2.5 - 1e-9, `held ${hold.toFixed(2)} s`);
+});
+
+test("the framing takes in the next control before it is pressed", () => {
+  // The focus is the note field; Save sits just below it and is pressed 3 s later.
+  const t = take([
+    scene("note", 1, { zoom: 1.3, box: { x: 700, y: 600, width: 400, height: 80 }, focus: "#note" }),
+    landing("click", 4, { x: 700, y: 800, width: 120, height: 40 }),
+    scene("wide", 9),
+  ], 12);
+  const before = at(t, 3.5);
+  const vh = H / before.z;
+  assert.ok(before.cy - vh / 2 <= 800 - 20 && before.cy + vh / 2 >= 840 + 20, "Save is in frame before the click");
+  assert.equal(moves(t).length, 2, "no pan needed for it: in, then out");
+});
+
+test("frame edges sit between lines of text, never through one", async () => {
+  const { place } = await import("../src/render.js");
+  const box = { x: 800, y: 530, width: 200, height: 60 };
+  const rows: number[][] = [];
+  for (let y = 0; y < 1080; y += 60) rows.push([0, y + 4, 1920, y + 34]); // a list: 30 px rows, 30 px apart
+  const plain = place(box, 1.3, undefined, W, H);
+  const vh = H / 1.3;
+  const cut = (cy: number) => rows.filter((r) => (r[1] < cy - vh / 2 - 0.5 && r[3] > cy - vh / 2 + 0.5) || (r[1] < cy + vh / 2 - 0.5 && r[3] > cy + vh / 2 + 0.5)).length;
+  assert.ok(cut(plain.cy) > 0, "centring alone cuts a row");
+  const safe = place(box, 1.3, rows, W, H);
+  assert.equal(cut(safe.cy), 0, "placed, no row is cut at the top or bottom");
+  assert.ok(safe.cy - vh / 2 <= box.y && safe.cy + vh / 2 >= box.y + box.height, "and the target stays in frame");
+});
+
+test("recording notes the lines on screen for the camera's edges", async () => {
+  const { chromium } = await import("playwright");
+  const { linesOnScreen } = await import("../src/record.js");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 800, height: 400 } });
+    await page.setContent(`<style>body{margin:0}li{height:30px}</style><ul style="margin:0"><li><span>One</span></li><li><span>Two</span></li></ul><button>Save</button><div style="height:2000px"></div><p>Far below</p>`);
+    const ls = await page.evaluate(linesOnScreen);
+    assert.ok(ls.some((l) => l[1] === 0 && l[3] === 30), "a list row");
+    assert.ok(ls.length >= 4 && ls.every((l) => l[1] < 400), "rows, words and the button on screen; nothing off screen");
   } finally {
     await browser.close();
   }

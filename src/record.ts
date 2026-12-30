@@ -48,7 +48,7 @@ export type TimelineEntry = {
       goes to it instead of keeping the shot's steady zoom. `focusSet`: the
       scene named its own focus, so the camera stays on it whatever the scene
       does (auto focus lets go when the demo acts somewhere else). */
-  camera?: { zoom: number; box: { x: number; y: number; width: number; height: number }; focus: string; holdMs?: number; easeMs?: number; zoomSet?: boolean; focusSet?: boolean };
+  camera?: { zoom: number; box: { x: number; y: number; width: number; height: number }; focus: string; holdMs?: number; easeMs?: number; zoomSet?: boolean; focusSet?: boolean; lines?: number[][] };
   /** The scene said `camera: static`: the camera is wide for all of it. */
   cameraStatic?: boolean;
   /** Where the step acted on the page (video px), so the camera can follow it
@@ -57,6 +57,10 @@ export type TimelineEntry = {
   lands?: { x: number; y: number; width: number; height: number };
   /** How far a scroll step moved the page (video px, down is positive). */
   scrolled?: number;
+  /** The lines of text and rows on screen when the step acted ([x0, y0, x1,
+      y1], video px), so the camera's top and bottom edges can sit between
+      them instead of cutting one in half. */
+  lines?: number[][];
   /** Callout-only: the box the ring is drawn around (video px) and its label. */
   callout?: { box: { x: number; y: number; width: number; height: number }; label?: string; ms: number };
 };
@@ -942,6 +946,7 @@ export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
         if (ctx.where?.box) {
           const b = ctx.where.box, k = q.scale; // page px → video px, as resolveCamera does
           entry.lands = { x: b.x * k, y: b.y * k, width: b.width * k, height: b.height * k };
+          if (ctx.where.lines) entry.lines = scaleLines(ctx.where.lines, k);
         }
         if (ctx.where?.scrolled !== undefined) entry.scrolled = ctx.where.scrolled * q.scale;
       } catch (e) {
@@ -1124,6 +1129,35 @@ export function textBlockOf(el: Element): { x: number; y: number; width: number;
   return { x, y, width: Math.max(a.right, b.right) - x, height: Math.max(a.bottom, b.bottom) - y };
 }
 
+/** `camera: auto`'s focus for the scene at `index`: the last thing the demo
+    touched before it (a waitFor result beats a click target), if any. */
+export function autoFocus(steps: Step[], index: number): string | undefined {
+  for (let j = index - 1; j >= 0; j--) {
+    const s = steps[j];
+    if (s.action === "scene") break;
+    if ("selector" in s && s.selector && (s.action === "waitFor" || s.action === "click" || s.action === "type" || s.action === "fill" || s.action === "select" || s.action === "hover")) return s.selector;
+  }
+  return undefined;
+}
+
+/** The lines of text, controls and rows on screen ([x0, y0, x1, y1], page
+    px): what a camera edge must not cut in half. Runs in the page. */
+export function linesOnScreen(): number[][] {
+  const out: number[][] = [];
+  const vh = window.innerHeight;
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
+  for (let n = walk.nextNode() as Element | null; n && out.length < 400; n = walk.nextNode() as Element | null) {
+    const own = /^(INPUT|SELECT|TEXTAREA|BUTTON|IMG|LI|TR)$/.test(n.tagName) || n.getAttribute("role") === "row"
+      || Array.from(n.childNodes).some((c) => c.nodeType === 3 && (c.textContent ?? "").trim() !== "");
+    if (!own) continue;
+    const r = n.getBoundingClientRect();
+    if (r.width <= 0 || r.height < 6 || r.height > 160 || r.bottom <= 0 || r.top >= vh) continue;
+    out.push([Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]);
+  }
+  return out;
+}
+const scaleLines = (ls: number[][], k: number) => ls.map((l) => l.map((v) => Math.round(v * k)));
+
 /** Decide where the camera looks for a scene: explicit focus, else (auto) the
     last selector the demo touched, if it is on screen now. Boxes are video px. */
 async function resolveCamera(page: Page, m: Manifest, q: Resolved, step: Extract<Step, { action: "scene" }>, index: number): Promise<TimelineEntry["camera"] | undefined> {
@@ -1139,17 +1173,7 @@ async function resolveCamera(page: Page, m: Manifest, q: Resolved, step: Extract
     holdMs = "holdMs" in policy ? policy.holdMs : undefined;
     easeMs = "easeMs" in policy ? policy.easeMs : undefined;
   }
-  if (!focus) {
-    // auto: walk back to the last step with a selector (a waitFor result beats a click target).
-    for (let j = index - 1; j >= 0; j--) {
-      const s = m.steps[j];
-      if (s.action === "scene") break;
-      if ("selector" in s && s.selector && (s.action === "waitFor" || s.action === "click" || s.action === "type" || s.action === "hover")) {
-        focus = s.selector;
-        break;
-      }
-    }
-  }
+  if (!focus) focus = autoFocus(m.steps, index);
   if (!focus) return undefined;
   try {
     const raw = await page.locator(focus).first().evaluate(textBlockOf, undefined, { timeout: 1500 });
@@ -1158,7 +1182,8 @@ async function resolveCamera(page: Page, m: Manifest, q: Resolved, step: Extract
     const k = q.scale;
     const box = { x: raw.x * k, y: raw.y * k, width: raw.width * k, height: raw.height * k };
     const own = typeof step.camera === "object" ? step.camera : undefined;
-    return { zoom, box, focus, holdMs, easeMs, zoomSet: own?.zoom ? true : undefined, focusSet: own && "focus" in own && own.focus ? true : undefined };
+    const lines = await page.evaluate(linesOnScreen).then((ls) => scaleLines(ls, k)).catch(() => undefined);
+    return { zoom, box, focus, holdMs, easeMs, zoomSet: own?.zoom ? true : undefined, focusSet: own && "focus" in own && own.focus ? true : undefined, lines };
   } catch {
     return undefined;
   }
@@ -1358,7 +1383,7 @@ type StepCtx = {
   fast?: boolean;
   /** Set while on camera when the demo uses the camera: runStep writes where
       the step acted (page px) and how far a scroll moved the page. */
-  where?: { box?: { x: number; y: number; width: number; height: number }; scrolled?: number };
+  where?: { box?: { x: number; y: number; width: number; height: number }; scrolled?: number; lines?: number[][] };
 };
 
 /** Log several short cursor segments instead of one start/end teleport. The
@@ -1400,7 +1425,10 @@ export async function runStep(rec: PageRecorder, page: Page, step: Step, m: Mani
   // short look: a target that is not there yet is simply not followed.
   const lands = async (selector: string) => {
     if (!ctx.where) return;
-    try { const b = await page.locator(selector).first().boundingBox({ timeout: 300 }); if (b) ctx.where.box = b; } catch { /* not followed */ }
+    try {
+      const b = await page.locator(selector).first().boundingBox({ timeout: 300 });
+      if (b) { ctx.where.box = b; ctx.where.lines = await page.evaluate(linesOnScreen); }
+    } catch { /* not followed */ }
   };
   if ((step.action === "click" || step.action === "type" || step.action === "fill" || step.action === "hover" || step.action === "select" || step.action === "upload" || step.action === "download") && "selector" in step && step.selector) await lands(step.selector);
   if ((step.action === "click" || step.action === "hover") && typeof step.at === "string") await lands(step.at);
