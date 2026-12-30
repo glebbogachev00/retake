@@ -39,7 +39,7 @@ const NAME = /^[a-z0-9][a-z0-9-]*$/;
 const SAME_HEADLINE = "Both runs pass, and look the same.";
 export const NO_BEFORE = "No run from before the fix was recorded; this shows how it works now.";
 /** The one line said once the folder is made. */
-export const PUT_IT_ONLINE = "Send the folder as it is: zip it and attach it. A link your client can open is coming.";
+export const PUT_IT_ONLINE = "Send the folder as it is: zip it and attach it.";
 
 type Box = { x: number; y: number; width: number; height: number };
 /** Where a window marks what changed, as shares of its picture: a box round what is new or
@@ -82,7 +82,7 @@ export type FixSide =
       walk?: { pic: string; x: number; y: number; click: boolean; box?: Box }[];
     }
   | { absent: string };
-export type FixStep = { name: string; changed: boolean; before: FixSide | null; after: FixSide };
+export type FixStep = { name: string; changed: boolean; before: FixSide | null; after: FixSide; caption?: string | null };
 export type FixRun = { session: string; dir: string; at: string; failed: boolean; record: RunRecord | null };
 export type FixView = {
   /** With no before: a failing step was marked against the run accepted as normal. */
@@ -246,6 +246,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
     return {
       name: maskEmails((a ?? b)!.intent),
       changed,
+      caption: before && a && b ? amountCaption(b.note, a.note) : null,
       before: before ? (b ? side(before, b, bSteps, bSnaps, changed, "before", false, marks.before, marks.spot.before) : absentBefore()) : null,
       after: a ? side(after, a, aSteps, aSnaps, changed, "after", !!change && !change.kinds.includes("result"), marks.after, marks.spot.after) : { absent: "This step was not in the run after the fix." },
     };
@@ -258,7 +259,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   const doing = (st: StepRecord) => doingOf(maskEmails(st.intent));
   const theStep = (st: StepRecord) => `the step ${quoted(maskEmails(st.intent))}`;
   const pairOf = (st: StepRecord | undefined) => pairs.find(([x, y]) => y === st || (!y && x === st));
-  let headline: string, focus: [StepRecord | null, StepRecord | null] | undefined;
+  let headline: string, focus: [StepRecord | null, StepRecord | null] | undefined, amountLine: string | null = null, opensOn: number | undefined;
   if (!before) {
     focus = pairOf(aStop);
     headline = !stillBroken ? `Every step of ${quoted(title)} passes.`
@@ -271,12 +272,19 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
     headline = !aStop ? `${quoted(title)} didn’t finish after the fix.`
       : doing(aStop) ? `${doing(aStop)} ${still ? "still fails" : "fails after the fix"}.` : `${capFirst(theStep(aStop))} ${still ? "still fails" : "fails after the fix"}.`;
   } else if (fixed.length) {
-    const st = aSteps.find((x) => x.n === fixed[0])!;
-    focus = pairOf(st);
-    // No sentence in the step's name ("2 plants"): what the last fixed step showed after the fix, in its own words.
-    const lastFixed = aSteps.find((x) => x.n === fixed[fixed.length - 1]);
-    const said = lastFixed?.note?.trim() ? sentence(plainForClient(maskEmails(lastFixed.note.trim()))) : "";
-    headline = doing(st) ? `${doing(st)} works now.` : said || "Did the fix hold?";
+    const first = aSteps.find((x) => x.n === fixed[0])!;
+    if (doing(first)) { focus = pairOf(first); headline = `${doing(first)} works now.`; }
+    else {
+      // No sentence in the step's name ("3 plants"): the last fixed step is what the page is about, said from
+      // its runs' own notes ("3 plants: $114.00") when they read as a count and an amount, else plainly.
+      const last = aSteps.find((x) => x.n === fixed[fixed.length - 1])!;
+      focus = pairOf(last); opensOn = last.n;
+      const am = amountNote(last.note), bm = amountNote(focus?.[0]?.note);
+      if (am && am.label.toLowerCase() === (bm?.label ?? am.label).toLowerCase()) {
+        headline = `${maskEmails(title)} is right again: ${am.label} ${plural(am.label) ? "come" : "comes"} to ${am.value}.`;
+        amountLine = bm ? `Before the fix, ${am.label} came to ${bm.value} instead of ${am.value}.` : null;
+      } else headline = `${maskEmails(title)} works again.`;
+    }
   } else if (changedNs.length) headline = `Both runs pass. ${changedNs.length === 1 ? `Step ${changedNs[0]} looks` : `Steps ${list(changedNs)} look`} different.`;
   else headline = SAME_HEADLINE;
   // Under it, what that step did before the fix and after, in the runs' own words.
@@ -295,17 +303,18 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
     const said = why ? (st.result === "pass" ? why : problemOf(why).broke) : "";
     return said ? clause(maskEmails(plainForClient(said))) : st.result === "pass" ? "it passes" : "it fails";
   };
-  const line = before && focus && focus[0] && focus[1] && focus[0].result !== focus[1].result || before && stillBroken && focus?.[0] && focus[1]
+  const line = amountLine ? amountLine
+    : before && focus && focus[0] && focus[1] && focus[0].result !== focus[1].result || before && stillBroken && focus?.[0] && focus[1]
     ? `Before the fix: ${did(focus![0], before)}. After it: ${did(focus![1], after)}.`
     : !before && stillBroken && focus?.[1] ? `In this run: ${did(focus[1], after)}.` : null;
   const sub = !before ? NO_BEFORE
     : `Retake Watch compared both runs of ${quoted(title)}. ${!changedNs.length ? "Nothing changed between them." : changedNs.length === 1 ? `Only step ${changedNs[0]} changed.` : `Steps ${list(changedNs)} changed.`}`;
   // It opens on the step the fix is about: the one fixed, else the first that changed, else the one failing.
   const at = (n: number | undefined) => (n === undefined ? -1 : steps.findIndex((_, i) => (pairs[i][1] ?? pairs[i][0])!.n === n));
-  const start = [at(fixed[0]), at(changedNs[0]), at(aStop?.n)].find((i) => i >= 0) ?? Math.max(0, steps.length - 1);
+  const start = [at(opensOn), at(fixed[0]), at(changedNs[0]), at(aStop?.n)].find((i) => i >= 0) ?? Math.max(0, steps.length - 1);
   const sure = headline !== "Did the fix hold?";
   const okReply = `${quoted(title)}: looks right.${before && fixed.length && !stillBroken && sure ? ` ${headline}` : ""}`;
-  const fixedAt = before && fixed.length && !stillBroken && sure ? at(fixed[0]) : -1;
+  const fixedAt = before && fixed.length && !stillBroken && sure ? start : -1;
   // With no run from before: a step that fails now is set against the run accepted as normal,
   // where that step passed, so its picture marks what differs (what is missing, what reads
   // otherwise) the way the moment of difference does. Without a normal for it, nothing is marked.
@@ -331,6 +340,21 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   const camera = cameraOf(steps, all);
   const app = o.root ? listProjects(o.root).find((p) => p.journeys.includes(o.journey))?.name ?? null : null;
   return { journey: o.journey, title, headline, line, sub, before, after, steps, start, okReply, fixedAt, extent, againstNormal, app, camera };
+}
+
+/** A run's note that reads as a count and an amount ("3 plants: $114.00", "3 plants: $38.00, not $114.00"):
+    its label and the amount it shows (the first one), or null. Only what the note says; nothing made up. */
+export function amountNote(note: string | null | undefined): { label: string; value: string } | null {
+  const m = /^\s*([^:]{1,40}?)\s*:\s*([$€£¥]?\s?-?\d[\d,.]*(?:\s?(?:[$€£¥]|[A-Z]{3}))?)/.exec(note ?? "");
+  return m ? { label: m[1].trim(), value: m[2].trim().replace(/[,.]+$/, "") } : null;
+}
+const plural = (label: string) => /s$/i.test(label.trim().split(/\s+/).at(-1) ?? "") && !/^1\b/.test(label.trim());
+
+/** The bottom bar's line for a step whose notes are a count and an amount, both runs: one sentence. */
+export function amountCaption(b: string | null | undefined, a: string | null | undefined): string | null {
+  const bm = amountNote(b), am = amountNote(a);
+  if (!bm || !am || bm.label.toLowerCase() !== am.label.toLowerCase() || bm.value === am.value) return null;
+  return `Before the fix, ${am.label} came to ${bm.value}; after it, ${am.value}.`;
 }
 
 /** What a step's run recorded it touched, as shares of the viewport, when the session has it:
@@ -806,6 +830,7 @@ function rail(i) {
 }
 // The one line under both windows: what this step showed, before the fix and after it, in the runs' own words.
 function captionOf(i) {
+  if (V.steps[i].caption) return V.steps[i].caption;
   const s = V.steps[i], b = s.before && !s.before.absent ? s.before : null, a = s.after && !s.after.absent ? s.after : null;
   const low = (t) => { if (!t) return ''; t = t.replace(/[.]$/, ''); return t.length > 1 && t[1] === t[1].toLowerCase() ? t[0].toLowerCase() + t.slice(1) : t; };
   // The step's name once: a run whose words already start with it ("3 plants: $38.00") is not prefixed again.
