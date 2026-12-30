@@ -63,6 +63,8 @@ export type Place = {
   session: string;
   /** Seconds into the run's video: the moment this step's screen was read. */
   t: number | null;
+  /** Seconds into the run's video where the step began: the time Watch the run shows for it. */
+  start?: number | null;
   /** The step's screenshot, relative to the session folder, and its size in pixels. */
   shot: string | null; width: number; height: number;
   /** The spot, as shares of the screenshot. Empty when the words are below the fold. */
@@ -281,6 +283,7 @@ function placeOf(s: SpotStep, lineIdx: number[], note?: string): Place {
   return {
     journey: s.journey, title: s.title, n: s.snap.n, intent: s.snap.intent, url: s.snap.url, page: s.page, session: s.session,
     t: typeof tEnd === "number" ? Math.max(0, Math.round((tEnd - 300) / 100) / 10) : null,
+    start: typeof s.snap.t === "number" ? Math.max(0, s.snap.t / 1000) : null,
     shot: s.snap.shot, width: s.snap.width, height: s.snap.height, boxes, ...(note ? { note } : {}),
   };
 }
@@ -700,7 +703,11 @@ function checkCounters(steps: SpotStep[], rule: Rule, from: Finding["ruleFrom"])
 function checkActions(steps: SpotStep[], rule: Rule, from: Finding["ruleFrom"]): Found[] {
   const out: Found[] = [];
   for (const s of steps) {
-    const main = s.lines.filter((l) => !l.menu && l.item?.filled && l.box && /^(button|a|summary)$/.test(tagOf(l) ?? "") && words(l.text) <= 5);
+    const lit = s.lines.filter((l) => !l.menu && l.item?.filled && l.box && /^(button|a|summary)$/.test(tagOf(l) ?? "") && words(l.text) <= 5);
+    // One button is one action: an icon or a glyph inside it (the ↗ after "Connect your agent") is part of it, never a
+    // second one. A label with no letters or digits, or a box inside another lit box, is not counted.
+    const inside = (a: Box, b: Box) => a !== b && a.x >= b.x - 0.002 && a.y >= b.y - 0.002 && a.x + a.width <= b.x + b.width + 0.002 && a.y + a.height <= b.y + b.height + 0.002;
+    const main = lit.filter((l) => /[\p{L}\p{N}]/u.test(l.text) && !lit.some((o) => o !== l && inside(l.box!, o.box!)));
     const labels = [...new Set(main.map((l) => l.text))];
     if (labels.length < 2) continue;
     out.push({
