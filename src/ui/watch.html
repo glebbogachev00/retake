@@ -1010,7 +1010,7 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Declared before the router runs: the screens below use them at once.
 let homeTimer = null, waitTimer = null, followTimer = null, shown = null, holdHome = false, lastHtml = null, HOME = null;
-const HS = { spotOpen: false, spot: null, spotAt: null, spotKey: null, starting: 0 };
+const HS = { spotOpen: false, spot: null, spotAt: null, spotKey: null, starting: 0, vandalCan: {} };
 /** Which spotted list the answer names: a new one comes after a run. */
 const spotKey = J => J && J.spotted ? [J.spotted.line, J.spotted.first, J.spotted.count].join('|') : '';
 /** The time left in a run, counted from each test's last duration: it only ever counts down. */
@@ -1204,6 +1204,11 @@ async function home() {
     const D = await api('/api/watch/spotted?project=' + encodeURIComponent(J.project || '')).catch(() => null);
     if (D) { HS.spot = D; HS.spotKey = spotKey(J); HS.spotAt = hm(runSpan(J.run || [], J.runStartedAt).newest); }
   }
+  // Whether Vandal has anything to try here: asked once per project, read from its tests' files.
+  if (J.project && !(J.project in HS.vandalCan)) {
+    HS.vandalCan[J.project] = null;
+    api('/api/vandal?can=1&project=' + encodeURIComponent(J.project)).then(r => { HS.vandalCan[J.project] = !!(r && r.can); if (HOME && HOME.J.project === J.project) drawHome(); }).catch(() => {});
+  }
   drawHome();
   if (qs.get('share')) { history.replaceState(null, '', '/watch'); shareBox(J.project || 'all', document.getElementById('sharebox'), 'this project'); }
   if (qs.get('spotted') && !HS.spotOpen) { history.replaceState(null, '', '/watch'); openSpotted(); }
@@ -1384,7 +1389,8 @@ function drawHome() {
   side += `<div class="ins-list">${loud ? '' : P.card}${rows}${fixedRow}</div>`;
   // Vandal, the thorough mode: one quiet move, under everything, so nothing above it moves when it comes and goes.
   // Only when nothing needs you: while something is broken or different, that is the one next move.
-  if (P.ran.length && !C && !need) side += '<p class="ins-vandal"><a class="rt-quiet" id="vandal" href="/watch/vandal">Let Vandal loose</a></p>';
+  // And only where Vandal can bend something: a project whose tests only look has nothing for it to try.
+  if (P.ran.length && !C && !need && HS.vandalCan[J.project] === true) side += '<p class="ins-vandal"><a class="rt-quiet" id="vandal" href="/watch/vandal">Let Vandal loose</a></p>';
   let h = `<div class="col wide home" data-part="screen"><div class="beside"><div class="side" data-part="side"><div id="sharebox" data-part="share"></div>${side}`;
   h += `</div><div class="main" data-part="main">`;
   h += P.agent;

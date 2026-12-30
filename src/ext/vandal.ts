@@ -244,6 +244,23 @@ export function refuseJourney(root: string, j: { name: string; file: string }): 
   return null;
 }
 
+/**
+ * Can Vandal bend anything in this project? A test it may touch that changes data or types into a field:
+ * read from the files, without running anything, so the project screen offers Vandal only where it can try.
+ */
+export function canBend(root: string, project: string): boolean {
+  const pr = listProjects(root).find((p) => p.id === project);
+  if (!pr) return false;
+  const files = new Map(listJourneys(root).map((j) => [j.name, j.file]));
+  return pr.journeys.some((name) => {
+    const file = files.get(name);
+    if (!file || refuseJourney(root, { name, file })) return false;
+    let src = "";
+    try { src = fs.readFileSync(file, "utf8"); } catch { return false; }
+    return journeyMeta(src).changesData || /\.(fill|type|pressSequentially)\s*\(/.test(src);
+  });
+}
+
 /** Another run using the test space right now, in a sentence, or null. */
 export function busy(root: string): string | null {
   if (readProgress(root)) return "A Watch run is going in this workspace. Let it finish first.";
@@ -313,6 +330,8 @@ export type VandalState = {
   retrying?: boolean;
   /** Vandal's test rows stay in the test copy: a journey it bent makes data and has no tidy-up of its own. */
   leftRows?: boolean;
+  /** It ran and found nothing to try: every test only looks, or could not be bent. Said plainly, with no total. */
+  nothing?: boolean;
   /** The receipt, written when it finishes: as text, and as a picture when it could be drawn. */
   receipt?: { text: string; image: string | null; share?: Partial<Record<ShareDesign, { landscape: string; portrait: string }>> };
 };
@@ -864,6 +883,13 @@ export async function letLoose(o: LooseOptions): Promise<VandalState> {
         save();
       }
     }
+    // Nothing tried is not a clean bill of health: it says so, with the reason, and no damage total.
+    if (!state.attempts.length) {
+      state.nothing = true;
+      drawn = true;
+      const looks = state.skipped.length > 0 && state.skipped.every((k) => k.why.startsWith("it only looks"));
+      return finish("refused", looks ? `Every test in ${pr.name} only looks, so there's nothing to break.` : state.skipped[0] ? `${state.skipped[0].title}: ${state.skipped[0].why}.` : `Vandal found nothing to try in ${pr.name}.`);
+    }
     // The receipt and its pictures first, so the finished screen arrives whole.
     await writeReceipt(state, vroot, browser).catch(() => {});
     drawn = true;
@@ -1207,7 +1233,7 @@ export async function writeReceipt(s: VandalState, vroot: string, browser: Brows
 
 /** What Vandal says it found, for the person and the agent: the receipt, with where its pictures are. */
 export function describeState(s: VandalState): string[] {
-  if (s.phase === "refused") return [`Vandal didn't start: ${s.refused}`];
+  if (s.phase === "refused") return [s.nothing ? `Vandal tried nothing: ${s.refused}` : `Vandal didn't start: ${s.refused}`];
   const out = receiptText(s).trimEnd().split("\n");
   const pics = s.attempts.filter((a) => a.still && statusOf(a) !== "fixed" && statusOf(a) !== "held");
   if (pics.length) { out.push("", "[reproduced] Vandal did each of these for real. The screenshots:"); for (const a of pics) out.push(`  ${a.title} · ${a.shape}: ${a.still}`); }

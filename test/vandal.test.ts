@@ -12,7 +12,7 @@ import vm from "node:vm";
 import {
   commitOf, commitMoves, deriveAbuses, readAttempt, liveWindow, keepWhatBroke, refuseJourney, swapIn, typedOf,
   receiptCounts, receiptText, receiptView, damageLine, statusOf, toRetry, sendVandal, fixAll, sendToAgent, stateFile, vandalRoot,
-  tidyAfter, scratchRoot, frameOf, LEFT_ROWS, pressBefore, provenance, receiptHtml, shareLayout, shareData, SHARE_DESIGNS, ONLY_ON_DEMOS, ON_JOURNEYS, LINES, letLoose, postText, worstOf, xIntent, SHARE_SIZES, type Trace, type VandalState, type Attempt, type Outcome,
+  tidyAfter, scratchRoot, canBend, describeState, frameOf, LEFT_ROWS, pressBefore, provenance, receiptHtml, shareLayout, shareData, SHARE_DESIGNS, ONLY_ON_DEMOS, ON_JOURNEYS, LINES, letLoose, postText, worstOf, xIntent, SHARE_SIZES, type Trace, type VandalState, type Attempt, type Outcome,
 } from "../src/ext/vandal.js";
 import { LONG, WEIRD } from "../src/ext/destroy.js";
 import { readFlagsIn, readMeta, queueFile } from "../src/watch/session.js";
@@ -575,6 +575,41 @@ export default async function (page, w) {
       assert.ok(darkest.secret[1] - darkest.secret[0] < 40, `the masked text is covered: one flat fill, no letters on paper (${darkest.secret})`);
     } finally { await b.close(); }
   } finally { server.close(); }
+});
+
+test("Vandal is offered only where it can bend something, and a run that tries nothing says so plainly", async () => {
+  const { root, j } = workspace();
+  fs.writeFileSync(path.join(root, "watch", "shop", "project.json"), JSON.stringify({ name: "Shop" }));
+  const server = http.createServer((_q, r) => { r.writeHead(200, { "content-type": "text/html" }); r.end("<h1>Team</h1><p>Ada, Ben</p>"); });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", () => ok()));
+  const port = (server.address() as { port: number }).port;
+  try {
+    j("check-the-team", `export const title = "Check the team page";\nexport const url = "http://127.0.0.1:${port}";\nexport default async function (page, w) { await w.step("Open the team", "Ada is there"); await page.goto(url); await w.result(await page.getByText("Ada").first().isVisible(), "Ada"); }\n`);
+    // Every test only looks: nothing to bend, so the project screen does not offer it.
+    assert.equal(canBend(root, "shop"), false);
+    const outRoot = path.join(root, "outputs");
+    const s = await letLoose({ root, outRoot, project: "shop", ui: false });
+    assert.equal(s.phase, "refused");
+    assert.equal(s.nothing, true);
+    assert.equal(s.refused, "Every test in Shop only looks, so there's nothing to break.");
+    assert.equal(s.attempts.length, 0);
+    // No receipt, so no damage total.
+    assert.equal(s.receipt, undefined);
+    const V = vandalPage();
+    const M = V.model({ project: "shop", state: s });
+    assert.equal(M.headline, "Nothing for Vandal to try.");
+    const h = V.view(M);
+    assert.doesNotMatch(h, /TOTAL DAMAGE|Tried 0|Let Vandal loose again/);
+    assert.match(h, /Every test in Shop only looks, so there's nothing to break\./);
+    assert.equal((h.match(/only looks/g) || []).length, 1, "said once");
+    assert.match(describeState(s).join("\n"), /^Vandal tried nothing: Every test in Shop only looks/);
+    // A test that types into a field, or changes data, is something to bend.
+    j("add-a-note", `export const url = "http://127.0.0.1:${port}";\nexport default async function (page) { await page.fill("#n", "Hi"); }\n`);
+    assert.equal(canBend(root, "shop"), true);
+  } finally { server.close(); }
+  // The project screen asks before it offers.
+  const html = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "ui", "watch.html"), "utf8");
+  assert.match(html.split("\n").find((l) => l.includes('href="/watch/vandal"'))!, /HS\.vandalCan\[J\.project\] === true/);
 });
 
 test("the project screen offers Vandal only when nothing needs you", () => {

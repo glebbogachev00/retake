@@ -53,8 +53,9 @@
     }
     if (S.phase === 'refused') {
       const space = (S.skipped || []).find((k) => k.origin);
-      return { ...base, phase: 'refused', headline: 'Vandal didn’t start.', line: S.refused || '',
-        left: (S.skipped || []).map((k) => `Skipped ${k.title}: ${k.why}.`),
+      return { ...base, phase: 'refused', headline: S.nothing ? 'Nothing for Vandal to try.' : 'Vandal didn’t start.', line: S.refused || '', nothing: !!S.nothing,
+        // Nothing tried: the one line says why; the skipped tests are not listed again under it.
+        left: S.nothing ? [] : (S.skipped || []).map((k) => `Skipped ${k.title}: ${k.why}.`),
         move: space ? { kind: 'space', words: `Yes, ${hostOf(space.origin)} is a test space`, origin: space.origin } : { kind: 'back', words: `Back to ${name}` } };
     }
     // Finished: the receipt, decided. Its main move is Fix all; once everything broken is with the agent, Retry what broke.
