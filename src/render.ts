@@ -538,14 +538,21 @@ export function cameraKeys(take: Take, W: number, H: number, view?: CameraView):
     const z = Math.min(Math.max(...shot.filter(deep).map((x) => x.need)), first.fitZ);
     const zIn = first.zoomSet ? first.need : z;
     const inDur = first.ease ?? CAM.in, outDur = shot[shot.length - 1].ease ?? CAM.out;
-    const start = Math.max(first.t, free, reenter, ...blinds.filter((x) => x.t <= first.t).map((x) => x.until));
+    let start = Math.max(first.t, free, reenter, ...blinds.filter((x) => x.t <= first.t).map((x) => x.until));
+    // No step may land mid-move outside the frame the camera is going to:
+    // going in waits for one that would.
+    const target = frameAt(first, Math.max(CAM.least, zIn), targets.slice(i + 1, j));
+    for (const y of targets) if (y.t > start && y.t < start + inDur && !inFrame(target, y.box, W, H)) start = y.t + 0.05;
     if (start >= first.sceneEnd && shot.length === 1 || start + inDur + CAM.minShot + outDur > until + 1e-9 || start + inDur + CAM.calm + CAM.minMove > end) {
       i = Math.max(i + 1, j); // no room to hold: stay wide
       continue;
     }
-    // In.
+    // In. The whole shot is planned, then checked; one that would have a step
+    // land mid-move outside the frame, or could not hold, is not made.
+    const before = { n: keys.length, cur, at, free, reenter, lastIn, count };
     const later = targets.slice(i + 1, j);
     move(start, inDur, frameAt(first, Math.max(CAM.least, zIn), later));
+    const inEnd = at;
     curBox = frameAt(first, cur.z, later).box;
     lastIn = start;
     count += shot.filter(deep).length;
@@ -573,9 +580,11 @@ export function cameraKeys(take: Take, W: number, H: number, view?: CameraView):
         const zMid = Math.max(CAM.mid, Math.min(fit(both), cur.z - 0.15));
         // Both in view when they fit; otherwise the place the demo goes to is.
         const mid = { z: zMid, ...centreOn(fit(both) >= zMid ? both : f.box, zMid, W, H) };
-        const s1 = Math.max(free, y.t - CAM.out * 0.6);
+        // At the wider shot by the time the demo acts there, never mid-move.
+        const s1 = Math.max(free, y.t - CAM.out);
         const s2 = s1 + CAM.out + CAM.calm;
-        if (s2 + CAM.in + CAM.calm + outDur <= until && s2 + CAM.in <= nextT + 0.3) {
+        if (s1 + CAM.out > y.t + 0.05) { until = Math.min(until, y.t); break; }
+        if (s2 + CAM.in + CAM.calm + outDur <= until && s2 + CAM.in <= nextT) {
           move(s1, CAM.out, mid);
           move(s2, CAM.in, to);
           curBox = f.box;
@@ -587,27 +596,51 @@ export function cameraKeys(take: Take, W: number, H: number, view?: CameraView):
           curBox = both;
           continue;
         }
-        until = Math.max(free + CAM.calm, Math.min(until, y.t)); // no room for it: leave instead
+        until = Math.min(until, y.t); // no room for it: be out before it instead
         break;
       }
+      // A pan lands before the demo acts there, never during it.
       const dur = y.ease ?? panTime(cur, to, W);
-      const s1 = Math.max(free, y.t - dur / 2);
-      // A place the next one takes over from before the camera is half way
-      // there is skipped; so is one with no room to land and still leave.
-      if (s1 + dur / 2 > nextT || s1 + dur + CAM.calm + outDur > until) continue;
+      const s1 = Math.max(free, y.t - dur);
+      if (s1 + dur > y.t + 0.05 || s1 + dur + CAM.calm + outDur > until) {
+        // No time to get there: where it is already in frame the camera
+        // stays; where it is not, the shot ends before it.
+        if (inFrame(cur, y.box, W, H)) continue;
+        until = Math.min(until, y.t);
+        break;
+      }
       move(s1, dur, to);
       curBox = f.box;
     }
     // Out, once.
     const last = shot[shot.length - 1];
     let out = last.hold !== undefined ? Math.max(at, last.t) + last.hold / 1000 : Math.max(at + CAM.calm, until - outDur, free);
+    // Going out keeps in frame all that was; a step outside the frame must
+    // not land while it is still going: be out by then.
+    for (const y of targets) if (y.t > out - 1e-9 && y.t < out + outDur && !inFrame(cur, y.box, W, H)) out = Math.max(at, y.t - outDur);
     if (out + outDur > end) out = Math.max(at + CAM.calm, end - outDur);
     move(out, Math.min(outDur, end - out), wide);
+    const planned = keys.slice(before.n);
+    const landsMidMove = targets.some((y) => planned.some((a, n) => n % 2 === 0 && y.t > a.t + 1e-9 && y.t < planned[n + 1].t - 1e-9
+      && !(inFrame(a, y.box, W, H) && inFrame(planned[n + 1], y.box, W, H))));
+    if (landsMidMove || (out - inEnd < CAM.minShot - 1e-9 && last.hold === undefined && !first.asked)) {
+      keys.length = before.n;
+      ({ cur, at, free, reenter, lastIn, count } = before);
+      curBox = undefined;
+      i++; // try the shot from the next need instead
+      continue;
+    }
     reenter = at + CAM.gap;
     curBox = undefined;
     i = Math.max(i + 1, j);
   }
   return { keys, count };
+}
+
+/** Whether a box is wholly inside the frame the camera has. */
+function inFrame(f: Framing, b: Box, W: number, H: number): boolean {
+  const vw = W / f.z, vh = H / f.z, x0 = f.cx - vw / 2, y0 = f.cy - vh / 2;
+  return b.x >= x0 - 0.5 && b.y >= y0 - 0.5 && b.x + b.width <= x0 + vw + 0.5 && b.y + b.height <= y0 + vh + 0.5;
 }
 
 const union = (a: Box, b: Box): Box => {

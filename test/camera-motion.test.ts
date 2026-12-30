@@ -336,3 +336,42 @@ test("recording measures the size of the words a viewer reads", async () => {
     await browser.close();
   }
 });
+
+test("no placed step lands during a zoom move that does not keep it in frame", () => {
+  // Fieldbook at post-vertical, as recorded (1620×2700, words 45 px, shown at two thirds).
+  const b = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
+  const fieldbook: Take = {
+    ...take([
+      scene("open", 0), landing("click", 0, b(570, 356, 837, 200), 39),
+      scene("lead", 0.76, { zoom: 1.3, box: b(1494, 445, 233, 1025), focus: "#f", textPx: 45 }), landing("fill", 0.78, b(1494, 514, 233, 119), 45),
+      scene("status", 1.8, { zoom: 1.3, box: b(1387, 514, 233, 119), focus: "#lead", textPx: 45 }), landing("select", 1.82, b(1387, 738, 233, 112), 45),
+      scene("note", 2.58, { zoom: 1.3, box: b(1387, 738, 233, 112), focus: "#status", textPx: 45 }), landing("type", 2.59, b(1387, 1011, 233, 210), 45), landing("click", 5.44, b(1387, 1286, 233, 185), 45),
+      scene("history", 6.3, { zoom: 1.3, box: b(1387, 1512, 233, 647), focus: "#ok", textPx: 45 }), landing("scroll", 6.31, undefined, undefined, 240),
+      scene("read", 7.23), step("wait", 7.23, "wait 3500ms"),
+      scene("settings", 10.73), landing("click", 10.73, b(-65, 639, 486, 107), 45),
+      scene("done", 12.01, { zoom: 1.3, box: b(-65, 639, 486, 107), focus: "#nav-settings", textPx: 45 }), step("wait", 12.03, "wait 900ms"),
+    ], 13.4),
+    quality: { preset: "post-vertical", width: 1620, height: 2700, scale: 3, fps: 30 },
+  };
+  const others = [
+    take([scene("a", 1, cam(80, 13, {}, 80)), landing("click", 7, { x: 1700, y: 950, width: 150, height: 40 }, 13), landing("type", 12, { x: 150, y: 120, width: 300, height: 40 }, 13), scene("wide", 18)], 21),
+    take([scene("a", 1, cam(200, 14)), landing("click", 4, { x: 1500, y: 700, width: 120, height: 40 }, 14), landing("click", 8.5, { x: 300, y: 900, width: 120, height: 40 }, 30), scene("wide", 14)], 17),
+  ];
+  const cases: [Take, number, number, typeof VIEW][] = [[fieldbook, 1620, 2700, { scale: 2 / 3, readPx: readablePx(1080, 1920) }], ...others.map((t) => [t, W, H, VIEW] as [Take, number, number, typeof VIEW])];
+  for (const [t, w, h, view] of cases) {
+    const keys = cameraKeys(structuredClone(t), w, h, view).keys;
+    const inside = (k: { z: number; cx: number; cy: number }, x: NonNullable<Entry["lands"]>) => {
+      const vw = w / k.z, vh = h / k.z;
+      return x.x >= k.cx - vw / 2 - 0.5 && x.y >= k.cy - vh / 2 - 0.5 && x.x + x.width <= k.cx + vw / 2 + 0.5 && x.y + x.height <= k.cy + vh / 2 + 0.5;
+    };
+    for (const e of t.timeline) {
+      if (!e.lands) continue;
+      for (let i = 1; i < keys.length; i++) {
+        const a = keys[i - 1], z = keys[i];
+        const moving = a.z !== z.z || a.cx !== z.cx || a.cy !== z.cy;
+        if (!moving || e.start <= a.t + 1e-9 || e.start >= z.t - 1e-9) continue;
+        assert.ok(inside(a, e.lands) && inside(z, e.lands), `${e.summary} at ${e.start} s lands mid-move (${a.t.toFixed(2)}–${z.t.toFixed(2)} s) outside the frame`);
+      }
+    }
+  }
+});
