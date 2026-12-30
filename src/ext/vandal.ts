@@ -1032,7 +1032,7 @@ export function receiptText(s: VandalState): string {
   return out.join("\n") + "\n";
 }
 
-/** The receipt as a picture, in the Balanced look picked on the brand board (30 Dec 2026): a narrow slip
+/** The receipt as a picture, the slip picked on the brand board (30 Dec 2026): a narrow slip
     with a torn edge, an ink bar on top, BROKE and HELD sections, TOTAL DAMAGE, the red BROKE stamp, and a
     mono line of where it was seen at the foot, with a small useretake.app. Each break keeps its screenshot,
     the press that did it bracketed. */
@@ -1057,7 +1057,7 @@ export function receiptHtml(s: VandalState, vroot: string): string {
   ${v.leftRows ? `<div class="note">${esc(v.leftRows)}</div>` : ""}<div class="foot">${esc(v.provenance)}</div><div class="foot faint">useretake.app</div></div>`;
 }
 
-/** The Balanced receipt's look, for the picture. The window draws the same slip with its own styles (vandal.css). */
+/** The receipt picture's look: the slip picked on the brand board. */
 const RECEIPT_CSS = `
   body{margin:0;background:#e9e6dd;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:#252720}
   .slip{width:380px;margin:24px auto;background:#fffefb;padding:24px 24px 38px;box-shadow:0 26px 50px -30px rgba(37,39,32,.55);

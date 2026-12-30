@@ -1,34 +1,21 @@
 /* Vandal's screen in the Watch window (/watch/vandal): let Retake loose on a project's app and see what broke.
  *
- * One model, three views across the spectrum, switched in place by Retake Prototype's one name:
- * localStorage["retake.version"] and the `retake:version` event (docs/prototype.md). The views share the
- * model, the data and every control; nothing set is the current view.
- *
- *   current     The ledger         minimal    the app live, one typed line, a ledger stamped line by line;
- *                                             then the receipt as a till slip, screenshots in it
- *   caught      Caught in the act  balanced   the app live beside a stack of attempts that land stamped;
- *                                             then the chosen line's live screenshot large beside the slip
- *   damage      Total damage       maximal    "Vandal is loose in <App>." in large type, each verdict stamped
- *                                             across the live app; then TOTAL DAMAGE, poster-sized
- *
- * When it finishes, the result is a receipt ("Total damage"): the app and the time, Tried · Held · Broke,
- * one line per broken thing with its screenshot and live screenshot, one line of what held, and TOTAL
- * DAMAGE. Every number is a count of something that happened. Its main move is Fix all.
+ * The app live, framed on where things happen; one typed line saying what is being tried; a ledger stamped
+ * Held or Broke line by line. When it finishes, the result is a receipt ("Total damage"): the app and the
+ * time, Tried · Held · Broke, one line per broken thing with its screenshot and live screenshot, one line of
+ * what held, and TOTAL DAMAGE. Every number is a count of something that happened. Its main move is Fix all.
  *
  * The words are in the voice Gleb picked (30 Dec 2026): few words, total confidence, one wink. The joke is
  * on the app or the bug, never the person; every line says what is really being tried; no exclamation marks.
  *
- * The model and the views are plain functions of the window's answer (GET /api/vandal), so they can be
- * read without a browser: window.retakeVandal.model(answer) and .view(model, version).
+ * The model and the view are plain functions of the window's answer (GET /api/vandal), so they can be read
+ * without a browser: window.retakeVandal.model(answer) and .view(model).
  */
 (function () {
   'use strict';
-  const IDS = ['current', 'caught', 'damage'];
-  const NAMES = { current: 'The ledger', caught: 'Caught in the act', damage: 'Total damage' };
   const escH = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const STAMP = { broke: 'Broke', held: 'Held', look: 'Look', fixed: 'Fixed', still: 'Still broken' };
 
-  function pickVersion(raw) { return IDS.indexOf(raw) >= 0 ? raw : 'current'; }
   function tallyLine(t) {
     if (!t) return '';
     return [t.broke ? `${t.broke} broke` : '', t.look ? `${t.look} worth a look` : '', `${t.held} held`].filter(Boolean).join(' · ');
@@ -93,7 +80,7 @@
       live: l.live && l.live.frames && l.live.frames.length ? l.live : null, sent: !!l.sent };
   }
 
-  // ---------- pieces every view uses ----------
+  // ---------- the pieces of the screen ----------
 
   const file = (M, rel) => `/vandal-files/${encodeURIComponent(M.project)}/${rel.split('/').map(encodeURIComponent).join('/')}`;
   const stamp = (v, cls) => `<span class="vd-stamp ${cls || ''}" data-verdict="${escH(v)}">${STAMP[v] || ''}</span>`;
@@ -103,7 +90,6 @@
   const liveApp = (M, T) => M.now && M.now.session
     ? `<img class="vd-app" alt="The app, live" data-session="${escH(M.now.session)}"${framing(M.now.frame)} src="/api/watch/${encodeURIComponent(M.now.session)}/live.mjpg?t=${encodeURIComponent(T || '')}">`
     : `<span class="vd-app vd-app-wait">${escH(M.phase === 'starting' ? 'Opening the app…' : 'Opening the next one…')}</span>`;
-  /** A live screenshot: the moment at 2×, and the 2–3 seconds before it, played while it is held. */
   /** The moment's caption: the run is over, so it is a moment to replay, never "Live". */
   const holdLine = (c, cls) => c.live ? `<p class="vd-hold${cls ? ' ' + cls : ''}">Hold to play the moment it broke · ${(c.live.ms / 1000).toFixed(1)} s</p>` : '';
   /** A live screenshot: the moment at 2×, and the 2–3 seconds before it, played while it is held. Framed the
@@ -147,54 +133,29 @@
   const ledgerRows = (M) => (M.landed || []).map((x) => `<li class="vd-row" data-n="${x.n}"><span class="vd-w">${escH(x.words)}</span>${stamp(x.verdict)}</li>`).join('');
   const nowLine = (M, cls) => `<p class="vd-now ${cls || ''}" data-typed="${escH(M.now.words)}">${escH(M.now.words)}…</p>${M.wait ? `<p class="vd-small vd-wait">${escH(M.wait)}</p>` : ''}`;
   const tallyOf = (M, cls) => `<p class="vd-tally ${cls || ''}" aria-live="polite">${escH(M.tallyLine || (M.retrying ? 'Trying again' : 'Nothing back yet'))}</p>`;
-  const idle = (M, cls) => `<section class="vd-idle ${cls || ''}"><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1>${M.line ? `<p class="vd-line">${escH(M.line)}</p>` : ''}<div class="vd-moves">${moveBtn(M)}</div>${M.small ? `<p class="vd-small">${escH(M.small)}</p>` : ''}</section>`;
-  const refused = (M, cls) => `<section class="vd-idle ${cls || ''}"><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1><p class="vd-line">${escH(M.line)}</p><div class="vd-moves">${moveBtn(M)}</div>${leftLine(M)}</section>`;
+  const idle = (M) => `<section class="vd-idle"><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1>${M.line ? `<p class="vd-line">${escH(M.line)}</p>` : ''}<div class="vd-moves">${moveBtn(M)}</div>${M.small ? `<p class="vd-small">${escH(M.small)}</p>` : ''}</section>`;
+  const refused = (M) => `<section class="vd-idle"><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1><p class="vd-line">${escH(M.line)}</p><div class="vd-moves">${moveBtn(M)}</div>${leftLine(M)}</section>`;
 
-  /** The receipt: a till slip. `pics`: how each line shows its screenshot (full, thumb, poster or none). */
-  function slip(M, o) {
+  /** The receipt: a till slip, each broken line with its screenshot in it. */
+  function slip(M) {
     const R = M.receipt;
-    const rows = R.lines.map((c) => `<div class="vd-ln ${c.status}${o.on === c.n ? ' on' : ''}" data-n="${c.n}"${o.pick ? ' data-pick="1"' : ''}>`
-      + `<p class="vd-ln-top">${stamp(c.again ? 'still' : c.status, o.big ? 'big' : '')}<span class="vd-ln-w">${escH(c.words)}.</span></p>`
+    const rows = R.lines.map((c) => `<div class="vd-ln ${c.status}" data-n="${c.n}">`
+      + `<p class="vd-ln-top">${stamp(c.again ? 'still' : c.status)}<span class="vd-ln-w">${escH(c.words)}.</span></p>`
       + `${c.was ? `<p class="vd-ln-of">${escH(c.was)}</p>` : ''}<p class="vd-ln-note">${escH(c.note)}</p><p class="vd-ln-of">${escH(c.title)}</p>`
-      + (o.pics === 'none' || c.status === 'fixed' ? '' : liveShot(M, c, o.pics))
+      + (c.status === 'fixed' ? '' : liveShot(M, c, 'full'))
       + (c.status === 'fixed' ? '' : acts(M, c)) + '</div>').join('');
     const F = R.files;
     const out = F ? `<div class="vd-slip-foot"><span>Copy</span>${F.image ? '<button class="rt-quiet" type="button" data-receipt="copy-image">image</button>·' : ''}<button class="rt-quiet" type="button" data-receipt="copy-text">text</button>`
       + `<span class="vd-gap">Save</span>${F.image ? `<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.png" href="${file(M, F.image)}">image</a>·` : ''}<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.txt" href="${file(M, F.text)}">text</a><span class="vd-said" data-said="receipt" role="status"></span></div>` : '';
-    return `<section class="vd-slip ${o.cls || ''}" aria-label="Receipt"><p class="vd-slip-h">Vandal</p><p class="vd-c">${escH(M.name)}</p><p class="vd-c vd-dim">${escH(R.when)}</p>`
+    return `<section class="vd-slip" aria-label="Receipt"><p class="vd-slip-h">Vandal</p><p class="vd-c">${escH(M.name)}</p><p class="vd-c vd-dim">${escH(R.when)}</p>`
       + `<hr><p class="vd-c vd-counts-line">${escH(R.countsLine)}</p><hr>${rows}${rows ? '<hr>' : ''}${R.held ? `<p class="vd-held">${escH(R.held)}</p><hr>` : ''}`
       + `<p class="vd-total">${escH(R.damage)}</p>${M.stopped ? '<p class="vd-c vd-dim">Stopped before the end.</p>' : ''}${R.leftRows ? `<p class="vd-c vd-dim vd-rows">${escH(R.leftRows)}</p>` : ''}${out}</section>`;
   }
 
-  /** The receipt in the Balanced look picked on the brand board: an ink bar, the score, BROKE and HELD,
-      TOTAL DAMAGE, Fix all beside the red BROKE stamp, and the line of where it was seen at the foot. */
-  function slipBalanced(M, sel) {
-    const R = M.receipt, c = R.counts;
-    const row = (l) => `<div class="vd-brk ${l.status}${sel === l.n ? ' on' : ''}" data-n="${l.n}" data-pick="1">`
-      + (l.status === 'fixed' ? '' : `<div class="vd-brk-p">${liveShot(M, l, 'thumb', { caption: false })}</div>`)
-      + `<div class="vd-brk-t"><b>${escH(l.label)}${l.status === 'fixed' ? ` ${stamp('fixed')}` : l.again ? ` ${stamp('still')}` : ''}</b><span>${escH(l.note)}</span>${l.was ? `<span class="vd-dim">${escH(l.was)}</span>` : ''}<span class="vd-of">${escH(l.title)} · ${escH(l.words)}</span>${l.status === 'fixed' ? '' : acts(M, l)}</div>${l.status === 'fixed' ? '' : holdLine(l, 'vd-span')}</div>`;
-    const sec = (h, cls, ls) => ls.length ? `<h5 class="${cls}">${h}</h5>${ls.map(row).join('')}` : '';
-    const broke = R.lines.filter((l) => l.status === 'broke'), look = R.lines.filter((l) => l.status === 'look'), fixed = R.lines.filter((l) => l.status === 'fixed');
-    const main = M.move.kind === 'fix-all' || M.move.kind === 'retry' || M.move.kind === 'again' ? `<button class="rt-btn go" type="button" data-move="${M.move.kind}">${escH(M.move.words)}</button>` : '';
-    const F = R.files;
-    return `<section class="vd-rcpt" aria-label="Damage receipt"><div class="vd-bar"><span>Vandal · damage receipt</span><span>${c.tried} ${c.tried === 1 ? 'try' : 'tries'}</span></div>`
-      + `<p class="vd-rapp">${escH(M.name)}</p><p class="vd-meta">${escH([R.host, R.when].filter(Boolean).join(' · '))}</p><hr>`
-      + `<p class="vd-rscore">Tried ${c.tried}<i>·</i><span class="h">Held ${c.held + c.fixed}</span><i>·</i><span class="b">Broke ${c.broke}</span></p><hr>`
-      + sec('Broke', '', broke) + sec('Worth a look', 'l', look) + sec('Fixed', 'h', fixed)
-      + (R.heldLabels && R.heldLabels.length ? `<h5 class="h">Held</h5><p class="vd-heldl">${escH(R.heldLabels.join(' · '))}</p>` : '') + '<hr>'
-      + `<p class="vd-damage">${escH(R.damage)}</p>`
-      + `<div class="vd-fixrow">${main}${c.broke ? `<span class="vd-stamp vd-rstamp" data-verdict="broke">Broke ${c.broke}</span>` : ''}</div>`
-      + `<span class="vd-said" data-said="move" role="status"></span>${M.after ? `<p class="vd-small">${escH(M.after)}</p>` : ''}`
-      + (R.leftRows ? `<p class="vd-rnote">${escH(R.leftRows)}</p>` : '')
-      + `<p class="vd-rfoot">${escH(R.provenance || '')}</p><p class="vd-rfoot faint">useretake.app</p>`
-      + (F ? `<div class="vd-slip-foot"><span>Copy</span>${F.image ? '<button class="rt-quiet" type="button" data-receipt="copy-image">image</button>·' : ''}<button class="rt-quiet" type="button" data-receipt="copy-text">text</button><span class="vd-gap">Save</span>${F.image ? `<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.png" href="${file(M, F.image)}">image</a>·` : ''}<a class="rt-quiet" download="vandal-receipt-${escH(M.project)}.txt" href="${file(M, F.text)}">text</a><span class="vd-said" data-said="receipt" role="status"></span></div>` : '')
-      + '</section>';
-  }
+  // ---------- the screen ----------
 
-  // ---------- the three views ----------
-
-  /** Minimal: the app live, one typed line, the ledger under it. Done: the receipt, screenshots in it. */
-  function ledger(M, T) {
+  /** The app live, one typed line, the ledger under it. Done: the receipt, screenshots in it. */
+  function view(M, T) {
     if (M.phase === 'idle') return `<div class="vd vd-ledger">${backLink(M)}${idle(M)}</div>`;
     if (M.phase === 'refused') return `<div class="vd vd-ledger">${backLink(M)}${refused(M)}</div>`;
     if (M.phase === 'running' || M.phase === 'starting') {
@@ -203,58 +164,13 @@
         + `<div data-k="now">${nowLine(M, 'typed')}</div>`
         + `<ol class="vd-ledger-rows" data-k="rows">${ledgerRows(M)}</ol></div>`;
     }
-    return `<div class="vd vd-ledger done">${backLink(M)}${slip(M, { pics: 'full' })}${moves(M)}${M.problem ? `<p class="vd-left">${escH(M.problem)}</p>` : ''}${leftLine(M)}</div>`;
+    return `<div class="vd vd-ledger done">${backLink(M)}${slip(M)}${moves(M)}${M.problem ? `<p class="vd-left">${escH(M.problem)}</p>` : ''}${leftLine(M)}</div>`;
   }
-
-  /** Balanced: the app live on the left, the attempts stacking up on the right. Done: a line's live screenshot beside the slip. */
-  function caught(M, T, sel) {
-    if (M.phase === 'idle') return `<div class="vd vd-caught">${backLink(M)}${idle(M, 'wide')}</div>`;
-    if (M.phase === 'refused') return `<div class="vd vd-caught">${backLink(M)}${refused(M, 'wide')}</div>`;
-    if (M.phase === 'running' || M.phase === 'starting') {
-      const next = (M.next || []).map((w) => `<li class="vd-pile next"><span class="vd-w">${escH(w)}</span></li>`).join('');
-      const landed = (M.landed || []).slice().reverse().map((x) => `<li class="vd-pile" data-n="${x.n}"><span class="vd-w">${escH(x.words)}</span>${stamp(x.verdict)}</li>`).join('');
-      return `<div class="vd vd-caught working"><div class="vd-split"><div class="vd-left-col"><p class="rt-label rec"><i class="dot"></i>Live</p>`
-        + `<div class="vd-frame" data-k="app">${liveApp(M, T)}</div></div>`
-        + `<aside class="vd-right-col"><div class="vd-top"><h1 class="vd-h2">${escH(M.headline)}</h1>${moveBtn(M)}</div><div data-k="tally">${counts(M)}</div>`
-        + `<ol class="vd-piles" data-k="rows"><li class="vd-pile now"><span class="vd-w">${escH(M.now.words)}…</span><span class="vd-trying">Trying</span></li>${landed}</ol>`
-        + `<div data-k="next">${next ? `<p class="rt-label vd-to-come">Still to come</p><ol class="vd-piles">${next}</ol>` : ''}</div></aside></div></div>`;
-    }
-    const shown = M.receipt.lines.filter((c) => c.still && c.status !== 'fixed');
-    const pick = shown.find((c) => c.n === sel) || shown[0];
-    // The line it shows is marked on the slip: its words stand once, there.
-    const hero = pick ? `<div class="vd-left-col vd-hero-col">${liveShot(M, pick, 'hero')}</div>` : '';
-    const quiet = `<div class="vd-moves quiet">${M.share ? '<button class="rt-quiet" type="button" data-move="share">Share</button>' : ''}${quietMoves(M)}</div>`;
-    return `<div class="vd vd-caught done">${backLink(M)}<div class="vd-split${hero ? '' : ' solo'}">${hero}<aside class="vd-right-col">${slipBalanced(M, pick ? pick.n : null)}${quiet}${M.problem ? `<p class="vd-left">${escH(M.problem)}</p>` : ''}${leftLine(M)}</aside></div></div>`;
-  }
-  const counts = (M) => {
-    const t = M.tally || { held: 0, broke: 0, look: 0 };
-    if (M.retrying) { const f = (M.landed || []).filter((x) => x.verdict === 'fixed').length, b = (M.landed || []).length - f; return `<dl class="vd-counts"><div><dt>Fixed</dt><dd>${f}</dd></div><div><dt>Still broke</dt><dd>${b}</dd></div></dl>`; }
-    return `<dl class="vd-counts"><div><dt>Broke</dt><dd>${t.broke}</dd></div>${t.look ? `<div><dt>Worth a look</dt><dd>${t.look}</dd></div>` : ''}<div><dt>Held</dt><dd>${t.held}</dd></div></dl>`;
-  };
-
-  /** Maximal: the run's line, large; each verdict stamped across the live app. Done: TOTAL DAMAGE, poster-sized. */
-  function lifesWork(M, T) {
-    if (M.phase === 'idle') return `<div class="vd vd-loud"><section class="vd-band"><p class="rt-label">Vandal</p><h1 class="vd-huge">${escH(M.headline)}</h1><p class="vd-line">${escH(M.line)}</p><div class="vd-moves">${moveBtn(M, 'go loud')}</div><p class="vd-small">${escH(M.small)}</p></section><div class="vd-under">${backLink(M)}</div></div>`;
-    if (M.phase === 'refused') return `<div class="vd vd-loud"><section class="vd-band"><p class="rt-label">Vandal</p><h1 class="vd-huge">${escH(M.headline)}</h1><p class="vd-line">${escH(M.line)}</p><div class="vd-moves">${moveBtn(M, 'go loud')}</div>${leftLine(M)}</section><div class="vd-under">${backLink(M)}</div></div>`;
-    if (M.phase === 'running' || M.phase === 'starting') {
-      const last = (M.landed || [])[M.landed.length - 1];
-      return `<div class="vd vd-loud working"><section class="vd-band"><div class="vd-top"><p class="rt-label rec"><i class="dot"></i>Vandal · live</p>${moveBtn(M)}</div><h1 class="vd-huge">${escH(M.headline)}</h1>`
-        + `<div data-k="tally"><p class="vd-score">${escH(M.tallyLine || (M.retrying ? 'Trying again' : 'Nothing back yet'))}</p></div></section>`
-        + `<div class="vd-stage"><div class="vd-frame" data-k="app">${liveApp(M, T)}</div><div class="vd-over" data-k="over">${last ? `<span class="vd-slam" data-n="${last.n}">${stamp(last.verdict, 'huge')}</span>` : ''}</div></div>`
-        + `<div data-k="now">${nowLine(M, 'loud')}</div><ol class="vd-ledger-rows loud" data-k="rows">${ledgerRows(M)}</ol></div>`;
-    }
-    return `<div class="vd vd-loud done"><section class="vd-band"><p class="rt-label">Vandal · ${escH(M.name)}</p><h1 class="vd-huge">${escH(M.headline)}</h1><p class="vd-line">${escH(M.receipt.countsLine)}</p>${moves(M, 'go loud')}</section>`
-      + `<div class="vd-under">${slip(M, { pics: 'poster', big: true, cls: 'wide' })}${M.problem ? `<p class="vd-left">${escH(M.problem)}</p>` : ''}${leftLine(M)}${backLink(M)}</div></div>`;
-  }
-
-  const VIEWS = { current: ledger, caught, damage: lifesWork };
-  function view(M, version, T, sel) { return (VIEWS[pickVersion(version)] || ledger)(M, T, sel); }
 
   // ---------- in the window ----------
 
   function mount(root, ctx) {
-    let A = null, version = readVersion(), drawnKey = null, timer = null, pressed = false, sel = null, shownPhase = null;
-    function readVersion() { try { return pickVersion(localStorage.getItem('retake.version')); } catch (e) { return 'current'; } }
+    let A = null, drawnKey = null, timer = null, pressed = false, shownPhase = null;
     const projectId = () => ctx.project() || '';
     async function load() {
       clearTimeout(timer);
@@ -269,8 +185,8 @@
       const M = model(A);
       document.documentElement.dataset.vandal = M.phase;
       document.title = `Vandal · ${M.name}`;
-      const key = [version, M.phase, M.run || '', JSON.stringify(M.receipt || null), M.move && M.move.kind, sel].join('|');
-      const html = view(M, version, ctx.T, sel);
+      const key = [M.phase, M.run || '', JSON.stringify(M.receipt || null), M.move && M.move.kind].join('|');
+      const html = view(M, ctx.T);
       if (key !== drawnKey || !root.querySelector('.vd')) {
         root.innerHTML = html; drawnKey = key; wire();
         // A new phase is a new screen: it starts at its top, wherever the press that started it was.
@@ -309,8 +225,6 @@
         }
         if (here.innerHTML !== part.innerHTML) here.innerHTML = part.innerHTML;
       }
-      // The verdict that just landed is stamped across the picture, once, as it lands.
-      root.querySelectorAll('.vd-slam').forEach((s) => { if (!s.dataset.done) { s.dataset.done = '1'; s.classList.add('in'); setTimeout(() => s.classList.add('out'), 1700); } });
     }
     /** Waiting writes itself (DESIGN-LANGUAGE, the second exception): the attempt's words, typed once. */
     let typed = null, typeTimer = null;
@@ -382,8 +296,6 @@
           say('receipt', b.dataset.receipt === 'copy-text' ? 'Copied the receipt as text.' : 'Copied the receipt.');
         } catch (err) { say('receipt', 'It could not be copied here.'); }
       });
-      // Caught in the act: a line of the slip puts its live screenshot large beside it.
-      root.querySelectorAll('[data-pick]').forEach((ln) => ln.onclick = (e) => { if (e.target.closest('button, a, figure')) return; const n = Number(ln.dataset.n); if (root.querySelector(`[data-shot="${n}"]`)) { sel = n; draw(); } });
       root.querySelectorAll('.vd-shot.is-live').forEach(holdToPlay);
     }
     /** Share: the picture they are about to post (Stamped first, the other designs one press away), the post's
@@ -437,8 +349,6 @@
         said(copied ? 'Image copied: paste it into the post.' : 'The post is open. Save the image and add it there.');
       };
     }
-    addEventListener('retake:version', () => { version = readVersion(); drawnKey = null; draw(); });
-    addEventListener('storage', (e) => { if (e.key === 'retake.version') { version = readVersion(); drawnKey = null; draw(); } });
     load();
   }
 
@@ -470,7 +380,7 @@
     fig.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') stop(); });
   }
 
-  const api = { IDS, NAMES, model, view, pickVersion, tallyLine, mount };
+  const api = { model, view, tallyLine, mount };
   if (typeof window !== 'undefined') window.retakeVandal = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

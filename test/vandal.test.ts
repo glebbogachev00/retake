@@ -1,6 +1,6 @@
 /** Vandal: the abuses a journey's own steps allow, what each outcome means, what is kept (only what broke),
     the live screenshot's frames, the refusals, the receipt, the one send path, retrying only what broke, and
-    the screen's states in all three versions. One test drives a real browser against a small app with a
+    the screen's states. One test drives a real browser against a small app with a
     planted double-submit bug and proves the whole loop. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -359,7 +359,7 @@ test("the click: brackets around what was pressed last before the moment, on the
   // In the window, on every screenshot of a line.
   const V = vandalPage();
   const M = V.model({ project: "shop", state: s, receipt: receiptView(s) });
-  assert.match(V.view(M, "current"), /class="vd-press" style="left:60\.00%;top:40\.00%;width:10\.00%;height:5\.00%"/);
+  assert.match(V.view(M), /class="vd-press" style="left:60\.00%;top:40\.00%;width:10\.00%;height:5\.00%"/);
 });
 
 test("the live picture is framed on where things happen, with room so no word is cut, and fixed for the journey", () => {
@@ -378,16 +378,15 @@ test("the live picture is framed on where things happen, with room so no word is
   // In the window, the same framing on the live picture.
   const V = vandalPage();
   const running = V.model({ project: "shop", state: { ...stateOf([]), phase: "running", now: { journey: "x", title: "T", shape: "double-submit", words: "W", session: "vandal-s1", frame: { x: 0.2, y: 0.1, width: 0.5, height: 0.5 } } } });
-  assert.match(V.view(running, "caught"), /class="vd-app"[^>]*style="position:absolute;width:200\.000%;height:200\.000%;left:-40\.000%;top:-20\.000%/);
-  // The finished picture is framed the same way, its brackets placed inside the framing, and the Balanced line's
-  // caption runs across the whole line.
+  assert.match(V.view(running), /class="vd-app"[^>]*style="position:absolute;width:200\.000%;height:200\.000%;left:-40\.000%;top:-20\.000%/);
+  // The finished picture is framed the same way, its brackets placed inside the framing, its caption under it.
   const fr = { x: 0.2, y: 0.1, width: 0.5, height: 0.5 };
   const st = stateOf([attempt(1, "double-submit", "broke", { still: "r/s.png", width: 2560, height: 1600, frame: fr, press: { x: 0.6, y: 0.2, width: 0.1, height: 0.05 }, live: { clip: null, frames: [{ file: "r/live/001.jpg", t: 0 }], ms: 2600 } })]);
-  const done = V.view(V.model({ project: "shop", state: st, receipt: receiptView(st) }), "caught");
-  assert.match(done, /class="vd-shot hero is-live framed"/);
+  const done = V.view(V.model({ project: "shop", state: st, receipt: receiptView(st) }));
+  assert.match(done, /class="vd-shot full is-live framed"/);
   assert.match(done, /class="vd-still"[^>]*style="position:absolute;width:200\.000%;height:200\.000%;left:-40\.000%;top:-20\.000%/);
   assert.match(done, /class="vd-press" style="left:80\.00%;top:20\.00%;width:20\.00%;height:10\.00%"/);
-  assert.match(done, /<p class="vd-hold vd-span">Hold to play the moment it broke · 2\.6 s<\/p>/);
+  assert.match(done, /<\/figure><p class="vd-hold">Hold to play the moment it broke · 2\.6 s<\/p>/);
 });
 
 test("the receipt says once when Vandal's rows are left in the test copy, and the skipped tests in plain words", () => {
@@ -397,12 +396,10 @@ test("the receipt says once when Vandal's rows are left in the test copy, and th
   assert.equal(receiptView(stateOf([attempt(1, "double-submit", "broke")])).leftRows, null);
   const V = vandalPage();
   const M = V.model({ project: "shop", state: s, receipt: receiptView(s) });
-  for (const v of V.IDS) {
-    const h = V.view(M, v);
-    assert.equal((h.match(/left in the test copy/g) || []).length, 1, `${v}: said once`);
-    assert.match(h, /Skipped Check the menu: it only looks, so there&#39;s nothing to break\.|Skipped Check the menu: it only looks, so there's nothing to break\./, `${v}: plain words`);
-    assert.doesNotMatch(h, /Left alone:/);
-  }
+  const h = V.view(M);
+  assert.equal((h.match(/left in the test copy/g) || []).length, 1, "said once");
+  assert.match(h, /Skipped Check the menu: it only looks, so there's nothing to break\./, "plain words");
+  assert.doesNotMatch(h, /Left alone:/);
 });
 
 // ---------- the screen ----------
@@ -411,13 +408,15 @@ function vandalPage() {
   const src = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "ui", "vandal.js"), "utf8");
   const win: Record<string, unknown> = {};
   vm.runInNewContext(src, { window: win, URL, JSON, Date, Math, Set });
-  return win.retakeVandal as { IDS: string[]; model: (a: unknown, o?: unknown) => Record<string, any>; view: (m: unknown, v: string, t?: string) => string; pickVersion: (v: unknown) => string }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  return win.retakeVandal as { model: (a: unknown, o?: unknown) => Record<string, any>; view: (m: unknown, t?: string) => string }; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
-test("the screen: every state decided, one obvious move, in all three versions", () => {
+test("the screen: every state decided, one obvious move, and no versions left", () => {
   const V = vandalPage();
-  assert.deepEqual([...V.IDS], ["current", "caught", "damage"]);
-  assert.equal(V.pickVersion("nonsense"), "current");
+  // One screen: nothing switches it, nothing is named a version.
+  const src = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "ui", "vandal.js"), "utf8") + fs.readFileSync(path.join(import.meta.dirname, "..", "src", "ui", "vandal.css"), "utf8");
+  assert.doesNotMatch(src, /retake\.version|retake:version|Caught in the act|vd-caught|vd-loud|lifes|version/i);
+  assert.equal(fs.existsSync(path.join(import.meta.dirname, "..", "prototype", "vandal.json")), false);
   const idle = V.model({ project: "shop", name: "Shop", state: null });
   assert.equal(idle.phase, "idle");
   assert.equal(idle.move.words, "Let Vandal loose");
@@ -446,28 +445,26 @@ test("the screen: every state decided, one obvious move, in all three versions",
   const refused = V.model({ project: "shop", state: { ...stateOf([]), phase: "refused", refused: "Nothing in Shop is Vandal's to touch.", skipped: [{ journey: "a", title: "Buy", why: "shop.example.com is not on this computer and not marked as a test space", origin: "https://shop.example.com" }] } });
   assert.equal(refused.move.words, "Yes, shop.example.com is a test space", "the refusal comes with its button");
 
-  for (const v of V.IDS) {
-    const r = V.view(running, v, "tok");
-    assert.match(r, /live\.mjpg\?t=tok/, `${v}: the app live`);
-    assert.match(r, /Reloading while “Place order” is still thinking…/, `${v}: what is being tried`);
-    assert.match(r, /data-verdict="broke"/, `${v}: what landed, stamped`);
-    assert.match(r, /data-move="stop"/, `${v}: a way out`);
-    const d = V.view(done, v);
-    assert.match(d, /TOTAL DAMAGE: 1 thing broke\. 1 held\. Tougher than it looks\./, `${v}: the receipt's total`);
-    assert.match(d.replace(/<[^>]+>/g, ""), /Tried 2\s*·\s*Held 1\s*·\s*Broke 1/, `${v}: the counts`);
-    assert.match(d, /still%402x\.png/, `${v}: the 2× screenshot`);
-    assert.match(d, /data-frames=/, `${v}: the live screenshot`);
-    // Once it is over nothing says Live over the picture: the moment's caption sits under it.
-    assert.doesNotMatch(d, /vd-live-tag|>Live</, `${v}: no Live over a finished picture`);
-    assert.match(d, /<p class="vd-hold">Hold to play the moment it broke · 2\.6 s<\/p>/, `${v}: the caption`);
-    assert.equal((d.match(/rt-btn [^"]*go/g) || []).length, 1, `${v}: one obvious move`);
-    assert.match(d, /data-move="fix-all"[^>]*>Fix it</, `${v}: Fix it is that move`);
-    assert.match(d, /data-receipt="copy-text"/, `${v}: Copy as text`);
-    assert.match(d, /download="vandal-receipt-shop\.txt"/, `${v}: Save as text`);
-    assert.match(d, /data-move="fix-all"[^]*?data-move="share">Share</, `${v}: Share, quietly, after Fix all`);
-    assert.match(V.view(idle, v), /data-move="start"/, `${v}: idle starts it`);
-    assert.doesNotMatch(d + r + V.view(idle, v), /!(?!--)|simply|\bjust\b|powerful|magic/i, `${v}: the voice`);
-  }
+  const r = V.view(running, "tok");
+  assert.match(r, /live\.mjpg\?t=tok/, "the app live");
+  assert.match(r, /Reloading while “Place order” is still thinking…/, "what is being tried");
+  assert.match(r, /data-verdict="broke"/, "what landed, stamped");
+  assert.match(r, /data-move="stop"/, "a way out");
+  const d = V.view(done);
+  assert.match(d, /TOTAL DAMAGE: 1 thing broke\. 1 held\. Tougher than it looks\./, "the receipt's total");
+  assert.match(d.replace(/<[^>]+>/g, ""), /Tried 2\s*·\s*Held 1\s*·\s*Broke 1/, "the counts");
+  assert.match(d, /still%402x\.png/, "the 2× screenshot");
+  assert.match(d, /data-frames=/, "the live screenshot");
+  // Once it is over nothing says Live over the picture: the moment's caption sits under it.
+  assert.doesNotMatch(d, /vd-live-tag|>Live</, "no Live over a finished picture");
+  assert.match(d, /<p class="vd-hold">Hold to play the moment it broke · 2\.6 s<\/p>/, "the caption");
+  assert.equal((d.match(/rt-btn [^"]*go/g) || []).length, 1, "one obvious move");
+  assert.match(d, /data-move="fix-all"[^>]*>Fix it</, "Fix it is that move");
+  assert.match(d, /data-receipt="copy-text"/, "Copy as text");
+  assert.match(d, /download="vandal-receipt-shop\.txt"/, "Save as text");
+  assert.match(d, /data-move="fix-all"[^]*?data-move="share">Share</, "Share, quietly, after Fix all");
+  assert.match(V.view(idle), /data-move="start"/, "idle starts it");
+  assert.doesNotMatch(d + r + V.view(idle), /!(?!--)|simply|\bjust\b|powerful|magic/i, "the voice");
 });
 
 // ---------- the whole loop, for real ----------

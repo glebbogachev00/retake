@@ -611,9 +611,8 @@ Tougher than it looks.` (nothing broken: "Vandal gave up. Nothing broke.").
 A finished picture is never labelled live: "Hold to play the moment it
 broke" sits under it. When a journey Vandal bent makes data and has no tidy-up
 of its own (its `finally`), the receipt says once: "Vandal's test rows are
-left in the test copy, and comparisons don't see them." Only counts, never points. Copy and Save it as a picture or as text. In
-the Balanced version (and the receipt picture) it is the slip picked on the
-brand board: an ink bar ("VANDAL · DAMAGE RECEIPT · 5 TRIES"), BROKE and HELD
+left in the test copy, and comparisons don't see them." Only counts, never points. Copy and Save it as a picture or as text. The
+receipt picture is the slip picked on the brand board: an ink bar ("VANDAL · DAMAGE RECEIPT · 5 TRIES"), BROKE and HELD
 sections, Fix all beside a red "BROKE 1" stamp, and at its foot, under a
 hairline, "Seen in a real browser. 5 tries, 30 Dec, 13:24. Retake." and a
 small useretake.app. On every screenshot, corner brackets snap around what
@@ -657,9 +656,7 @@ it is a test space, the question Watch already asks.
 
 The words are in the voice Gleb picked: few words, total confidence, one
 wink, the joke always on the app ("Double-clicking “Place order” like an
-impatient intern…"), every line true to what is being tried. The window's
-three versions of the screen (The ledger, Caught in the act, Total damage)
-are a Prototype round, `prototype/vandal.json`.
+impatient intern…"), every line true to what is being tried.
 
 A session Vandal runs uses `startWatch` with `brisk` (a short fixed hold
 between steps, never the window's Pause) and `keepFrames` (no video; the
