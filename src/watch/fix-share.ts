@@ -840,8 +840,12 @@ function frames(i) {
     const d = s[k], has = d && !d.absent && d.pic;
     const shell = $(k + 'Shell'), st = $(k + 'Status'), marks = $(k + 'Marks'), absent = $(k + 'Absent'), notes = $(k + 'Notes');
     shell.dataset.result = d && !d.absent ? d.tone : '';
-    st.innerHTML = '';
-    if (d && !d.absent) { if (d.result === 'pass' || d.result === 'fail') st.innerHTML = ICON[d.result]; const w = document.createElement('span'); w.className = 'long'; w.textContent = d.status; st.appendChild(w); const sh = document.createElement('span'); sh.className = 'short'; sh.textContent = d.short; st.appendChild(sh); st.title = d.line; }
+    // The status is drawn again only when it says something else: a redraw for the camera (a resize) leaves it be.
+    const key = d && !d.absent ? [d.result, d.status, d.short].join('|') : '';
+    if (st.dataset.key !== key) {
+      st.dataset.key = key; st.innerHTML = '';
+      if (d && !d.absent) { if (d.result === 'pass' || d.result === 'fail') st.innerHTML = ICON[d.result]; const w = document.createElement('span'); w.className = 'long'; w.textContent = d.status; st.appendChild(w); const sh = document.createElement('span'); sh.className = 'short'; sh.textContent = d.short; st.appendChild(sh); st.title = d.line; }
+    }
     $(k + 'View').hidden = !has; absent.hidden = !!has;
     marks.innerHTML = '';
     $(k + 'Fail').hidden = true;
