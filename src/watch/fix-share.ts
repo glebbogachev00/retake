@@ -90,9 +90,10 @@ export type FixView = {
   /** How much of each picture's height holds anything: the lowest line across every step of both
       runs, with a little room, as a share of the picture. The frame shows that much, no empty page. */
   extent: number;
-  /** Where the page's own content is (every line outside its menus), across both runs: the camera
-      keeps all of it in the frame, so what is marked is read in its place, never cropped to itself. */
-  content?: Box | null;
+  /** The one frame for the whole of Play: the smallest part of the page that holds everything the steps
+      press, mark or change, with the lines that label them (the row, its heading, the total), grown to
+      whole lines so no word is cut, and never the page's empty margins or its menus unless a step is there. */
+  camera?: Box | null;
   journey: string; title: string; headline: string;
   /** The app, by its name, for the bar over both windows: the project the test is in, else none. */
   app?: string | null;
@@ -327,10 +328,9 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   const all = [...aSnaps, ...bSnaps].filter((x) => x.shot);
   const lowest = all.map((x) => x.items?.length ? Math.max(...x.items.map((it) => (it.box ? it.box.y + it.box.height : 0)), x.madeBox ? x.madeBox.y + x.madeBox.height : 0) + 32 / (x.view?.height || x.height || 625) : 1);
   const extent = all.length ? Math.min(1, Math.max(0.35, ...lowest)) : 1;
-  const lines = all.flatMap((x) => (x.items ?? []).filter((it) => it.box && !it.nav && it.menu === undefined && it.box.width > 0 && it.box.height > 0).map((it) => it.box!));
-  const content = lines.length ? (() => { const x0 = Math.min(...lines.map((b) => b.x)), y0 = Math.min(...lines.map((b) => b.y)); return { x: x0, y: y0, width: Math.max(...lines.map((b) => b.x + b.width)) - x0, height: Math.max(...lines.map((b) => b.y + b.height)) - y0 }; })() : null;
+  const camera = cameraOf(steps, all);
   const app = o.root ? listProjects(o.root).find((p) => p.journeys.includes(o.journey))?.name ?? null : null;
-  return { journey: o.journey, title, headline, line, sub, before, after, steps, start, okReply, fixedAt, extent, againstNormal, app, content };
+  return { journey: o.journey, title, headline, line, sub, before, after, steps, start, okReply, fixedAt, extent, againstNormal, app, camera };
 }
 
 /** What a step's run recorded it touched, as shares of the viewport, when the session has it:
@@ -548,6 +548,42 @@ export function changeMarks(b: Snapshot, a: Snapshot, change: StepChange): { bef
   return { before, after, spot: { before: spotB, after: spotA } };
 }
 
+/** The fixed camera's frame (see FixView.camera). What matters is every mark, every press (its control's
+    box, else a little round its point) and the row a data test added; the lines that label it are the
+    page's own lines beside it (outside its menus), level with it and within reach across; the frame is
+    their union, so it ends on whole lines. Null when nothing is marked or pressed: the whole page. */
+export function cameraOf(steps: FixStep[], snaps: Snapshot[]): Box | null {
+  const want: Box[] = [];
+  const pt = (x: number, y: number) => ({ x: x - 0.02, y: y - 0.015, width: 0.04, height: 0.03 });
+  for (const st of steps) for (const d of [st.before, st.after]) {
+    if (!d || !("n" in d)) continue;
+    for (const m of d.marks) want.push(m);
+    if (d.spot) want.push(d.spot.zoom);
+    for (const a of d.acts) want.push(a.box ?? pt(a.x, a.y));
+    for (const w of d.walk ?? []) want.push(w.box ?? pt(w.x, w.y));
+  }
+  for (const x of snaps) if (x.madeBox) want.push(x.madeBox);
+  const u = (bs: Box[]): Box | null => { if (!bs.length) return null; const x0 = Math.min(...bs.map((b) => b.x)), y0 = Math.min(...bs.map((b) => b.y)); return { x: x0, y: y0, width: Math.max(...bs.map((b) => b.x + b.width)) - x0, height: Math.max(...bs.map((b) => b.y + b.height)) - y0 }; };
+  const core = u(want.filter((b) => b.width > 0 && b.height > 0));
+  if (!core) return null;
+  const touchesMenu = snaps.some((x) => (x.items ?? []).some((it) => it.box && (it.nav || it.menu !== undefined) && it.box.y < core.y + core.height && it.box.y + it.box.height > core.y && it.box.x < core.x + core.width && it.box.x + it.box.width > core.x));
+  const lines = snaps.flatMap((x) => (x.items ?? []).filter((it) => it.box && it.box.width > 0 && it.box.height > 0 && (touchesMenu || (!it.nav && it.menu === undefined))).map((it) => it.box!));
+  // The labels: lines level with what matters (a little above, for a heading) and near it across.
+  const y0 = core.y - 0.06, y1 = core.y + core.height + 0.06, x0 = core.x - 0.3, x1 = core.x + core.width + 0.3;
+  const near = lines.filter((b) => b.y + b.height / 2 >= y0 && b.y + b.height / 2 <= y1 && b.x < x1 && b.x + b.width > x0);
+  const all = u([core, ...near])!;
+  // Whole lines only: any line the frame cuts into is taken in whole, until none is cut.
+  let box = all;
+  for (let i = 0; i < 4; i++) {
+    const cut = lines.filter((b) => b.x < box.x + box.width && b.x + b.width > box.x && b.y < box.y + box.height && b.y + b.height > box.y && (b.x < box.x || b.x + b.width > box.x + box.width || b.y < box.y || b.y + b.height > box.y + box.height));
+    if (!cut.length) break;
+    box = u([box, ...cut])!;
+  }
+  const px = 0.015, py = 0.02;
+  const x = Math.max(0, box.x - px), y = Math.max(0, box.y - py);
+  return { x, y, width: Math.min(1, box.x + box.width + px) - x, height: Math.min(1, box.y + box.height + py) - y };
+}
+
 /** A box padded outwards, 12 CSS pixels at the sides and 8 above and below, or by half the way to the nearest other line, whichever is less. */
 function pad(r: Box, s: Snapshot, others: Box[]): Box {
   const vw = s.view?.width || s.width || 1000, vh = s.view?.height || s.height || 625;
@@ -651,7 +687,7 @@ function themeSource(): string {
     runs or this file: it goes in as JSON and onto the page as text, never
     as markup. */
 export function fixPage(v: FixView, o: { by?: string } = {}): string {
-  const data = JSON.stringify({ title: v.title, headline: v.headline, okReply: v.okReply, steps: v.steps, start: v.start, before: !!v.before, fixedAt: v.fixedAt, failing: v.after.failed, diffAt: diffAt(v), extent: v.extent, content: v.content ?? null })
+  const data = JSON.stringify({ title: v.title, headline: v.headline, okReply: v.okReply, steps: v.steps, start: v.start, before: !!v.before, fixedAt: v.fixedAt, failing: v.after.failed, diffAt: diffAt(v), extent: v.extent, camera: v.camera ?? null })
     .replace(/</g, "\\u003c").replace(/[\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0).toString(16));
   const x = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 10M5 15L15 5"/></svg>';
   const close = (what: string) => `<button class="icon" type="button" aria-label="Close ${what}" data-dismiss>${x}</button>`;
@@ -825,7 +861,7 @@ function frames(i) {
         // "Added" beside the row when there is room to its right, so it never sits over the row above it.
         // "Added" in the margin beside the row, right or else left, so it never covers a line; only a row wider
         // than the page leaves no margin, and then it sits inside the row's own right end.
-        else if (m.main && m.added && d.tone === 'pass') { const t = document.createElement('span'); const vr = CAMF.tx + CAMF.f * (m.x + m.width), vl = CAMF.tx + CAMF.f * m.x; t.className = 'addlabel ' + (vr < 0.9 ? 'right' : vl > 0.1 ? 'left' : 'inside'); t.textContent = 'Added'; e.appendChild(t); }
+        else if (m.main && m.added && d.tone === 'pass') { const t = document.createElement('span'); const vr = CAMF.tx + CAMF.f * (m.x + m.width), vl = CAMF.tx + CAMF.f * m.x; t.className = 'addlabel ' + (vr < 0.9 ? 'right' : vl > 0.1 ? 'left' : 'none'); if (t.className.endsWith('none')) t.hidden = true; t.textContent = 'Added'; e.appendChild(t); }
         Object.assign(e.style, { left: m.x * 100 + '%', top: m.y * 100 + '%', width: m.width * 100 + '%', height: m.height * 100 + '%' });
         marks.appendChild(e);
       }
@@ -888,13 +924,7 @@ function pressArea(i, stayed) {
   return union(acts.flatMap((a) => [{ x: a.x - pad, y: a.y - pad, width: pad * 2, height: pad * 2 },
     a.box ? { x: Math.max(0, a.box.x - 0.02), y: a.box.y, width: Math.max(0.01, a.x - a.box.x + 0.02), height: a.box.height } : null]));
 }
-FIXED = (() => {
-  const all = [];
-  if (V.content) all.push(V.content);
-  V.steps.forEach((s, i) => { all.push(pressArea(i)); for (const k of slots) { const d = s[k]; if (!d || d.absent) continue; for (const m of d.marks || []) all.push(m); if (d.spot) all.push(d.spot.zoom); for (const w of d.walk || []) all.push({ x: w.x - 0.1, y: w.y - 0.06, width: 0.2, height: 0.12 }); } });
-  const u = union(all);
-  return u && { x: Math.max(0, u.x - 0.03), y: Math.max(0, u.y - 0.04), width: Math.min(1, u.width + 0.06), height: Math.min(1, u.height + 0.08) };
-})();
+FIXED = V.camera || null;
 // The moment of difference: the rest of each picture recedes, the change stays bright, and both
 // windows come in onto the changed row's start. Any other step: no dimming.
 function spot(i, on, instant) {
@@ -976,7 +1006,7 @@ async function press(by, tok) {
   for (const k of ks) acted(k, by[k]);
   lastPoint = mid;
 }
-const FADE = 260, MOVE = 650, CLICK = 420, HOLD = 3800, DIFF = 6000, ZOOM = 1.8, WALK = 600, PRESS = MOVE * 2 + CLICK + WALK + 100;
+const FADE = 260, MOVE = 650, CLICK = 420, HOLD = 3800, DIFF = 6000, ZOOM = 3.2, WALK = 600, PRESS = MOVE * 2 + CLICK + WALK + 100;
 let run = 0;
 const wait = (ms, tok) => new Promise((ok, no) => setTimeout(() => (tok === run ? ok() : no(new Error('stopped'))), ms));
 // One step, played: the cursor does what the step did on the screen before it, the result fades in,
