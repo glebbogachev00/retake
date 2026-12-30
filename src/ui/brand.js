@@ -130,12 +130,12 @@ window.retakeProject = {
   const H = { 'content-type': 'application/json', 'x-retake-token': T };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const bar = document.createElement('div');
-  bar.className = 'rt-note'; bar.id = 'rtNote'; bar.hidden = true; bar.setAttribute('role', 'status');
+  bar.className = 'rt-self'; bar.id = 'rtNote'; bar.hidden = true; bar.setAttribute('role', 'status');
   (document.querySelector('nav.subnav') || document.querySelector('nav.rt-tabs') || top).after(bar);
   const show = (n, said) => {
     if (!n && !said) { bar.hidden = true; bar.innerHTML = ''; return; }
-    const text = said ? `<span class="rt-note-said">${esc(said)}</span>${n && n.id !== 'updated' ? ' ' + esc(n.line) : ''}` : esc(n.line);
-    let html = `<span class="rt-note-text">${text}</span>`;
+    const text = said ? `<span class="rt-self-said">${esc(said)}</span>${n && n.id !== 'updated' ? ' ' + esc(n.line) : ''}` : esc(n.line);
+    let html = `<span class="rt-self-text">${text}</span>`;
     if (n && n.link) html += `<a class="rt-quiet" href="${esc(n.link.href)}">${esc(n.link.label)}</a>`;
     if (n && n.button) html += `<button type="button" class="rt-btn go" data-act="${esc(n.button.action)}">${esc(n.button.label)}</button>`;
     if (!n || n.closable || !n.button) html += `<button type="button" class="rt-quiet" data-close aria-label="Close">Close</button>`;
@@ -150,7 +150,7 @@ window.retakeProject = {
   const confirmFirst = (n, b) => {
     const c = n.confirm;
     const lines = document.createElement('dl');
-    lines.className = 'rt-note-lines';
+    lines.className = 'rt-self-lines';
     lines.innerHTML = `<dt>File</dt><dd>${esc(c.file)}, line ${esc(c.line)}</dd><dt>Before</dt><dd>${esc(c.before)}</dd><dt>After</dt><dd>${esc(c.after)}</dd><dt></dt><dd>A copy of the file is kept first.</dd>`;
     bar.append(lines);
     b.textContent = 'Rename it now';
