@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { brokenWhy, checkQuotes, parseShaped, type Shot, type Taste } from "../src/ext/taste-shape.js";
-import { ensurePlain, listRounds, pick, picture, plainFile, prepareRound, readPicks, readRound, roundDir, scoreSentence, sides, tally, why, type Picks, type Round } from "../src/ext/taste-score.js";
+import { ensurePlain, finish, listRounds, pick, picture, plainFile, prepareRound, readPicks, readRound, roundDir, scoreSentence, sides, tally, why, type Picks, type Round } from "../src/ext/taste-score.js";
 import { scoreServer } from "../src/ext/taste-page.js";
 import { tasteFile } from "../src/prototype/taste.js";
 import { earlierRounds, readTaste } from "../src/ui/prototype-tab.js";
@@ -47,7 +47,7 @@ function round(out: string, n: number, pairs: [string, "plain" | "shaped"][], pi
 test("the score counts the shaped screens kept, and names the last finished round", () => {
   const out = tmp();
   round(out, 1, [["a", "plain"], ["b", "shaped"], ["c", "plain"], ["d", "shaped"]], { a: "shaped", b: "plain", c: "plain", d: "plain" });
-  assert.deepEqual(tally(readRound(out, 1)!, readPicks(out, 1)), { kept: 1, of: 4, done: true });
+  assert.deepEqual(tally(readRound(out, 1)!, readPicks(out, 1)), { kept: 1, of: 4, all: true, done: true });
   assert.equal(scoreSentence(out, 1), "Shaped with your taste: kept 1 of 4.", "the first round has no last");
 
   round(out, 2, [["a", "plain"], ["b", "shaped"], ["c", "plain"], ["d", "shaped"]], { a: "shaped", b: "shaped", c: "shaped" });
@@ -77,7 +77,21 @@ test("sides fall by a fair coin and are recorded as they fell; a pick means the 
   assert.ok(fs.existsSync(picture(out, saved, "pricing", "left")!) && fs.existsSync(picture(out, saved, "pricing", "right")!));
   assert.deepEqual(pick({ out, round: 1, id: "sign-in", side: "left" }), { kept: "shaped", ask: false });
   assert.deepEqual(pick({ out, round: 1, id: "pricing", side: "left" }), { kept: "plain", ask: true }, "pricing's left was the plain one");
-  assert.deepEqual(pick({ out, round: 1, id: "pricing", side: "right" }).kept, "plain", "a pick is final");
+  // While the round is open a pick can change, and a why for a pick that changed is dropped with it.
+  why({ root, out, round: 1, id: "pricing", words: "Calmer at the top" });
+  assert.equal(readPicks(out, 1).why.pricing, "Calmer at the top");
+  assert.ok(!fs.readFileSync(tasteFile(root), "utf8").includes("Calmer at the top"), "an open round writes nothing into taste.md");
+  assert.deepEqual(pick({ out, round: 1, id: "pricing", side: "right" }), { kept: "shaped", ask: false }, "an open round lets a pick change");
+  assert.equal(readPicks(out, 1).why.pricing, undefined);
+  assert.deepEqual(pick({ out, round: 1, id: "pricing", side: "left" }), { kept: "plain", ask: true }, "back to plain asks why again");
+  why({ root, out, round: 1, id: "pricing", words: "Calmer at the top" });
+  assert.throws(() => finish({ root, out, round: 1 }), /not fully picked/);
+  for (const p of saved.pairs) if (!readPicks(out, 1).picks[p.id]) pick({ out, round: 1, id: p.id, side: "right" });
+  assert.equal(tally(saved, readPicks(out, 1)).done, false, "every pair picked is not finished until they ask to see how it went");
+  finish({ root, out, round: 1 });
+  assert.equal(tally(saved, readPicks(out, 1)).done, true);
+  assert.ok(fs.readFileSync(tasteFile(root), "utf8").includes("Calmer at the top"), "finishing puts the why lines into taste.md");
+  assert.deepEqual(pick({ out, round: 1, id: "pricing", side: "right" }).kept, "plain", "once finished, a pick is final");
   assert.equal(readPicks(out, 1).picks.pricing.side, "left");
 });
 
@@ -185,4 +199,24 @@ test("a shaped screen that cuts off text, or pushes a one-line text onto two, is
   assert.equal(brokenWhy(before, shot({ lines: { "A new sentence that is long enough to wrap where it sits, as text does": 2 } })), null, "a new long text may wrap");
   assert.match(brokenWhy(before, shot({ errors: ["x is null"] }))!, /script throws/);
   assert.match(brokenWhy(before, shot({ text: 10 }))!, /blank/);
+});
+
+test("the outlines mark only the text one side has, on that side, a few at most", async () => {
+  const { differences, gather } = await import("../src/ext/taste-diff.js");
+  const { launchChromium } = await import("../src/browser-home.js");
+  const dir = tmp();
+  const page = (extra: string) => `<!DOCTYPE html><html><body style="margin:0;font:16px sans-serif"><h1 style="margin:20px">Profile</h1><p style="margin:20px">Your name shows next to every message.</p>${extra}</body></html>`;
+  fs.writeFileSync(path.join(dir, "a.html"), page(`<button style="margin:20px">Shortcuts</button>`));
+  fs.writeFileSync(path.join(dir, "b.html"), page(""));
+  const browser = await launchChromium({ headless: true });
+  try {
+    const d = await differences(browser, path.join(dir, "a.html"), path.join(dir, "b.html"));
+    assert.equal(d.width, 1440);
+    assert.equal(d.plain.length, 1, "only the button the other side lacks is marked");
+    assert.ok(d.plain[0].y > 100, "it sits where the button is, below the heading and the line");
+    assert.deepEqual(d.shaped, [], "the other side has nothing of its own");
+  } finally { await browser.close(); }
+  // Spots close together join; at most twelve stay.
+  assert.equal(gather([{ x: 0, y: 0, w: 10, h: 10 }, { x: 15, y: 0, w: 10, h: 10 }]).length, 1);
+  assert.equal(gather(Array.from({ length: 30 }, (_, i) => ({ x: 0, y: i * 100, w: 10, h: 10 }))).length, 12);
 });
