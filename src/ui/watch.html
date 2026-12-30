@@ -600,6 +600,8 @@
     .add { margin-top:9vh; }
     .add form { flex-direction:column; }
     .add .btnrow .go { order:-1; flex:1 1 100%; }
+    /* Which project the tests go into is chosen before pressing Add, so it sits above the button. */
+    .add .btnrow .into { order:-2; flex:1 1 100%; }
     .btnrow .sp { display:none; }
     ul.picks li label { grid-template-columns:22px 1fr; }
     ul.picks .pk, ul.picks .pc { grid-column:2; }
@@ -2716,6 +2718,13 @@ async function follow(jobId) {
   if (J.error && !J.id) { history.replaceState(null, '', '/watch/add'); addApp(); return; }
   const key = J.phase + (J.phase === 'adding' || J.phase === 'exploring' ? '' : ':' + J.id);
   if (J.phase === 'exploring' || J.phase === 'adding') {
+    // Its tests are going in: the top bar names the app being added, not the one open before.
+    if (J.phase === 'adding' && J.addedTo && J.addedTo.id && project.get() !== J.addedTo.id) {
+      project.set(J.addedTo.id);
+      // A new project has no tests yet, so it is not in the list: it is named in it until it is.
+      const to = J.addedTo;
+      listOf(to.id).then(L => { const ps = (L.projects || []).some(x => x.id === to.id) ? L.projects : [...(L.projects || []), { id: to.id, name: to.name }]; header({ ...L, projects: ps }, to.id); }).catch(() => {});
+    }
     if (shown !== key) {
       app.innerHTML = `<section class="add"><h1 class="display">${esc(J.host)}</h1><p class="sub" id="wait"></p><span class="addbar" id="addbar"><i></i></span><p class="small" id="waitwho"></p><img class="addlive" id="addlive" alt="The test running now" hidden></section>`;
       shown = key;
@@ -2890,6 +2899,8 @@ async function add(J, pick) {
 
 function finished(J) {
   const res = J.results || [];
+  // The project the tests went into is where the window goes now, never the one that was open before.
+  if (J.addedTo && J.addedTo.id) project.set(J.addedTo.id);
   // Everything went in: the list it went into is the ending.
   if (res.length && res.every(r => r.added || r.already)) { history.replaceState(null, '', '/watch'); home(); return; }
   const n = res.filter(r => r.added).length;

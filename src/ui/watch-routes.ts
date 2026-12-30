@@ -99,6 +99,8 @@ type SuggestJob = {
   suggestion: Suggestion | null;
   signInError: string | null;
   results: Added[] | null;
+  /** The project the picked tests go into, once Add was pressed: the window goes there when they are in. */
+  addedTo?: { id: string; name: string } | null;
   error: string | null;
   at: number;
 };
@@ -670,6 +672,7 @@ export function watchRoutes(deps: WatchDeps) {
   };
   const jobView = (j: SuggestJob) => ({
     livePic: addingPic(j),
+    addedTo: j.addedTo ?? null,
     id: j.id, origin: j.origin, host: appName(j) ?? j.host, phase: j.phase, line: j.line, error: j.error, signInError: j.signInError,
     pages: j.pages ?? 0, choosing: !!j.choosing, adding: j.adding ?? null, ai: aiName(), aiSignIn: aiSignIn(), describing: !!j.describing, describeError: j.describeError ?? null,
     signIn: j.exploration?.signIn ?? null, signedIn: j.exploration?.signedIn ?? false, by: j.suggestion?.by ?? null,
@@ -1179,6 +1182,7 @@ export function watchRoutes(deps: WatchDeps) {
       const w = projectForSite(deps.root, job.origin, appName(job));
       const picked = w.existing ?? listProjects(deps.root).find((x) => x.id === b.project) ?? null;
       const folder = projectFolder(deps.root, picked ?? w.fresh, !picked);
+      job.addedTo = { id: (picked ?? w.fresh).id, name: (picked ?? w.fresh).name };
       job.phase = "adding"; job.line = "";
       void (async () => {
         try {
