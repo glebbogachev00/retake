@@ -297,6 +297,8 @@ export function liveWindow(frames: Frame0[], at: number, o: { before?: number; m
 export type Kept = { still?: string; width?: number; height?: number; live?: { clip: string | null; frames: Frame0[]; ms: number };
   /** What was pressed last before the moment, as shares of the screenshot: the brackets snap around it. */
   press?: Box;
+  /** A duplicate: the rows this one go made, as shares of the screenshot, outlined so the picture agrees with the line. */
+  made?: Box[];
   /** The live view's framing for the journey: the finished picture is shown framed the same way. */
   frame?: Box };
 /** A broken line tried again after a fix: held means fixed. */
@@ -517,7 +519,7 @@ function install(page: Page): void {
 
 type AttemptResult = {
   outcome: Outcome; sessionDir: string; session: string; frames: Frame0[];
-  stills: Partial<Record<Moment, { file: string; t: number; press?: Box }>>;
+  stills: Partial<Record<Moment, Still>>;
   trace: Trace; made: number | null; storage?: Awaited<ReturnType<import("playwright").BrowserContext["storageState"]>>;
   /** Every press the session saw, with the box of what was pressed, as shares of the viewport, on the session's clock. */
   presses: { t: number; box: Box }[];
@@ -528,6 +530,9 @@ type AttemptResult = {
 };
 /** A box as shares of the viewport (0–1), the way Watch records what a press touched. */
 export type Box = { x: number; y: number; width: number; height: number };
+/** A screenshot of a moment: the control the try used, and for what it makes, the rows this try added and how
+    many like them were there before it. */
+type Still = { file: string; t: number; press?: Box; made?: Box[]; before?: number };
 
 /** On the page: the box holding everything a person reads or presses, leaving out the site's own header and
     menus, in CSS pixels of the viewport. */
@@ -573,6 +578,31 @@ const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const ATTEMPT_TIMEOUT_MS = 3 * 60_000;
 
 /** On the page: is the long text there, and does it stay in its box? */
+/** Every row showing one of these texts, top to bottom: the smallest element whose text is exactly it, read
+    by its row (a list item, a table row), with the row's box in the viewport. */
+const ROWS = `(texts) => {
+  const norm = (x) => (x || "").replace(/\\s+/g, " ").trim();
+  const want = new Set(texts.map(norm));
+  const out = [];
+  for (const el of document.body ? document.body.querySelectorAll("*") : []) {
+    const t = norm(el.textContent);
+    if (!want.has(t) || [...el.children].some((c) => norm(c.textContent) === t)) continue;
+    const row = el.closest("li, tr, [role=row], [role=listitem], article") || el;
+    const r = row.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) out.push({ sig: norm(row.innerText || row.textContent), x: r.x, y: r.y, w: r.width, h: r.height });
+  }
+  return out;
+}`;
+
+/** The rows one go added: those before it, in order, then the new ones after them, or the new ones above
+    them. When neither reads true, nothing is said to be new. */
+export function newRows<T extends { sig: string }>(before: string[], after: T[]): T[] | null {
+  const k = before.length, m = after.length - k;
+  if (m <= 0) return null;
+  const at = (off: number) => before.every((sig, i) => after[off + i].sig === sig);
+  return at(0) ? after.slice(k) : at(m) ? after.slice(0, m) : null;
+}
+
 const LONG_CHECK = `(probe, full) => {
   const out = { sideways: document.documentElement.scrollWidth > innerWidth + 2, spills: 0, shown: 0, cut: false };
   for (const f of document.querySelectorAll('input, textarea')) { const v = f.value || ''; if (v.startsWith(probe) && v.length < full.length) out.cut = true; }
@@ -629,11 +659,19 @@ async function attempt(o: {
   const typed = !o.j.makes.length && o.plan && o.trace && o.happyEnd && o.j.changesData
     ? typedOf(o.trace).map((f) => o.plan!.swap.find(([v]) => v === f.value)?.[1] ?? f.value) : [];
   const countText = async (texts: string[]) => { let n = 0; for (const v of texts) n += await page.getByText(v, { exact: true }).count().catch(() => 0); return n; };
+  // What a new row shows, and the rows showing it before this try: on a still of the same page, the rows
+  // added since are the ones this one go made.
+  const madeTexts = o.plan ? (o.j.makes.length ? o.j.makes : typed) : [];
+  type Row = { sig: string; x: number; y: number; w: number; h: number };
+  const rowsNow = async () => (await page.evaluate(`(${ROWS})(${JSON.stringify(madeTexts)})`).catch(() => [])) as Row[];
+  const rowsBefore = new Map<string, string[]>();
+  const noteRows = async () => { if (madeTexts.length && !page.isClosed()) rowsBefore.set(pathOf(page.url()), (await rowsNow()).map((r) => r.sig)); };
   let typedBase: number | null = null;
   if (typed.length) {
     await page.goto(o.happyEnd!, { waitUntil: "domcontentloaded", timeout: 15_000 }).catch(() => {});
     await page.waitForLoadState("networkidle", { timeout: 3000 }).catch(() => {});
     typedBase = await countText(typed);
+    await noteRows();
   }
   const watch: WatchInternal = await startWatch(page, { title: `Vandal · ${o.j.title}${shape ? ` · ${shape}` : ""}`, ui: o.ui, out: o.scratch, brisk: true, keepFrames: true });
   install(page);
@@ -657,7 +695,15 @@ async function attempt(o: {
         if (bb && vp && bb.width > 0 && bb.height > 0 && bb.x >= 0 && bb.y >= 0 && bb.x + bb.width <= vp.width && bb.y + bb.height <= vp.height)
           press = { x: bb.x / vp.width, y: bb.y / vp.height, width: bb.width / vp.width, height: bb.height / vp.height };
       }
-      stills[m] = { file, t, ...(press ? { press } : {}) };
+      // The rows this try added, on this very screen, when the rows before it were read on the same page.
+      let made: Box[] | undefined, before: number | undefined;
+      const was = rowsBefore.get(pathOf(page.url())), vp = page.viewportSize();
+      if (was && vp) {
+        const added = newRows(was, await rowsNow());
+        before = was.length;
+        if (added) made = added.filter((r) => r.y >= 0 && r.y + r.h <= vp.height).map((r) => ({ x: Math.max(0, r.x) / vp.width, y: r.y / vp.height, width: Math.min(r.w, vp.width - Math.max(0, r.x)) / vp.width, height: r.h / vp.height }));
+      }
+      stills[m] = { file, t, ...(press ? { press } : {}), ...(made ? { made } : {}), ...(before !== undefined ? { before } : {}) };
     } catch { /* no picture of that moment */ }
   };
   let threw: string | null = null;
@@ -671,7 +717,7 @@ async function attempt(o: {
     return n;
   };
   const counts = new Map<number, { n: number; url: string }>();
-  h.beforeCommit = async () => { commitUrl = page.url(); before = o.j.makes.length ? await count() : null; };
+  h.beforeCommit = async () => { commitUrl = page.url(); before = o.j.makes.length ? await count() : null; await noteRows(); };
   if (shape === "double-submit") h.afterCommit = async (frame, sel, real) => {
     const shown = await frame.isVisible(sel).catch(() => false);
     const enabled = shown ? await frame.isEnabled(sel, { timeout: 300 } as never).catch(() => null) : null;
@@ -928,8 +974,14 @@ async function oneTry(a: { browser: Browser; o: LooseOptions; j: J; t: Try; happ
   const reading = readAttempt(t.shape, r.outcome, expected, j.makes[0] ? quote(j.makes[0]) : r.outcome.madeOf ? quote(r.outcome.madeOf) : "it");
   const still = r.stills[reading.moment] ?? r.stills.fail ?? r.stills.end ?? null;
   const press = still?.press ?? null;
+  // One go made more than it should: the picture outlines just the rows it made, so a viewer counts the same
+  // number the line says. When those rows can't be told from the ones before, the line says how many were there.
+  const dup = r.outcome.made !== null && expected !== null && expected >= 1 && r.outcome.made > expected;
+  const marks = dup && still?.made && still.made.length === r.outcome.made ? still.made : null;
+  if (dup && !marks && still?.before) reading.note = reading.note.replace(/\.$/, `; ${still.before} ${still.before === 1 ? "was" : "were"} there before.`);
   const kept = await keepWhatBroke({ verdict: reading.verdict, sessionDir: r.sessionDir, dest: path.join(vandalRoot(a.o.outRoot, a.o.project), a.rel), rel: a.rel, still, frames: r.frames });
   if (press && kept.still) kept.press = press;
+  if (marks && kept.still) kept.made = marks;
   if (a.happy.frame && kept.still) kept.frame = a.happy.frame;
   a.log(`    ${reading.verdict.toUpperCase()} ${reading.note}`);
   return { ...reading, kept };
@@ -983,7 +1035,7 @@ export async function retryBroke(o: LooseOptions): Promise<VandalState> {
         // Broke again: the new pictures stand for it now, the old ones go.
         const old = a.still ? path.dirname(path.join(vroot, a.still)) : null;
         if (old && old !== path.join(vroot, rel)) fs.rmSync(old, { recursive: true, force: true });
-        Object.assign(a, { still: got.kept.still, width: got.kept.width, height: got.kept.height, live: got.kept.live, press: got.kept.press, frame: got.kept.frame, moment: got.moment });
+        Object.assign(a, { still: got.kept.still, width: got.kept.width, height: got.kept.height, live: got.kept.live, press: got.kept.press, made: got.kept.made, frame: got.kept.frame, moment: got.moment });
       }
       mark({ verdict: got.verdict, note: got.note });
     }
@@ -1073,7 +1125,7 @@ export function receiptView(s: VandalState) {
   const c = receiptCounts(s);
   const order = ["broke", "look", "fixed"];
   const lines = s.attempts.filter((a) => statusOf(a) !== "held").map((a) => ({
-    n: a.n, status: statusOf(a), again: !!a.retry && statusOf(a) !== "fixed", title: a.title, shape: a.shape, label: LABEL[a.shape], words: a.words, press: a.press ?? null, frame: a.frame ?? null,
+    n: a.n, status: statusOf(a), again: !!a.retry && statusOf(a) !== "fixed", title: a.title, shape: a.shape, label: LABEL[a.shape], words: a.words, press: a.press ?? null, made: a.made ?? null, frame: a.frame ?? null,
     ...lineWords(a),
     still: a.still ?? null, width: a.width ?? 0, height: a.height ?? 0, live: a.live ?? null, sent: !!a.sent,
   })).sort((x, y) => order.indexOf(x.status) - order.indexOf(y.status) || x.n - y.n);
@@ -1122,7 +1174,8 @@ export function receiptHtml(s: VandalState, vroot: string): string {
   const brackets = (b: Box | null) => b ? `<i class="br" style="left:${(b.x * 100).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.width * 100).toFixed(2)}%;height:${(b.height * 100).toFixed(2)}%"><b></b><b></b><b></b><b></b></i>` : "";
   const row = (l: typeof v.lines[number]) => {
     const src = l.status === "fixed" ? "" : pic(l.still);
-    return `<div class="brk"><div class="t"><b>${esc(l.label)}</b><span>${esc(l.note)}</span>${l.was ? `<span class="was">${esc(l.was)}</span>` : ""}</div>${src ? `<div class="pic"><img src="${src}">${brackets(l.press)}</div>` : ""}</div>`;
+    const made = (l.made ?? []).map((b) => `<i class="mk" style="left:${(b.x * 100).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.width * 100).toFixed(2)}%;height:${(b.height * 100).toFixed(2)}%"></i>`).join("");
+    return `<div class="brk"><div class="t"><b>${esc(l.label)}</b><span>${esc(l.note)}</span>${l.was ? `<span class="was">${esc(l.was)}</span>` : ""}</div>${src ? `<div class="pic"><img src="${src}">${made}${brackets(l.press)}</div>` : ""}</div>`;
   };
   const sec = (h: string, cls: string, ls: typeof v.lines) => ls.length ? `<h5 class="${cls}">${h}</h5>${ls.map(row).join("")}` : "";
   const broke = v.lines.filter((l) => l.status === "broke"), look = v.lines.filter((l) => l.status === "look"), fixed = v.lines.filter((l) => l.status === "fixed");
@@ -1149,6 +1202,7 @@ const RECEIPT_CSS = `
   .brk{margin:0 0 12px}.brk b{display:block;font-size:12px}.brk span{display:block;font-size:11.5px;color:#72736b}.brk .was{color:#b3b2a7}
   .pic{position:relative;margin-top:8px;border:1px solid #d4d3c9;border-radius:5px;overflow:hidden}.pic img{display:block;width:100%}
   .br{position:absolute;margin:-4px;padding:4px;box-sizing:content-box}
+  .mk{position:absolute;box-sizing:border-box;border:1.5px solid rgba(181,67,47,.55);border-radius:3px}
   .br b{position:absolute;width:9px;height:9px;border:0 solid #8a601e}
   .br b:nth-child(1){left:0;top:0;border-width:2px 0 0 2px}.br b:nth-child(2){right:0;top:0;border-width:2px 2px 0 0}
   .br b:nth-child(3){right:0;bottom:0;border-width:0 2px 2px 0}.br b:nth-child(4){left:0;bottom:0;border-width:0 0 2px 2px}
@@ -1197,6 +1251,7 @@ export function shareData(s: VandalState, vroot: string): ShareData {
   return {
     name: s.name, when, tried: c.tried, held: c.held + c.fixed, broke: c.broke,
     breaks: broke.map((a) => ({ label: LABEL[a.shape], note: lineWords(a).note, again: !!a.retry, press: a.press ?? null, onScreen: !!worst && a.journey === worst.journey })),
+    made: worst?.made ?? [],
     heldLabels: s.attempts.filter((a) => statusOf(a) === "held").map((a) => LABEL[a.shape]),
     pic, aspect: worst?.width && worst.height ? worst.height / worst.width : 0.625, damage: damageLine(c.broke, c.held + c.fixed), closer: closer(c.broke, c.held + c.fixed),
   };

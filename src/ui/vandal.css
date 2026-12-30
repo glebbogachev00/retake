@@ -56,14 +56,16 @@
 .vd-slip-h { text-align: center; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; font-size: 15px; }
 .vd-c { text-align: center; }
 .vd-counts-line { font-weight: 600; }
-.vd-ln { display: block; padding: 2px 0; }
+/* Each line: the stamp in its own column, everything it says in the next, indented at every width. */
+.vd-ln { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; padding: 2px 0; }
+.vd-ln > * { grid-column: 2; }
 .vd-ln + .vd-ln { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line-dark); }
-.vd-ln-top { display: flex; gap: 12px; align-items: baseline; }
-.vd-ln-top .vd-stamp { min-width: 62px; text-align: center; }
+.vd-ln-top { display: contents; }
+.vd-ln-top .vd-stamp { grid-column: 1; min-width: 62px; text-align: center; align-self: baseline; }
+.vd-ln-w { grid-column: 2; align-self: baseline; }
 .vd-ln-w { font-weight: 600; }
-.vd-ln-note, .vd-ln-of, .vd-ln .vd-hold { padding-left: 74px; }
 .vd-ln-of { color: var(--muted); }
-.vd-ln .vd-shot { margin: 12px 0 0 74px; }
+.vd-ln .vd-shot { margin: 12px 0 0; }
 .vd-held { color: var(--ink); }
 .vd-total { text-align: center; font-weight: 800; letter-spacing: .08em; font-size: 15px; text-transform: uppercase; padding: 4px 0 2px; }
 .vd-rows { font-family: var(--sans); font-size: var(--small); margin-top: 10px; }
@@ -89,7 +91,8 @@
 .vd-press b:nth-child(2) { right: 0; top: 0; border-width: 2px 2px 0 0; }
 .vd-press b:nth-child(3) { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
 .vd-press b:nth-child(4) { left: 0; bottom: 0; border-width: 0 0 2px 2px; }
-.vd-shot.playing .vd-press { opacity: 0; }
+.vd-shot.playing .vd-press, .vd-shot.playing .vd-made { opacity: 0; }
+.vd-made { position: absolute; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--fail) 55%, transparent); border-radius: 3px; pointer-events: none; }
 @keyframes vd-snap { from { transform: scale(1.35); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 /* ---------- sharing the receipt: the picture first, then where it goes ---------- */
@@ -118,9 +121,8 @@
   .vd-h { font-size: 27px; }
   .vd-top { flex-wrap: wrap; }
   .vd-slip { padding: 22px 16px 18px; }
-  .vd-ln-note, .vd-ln-of, .vd-ln .vd-hold { padding-left: 0; }
-  .vd-ln .vd-shot { margin-left: 0; }
-  .vd-ln-top .vd-stamp { min-width: 0; }
+  /* The picture and its caption take the slip's full width; the words stay beside the stamp. */
+  .vd-ln .vd-shot, .vd-ln .vd-hold { grid-column: 1 / -1; }
   .vd-designs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {

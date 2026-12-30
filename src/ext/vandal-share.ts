@@ -34,6 +34,8 @@ export type ShareData = {
   heldLabels: string[];
   /** The worst break's kept screenshot, as a data URL, and its height over its width. */
   pic: string; aspect: number;
+  /** On that screenshot, the rows one go made, when it made too many: outlined so they can be counted. */
+  made?: Box[];
   damage: string;
   /** The wink at the end, true to the result. */
   closer: string;
@@ -101,12 +103,13 @@ function stamped(d: ShareData, shape: ShareShape): string {
     .bg{position:absolute;display:block;${sc.css}}
     .st{position:absolute;transform-origin:center}
     .st small+small{margin-top:2px}
+    .mk{position:absolute;box-sizing:border-box;border:3px solid rgba(181,67,47,.6);border-radius:6px}
     .helds{position:absolute;right:30px;bottom:84px}.helds .held{position:absolute;right:0;white-space:nowrap}
     .slip{position:absolute;left:${land ? 60 : 50}px;bottom:${land ? 56 : 90}px;width:${land ? 400 : 560}px;background:#fffefb;box-shadow:0 26px 50px -24px rgba(0,0,0,.45);transform:rotate(-3deg);font:${land ? 15 : 20}px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;padding:0 22px 18px}
     .slip .bar{background:#252720;color:#fffefb;margin:0 -22px 14px;padding:9px 22px;font-weight:700;font-size:.78em;letter-spacing:.18em}
     .slip .sc{font-weight:700;font-size:1.3em}.slip .sc .h{color:#5d6f48}.slip .sc .b{color:#b5432f}
     .tape{position:absolute;left:-34px;top:-14px;width:110px;height:36px;background:rgba(221,165,71,.55);transform:rotate(-38deg)}
-  </style>${d.pic ? `<img class="bg" src="${d.pic}" alt="">` : ""}<div class="helds">${held}</div>${placed.join("")}
+  </style>${d.pic ? `<img class="bg" src="${d.pic}" alt="">` : ""}${d.pic ? (d.made ?? []).map((b) => { const p = sc.at(b); return `<i class="mk" style="left:${Math.round(p.x)}px;top:${Math.round(p.y)}px;width:${Math.round(p.w)}px;height:${Math.round(p.h)}px"></i>`; }).join("") : ""}<div class="helds">${held}</div>${placed.join("")}
   <div class="slip"><i class="tape"></i><div class="bar">VANDAL · DAMAGE RECEIPT</div><div>${esc(d.name)} · ${esc(d.when)}</div>
   <div class="sc">Tried ${d.tried} · <span class="h">Held ${d.held}</span> · <span class="b">Broke ${d.broke}</span></div><div>${esc(d.damage)}</div></div>
   <div class="url">useretake.app</div>`;

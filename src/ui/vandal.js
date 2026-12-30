@@ -75,7 +75,7 @@
         clip: (R.lines.find((l) => l.status === 'broke' && l.live && l.live.clip) || {}).n || null } : null };
   }
   function line(l) {
-    return { n: l.n, status: l.status, again: !!l.again, label: l.label || l.shape, press: l.press || null, frame: l.frame || null, title: l.title, words: l.words, note: l.note, was: l.was, shape: l.shape, still: l.still || null, width: l.width || 0, height: l.height || 0,
+    return { n: l.n, status: l.status, again: !!l.again, label: l.label || l.shape, press: l.press || null, made: l.made || null, frame: l.frame || null, title: l.title, words: l.words, note: l.note, was: l.was, shape: l.shape, still: l.still || null, width: l.width || 0, height: l.height || 0,
       live: l.live && l.live.frames && l.live.frames.length ? l.live : null, sent: !!l.sent };
   }
 
@@ -101,11 +101,15 @@
     const f = c.frame && c.frame.width > 0 && c.frame.width < 1 ? c.frame : null;
     const fit = framing(f);
     // What was pressed, placed inside the framing.
-    const p = c.press ? (f ? { x: (c.press.x - f.x) / f.width, y: (c.press.y - f.y) / f.width, width: c.press.width / f.width, height: c.press.height / f.width } : c.press) : null;
+    const inFrame = (b) => (f ? { x: (b.x - f.x) / f.width, y: (b.y - f.y) / f.width, width: b.width / f.width, height: b.height / f.width } : b);
+    const at = (b) => `left:${(b.x * 100).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.width * 100).toFixed(2)}%;height:${(b.height * 100).toFixed(2)}%`;
+    const p = c.press ? inFrame(c.press) : null;
+    // A duplicate: a faint outline on just the rows that one go made, so the picture counts what the line says.
+    const made = (c.made || []).map((b) => `<i class="vd-made" style="${at(inFrame(b))}" aria-hidden="true"></i>`).join('');
     return `<figure class="vd-shot ${cls || ''}${c.live ? ' is-live' : ''}${f ? ' framed' : ''}" tabindex="0" data-shot="${c.n}"${c.live ? ` data-frames="${frames}" data-ms="${c.live.ms}" aria-label="Live screenshot. Hold to play the ${secs} seconds before it broke."` : ' aria-label="Screenshot"'}>`
       + `<img class="vd-still" alt="" src="${file(M, c.still)}"${c.width ? ` width="${Math.round(c.width / 2)}" height="${Math.round(c.height / 2)}"` : ''}${fit}>`
       // The click: corner brackets snap around what was pressed, on the moment (Balanced, the brand board's pick).
-      + (p ? `<i class="vd-press" style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%;width:${(p.width * 100).toFixed(2)}%;height:${(p.height * 100).toFixed(2)}%" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '')
+      + made + (p ? `<i class="vd-press" style="${at(p)}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '')
       + (c.live ? `<img class="vd-play" alt="" hidden${fit}>` : '')
       + '</figure>'
       + (o.caption === false ? '' : holdLine(c));

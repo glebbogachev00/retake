@@ -12,7 +12,7 @@ import vm from "node:vm";
 import {
   commitOf, commitMoves, deriveAbuses, readAttempt, liveWindow, keepWhatBroke, refuseJourney, swapIn, typedOf,
   receiptCounts, receiptText, receiptView, damageLine, statusOf, toRetry, sendVandal, fixAll, sendToAgent, stateFile, vandalRoot,
-  tidyAfter, scratchRoot, canBend, describeState, frameOf, LEFT_ROWS, pressBefore, provenance, receiptHtml, shareLayout, shareData, SHARE_DESIGNS, ONLY_ON_DEMOS, ON_JOURNEYS, LINES, letLoose, postText, worstOf, xIntent, SHARE_SIZES, type Trace, type VandalState, type Attempt, type Outcome,
+  tidyAfter, scratchRoot, canBend, describeState, frameOf, LEFT_ROWS, pressBefore, newRows, provenance, receiptHtml, shareLayout, shareData, SHARE_DESIGNS, ONLY_ON_DEMOS, ON_JOURNEYS, LINES, letLoose, postText, worstOf, xIntent, SHARE_SIZES, type Trace, type VandalState, type Attempt, type Outcome,
 } from "../src/ext/vandal.js";
 import { LONG, WEIRD } from "../src/ext/destroy.js";
 import { readFlagsIn, readMeta, queueFile } from "../src/watch/session.js";
@@ -380,6 +380,29 @@ test("the click: brackets around what was pressed last before the moment, on the
   assert.match(V.view(M), /class="vd-press" style="left:60\.00%;top:40\.00%;width:10\.00%;height:5\.00%"/);
 });
 
+test("a duplicate's picture outlines just the rows that one go made, so it counts what the line says", () => {
+  const row = (sig: string, y: number) => ({ sig, y });
+  // Added under the rows that were there, or above them; identical rows read the same either way.
+  assert.deepEqual(newRows(["A", "Watch check"], [row("A", 0), row("Watch check", 1), row("Watch check", 2), row("Watch check", 3)])!.map((r) => r.y), [2, 3]);
+  assert.deepEqual(newRows(["Old · 1"], [row("New · 2", 0), row("New · 2", 1), row("Old · 1", 2)])!.map((r) => r.y), [0, 1]);
+  // Nothing new, or rows that changed under it: nothing is said to be new.
+  assert.equal(newRows(["A"], [row("A", 0)]), null);
+  assert.equal(newRows(["A", "B"], [row("B", 0), row("C", 1), row("A", 2)]), null);
+  const out = tmp();
+  const v = vandalRoot(out, "shop");
+  fs.mkdirSync(path.join(v, "r"), { recursive: true });
+  fs.writeFileSync(path.join(v, "r", "s.png"), "png");
+  const made = [{ x: 0.1, y: 0.5, width: 0.8, height: 0.04 }, { x: 0.1, y: 0.54, width: 0.8, height: 0.04 }];
+  const s = stateOf([attempt(1, "double-submit", "broke", { still: "r/s.png", made, note: "One go made 2 “Watch check”." })]);
+  // On the receipt picture, in the window, and on the picture that goes out.
+  assert.equal((receiptHtml(s, v).match(/class="mk"/g) || []).length, 2);
+  const V = vandalPage();
+  const h = V.view(V.model({ project: "shop", state: s, receipt: receiptView(s) }));
+  assert.equal((h.match(/class="vd-made"/g) || []).length, 2);
+  assert.match(h, /class="vd-made" style="left:10\.00%;top:50\.00%;width:80\.00%;height:4\.00%"/);
+  assert.equal((shareLayout(s, v, "landscape", "stamped").match(/class="mk"/g) || []).length, 2);
+});
+
 test("the live picture is framed on where things happen, with room so no word is cut, and fixed for the journey", () => {
   // Larder: a 720-wide column in a 1280 × 800 screen, its header left out.
   const f = frameOf({ l: 280, t: 80, r: 1000, b: 420, vw: 1280, vh: 800 })!;
@@ -535,6 +558,10 @@ export default async function (page, w) {
     const by = Object.fromEntries(s.attempts.map((a) => [a.shape, a]));
     assert.equal(by["double-submit"].verdict, "broke");
     assert.equal(by["double-submit"].note, "One go made 2 “Watch check”.");
+    // The happy path's own row is on the screen too: only the two this go made are outlined, one under the other.
+    const made = by["double-submit"].made!;
+    assert.equal(made?.length, 2, "the two rows one go made");
+    assert.ok(made[0].y < made[1].y && made[0].height > 0);
     assert.equal(by["reload-midway"].verdict, "held");
     assert.equal(by["long-input"].verdict, "held");
     assert.equal(by["awkward-input"].verdict, "held");

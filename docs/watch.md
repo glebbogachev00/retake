@@ -617,7 +617,11 @@ receipt picture is the slip picked on the brand board: an ink bar ("VANDAL · DA
 sections, Fix all beside a red "BROKE 1" stamp, and at its foot, under a
 hairline, "Seen in a real browser. 5 tries, 30 Dec, 13:24. Retake." and a
 small useretake.app. On every screenshot, corner brackets snap around what
-was pressed last before the moment (from the press Watch recorded).
+was pressed last before the moment (from the press Watch recorded). When one
+go made too many, a faint red outline marks just the rows it made (read
+against the rows on that page before the press), so the picture counts what
+the line says; when they can't be told from the rows already there, the line
+says how many were there before ("…; 1 was there before.").
 
 - **Fix all** (the receipt's one main move; "Fix it" when one thing broke)
   sends every broken line to the agent as one fix request. It writes a session of its own under
