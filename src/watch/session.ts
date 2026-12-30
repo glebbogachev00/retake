@@ -91,6 +91,10 @@ export type SessionMeta = {
   problem?: string;
   /** The journey's file, when the session ran one. */
   journey?: string;
+  /** What it ran in, as the browser said: its name and version, and the page's width and height in CSS
+      pixels. Older sessions have none, and then nothing is said about it. */
+  browser?: { name: string; version?: string };
+  viewport?: { width: number; height: number };
 };
 
 // ---------- names ----------

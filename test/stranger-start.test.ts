@@ -89,3 +89,16 @@ test("a recording's step reads in words in the Demos window, never as its select
   assert.equal(plainStep("fill #qty"), "Filling in a field");
   assert.match(chat, /finishing: 'putting the video together'/, "after the last step it says the video is being put together");
 });
+
+test("the fix page says what each run ran in, from what its session recorded, and nothing it did not", async () => {
+  const { browserOf } = await import("../src/watch/fix-share.js");
+  const os = await import("node:os");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "retake-ranin-"));
+  const run = (meta: object) => { fs.writeFileSync(path.join(dir, "session.json"), JSON.stringify({ id: "x", title: "x", startedAt: "", endedAt: null, video: null, ...meta })); return { session: "x", dir, at: "", failed: false, record: null }; };
+  assert.equal(browserOf(run({ browser: { name: "chromium", version: "140" }, viewport: { width: 1280, height: 800 } })), "Chromium, 1280 px wide");
+  assert.equal(browserOf(run({})), null, "an older session says nothing; nothing is guessed");
+  const page = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "ui", "watch.html"), "utf8");
+  assert.match(page, /id="shline" type="button">Copy the line<\/button>/);
+  assert.match(page, /r\.headline \+ ' The before and after are attached\.'/);
+  assert.match(page, /One page that shows the fix held: the run before beside the run after\./);
+});

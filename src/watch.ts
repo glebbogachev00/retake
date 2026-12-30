@@ -210,6 +210,13 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
   fs.mkdirSync(framesDir, { recursive: true });
 
   const meta: SessionMeta = { id, title, startedAt, endedAt: null, video: null };
+  // What it runs in, as the browser itself says, for anyone who signs off on what it shows.
+  try {
+    const b = page.context().browser();
+    if (b) meta.browser = { name: b.browserType().name(), version: b.version() };
+    const vp = page.viewportSize();
+    if (vp) meta.viewport = { width: vp.width, height: vp.height };
+  } catch { /* said only when known */ }
   const steps: StepRecord[] = [];
   writeMeta(dir, meta);
   writeSteps(dir, steps);

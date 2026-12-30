@@ -165,6 +165,7 @@
   /* The three moves on one row: the one to make, and two quiet ones beside it. */
   .sheet .moves { flex-wrap:nowrap; gap:16px; }
   .sheet .moves .rt-quiet { padding:8px 0; white-space:nowrap; }
+  .sheet .copyline { padding:0; text-decoration:underline; text-underline-offset:3px; font-size:var(--small); }
   @media (max-width:480px) { .sheet .moves { flex-wrap:wrap; } }
 
   /* ---------- the project screen: the instrument beside the run ----------
@@ -2529,7 +2530,7 @@ async function shareBox(what, el, words = 'this run') {
 function fixBox(what, el, words, fixes) {
   const one = fixes.length === 1;
   el.innerHTML = `<div class="sheet">
-      <p><b>Show the fix</b> — ${one ? '“' + esc(fixes[0].title) + '” failed before and passes now.' : fixes.length + ' tests failed before and pass now.'} One page for your client: the run before the fix beside the run after.</p>
+      <p><b>Show the fix</b> — ${one ? '“' + esc(fixes[0].title) + '” failed before and passes now.' : fixes.length + ' tests failed before and pass now.'} One page that shows the fix held: the run before beside the run after.</p>
       <div class="btns">${fixes.map((x, i) => `<button class="rt-btn${i ? '' : ' go'}" type="button" data-fix="${esc(x.journey)}">${one ? 'Show the fix' : 'Show the fix: ' + esc(x.title)}</button>`).join('')}</div>
       <div class="btns"><button class="rt-quiet" id="shall" type="button">Share every run instead</button><button class="rt-quiet" id="shno" type="button">Not now</button></div>
       <p class="err" id="sherr"></p>
@@ -2544,7 +2545,8 @@ function fixBox(what, el, words, fixes) {
     if (r.error) { $('sherr').textContent = r.error; b.disabled = false; b.textContent = label; return; }
     // Ready to send: zipped, one file to attach. The link only opens on this Mac, so it is a quiet look, never the thing sent.
     el.innerHTML = `<div class="sheet">
-        <p><b>${esc(r.headline)}</b> The page for your client is ready: one folder, with its pictures.</p>
+        <p><b>${esc(r.headline)}</b> The page is ready: one folder, with its pictures. <button class="rt-quiet copyline" id="shline" type="button">Copy the line</button></p>
+        <p class="said small" id="shlinesaid"></p>
         <div class="btns moves"><button class="rt-btn go" id="shzip" type="button">Zip it to send</button><button class="rt-quiet" id="shfolder" type="button">Show the folder</button><a class="rt-quiet" href="${esc(r.url)}" target="_blank" rel="noopener">Open it here</a></div>
         <p class="small said" id="shsaid">A link your client can open is coming.</p>
         <div><button class="rt-quiet edge" id="shdone" type="button">Done</button></div>
@@ -2557,6 +2559,18 @@ function fixBox(what, el, words, fixes) {
     };
     $('shfolder').onclick = () => api('/api/watch/share/reveal', { name: r.name }).catch(() => {});
     $('shdone').onclick = () => { el.innerHTML = ''; holdHome = false; };
+    // One plain sentence to paste into an e-mail with the zip: the headline, and what is attached.
+    $('shline').onclick = async () => {
+      const line = r.headline + ' The before and after are attached.';
+      try { await navigator.clipboard.writeText(line); $('shline').textContent = 'Copied'; $('shlinesaid').textContent = ''; }
+      catch (e) {
+        // No clipboard: the line itself, selected, to copy by hand.
+        const said = $('shlinesaid'); said.textContent = line;
+        const range = document.createRange(); range.selectNodeContents(said); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+        $('shline').textContent = 'Selected: copy it';
+      }
+      setTimeout(() => { const b = $('shline'); if (b) b.textContent = 'Copy the line'; }, 2500);
+    };
     // The made box in view, under the header.
     el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };

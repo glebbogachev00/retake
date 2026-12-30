@@ -686,6 +686,23 @@ function themeSource(): string {
     Everything else is in the ⋯ menu. Every word came from the journey, its
     runs or this file: it goes in as JSON and onto the page as text, never
     as markup. */
+/** "Chromium, 1280 px wide": what a run used, as its session recorded it; nothing when it did not. */
+export function browserOf(run: FixRun | null): string | null {
+  const m = run ? readMeta(run.dir) : null;
+  if (!m?.browser?.name && !m?.viewport?.width) return null;
+  const name = m.browser?.name ? m.browser.name[0].toUpperCase() + m.browser.name.slice(1) : "";
+  const width = m.viewport?.width ? `${m.viewport.width} px wide` : "";
+  return [name, width].filter(Boolean).join(", ");
+}
+/** Where the runs ran, said once when both used the same, else each; nothing a session did not record. */
+function ranIn(before: FixRun | null, after: FixRun): string {
+  const b = browserOf(before), a = browserOf(after);
+  if (before && b && a) return b === a ? ` Both ran in ${b}.` : ` Before the fix it ran in ${b}; after it, in ${a}.`;
+  if (!before && a) return ` It ran in ${a}.`;
+  if (before && (a || b)) return a ? ` After the fix it ran in ${a}.` : ` Before the fix it ran in ${b}.`;
+  return "";
+}
+
 export function fixPage(v: FixView, o: { by?: string } = {}): string {
   const data = JSON.stringify({ title: v.title, headline: v.headline, okReply: v.okReply, steps: v.steps, start: v.start, before: !!v.before, fixedAt: v.fixedAt, failing: v.after.failed, diffAt: diffAt(v), extent: v.extent, camera: v.camera ?? null })
     .replace(/</g, "\\u003c").replace(/[\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0).toString(16));
@@ -697,8 +714,8 @@ export function fixPage(v: FixView, o: { by?: string } = {}): string {
   const passed = v.after.failed ? "Still failing" : v.before ? "Fixed" : "Passes";
   const tally = `${passed} · ${v.steps.filter((st) => "result" in st.after && st.after.result === "pass").length} of ${v.steps.length} passed`;
   const checked = v.before
-    ? (() => { const t = twoTimes(v.before.at, v.after.at); return `Retake Watch ran the same test, ${quoted(v.title)}, in a real browser twice${t.sameDay ? ` on ${t.day}: before the fix at ${t.before} and after it at ${t.after}` : `: before the fix on ${t.before} and after it on ${t.after}`}. It compared every step of the two runs: whether it passed, the words on the page and the picture. ${v.sub.replace(/^Retake Watch compared both runs of “[^”]*”\. /, "")}`; })()
-    : `Retake Watch ran the test ${quoted(v.title)} in a real browser on ${when(v.after.at)}. ${NO_BEFORE}${v.againstNormal ? " What is marked is where it differs from the run accepted as normal, when that step passed." : ""}`;
+    ? (() => { const t = twoTimes(v.before.at, v.after.at); return `Retake Watch ran the same test, ${quoted(v.title)}, in a real browser twice${t.sameDay ? ` on ${t.day}: before the fix at ${t.before} and after it at ${t.after}` : `: before the fix on ${t.before} and after it on ${t.after}`}.${ranIn(v.before, v.after)} It compared every step of the two runs: whether it passed, the words on the page and the picture. ${v.sub.replace(/^Retake Watch compared both runs of “[^”]*”\. /, "")}`; })()
+    : `Retake Watch ran the test ${quoted(v.title)} in a real browser on ${when(v.after.at)}.${ranIn(null, v.after)} ${NO_BEFORE}${v.againstNormal ? " What is marked is where it differs from the run accepted as normal, when that step passed." : ""}`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -716,7 +733,7 @@ ${PAGE_CSS}
 </style>
 </head>
 <body class="client${v.before ? "" : " alone"}">
-<header class="rt-top"><div class="rt-brand">${markSvg(27)}<span>Retake</span></div><div class="rt-areas"><span class="watch">Watch</span></div><span class="rt-sp"></span><div class="nav"><span class="rt-label">Client review</span><button class="icon" id="more" type="button" aria-label="More options" aria-expanded="false" aria-controls="menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg></button><div class="menu" id="menu" hidden><button id="method" type="button"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9v5" stroke-linecap="round"/><circle cx="10" cy="6.3" r=".6" fill="currentColor"/></svg>How it works</button><button class="rt-theme" id="theme" type="button" aria-label="Theme"></button></div></div></header>
+<header class="rt-top"><div class="rt-brand">${markSvg(27)}<span>Retake</span></div><div class="rt-areas"><span class="watch">Watch</span></div><span class="rt-sp"></span><div class="nav"><span class="rt-label">Fix review</span><button class="icon" id="more" type="button" aria-label="More options" aria-expanded="false" aria-controls="menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg></button><div class="menu" id="menu" hidden><button id="method" type="button"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9v5" stroke-linecap="round"/><circle cx="10" cy="6.3" r=".6" fill="currentColor"/></svg>How it works</button><button class="rt-theme" id="theme" type="button" aria-label="Theme"></button></div></div></header>
 <main>
 <noscript><p class="no-js">Turn on JavaScript to step through the runs.</p></noscript>
 <div class="intro"><h1 id="headline">${esc(v.headline)}</h1>${v.before ? (v.line ? `<p class="sub">${esc(v.line)}</p>` : "") : `<p class="sub">${esc(NO_BEFORE)}${v.line ? ` ${esc(v.line)}` : ""}</p>`}</div>
