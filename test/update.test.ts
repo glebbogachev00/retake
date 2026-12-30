@@ -33,15 +33,27 @@ const { VERSION, PKG_ROOT } = await import("../src/paths.js");
 
 const fresh = () => tmp("s");
 
+/** Listen on the first free port of ours (4401-4408): another process may hold one for a moment. */
+async function listenOurs(server: http.Server): Promise<number> {
+  for (let port = 4401; port <= 4408; port++) {
+    const ok = await new Promise<boolean>((done) => {
+      server.once("error", () => done(false));
+      server.listen(port, "127.0.0.1", () => done(true));
+    });
+    if (ok) return port;
+  }
+  throw new Error("ports 4401-4408 are all taken");
+}
+
 /** A registry that answers like npm's, on a port of ours, counting the asks. */
-async function fakeRegistry(port: number, doc: () => object) {
+async function fakeRegistry(_port: number, doc: () => object) {
   const asks: { url: string; headers: http.IncomingHttpHeaders }[] = [];
   const server = http.createServer((q, r) => {
     asks.push({ url: q.url ?? "", headers: q.headers });
     r.writeHead(200, { "content-type": "application/json" });
     r.end(JSON.stringify(doc()));
   });
-  await new Promise<void>((ok) => server.listen(port, "127.0.0.1", ok));
+  const port = await listenOurs(server);
   return { url: `http://127.0.0.1:${port}`, asks, close: () => new Promise<void>((ok) => server.close(() => ok())) };
 }
 const released = (...v: string[]) => ({ "dist-tags": { latest: v.at(-1) }, versions: Object.fromEntries(v.map((x) => [x, {}])) });
@@ -469,8 +481,8 @@ test("the window says one thing at a time: behind with Update, then updated once
     const json = (r: http.ServerResponse, code: number, v: unknown) => { r.writeHead(code, { "content-type": "application/json" }); r.end(JSON.stringify(v)); };
     if (!(await routes.handleApi(req, res, url.pathname, body, json))) json(res, 404, {});
   });
-  await new Promise<void>((ok) => server.listen(4403, "127.0.0.1", ok));
-  const get = async () => ((await (await fetch("http://127.0.0.1:4403/api/update")).json()) as { notice: { id: string; line: string; button?: { label: string } } | null }).notice;
+  const port = await listenOurs(server);
+  const get = async () => ((await (await fetch(`http://127.0.0.1:${port}/api/update`)).json()) as { notice: { id: string; line: string; button?: { label: string } } | null }).notice;
   try {
     // This checkout is a clone; the registry has a newer release.
     U.writeState(dir, { latest: "99.0.0", released: [VERSION, "99.0.0"], seen: { window: VERSION } });
