@@ -10,7 +10,7 @@
         "While your first tests run, you see them: the newest picture of each one, as it happens.",
         "When your own tests add data, the totals and counts they change no longer show up as differences in your other tests.",
         "A test that broke shows the screen where it broke, not the page before it.",
-        "When a fix holds, Show your client sits right beside it. The page for your client says what the screen showed before the fix, in the app's own words, and marks each difference once.",
+        "When a fix holds, Show the fix sits right beside it. The page it makes says what was wrong before the fix, in plain words, and marks each difference once.",
         "If Claude Code isn't signed in on this Mac, Retake says so and gives you a Sign in button, instead of naming an AI that can't answer.",
         "If your Mac's Keychain won't keep a test account's sign-in, Retake keeps it in a private file instead, and the button says it is saving while it works.",
         "Demos start from the app your project already watches, use its name on the opening card, and are grouped and listed by name.",

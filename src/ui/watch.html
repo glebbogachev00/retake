@@ -160,7 +160,7 @@
   .sheet .said:empty { display:none; }
   /* A quiet control on a line of its own starts on the same edge as the buttons above it. */
   .sheet .edge { padding-left:0; }
-  /* While the page for a client is open above, Show your client has done its job: one next move on screen, not two. */
+  /* While the page that shows the fix is open above, Show the fix has done its job: one next move on screen, not two. */
   body:has(#sharebox .sheet) [data-showfix] { display:none; }
   /* The three moves on one row: the one to make, and two quiet ones beside it. */
   .sheet .moves { flex-wrap:nowrap; gap:16px; }
@@ -1027,7 +1027,7 @@ const spotKey = J => J && J.spotted ? [J.spotted.line, J.spotted.first, J.spotte
 let RUNCLOCK = { run: null, cur: null, since: 0, left: Infinity };
 
 // The header: Share makes a page of this project's run, on the project screen; the page you are on is marked.
-// "Show your client", wherever a fix is said: the share, opened on the fix.
+// "Show the fix", wherever a fix is said: the share, opened on the fix.
 // One press: the page for the client is made at once (with one fix to show), never a second "Show the fix" to find.
 document.addEventListener('click', async e => {
   const b = e.target.closest && e.target.closest('[data-showfix]'); if (!b) return;
@@ -1409,7 +1409,7 @@ function drawHome() {
   }).join('');
   // Fixed since the last time it broke, while something else still needs a look: said once, quietly, under the problems.
   const fixedNow = need ? fixedLine(R, J) : '';
-  const fixedRow = fixedNow ? `<div class="ins-row ok"><p class="ins-name"><span class="mk ok" aria-hidden="true">✓</span>${esc(fixedNow)}</p>${/^Fixed:/.test(fixedNow) ? '<div class="ins-moves"><button class="rt-quiet" type="button" data-showfix="">Show your client</button></div>' : ''}</div>` : '';
+  const fixedRow = fixedNow ? `<div class="ins-row ok"><p class="ins-name"><span class="mk ok" aria-hidden="true">✓</span>${esc(fixedNow)}</p>${/^Fixed:/.test(fixedNow) ? '<div class="ins-moves"><button class="rt-quiet" type="button" data-showfix="">Show the fix</button></div>' : ''}</div>` : '';
   side += `<div class="ins-list">${loud ? '' : P.card}${rows}${fixedRow}</div>`;
   let h = `<div class="col wide home" data-part="screen"><div class="beside"><div class="side" data-part="side"><div id="sharebox" data-part="share"></div>${side}`;
   h += `</div><div class="main" data-part="main">`;
@@ -1640,7 +1640,7 @@ function homeCard(J, R, S, seen, word) {
   const ct = fixedNow ? fixedNow : first ? 'This was the first run, so it is now the normal.' : 'Every test went as it did before.';
   const cw = first && !fixedNow ? 'Each later check is compared with it.' : '';
   // A fix is what a client wants to see: showing it is the next move, the run a quiet link beside it.
-  const showFix = /^Fixed:/.test(fixedNow) ? `<button class="rt-btn go" type="button" data-showfix="">Show your client</button>` : '';
+  const showFix = /^Fixed:/.test(fixedNow) ? `<button class="rt-btn go" type="button" data-showfix="">Show the fix</button>` : '';
   return `<section class="card" data-part="card"><p class="ct">${fixedNow ? '<span class="mk ok" aria-hidden="true">✓</span>' : ''}${esc(ct)}</p>${cw ? `<p class="cw">${esc(cw)}</p>` : ''}<div class="btns">${showFix}<a class="${showFix ? 'rt-quiet' : quiet}" id="move" href="${runHref}">${esc(runWordBtn)}</a></div></section>`;
 }
 

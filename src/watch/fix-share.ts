@@ -679,8 +679,8 @@ export function fixShareReport(s: FixShare, o: { notes?: boolean } = {}): string
   const v = s.view;
   return [
     v.before
-      ? `✓ client view of ${quoted(v.title)} · before the fix: ${when(v.before.at)}, ${runWords(v.before, v.steps, "before")} · after: ${when(v.after.at)}, ${runWords(v.after, v.steps, "after")}`
-      : `✓ client view of ${quoted(v.title)} · no run from before the fix was recorded, so it shows how it works now (${when(v.after.at)}, ${runWords(v.after, v.steps, "after")})`,
+      ? `✓ fix review of ${quoted(v.title)} · before the fix: ${when(v.before.at)}, ${runWords(v.before, v.steps, "before")} · after: ${when(v.after.at)}, ${runWords(v.after, v.steps, "after")}`
+      : `✓ fix review of ${quoted(v.title)} · no run from before the fix was recorded, so it shows how it works now (${when(v.after.at)}, ${runWords(v.after, v.steps, "after")})`,
     `  ${v.headline}`,
     `  ${s.dir}${path.sep}index.html`,
     o.notes ? "  Your notes on these runs are on the page." : "  Your notes are not on the page (--notes puts them there).",

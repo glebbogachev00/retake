@@ -102,3 +102,14 @@ test("the fix page says what each run ran in, from what its session recorded, an
   assert.match(page, /r\.headline \+ ' The before and after are attached\.'/);
   assert.match(page, /One page that shows the fix held: the run before beside the run after\./);
 });
+
+test("a second app: its tests land in its own project, the question names it, and the fix button says what it does", async () => {
+  const page = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "ui", "watch.html"), "utf8");
+  assert.match(page, /if \(J\.addedTo && J\.addedTo\.id\) project\.set\(J\.addedTo\.id\);/, "the window goes to the project the tests went into");
+  assert.match(page, /\.add \.btnrow \.into \{ order:-2;/, "on a phone, which project comes above Add");
+  assert.doesNotMatch(page, />Show your client</);
+  assert.match(page, /data-showfix="">Show the fix<\/button>/);
+  const { spaceQuestion } = await import("../src/watch/spaces.js");
+  assert.match(spaceQuestion("http://larkspur.localhost:4442/", "Larkspur"), /^Is Larkspur a test space/);
+  assert.match(spaceQuestion("https://app.example.com/x"), /^Is app\.example\.com a test space/, "the address only when there is no name");
+});
