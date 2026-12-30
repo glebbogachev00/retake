@@ -233,9 +233,9 @@ export type ShapeResult = { input: string; shaped: string; before: string; after
  * `retake taste shape <file.html|url>`: the shaped screen next to the input (`x.html` → `x.shaped.html`; a live
  * address → `outputs/taste/<name>.shaped.html`), its two pictures in `outputs/taste/<name>/`, and what changed.
  */
-export async function shapeScreen(o: { root: string; out: string; input: string; ask?: Ask; projectFolder?: string | null }): Promise<ShapeResult> {
-  const { picksText } = await import("./taste-score.js");
-  const taste = { ...readTaste(o.root, o.projectFolder ?? null), picks: picksText(o.out) };
+// `picks`: what their taste-score picks said (taste-score.ts, picksText); the caller reads it, so the two stay apart.
+export async function shapeScreen(o: { root: string; out: string; input: string; ask?: Ask; projectFolder?: string | null; picks?: string | null }): Promise<ShapeResult> {
+  const taste = { ...readTaste(o.root, o.projectFolder ?? null), picks: o.picks ?? null };
   if (!taste.taste && !taste.rules) throw new Error(`there is no taste here yet: ${tasteFile(o.root)} is written when you pick between versions of a screen with Retake Prototype`);
   const ask = o.ask ?? claudeAsk();
   if (!ask) throw new Error("shaping needs the claude CLI signed in on this machine (it uses your own subscription, never a key)");
