@@ -270,7 +270,9 @@ export function liveWindow(frames: Frame0[], at: number, o: { before?: number; m
 
 export type Kept = { still?: string; width?: number; height?: number; live?: { clip: string | null; frames: Frame0[]; ms: number };
   /** What was pressed last before the moment, as shares of the screenshot: the brackets snap around it. */
-  press?: Box };
+  press?: Box;
+  /** The live view's framing for the journey: the finished picture is shown framed the same way. */
+  frame?: Box };
 /** A broken line tried again after a fix: held means fixed. */
 export type Retry = { at: string; verdict: Verdict; note: string };
 export type Attempt = { n: number; journey: string; title: string; shape: JourneyShape; words: string; verdict: Verdict; note: string; at: string } & Kept & {
@@ -852,6 +854,7 @@ async function oneTry(a: { browser: Browser; o: LooseOptions; j: J; t: Try; happ
   const press = still ? pressBefore(r.presses, still.t) : null;
   const kept = await keepWhatBroke({ verdict: reading.verdict, sessionDir: r.sessionDir, dest: path.join(vandalRoot(a.o.outRoot, a.o.project), a.rel), rel: a.rel, still, frames: r.frames });
   if (press && kept.still) kept.press = press;
+  if (a.happy.frame && kept.still) kept.frame = a.happy.frame;
   a.log(`    ${reading.verdict.toUpperCase()} ${reading.note}`);
   return { ...reading, kept };
 }
@@ -904,7 +907,7 @@ export async function retryBroke(o: LooseOptions): Promise<VandalState> {
         // Broke again: the new pictures stand for it now, the old ones go.
         const old = a.still ? path.dirname(path.join(vroot, a.still)) : null;
         if (old && old !== path.join(vroot, rel)) fs.rmSync(old, { recursive: true, force: true });
-        Object.assign(a, { still: got.kept.still, width: got.kept.width, height: got.kept.height, live: got.kept.live, press: got.kept.press, moment: got.moment });
+        Object.assign(a, { still: got.kept.still, width: got.kept.width, height: got.kept.height, live: got.kept.live, press: got.kept.press, frame: got.kept.frame, moment: got.moment });
       }
       mark({ verdict: got.verdict, note: got.note });
     }
@@ -992,7 +995,7 @@ export function receiptView(s: VandalState) {
   const c = receiptCounts(s);
   const order = ["broke", "look", "fixed"];
   const lines = s.attempts.filter((a) => statusOf(a) !== "held").map((a) => ({
-    n: a.n, status: statusOf(a), again: !!a.retry && statusOf(a) !== "fixed", title: a.title, shape: a.shape, label: LABEL[a.shape], words: a.words, press: a.press ?? null,
+    n: a.n, status: statusOf(a), again: !!a.retry && statusOf(a) !== "fixed", title: a.title, shape: a.shape, label: LABEL[a.shape], words: a.words, press: a.press ?? null, frame: a.frame ?? null,
     ...lineWords(a),
     still: a.still ?? null, width: a.width ?? 0, height: a.height ?? 0, live: a.live ?? null, sent: !!a.sent,
   })).sort((x, y) => order.indexOf(x.status) - order.indexOf(y.status) || x.n - y.n);

@@ -379,6 +379,15 @@ test("the live picture is framed on where things happen, with room so no word is
   const V = vandalPage();
   const running = V.model({ project: "shop", state: { ...stateOf([]), phase: "running", now: { journey: "x", title: "T", shape: "double-submit", words: "W", session: "vandal-s1", frame: { x: 0.2, y: 0.1, width: 0.5, height: 0.5 } } } });
   assert.match(V.view(running, "caught"), /class="vd-app"[^>]*style="position:absolute;width:200\.000%;height:200\.000%;left:-40\.000%;top:-20\.000%/);
+  // The finished picture is framed the same way, its brackets placed inside the framing, and the Balanced line's
+  // caption runs across the whole line.
+  const fr = { x: 0.2, y: 0.1, width: 0.5, height: 0.5 };
+  const st = stateOf([attempt(1, "double-submit", "broke", { still: "r/s.png", width: 2560, height: 1600, frame: fr, press: { x: 0.6, y: 0.2, width: 0.1, height: 0.05 }, live: { clip: null, frames: [{ file: "r/live/001.jpg", t: 0 }], ms: 2600 } })]);
+  const done = V.view(V.model({ project: "shop", state: st, receipt: receiptView(st) }), "caught");
+  assert.match(done, /class="vd-shot hero is-live framed"/);
+  assert.match(done, /class="vd-still"[^>]*style="position:absolute;width:200\.000%;height:200\.000%;left:-40\.000%;top:-20\.000%/);
+  assert.match(done, /class="vd-press" style="left:80\.00%;top:20\.00%;width:20\.00%;height:10\.00%"/);
+  assert.match(done, /<p class="vd-hold vd-span">Hold to play the moment it broke · 2\.6 s<\/p>/);
 });
 
 test("the receipt says once when Vandal's rows are left in the test copy, and the skipped tests in plain words", () => {

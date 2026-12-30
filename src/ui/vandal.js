@@ -89,7 +89,7 @@
       quiet: [move.kind !== 'retry' && broke.length ? { kind: 'retry', words: 'Retry what broke' } : null, move.kind !== 'again' ? { kind: 'again', words: 'Let Vandal loose again' } : null].filter(Boolean) };
   }
   function line(l) {
-    return { n: l.n, status: l.status, again: !!l.again, label: l.label || l.shape, press: l.press || null, title: l.title, words: l.words, note: l.note, was: l.was, shape: l.shape, still: l.still || null, width: l.width || 0, height: l.height || 0,
+    return { n: l.n, status: l.status, again: !!l.again, label: l.label || l.shape, press: l.press || null, frame: l.frame || null, title: l.title, words: l.words, note: l.note, was: l.was, shape: l.shape, still: l.still || null, width: l.width || 0, height: l.height || 0,
       live: l.live && l.live.frames && l.live.frames.length ? l.live : null, sent: !!l.sent };
   }
 
@@ -104,18 +104,26 @@
     ? `<img class="vd-app" alt="The app, live" data-session="${escH(M.now.session)}"${framing(M.now.frame)} src="/api/watch/${encodeURIComponent(M.now.session)}/live.mjpg?t=${encodeURIComponent(T || '')}">`
     : `<span class="vd-app vd-app-wait">${escH(M.phase === 'starting' ? 'Opening the app…' : 'Opening the next one…')}</span>`;
   /** A live screenshot: the moment at 2×, and the 2–3 seconds before it, played while it is held. */
-  function liveShot(M, c, cls) {
+  /** The moment's caption: the run is over, so it is a moment to replay, never "Live". */
+  const holdLine = (c, cls) => c.live ? `<p class="vd-hold${cls ? ' ' + cls : ''}">Hold to play the moment it broke · ${(c.live.ms / 1000).toFixed(1)} s</p>` : '';
+  /** A live screenshot: the moment at 2×, and the 2–3 seconds before it, played while it is held. Framed the
+      way the live view was, so the app reads at its own size; the caption under it unless `caption` is false. */
+  function liveShot(M, c, cls, o) {
     if (!c.still) return '';
+    o = o || {};
     const frames = c.live ? escH(JSON.stringify(c.live.frames.map((f) => [file(M, f.file), f.t]))) : '';
     const secs = c.live ? (c.live.ms / 1000).toFixed(1) : '';
-    return `<figure class="vd-shot ${cls || ''}${c.live ? ' is-live' : ''}" tabindex="0" data-shot="${c.n}"${c.live ? ` data-frames="${frames}" data-ms="${c.live.ms}" aria-label="Live screenshot. Hold to play the ${secs} seconds before it broke."` : ' aria-label="Screenshot"'}>`
-      + `<img class="vd-still" alt="" src="${file(M, c.still)}"${c.width ? ` width="${Math.round(c.width / 2)}" height="${Math.round(c.height / 2)}"` : ''}>`
+    const f = c.frame && c.frame.width > 0 && c.frame.width < 1 ? c.frame : null;
+    const fit = framing(f);
+    // What was pressed, placed inside the framing.
+    const p = c.press ? (f ? { x: (c.press.x - f.x) / f.width, y: (c.press.y - f.y) / f.width, width: c.press.width / f.width, height: c.press.height / f.width } : c.press) : null;
+    return `<figure class="vd-shot ${cls || ''}${c.live ? ' is-live' : ''}${f ? ' framed' : ''}" tabindex="0" data-shot="${c.n}"${c.live ? ` data-frames="${frames}" data-ms="${c.live.ms}" aria-label="Live screenshot. Hold to play the ${secs} seconds before it broke."` : ' aria-label="Screenshot"'}>`
+      + `<img class="vd-still" alt="" src="${file(M, c.still)}"${c.width ? ` width="${Math.round(c.width / 2)}" height="${Math.round(c.height / 2)}"` : ''}${fit}>`
       // The click: corner brackets snap around what was pressed, on the moment (Balanced, the brand board's pick).
-      + (c.press ? `<i class="vd-press" style="left:${(c.press.x * 100).toFixed(2)}%;top:${(c.press.y * 100).toFixed(2)}%;width:${(c.press.width * 100).toFixed(2)}%;height:${(c.press.height * 100).toFixed(2)}%" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '')
-      + (c.live ? '<img class="vd-play" alt="" hidden>' : '')
+      + (p ? `<i class="vd-press" style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%;width:${(p.width * 100).toFixed(2)}%;height:${(p.height * 100).toFixed(2)}%" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '')
+      + (c.live ? `<img class="vd-play" alt="" hidden${fit}>` : '')
       + '</figure>'
-      // Said beside the picture, covering nothing: the run is over, so it is a moment to replay, not live.
-      + (c.live ? `<p class="vd-hold">Hold to play the moment it broke · ${secs} s</p>` : '');
+      + (o.caption === false ? '' : holdLine(c));
   }
   /** A line's own moves: Send to agent (when Fix all is not the same press), Copy, Copy as clip. */
   function acts(M, c) {
@@ -163,8 +171,8 @@
   function slipBalanced(M, sel) {
     const R = M.receipt, c = R.counts;
     const row = (l) => `<div class="vd-brk ${l.status}${sel === l.n ? ' on' : ''}" data-n="${l.n}" data-pick="1">`
-      + (l.status === 'fixed' ? '' : `<div class="vd-brk-p">${liveShot(M, l, 'thumb')}</div>`)
-      + `<div class="vd-brk-t"><b>${escH(l.label)}${l.status === 'fixed' ? ` ${stamp('fixed')}` : l.again ? ` ${stamp('still')}` : ''}</b><span>${escH(l.note)}</span>${l.was ? `<span class="vd-dim">${escH(l.was)}</span>` : ''}<span class="vd-of">${escH(l.title)} · ${escH(l.words)}</span>${l.status === 'fixed' ? '' : acts(M, l)}</div></div>`;
+      + (l.status === 'fixed' ? '' : `<div class="vd-brk-p">${liveShot(M, l, 'thumb', { caption: false })}</div>`)
+      + `<div class="vd-brk-t"><b>${escH(l.label)}${l.status === 'fixed' ? ` ${stamp('fixed')}` : l.again ? ` ${stamp('still')}` : ''}</b><span>${escH(l.note)}</span>${l.was ? `<span class="vd-dim">${escH(l.was)}</span>` : ''}<span class="vd-of">${escH(l.title)} · ${escH(l.words)}</span>${l.status === 'fixed' ? '' : acts(M, l)}</div>${l.status === 'fixed' ? '' : holdLine(l, 'vd-span')}</div>`;
     const sec = (h, cls, ls) => ls.length ? `<h5 class="${cls}">${h}</h5>${ls.map(row).join('')}` : '';
     const broke = R.lines.filter((l) => l.status === 'broke'), look = R.lines.filter((l) => l.status === 'look'), fixed = R.lines.filter((l) => l.status === 'fixed');
     const main = M.move.kind === 'fix-all' || M.move.kind === 'retry' || M.move.kind === 'again' ? `<button class="rt-btn go" type="button" data-move="${M.move.kind}">${escH(M.move.words)}</button>` : '';

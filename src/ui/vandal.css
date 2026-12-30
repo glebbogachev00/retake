@@ -224,11 +224,11 @@
 .vd-rscore .h { color: #5d6f48; } .vd-rscore .b { color: #b5432f; }
 .vd-rcpt h5 { margin: 12px 0 8px; font: 700 10.5px var(--mono); letter-spacing: .14em; color: #b5432f; text-transform: uppercase; }
 .vd-rcpt h5.h { color: #5d6f48; } .vd-rcpt h5.l { color: #8a601e; }
-.vd-brk { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: start; margin: 0 0 12px; border-radius: 4px; }
+.vd-brk { display: grid; grid-template-columns: 168px 1fr; gap: 12px; align-items: start; margin: 0 0 12px; border-radius: 4px; }
 .vd-brk.fixed { grid-template-columns: 1fr; }
 .vd-brk[data-pick] { cursor: pointer; }
-.vd-brk.on { box-shadow: -12px 0 0 -9px var(--amber); }
-.vd-brk .vd-shot.thumb { width: 120px; }
+.vd-brk.on .vd-brk-t b { text-decoration: underline; text-decoration-color: var(--amber); text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.vd-brk .vd-shot.thumb { width: 168px; }
 .vd-brk-t b { display: block; font-size: 12px; }
 .vd-brk-t span { display: block; font-size: 11.5px; color: #72736b; }
 .vd-brk-t .vd-of { color: #b3b2a7; }
@@ -261,3 +261,10 @@
 /* While it runs, the live app gets the room: its text reads at about the app's own size. */
 .vd-caught.working .vd-split { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); }
 .vd-brk-p { min-width: 0; }
+
+/* A finished picture framed the way the live view was: the app at its own size, nothing cut. */
+.vd-shot.framed { aspect-ratio: 16 / 10; }
+.vd-shot.framed img.vd-still { max-width: none; }
+/* The moment's caption across the whole receipt line, on one line. */
+.vd-brk .vd-hold.vd-span { grid-column: 1 / -1; margin: 0; font-size: 11px; white-space: nowrap; }
+@media (max-width: 600px) { .vd-brk .vd-shot.thumb { width: auto; } .vd-brk .vd-hold.vd-span { white-space: normal; } }
