@@ -158,7 +158,7 @@ test("a run from before Retake kept where lines are: lines most journeys share, 
   ];
   const s = story(root, rows);
   assert.equal(s.sentence, "All 3 passed. 3 look different.");
-  assert.equal(s.what, "the left menu has 2 new items (Dependency graph, Products), and 1 journey also shows other changes");
+  assert.equal(s.what, "the left menu has 2 new items (Dependency graph, Products), and 1 test also shows other changes");
   assert.equal(s.closeup, null, "nothing kept where the lines are: no picture, the sentence alone");
   // One journey's page says its own lines, placed the way the project's screen places them.
   const only = (name: string) => tellStory(rows, { root, sessionDir: (r) => r.last?.dir ?? null, only: name }).what;
@@ -339,7 +339,7 @@ test("Watch the run plays one test after another: at the end Next names the next
   assert.equal(await page.getAttribute(".pl-pp", "aria-label"), "Pause", "while it is about to go on, the button stops it");
   await page.waitForFunction(`document.querySelector("#steps .nm").textContent === "Sign in"`, null, { timeout: 5_000 });
   assert.equal(new URL(page.url()).hash, "#2");
-  assert.equal(await page.textContent(".upcard .uk"), "That was the last test", "never a count that reads as a ranking");
+  assert.equal(await page.textContent(".upcard .uk"), "The last test", "never a count that reads as a ranking; true while it plays and after");
   await page.waitForSelector(".theend", { timeout: 10_000 });
   assert.equal((await page.textContent(".theend h1"))!.trim(), "That’s the run.");
   assert.equal(await page.getAttribute(".theend a", "href"), "/watch", "a way home");
@@ -396,8 +396,8 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   assert.equal(await page.locator(".ins-big").count(), 0, "no big number above the problem");
   assert.equal(await page.$eval(".ins.has-problem", (e) => e.children[1].matches(".card")), true, "the problem comes first, under the heading");
   assert.ok(await page.$eval(".ins .card .ct", (e) => parseFloat(getComputedStyle(e).fontSize)) > await page.$eval(".ins-reads dd", (e) => parseFloat(getComputedStyle(e).fontSize)), "the problem is set larger than the numbers");
-  assert.deepEqual(await text(".ins-reads:not(.two) > div"), ["Passed1", "Broke1", "Look different1"]);
-  assert.deepEqual(await text(".ins-reads.two > div"), ["Checkedtoday at 03:00", "Next checktonight at 03:00"]);
+  assert.deepEqual(await text(".ins-reads:not(.one) > div"), ["Passed1", "Broke1", "Look different1"]);
+  assert.deepEqual(await text(".ins-reads.one > div"), ["Checkedtoday at 03:00"], "when it was checked; the nightly check, if one is set up, is never announced");
   // What to do next: the problems, the first with the one ink button, the other with its own moves.
   assert.deepEqual(await text(".card .ct"), ["✕Pay, on a phone"]);
   assert.equal(await page.getAttribute(".card", "title"), "Broke · Paying · step 1 of 3", "where it broke, on a hover, not as a label line");

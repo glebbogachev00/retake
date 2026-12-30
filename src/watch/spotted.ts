@@ -801,7 +801,13 @@ export async function lookAt(steps: SpotStep[], looker: Looker, o: { changedOnly
       f.steps = [...f.steps.filter((x) => x.n !== s.snap.n), { n: s.snap.n, shot: s.snap.shot!, at: new Date().toISOString(), looks }].sort((a, b) => a.n - b.n);
       writeJson(file, f);
       looked++;
-    } catch (e) { failed++; o.log?.(`  could not look at ${s.title}, step ${s.snap.n}: ${String((e as Error).message).split("\n")[0].slice(0, 120)}`); }
+    } catch (e) {
+      // A judge that does not answer once will not answer for the next screen either: said once, in words.
+      failed += todo.length - looked - failed;
+      const why = String((e as Error).message).split("\n")[0];
+      o.log?.(/exited \d|not logged in|sign/i.test(why) ? "  The screens were not looked at this time: the AI that looks at them did not answer (is it signed in on this Mac?)." : `  The screens were not looked at this time: ${why.slice(0, 120)}`);
+      break;
+    }
   }
   return { looked, failed };
 }

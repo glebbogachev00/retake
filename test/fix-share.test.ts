@@ -130,8 +130,8 @@ test("with no run from before the fix, the page says so and shows no before", ()
   assert.ok(s.view.steps.every((x) => x.before === null && !x.changed), "the after run is never shown as a before");
   const html = fs.readFileSync(path.join(s.dir, "index.html"), "utf8");
   assert.ok(html.includes(NO_BEFORE));
-  assert.ok(!html.includes('<span class="rt-label">Before the fix</span>'), "no window for a run that does not exist");
-  assert.ok(html.includes('<span class="rt-label">Now</span>'));
+  assert.ok(!html.includes('<span class="fl">Before fix</span>'), "no window for a run that does not exist");
+  assert.ok(html.includes('<span class="fl">Now</span>'));
   assert.deepEqual(fs.readdirSync(path.join(s.dir, "v")).sort(), ["after-01.png", "after-02.png"]);
   assert.equal(dataOf(html).okReply, "“Book a room”: looks right.", "the reply claims no fix it did not see");
   assert.match(fixShareReport(s)[0], /no run from before the fix was recorded/);
@@ -238,10 +238,19 @@ test("the headline is a sure sentence or the plain question: a step's name is tu
     fs.writeFileSync(g, fs.readFileSync(g, "utf8").replace(/"Save the booking"/g, '"Checkout"'));
   }
   const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
-  assert.equal(s.view.headline, "Did the fix hold?");
+  // No sentence in the step's name: what the fixed step showed after the fix, in the run's own words.
+  assert.equal(s.view.headline, "Saved and listed.");
   assert.equal(s.view.line, "Before the fix: the new booking is not in the list. After it: saved and listed.");
-  assert.equal(s.view.okReply, "“Book a room”: looks right.", "a question is never put in the reply");
-  assert.equal(s.view.fixedAt, -1);
+  assert.equal(s.view.okReply, "“Book a room”: looks right. Saved and listed.");
+  // With no words either, the plain question, and never in the reply.
+  for (const d of [before.dir, path.join(root, "outputs", "watch", "book-2")]) {
+    const f = path.join(d, "steps.json");
+    fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/"Saved and listed"/g, '""'));
+  }
+  const q = buildFixShare({ root, outRoot: out(root), journey: "book" });
+  assert.equal(q.view.headline, "Did the fix hold?");
+  assert.equal(q.view.okReply, "“Book a room”: looks right.", "a question is never put in the reply");
+  assert.equal(q.view.fixedAt, -1);
 });
 
 test("How it works tells the two runs apart: the date once, the seconds when the minutes are the same", () => {
@@ -442,6 +451,10 @@ test("the page works from disk and over http: pictures load, nothing outside is 
       await page.keyboard.press("Escape");
       // Play goes through both runs from the start; Pause while it plays; only a run to its end earns Replay.
       // Slow enough to follow, measured: a step holds about 3.8 s; the step where the runs differ, 6 s.
+      // One line under both windows says what the step shows, and the clock counts the whole of Play.
+      assert.match((await page.textContent("#caption"))!, /^Save the booking: before the fix, the new booking is not in the list; after it, saved and listed\.$/);
+      assert.match((await page.textContent("#clock"))!, /^\d:\d\d \/ \d:\d\d$/);
+      const cam = await page.$eval("#afterZoom", (e) => (e as HTMLElement).style.transform);
       await page.click("#play");
       const t0 = Date.now();
       assert.equal(await name(), "Open Rooms");
@@ -450,15 +463,18 @@ test("the page works from disk and over http: pictures load, nothing outside is 
       await page.waitForFunction(() => document.querySelector(".stop[aria-current=step]")!.getAttribute("title") === "Save the booking", null, { timeout: 6000 });
       const first = Date.now() - t0;
       assert.ok(first > 3400 && first < 4600, `the first step held ${first} ms`);
-      // The cursor goes to what the step pressed on the screen before it, in both windows, and clicks.
-      await page.waitForSelector("#afterCursor.on", { timeout: 2000 });
+      // Split Click: one amber cursor comes in, splits into one per window, and both press what the step pressed.
+      await page.waitForSelector("#splitCursor.on", { timeout: 2000 });
+      await page.waitForSelector("#afterCursor.on", { timeout: 2500 });
       await page.waitForSelector("#beforeCursor.on", { timeout: 2000 });
-      await page.waitForSelector("#afterCursor.click", { timeout: 2000 });
-      assert.equal(await page.$eval("#afterCursor", (e) => (e as HTMLElement).style.left), "50%");
-      // Then the difference comes forward: dimmed around, zoomed in, and it holds.
+      await page.waitForSelector("#afterCursor.click", { timeout: 2500 });
+      const inside = await page.evaluate(() => { const c = document.getElementById("afterCursor")!.getBoundingClientRect(), w = document.getElementById("afterShell")!.getBoundingClientRect(); return c.left >= w.left && c.left <= w.right && c.top >= w.top && c.top <= w.bottom; });
+      assert.ok(inside, "the after window's cursor presses inside the after window");
+      await page.waitForSelector("#afterMarks .acted", { timeout: 2000 });
+      // Then the difference comes forward and holds; the camera, chosen once, never moved.
       await page.waitForSelector("#afterShell.spotlit", { timeout: 3000 });
       const t1 = Date.now();
-      assert.match((await page.$eval("#afterZoom", (e) => (e as HTMLElement).style.transform)), /scale\((1\.[2-9]|2)/);
+      assert.equal(await page.$eval("#afterZoom", (e) => (e as HTMLElement).style.transform), cam, "a fixed camera: no zooming in and out");
       assert.ok(await page.$eval("#afterSpot", (e) => e.classList.contains("on")));
       await page.waitForFunction(() => document.getElementById("play")!.textContent!.trim() === "Replay", null, { timeout: 9000 });
       const held = Date.now() - t1;

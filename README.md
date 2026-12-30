@@ -15,10 +15,10 @@
 
 Retake has two areas. Every command lives in one of them.
 
-- **Retake Watch** (`retake watch`), testing you can watch: your agent runs your app's key flows while you watch live or replay them, you flag what looks unclear, and the nightly run says something only when a step changed or broke. See [docs/watch.md](docs/watch.md).
+- **Retake Watch** (`retake watch`), testing you can watch: your agent runs your app's key flows while you watch live or replay them, you flag what looks unclear, and each run says only what changed or broke. When a fix holds, one page shows your client the run before it beside the run after. See [docs/watch.md](docs/watch.md).
 - **Retake Demos** (`retake demo`), videos: everything below. A short manifest in, a product walkthrough out.
 
-Works with websites, web apps and Mac apps. `retake install`, `retake ui`, `retake login`, `retake doctor` and `retake tidy` are shared and stay top-level. `retake --help` shows the two areas; `retake watch --help` and `retake demo --help` show the rest. The old top-level names (`retake run`, `retake verify`, …) still work.
+Works with websites, web apps and Mac apps. `retake install`, `retake ui`, `retake login`, `retake doctor` and `retake tidy` are shared and stay top-level. `retake --help` shows the two areas; `retake watch --help` and `retake demo --help` show what you type, and `--help --all` shows every command. The old top-level names (`retake run`, `retake verify`, …) still work.
 
 You choose what to show: a URL and one sentence about the result. Your coding agent looks at the page and prepares the steps: what to click, type and wait for. Retake performs them in a browser (Chromium) and records the page. You get an MP4 of your site doing what you asked, a still of every scene, and a proof log of each step. Captions and voiceover are optional. Retake records websites and web apps in one browser tab, not your desktop or native mobile apps.
 

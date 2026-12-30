@@ -4,8 +4,17 @@
     {
       "version": "0.23.0",
       "date": "2026-12-30",
-      "headline": "Retake keeps itself up to date, and the camera moves like a person filming",
+      "headline": "Your first test, start to finish, and Retake keeps itself up to date",
       "notes": [
+        "Your app is called by its own name, not its address: the name on its pages, wherever Retake shows it.",
+        "While your first tests run, you see them: the newest picture of each one, as it happens.",
+        "When your own tests add data, the totals and counts they change no longer show up as differences in your other tests.",
+        "A test that broke shows the screen where it broke, not the page before it.",
+        "When a fix holds, Show the fix sits right beside it. It makes one page with the run before beside the run after. The page says what the screen showed before the fix, in the app's own words, marks each difference once, and says which browser and screen width each run used. Copy the line gives you one sentence to send with it.",
+        "If Claude Code isn't signed in on this Mac, Retake says so and gives you a Sign in button, instead of naming an AI that can't answer.",
+        "If your Mac's Keychain won't keep a test account's sign-in, Retake keeps it in a private file instead, and the button says it is saving while it works.",
+        "Demos start from the app your project already watches, use its name on the opening card, and are grouped and listed by name.",
+        "Quieter help: each area lists what you type, and the rest is one line away. Nightly checks no longer show in the window; a check you set up keeps running.",
         "Retake keeps itself up to date. Once a day it looks for a new version, and when nothing is recording it updates itself. The next time you open it, one line says what changed.",
         "If an update can't finish, the window says why in plain words and has an Update Retake button to try again.",
         "After an update, your coding agent's Retake tools and skill are brought up to date too. If the agent is still running the old tools, it is told once to restart.",

@@ -71,7 +71,7 @@ export function markSpace(root: string, url: string, test: boolean): string {
 /** What a journey file says about itself, read without running it. */
 export function journeyMeta(source: string): { url: string | null; changesData: boolean; onlyWhenAsked: boolean; title: string | null; makes: string[] } {
   const str = (name: string) => new RegExp(`export\\s+const\\s+${name}\\s*=\\s*(["'\`])((?:\\\\.|(?!\\1).)*)\\1`).exec(source)?.[2] ?? null;
-  // What a data journey creates, by its exact text: `export const makes = ["Watch check"]`.
+  // What a data journey creates, by its exact text: `export const makes = ["Test entry"]`.
   let makes: string[] = [];
   const m = /export\s+const\s+makes\s*=\s*(\[[^\]]*\])/.exec(source);
   if (m) { try { makes = (JSON.parse(m[1]) as unknown[]).filter((x): x is string => typeof x === "string" && x.trim().length > 0); } catch { /* not plain JSON: none */ } }
@@ -98,7 +98,7 @@ export function gate(root: string, j: { name: string; file: string }, originGues
 }
 
 /** The question, asked once per app, word for word. */
-export const spaceQuestion = (url: string) => `Is ${hostName(url)} a test space? Journeys that change data run only there.`;
+export const spaceQuestion = (url: string) => `Is ${hostName(url)} a test space (a copy of your app where test data can be added safely)? Tests that change data run only there.`;
 
 /** The journey already watching this on this app, by its title, or null:
     adding the same app twice must not make two of everything. */

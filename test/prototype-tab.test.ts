@@ -173,8 +173,10 @@ test("a never-opened round whose names match an old hand-written entry starts un
   try {
     fs.mkdirSync(path.join(root, "prototype"));
     fs.copyFileSync(TASTE, path.join(root, "taste.md"));
-    // His own decided rounds, as they are in this checkout (one renamed on 28 Dec, after it was decided: it says when it was made).
-    for (const f of FILES) fs.copyFileSync(path.join(REPO, "prototype", f), path.join(root, "prototype", f));
+    // His own rounds, as they were in this checkout (one renamed on 28 Dec, after it was decided: it says when it was
+    // made). Round 2's file was deleted once it was decided; decided-round-2.json keeps it, word for word, for this.
+    fs.copyFileSync(path.join(REPO, "test", "fixtures", "prototype-tab", "decided-round-2.json"), path.join(root, "prototype", "watch-concepts-2.json"));
+    fs.copyFileSync(path.join(REPO, "prototype", "watch-concepts.json"), path.join(root, "prototype", "watch-concepts.json"));
     // A new round, written today, reusing the names 23 Dec's round 2 was decided on.
     fs.writeFileSync(path.join(root, "prototype", "new.json"), JSON.stringify({ screen: "Watch · the camera again", url: `http://localhost:${4409}/watch`,
       versions: { current: { idea: "The screen as it is." }, camera: { name: "The camera", idea: "A clock and one monitor." }, screening: { name: "The screening room", idea: "A big screen in a dark room." } } }));

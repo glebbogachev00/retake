@@ -53,7 +53,7 @@ function configDir(): string {
 
 // ---------- where the values go ----------
 
-interface Store {
+export interface Store {
   readonly where: string;
   get(site: string, field: LoginField): string | undefined;
   set(site: string, field: LoginField, value: string): void;
@@ -121,15 +121,31 @@ function fileStore(file: string): Store {
   };
 }
 
+/** The keyring first; when it refuses (a Keychain prompt denied, a keyring that is locked or missing), the
+    private file instead, said as such. Reads look in both, so a login saved either way is found. */
+export function withFallback(primary: Store, file: Store): Store {
+  let fell = false;
+  return {
+    get where() { return fell ? file.where : primary.where; },
+    get(site, field) { return primary.get(site, field) ?? file.get(site, field); },
+    set(site, field, value) {
+      if (!fell) { try { primary.set(site, field, value); return; } catch { fell = true; } }
+      file.set(site, field, value);
+    },
+    remove(site, field) { primary.remove(site, field); file.remove(site, field); },
+  };
+}
+
 let chosen: Store | null = null;
 function store(): Store {
   // RETAKE_LOGIN_FILE: a plain file instead — for tests, and for machines
   // whose keyring cannot be reached (a server, a container).
   if (process.env.RETAKE_LOGIN_FILE) return fileStore(process.env.RETAKE_LOGIN_FILE);
   if (chosen) return chosen;
-  if (process.platform === "darwin" && has("security")) chosen = keychain;
-  else if (process.platform === "linux" && has("secret-tool") && process.env.DBUS_SESSION_BUS_ADDRESS) chosen = secretService;
-  else chosen = fileStore(path.join(configDir(), "logins.json"));
+  const file = fileStore(path.join(configDir(), "logins.json"));
+  if (process.platform === "darwin" && has("security")) chosen = withFallback(keychain, file);
+  else if (process.platform === "linux" && has("secret-tool") && process.env.DBUS_SESSION_BUS_ADDRESS) chosen = withFallback(secretService, file);
+  else chosen = file;
   return chosen;
 }
 

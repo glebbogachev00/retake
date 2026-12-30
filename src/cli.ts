@@ -90,6 +90,8 @@ program.parseAsync = async (argv?: readonly string[], o?: Parameters<typeof pars
       cli: entry("cli"),
       browser: { present: () => !!chromiumPath(), install: installChromium },
       say,
+      // The window's usual port is 4310; RETAKE_PORT starts the search elsewhere.
+      port: Number(process.env.RETAKE_PORT) || undefined,
     });
     return program;
   }
@@ -2260,7 +2262,7 @@ watchCmd
     const res = await addJourneys({ root, out: watchOut(root), suggestion: s, pick, folder, log: (l) => process.stderr.write(`  ${l}\n`) });
     for (const r of res) say(r.added ? `✓ ${r.title} — watch/${r.name}.mjs` : r.already ? `· ${r.title} — ${r.why}` : `✗ ${r.title} — ${r.why}`);
     const added = res.filter((r) => r.added).length;
-    if (added) say(`  ${added} added; each one's first run is its normal. \`retake watch schedule on\` runs them each night and whenever the app changes.`);
+    if (added) say(`  ${added} added; each one's first run is its normal. \`retake watch run all\` checks them again.`);
     if (res.some((r) => !r.added && !r.already)) process.exitCode = 2;
   });
 
