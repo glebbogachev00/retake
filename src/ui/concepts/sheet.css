@@ -1,0 +1,130 @@
+/* The spec sheet (balanced). RED and Oakley: the spec worn with pride, one dare. Watch reads like a product
+   sheet: a bracket label, the verdict set in bold with its rubber stamp, the one move ringed in amber (peaking),
+   the run's numbers printed on an ink-headed spec plate, and a provenance line that signs the page. The run
+   beside it is a sheet of named variants: each test's picture, its name, and its specs in monospace.
+   Same paper, ink and amber; the stamp's red only for what broke. The sheet stays still, the run scrolls. */
+
+/* ---------- the window: the labels in monospace, the current area underlined in amber ---------- */
+html[data-concept="sheet"] .rt-top { border-bottom:1.5px solid var(--ink); height:60px; }
+html[data-concept="sheet"] .rt-brand { font-size:19px; font-weight:700; letter-spacing:-.7px; }
+html[data-concept="sheet"] .rt-proj { font-size:15px; font-weight:650; }
+html[data-concept="sheet"] .rt-areas, html[data-concept="sheet"] .rt-top .hl { font:500 11.5px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
+html[data-concept="sheet"] .rt-areas a[aria-current="page"] { border-bottom-width:3px; }
+html[data-concept="sheet"] nav.subnav a, html[data-concept="sheet"] nav.subnav button { font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+html[data-concept="sheet"] nav.subnav { border-bottom:1.5px solid var(--ink); }
+@media (max-width: 430px) { html[data-concept="sheet"] nav.subnav a, html[data-concept="sheet"] nav.subnav button { font-size:10px; letter-spacing:.03em; } }
+
+/* ---------- the page: the sheet on the left, the run beside it ---------- */
+html[data-concept="sheet"] .col.home { max-width:1200px; padding-top:40px; }
+html[data-concept="sheet"] .home .beside { grid-template-columns:420px minmax(0,1fr); gap:64px; }
+html[data-concept="sheet"] .home .side { display:flex; flex-direction:column; padding:8px 8px 28px; margin:-8px -8px 0; }
+html[data-concept="sheet"] .home .ins, html[data-concept="sheet"] .home .ins-list { display:contents; }
+@container (min-width: 961px) {
+  html[data-concept="sheet"] .home .side { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
+}
+html[data-concept="sheet"] .home #sharebox { order:0; }
+html[data-concept="sheet"] .home .ins-whose { order:1; }
+html[data-concept="sheet"] .home .ins-none { order:2; }
+html[data-concept="sheet"] .home .card { order:3; }
+html[data-concept="sheet"] .home .ins-row { order:4; }
+html[data-concept="sheet"] .home [data-part="marks"] { order:5; }
+html[data-concept="sheet"] .home .check { order:6; }
+html[data-concept="sheet"] .home .ins-vandal { order:7; }
+html[data-concept="sheet"] .home .sh-prov { order:8; }
+html[data-concept="sheet"] .home .ins > .ins-k, html[data-concept="sheet"] .home .ins-big { display:none; }
+
+/* the label: a real one, in brackets */
+html[data-concept="sheet"] .home .ins-whose { margin:0 0 22px; font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+html[data-concept="sheet"] .home .ins-whose::before { content:"[ "; color:var(--faint); }
+html[data-concept="sheet"] .home .ins-whose::after { content:" ]"; color:var(--faint); }
+
+/* the verdict: bold, tight, the size of a release name */
+html[data-concept="sheet"] .home .ins-none { margin:0 0 10px; font-size:15px; font-weight:600; letter-spacing:-.01em; color:var(--muted); }
+html[data-concept="sheet"] .home .side:not(:has(.card)) .ins-none { font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; color:var(--ink); margin:0 0 28px; }
+html[data-concept="sheet"] .home .card, html[data-concept="sheet"] .home .ins.has-problem .card { display:flex; flex-direction:column; align-items:flex-start; background:none; border:0; border-radius:0; padding:0 0 30px; gap:0; }
+html[data-concept="sheet"] .home .card .ct, html[data-concept="sheet"] .home .ins.has-problem .card .ct { display:block; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; text-wrap:balance; }
+html[data-concept="sheet"] .home .card .ct .mk { display:none; }
+html[data-concept="sheet"] .home .card:not(.loud) .ct { font-size:32px; letter-spacing:-.035em; line-height:1.08; }
+html[data-concept="sheet"] .home .card .cw, html[data-concept="sheet"] .home .ins.has-problem .card .cw, html[data-concept="sheet"] .home .ins.has-problem .card:has(.mk) .cw { margin:14px 0 0; padding:0; font-size:17px; line-height:1.45; color:var(--ink); }
+html[data-concept="sheet"] .home .card .btns, html[data-concept="sheet"] .home .ins.has-problem .card:has(.mk) .btns, html[data-concept="sheet"] .home .card:has(.mk) .btns { display:flex; flex-wrap:wrap; align-items:center; gap:12px 22px; margin:26px 0 0; padding:0; }
+html[data-concept="sheet"] .home .card .said, html[data-concept="sheet"] .home .card:has(.mk) .said { padding:0; margin-top:12px; }
+html[data-concept="sheet"] .home .card .said:empty { display:none; }
+html[data-concept="sheet"] .home .card #more { align-self:stretch; margin-top:14px; }
+html[data-concept="sheet"] .home .card .rt-btn { min-height:46px; padding:11px 20px; font-size:14px; border-radius:8px; }
+/* peaking: the one move, outlined in amber as a camera outlines what is in focus */
+html[data-concept="sheet"] .home .card .rt-btn.go { box-shadow:0 0 0 3px var(--paper), 0 0 0 5.5px var(--amber); }
+html[data-concept="sheet"] .home .card .rt-quiet { font-size:14px; font-weight:600; color:var(--ink); padding:6px 0; }
+
+/* the stamp: one ink, a little crooked, the time it was seen */
+html[data-concept="sheet"] .sh-stamp { --sh-ink:var(--ink); order:-1; display:inline-flex; flex-direction:column; align-items:center; margin:0 0 18px 2px; padding:8px 14px 6px; color:var(--sh-ink); border:2.5px solid var(--sh-ink); outline:1.25px solid var(--sh-ink); outline-offset:2.5px; border-radius:5px; font:800 22px/0.95 "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", var(--sans); letter-spacing:.07em; text-transform:uppercase; transform:rotate(-3.5deg); opacity:.9; mix-blend-mode:multiply; pointer-events:none; }
+html[data-concept="sheet"] .sh-stamp small { margin-top:5px; font:600 8.5px/1.2 var(--mono); letter-spacing:.12em; }
+html[data-concept="sheet"] .sh-stamp.broke { --sh-ink:var(--fail); }
+@media (prefers-color-scheme: dark) { html[data-concept="sheet"]:not([data-theme="light"]) .sh-stamp { mix-blend-mode:normal; } }
+html[data-concept="sheet"][data-theme="dark"] .sh-stamp { mix-blend-mode:normal; }
+
+/* the other problems: rows of the sheet, ruled */
+html[data-concept="sheet"] .home .ins-row { padding:14px 0; border-top:1px solid var(--line-dark); }
+html[data-concept="sheet"] .home .ins-row:last-of-type { border-bottom:1px solid var(--line-dark); margin-bottom:26px; }
+html[data-concept="sheet"] .home .ins-row .mk.chg { color:var(--amber-ink); }
+
+/* ---------- the spec plate: an ink bar, then one ruled row per number ---------- */
+html[data-concept="sheet"] .home [data-part="marks"] { display:block; margin:0; padding:0; border:1.5px solid var(--ink); border-bottom:0; border-radius:4px 4px 0 0; background:var(--panel); overflow:hidden; }
+html[data-concept="sheet"] .home [data-part="marks"]::before { content:"Specs"; display:block; padding:8px 14px; background:var(--ink); color:var(--on-ink); font:700 11px/1.4 var(--mono); letter-spacing:.16em; text-transform:uppercase; }
+html[data-concept="sheet"] .home [data-part="marks"] > div, html[data-concept="sheet"] .home .check .ins-reads > div { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:12px; margin:0; padding:9px 14px; border-top:1px solid var(--line-dark); }
+html[data-concept="sheet"] .home [data-part="marks"] > div:first-child { border-top:0; }
+html[data-concept="sheet"] .home [data-part="marks"] dt, html[data-concept="sheet"] .home .check dt { font:500 11px/1.5 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+html[data-concept="sheet"] .home [data-part="marks"] dd, html[data-concept="sheet"] .home .ins.has-problem [data-part="marks"] dd, html[data-concept="sheet"] .home .check dd, html[data-concept="sheet"] .home .ins-reads.one dd { margin:0; font:600 14px/1.5 var(--mono); color:var(--ink); text-align:right; font-variant-numeric:tabular-nums; }
+html[data-concept="sheet"] .home [data-part="marks"] > div.sh-n0 dd { color:var(--faint); }
+html[data-concept="sheet"] .home [data-part="marks"] > div.sh-broke dd { color:var(--fail); }
+html[data-concept="sheet"] .home .check { display:block; margin:0; padding:0 0 14px; min-height:0; border:1.5px solid var(--ink); border-top:1px solid var(--line-dark); border-radius:0 0 4px 4px; background:var(--panel); }
+html[data-concept="sheet"] .home .check .ins-reads { display:block; margin:0; padding:0; border:0; }
+html[data-concept="sheet"] .home .check .ins-reads > div:first-child { border-top:0; }
+html[data-concept="sheet"] .home .ins-again { margin:4px 14px 0; }
+html[data-concept="sheet"] .home .ins-again .rt-btn { min-height:34px; width:100%; font:600 11.5px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; border-color:var(--ink); border-radius:4px; }
+html[data-concept="sheet"] .home .check .said { margin:8px 14px 0; font-size:13px; }
+html[data-concept="sheet"] .home .check .said:empty { display:none; }
+/* a run going: the plate's last rows say what it is on now */
+html[data-concept="sheet"] .home .ins-run:not(.ins-rest) { padding:10px 14px 14px; }
+html[data-concept="sheet"] .home .ins-run .ins-k { font:500 11px/1.5 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--amber-ink); }
+html[data-concept="sheet"] .home .ins-run .ins-what-now { margin-top:4px; font-size:15px; }
+html[data-concept="sheet"] .home .ins-run .ins-v { font:500 12px/1.6 var(--mono); }
+html[data-concept="sheet"] .home .ins-run .ins-bar { height:4px; border-radius:0; background:var(--line); margin-top:10px; }
+html[data-concept="sheet"] .home .ins-rest .ins-bar { display:none; }
+html[data-concept="sheet"] .home .ins-vandal { margin:16px 0 0; }
+
+/* the provenance line: what was seen and when, signed with the name */
+html[data-concept="sheet"] .sh-prov { margin:18px 0 0; padding-top:12px; border-top:1px dashed var(--line-dark); font:11.5px/1.6 var(--mono); color:var(--muted); }
+html[data-concept="sheet"] .sh-prov b { color:var(--ink); font-weight:700; }
+
+/* ---------- the run: named variants, each with its specs ---------- */
+html[data-concept="sheet"] .home .main [data-part="run"] > .gh, html[data-concept="sheet"] .home .gh { border-bottom:1.5px solid var(--ink); font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--ink); padding:4px 0 10px; }
+html[data-concept="sheet"] .home .gh .gx { font:inherit; letter-spacing:inherit; }
+html[data-concept="sheet"] .home .day { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); border-bottom:0; padding:30px 0 0; }
+html[data-concept="sheet"] .home .day::before { content:"[ "; color:var(--faint); }
+html[data-concept="sheet"] .home .day::after { content:" ]"; color:var(--faint); }
+html[data-concept="sheet"] .home .cards { gap:22px; padding-top:14px; }
+html[data-concept="sheet"] .home .tcard { --pad:12px; background:var(--panel); border-radius:12px; box-shadow:inset 0 0 0 1px var(--line-dark); gap:14px; }
+html[data-concept="sheet"] .home .tcard .tframe { border-radius:7px; box-shadow:0 0 0 1px var(--line); }
+html[data-concept="sheet"] .home .tcard .tbody { padding:0 4px 4px; gap:3px; }
+html[data-concept="sheet"] .home .tcard .tt { font-size:16px; font-weight:700; letter-spacing:-.015em; }
+html[data-concept="sheet"] .home .tcard .tab { font-size:13px; }
+html[data-concept="sheet"] .home .tcard .tmeta { margin-top:8px; padding-top:9px; border-top:1px dashed var(--line-dark); font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+html[data-concept="sheet"] .home .tcard .tmeta .m, html[data-concept="sheet"] .home .tcard .tmeta .s { font:inherit; }
+html[data-concept="sheet"] .home .tcard .tmeta .s.fail { font-weight:700; }
+html[data-concept="sheet"] .home .tcard.fail { box-shadow:inset 0 0 0 2px var(--fail); }
+html[data-concept="sheet"] .home .tcard.chg { box-shadow:inset 0 0 0 2px var(--amber); }
+html[data-concept="sheet"] .home .tcard.playing { box-shadow:inset 0 0 0 1px var(--line-dark), 0 2px 6px -2px rgba(37,39,32,.10), 0 22px 44px -24px rgba(37,39,32,.32); }
+html[data-concept="sheet"] .home .tcard.playing.fail { box-shadow:inset 0 0 0 2px var(--fail), 0 22px 44px -24px rgba(37,39,32,.32); }
+html[data-concept="sheet"] .home .tcard.playing.chg { box-shadow:inset 0 0 0 2px var(--amber), 0 22px 44px -24px rgba(37,39,32,.32); }
+
+/* ---------- narrower: the sheet over the run ---------- */
+@container (max-width: 960px) {
+  html[data-concept="sheet"] .home .beside { grid-template-columns:1fr; gap:36px; }
+}
+@media (max-width: 600px) {
+  html[data-concept="sheet"] .col.home { padding-top:28px; }
+  html[data-concept="sheet"] .home .card .ct, html[data-concept="sheet"] .home .ins.has-problem .card .ct, html[data-concept="sheet"] .home .side:not(:has(.card)) .ins-none { font-size:34px; }
+  html[data-concept="sheet"] .home .card:not(.loud) .ct { font-size:26px; }
+  html[data-concept="sheet"] .home .card .cw, html[data-concept="sheet"] .home .ins.has-problem .card .cw { font-size:16px; }
+}
+html[data-concept="sheet"] .home .side:has(.sh-stamp) .ins-none { display:none; }

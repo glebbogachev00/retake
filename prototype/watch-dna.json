@@ -1,0 +1,34 @@
+{
+  "screen": "Watch · the look of Retake",
+  "url": "http://localhost:4322/watch",
+  "made": "2026-12-30",
+  "task": "See what needs you and do it.",
+  "versions": {
+    "current": {
+      "idea": "Status beside the run: how it went and the next move in a soft panel on the left, the run as cards beside it.",
+      "try": "See what needs you and do it.",
+      "card": "Status beside the run, every test a card"
+    },
+    "sentence": {
+      "name": "One sentence",
+      "spectrum": "minimal",
+      "idea": "Few words, done for real: the screen says one sentence as large as a headline and gives its one move; the numbers are one quiet line under it, and the run is its pictures.",
+      "try": "Read the one sentence at the top and press the button under it; then find the test it is about among the pictures.",
+      "card": "One large sentence, one move, the run as pictures"
+    },
+    "sheet": {
+      "name": "The spec sheet",
+      "spectrum": "balanced",
+      "idea": "Watch as a product sheet: the verdict in bold with its stamp, the run's numbers printed on an ink-headed spec plate, every test a named variant with its specs, and the one move ringed in amber.",
+      "try": "Read the verdict and its stamp, check the numbers on the spec plate, then press the move ringed in amber.",
+      "card": "A bold verdict, a stamp, a spec plate"
+    },
+    "dial": {
+      "name": "The dial",
+      "spectrum": "maximal",
+      "idea": "The one reading that matters, how many tests need you, in the centre of a big dial with a mark for every test round it; loud condensed type on a night ground, the run laid out like a watch in its box, and one amber move.",
+      "try": "Read the number in the dial and the mark that is red or amber, then press the amber button; start a check and watch the dial go round.",
+      "card": "One number in a dial, on a night ground"
+    }
+  }
+}

@@ -12,6 +12,10 @@
  *   node scripts/prototype-tab-sample.mjs              → http://localhost:4341/prototype
  *   PORT=4342 node scripts/prototype-tab-sample.mjs
  *   EMPTY=1 node scripts/prototype-tab-sample.mjs      no prototype files and no taste: the page with nothing yet
+ *   ROUND=watch-dna node scripts/prototype-tab-sample.mjs   only that round (prototype/watch-dna.json)
+ *   STATE=broken node scripts/prototype-tab-sample.mjs      Larkspur's run in that state, and Fernway beside it so the
+ *        project switcher switches: quiet (nothing needs you), broken (a booking is lost), different (the price
+ *        reads differently) or fixed (it broke, then passed again). Check again finds the same state again.
  *
  * Ctrl-C stops the window. The workspace stays in the printed folder.
  */
@@ -31,7 +35,9 @@ const CLI = path.join(REPO, "src", "cli.ts");
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "retake-prototype-tab-"));
 if (process.env.EMPTY !== "1") {
   fs.mkdirSync(path.join(root, "prototype"));
-  for (const f of fs.readdirSync(path.join(REPO, "prototype")).filter((x) => x.endsWith(".json"))) {
+  const only = process.env.ROUND ? `${process.env.ROUND.replace(/\.json$/, "")}.json` : null;
+  if (only && !fs.existsSync(path.join(REPO, "prototype", only))) { process.stderr.write(`There is no prototype/${only}.\n`); process.exit(1); }
+  for (const f of fs.readdirSync(path.join(REPO, "prototype")).filter((x) => x.endsWith(".json") && (!only || x === only))) {
     // Copied with their own dates, so the newest file is still the newest.
     const src = path.join(REPO, "prototype", f), dst = path.join(root, "prototype", f);
     fs.copyFileSync(src, dst);
@@ -55,15 +61,32 @@ fs.writeFileSync(path.join(proj, "project.json"), JSON.stringify({ name: "Larksp
 
 // The run shows in no window (port 9 has nothing listening), and no model looks at anything.
 const env = { ...process.env, LARKSPUR_URL: app.url, RETAKE_ROOT: root, RETAKE_UI: "http://127.0.0.1:9", RETAKE_MODEL: "none" };
-await new Promise((ok) => {
-  say("Larkspur's journeys, run once");
-  const r = spawn(TSX, [CLI, "watch", "run", "larkspur"], { cwd: root, env, stdio: "ignore" });
-  r.on("exit", ok);
-});
+const run = (project) => new Promise((ok) => spawn(TSX, [CLI, "watch", "run", project], { cwd: root, env, stdio: "ignore" }).on("exit", ok));
+const STATE = process.env.STATE || "";
+if (STATE && !["quiet", "broken", "different", "fixed"].includes(STATE)) { process.stderr.write(`STATE is quiet, broken, different or fixed, not ${STATE}.\n`); process.exit(1); }
+let fernway = null;
+if (STATE) {
+  // A second project, so the switcher at the top has somewhere to go: Fernway's public pricing page.
+  const { startFernway } = await import(path.join(REPO, "test", "fixtures", "fernway", "serve.mjs"));
+  fernway = await startFernway({ port: 0 });
+  const fp = path.join(root, "watch", "fernway");
+  fs.mkdirSync(fp, { recursive: true });
+  fs.writeFileSync(path.join(fp, "project.json"), JSON.stringify({ name: "Fernway" }, null, 2));
+  fs.writeFileSync(path.join(fp, "pricing.mjs"), `export const url = ${JSON.stringify(fernway.url + "/pricing")};\nexport const title = "See the prices";\nexport default async function (page, w) {\n  await w.step("Open Pricing", "The plans are listed");\n  await page.goto(url);\n  await w.result(await page.isVisible("li"), "Two plans listed");\n}\n`);
+  say("Fernway's journey, run once");
+  await run("fernway");
+}
+say("Larkspur's journeys, run once");
+await run("larkspur");
+// Then the state asked for: a run that loses the booking, a price that reads differently, or a lost booking fixed.
+if (STATE === "quiet") { say("and again, nothing changed"); await run("larkspur"); }
+if (STATE === "broken" || STATE === "fixed") { app.loseBooking = true; say("and again, with the booking lost"); await run("larkspur"); }
+if (STATE === "fixed") { app.loseBooking = false; say("and again, fixed"); await run("larkspur"); }
+if (STATE === "different") { app.price = "£40 an hour"; say("and again, with a new price"); await run("larkspur"); }
 
 say(`workspace → ${root}`);
 say(`open http://localhost:${PORT}/prototype`);
 const ui = spawn(TSX, [CLI, "ui", "--port", String(PORT)], { cwd: root, env: { ...env, RETAKE_OPEN: "0" }, stdio: "inherit" });
-const stop = () => { ui.kill("SIGTERM"); app.server.close(); process.exit(0); };
+const stop = () => { ui.kill("SIGTERM"); app.server.close(); fernway?.close?.(); process.exit(0); };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
