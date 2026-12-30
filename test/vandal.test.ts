@@ -12,7 +12,7 @@ import vm from "node:vm";
 import {
   commitOf, commitMoves, deriveAbuses, readAttempt, liveWindow, keepWhatBroke, refuseJourney, swapIn, typedOf,
   receiptCounts, receiptText, receiptView, damageLine, statusOf, toRetry, sendVandal, fixAll, sendToAgent, stateFile, vandalRoot,
-  tidyAfter, scratchRoot, ONLY_ON_DEMOS, ON_JOURNEYS, LINES, letLoose, postText, worstOf, shareHtml, xIntent, SHARE_SIZES, type Trace, type VandalState, type Attempt, type Outcome,
+  tidyAfter, scratchRoot, pressBefore, provenance, receiptHtml, shareLayout, shareData, SHARE_DESIGNS, ONLY_ON_DEMOS, ON_JOURNEYS, LINES, letLoose, postText, worstOf, xIntent, SHARE_SIZES, type Trace, type VandalState, type Attempt, type Outcome,
 } from "../src/ext/vandal.js";
 import { LONG, WEIRD } from "../src/ext/destroy.js";
 import { readFlagsIn, readMeta, queueFile } from "../src/watch/session.js";
@@ -226,7 +226,11 @@ test("Copy as text: the receipt as a till slip, the counts, each broken line, wh
   assert.ok(lines.includes("Tried 2 · Held 1 · Broke 1"));
   assert.match(t, /BROKE {2}Double-clicking “Place order” like an\n {7}impatient intern\.\n {7}One go made 2 “Watch check”\.\n {7}Place an order/);
   assert.match(t, /Held: the reload\./);
-  assert.equal(lines.slice(-2).join(" "), "TOTAL DAMAGE: 1 thing broke. 1 held. Tougher than it looks.");
+  const total = lines.findIndex((l) => l.startsWith("TOTAL DAMAGE"));
+  assert.equal(lines.slice(total, total + 2).join(" "), "TOTAL DAMAGE: 1 thing broke. 1 held. Tougher than it looks.");
+  // Signed by the work at its foot: where it was seen, and a small useretake.app.
+  assert.match(t.replace(/\n/g, " "), /Seen in a real browser\. 2 tries, 30 Dec, \d\d:\d\d\. Retake\./);
+  assert.equal(lines.at(-1), "useretake.app");
   assert.ok(lines.every((l) => l.length <= 44), "44 characters wide, like a slip");
   // No points, no scores: only counts.
   assert.doesNotMatch(t, /score|points|%/i);
@@ -289,7 +293,7 @@ test("the post, in Gleb's voice, and X's compose link carrying it", () => {
   assert.ok(postText(s).length <= 280);
 });
 
-test("the share image shows only the receipt: counts, each break, the worst break's kept screenshot, the total, useretake.app", () => {
+test("every share design renders from the run's real data: its name, its real counts, its breaks, the kept screenshot only", () => {
   const out = tmp();
   const v = vandalRoot(out, "shop");
   fs.mkdirSync(path.join(v, "r", "01"), { recursive: true });
@@ -297,26 +301,65 @@ test("the share image shows only the receipt: counts, each break, the worst brea
   fs.writeFileSync(path.join(v, "r", "01", "still@2x.png"), "THE-KEPT-MASKED-STILL-01");
   fs.writeFileSync(path.join(v, "r", "03", "still@2x.png"), "THE-KEPT-MASKED-STILL-03");
   const s = stateOf([
-    attempt(1, "long-input", "broke", { still: "r/01/still@2x.png", moment: "end", words: "Typing a 540-character name into “Name”" }),
+    attempt(1, "long-input", "broke", { still: "r/01/still@2x.png", moment: "end", note: "540 characters spill out of their box." }),
     attempt(2, "reload-midway", "held"),
-    attempt(3, "double-submit", "broke", { still: "r/03/still@2x.png", moment: "after", words: "Double-clicking “Place order” like an impatient intern" }),
+    attempt(3, "double-submit", "broke", { still: "r/03/still@2x.png", moment: "after", width: 2560, height: 1600, press: { x: 0.68, y: 0.12, width: 0.09, height: 0.05 }, note: "One go made 2 “Watch check”." }),
+    attempt(4, "impatient", "held"),
+    attempt(5, "awkward-input", "held"),
   ]);
-  // One go making two is worse than a long name spilling out.
+  // One go making two is worse than a long name spilling out: it leads, with its own screenshot.
   assert.equal(worstOf(s)!.n, 3);
-  for (const shape of ["landscape", "portrait"] as const) {
-    const h = shareHtml(s, v, shape);
-    assert.match(h, /<h1>VANDAL<\/h1><p class="app">Shop<\/p>/);
-    assert.match(h, /Tried 3 · Held 1 · Broke 2/);
-    assert.match(h, /BROKE<\/b><span>Double-clicking “Place order” like an impatient intern\.<\/span>/);
-    assert.match(h, /BROKE<\/b><span>Typing a 540-character name into “Name”\.<\/span>/);
-    assert.match(h, /TOTAL DAMAGE: 2 things broke\. 1 held\. Tougher than it looks\./);
-    assert.match(h, /<p class="foot">useretake\.app<\/p>/);
-    // The screenshot is the kept one, byte for byte (taken with every mask painted over), and the only picture.
-    assert.ok(h.includes(Buffer.from("THE-KEPT-MASKED-STILL-03").toString("base64")));
-    assert.equal((h.match(/data:image/g) || []).length, 1);
-    assert.match(h, new RegExp(`width:${SHARE_SIZES[shape].width}px;height:${SHARE_SIZES[shape].height}px`));
+  const d = shareData(s, v);
+  assert.deepEqual([d.tried, d.held, d.broke], [5, 3, 2]);
+  assert.deepEqual(d.breaks.map((b) => b.label), ["Double-submit", "Long input"]);
+  assert.deepEqual(d.heldLabels, ["Reload midway", "Impatient", "Awkward input"]);
+  const kept = Buffer.from("THE-KEPT-MASKED-STILL-03").toString("base64");
+  const flat = (h: string) => h.replace(/<style>[^]*?<\/style>/, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const counts: Record<string, RegExp> = {
+    stamped: /Tried 5 · Held 3 · Broke 2/, evidence: /CASE FILE · SHOP · 5 TRIES · 2 EXHIBITS · 3 HELD/,
+    tally: /Vandal tried five ways to wreck Shop\. 3 held\. 2 didn't\./, dare: /Broke 2\/5 .*Three held\. Two didn't\. Tougher than it looks\./, midair: /Tried 5 · Held 3 · Broke 2/,
+  };
+  for (const design of SHARE_DESIGNS) for (const shape of ["landscape", "portrait"] as const) {
+    const h = shareLayout(s, v, shape, design);
+    assert.match(h, new RegExp(`width:${SHARE_SIZES[shape].width}px;height:${SHARE_SIZES[shape].height}px`), `${design} ${shape}: its size`);
+    assert.match(flat(h), counts[design], `${design}: the real counts`);
+    assert.match(h, /useretake\.app/, `${design}: signed at the foot`);
+    if (design !== "dare") assert.match(flat(h), /Double-submit|DOUBLE-SUBMIT/, `${design}: the break, named`);
+    // Masks kept: the only picture is the kept screenshot, byte for byte (taken with every mask painted over).
+    const pics = h.match(/data:image\/png;base64,[A-Za-z0-9+/=]+/g) || [];
+    assert.ok(pics.every((x) => x.endsWith(kept)), `${design}: no picture but the kept one`);
+    assert.equal(pics.length, design === "tally" || design === "dare" ? 0 : 1, `${design}: the worst break's screenshot`);
   }
-  assert.deepEqual(SHARE_SIZES, { landscape: { width: 1200, height: 675 }, portrait: { width: 1080, height: 1350 } });
+  // Stamped puts the worst break's stamp on its own press; a break from elsewhere is never placed on a spot.
+  const st = shareLayout(s, v, "landscape", "stamped");
+  assert.match(st, /class="st" style="left:\d+px;top:\d+px/);
+  // Nothing broken: the dare and the total say so, with nothing invented.
+  const calm = stateOf([attempt(1, "reload-midway", "held"), attempt(2, "impatient", "held")]);
+  assert.match(flat(shareLayout(calm, v, "landscape", "dare")), /Broke 0\/2 .*All two held\. Vandal gave up\./);
+});
+
+test("the click: brackets around what was pressed last before the moment, on the screen and in the receipt", () => {
+  const a = { x: 0.1, y: 0.1, width: 0.2, height: 0.05 }, b = { x: 0.6, y: 0.4, width: 0.1, height: 0.05 };
+  assert.deepEqual(pressBefore([{ t: 100, box: a }, { t: 900, box: b }, { t: 2000, box: a }], 1500), b);
+  assert.equal(pressBefore([{ t: 2000, box: a }], 1500), null);
+  const out = tmp();
+  const v = vandalRoot(out, "shop");
+  fs.mkdirSync(path.join(v, "r"), { recursive: true });
+  fs.writeFileSync(path.join(v, "r", "s.png"), "png");
+  const s = stateOf([attempt(1, "double-submit", "broke", { still: "r/s.png", press: b, note: "One go made 2 “Watch check”." }), attempt(2, "reload-midway", "held")], { host: "localhost:3000" });
+  const h = receiptHtml(s, v);
+  assert.match(h, /VANDAL · DAMAGE RECEIPT<\/span><span>2 TRIES/);
+  assert.match(h, /localhost:3000 · /);
+  assert.match(h, /<b>Double-submit<\/b><span>One go made 2 “Watch check”\.<\/span>/);
+  assert.match(h, /class="br" style="left:60\.00%;top:40\.00%;width:10\.00%;height:5\.00%"/);
+  assert.match(h, /<h5 class="h">HELD<\/h5><div class="held">Reload midway<\/div>/);
+  assert.match(h, /<span class="stamp">BROKE 1<\/span>/);
+  assert.ok(h.includes(provenance(s)));
+  assert.match(h, /useretake\.app/);
+  // In the window, on every screenshot of a line.
+  const V = vandalPage();
+  const M = V.model({ project: "shop", state: s, receipt: receiptView(s) });
+  assert.match(V.view(M, "current"), /class="vd-press" style="left:60\.00%;top:40\.00%;width:10\.00%;height:5\.00%"/);
 });
 
 // ---------- the screen ----------
@@ -341,9 +384,11 @@ test("the screen: every state decided, one obvious move, in all three versions",
   assert.equal(running.tallyLine, "1 broke · 0 held");
   assert.equal(running.wait, "Still at it: 23 seconds on this one. No need to stare at it.");
   const s = stateOf([attempt(1, "double-submit", "broke", { still: "r/01/still@2x.png", width: 2560, height: 1600, live: { clip: "r/01/live.mp4", frames: [{ file: "r/01/live/001.jpg", t: 0 }], ms: 2600 } }), attempt(2, "reload-midway", "held")]);
-  s.receipt = { text: "r/receipt.txt", image: "r/receipt.png", share: { landscape: "r/share-landscape.png", portrait: "r/share-portrait.png" } };
+  s.receipt = { text: "r/receipt.txt", image: "r/receipt.png", share: Object.fromEntries(SHARE_DESIGNS.map((k) => [k, { landscape: `r/share-${k}-landscape.png`, portrait: `r/share-${k}-portrait.png` }])) };
   const done = V.model({ project: "shop", state: s, receipt: receiptView(s) });
   assert.equal(done.share.text, "Let Vandal loose on Shop. 2 tries, 1 broke. Tougher than it looks.");
+  // Stamped first; the other four one press away; nothing chosen for them.
+  assert.deepEqual(done.share.designs.map((x: { id: string }) => x.id), ["stamped", "evidence", "tally", "dare", "midair"]);
   assert.equal(done.phase, "done");
   assert.equal(done.move.words, "Fix it", "one broken line: Fix it is its Send to agent");
   assert.equal(done.lineSend, false);
@@ -366,7 +411,7 @@ test("the screen: every state decided, one obvious move, in all three versions",
     assert.match(r, /data-move="stop"/, `${v}: a way out`);
     const d = V.view(done, v);
     assert.match(d, /TOTAL DAMAGE: 1 thing broke\. 1 held\. Tougher than it looks\./, `${v}: the receipt's total`);
-    assert.match(d, /Tried 2 · Held 1 · Broke 1/, `${v}: the counts`);
+    assert.match(d.replace(/<[^>]+>/g, ""), /Tried 2\s*·\s*Held 1\s*·\s*Broke 1/, `${v}: the counts`);
     assert.match(d, /still%402x\.png/, `${v}: the 2× screenshot`);
     assert.match(d, /data-frames=/, `${v}: the live screenshot`);
     assert.equal((d.match(/rt-btn [^"]*go/g) || []).length, 1, `${v}: one obvious move`);
@@ -435,10 +480,12 @@ export default async function (page, w) {
     assert.equal(fs.existsSync(path.join(outRoot, ".vandal")), false);
     assert.equal(fs.existsSync(path.join(outRoot, "watch")), false, "no sessions left behind");
     assert.match(fs.readFileSync(path.join(kept, "receipt.txt"), "utf8"), /TOTAL DAMAGE: 1 thing broke\./);
-    // The share images, at X's and the portrait size.
+    // Every share design, at X's size and the portrait size.
     const size = (f: string) => { const b = fs.readFileSync(path.join(kept, f)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
-    assert.deepEqual(size("share-landscape.png"), [1200, 675]);
-    assert.deepEqual(size("share-portrait.png"), [1080, 1350]);
+    for (const design of SHARE_DESIGNS) {
+      assert.deepEqual(size(`share-${design}-landscape.png`), [1200, 675], design);
+      assert.deepEqual(size(`share-${design}-portrait.png`), [1080, 1350], design);
+    }
     // Masks kept: in the kept screenshot (the one the share image uses) the masked secret is blurred past
     // reading, while the same black text left unmasked is still black.
     const { chromium } = await import("playwright");

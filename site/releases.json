@@ -2,6 +2,16 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.23.0",
+      "date": "2026-12-30",
+      "headline": "Let Vandal loose on your app",
+      "notes": [
+        "Vandal: press Let Vandal loose on a project and Retake does what people really do to your app, live. It presses Save twice, reloads halfway, goes Back, types a 540-character name and pastes in emoji, then shows you only what broke, each with a screenshot you can hold to watch the seconds before it broke.",
+        "It ends on a receipt: what it tried, what held, what broke and the total damage. Fix all sends everything that broke to your agent in one go. After a fix, Retry what broke tries only those again and stamps each one Fixed or Still broken.",
+        "Copy or save the receipt as a picture or as text, or share it: Retake makes a picture sized for posting and shows it to you before anything goes out."
+      ]
+    },
+    {
       "version": "0.22.0",
       "date": "2026-12-28",
       "headline": "Show your client the fix, and try other versions of a screen",

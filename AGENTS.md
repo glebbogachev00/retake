@@ -159,6 +159,34 @@ because of a finding they have not sent you, and do not write or edit
 `watch/design.md` unless they ask. `--look` (MCP `look`) has a model look at
 every screenshot: minutes, only when they want it.
 
+**Vandal, the thorough mode** (`retake watch vandal <project>`, MCP: `vandal`):
+the off-path check. Each test's happy path once, then what people really do
+just off it: the press that commits twice, a reload mid-save, Back, 540
+characters and awkward text in every text field, no waiting. Six of Destroy's
+nine run on journeys; provider-down, provider-empty and empty-state need a
+demo. It keeps only what broke (a 2× screenshot and a live screenshot of the
+2–3 s before it), deletes the rest, and ends on a receipt with TOTAL DAMAGE,
+returned as text. Its findings are `[reproduced]`. `--retry` after a fix
+tries only what broke (FIXED or STILL BROKEN). `--fix-all` (MCP `fix_all`)
+sends every broken line as one request on Watch's queue: only when the person
+asks. It refuses anything not local and not a test space, every journey with
+`onlyWhenAsked`, and a busy test space; never try to get round those. See
+`docs/watch.md`, "Vandal".
+
+**Vandal, the thorough mode** (`retake watch vandal <project>`, MCP: `vandal`):
+the off-path check. Each test's happy path once, then what people really do
+just off it: the press that commits twice, a reload mid-save, Back, 540
+characters and awkward text in every text field, no waiting. Six of Destroy's
+nine run on journeys; provider-down, provider-empty and empty-state need a
+demo. It keeps only what broke (a 2× screenshot and a live screenshot of the
+2–3 s before it), deletes the rest, and ends on a receipt with TOTAL DAMAGE,
+returned as text. Its findings are `[reproduced]`. `--retry` after a fix
+tries only what broke (FIXED or STILL BROKEN). `--fix-all` (MCP `fix_all`)
+sends every broken line as one request on Watch's queue: only when the person
+asks. It refuses anything not local and not a test space, every journey with
+`onlyWhenAsked`, and a busy test space; never try to get round those. See
+`docs/watch.md`, "Vandal".
+
 ## Watch for any app, with nothing set up — `watch_suggest`, `watch_write`
 
 When the person wants their app watched, start from its address, not from a

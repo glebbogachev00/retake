@@ -249,7 +249,7 @@
   .home .ins.has-problem .ins-reads { margin-top:18px; }
   .home .ins.has-problem .ins-reads dd { font-size:var(--body); font-weight:500; }
   .home .ins-again { margin:10px 0 0; }
-  .home .ins-vandal { margin:6px 0 0; }
+  .home .ins-vandal { margin:14px 0 0; }
   .home .ins-vandal .rt-quiet { padding:4px 0; font-size:var(--small); }
   /* At rest (when, next, Check again) and during a run (what it is on, how far): one height, so nothing under it moves. */
   .home .ins-run { min-height:125px; box-sizing:border-box; }
@@ -1339,7 +1339,7 @@ function drawHome() {
     const m = /^(?:Checked (.+?)|Not checked yet) · (?:next check (.+)|no regular check set up)$/.exec(J.status || '');
     const checked = m ? (m[1] || 'Not yet') : (at ? at[1] : '');
     const next = m ? (m[2] || 'When you check again') : (at ? at[2] : '');
-    when = m || at ? `<div class="check ins-run ins-rest" data-part="status"><dl class="ins-reads two"><div><dt>Checked</dt><dd>${esc(checked)}</dd></div><div><dt>Next check</dt><dd>${esc(next)}</dd></div></dl>${J.outage || !P.ran.length || (counts.broke && toldKey(J.project)) ? '' : `<p class="ins-again">${checkAgainBtn(J, 'rt-btn')}</p>`}<p class="said" id="againsaid"></p>${P.ran.length ? '<p class="ins-vandal"><a class="rt-quiet" id="vandal" href="/watch/vandal">Let Vandal loose</a></p>' : ''}</div>`
+    when = m || at ? `<div class="check ins-run ins-rest" data-part="status"><dl class="ins-reads two"><div><dt>Checked</dt><dd>${esc(checked)}</dd></div><div><dt>Next check</dt><dd>${esc(next)}</dd></div></dl>${J.outage || !P.ran.length || (counts.broke && toldKey(J.project)) ? '' : `<p class="ins-again">${checkAgainBtn(J, 'rt-btn')}</p>`}<p class="said" id="againsaid"></p></div>`
       : `<p class="check ins-k" data-part="status">${esc(J.status || '')}</p>`;
   }
   // Something broke: the problem and its one move are the loudest thing here; the numbers sit quietly under them.
@@ -1382,6 +1382,8 @@ function drawHome() {
   const fixedNow = need ? fixedLine(R, J) : '';
   const fixedRow = fixedNow ? `<div class="ins-row ok"><p class="ins-name"><span class="mk ok" aria-hidden="true">✓</span>${esc(fixedNow)}</p></div>` : '';
   side += `<div class="ins-list">${loud ? '' : P.card}${rows}${fixedRow}</div>`;
+  // Vandal, the thorough mode: one quiet move, under everything, so nothing above it moves when it comes and goes.
+  if (P.ran.length && !C) side += '<p class="ins-vandal"><a class="rt-quiet" id="vandal" href="/watch/vandal">Let Vandal loose</a></p>';
   let h = `<div class="col wide home" data-part="screen"><div class="beside"><div class="side" data-part="side"><div id="sharebox" data-part="share"></div>${side}`;
   h += `</div><div class="main" data-part="main">`;
   h += P.agent;

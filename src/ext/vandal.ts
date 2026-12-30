@@ -45,8 +45,10 @@ import { listJourneys } from "../watch/journey-store.js";
 import { listProjects, type Project } from "../watch/projects.js";
 import { readProgress, takeRunLock } from "../watch/deploys.js";
 import { hostName, isLocalHost, isTestSpace, journeyMeta, originOf } from "../watch/spaces.js";
-import { appendFlag, readJson, writeFixRequest, writeJson, writeMeta, writeReport, writeSteps, writeFlagsIn, type StepRecord } from "../watch/session.js";
+import { appendFlag, readJson, readSteps, writeFixRequest, writeJson, writeMeta, writeReport, writeSteps, writeFlagsIn, type StepRecord } from "../watch/session.js";
 import { LONG, WEIRD } from "./destroy.js";
+import { SHARE_DESIGNS, SHARE_NAMES, SHARE_SIZES, shareDesign, type ShareData, type ShareDesign, type ShareShape } from "./vandal-share.js";
+export { SHARE_DESIGNS, SHARE_NAMES, SHARE_SIZES };
 
 // ---------- which abuses a journey can take ----------
 
@@ -266,7 +268,9 @@ export function liveWindow(frames: Frame0[], at: number, o: { before?: number; m
 
 // ---------- the run's state, as the window reads it ----------
 
-export type Kept = { still?: string; width?: number; height?: number; live?: { clip: string | null; frames: Frame0[]; ms: number } };
+export type Kept = { still?: string; width?: number; height?: number; live?: { clip: string | null; frames: Frame0[]; ms: number };
+  /** What was pressed last before the moment, as shares of the screenshot: the brackets snap around it. */
+  press?: Box };
 /** A broken line tried again after a fix: held means fixed. */
 export type Retry = { at: string; verdict: Verdict; note: string };
 export type Attempt = { n: number; journey: string; title: string; shape: JourneyShape; words: string; verdict: Verdict; note: string; at: string } & Kept & {
@@ -278,6 +282,8 @@ export type Attempt = { n: number; journey: string; title: string; shape: Journe
   moment?: Moment };
 export type VandalState = {
   project: string; name: string; run: string; startedAt: string; endedAt: string | null;
+  /** The app's address as a person reads it ("localhost:3000"), for the receipt. */
+  host?: string;
   phase: "running" | "done" | "stopped" | "refused" | "failed";
   /** What it is trying now, and the live session showing it. */
   now: { journey: string; title: string; shape: JourneyShape | null; words: string; session: string | null; since?: string } | null;
@@ -293,7 +299,7 @@ export type VandalState = {
   /** Trying again only what broke. */
   retrying?: boolean;
   /** The receipt, written when it finishes: as text, and as a picture when it could be drawn. */
-  receipt?: { text: string; image: string | null; share?: Partial<Record<"landscape" | "portrait", string>> };
+  receipt?: { text: string; image: string | null; share?: Partial<Record<ShareDesign, { landscape: string; portrait: string }>> };
 };
 
 export const vandalRoot = (outRoot: string, project: string) => path.join(outRoot, "vandal", project);
@@ -479,7 +485,18 @@ type AttemptResult = {
   outcome: Outcome; sessionDir: string; session: string; frames: Frame0[];
   stills: Partial<Record<Moment, { file: string; t: number }>>;
   trace: Trace; made: number | null; storage?: Awaited<ReturnType<import("playwright").BrowserContext["storageState"]>>;
+  /** Every press the session saw, with the box of what was pressed, as shares of the viewport, on the session's clock. */
+  presses: { t: number; box: Box }[];
 };
+/** A box as shares of the viewport (0–1), the way Watch records what a press touched. */
+export type Box = { x: number; y: number; width: number; height: number };
+
+/** What was pressed last before a moment, for the brackets drawn around it on the screenshot. */
+export function pressBefore(presses: { t: number; box: Box }[], at: number): Box | null {
+  let best: { t: number; box: Box } | null = null;
+  for (const p of presses) if (p.t <= at && (!best || p.t >= best.t)) best = p;
+  return best ? best.box : null;
+}
 
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const ATTEMPT_TIMEOUT_MS = 3 * 60_000;
@@ -634,7 +651,8 @@ async function attempt(o: {
   await watch.end().catch(() => ({}));
   await context.close().catch(() => {});
   const idx = readJson<{ frames?: Frame0[] }>(path.join(watch.dir, ".frames", "index.json"), {});
-  return { outcome, sessionDir: watch.dir, session: path.basename(watch.dir), frames: idx.frames ?? [], stills, trace: { acts: h.acts, results: h.results }, made: outcome.made, storage };
+  const presses = readSteps(watch.dir).flatMap((st) => (st.acts ?? []).filter((x) => x.box).map((x) => ({ t: x.t, box: x.box! })));
+  return { outcome, sessionDir: watch.dir, session: path.basename(watch.dir), frames: idx.frames ?? [], stills, trace: { acts: h.acts, results: h.results }, made: outcome.made, storage, presses };
 }
 
 // ---------- the whole run ----------
@@ -716,6 +734,7 @@ export async function letLoose(o: LooseOptions): Promise<VandalState> {
   if (!chosen.length) return finish("refused", state.skipped.length ? `Nothing in ${pr.name} is Vandal's to touch: ${state.skipped[0].title} — ${state.skipped[0].why}.` : `${pr.name} has no tests yet.`);
   const release = takeRunLock(o.root);
   if (!release) return finish("refused", "Another run is using the test space right now. Try again once it has finished.");
+  state.host = hostName(chosen[0].origin);
   save();
 
   const scratch = scratchRoot(o.outRoot, o.project);
@@ -774,7 +793,9 @@ async function oneTry(a: { browser: Browser; o: LooseOptions; j: J; t: Try; happ
   const r = await attempt({ browser: a.browser, root: a.o.root, scratch: scratchRoot(a.o.outRoot, a.o.project), ui: a.o.ui, j, plan: t, trace: a.happy.trace, storage: a.happy.storage, onSession: (id) => { state.now!.session = id; a.save(); } });
   const reading = readAttempt(t.shape, r.outcome, a.happy.made, j.makes[0] ? quote(j.makes[0]) : "it");
   const still = r.stills[reading.moment] ?? r.stills.fail ?? r.stills.end ?? null;
+  const press = still ? pressBefore(r.presses, still.t) : null;
   const kept = await keepWhatBroke({ verdict: reading.verdict, sessionDir: r.sessionDir, dest: path.join(vandalRoot(a.o.outRoot, a.o.project), a.rel), rel: a.rel, still, frames: r.frames });
+  if (press && kept.still) kept.press = press;
   a.log(`    ${reading.verdict.toUpperCase()} ${reading.note}`);
   return { ...reading, kept };
 }
@@ -827,7 +848,7 @@ export async function retryBroke(o: LooseOptions): Promise<VandalState> {
         // Broke again: the new pictures stand for it now, the old ones go.
         const old = a.still ? path.dirname(path.join(vroot, a.still)) : null;
         if (old && old !== path.join(vroot, rel)) fs.rmSync(old, { recursive: true, force: true });
-        Object.assign(a, { still: got.kept.still, width: got.kept.width, height: got.kept.height, live: got.kept.live, moment: got.moment });
+        Object.assign(a, { still: got.kept.still, width: got.kept.width, height: got.kept.height, live: got.kept.live, press: got.kept.press, moment: got.moment });
       }
       mark({ verdict: got.verdict, note: got.note });
     }
@@ -865,6 +886,15 @@ export const damageLine = (broke: number, held: number) => broke
 export function countsLine(c: ReturnType<typeof receiptCounts>): string {
   return [`Tried ${c.tried}`, `Held ${c.held}`, ...(c.fixed ? [`Fixed ${c.fixed}`] : []), ...(c.look ? [`Worth a look ${c.look}`] : []), `Broke ${c.broke}`].join(" · ");
 }
+/** Each abuse by its name, as the receipt prints it. */
+export const LABEL: Record<JourneyShape, string> = { "double-submit": "Double-submit", "reload-midway": "Reload midway", "back-button": "Back button", "long-input": "Long input", "awkward-input": "Awkward input", impatient: "Impatient" };
+/** The receipt's foot: where it was seen, how many tries, when. Signed by the work, not a logo. */
+export function provenance(s: Pick<VandalState, "attempts" | "endedAt" | "startedAt">): string {
+  const d = new Date(s.endedAt ?? s.startedAt);
+  const day = isNaN(+d) ? "" : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const time = isNaN(+d) ? "" : d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `Seen in a real browser. ${s.attempts.length} ${s.attempts.length === 1 ? "try" : "tries"}, ${day}, ${time}. Retake.`;
+}
 const SHORT: Record<JourneyShape, string> = { "double-submit": "the double press", "reload-midway": "the reload", "back-button": "Back", "long-input": "540 characters", "awkward-input": "awkward text", impatient: "no waiting" };
 /** The one line of what held, by what was tried. */
 export function heldLine(s: Pick<VandalState, "attempts">): string | null {
@@ -901,14 +931,16 @@ export function receiptView(s: VandalState) {
   const c = receiptCounts(s);
   const order = ["broke", "look", "fixed"];
   const lines = s.attempts.filter((a) => statusOf(a) !== "held").map((a) => ({
-    n: a.n, status: statusOf(a), again: !!a.retry && statusOf(a) !== "fixed", title: a.title, shape: a.shape, words: a.words,
+    n: a.n, status: statusOf(a), again: !!a.retry && statusOf(a) !== "fixed", title: a.title, shape: a.shape, label: LABEL[a.shape], words: a.words, press: a.press ?? null,
     ...lineWords(a),
     still: a.still ?? null, width: a.width ?? 0, height: a.height ?? 0, live: a.live ?? null, sent: !!a.sent,
   })).sort((x, y) => order.indexOf(x.status) - order.indexOf(y.status) || x.n - y.n);
   const h = heldLine(s);
   return { when: when(s.endedAt ?? s.startedAt), counts: c, countsLine: countsLine(c), damage: damageLine(c.broke, c.held + c.fixed), held: h ? `Held: ${h}.` : null, lines,
     unsent: lines.filter((l) => l.status === "broke" && !l.sent).length, text: receiptText(s), files: s.receipt ?? null,
-    post: { text: postText(s), x: xIntent(postText(s)) } };
+    host: s.host ?? null, provenance: provenance(s), heldLabels: s.attempts.filter((a) => statusOf(a) === "held").map((a) => LABEL[a.shape]),
+    post: { text: postText(s), x: xIntent(postText(s)) },
+    designs: SHARE_DESIGNS.filter((k) => s.receipt?.share?.[k]).map((k) => ({ id: k, name: SHARE_NAMES[k], ...s.receipt!.share![k]! })) };
 }
 
 /** The receipt as plain text, for a bug report or a message: a till slip, 44 characters wide. */
@@ -931,37 +963,61 @@ export function receiptText(s: VandalState): string {
   const h = heldLine(s);
   if (h) { wrap(`Held: ${h}.`, W).forEach((l) => out.push(l)); out.push(rule); }
   out.push(...wrap(damageLine(c.broke, c.held + c.fixed), W));
+  out.push("", ...wrap(provenance(s), W), "useretake.app");
   return out.join("\n") + "\n";
 }
 
-/** The receipt as a picture: the same slip, with each broken line's screenshot. */
+/** The receipt as a picture, in the Balanced look picked on the brand board (30 Dec 2026): a narrow slip
+    with a torn edge, an ink bar on top, BROKE and HELD sections, TOTAL DAMAGE, the red BROKE stamp, and a
+    mono line of where it was seen at the foot, with a small useretake.app. Each break keeps its screenshot,
+    the press that did it bracketed. */
 export function receiptHtml(s: VandalState, vroot: string): string {
+  const v = receiptView(s);
   const esc = (x: string) => x.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]!));
-  const c = receiptCounts(s);
-  const pic = (rel?: string) => { try { return rel ? `data:image/png;base64,${fs.readFileSync(path.join(vroot, rel)).toString("base64")}` : ""; } catch { return ""; } };
-  const lines = s.attempts.filter((a) => statusOf(a) !== "held");
-  const order = ["broke", "look", "fixed"];
-  lines.sort((a, b) => order.indexOf(statusOf(a)) - order.indexOf(statusOf(b)) || a.n - b.n);
-  const row = (a: Attempt) => {
-    const st = statusOf(a), src = st === "fixed" ? "" : pic(a.still);
-    return `<div class="ln"><p class="top"><b class="tag">${a.retry && st === "broke" ? "STILL BROKEN" : st === "look" ? "LOOK" : st.toUpperCase()}</b><span>${esc(a.words)}.</span></p>${lineWords(a).was ? `<p class="note of">${esc(lineWords(a).was!)}</p>` : ""}<p class="note">${esc(lineWords(a).note)}</p><p class="of">${esc(a.title)}</p>${src ? `<img src="${src}">` : ""}</div>`;
+  const pic = (rel?: string | null) => { try { return rel ? `data:image/png;base64,${fs.readFileSync(path.join(vroot, rel)).toString("base64")}` : ""; } catch { return ""; } };
+  const c = v.counts;
+  const brackets = (b: Box | null) => b ? `<i class="br" style="left:${(b.x * 100).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.width * 100).toFixed(2)}%;height:${(b.height * 100).toFixed(2)}%"><b></b><b></b><b></b><b></b></i>` : "";
+  const row = (l: typeof v.lines[number]) => {
+    const src = l.status === "fixed" ? "" : pic(l.still);
+    return `<div class="brk"><div class="t"><b>${esc(l.label)}</b><span>${esc(l.note)}</span>${l.was ? `<span class="was">${esc(l.was)}</span>` : ""}</div>${src ? `<div class="pic"><img src="${src}">${brackets(l.press)}</div>` : ""}</div>`;
   };
-  const h = heldLine(s);
-  return `<!doctype html><meta charset="utf-8"><style>
-    body{margin:0;background:#e9e6dd;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:#252720}
-    .slip{width:420px;margin:24px auto;background:#fffefa;padding:26px 24px 30px;box-shadow:0 18px 40px -24px #0006}
-    h1{font-size:15px;letter-spacing:.24em;margin:0 0 6px;text-align:center}
-    .c{text-align:center;margin:0}.rule{border-top:1px dashed #9d9c91;margin:14px 0}
-    .ln p{margin:0}.top{display:flex;flex-wrap:wrap}.tag{flex:none;min-width:62px;margin-right:8px;color:#cf513c;letter-spacing:.08em}
-    .note,.of{padding-left:62px}.of{color:#72736b}
-    .ln img{display:block;width:calc(100% - 62px);margin:10px 0 0 62px;border:1px solid #d4d3c9;border-radius:4px}
-    .ln+.ln{margin-top:14px;padding-top:14px;border-top:1px dashed #d4d3c9}
-    .total{font-weight:700;letter-spacing:.06em;text-align:center;font-size:14px}
-  </style><div class="slip"><h1>VANDAL</h1><p class="c">${esc(s.name)}</p><p class="c">${esc(when(s.endedAt ?? s.startedAt))}</p>
-  <div class="rule"></div><p class="c">${esc(countsLine(c))}</p><div class="rule"></div>
-  ${lines.map(row).join("")}${lines.length ? '<div class="rule"></div>' : ""}${h ? `<p>Held: ${esc(h)}.</p><div class="rule"></div>` : ""}
-  <p class="total">${esc(damageLine(c.broke, c.held + c.fixed))}</p></div>`;
+  const sec = (h: string, cls: string, ls: typeof v.lines) => ls.length ? `<h5 class="${cls}">${h}</h5>${ls.map(row).join("")}` : "";
+  const broke = v.lines.filter((l) => l.status === "broke"), look = v.lines.filter((l) => l.status === "look"), fixed = v.lines.filter((l) => l.status === "fixed");
+  return `<!doctype html><meta charset="utf-8"><style>${RECEIPT_CSS}</style>
+  <div class="slip"><div class="bar"><span>VANDAL · DAMAGE RECEIPT</span><span>${c.tried} ${c.tried === 1 ? "TRY" : "TRIES"}</span></div>
+  <div class="app">${esc(s.name)}</div><div class="meta">${esc([v.host, v.when].filter(Boolean).join(" · "))}</div><hr>
+  <div class="score">Tried ${c.tried}<i>·</i><span class="h">Held ${c.held + c.fixed}</span><i>·</i><span class="b">Broke ${c.broke}</span></div><hr>
+  ${sec("BROKE", "", broke)}${sec("WORTH A LOOK", "l", look)}${sec("FIXED", "h", fixed)}${v.heldLabels.length ? `<h5 class="h">HELD</h5><div class="held">${esc(v.heldLabels.join(" · "))}</div>` : ""}<hr>
+  <div class="damage">${esc(v.damage)}</div>${c.broke ? `<div class="stamprow"><span class="stamp">BROKE ${c.broke}</span></div>` : ""}
+  <div class="foot">${esc(v.provenance)}</div><div class="foot faint">useretake.app</div></div>`;
 }
+
+/** The Balanced receipt's look, for the picture. The window draws the same slip with its own styles (vandal.css). */
+const RECEIPT_CSS = `
+  body{margin:0;background:#e9e6dd;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:#252720}
+  .slip{width:380px;margin:24px auto;background:#fffefb;padding:24px 24px 38px;box-shadow:0 26px 50px -30px rgba(37,39,32,.55);
+    -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 10px) no-repeat,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/16px 10px repeat-x}
+  .bar{background:#252720;color:#fffefb;margin:-24px -24px 18px;padding:10px 24px;display:flex;justify-content:space-between;font-weight:700;font-size:11px;letter-spacing:.16em}
+  .app{font:700 16px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;letter-spacing:-.3px}
+  .meta{color:#72736b;font-size:11px}
+  hr{border:0;border-top:1px dashed #d4d3c9;margin:14px 0}
+  .score{font-weight:600;font-size:14px}.score i{font-style:normal;color:#b3b2a7;padding:0 8px}.score .h{color:#5d6f48}.score .b{color:#b5432f}
+  h5{margin:12px 0 8px;font-size:10.5px;letter-spacing:.14em;color:#b5432f}h5.h{color:#5d6f48}h5.l{color:#8a601e}
+  .brk{margin:0 0 12px}.brk b{display:block;font-size:12px}.brk span{display:block;font-size:11.5px;color:#72736b}.brk .was{color:#b3b2a7}
+  .pic{position:relative;margin-top:8px;border:1px solid #d4d3c9;border-radius:5px;overflow:hidden}.pic img{display:block;width:100%}
+  .br{position:absolute;margin:-4px;padding:4px;box-sizing:content-box}
+  .br b{position:absolute;width:9px;height:9px;border:0 solid #8a601e}
+  .br b:nth-child(1){left:0;top:0;border-width:2px 0 0 2px}.br b:nth-child(2){right:0;top:0;border-width:2px 2px 0 0}
+  .br b:nth-child(3){right:0;bottom:0;border-width:0 2px 2px 0}.br b:nth-child(4){left:0;bottom:0;border-width:0 0 2px 2px}
+  .held{color:#72736b;font-size:11.5px}
+  .damage{margin-top:6px;font-weight:700;font-size:12.5px}
+  .stamprow{display:flex;justify-content:flex-end;margin-top:14px}
+  .stamp{color:#b5432f;border:3px solid currentColor;outline:1.5px solid currentColor;outline-offset:3px;border-radius:5px;padding:8px 14px 6px;font:800 22px/.9 "Avenir Next Condensed","DIN Condensed","Arial Narrow",sans-serif;letter-spacing:.06em;transform:rotate(-4deg)}
+  .foot{margin-top:16px;font-size:10.5px;color:#72736b;border-top:1px solid #e6e5dd;padding-top:10px}.foot.faint{margin-top:4px;border:0;padding:0;color:#b3b2a7}`;
+
+/** The share picture's layout: one function. It gets the state, where the kept files are, the shape and the
+    design (src/ext/vandal-share.ts has all five from the brand board), and returns the page drawn at that size. */
+export const shareLayout = (s: VandalState, vroot: string, shape: ShareShape, design: ShareDesign = "stamped") => shareDesign(shareData(s, vroot), shape, design);
 
 // ---------- sharing the receipt ----------
 
@@ -984,47 +1040,22 @@ export function postText(s: Pick<VandalState, "attempts" | "name">): string {
     text, never a picture: the window copies the image first and says to paste it. */
 export const xIntent = (text: string) => `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`;
 
-export const SHARE_SIZES = { landscape: { width: 1200, height: 675 }, portrait: { width: 1080, height: 1350 } } as const;
-
-/**
- * The share image: the receipt in the Balanced look (Caught in the act: the worst break's screenshot
- * beside the slip), made for posting. Only what the receipt shows: the app's name, the counts, each break
- * as one line, the worst break's screenshot exactly as kept (taken with every mask painted over), the total,
- * and a small useretake.app at the foot, signed by the work.
- */
-export function shareHtml(s: VandalState, vroot: string, shape: keyof typeof SHARE_SIZES): string {
-  const esc = (x: string) => x.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]!));
-  const { width, height } = SHARE_SIZES[shape];
+/** What a share picture may show, from the run: what the receipt shows, nothing more. The worst break
+    leads, with its kept screenshot (masks painted over); a break of the same test can be placed on it. */
+export function shareData(s: VandalState, vroot: string): ShareData {
   const c = receiptCounts(s);
   const worst = worstOf(s);
   let pic = "";
-  try { if (worst?.still) pic = `data:image/png;base64,${fs.readFileSync(path.join(vroot, worst.still)).toString("base64")}`; } catch { /* the slip alone */ }
-  const broke = s.attempts.filter((a) => statusOf(a) === "broke");
-  const max = shape === "landscape" ? 4 : 6;
-  const rows = broke.slice(0, max).map((a) => `<li><b class="stamp">${a.retry ? "STILL BROKEN" : "BROKE"}</b><span>${esc(a.words)}.</span></li>`).join("")
-    + (broke.length > max ? `<li class="more">and ${broke.length - max} more</li>` : "");
-  const held = c.held + c.fixed;
-  const land = shape === "landscape";
-  return `<!doctype html><meta charset="utf-8"><style>
-    html,body{margin:0;width:${width}px;height:${height}px;overflow:hidden}
-    body{background:#f4eedf;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#252720;display:flex;${land ? "" : "flex-direction:column;"}gap:${land ? 40 : 36}px;padding:${land ? "48px 52px" : "64px 60px"};box-sizing:border-box}
-    .shot{flex:${land ? "1.35" : "none"};min-width:0;display:flex;align-items:center;justify-content:center}
-    .shot img{display:block;max-width:100%;max-height:${land ? height - 96 : 560}px;border-radius:10px;border:1px solid #d4d3c9;box-shadow:0 30px 70px -34px rgba(37,39,32,.45)}
-    .slip{flex:1;min-width:0;background:#fffefa;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:${land ? 15 : 22}px;padding:${land ? "26px 26px 20px" : "38px 38px 30px"};box-shadow:0 18px 40px -24px rgba(0,0,0,.35);display:flex;flex-direction:column}
-    h1{margin:0;text-align:center;letter-spacing:.3em;font-size:1.05em}
-    .app{text-align:center;margin:4px 0 0;font-weight:600}
-    .rule{border-top:1px dashed #9d9c91;margin:${land ? 14 : 20}px 0}
-    .counts{text-align:center;font-weight:700;margin:0}
-    ul{list-style:none;margin:0;padding:0;display:grid;gap:${land ? 10 : 16}px}
-    li{display:flex;gap:12px;align-items:baseline}
-    .stamp{flex:none;color:#cf513c;border:2px solid currentColor;border-radius:4px;padding:2px 6px 1px;font-size:.72em;letter-spacing:.14em;transform:rotate(-4deg)}
-    .more{color:#72736b;padding-left:4px}
-    .total{text-align:center;font-weight:800;letter-spacing:.04em;margin:0}
-    .sp{flex:1}
-    .foot{text-align:center;color:#72736b;font-size:.72em;letter-spacing:.08em;margin:${land ? 14 : 22}px 0 0}
-  </style>${pic ? `<div class="shot"><img src="${pic}" alt=""></div>` : ""}<div class="slip"><h1>VANDAL</h1><p class="app">${esc(s.name)}</p>
-  <div class="rule"></div><p class="counts">${esc(`Tried ${c.tried} · Held ${held} · Broke ${c.broke}`)}</p><div class="rule"></div>
-  ${rows ? `<ul>${rows}</ul><div class="rule"></div>` : ""}<p class="total">${esc(damageLine(c.broke, held))}</p><div class="sp"></div><p class="foot">useretake.app</p></div>`;
+  try { if (worst?.still) pic = `data:image/png;base64,${fs.readFileSync(path.join(vroot, worst.still)).toString("base64")}`; } catch { /* no picture */ }
+  const broke = s.attempts.filter((a) => statusOf(a) === "broke").sort((a, b) => (a === worst ? -1 : b === worst ? 1 : a.n - b.n));
+  const d = new Date(s.endedAt ?? s.startedAt);
+  const when = isNaN(+d) ? "" : `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  return {
+    name: s.name, when, tried: c.tried, held: c.held + c.fixed, broke: c.broke,
+    breaks: broke.map((a) => ({ label: LABEL[a.shape], note: lineWords(a).note, again: !!a.retry, press: a.press ?? null, onScreen: !!worst && a.journey === worst.journey })),
+    heldLabels: s.attempts.filter((a) => statusOf(a) === "held").map((a) => LABEL[a.shape]),
+    pic, aspect: worst?.width && worst.height ? worst.height / worst.width : 0.625, damage: damageLine(c.broke, c.held + c.fixed),
+  };
 }
 
 /** The receipt written beside the run: receipt.txt always, receipt.png when there is a browser to draw it. */
@@ -1035,22 +1066,27 @@ export async function writeReceipt(s: VandalState, vroot: string, browser: Brows
   fs.writeFileSync(path.join(dir, "receipt.txt"), receiptText(s));
   s.receipt = { text: `${s.run}/receipt.txt`, image: null };
   if (!browser) return;
-  const page = await browser.newPage({ viewport: { width: 468, height: 600 }, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 428, height: 600 }, deviceScaleFactor: 2 });
   try {
     await page.setContent(receiptHtml(s, vroot), { waitUntil: "load" });
     await page.locator(".slip").screenshot({ path: path.join(dir, "receipt.png") });
     s.receipt.image = `${s.run}/receipt.png`;
   } finally { await page.close().catch(() => {}); }
-  // The share images, at the sizes X and Peerlist show.
-  s.receipt.share = {};
-  for (const [shape, size] of Object.entries(SHARE_SIZES) as [keyof typeof SHARE_SIZES, { width: number; height: number }][]) {
-    const p = await browser.newPage({ viewport: size, deviceScaleFactor: 1 });
-    try {
-      await p.setContent(shareHtml(s, vroot, shape), { waitUntil: "load" });
-      await p.screenshot({ path: path.join(dir, `share-${shape}.png`), clip: { x: 0, y: 0, ...size } });
-      s.receipt.share[shape] = `${s.run}/share-${shape}.png`;
-    } finally { await p.close().catch(() => {}); }
+  // The share pictures: every design, at the sizes X and Peerlist show. The person picks one when they share.
+  const share: NonNullable<NonNullable<VandalState["receipt"]>["share"]> = {};
+  for (const design of SHARE_DESIGNS) {
+    const got: Partial<Record<ShareShape, string>> = {};
+    for (const [shape, size] of Object.entries(SHARE_SIZES) as [ShareShape, { width: number; height: number }][]) {
+      const p = await browser.newPage({ viewport: size, deviceScaleFactor: 1 });
+      try {
+        await p.setContent(shareLayout(s, vroot, shape, design), { waitUntil: "load" });
+        await p.screenshot({ path: path.join(dir, `share-${design}-${shape}.png`), clip: { x: 0, y: 0, ...size } });
+        got[shape] = `${s.run}/share-${design}-${shape}.png`;
+      } finally { await p.close().catch(() => {}); }
+    }
+    if (got.landscape && got.portrait) share[design] = { landscape: got.landscape, portrait: got.portrait };
   }
+  s.receipt.share = share;
 }
 
 /** What Vandal says it found, for the person and the agent: the receipt, with where its pictures are. */
