@@ -101,7 +101,7 @@ function ask(s) {
   const { round } = s, { id, name, n } = s.next;
   document.body.classList.add("picking");
   app.innerHTML = `<div class="pick">
-    <div class="head"><p class="where">${esc(name)} · ${n} of ${s.total}</p><h1 id="q">Which would you keep?</h1></div>
+    <div class="head"><p class="where">Round ${round} · ${esc(name)} · ${n} of ${s.total}${round > 1 ? ` · the same screens, shaped again with what you kept in round ${round - 1}` : ""}</p><h1 id="q">Which would you keep?</h1></div>
     <p class="laptop">Best on a laptop: these are laptop screens, and judging them needs both side by side.</p>
     <div class="panes">
       <div class="pane" data-side="left"><img alt="" src="${pic(round, id, "left")}"></div>
