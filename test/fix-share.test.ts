@@ -526,3 +526,18 @@ test("a cart whose steps are counts: the headline, the line under it and the bar
   // What Copy the line puts into an e-mail.
   assert.equal(`${s.view.headline} The before and after are attached.`, "Book a room is right again: 2 items come to $68.00. The before and after are attached.");
 });
+
+test("the line under the headline says what was wrong in the test's own words, never a count or a status chip the page showed", () => {
+  const root = workspace();
+  const before = run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "pass"]);
+  // The page before the fix showed a count chip the page after it did not: it is never what was wrong.
+  const f = path.join(before.dir, "snapshots.json");
+  const x = JSON.parse(fs.readFileSync(f, "utf8")) as Snapshot[];
+  x[1].text = ["Your bookings", "4 coming up · Maya Okafor", "Save the booking"];
+  x[1].items = [{ box: { x: 0.1, y: 0.1, width: 0.3, height: 0.05 }, tag: "h2" }, { box: { x: 0.1, y: 0.16, width: 0.3, height: 0.04 }, tag: "span" }, { box: { x: 0.1, y: 0.3, width: 0.3, height: 0.05 }, tag: "p" }];
+  fs.writeFileSync(f, JSON.stringify(x));
+  const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
+  assert.equal(s.view.line, "Before the fix: the new booking is not in the list. After it: saved and listed.");
+  assert.doesNotMatch(s.view.line ?? "", /coming up|Maya/);
+});
