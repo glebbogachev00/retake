@@ -1990,6 +1990,34 @@ watchCmd
   });
 
 watchCmd
+  .command("vandal")
+  .argument("[project]", "a project (watch/<project>/, or the one the window shows); with only one project, that one")
+  .option("--retry", "after a fix: try again only what broke last time; each line comes back Fixed or Broke", false)
+  .option("--fix-all", "send every broken line of the last run to the agent as one fix request (Fix all) — only when the person asks", false)
+  .description("let Vandal loose on a project: each test's happy path once, then what people really do just off it (a second press, a reload, Back, 540-character and awkward names, no waiting); keeps only what broke, and ends on a receipt")
+  .action(async (which: string | undefined, opts: { retry: boolean; fixAll: boolean }) => {
+    const { letLoose, retryBroke, fixAll, describeState } = await import("./ext/vandal.js");
+    const { listProjects } = await import("./watch/projects.js");
+    const { readWindow } = await import("./ui/guard.js");
+    const root = process.cwd();
+    const projects = listProjects(root);
+    const project = which ?? (projects.length === 1 ? projects[0].id : null);
+    if (!project) throw new Error(projects.length ? `which project? ${projects.map((p) => p.id).join(", ")}` : "no projects yet: a project is a folder of journeys under watch/");
+    // Stop between attempts; what it made so far is still tidied.
+    if (opts.fixAll) {
+      const r = fixAll({ root, outRoot: watchOut(root), project });
+      if ("error" in r) { say(r.error); process.exitCode = 1; } else say(`Sent ${r.sent} to your agent in one request: ${path.relative(root, r.md) || r.md}`);
+      return;
+    }
+    let stop = false;
+    for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { stop = true; });
+    const s = await (opts.retry ? retryBroke : letLoose)({ root, outRoot: watchOut(root), project, ui: process.env.RETAKE_UI || readWindow(root) || false, log: say, stopped: () => stop });
+    for (const l of describeState(s)) say(l);
+    if (s.phase === "refused" || s.phase === "failed") process.exitCode = 1;
+    else if (s.tally.broke) process.exitCode = 2;
+  });
+
+watchCmd
   .command("try")
   .argument("<journey>", "a journey's name (watch/<name>.mjs)")
   .option("--next", "at the end of each test, offer the next one in its project: Next on the card goes on in the same browser", false)

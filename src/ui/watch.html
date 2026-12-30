@@ -256,6 +256,8 @@
   .home .ins.has-problem .ins-reads { margin-top:18px; }
   .home .ins.has-problem .ins-reads dd { font-size:var(--body); font-weight:500; }
   .home .ins-again { margin:10px 0 0; }
+  .home .ins-vandal { margin:14px 0 0; }
+  .home .ins-vandal .rt-quiet { padding:4px 0; font-size:var(--small); }
   /* At rest (when, next, Check again) and during a run (what it is on, how far): one height, so nothing under it moves. */
   .home .ins-run { min-height:125px; box-sizing:border-box; }
   .home .ins-again .rt-btn { min-height:34px; padding:5px 14px; }
@@ -1053,6 +1055,7 @@ else if (id === 'tests') testsPage();
 else if (id === 'activity') activityPage();
 else if (id === 'finding') findingPage();
 else if (id === 'request') requestPage();
+else if (id === 'vandal') vandalPage();
 else if (!id) home();
 else session(id);
 
@@ -1409,6 +1412,8 @@ function drawHome() {
   const fixedNow = need ? fixedLine(R, J) : '';
   const fixedRow = fixedNow ? `<div class="ins-row ok"><p class="ins-name"><span class="mk ok" aria-hidden="true">✓</span>${esc(fixedNow)}</p>${/^Fixed:/.test(fixedNow) ? '<div class="ins-moves"><button class="rt-quiet" type="button" data-showfix="">Show your client</button></div>' : ''}</div>` : '';
   side += `<div class="ins-list">${loud ? '' : P.card}${rows}${fixedRow}</div>`;
+  // Vandal, the thorough mode: one quiet move, under everything, so nothing above it moves when it comes and goes.
+  if (P.ran.length && !C) side += '<p class="ins-vandal"><a class="rt-quiet" id="vandal" href="/watch/vandal">Let Vandal loose</a></p>';
   let h = `<div class="col wide home" data-part="screen"><div class="beside"><div class="side" data-part="side"><div id="sharebox" data-part="share"></div>${side}`;
   h += `</div><div class="main" data-part="main">`;
   h += P.agent;
@@ -3247,6 +3252,15 @@ function session(id) {
     setTimeout(() => { fixAsked = false; }, 12000);
   }
   addEventListener('pagehide', () => askFix());
+}
+
+// ---------- Vandal: let Retake loose on the project's app (src/ui/vandal.js) ----------
+function vandalPage() {
+  listOf(project.get()).then(J => { header(J, J.project); if (J.project && !project.get()) project.set(J.project); }).catch(() => {});
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/vandal.css'; document.head.appendChild(css);
+  const js = document.createElement('script'); js.src = '/vandal.js';
+  js.onload = () => window.retakeVandal.mount(app, { api, T, project: () => project.get(), setProject: p => project.set(p), listOf });
+  document.head.appendChild(js);
 }
 
 // ---------- motion: the press ring from where it landed ----------

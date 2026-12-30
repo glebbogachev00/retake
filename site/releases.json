@@ -4,8 +4,11 @@
     {
       "version": "0.23.0",
       "date": "2026-12-30",
-      "headline": "Your first test, start to finish, and Retake keeps itself up to date",
+      "headline": "Let Vandal loose on your app, and Retake keeps itself up to date",
       "notes": [
+        "Vandal: press Let Vandal loose on a project and Retake does what people really do to your app, live. It presses Save twice, reloads halfway, goes Back, types a 540-character name and pastes in emoji, then shows you only what broke, each with a screenshot you can hold to watch the seconds before it broke.",
+        "It ends on a receipt: what it tried, what held, what broke and the total damage. Fix all sends everything that broke to your agent in one go. After a fix, Retry what broke tries only those again and stamps each one Fixed or Still broken.",
+        "Copy or save the receipt as a picture or as text, or share it: Retake makes a picture sized for posting and shows it to you before anything goes out.",
         "Your app is called by its own name, not its address: the name on its pages, wherever Retake shows it.",
         "While your first tests run, you see them: the newest picture of each one, as it happens.",
         "When your own tests add data, the totals and counts they change no longer show up as differences in your other tests.",

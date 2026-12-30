@@ -52,6 +52,12 @@ export type WatchOptions = {
   /** The person does the steps (Try it yourself): no pauses between steps for a viewer, and
       what Retake types for them (a sign-in) is filled at once, not typed key by key. */
   byHand?: boolean;
+  /** Retake's own tools that move at their own pace (Vandal): a short fixed hold between steps,
+      never the window's Pause, so nobody has to press Next for a run they did not start by hand. */
+  brisk?: boolean;
+  /** No video: the screencast's frames stay in .frames/, with their times on the session's clock in
+      .frames/index.json, for a tool that cuts only the moments it needs and deletes the rest. */
+  keepFrames?: boolean;
 };
 
 export type MaskTarget = string | Locator;
@@ -80,7 +86,12 @@ export type Watch = {
     everything masked again, now, in every frame, and waits until it is
     painted. Journeys call it before every picture and every reading of the
     page's text, so nothing that appeared since the last pass slips through. */
-export type WatchInternal = Watch & { settleMasks(): Promise<void> };
+export type WatchInternal = Watch & { settleMasks(): Promise<void>;
+  /** Milliseconds since the session started: the clock its steps, its frames and its video share. */
+  clock(): number };
+
+/** The hold between steps when a tool sets its own pace (`brisk`). */
+export const BRISK_HOLD_MS = 350;
 
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const say = (l: string) => process.stdout.write(`retake watch: ${l}\n`);
@@ -445,6 +456,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
   /** The pause between steps, at the person's pace. */
   const gate = async () => {
     gateDue = false;
+    if (opts.brisk) { await sleep(BRISK_HOLD_MS); return; }
     const began = Date.now();
     // A window that stops answering mid-pause must not hold the test forever:
     // the rest of this pause is Watch pace.
@@ -538,6 +550,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
     async ignore(target) { await addMask(Array.isArray(target) ? target : [target], true); },
     async unmask(target) { await removeMask(Array.isArray(target) ? target : [target]); },
     settleMasks,
+    clock: () => now(),
 
     async end() {
       if (ended) return { dir, flags: readFlagsIn(dir) };
@@ -558,7 +571,10 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
       if (!frames.length && !page.isClosed()) {
         try { fs.writeFileSync(path.join(framesDir, "000001.jpg"), await page.screenshot({ type: "jpeg", quality: 70 })); frames.push({ file: ".frames/000001.jpg", t: 0 }); } catch { /* no picture at all */ }
       }
-      if (frames.length) {
+      if (frames.length && opts.keepFrames) {
+        // Kept as they arrived, with their times: whoever asked cuts what it needs and deletes the rest.
+        try { fs.writeFileSync(path.join(framesDir, "index.json"), JSON.stringify({ endMs, frames })); } catch { /* the frames are still there */ }
+      } else if (frames.length) {
         try {
           await encode(dir, frames, endMs);
           meta.video = "session.mp4";
@@ -593,14 +609,20 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
 
 /** frames → session.mp4, with Retake's own ffmpeg. */
 async function encode(dir: string, frames: { file: string; t: number }[], endMs: number): Promise<void> {
+  await encodeFrames(path.join(dir, ".frames"), frames.map((f) => ({ file: path.basename(f.file), t: f.t })), endMs, path.join(dir, "session.mp4"));
+}
+
+/** Frames in one folder (each shown from its time until the next, the last until `endMs`) → an mp4,
+    with Retake's own ffmpeg. The list it needs is written beside the frames. */
+export async function encodeFrames(framesDir: string, frames: { file: string; t: number }[], endMs: number, outFile: string): Promise<void> {
   const { ffmpegBin } = await import("./media-bin.js");
-  const list = path.join(dir, ".frames", "list.ffconcat");
-  fs.writeFileSync(list, concatList(frames.map((f) => ({ file: path.basename(f.file), t: f.t })), endMs));
-  const first = jpegSize(fs.readFileSync(path.join(dir, frames[0].file)));
+  const list = path.join(framesDir, "list.ffconcat");
+  fs.writeFileSync(list, concatList(frames, endMs));
+  const first = jpegSize(fs.readFileSync(path.join(framesDir, frames[0].file)));
   const W = Math.max(2, Math.floor((first?.width ?? 1280) / 2) * 2), H = Math.max(2, Math.floor((first?.height ?? 720) / 2) * 2);
   const args = ["-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", list,
     "-vf", `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=white,fps=15,format=yuv420p`,
-    "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-movflags", "+faststart", path.join(dir, "session.mp4")];
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-movflags", "+faststart", outFile];
   await new Promise<void>((ok, no) => {
     const p = spawn(ffmpegBin(), args, { stdio: ["ignore", "ignore", "pipe"] });
     let err = "";

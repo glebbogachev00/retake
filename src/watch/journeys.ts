@@ -30,8 +30,8 @@ import { totp } from "../manifest.js";
 import { NO_CURSOR, startWatch, type Watch, type WatchInternal } from "../watch.js";
 import { readWindow } from "../ui/guard.js";
 import { compareSnapshots, countsOnly, keyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotGroup, type SnapshotItem } from "./compare.js";
-import { acceptRun, adoptWaiting, baselineDir, listJourneys, loadPicture, pruneQuietRuns, readBaseline, readSnapshots, TRIED_BY_HAND, triedTitle, writeRun, type RunRecord } from "./journey-store.js";
-import { readSteps, writeJson } from "./session.js";
+import { acceptRun, adoptWaiting, baselineDir, journeysDir, listJourneys, loadPicture, pruneQuietRuns, readBaseline, readSnapshots, TRIED_BY_HAND, triedTitle, writeRun, type RunRecord } from "./journey-store.js";
+import { readJson, readSteps, writeJson } from "./session.js";
 import { gate, journeyMeta, originOf, withScheme } from "./spaces.js";
 import { journeyOrigin } from "./deploys.js";
 
@@ -496,7 +496,21 @@ export function madeOnApp(root: string, j: { name: string; file: string }): stri
     if (!m.makes.length || journeyOrigin(root, k) !== origin) continue;
     for (const v of m.makes) all.add(v);
   }
+  // What Retake's own tools typed into this app's test space (Vandal's very long and awkward names): hidden the same way.
+  for (const v of readJson<Record<string, string[]>>(toolMadeFile(root), {})[origin] ?? []) all.add(v);
   return [...all];
+}
+
+/** Rows Retake's own tools made on an app, by their exact text, per app: watch/.made.json. A tool that
+    types into a test space says so here, so what it left behind never reads as a change in a nightly run. */
+export const toolMadeFile = (root: string) => path.join(journeysDir(root), ".made.json");
+export function addToolMade(root: string, origin: string, values: string[]): void {
+  const all = readJson<Record<string, string[]>>(toolMadeFile(root), {});
+  const had = new Set(all[origin] ?? []);
+  for (const v of values) if (v.trim()) had.add(v);
+  all[origin] = [...had];
+  fs.mkdirSync(journeysDir(root), { recursive: true });
+  writeJson(toolMadeFile(root), all);
 }
 
 export async function runJourney(o: {
