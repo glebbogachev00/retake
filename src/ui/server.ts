@@ -37,7 +37,7 @@ import { PRESETS } from "../presets.js";
 import { draftManifest, loadDotenv, pickProvider, proposeEdits, providerStatus, scout, suggestIdeas, type Scout } from "../describe.js";
 import { applyEdits, receiptsFor } from "../edits.js";
 import { dryRun } from "../dryrun.js";
-import { startOperator, getSession, addPending, answerPending, markDone, stopSession } from "../operator/run.js";
+import { startOperator, getSession, addPending, answerPending, markDone, stopSession, liveSessions } from "../operator/run.js";
 import { ffmpegBin, gifskiBin, makeGif } from "../render.js";
 import { restorePrevious, type Take } from "../record.js";
 import { digest } from "../digest.js";
@@ -46,7 +46,9 @@ import { findOrphans } from "../ext/heal.js";
 import { readChecks } from "../ext/checked.js";
 import { productName } from "../ext/intent.js";
 import { running } from "../progress.js";
-import { MAX_BODY, checkRequest, clearToken, clearWindow, newToken, readBodyLimited, writeToken, writeWindow } from "./guard.js";
+import { MAX_BODY, checkRequest, clearToken, clearWindow, newToken, readBodyLimited, readToken, writeToken, writeWindow } from "./guard.js";
+import { updateRoutes } from "./update-routes.js";
+import { busyRuns } from "../busy.js";
 import { startOffer, startApp, listeningPorts } from "../appserver.js";
 import { PKG_ROOT, PROJECT_ROOT, VERSION, entry, isDemoFile } from "../paths.js";
 import { SECRET_NAME, missingSecrets, writeEnvFile } from "../env.js";
@@ -517,12 +519,34 @@ export function serve(port: number) {
   // so the browser has it. A site on the open web can do neither.
   const TOKEN = newToken();
   writeToken(ROOT, TOKEN);
-  for (const sig of ["exit", "SIGINT", "SIGTERM"] as const) process.on(sig, () => { clearToken(ROOT); clearWindow(ROOT); if (sig !== "exit") process.exit(0); });
+  // After a restart onto a new version, this process only waits for the one
+  // that replaced it: the token and the window file are the successor's then.
+  let successor: ChildProcess | null = null;
+  for (const sig of ["exit", "SIGINT", "SIGTERM"] as const) process.on(sig, () => {
+    if (sig !== "exit") successor?.kill(sig);
+    if (readToken(ROOT) === TOKEN) clearToken(ROOT);
+    clearWindow(ROOT);
+    if (sig !== "exit") process.exit(0);
+  });
   // Watch mode: a person watching an AI test their app (src/ui/watch-routes.ts).
   // A plug-in: loaded, not linked. Without it the window is Demos alone.
   const watchP: Promise<ReturnType<typeof watchRoutes> | null> = import("./watch-routes.js")
     .then((m) => m.watchRoutes({ root: ROOT, outRoot, token: TOKEN, port, activity: (type, data) => { for (const w of activityWatchers) w({ type, data }); } }))
     .catch((e) => { process.stderr.write(`Watch is not available in this window: ${(e as Error).message.split("\n")[0]}\n`); return null; });
+  // Retake itself: updated, behind, or reaching the wrong Retake — one line, one button (src/ui/update-routes.ts).
+  const updates = updateRoutes({
+    quiet: () => busyRuns().length ? "A recording or a run is going. Restart the window when it has finished."
+      : liveSessions() ? "An agent is working in this window. Restart it when the agent has finished." : null,
+    restart: () => {
+      // The new code on the same port: stop listening, start it, and stay
+      // only to pass on its exit (whoever started this window waits on us).
+      server.close();
+      server.closeAllConnections();
+      const cli = entry("cli");
+      successor = spawn(cli.command, [...cli.args, "ui", "--port", String(port)], { stdio: "inherit", cwd: process.cwd(), env: process.env });
+      successor.on("exit", (code) => process.exit(code ?? 0));
+    },
+  });
   // Prototype: the screens with versions, and the taste they left (src/ui/prototype-tab.ts).
   const proto = prototypeRoutes({ root: ROOT, outRoot, token: TOKEN, port });
   const chatPage = fs.readFileSync(path.join(HERE, "chat.html"), "utf8")
@@ -539,6 +563,7 @@ export function serve(port: number) {
         const watch = p.startsWith("/api/watch") ? await watchP : null;
         if (watch && await watch.handleApi(req, res, url, p, () => readBody(req))) return;
         if (p.startsWith("/api/prototype") && await proto.handleApi(req, res, url, p, () => readBody(req))) return;
+        if (p === "/api/update" && await updates.handleApi(req, res, p, () => readBody(req), json)) return;
       } else if (p.startsWith("/watch")) { const watch = await watchP; if (watch?.handlePage(req, res, p)) return; }
       else if (p.startsWith("/prototype") && proto.handlePage(req, res, p)) return;
       // Watch is the front door: `/` opens it, and Demos lives at /demos.

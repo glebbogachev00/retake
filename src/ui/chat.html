@@ -1399,6 +1399,10 @@ $('newsBtn').onclick = async () => {
   // modal sitting there. Copied from a dialog that had one.
   document.addEventListener('keydown', function esc2(e) { if (e.key === 'Escape') { veil.remove(); document.removeEventListener('keydown', esc2); } });
 };
+// "What's new" from the window's update line (any area) lands here: open it.
+const newsFromLink = () => { if (location.hash === '#whats-new') { history.replaceState(null, '', location.pathname + location.search); $('newsBtn').click(); } };
+addEventListener('hashchange', newsFromLink);
+newsFromLink();
 
 document.getElementById('gremlinBtn').onclick = async () => {
   const veil = document.createElement('div');

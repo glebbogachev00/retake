@@ -46,7 +46,9 @@ import { applyEdits, receiptsFor } from "../edits.js";
 import { SECRET_NAME, missingSecrets, readEnvFile } from "../env.js";
 import { presetNames } from "../presets.js";
 import { assertFinalReceipt, captureMatchesTake, notePreviewCapture, notePreviewRender, readPreviewReceipt } from "../preview.js";
-import { isDemoFile } from "../paths.js";
+import { PKG_ROOT, VERSION, isDemoFile } from "../paths.js";
+import { maybeCheckLater, mcpVersionNote, versionAt } from "../update.js";
+import { healthLines, shellType, findDefinition } from "../update-health.js";
 
 const ROOT = process.env.RETAKE_ROOT || process.cwd();
 const DEMOS = path.join(ROOT, "demos");
@@ -122,8 +124,14 @@ async function progress(p: { phase: string; step: number; total: number; label: 
  * the result of the next tool it calls. */
 const BOOTED_AT = Date.now();
 let staleTold = false;
+let aliasNote = "";
 function stalenessNote(): string {
+  if (aliasNote) { const a = aliasNote; aliasNote = ""; return a + stalenessNote(); }
   if (staleTold) return "";
+  // A newer Retake on disk than the one this server started as (an update,
+  // automatic or by hand): said once, in the words the person can act on.
+  const updated = mcpVersionNote(VERSION, versionAt(PKG_ROOT));
+  if (updated) { staleTold = true; return `\n\n${updated}`; }
   try {
     const self = new URL(import.meta.url).pathname;
     const built = fs.statSync(self).mtimeMs;
@@ -150,7 +158,19 @@ function summariseTake(take: Take): string {
 
 // --- the server --------------------------------------------------------------
 
-const server = new McpServer({ name: "retake", version: "0.1.0" });
+const server = new McpServer({ name: "retake", version: VERSION });
+
+// The daily check for a newer Retake starts from here too: a person who only
+// ever reaches Retake through an agent still gets updates.
+maybeCheckLater();
+// `retake` typed in this person's shell may not reach Retake at all (an alias
+// or a function of the same name). Agents type it constantly; say so once, on
+// the next tool result, with the way past it.
+if (!process.env.NODE_TEST_CONTEXT) shellType().then((sh) => {
+  if (sh.kind !== "alias" && sh.kind !== "function") return;
+  const line = healthLines({ shell: sh, definition: findDefinition()[0] ?? null, otherCommand: null, mcp: { state: "none" }, skill: "none" })[0]?.line ?? "";
+  aliasNote = `\n\n${line} Use these tools, or type \`command retake …\` in the shell. The Retake window has a button that renames it.`;
+}).catch(() => {});
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 const READ_LIVE_APP = { ...READ_ONLY, openWorldHint: true } as const;
 const RETAKE_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
