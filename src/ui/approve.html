@@ -64,6 +64,10 @@
   figure { --ar:1.6; flex:var(--ar) 1 0; min-width:0; background:var(--panel); border:1px solid var(--line-dark); border-radius:10px; overflow:hidden; box-shadow:var(--shadow-sm); }
   figure video, figure img { display:block; width:100%; height:auto; background:#11120f; }
   .media.n1 figure { flex:none; width:fit-content; max-width:100%; }
+  /* A page an agent made is a whole screen: it takes the full width, tall enough to read without scrolling much. */
+  .media figure.page, .media.n1 figure.page, .media.n1 figure.wide { flex:1 1 100%; width:100%; }
+  .media.n1 figure.wide video, .media.n1 figure.wide img { width:100%; max-height:none; }
+  figure.page iframe { height:min(74vh, 760px); }
   .media.n1 figure video, .media.n1 figure img { width:auto; max-width:100%; max-height:62vh; }
   figure a.pic { display:block; cursor:zoom-in; }
   figure iframe { display:block; width:100%; height:56vh; border:0; background:#fff; }
@@ -196,7 +200,7 @@ function mediaHtml(media) {
     const cap = m.caption ? `<span>${esc(m.caption)}</span>` : '<span></span>';
     if (m.kind === 'video') return `<figure><video src="${esc(m.src)}" controls muted playsinline loop preload="auto"></video>${m.caption ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
     if (m.kind === 'image') return `<figure><a class="pic" href="${esc(m.src)}" target="_blank" rel="noopener"><img src="${esc(m.src)}" alt="${esc(m.caption || '')}"></a>${m.caption ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
-    return `<figure><iframe src="${esc(m.src)}" sandbox="allow-scripts allow-forms" title="${esc(m.caption || 'The page')}"></iframe><figcaption>${cap}<a href="${esc(m.src)}" target="_blank" rel="noopener">Open in its own tab</a></figcaption></figure>`;
+    return `<figure class="page"><iframe src="${esc(m.src)}" sandbox="allow-scripts allow-forms" title="${esc(m.caption || 'The page')}"></iframe><figcaption>${cap}<a href="${esc(m.src)}" target="_blank" rel="noopener">Open in its own tab</a></figcaption></figure>`;
   };
   return `<div class="media ${media.length === 1 ? 'n1' : media.length === 2 ? 'n2' : 'many'}">${media.map(fig).join('')}</div>`;
 }
@@ -407,7 +411,7 @@ const shape = (e) => {
   const m = e.target, f = m && m.closest && m.closest('figure');
   if (!f) return;
   const w = m.videoWidth || m.naturalWidth, h = m.videoHeight || m.naturalHeight;
-  if (w && h) f.style.setProperty('--ar', String(w / h));
+  if (w && h) { f.style.setProperty('--ar', String(w / h)); f.classList.toggle('wide', w > h); }
 };
 document.addEventListener('load', shape, true);
 document.addEventListener('loadedmetadata', shape, true);
