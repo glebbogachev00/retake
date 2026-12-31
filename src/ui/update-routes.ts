@@ -69,7 +69,8 @@ export function updateRoutes(deps: { quiet: () => string | null; restart: () => 
         ? { id: "alias", line: `In your shell, retake is ${what}, so typing retake never reaches Retake.`, button: { label: "Rename it", action: "rename" }, confirm: { file: tilde(d.file), line: d.line, before: d.before, after: d.after } }
         : { id: "alias", line: `In your shell, retake is ${what}, so typing retake never reaches Retake. Retake couldn't find where it is set, so it can't rename it.`, closable: true };
     }
-    if (h && (h.mcp.state === "other" || h.mcp.state === "missing")) {
+    // Two copies on the same version: nothing for the person to do, so nothing is said.
+    if (h && (h.mcp.state === "other" && h.mcp.version !== VERSION || h.mcp.state === "missing")) {
       // Said so a person knows what it means and what the button does; and it can be closed for good.
       const line = h.mcp.state === "other"
         ? `This window runs Retake ${VERSION}. Your agents still use ${h.mcp.version ? `Retake ${h.mcp.version}` : "another Retake"} in ${tilde(h.mcp.root)}.`
