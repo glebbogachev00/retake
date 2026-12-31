@@ -56,6 +56,9 @@
  *   POST /api/watch/suggest/<job>/continue    after the sign-in was saved, or { skip: true }
  *   POST /api/watch/suggest/<job>/add         { pick }: each runs once; only a pass is added
  *   POST /api/watch/spaces                    { url, test }: the person's answer, asked once
+ *
+ * To approve (src/ui/approve-routes.ts) has its own page, /watch/approve; the project screen only counts
+ * what waits there (`toApprove` in /api/watch/journeys).
  */
 import fs from "node:fs";
 import http from "node:http";
@@ -78,6 +81,7 @@ import type { Snapshot } from "../watch/compare.js";
 import { aboutTime, chapterOf, checkedLine, declaredChapters, nextTryName, readsFirst, runOrder, watchSeconds } from "../watch/run.js";
 import { readSchedule } from "../schedule.js";
 import { changedBoxes, tellStory } from "../watch/story.js";
+import { waitingCount } from "./approve-routes.js";
 import { KIND_WORDS, NOTHING, cropOf, dismiss, homeSession, markedCrop, readSpotState, requestNote, sendAllSpotted, sentAllLine, spotProjectCached, spottedLine, writeSpotState, type Finding } from "../watch/spotted.js";
 import { groupByApp, nightlyOnlyLine, outcomeWords, ranLine, readLastRun, readProgress } from "../watch/deploys.js";
 import { alreadyWatched, gate, journeyMeta, markSpace, originOf, spaceAnswer, spaceQuestion, withScheme } from "../watch/spaces.js";
@@ -871,6 +875,8 @@ export function watchRoutes(deps: WatchDeps) {
         sessions: list().length,
         // A run going now is a line in the header, in whichever project it is.
         live: live?.id ?? null, liveTitle: live?.title ?? null, liveProject,
+        // What an agent finished and laid out for the person: one row on the side, only when some wait.
+        toApprove: (() => { try { return waitingCount(deps.root, v.project); } catch { return 0; } })(),
       });
     }
     // Where a journey (or the session of one) sits in its project's run order, and what comes next.

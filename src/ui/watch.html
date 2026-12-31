@@ -267,6 +267,8 @@
   .home .mk { display:inline-block; width:16px; margin-right:8px; font-size:var(--small); font-weight:700; color:var(--muted); }
   .home .mk.fail { color:var(--fail); }
   .home .mk.chg { color:var(--amber-ink); }
+  .home .mk.ap { position:relative; height:1em; vertical-align:-1px; }
+  .home .mk.ap::before { content:""; position:absolute; left:3px; top:50%; width:8px; height:8px; margin-top:-4px; border-radius:50%; background:var(--amber); }
   .home .card { background:none; border-radius:0; padding:18px 0; gap:0; border-top:1px solid var(--line-dark); }
   .home .card .ct { font-weight:600; font-size:var(--body); }
   .home .card .cw { margin-top:4px; color:var(--muted); font-size:14px; line-height:1.45; }
@@ -1418,7 +1420,10 @@ function drawHome() {
   // Fixed since the last time it broke, while something else still needs a look: said once, quietly, under the problems.
   const fixedNow = need ? fixedLine(R, J) : '';
   const fixedRow = fixedNow ? `<div class="ins-row ok"><p class="ins-name"><span class="mk ok" aria-hidden="true">✓</span>${esc(fixedNow)}</p>${/^Fixed:/.test(fixedNow) ? '<div class="ins-moves"><button class="rt-quiet" type="button" data-showfix="">Show the fix</button></div>' : ''}</div>` : '';
-  side += `<div class="ins-list">${loud ? '' : P.card}${rows}${fixedRow}</div>`;
+  // What an agent finished and laid out for you to decide on: one row, one move, and nothing at all when none wait.
+  const nAp = Number(J.toApprove) || 0;
+  const apRow = nAp > 0 ? `<div class="ins-row ap" data-part="approve"><p class="ins-name"><span class="mk ap" aria-hidden="true"></span>${nAp} to approve</p><div class="ins-moves"><a class="rt-btn" id="approve" href="/watch/approve">Review</a></div></div>` : '';
+  side += `<div class="ins-list">${loud ? '' : P.card}${apRow}${rows}${fixedRow}</div>`;
   // Vandal, the thorough mode: one quiet move, under everything, so nothing above it moves when it comes and goes.
   // Only when nothing needs you: while something is broken or different, that is the one next move.
   // And only where Vandal can bend something: a project whose tests only look has nothing for it to try.
