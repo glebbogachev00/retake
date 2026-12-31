@@ -1,8 +1,8 @@
 /**
- * To approve, in the window (src/approve/store.ts): what an agent finished, laid out for the person to
- * decide on one item at a time.
+ * Screening (was "To approve"), in the window (src/approve/store.ts): what an agent finished, laid out for the
+ * person to decide on one item at a time.
  *
- *   GET  /watch/approve                  the page
+ *   GET  /watch/screening                the page (/watch/approve leads there)
  *   GET  /approve-files/<id>/<file>      an item's media: only files inside approve/<id>/
  *   GET  /api/approve[?project=]         { waiting, decided, sent } for that project's screen
  *   POST /api/approve/send               { decisions: [{ id, verdict, choice?, comment? }] }: the person's Send
@@ -39,11 +39,18 @@ export function waitingCount(root: string, project: string | null): number {
   return forProject(listItems(root).filter(isWaiting), chosen, all).length;
 }
 
+const fileUrl = (id: string, f: string) => `/approve-files/${id}/${f.split("/").map(encodeURIComponent).join("/")}`;
+
 function view(i: Item) {
   return {
     id: i.id, title: i.title, short: i.short ?? shortOf(i.title), what: i.what, look: i.look, made: i.made,
-    media: i.media.map((m) => ({ src: `/approve-files/${i.id}/${m.file.split("/").map(encodeURIComponent).join("/")}`, kind: mediaKind(m.file), caption: m.caption ?? null })),
-    ask: i.ask ?? null, decision: i.decision ?? null,
+    media: i.media.map((m) => ({
+      src: fileUrl(i.id, m.file), kind: mediaKind(m.file), caption: m.caption ?? null, file: m.file,
+      still: m.still ? fileUrl(i.id, m.still) : null, poster: m.poster ? fileUrl(i.id, m.poster) : null, url: m.url ?? null, width: m.width ?? null,
+    })),
+    ask: i.ask ?? null, decision: i.decision ?? null, project: i.project ?? null, release: i.release ?? null,
+    firstLook: i.firstLook ?? null,
+    changes: (i.changes ?? []).map((c) => ({ file: c.file, kept: fileUrl(i.id, c.kept), approved: c.approved })),
   };
 }
 
@@ -78,7 +85,9 @@ export function approveRoutes(deps: ApproveDeps) {
   /** The page and the media: no token, like the window's own pages. */
   function handlePage(req: http.IncomingMessage, res: http.ServerResponse, p: string): boolean {
     if (req.method !== "GET" && req.method !== "HEAD") return false;
-    if (p === "/watch/approve" || p === "/watch/approve/") {
+    // The old address leads to the new one, the #part kept by the browser.
+    if (p === "/watch/approve" || p === "/watch/approve/") { res.writeHead(302, { location: "/watch/screening" }); res.end(); return true; }
+    if (p === "/watch/screening" || p === "/watch/screening/") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
       res.end(page());
       return true;

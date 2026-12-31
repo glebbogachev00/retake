@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Retake · To approve</title>
+<title>Retake · Screening</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="/brand.css" />
 <script>try { const t = localStorage.getItem('retake-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <style>
-  /* To approve: what an agent finished, one item at a time (docs/approve.md). A row of dots across the top,
+  /* Screening (was To approve): what an agent finished, one item at a time (docs/approve.md). A row of dots across the top,
      one per item, filled by the verdict drafted for it; the item; three choices. Nothing is sent until Send,
      so any item can be opened again and changed. Retake's look (brand.css), light or dark as the Mac is. */
   * { box-sizing:border-box; }
@@ -132,6 +132,21 @@
   details.dec .media { margin-top:14px; }
   .when { font-size:13px; color:var(--muted); }
 
+  /* ---------- what Retake checked, one short line each, under See it ---------- */
+  .checks { margin-top:14px; max-width:820px; display:grid; gap:4px; }
+  .checks:empty { display:none; }
+  .check { font-size:14px; line-height:1.5; color:var(--muted); }
+  .check b { color:var(--ink); font-weight:600; }
+  .check.warn b { color:var(--amber-ink); }
+  .check.quiet { color:var(--faint); }
+  .kept-pair { margin-top:12px; }
+  .kept-pair figure:first-child { opacity:.92; }
+  /* the app or release an item belongs to, when the queue holds more than one */
+  .grp { margin:0 0 -12px; font-size:13.5px; font-weight:600; color:var(--muted); letter-spacing:-.01em; }
+  .lines .grp { margin:18px 4px 6px; }
+  .lines .grp:first-child { margin-top:12px; }
+  .media.n1 figure.page.still img { max-height:56vh; width:auto; }
+
   @media (max-width: 760px) {
     main { padding:12px 16px 0; }
     .place { margin-bottom:22px; }
@@ -168,8 +183,11 @@ const H = { 'content-type': 'application/json', 'x-retake-token': T };
 const app = document.getElementById('app');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // How a verdict reads: a change never carries a pick, and later is not a decision.
-const said1 = d => d.verdict === 'approved' ? `Approved${d.choice ? ` · ${d.choice}` : ''}` : d.verdict === 'change' ? 'Change requested' : 'Later';
-const DOTNAME = { approved: 'approved', change: 'change requested', later: 'later' };
+// Keep, Retake it, Later: the person's words for the three verdicts (stored as approved, change, later).
+const said1 = d => d.verdict === 'approved' ? `Kept${d.choice ? ` · ${d.choice}` : ''}` : d.verdict === 'change' ? 'Retake asked' : 'Later';
+const DOTNAME = { approved: 'kept', change: 'retake asked', later: 'later' };
+const M3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayOf = iso => { const d = new Date(iso); return `${d.getDate()} ${M3[d.getMonth()]}`; };
 
 let D = { waiting: [], decided: [], sent: null, project: null, projects: [] };
 let project = window.retakeProject ? window.retakeProject.get() : null;
@@ -198,16 +216,50 @@ const when = iso => { const d = new Date(iso); const M = ['Jan', 'Feb', 'Mar', '
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const andList = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
 
-function mediaHtml(media) {
+function mediaHtml(media, cls) {
   if (!media || !media.length) return '';
   const fig = m => {
     const cap = m.caption ? `<span>${esc(m.caption)}</span>` : '<span></span>';
-    if (m.kind === 'video') return `<figure><video src="${esc(m.src)}" controls muted playsinline loop preload="auto"></video>${m.caption ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
-    if (m.kind === 'image') return `<figure><a class="pic" href="${esc(m.src)}" target="_blank" rel="noopener"><img src="${esc(m.src)}" alt="${esc(m.caption || '')}"></a>${m.caption ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
-    return `<figure class="page"><iframe src="${esc(m.src)}" sandbox="allow-scripts allow-forms" title="${esc(m.caption || 'The page')}"></iframe><figcaption>${cap}<a href="${esc(m.src)}" target="_blank" rel="noopener">Open in its own tab</a></figcaption></figure>`;
+    // A video loads only when played: its first frame stands in until then.
+    if (m.kind === 'video') return `<figure><video src="${esc(m.src)}"${m.poster ? ` poster="${esc(m.poster)}"` : ''} controls muted playsinline loop preload="${m.poster ? 'none' : 'metadata'}"></video>${m.caption ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
+    if (m.kind === 'image') return `<figure><a class="pic" href="${esc(m.src)}" target="_blank" rel="noopener"><img src="${esc(m.src)}" alt="${esc(m.caption || '')}" decoding="async"></a>${m.caption ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
+    // A page an agent made shows as a still of it, quick to judge; the live page is one quiet link away.
+    if (m.still) return `<figure class="page still"><a class="pic" href="${esc(m.still)}" target="_blank" rel="noopener"><img src="${esc(m.still)}" alt="${esc(m.caption || 'The page')}" decoding="async"></a><figcaption>${cap}<a href="${esc(m.src)}" target="_blank" rel="noopener">Open it live</a></figcaption></figure>`;
+    return `<figure class="page"><iframe src="${esc(m.src)}" sandbox="allow-scripts allow-forms" title="${esc(m.caption || 'The page')}"></iframe><figcaption>${cap}<a href="${esc(m.src)}" target="_blank" rel="noopener">Open it live</a></figcaption></figure>`;
   };
-  return `<div class="media ${media.length === 1 ? 'n1' : media.length === 2 ? 'n2' : 'many'}">${media.map(fig).join('')}</div>`;
+  return `<div class="media ${media.length === 1 ? 'n1' : media.length === 2 ? 'n2' : 'many'}${cls ? ' ' + cls : ''}">${media.map(fig).join('')}</div>`;
 }
+
+/** What Retake checked before this reached you: one short line each. */
+function checksHtml(it) {
+  const f = it.firstLook, out = [];
+  for (const c of it.changes || []) out.push(`<p class="check warn"><b>Changes something you kept on ${esc(dayOf(c.approved))}.</b> What you kept is beside the new one.</p>`);
+  if (!f || f.state === 'none') out.push('<p class="check quiet">Not checked by a first-time look</p>');
+  else if (f.state === 'pending') out.push('<p class="check quiet">A first-time look is on its way…</p>');
+  else if (f.unclear) out.push(`<p class="check warn"><b>Unclear to a first-time look.</b> It read it as: ${esc(f.reading)}</p>`);
+  else out.push(`<p class="check"><b>A first-time look:</b> ${esc(f.reading)}</p>`);
+  return out.join('');
+}
+
+/** A still that changes something kept: the kept one beside the new one; the other media as they are. */
+function seeMedia(it) {
+  const changed = new Map((it.changes || []).map(c => [c.file, c]));
+  const pairs = (it.media || []).filter(m => changed.has(m.file)).map(m => { const c = changed.get(m.file); return mediaHtml([{ kind: 'image', src: c.kept, caption: `What you kept, ${dayOf(c.approved)}` }, { ...m, caption: `Now${m.caption ? ` · ${m.caption}` : ''}` }], 'kept-pair'); }).join('');
+  return pairs + mediaHtml((it.media || []).filter(m => !changed.has(m.file)));
+}
+
+// ---- groups: by release, and by app when the queue holds more than one ----
+const norm = s => String(s || '').trim().toLowerCase();
+function groupOf(it) {
+  if (it.release) return { key: 'r:' + it.release, name: it.release, head: `${it.release} · Screening before release`, release: true };
+  const p = D.project, known = (D.projects || []).find(x => norm(x.id) === norm(it.project) || norm(x.name) === norm(it.project));
+  const mine = !it.project || (p && (norm(it.project) === norm(p.id) || norm(it.project) === norm(p.name)));
+  const name = mine ? (p ? p.name : '') : known ? known.name : it.project;
+  return { key: 'p:' + norm(mine ? '' : name), name, head: name, release: false };
+}
+const groups = () => { const seen = new Map(); D.waiting.forEach(it => { const g = groupOf(it); if (!seen.has(g.key)) seen.set(g.key, g); }); return [...seen.values()]; };
+/** A heading for the item's group: always for a release, for an app only when more than one app waits. */
+const groupHead = it => { const g = groupOf(it); return g.release || groups().length > 1 ? g.head : ''; };
 
 /** The rail: a dot for each item with its short name, and Send once every one has a verdict. No count: the rail shows it. */
 function place() {
@@ -219,8 +271,10 @@ function place() {
 
 /** What this page is and what to do, said first and once. */
 function intro() {
-  const n = D.waiting.length, on = D.project && D.project.name ? ` in ${D.project.name}` : '';
-  return `<header class="intro"><span class="rt-label k">To approve</span><h2>${n === 1 ? 'One thing' : `${n} things`} to check${esc(on)}</h2><p>Your agent made these. Look at each one, then approve it, ask for a change, or leave it for later. Nothing reaches your agent until you send.</p></header>`;
+  const n = D.waiting.length, gs = groups();
+  const names = gs.map(g => g.name).filter(Boolean);
+  const on = names.length ? ` in ${andList(names)}` : '';
+  return `<header class="intro"><span class="rt-label k">Screening</span><h2>${n === 1 ? 'One thing' : `${n} things`} to check${esc(on)}</h2><p>This is what’s done. Keep what’s right, and retake what isn’t. Nothing reaches your agent until you send.</p></header>`;
 }
 
 function foot() {
@@ -231,18 +285,19 @@ function itemHtml() {
   const it = D.waiting[V.at];
   const d = draftOf(it), v = d.verdict || '';
   // A question: each answer is its own Approve, so there is no Approve and then a pick.
-  const ask = it.ask ? `<section class="ask" id="ask"><h2>${esc(it.ask.question)}</h2><div class="choices" role="group" aria-label="${esc(it.ask.question)}">${it.ask.choices.map((c, i) => `<button class="rt-btn" type="button" data-approve="${esc(c)}" aria-pressed="${v === 'approved' && d.choice === c}">Approve: ${esc(c)}<kbd>${i + 1}</kbd></button>`).join('')}</div></section>` : '';
+  const ask = it.ask ? `<section class="ask" id="ask"><h2>${esc(it.ask.question)}</h2><div class="choices" role="group" aria-label="${esc(it.ask.question)}">${it.ask.choices.map((c, i) => `<button class="rt-btn" type="button" data-approve="${esc(c)}" aria-pressed="${v === 'approved' && d.choice === c}">Keep: ${esc(c)}<kbd>${i + 1}</kbd></button>`).join('')}</div></section>` : '';
   const comment = commenting ? `<section class="comment" id="comment"><label for="note">What should change?</label><textarea id="note" placeholder="Say it the way you would to your agent.">${esc(d.comment || '')}</textarea></section>` : '';
   const look = it.look && it.look.length ? `<section class="look"><ul>${it.look.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>` : '';
-  const seeIt = look || (it.media && it.media.length) ? `<span class="part">See it</span>${look}${mediaHtml(it.media)}` : '';
+  const seeIt = look || (it.media && it.media.length) ? `<span class="part">See it</span>${look}<div class="checks" id="checks">${checksHtml(it)}</div>${seeMedia(it)}` : '';
   const pressed = x => v === x ? ' aria-pressed="true"' : ' aria-pressed="false"';
   const moves = commenting
-    ? `<div class="moves"><button class="rt-btn go" type="button" id="saveChange">Ask for this change<kbd>⌘↵</kbd></button><button class="rt-quiet" type="button" id="cancelChange">Cancel</button></div>`
-    : `<div class="moves">${it.ask ? '' : `<button class="rt-btn ${v ? '' : 'go '}v-approved" type="button" data-v="approved"${pressed('approved')}>Approve<kbd>A</kbd></button>`}<button class="rt-btn v-change" type="button" data-v="change"${pressed('change')}>Change<kbd>C</kbd></button><button class="rt-btn v-later" type="button" data-v="later"${pressed('later')}>Later<kbd>L</kbd></button></div>`;
-  const yours = !commenting && v === 'change' && d.comment ? `<p class="said">Your change: “${esc(d.comment)}”</p>` : '';
+    ? `<div class="moves"><button class="rt-btn go" type="button" id="saveChange">Retake it with this note<kbd>⌘↵</kbd></button><button class="rt-quiet" type="button" id="cancelChange">Cancel</button></div>`
+    : `<div class="moves">${it.ask ? '' : `<button class="rt-btn ${v ? '' : 'go '}v-approved" type="button" data-v="approved"${pressed('approved')}>Keep<kbd>K</kbd></button>`}<button class="rt-btn v-change" type="button" data-v="change"${pressed('change')}>Retake it<kbd>R</kbd></button><button class="rt-btn v-later" type="button" data-v="later"${pressed('later')}>Later<kbd>L</kbd></button></div>`;
+  const yours = !commenting && v === 'change' && d.comment ? `<p class="said">Your note: “${esc(d.comment)}”</p>` : '';
   const later = it.decision && it.decision.verdict === 'later' ? `<p class="note-later">Left for later ${esc(when(it.decision.at))}</p>` : '';
   const sec = (label, body) => `<section class="sec"><span class="part">${label}</span><div class="body">${body}</div></section>`;
-  return `<article class="fade" id="item" data-id="${esc(it.id)}">${sec('What changed', `<h1>${esc(it.title)}</h1><p class="what">${esc(it.what)}</p>${later}`)}${ask ? sec('Your call', ask) : ''}${comment ? sec('Your change', comment) : ''}${seeIt ? sec('See it', seeIt.replace('<span class="part">See it</span>', '')) : ''}
+  const head = groupHead(it);
+  return `<article class="fade" id="item" data-id="${esc(it.id)}">${head ? `<p class="grp" id="grp">${esc(head)}</p>` : ''}${sec('What changed', `<h1>${esc(it.title)}</h1><p class="what">${esc(it.what)}</p>${later}`)}${ask ? sec('Your call', ask) : ''}${comment ? sec('Your note', comment) : ''}${seeIt ? sec('See it', seeIt.replace('<span class="part">See it</span>', '')) : ''}
     <div class="bar" id="bar">${commenting ? '' : `<span class="part">${ask ? 'Or' : 'Your call'}</span>`}${moves}${yours}<p class="said${bad ? ' bad' : ''}" id="said" role="status">${esc(said)}</p></div></article>`;
 }
 
@@ -259,7 +314,8 @@ function sendWords() {
 }
 
 function sendHtml() {
-  const lines = D.waiting.map((it, i) => { const d = draftOf(it); return `<button class="line" type="button" data-go="${i}"><span class="dot ${d.verdict}" aria-hidden="true"></span><span class="t">${esc(it.title)}</span><span class="v ${d.verdict}">${esc(said1(d))}</span>${d.verdict === 'change' && d.comment ? `<span class="c"><q>${esc(d.comment)}</q></span>` : ''}</button>`; }).join('');
+  let last = null;
+  const lines = D.waiting.map((it, i) => { const d = draftOf(it), h = groupHead(it), g = h && h !== last ? `<p class="grp">${esc(h)}</p>` : ''; last = h || last; return `${g}<button class="line" type="button" data-go="${i}"><span class="dot ${d.verdict}" aria-hidden="true"></span><span class="t">${esc(it.title)}</span><span class="v ${d.verdict}">${esc(said1(d))}</span>${d.verdict === 'change' && d.comment ? `<span class="c"><q>${esc(d.comment)}</q></span>` : ''}</button>`; }).join('');
   return `<section class="fade" id="send"><h1>Your decisions</h1><p class="sub">Open any of them to change it before you send.</p><div class="lines">${lines}</div>
     <div class="end"><button class="rt-btn go" type="button" id="sendBtn"${sending ? ' disabled' : ''}>${esc(sendWords())}</button></div><p class="said${bad ? ' bad' : ''}" id="said" role="status">${esc(said)}</p></section>`;
 }
@@ -274,14 +330,14 @@ function sentHtml() {
 }
 
 function emptyHtml() {
-  return `<section class="fade" id="empty"><h1>Nothing to approve.</h1><p class="sub">When your agent finishes something for you to decide on, it shows here.</p><div class="end"><a class="rt-btn" href="/watch">Back to Watch</a></div></section>`;
+  return `<section class="fade" id="empty"><h1>Nothing to look at.</h1><p class="sub">When your agent finishes something for you to decide on, it shows here.</p><div class="end"><a class="rt-btn" href="/watch">Back to Watch</a></div></section>`;
 }
 
 function decidedHtml() {
   // Closed to start with, one open at a time: each with its line, the words sent with it, and its media.
   const rows = D.decided.map(it => { const d = it.decision; return `<details class="dec" data-id="${esc(it.id)}"><summary class="line"><span class="dot ${d.verdict}" aria-hidden="true"></span><span class="t">${esc(it.title)}</span><span class="v ${d.verdict}">${esc(said1(d))} · <span class="when">${esc(when(d.at))}</span></span></summary>
-    <div class="body"><p class="what">${esc(it.what)}</p>${d.comment ? `<p class="said-c"><q>${esc(d.comment)}</q></p>` : ''}${mediaHtml(it.media)}</div></details>`; }).join('');
-  const back = D.waiting.length ? `<a class="back" href="#" id="backTo">← To approve (${D.waiting.length})</a>` : `<a class="back" href="/watch">← Watch</a>`;
+    <div class="body"><p class="what">${esc(it.what)}</p>${d.comment ? `<p class="said-c"><q>${esc(d.comment)}</q></p>` : ''}${seeMedia(it)}</div></details>`; }).join('');
+  const back = D.waiting.length ? `<a class="back" href="#" id="backTo">← Screening (${D.waiting.length})</a>` : `<a class="back" href="/watch">← Watch</a>`;
   return `<section class="fade" id="decided">${back}<h1>Decided</h1><div class="lines">${rows}</div></section><p class="foot none"></p>`;
 }
 
@@ -329,7 +385,7 @@ function choose(v, choice) {
 function saveChange() {
   const it = D.waiting[V.at], t = document.getElementById('note');
   const words = t ? t.value.trim() : '';
-  if (!words) { said = 'Say what should change, then press Ask for this change.'; bad = true; draw(); const n = document.getElementById('note'); if (n) n.focus({ preventScroll: true }); return; }
+  if (!words) { said = 'Say what should change, then press Retake it with this note.'; bad = true; draw(); const n = document.getElementById('note'); if (n) n.focus({ preventScroll: true }); return; }
   setDraft(it, { verdict: 'change', comment: words, choice: undefined });
   commenting = false;
   advance();
@@ -382,8 +438,8 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') { e.preventDefault(); if (at > 0) go(at - 1); return; }
   if (V.kind !== 'item') return;
   const it = D.waiting[V.at], key = e.key.toLowerCase();
-  if (key === 'a') { e.preventDefault(); choose('approved'); }
-  else if (key === 'c') { e.preventDefault(); choose('change'); }
+  if (key === 'k') { e.preventDefault(); choose('approved'); }
+  else if (key === 'r') { e.preventDefault(); choose('change'); }
   else if (key === 'l') { e.preventDefault(); choose('later'); }
   else if (it.ask && /^[1-4]$/.test(key) && it.ask.choices[Number(key) - 1]) { e.preventDefault(); choose('approved', it.ask.choices[Number(key) - 1]); }
 });
@@ -393,6 +449,9 @@ async function load(quiet) {
   const j = await r.json();
   const before = D.waiting.map(x => x.id).join();
   D = { waiting: j.waiting || [], decided: j.decided || [], sent: j.sent || null, project: j.project, projects: j.projects || [] };
+  // Group by group: each app's (or release's) items next to each other, in the order the groups first came.
+  const order = new Map(); D.waiting.forEach(it => { const k = groupOf(it).key; if (!order.has(k)) order.set(k, order.size); });
+  D.waiting = D.waiting.map((it, i) => [it, i]).sort((a, b) => order.get(groupOf(a[0]).key) - order.get(groupOf(b[0]).key) || a[1] - b[1]).map(x => x[0]);
   if (window.retakeProject && D.projects.length && D.project) window.retakeProject.draw(D.projects, D.project.id, id => { project = id; V = { kind: 'item', at: 0 }; justSent = null; load(); });
   if (quiet) return before !== D.waiting.map(x => x.id).join();
   if (location.hash === '#decided' && D.decided.length) V = { kind: 'decided' };
@@ -410,6 +469,19 @@ addEventListener('focus', async () => {
     draw();
   }
 });
+// A first-time look still on its way shows when it is ready: only its line changes, nothing else moves.
+setInterval(async () => {
+  if (document.hidden || commenting || sending || !D.waiting.some(it => it.firstLook && it.firstLook.state === 'pending')) return;
+  try {
+    const r = await fetch('/api/approve' + (project ? '?project=' + encodeURIComponent(project) : ''), { headers: H });
+    const j = await r.json();
+    const byId = new Map((j.waiting || []).map(x => [x.id, x]));
+    D.waiting.forEach(it => { const n = byId.get(it.id); if (n) it.firstLook = n.firstLook; });
+    const cur = V.kind === 'item' && D.waiting[V.at], box = document.getElementById('checks');
+    if (cur && box) box.innerHTML = checksHtml(cur);
+  } catch (e) {}
+}, 4000);
+
 // Each picture's shape, once it loads, sets how wide it sits beside the others (see .media).
 const shape = (e) => {
   const m = e.target, f = m && m.closest && m.closest('figure');
