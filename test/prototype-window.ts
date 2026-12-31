@@ -31,9 +31,9 @@ export function answer(working = false) {
 }
 
 /** Routes the window's page and its answers onto a page; returns the POSTs it makes, in order. */
-export async function serveWindow(page: Page, o: { working?: boolean } = {}) {
+export async function serveWindow(page: Page, o: { working?: boolean; extra?: Record<string, unknown> } = {}) {
   const posts: string[] = [];
-  const J = answer(o.working);
+  const J = { ...answer(o.working), ...(o.extra ?? {}) };
   const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
   await page.route(`${BASE}/**`, (route: Route) => {
     const u = new URL(route.request().url());
