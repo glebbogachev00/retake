@@ -236,6 +236,13 @@ nav.subnav { border-bottom:1.5px solid var(--ink); }
 .rt-call.right { right:calc(100% - var(--x) + 4px); }
 .rt-plate-foot { padding:14px 16px 0; font:500 12px/1.5 var(--mono); letter-spacing:.02em; color:var(--muted); }
 .rt-plate.all-passed .rt-segs { display:none; }
+/* The names of what needs you, each under its own segment; a single line under the bar when segments are narrow. */
+.rt-names { display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); gap:4px; margin:10px 16px 0; }
+.rt-name { min-width:0; font-size:13px; font-weight:650; line-height:1.3; color:var(--ink); overflow-wrap:break-word; }
+.rt-name.broke { color:var(--fail); } .rt-name.chg, .rt-name.going { color:var(--amber-ink); } .rt-name.fixed { color:var(--pass); }
+.rt-names.list { display:flex; flex-wrap:wrap; gap:4px 16px; }
+.rt-names.list .rt-name { grid-column:auto !important; display:inline-flex; align-items:center; gap:7px; white-space:nowrap; }
+.rt-names.list .rt-name::before { content:""; width:8px; height:8px; border-radius:2px; background:currentColor; }
 .rt-plate.all-passed .rt-read { padding-bottom:0; }
 
 /* ---------- film: a collection of runs, takes, videos or screens, as a contact sheet ----------

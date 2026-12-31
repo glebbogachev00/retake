@@ -1921,7 +1921,8 @@ function dressHome(P) {
     const read = going ? el('div', 'rt-read', `<b>${doneNow.size}</b><span>of ${going.total} checked</span>`) : el('div', 'rt-read', `<b>${held}</b><span>of ${ran.length} passed</span>`);
     const bar = el('div', 'rt-segs');
     bar.style.setProperty('--n', String(s.tests.length));
-    const calls = el('div', 'rt-calls');
+    const names = el('div', 'rt-names');
+    names.style.setProperty('--n', String(s.tests.length));
     const named = ((side.querySelector('.verdict-name') || side.querySelector('.card.loud .ct') || {}).textContent || '').replace(/^[✓✕△]\s*/, '').trim();
     let row = 0;
     // Three or more lines on one plate: each label is the test's name only (its frame on the film says what happened),
@@ -1936,22 +1937,22 @@ function dressHome(P) {
       // What happened, in the run's own words: why it broke or what now reads differently, never the caption again.
       const why = (t.happened || '').replace(/\.$/, '');
       const what = k === 'going' ? 'checking now' : k === 'fixed' ? 'passes again' : why ? why.replace(/^./, (c) => c.toLowerCase()) : (said(t) || (k === 'broke' ? 'Broke' : 'Looks different')).replace(/^./, (c) => c.toLowerCase());
-      const x = (i + 0.5) / s.tests.length * 100;
-      // The test the verdict is about is named only: the verdict above already says what happened to it.
-      const c = el('span', `rt-call ${k}`, t.title === named || many ? `<b>${esc(t.title)}</b>` : `<b>${esc(t.title)}</b>: ${esc(what)}`);
-      const line = el('span', `rt-lead ${k}`);
-      for (const e of [c, line]) e.style.setProperty('--x', `${x}%`);
+      // Each name sits right under its own segment, like a label on a ruler: no lines to follow. What happened to it
+      // is said on its frame in the film, once.
+      const nm = el('span', `rt-name ${k}`, esc(t.title));
+      nm.style.gridColumn = String(i + 1);
       row++;
-      calls.append(line, c);
+      names.appendChild(nm);
     });
     const foot = el('div', 'rt-plate-foot', going ? '' : [secs ? `Took ${esc(took(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · '));
     plate.append(band, read, bar);
-    if (row) plate.appendChild(calls);
+    if (row) plate.appendChild(names);
     if (foot.textContent) plate.appendChild(foot);
     // When nothing needs you, the reading says it all: no bar of segments that all look the same.
     if (!row && !notRun && !s.working) plate.classList.add('all-passed');
     marks.before(plate);
-    if (row) lay(calls);
+    // Segments too narrow for their names (many tests): the names go on one line under the bar instead.
+    if (row && [...names.children].some((n) => n.scrollWidth > n.clientWidth + 1 || n.getBoundingClientRect().height > 40)) names.classList.add('list');
   }
 }
 
