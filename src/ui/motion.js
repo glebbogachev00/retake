@@ -353,6 +353,13 @@
           e.innerHTML = glyph(x.kind) + '<span></span>';
           e.lastChild.textContent = x.words;
           Object.assign(e.style, { left: px(x.box.left + x.box.width / 2), top: px(x.box.top + 10), maxWidth: px(Math.max(80, x.box.width - 24)) });
+          // Never over an arrow (it has just pressed something near the top): just below it instead.
+          const r = e.getBoundingClientRect();
+          for (const c of [single, ...sides]) {
+            if (!isOn(c)) continue;
+            const a = c.getBoundingClientRect();
+            if (a.right > r.left - 6 && a.left < r.right + 6 && a.bottom > r.top - 6 && a.top < r.bottom + 6) e.style.top = px(Math.max(x.box.top + 10, at(c).top + a.height + 8));
+          }
           void e.offsetWidth;
           e.classList.add('on');
           return e;

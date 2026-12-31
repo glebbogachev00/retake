@@ -480,7 +480,9 @@ export function wentOf(s: StepRecord, all: StepRecord[]): { kind: "reload" | "na
     else if (a.kind === "nav" && (a.how === "back" || a.how === "forward")) { out.push({ kind: "back", words: `${a.how === "forward" ? "Forward" : "Back"} to ${placeWords(a.url, from)}` }); from = a.url; }
     else if (a.kind === "nav" && from && page(a.url) !== page(from)) { out.push({ kind: "nav", words: `Opened ${placeWords(a.url, from)}` }); from = a.url; }
   }
-  return out.slice(0, 4);
+  // Passing through pages on the way (a link that redirects, two screens in one step): only where it ended is said.
+  const lastMove = out.map((x) => x.kind === "nav" || x.kind === "back").lastIndexOf(true);
+  return out.filter((x, i) => (x.kind !== "nav" && x.kind !== "back") || i === lastMove).slice(0, 4);
 }
 
 const capFirst = (t: string) => t ? t[0].toUpperCase() + t.slice(1) : t;
@@ -1105,10 +1107,11 @@ async function press(by, tok) {
 const winBox = (k) => RetakeMotion.rectIn($('stage'), $(k + 'Shell').querySelector('.appbody'));
 // The page arriving, as the run recorded it: a reload is pressed, dips and says so as the new picture comes
 // in; a new page, back or a new tab says where it went. Both windows together where both did it.
-async function arrive(s, tok) {
+async function arrive(s, tok, landed) {
   const went = (k) => (s[k] && !s[k].absent && s[k].went) || [];
   const reloads = slots.filter((k) => went(k).some((w) => w.kind === 'reload'));
-  const swap = () => { MO.clear({ fade: true }); return Promise.all(slots.map((k) => picture(k, s[k], true, tok))); };
+  // The new pictures in, and their words and marks with them (\`landed\`), before anything is said over them.
+  const swap = async () => { MO.clear({ fade: true }); await Promise.all(slots.map((k) => picture(k, s[k], true, tok))); if (!MO.alive(tok)) throw RetakeMotion.CANCEL; landed(); };
   if (reloads.length) {
     const wins = reloads.map((k) => ({ side: slots.indexOf(k), box: winBox(k) }));
     const seam = reloads.length > 1 ? MO.seam($('beforeShell'), $('afterShell'), wins.map((w) => ({ left: w.box.left + MT.reloadAt[0], top: w.box.top + MT.reloadAt[1] }))) : null;
@@ -1175,10 +1178,8 @@ async function playStep(i, tok) {
   step = i;
   // The result: the new pictures ready under the old ones, which fade out over them (a reload pressed and shown
   // as one, a new page said by where it went); then what changed is marked.
-  await arrive(s, tok);
+  await arrive(s, tok, () => { frames(i); stops[i].classList.add('past'); });
   if (!MO.alive(tok)) throw RetakeMotion.CANCEL;
-  frames(i);
-  stops[i].classList.add('past');
   const reading = MO.read(readTargets(i, pressed), tok);
   if (i === V.diffAt) { await wait(300, tok); spot(i, true); await wait(DIFF - 300, tok); }
   else await wait(HOLD, tok);

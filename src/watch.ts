@@ -390,14 +390,24 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
   /** An act into the step it happened in, in time order: typing is sent once it stops, by when the next step may
       have begun, so it goes to the step whose time it began in. */
   const place = <K extends "acts" | "pages">(key: K, act: NonNullable<StepRecord[K]>[number]) => {
-    // Before the first step (or while the session is still starting) there is no step to keep it with.
-    try { if (!current || ended) return false; } catch { return false; }
-    const s = act.t < current.t ? ([...steps].reverse().find((x) => x.t <= act.t) ?? current) : current;
+    // Before the first step (or while the session is still starting) there is no step to keep it with. Between
+    // two steps (typing is sent once it has stopped) it goes to the step it began in.
+    let cur: StepRecord | null = null;
+    try { if (ended) return false; cur = current; } catch { return false; }
+    const s = cur && act.t >= cur.t ? cur : [...steps].reverse().find((x) => x.t <= act.t) ?? cur;
+    if (!s) return false;
     const list = (s[key] ??= [] as never) as { t: number }[];
+    // Typing that paused for a moment and went on in the same field is one act: what it ended with, from when it began.
+    const prev = list[list.length - 1] as StepAct | undefined, a = act as StepAct;
+    if (a.kind === "type" && prev?.kind === "type" && prev.x === a.x && prev.y === a.y && prev.t <= a.t) {
+      prev.text = a.text; if (a.secret) prev.secret = true;
+      if (s !== cur) writeSteps(dir, steps);
+      return true;
+    }
     if (list.length >= 12) return false;
     const at = list.findIndex((x) => x.t > act.t);
     if (at < 0) list.push(act); else list.splice(at, 0, act);
-    if (s !== current) writeSteps(dir, steps);
+    if (s !== cur) writeSteps(dir, steps);
     return true;
   };
   // What each step touches, kept with the step: where it was pressed, the box of what was pressed,

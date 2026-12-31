@@ -2243,7 +2243,9 @@ function wentWords(y, prev) {
     else if (a.kind === 'nav' && (a.how === 'back' || a.how === 'forward')) { out.push({ kind: 'back', words: (a.how === 'forward' ? 'Forward' : 'Back') + ' to ' + place(a.url, from) }); from = a.url; }
     else if (a.kind === 'nav' && from && page(a.url) !== page(from)) { out.push({ kind: 'nav', words: 'Opened ' + place(a.url, from) }); from = a.url; }
   }
-  return out.slice(0, 4);
+  // Passing through pages on the way: only where it ended is said.
+  const lastMove = out.map(x => x.kind === 'nav' || x.kind === 'back').lastIndexOf(true);
+  return out.filter((x, i) => (x.kind !== 'nav' && x.kind !== 'back') || i === lastMove).slice(0, 4);
 }
 function markLayer(stage, media) {
   const L = document.createElement('div');
@@ -2753,7 +2755,7 @@ async function runPage() {
     stage.querySelector('.empty')?.remove(); stage.querySelector('.poster')?.remove(); stage.classList.remove('starting');
     stage.insertAdjacentHTML('afterbegin', `<img class="still" id="still" alt="">`);
     stage.insertAdjacentHTML('afterend', `<div class="stillbar"><button class="pl-ic" id="stillpp" type="button" aria-label="Pause"></button><p class="stillcap" id="stillcap" aria-live="polite"></p><span class="stillnote">${esc(o.note || 'Pictures only: this run kept no video')}</span></div>`);
-    let k = 0, t = null, playing = auto;
+    let k = 0, t = null, playing = auto, walkOn = null;
     const PER = 4000;
     const layer = markLayer(stage, $('still'));
     const PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>';
@@ -2766,16 +2768,20 @@ async function runPage() {
       $('stillcap').textContent = `Step ${y.n} of ${steps.length}: ${stepWords(y.intent)}${y.result === 'fail' ? ' · broke here' : ''}`;
       $('rsteps').querySelectorAll('.row.step').forEach(r => { const fold = r.classList.contains('fold'); r.classList.toggle('playing', fold ? foldNs.includes(y.n) : +r.dataset.n === y.n); r.classList.toggle('ahead', !fold && +r.dataset.n > y.n); });
       const ready = () => {
-        // The problem: boxed and said, and it waits here.
-        if (M && y.n === M.n) { playing = false; auto = false; clearTimeout(t); pp(); layer.show(M); return; }
+        // The page this picture is of, arriving (a reload, a new page, back, a new tab), said as it comes in.
+        layer.arrive(wentWords(y, steps[steps.findIndex(z => z.n === y.n) - 1]));
+        // The problem: boxed and said, and it waits here; Play goes on from it with what the next step did here.
+        if (M && y.n === M.n) { playing = false; auto = false; clearTimeout(t); pp(); layer.show(M); walkOn = walkNext; return; }
+        walkNext();
+      };
+      const walkNext = () => {
+        walkOn = null;
         // What the next step pressed on this screen, where it pressed it, as it was recorded.
         const nx = steps[steps.findIndex(z => z.n === y.n) + 1];
         // A press further down a long page is moved by how far the page had scrolled since this picture;
         // one that is not on this picture is not shown.
         const on = a => { const dy = a.scroll && y.scroll ? a.scroll.y - y.scroll.y : 0, dx = a.scroll && y.scroll ? a.scroll.x - y.scroll.x : 0; return { ...a, x: a.x + dx, y: a.y + dy }; };
         const acts = nx && Array.isArray(nx.acts) ? nx.acts.filter(a => a && typeof a.x === 'number' && typeof a.y === 'number').map(on).filter(a => a.x >= 0 && a.x <= 1 && a.y >= 0 && a.y <= 1) : [];
-        // The page this picture is of, arriving (a reload, a new page, back, a new tab), said as it comes in.
-        layer.arrive(wentWords(y, steps[steps.findIndex(z => z.n === y.n) - 1]));
         // On the motion's clock: paused, it waits for Play. Every act, in order; a reload the next step made is
         // pressed last, on its small control.
         const reload = !!(nx && Array.isArray(nx.pages) && nx.pages.some(a => a && a.kind === 'reload'));
@@ -2786,7 +2792,7 @@ async function runPage() {
     const pp = () => { $('stillpp').innerHTML = playing ? PAUSE : PLAY; $('stillpp').setAttribute('aria-label', playing ? 'Pause' : 'Play'); };
     const tick = () => { if (!playing || at !== i) return; if (k + 1 < shots.length) { show(k + 1); t = setTimeout(tick, PER / rate); } else nextUp(); };
     // Play from the problem goes on past it; a problem only ever stops it once.
-    $('stillpp').onclick = () => { playing = !playing; auto = playing; clearTimeout(t); pp(); if (playing) layer.resume(); else layer.pause(); if (playing) { if (M && shots[k] && shots[k].n === M.n) { M = null; layer.hide(); } t = setTimeout(tick, PER / rate); } };
+    $('stillpp').onclick = () => { playing = !playing; auto = playing; clearTimeout(t); pp(); if (playing) layer.resume(); else layer.pause(); if (playing) { if (M && shots[k] && shots[k].n === M.n) { M = null; layer.hide(); if (walkOn) walkOn(); } t = setTimeout(tick, PER / rate); } };
     $('rsteps').onclick = e => { const r = e.target.closest('[data-n]'); if (!r) return; const n = r.classList.contains('fold') ? foldNs.at(-1) : +r.dataset.n; const j = shots.findIndex(y => y.n === n); if (j < 0) return; playing = false; auto = false; clearTimeout(t); pp(); show(j); };
     // It opens on the problem when there is one, else on the first picture.
     const start = o.startN != null && shots.some(y => y.n >= o.startN) ? shots.findIndex(y => y.n >= o.startN) : M ? Math.max(0, shots.findIndex(y => y.n === M.n)) : 0;
