@@ -33,7 +33,7 @@ Someone pasted this link and wants demos recorded. Do this, in order, and say wh
 1. `npm install -g retake-demos` (Node 20+; ffmpeg is bundled, Chromium downloads once).
 2. Make a workspace and set up from inside it: `mkdir -p ~/retake-demos && cd ~/retake-demos && retake install`. This creates `demos/` and `outputs/`, registers Retake's tools with Claude Code and installs its skill, and prints the config for Codex/Cursor — apply it if that is what you are.
 3. **Your tools arrive at your next session.** For this one, drive Retake from the CLI exactly as [`AGENTS.md`](AGENTS.md) describes (`validate → dry → run → check`). Tell the person: "Restart me after this and I'll have Retake's tools directly."
-4. Start the window for them — `retake ui` in the workspace — and give them the link: http://localhost:4310. That is where the video, stills and proof log appear.
+4. Start the window for them — `retake ui` in the workspace — and give them the link: http://localhost:4310/demos. That is where the video, stills and proof log appear.
 5. If they did not say what to record, ask one question: which app (URL) and what to show. If the app needs a login, read the "Behind a login" section below — you never handle the password yourself.
 6. Read [`skill/SKILL.md`](skill/SKILL.md) once: it is the method (order of operations, failures as text, when to stop) and it is what Claude Code loads automatically after step 2.
 
@@ -59,7 +59,7 @@ retake install
 
 `retake install` makes the folder a workspace (`demos/`, `outputs/`, `.env`, and the `.gitignore` lines), downloads Chromium, registers the tools with Claude Code, installs its *recording-product-demos* skill, and prints the config for Codex. Restart your agent afterwards because agents load tools at the start of a session.
 
-Start `retake ui` and open http://localhost:4310. On an empty workspace, Retake asks only for:
+Start `retake ui` and open http://localhost:4310/demos. On an empty workspace, Retake asks only for:
 
 1. the public or localhost URL;
 2. a look at the colours and logo it read from your site;
@@ -77,7 +77,7 @@ If you already have demos, ask your agent directly:
 
 > Record a demo of my app at localhost:3000 showing a new user creating their first project.
 
-and in another terminal, `retake ui` → http://localhost:4310 to watch it happen. The agent reports its plan and progress there; the video, stills and receipts land there when it's done.
+and in another terminal, `retake ui` → http://localhost:4310/demos to watch it happen. The agent reports its plan and progress there; the video, stills and receipts land there when it's done.
 
 Not sure what to request? Use [How to prompt an agent to use Retake](docs/prompting-retake.md) to choose the recording type, format, voice, music, camera, branding, privacy rules, and delivery checks.
 

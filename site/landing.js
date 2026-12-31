@@ -46,7 +46,7 @@
 };
   const setup = {
     prompt: { label: 'Paste this into your coding agent', code: 'Set up Retake from https://github.com/glebbogachev00/retake in this project and open its local UI. Use the first-run questions to collect the app URL and workflow. Dry-run the flow, record a silent preview, and show me the video and local review link. Wait for my review before making corrections or adding narration. Keep secrets out of chat. Do not commit or deploy anything.', hint: 'The first preview is a starting point. Watch it and tell your agent what to change.' },
-    cli: { label: 'Run inside your app project · Node.js 20+', code: 'npm install -g retake-demos\nretake install\nretake ui', hint: 'Setup downloads Chromium and registers Claude Code tools when available. Open localhost:4310 to review. Restart your agent to load newly added tools.' },
+    cli: { label: 'Run inside your app project · Node.js 20+', code: 'npm install -g retake-demos\nretake install\nretake ui', hint: 'Setup downloads Chromium and registers Claude Code tools when available. Open localhost:4310/demos to review. Restart your agent to load newly added tools.' },
     mcp: { label: 'Use the local MCP server', code: '# After installing retake-demos:\nretake install\n\n# Print configuration for your agent:\nretake agent', hint: 'Claude Code can register automatically. For Codex or Cursor, use the configuration printed by retake agent, then restart the client. This is a local tool server, not a hosted API.' }
   };
   const workflow = {

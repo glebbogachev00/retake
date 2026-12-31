@@ -9,7 +9,7 @@ Retake turns a small YAML manifest into a 1080p silent demo video (MP4 +
 one still per scene + a proof log). The demo lives as code, so when the UI
 changes you edit one line and re-run — nobody re-records by hand.
 
-You drive it; the person watches at http://localhost:4310 if the Retake
+You drive it; the person watches at http://localhost:4310/demos if the Retake
 window is open. Prefer the MCP tools (`retake` server). If they are not
 available, the CLI equivalents are in the table at the end.
 
@@ -637,7 +637,7 @@ Assume a first-timer: your agent installed Retake for them and they know
 nothing about a window, a workspace or a `.env`. So, every time:
 
 - **Say where to look, with the link.** At the start of a demo: "I'll record
-  this with Retake. You can watch at http://localhost:4310 (run `retake ui`
+  this with Retake. You can watch at http://localhost:4310/demos (run `retake ui`
   if it isn't open) — the video, stills and a step-by-step log land there."
   Never assume the window is open or that they know the address.
 - **One thing at a time, in their words.** When you need them to act (type a

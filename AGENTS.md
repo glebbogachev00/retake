@@ -48,7 +48,7 @@ address. For the agent tools and the Show area, install as below.
 ```
 npm install -g retake-demos
 mkdir -p ~/retake-demos && cd ~/retake-demos && retake install   # workspace + tools + skill
-retake ui                                                         # their window: http://localhost:4310
+retake ui                                                         # their window; videos at http://localhost:4310/demos
 ```
 
 `retake install` registers the MCP tools with Claude Code (user scope) and

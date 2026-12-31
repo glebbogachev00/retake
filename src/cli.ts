@@ -941,7 +941,7 @@ program
     say("");
     say("One thing only you can do: RESTART Claude Code / Codex — they load new tools at the start of a session, not mid-way.");
     say("Then, in any project: “record a demo of my app showing the sign-up flow”.");
-    say(`Start the window with \`retake ui\` and keep ${o.ui} open to watch. Starting your app from an agent needs RETAKE_ALLOW_START=1 in the env above.`);
+    say(`Start the window with \`retake ui\` and keep ${o.ui.replace(/\/$/, "")}/demos open to watch. Starting your app from an agent needs RETAKE_ALLOW_START=1 in the env above.`);
   });
 
 program

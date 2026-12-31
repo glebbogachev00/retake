@@ -676,13 +676,17 @@ export function serve(port: number) {
         if (p === "/api/update" && await updates.handleApi(req, res, p, () => readBody(req), json)) return;
         if (p.startsWith("/api/vandal") && await vandalApi(req, res, url, p)) return;
       } else if (p.startsWith("/vandal-files/") && req.method === "GET") { if (await vandalFile(req, res, p)) return; }
-      else if ((p.startsWith("/watch/approve") || p.startsWith("/watch/screening") || p.startsWith("/approve-files/")) && approve.handlePage(req, res, p)) return;
+      // The area a page belongs to is remembered, so `/` opens the one used last when a workspace has both.
+      if (req.method === "GET" && (p === "/demos" || p.startsWith("/watch"))) { const fd = await import("./front-door.js"); const a = fd.areaOf(p); if (a) fd.rememberArea(ROOT, a); }
+      if ((p.startsWith("/watch/approve") || p.startsWith("/watch/screening") || p.startsWith("/approve-files/")) && approve.handlePage(req, res, p)) return;
       else if (p.startsWith("/watch")) { const watch = await watchP; if (watch?.handlePage(req, res, p)) return; }
       else if (p.startsWith("/prototype") && proto.handlePage(req, res, p)) return;
-      // Watch is the front door: `/` opens it, and Demos lives at /demos.
-      // Without Watch the window is Demos alone, at `/` as it always was.
+      // `/` opens the area the person started with (front-door.ts): Show for a workspace of demos, Watch for
+      // one of tests, the one used last when it has both, Watch's "Add an app" when it has nothing yet.
+      // Without Watch the window is Show alone, at `/` as it always was.
       if (p === "/" && req.method === "GET" && await watchP) {
-        res.writeHead(302, { location: "/watch" + url.search, "cache-control": "no-store" });
+        const { frontDoor } = await import("./front-door.js");
+        res.writeHead(302, { location: frontDoor(ROOT) + url.search, "cache-control": "no-store" });
         return res.end();
       }
       if ((p === "/" || p === "/demos") && req.method === "GET") {
