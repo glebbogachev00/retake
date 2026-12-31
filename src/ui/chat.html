@@ -500,6 +500,57 @@
   .rt-cmd { display:block; margin-top:8px; padding:9px 11px; border-radius:9px; background:var(--paper); border:1px solid var(--rule); font:12px/1.5 ui-monospace,Menlo,monospace; overflow-wrap:anywhere; }
   @media (max-width:560px) { .rt-shapes { grid-template-columns:1fr; } .rt-fig { height:52px; } .rt-cards { grid-template-columns:1fr; } }
   @media (prefers-reduced-motion:reduce) { .spin { animation:none; opacity:.9 } .live .bar i { transition:none } }
+
+  /* ---------- Demos in the sheet's look ----------
+     The header's own links in monospace capitals, as Watch's are; the library is film, each demo a frame on the strip
+     with its poster and its date printed under it; the take's verdict stamped over its name, its specs in monospace
+     under it; the first-run card on the plate's edge. The one move stays ringed in amber (brand.css). */
+  .rt-top .chip { border:0; background:none; height:auto; padding:4px 0; font:500 11.5px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+  .rt-top .chip:hover { color:var(--ink); border:0; }
+  .rt-top { gap:30px; }
+  .rt-top .chip + .chip { margin-left:-8px; }
+  .lib { background:none; border:0; padding:0; }
+  .lib h2 { margin:18px 0 8px; padding:0; }
+  .lib h2 #libTtl::before { content:"[ "; color:var(--faint); } .lib h2 #libTtl::after { content:" ]"; color:var(--faint); }
+  details.group summary { padding:0 2px; height:34px; border-radius:0; }
+  details.group summary:hover { background:none; }
+  details.group summary b { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
+  details.group .demo { margin-left:0; }
+  .demo { position:relative; flex-wrap:wrap; height:auto; gap:6px 8px; padding:16px 30px 14px; border-radius:0; background:var(--film); color:var(--film-ink); }
+  .demo::before, .demo::after { content:""; position:absolute; top:0; bottom:0; width:8px; background:var(--hole); pointer-events:none;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='20'%3E%3Crect y='5' width='8' height='10' rx='2'/%3E%3C/svg%3E") 0 0 / 8px 20px no-repeat round;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='20'%3E%3Crect y='5' width='8' height='10' rx='2'/%3E%3C/svg%3E") 0 0 / 8px 20px no-repeat round; }
+  .demo::before { left:11px; } .demo::after { right:11px; }
+  details.group .demo:first-of-type { border-radius:4px 4px 0 0; } details.group .demo:last-child { border-radius:0 0 4px 4px; }
+  .demo:hover, .demo.on { background:var(--film); border:0; box-shadow:none; }
+  .demo .fr-pic { flex:0 0 100%; position:relative; aspect-ratio:16/9; border-radius:3px; overflow:hidden; background:var(--film-frame); transition:transform .2s ease; }
+  .demo .fr-pic img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center top; }
+  .demo .fr-pic.blank { display:grid; place-items:center; color:var(--film-muted); font:500 10px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+  .demo:hover .fr-pic { transform:scale(1.05); }
+  @media (prefers-reduced-motion: reduce) { .demo .fr-pic { transition:none; } .demo:hover .fr-pic { transform:none; } }
+  .demo.on .fr-pic { box-shadow:0 0 0 2px var(--amber); }
+  .demo .nm { color:var(--film-ink); font-weight:650; }
+  .demo small, .demo .busy { color:var(--film-muted); font:500 10px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+  .demo .zap { color:var(--film-muted); }
+  .demo .pick { position:absolute; top:22px; left:36px; z-index:2; }
+  /* the take: its verdict stamped, its name bold, its specs under it; the moves beside them */
+  .pin .under { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"state whole" "title acts" "meta acts"; align-items:center; gap:6px 16px; margin-top:22px; }
+  .pin .under > .sp { display:none; }
+  .pin .under .vtitle { grid-area:title; font-size:26px; font-weight:700; letter-spacing:-.03em; line-height:1.1; }
+  .pin .under .vmeta { grid-area:meta; font:500 12px/1.6 var(--mono); color:var(--muted); }
+  .pin .under #vidWhole { grid-area:whole; justify-self:end; }
+  .pin .under .acts { grid-area:acts; }
+  .vstate { grid-area:state; justify-self:start; --stamp-ink:var(--ink); margin:0 0 8px 2px; padding:6px 11px 5px; border:2.5px solid var(--stamp-ink); outline:1.25px solid var(--stamp-ink); outline-offset:2.5px; border-radius:5px; background:none; color:var(--stamp-ink); font:800 15px/0.95 var(--cond); letter-spacing:.07em; text-transform:uppercase; transform:rotate(-3.5deg); opacity:.9; }
+  .vstate.done { --stamp-ink:var(--ink); color:var(--stamp-ink); background:none; }
+  .vstate.part { --stamp-ink:var(--amber-ink); color:var(--stamp-ink); background:none; }
+  .vstate.bad { --stamp-ink:var(--fail); color:var(--stamp-ink); background:none; }
+  .vstate:empty { display:none; }
+  @media (max-width: 600px) { .pin .under { grid-template-columns:minmax(0,1fr); grid-template-areas:"state" "title" "meta" "acts" "whole"; } .pin .under #vidWhole { justify-self:start; } .pin .under .acts { margin-top:8px; flex-wrap:wrap; } }
+  /* the first-run card: on the plate's edge, its step in monospace capitals, its one move ringed */
+  .ob-card { border:1.5px solid var(--plate-edge); border-radius:6px; box-shadow:none; }
+  .ob-actions .primary:not(:disabled) { box-shadow:0 0 0 3px var(--card), 0 0 0 5.5px var(--amber); }
+  .ob-card h2 { font-weight:700; letter-spacing:-.035em; }
+  .ob-progress span { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
 </style>
 </head>
 <body>
@@ -1728,7 +1779,9 @@ async function drawDemos() {
       const badge = busy
         ? `<span class="busy">${esc(PHASE_SHORT[busy.phase] || busy.phase)}${busy.of ? ` ${busy.step}/${busy.of}` : ''}</span>`
         : `<small>${esc(when)}</small>`;
-      el.innerHTML = `<input type="checkbox" class="pick"${picked.has(p.name) ? ' checked' : ''}><span class="dot ${busy ? 'live' : dot}"></span><span class="nm" title="${esc(p.name)}">${esc(p.title || p.name)}</span>${badge}<button class="zap" title="Archive this demo">✕</button>`;
+      // A demo with a take is shown by its poster, a frame on the library's strip of film.
+      const poster = p.lastTake ? `<span class="fr-pic" aria-hidden="true"><img loading="lazy" alt="" src="/out/${encodeURIComponent(p.name)}/thumbnail.png?v=${encodeURIComponent(p.lastTake.finishedAt || '')}" onerror="this.remove()"></span>` : '<span class="fr-pic blank" aria-hidden="true">No take yet</span>';
+      el.innerHTML = `${poster}<input type="checkbox" class="pick"${picked.has(p.name) ? ' checked' : ''}><span class="dot ${busy ? 'live' : dot}"></span><span class="nm" title="${esc(p.name)}">${esc(p.title || p.name)}</span>${badge}<button class="zap" title="Archive this demo">✕</button>`;
       const box = el.querySelector('.pick');
       const syncGroup = () => { const gb = det.querySelector('.gpick'); if (gb) gb.checked = items.every((x) => picked.has(x.name)); };
       box.onclick = (ev) => { ev.stopPropagation(); box.checked ? picked.add(p.name) : picked.delete(p.name); syncGroup(); drawSelBar(); };

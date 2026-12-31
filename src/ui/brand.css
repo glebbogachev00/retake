@@ -144,14 +144,17 @@ nav.subnav { border-bottom:1.5px solid var(--ink); }
   body.rt-rowed .rt-top { gap:12px; }
   .rt-tabs:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px 16px; padding:10px 16px; font-size:13px; border-bottom:1px solid var(--line); background:var(--paper); }
   .rt-tabs a, .rt-tabs button { color:var(--muted); text-decoration:none; background:none; border:0; padding:0; font:inherit; cursor:pointer; }
+  /* the same row as Watch's: the areas in monospace capitals over the ink rule */
+  .rt-tabs:not([hidden]) { border-bottom:1.5px solid var(--ink); }
+  .rt-tabs a, .rt-tabs button { font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
   .rt-tabs .rt-sp { flex:1; }
   .rt-morew { position:relative; display:inline-flex; }
   .rt-more { display:inline-flex; align-items:center; gap:5px; }
   .rt-more[aria-expanded="true"] { color:var(--ink); }
   .rt-morew .rt-menu { left:auto; right:-6px; top:calc(100% + 10px); }
-  .rt-morew .rt-menu > button { color:var(--ink); font-size:14px; padding:8px 10px; }
+  .rt-morew .rt-menu > button { color:var(--ink); font:14px var(--sans); letter-spacing:0; text-transform:none; padding:8px 10px; }
   body.rt-rowed .rt-top [data-rt-row] { display:none; }
-  .rt-tabs a[aria-current="page"] { color:var(--ink); font-weight:600; }
+  .rt-tabs a[aria-current="page"] { color:var(--ink); }
   .rt-tabs a[hidden] { display:none; }
 }
 
@@ -159,8 +162,8 @@ nav.subnav { border-bottom:1.5px solid var(--ink); }
    Share, Sessions and Activity) stays one line, as every other page's does. */
 @media (max-width: 430px) {
   nav.subnav, .rt-tabs:not([hidden]) { gap:8px 10px; }
-  nav.subnav span, .rt-tabs a, .rt-tabs button { font-size:12.5px; }
-  nav.subnav a, nav.subnav button { font-size:10px; letter-spacing:.03em; }
+  nav.subnav span { font-size:12.5px; }
+  nav.subnav a, nav.subnav button, .rt-tabs a, .rt-tabs button { font-size:10px; letter-spacing:.03em; }
 }
 
 /* ---------- Retake itself: one line under the header, at most one at a time ----------

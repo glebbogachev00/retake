@@ -186,6 +186,46 @@
     .oldr.open .k { display:block; }
     .old { padding:4px 19px; }
   }
+
+  /* ---------- Prototype in the sheet's look ----------
+     The screens to try and the screens kept are film: each a frame on a strip, its holes along the top and bottom
+     edge, its name and task printed under the picture. Headings and labels in monospace capitals; the layouts named
+     in a row as they were (the switcher stays exactly as it is); the one move ringed in amber (brand.css), on the first prototype only. */
+  h1 { font-weight:700; letter-spacing:-.04em; }
+  .groupTitle { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--ink); }
+  .groupTitle small { font:inherit; color:var(--muted); }
+  .groupTitle::after { background:var(--ink); height:1px; }
+  .card, .keptCard, .keptView { position:relative; border:0; border-radius:0; background:var(--film); color:var(--film-ink); padding:30px 14px; }
+  .card::before, .card::after, .keptCard::before, .keptCard::after, .keptView::before, .keptView::after { content:""; position:absolute; left:0; right:0; height:9px; background:var(--hole); pointer-events:none;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px round no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px round no-repeat; }
+  .card::before, .keptCard::before, .keptView::before { top:10px; }
+  .card::after, .keptCard::after, .keptView::after { bottom:10px; }
+  .openGrid { gap:20px 0; }
+  .openGrid > .card:only-child { padding:30px 18px; }
+  .keptGrid { gap:20px; }
+  .pic { border:0; border-radius:3px; background:var(--film-frame); }
+  .pic .taking { color:var(--film-muted); font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+  .card .name, .keptCard .name, .keptView h2 { color:var(--film-ink); font-weight:700; }
+  .card .task, .keptCard .words, .keptView .words, .keptView .meta, .card .why, .keptFoot + * { color:var(--film-muted); }
+  .keptCard .kept { color:var(--film-pass); font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+  .keptView .meta { font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+  .card .link, .keptCard .link, .keptView .link { color:var(--film-muted); text-decoration-color:var(--film-faint); }
+  .card .link:hover, .keptCard .link:hover, .keptView .link:hover { color:var(--film-ink); }
+  /* a button on film: the one move light on the dark stock, the rest outlined */
+  .card .rt-btn, .keptCard .rt-btn, .keptView .rt-btn { background:transparent; color:var(--film-ink); border-color:var(--film-rule); }
+  .card .rt-btn:hover, .keptCard .rt-btn:hover, .keptView .rt-btn:hover { background:rgba(255,255,255,.06); border-color:var(--film-muted); }
+  .card .rt-btn.go, .keptView .rt-btn.go { background:var(--film-ink); color:var(--film); border-color:var(--film-ink); box-shadow:0 0 0 3px var(--film), 0 0 0 5.5px var(--amber); }
+  .card .rt-btn.go:hover { background:#fff; }
+  .openGrid > .card ~ .card .rt-btn.go { box-shadow:none; }
+  .card.bad { padding:30px 20px; }
+  .kept-frame { box-shadow:0 0 0 2px var(--amber); }
+  .old { background:none; border-top:1px solid var(--ink); border-radius:0; padding:8px 0; }
+  .oldr h3 { font-weight:650; }
+  .back { font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+  .stage { border:1.5px solid var(--plate-edge); border-radius:6px; }
+  .ask { border:1.5px solid var(--plate-edge); border-radius:6px; }
+  @media (max-width: 760px) { .card, .openGrid > .card:only-child { padding:24px 12px; } }
 </style>
 </head>
 <body>
