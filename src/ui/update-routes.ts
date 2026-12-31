@@ -69,15 +69,18 @@ export function updateRoutes(deps: { quiet: () => string | null; restart: () => 
         ? { id: "alias", line: `In your shell, retake is ${what}, so typing retake never reaches Retake.`, button: { label: "Rename it", action: "rename" }, confirm: { file: tilde(d.file), line: d.line, before: d.before, after: d.after } }
         : { id: "alias", line: `In your shell, retake is ${what}, so typing retake never reaches Retake. Retake couldn't find where it is set, so it can't rename it.`, closable: true };
     }
+    // A copy started not to update itself (a test or sample window) never offers to change the agents' own
+    // setup: its tools and skill are not what the person runs.
+    const testCopy = process.env.RETAKE_NO_UPDATE === "1";
     // Two copies on the same version: nothing for the person to do, so nothing is said.
-    if (h && (h.mcp.state === "other" && h.mcp.version !== VERSION || h.mcp.state === "missing")) {
+    if (h && !testCopy && (h.mcp.state === "other" && h.mcp.version !== VERSION || h.mcp.state === "missing")) {
       // Said so a person knows what it means and what the button does; and it can be closed for good.
       const line = h.mcp.state === "other"
         ? `This window runs Retake ${VERSION}. Your agents still use ${h.mcp.version ? `Retake ${h.mcp.version}` : "another Retake"} in ${tilde(h.mcp.root)}.`
         : `Your agents' Retake is gone from where it was. This window runs Retake ${VERSION}.`;
       return { id: "tools", line, button: { label: "Switch your agents to this one", action: "tools" }, closable: true };
     }
-    if (h && h.skill === "old") return { id: "skill", line: "Your agents' Retake skill is from an older Retake.", button: { label: "Refresh it", action: "skill" } };
+    if (h && !testCopy && h.skill === "old") return { id: "skill", line: "Your agents' Retake skill is from an older Retake.", button: { label: "Refresh it", action: "skill" } };
     const seen = s.seen?.window;
     const say = seen ? newer(VERSION, seen) : s.updated?.to === VERSION;
     if (markSeen && seen !== VERSION) changeState(dir, (x) => { x.seen = { ...x.seen, window: VERSION }; });
