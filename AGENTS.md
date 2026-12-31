@@ -254,9 +254,6 @@ passing run is added, and it becomes the normal.
 - **A journey that e-mails real people** (it opens a request an office is
   told about) also says `export const onlyWhenAsked = true`: it never runs
   nightly or on a new version, only when run by name or by its project.
-- **A journey that e-mails real people** (it opens a request an office is
-  told about) also says `export const onlyWhenAsked = true`: it never runs
-  nightly or on a new version, only when run by name or by its project.
 - **A test in the person's own words.** In the window, "Or describe a test
   in your own words" and **Write it** turn their sentence into one more
   proposal (`describeJourney`, the same model, from what Retake saw), ticked

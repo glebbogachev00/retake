@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import YAML from "yaml";
 import { Manifest, Step } from "./manifest.js";
-import type { Edit } from "./describe.js";
+import { EDIT_VERBS, type Edit } from "./describe.js";
 import type { Take } from "./record.js";
 
 export type Applied = { yaml: string; done: string[]; skipped: string[]; rerecord: boolean };
@@ -73,7 +73,7 @@ export function applyEdits(file: string, edits: Edit[]): Applied {
           rerecord = true; break;
         }
         case "rerecord": { done.push("Recording again from scratch"); rerecord = true; break; }
-        default: skipped.push(`unknown edit ${String((e as { op: string }).op)}`);
+        default: skipped.push(`unknown edit ${String((e as { op: string }).op)} (the edits are ${EDIT_VERBS.join(", ")})`);
       }
     } catch (err) {
       skipped.push(`${e.op}: ${(err as Error).message}`);

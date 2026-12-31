@@ -18,7 +18,15 @@ import { cliEnv, pickProvider, type Provider } from "../describe.js";
 /** A provider that can be shown an image, or null with the reason why not. */
 export function pickJudge(): { provider: Provider | null; name: string; why?: string } {
   const p = pickProvider();
-  if (!p) return { provider: null, name: "none", why: "nothing is signed in that can look at a picture — sign in to the `claude` or `codex` CLI" };
+  if (!p) {
+    // A RETAKE_MODEL that names nothing usable is the reason, not the sign-in: saying "sign in" there sends the
+    // person to fix a CLI that is fine.
+    const want = process.env.RETAKE_MODEL;
+    const why = want === "none" ? "looking at pictures is off here (RETAKE_MODEL=none); unset it to use the signed-in `claude` or `codex` CLI"
+      : want ? `RETAKE_MODEL=${want} is not a model Retake can use here — set it to claude-code or codex, or unset it`
+      : "nothing is signed in that can look at a picture — sign in to the `claude` or `codex` CLI";
+    return { provider: null, name: "none", why };
+  }
   if (p.name !== "claude-code" && p.name !== "codex") return { provider: null, name: p.name, why: `${p.name} cannot be given an image — verify and sense need the \`claude\` or \`codex\` CLI` };
   return { provider: p, name: `${p.name}${p.model !== "default" ? ` (${p.model})` : ""}` };
 }

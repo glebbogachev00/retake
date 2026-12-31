@@ -38,7 +38,7 @@ const STEPS = [
   { intent: "Save the booking", expect: "your bookings opens, with the new one", note: "" },
 ];
 /** One real-shaped run of the journey "book": its session folder, its pictures and its record. */
-function run(root: string, id: string, at: string, results: ("pass" | "fail")[], o: { note2?: string; error?: string; flags?: { step: number; note: string }[] } = {}): RunRecord {
+function run(root: string, id: string, at: string, results: ("pass" | "fail")[], o: { note2?: string; error?: string; flags?: { step: number; note: string }[]; status?: RunRecord["status"] } = {}): RunRecord {
   const dir = path.join(root, "outputs", "watch", id);
   fs.mkdirSync(path.join(dir, "snapshots"), { recursive: true });
   const steps: StepRecord[] = [], snaps: Snapshot[] = [];
@@ -58,7 +58,7 @@ function run(root: string, id: string, at: string, results: ("pass" | "fail")[],
   fs.writeFileSync(path.join(dir, "snapshots.json"), JSON.stringify(snaps));
   writeMeta(dir, { id, title: "Book a room", startedAt: at, endedAt: at, video: null, journey: "book.mjs" });
   if (o.flags) writeFlagsIn(dir, o.flags.map((f, k) => ({ n: k + 1, kind: "note", step: f.step, time: 1, at, note: f.note, screenshot: null, url: "", source: "replay" })));
-  const rec: RunRecord = { journey: "book", title: "Book a room", at, session: id, dir, status: results.includes("fail") || o.error ? "failed" : "unchanged", scheduled: false, error: o.error ?? null, steps: results.length, changes: [] };
+  const rec: RunRecord = { journey: "book", title: "Book a room", at, session: id, dir, status: o.status ?? (results.includes("fail") || o.error ? "failed" : "unchanged"), scheduled: false, error: o.error ?? null, steps: results.length, changes: [] };
   writeRun(root, rec);
   return rec;
 }
@@ -607,4 +607,20 @@ test("the line under the headline says what was wrong in the test's own words, n
   const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
   assert.equal(s.view.line, "Before the fix: the new booking is not in the list. After it: saved and listed.");
   assert.doesNotMatch(s.view.line ?? "", /coming up|Maya/);
+});
+
+test("a fix followed by two runs that look different: the before is the run that failed, not the one that looks the same as now", () => {
+  // Found in the 0.24 check: fail, fix (looks different from the normal), run again (still different) — the page
+  // said there was no run from before the fix, and Share offered no fix at all.
+  const root = workspace();
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "pass"], { status: "changed" });
+  run(root, "book-3", "2026-12-22T10:00:00.000Z", ["pass", "pass"], { status: "changed" });
+  const runs = fixRuns(root, out(root), "book");
+  assert.equal(runs.before?.session, "book-2");
+  assert.equal(runs.failedBefore?.session, "book-1");
+  const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
+  assert.equal(s.view.before?.session, "book-1");
+  assert.notEqual(s.view.sub, NO_BEFORE);
+  assert.deepEqual(fixesIn(root, out(root), ["book"]).map((f) => f.journey), ["book"]);
 });

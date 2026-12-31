@@ -140,7 +140,7 @@ const list = (ns: number[]) => ns.length === 1 ? String(ns[0]) : `${ns.slice(0, 
     unless named; `before` the newest run before it that failed or looked
     different, unless named; null when there is none. A named session must be
     a run of this journey, and the before must come first. */
-export function fixRuns(root: string, outRoot: string, journey: string, o: { before?: string; after?: string } = {}): { before: FixRun | null; after: FixRun } {
+export function fixRuns(root: string, outRoot: string, journey: string, o: { before?: string; after?: string } = {}): { before: FixRun | null; after: FixRun; failedBefore: FixRun | null } {
   const j = listJourneys(root).find((x) => x.name === journey);
   if (!j) {
     const all = listJourneys(root).map((x) => x.name);
@@ -173,7 +173,10 @@ export function fixRuns(root: string, outRoot: string, journey: string, o: { bef
     // An outage (the app was down) is no before: nothing in the app was broken then.
     b = runs.filter((r) => r.at < a.at && r.session !== a.session && (r.status === "changed" || (r.status === "failed" && !outageRun(r.dir)))).at(-1);
   }
-  return { before: b ? toRun(b) : null, after: toRun(a) };
+  // The newest earlier run that really failed: what a fix is measured against when the run just before now only
+  // looked different (a fix is often followed by a run that looks different, then another that looks the same).
+  const f = runs.filter((r) => r.at < a.at && r.session !== a.session && r.status === "failed" && !outageRun(r.dir)).at(-1);
+  return { before: b ? toRun(b) : null, after: toRun(a), failedBefore: f ? toRun(f) : null };
 }
 
 
@@ -692,9 +695,10 @@ export function buildFixShare(o: { root: string; outRoot: string; journey: strin
   let view = fixView({ journey: o.journey, before: runs.before, after: runs.after, notes: o.notes, copy, root: o.root });
   // A "before" that only looked different from the normal, and is the same as now, is no before: nothing
   // was fixed between them. Said honestly, as a page with no run from before, unless one was named.
+  // When a run failed before that, the fix is measured against it instead.
   if (view.before && !o.before && !view.before.failed && view.headline === SAME_HEADLINE) {
     fs.rmSync(path.join(dir, "v"), { recursive: true, force: true }); fs.mkdirSync(path.join(dir, "v"), { recursive: true });
-    view = fixView({ journey: o.journey, before: null, after: runs.after, notes: o.notes, copy, root: o.root });
+    view = fixView({ journey: o.journey, before: runs.failedBefore, after: runs.after, notes: o.notes, copy, root: o.root });
   }
   fs.writeFileSync(path.join(dir, "index.html"), fixPage(view, { by: o.by }));
   return { name, dir, view };
@@ -1415,7 +1419,8 @@ export function fixesIn(root: string, outRoot: string, journeys: string[]): { jo
     let runs: ReturnType<typeof fixRuns>;
     try { runs = fixRuns(root, outRoot, j); } catch { continue; }
     // Only a real step failure that now passes: an outage followed by a pass is the app coming back.
-    if (!runs.before?.failed || runs.after.failed || outageRun(runs.before.dir)) continue;
+    const before = runs.before?.failed ? runs.before : runs.failedBefore;
+    if (!before || runs.after.failed || outageRun(before.dir)) continue;
     out.push({ journey: j, title: maskEmails(readMeta(runs.after.dir)?.title ?? runs.after.record?.title ?? j) });
   }
   return out;

@@ -25,7 +25,7 @@ import type { Page } from "playwright";
 import { launchChromium } from "../browser-home.js";
 import { hasLogin, siteOf } from "../logins.js";
 import { journeyNameOk, journeysDir, listJourneys } from "./journey-store.js";
-import { alreadyWatched, hostName, isTestSpace, originOf, withScheme } from "./spaces.js";
+import { alreadyWatched, hostName, isTestSpace, journeyMeta, originOf, withScheme } from "./spaces.js";
 import { readJson, writeJson } from "./session.js";
 import type { RunRecord } from "./journey-store.js";
 
@@ -705,14 +705,17 @@ export async function addJourneys(o: {
     const p = o.suggestion.proposals[n - 1];
     if (!p) { results.push({ title: `#${n}`, added: false, why: "There is no such proposal." }); continue; }
     const own = o.code?.[n];
-    const have = alreadyWatched(o.root, o.suggestion.origin, p);
-    if (have) { results.push({ title: p.title, added: false, already: true, name: have, why: `Already watched, as watch/${have}.mjs.` }); continue; }
+    // An agent's own file names its journey by its `title`: a flow the proposals did not list is added under
+    // its own name, not under the proposal number it was passed with.
+    const title = (own ? journeyMeta(own).title?.trim() : undefined) || p.title;
+    const have = alreadyWatched(o.root, o.suggestion.origin, { title });
+    if (have) { results.push({ title, added: false, already: true, name: have, why: `Already watched, as watch/${have}.mjs.` }); continue; }
     const changes = p.changes === "data" || (own ? /export\s+const\s+changesData\s*=\s*true/.test(own) : false);
     if (changes && !isTestSpace(o.root, o.suggestion.origin)) {
-      results.push({ title: p.title, added: false, why: `It changes data, and ${hostName(o.suggestion.origin)} is not marked as a test space.` });
+      results.push({ title, added: false, why: `It changes data, and ${hostName(o.suggestion.origin)} is not marked as a test space.` });
       continue;
     }
-    const name = nameFor(p.title, taken);
+    const name = nameFor(title, taken);
     const staged = path.join(journeysDir(o.root), ".new", `${name}.mjs`);
     fs.mkdirSync(path.dirname(staged), { recursive: true });
     let src = own ?? journeySource(p, { origin: o.suggestion.origin, signInUrl: o.suggestion.signIn?.url ?? null, from: o.suggestion.by });
@@ -720,7 +723,7 @@ export async function addJourneys(o: {
     if (own && !/export\s+const\s+url\s*=/.test(src)) src = `export const url = ${js(o.suggestion.origin)};\n${src}`;
     if (own && changes && !/export\s+const\s+changesData\s*=/.test(src)) src = `export const changesData = true;\n${src}`;
     fs.writeFileSync(staged, src);
-    log(`▶ ${p.title}: its first run`);
+    log(`▶ ${title}: its first run`);
     const state = path.join(journeysDir(o.root), ".journeys", name);
     let r: RunRecord | null = null, error: string | null = null;
     try { r = await run({ root: o.root, name, file: staged, out: o.out }); } catch (e) { error = (e as Error).message.split("\n")[0]; }
@@ -728,8 +731,8 @@ export async function addJourneys(o: {
       const home = o.folder ? path.join(journeysDir(o.root), o.folder) : journeysDir(o.root);
       fs.mkdirSync(home, { recursive: true });
       fs.renameSync(staged, path.join(home, `${name}.mjs`));
-      results.push({ title: p.title, added: true, name });
-      log(`✓ ${p.title} added as watch/${o.folder ? o.folder + "/" : ""}${name}.mjs`);
+      results.push({ title, added: true, name });
+      log(`✓ ${title} added as watch/${o.folder ? o.folder + "/" : ""}${name}.mjs`);
       continue;
     }
     const failed = r?.dir ? readSteps(r.dir).find((s) => s.result === "fail") : null;
@@ -738,8 +741,8 @@ export async function addJourneys(o: {
     fs.rmSync(state, { recursive: true, force: true });
     if (r?.dir && r.dir.includes(`${path.sep}watch${path.sep}`)) fs.rmSync(r.dir, { recursive: true, force: true });
     taken.delete(name);
-    results.push({ title: p.title, added: false, why });
-    log(`✗ ${p.title} not added — ${why}`);
+    results.push({ title, added: false, why });
+    log(`✗ ${title} not added — ${why}`);
   }
   try { fs.rmdirSync(path.join(journeysDir(o.root), ".new")); } catch { /* not empty, or gone */ }
   return results;

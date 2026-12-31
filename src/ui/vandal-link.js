@@ -76,8 +76,8 @@
       if (r && !r.going && !L) { S = { kind: 'failed', line: 'Vandal stopped before it began.' }; draw(); return; }
       timer = setTimeout(follow, 700);
     }
+    // An address in the link only fills the field: opening a link never lets Vandal loose by itself, the press does.
     draw();
-    if (S.url) send();
   }
 
   window.retakeVandalLink = { view, mount };

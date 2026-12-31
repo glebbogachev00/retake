@@ -2038,7 +2038,7 @@ watchCmd
       for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { stop = true; });
       const l = await writeThenLoose({ root, outRoot: watchOut(root), url: opts.link, ui: process.env.RETAKE_UI || readWindow(root) || false, log: say, stopped: () => stop });
       const s = l.project ? readState(watchOut(root), l.project) : null;
-      if (s) for (const x of describeState(s)) say(x);
+      if (s) for (const x of describeState(s, watchOut(root))) say(x);
       if (l.phase === "nothing" || l.phase === "failed") process.exitCode = 1;
       else if (s?.tally.broke) process.exitCode = 2;
       return;
@@ -2055,7 +2055,7 @@ watchCmd
     let stop = false;
     for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { stop = true; });
     const s = await (opts.retry ? retryBroke : letLoose)({ root, outRoot: watchOut(root), project, ui: process.env.RETAKE_UI || readWindow(root) || false, log: say, stopped: () => stop });
-    for (const l of describeState(s)) say(l);
+    for (const l of describeState(s, watchOut(root))) say(l);
     if (s.phase === "refused" || s.phase === "failed") process.exitCode = 1;
     else if (s.tally.broke) process.exitCode = 2;
   });

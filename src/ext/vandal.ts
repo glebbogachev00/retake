@@ -926,10 +926,12 @@ async function journeysOf(root: string, pr: Project, skipped: VandalState["skipp
 function stateKeeper(o: LooseOptions, state: VandalState) {
   const vroot = vandalRoot(o.outRoot, o.project);
   const save = () => { fs.mkdirSync(vroot, { recursive: true }); state.tally = tallyOf(state.attempts); writeJson(stateFile(o.outRoot, o.project), state); };
-  const finish = (phase: VandalState["phase"], why?: string) => {
+  // keep=false: said, never written — a project that does not exist gets no folder (and a name like ../x
+  // never reaches the disk).
+  const finish = (phase: VandalState["phase"], why?: string, keep = true) => {
     state.phase = phase; state.now = null; state.next = []; state.endedAt = new Date().toISOString(); state.retrying = false;
     if (phase === "refused") state.refused = why; else if (why) state.problem = why;
-    save();
+    if (keep) save();
     return state;
   };
   return { vroot, save, finish };
@@ -960,7 +962,7 @@ export async function letLoose(o: LooseOptions): Promise<VandalState> {
     now: null, next: [], attempts: [], tally: { held: 0, broke: 0, look: 0 }, skipped: [], notTried: [],
   };
   const { vroot, save, finish } = stateKeeper(o, state);
-  if (!pr) return finish("refused", `There is no project called ${o.project}.`);
+  if (!pr) { const ids = listProjects(o.root).map((p) => p.id); return finish("refused", `There is no project called ${o.project}${ids.length ? ` — there are: ${ids.join(", ")}` : ""}.`, false); }
   const b = busy(o.root);
   if (b) return finish("refused", b);
   const chosen = await journeysOf(o.root, pr, state.skipped);
@@ -1416,11 +1418,13 @@ export async function writeReceipt(s: VandalState, vroot: string, browser: Brows
 }
 
 /** What Vandal says it found, for the person and the agent: the receipt, with where its pictures are. */
-export function describeState(s: VandalState): string[] {
+/** `outRoot` given, each screenshot is said as a path a reader can open; else relative to the project's Vandal folder. */
+export function describeState(s: VandalState, outRoot?: string): string[] {
+  const near = (f: string) => { const r = path.relative(process.cwd(), f); return r && !r.startsWith("..") && !path.isAbsolute(r) ? r : f; };
   if (s.phase === "refused") return [s.nothing ? `Vandal tried nothing: ${s.refused}` : `Vandal didn't start: ${s.refused}`];
   const out = receiptText(s).trimEnd().split("\n");
   const pics = s.attempts.filter((a) => a.still && statusOf(a) !== "fixed" && statusOf(a) !== "held");
-  if (pics.length) { out.push("", "[reproduced] Vandal did each of these for real. The screenshots:"); for (const a of pics) out.push(`  ${a.title} · ${a.shape}: ${a.still}`); }
+  if (pics.length) { out.push("", "[reproduced] Vandal did each of these for real. The screenshots:"); for (const a of pics) out.push(`  ${a.title} · ${a.shape}: ${outRoot ? near(path.join(vandalRoot(outRoot, s.project), a.still)) : a.still}`); }
   for (const k of s.skipped) out.push(`  · left alone: ${k.title} — ${k.why}`);
   if (s.problem) out.push("", s.problem);
   if (s.phase === "stopped") out.push("", "Stopped before the end.");

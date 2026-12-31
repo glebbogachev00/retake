@@ -38,7 +38,7 @@ import { checkFlags, flag, unflag } from "../ext/flags.js";
 import { describeOrphans, findOrphans, healOrphans } from "../ext/heal.js";
 import { describePlan, describeTrials, planDestroy, refuseToRun, tryCandidates } from "../ext/destroy.js";
 import { applyToManifest, describe as describeRoutine, environmentFor, manifestFor, pick as pickRoutine, readRoutines } from "../routine.js";
-import { scout, draftManifest, suggestIdeas, pickProvider, loadDotenv, type Edit } from "../describe.js";
+import { scout, draftManifest, suggestIdeas, pickProvider, loadDotenv, EDIT_SHAPES, type Edit } from "../describe.js";
 import { digest } from "../digest.js";
 import { buildShare, describeComments, ensureShareServer, shareReport, shareRoot, shareUrl } from "../share.js";
 import { startApp as reallyStartApp, listeningPorts as ports, waitForUrl as waitUrl } from "../appserver.js";
@@ -240,7 +240,7 @@ server.registerTool("wait_for_url", { description: "Wait until a URL answers (up
 });
 
 server.registerTool("start_app", {
-  description: "Start the person's app from its folder and report the URL it actually came up on. Requests initiated inside Retake are already authorized by the project workflow. When driven from an external agent, RETAKE_ALLOW_START=1 remains required.",
+  description: "Start the person's app from its folder and report the URL it actually came up on. From the Retake window this just works; from an agent outside it (Claude Code, Codex) it needs RETAKE_ALLOW_START=1 in Retake's MCP config env, and without it the answer says so: relay that to the person, never set it yourself. Once it is up, Watch keeps how the app starts, so later checks of that address start it by themselves.",
   inputSchema: { dir: z.string(), command: z.string().describe("e.g. npm run dev, or vercel dev --listen 3200"), expect_url: z.string().url().optional().describe("if you know the URL, wait for it") },
   annotations: RETAKE_WRITE,
 }, async ({ dir, command, expect_url }) => {
@@ -277,7 +277,7 @@ server.registerTool("secrets", {
   ].join(" "),
   inputSchema: {
     names: z.array(z.string().regex(SECRET_NAME, "UPPER_SNAKE names like APP_PASSWORD")).min(1).describe("the environment variable names the manifest will reference"),
-    why: z.string().describe("one sentence the person will read: what the login is for, e.g. 'The dashboard demo starts behind the admin sign-in.'"),
+    why: z.string().describe("one sentence the person will read: what the values are for, e.g. 'The checkout demo calls the payments sandbox with this token.'"),
   },
   annotations: RETAKE_WRITE,
 }, async ({ names, why }) => {
@@ -307,16 +307,16 @@ server.registerTool("secrets", {
       }
       reload(); missing = missingSecrets(ROOT, names);
       if (!missing.length) return text(`Set: ${names.join(", ")} — saved to the workspace .env from the Retake window. ${how} Continue.`);
-      return text(`Not yet — ${missing.join(", ")} still empty. The form is still open in the Retake window. Tell them again, with the link: “Open ${link} — there is a form waiting for ${list}. Type the demo account's values, press Save to .env, and tell me when it's done.” Then call secrets again.`);
+      return text(`Not yet — ${missing.join(", ")} still empty. The form is still open in the Retake window. Tell them again, with the link: “Open ${link} — there is a form waiting for ${list}. Type the values, press Save to .env, and tell me when it's done.” Then call secrets again.`);
     }
     try {
       const r = await fetch(`${UI}/api/secrets/request`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ names: missing, why }) });
       if (!r.ok) throw new Error(String(r.status));
       await tell(`Waiting for you: ${missing.join(", ")} — a form is open in the window.`);
-      return text(`A form is now open in the Retake window. Tell the person this, including the link: “Open ${link} in your browser — a form is waiting there for ${list}. Use a demo account for the app (the result is a video). What you type is saved to one local file on your computer and never sent to me or anywhere else. Press Save to .env, then tell me it's done.” When they say done, call secrets again with the same names.`);
+      return text(`A form is now open in the Retake window. Tell the person this, including the link: “Open ${link} in your browser — a form is waiting there for ${list}. Use test values, never production ones (the result is a video). What you type is saved to one local file on your computer and never sent to me or anywhere else. Press Save to .env, then tell me it's done.” When they say done, call secrets again with the same names.`);
     } catch { /* fall through to the terminal route */ }
   }
-  return text(`The Retake window is not open. Tell the person this, exactly: “Retake needs a demo account for this app. Either run \`retake ui\` and open ${link} — I'll ask you there — or run \`retake secret ${missing.join(" ")}\` in your Retake workspace folder and type the values into the terminal (hidden, kept on your machine). For a sign-in, use \`retake login <url>\` instead — it saves the login once for the whole site. Tell me when it's done.” Then call secrets again with the same names.`);
+  return text(`The Retake window is not open. Tell the person this, exactly: “Retake needs ${list} for this demo. Either run \`retake ui\` and open ${link} — I'll ask you there — or run \`retake secret ${missing.join(" ")}\` in your Retake workspace folder and type the values into the terminal (hidden, kept on your machine). For a sign-in, use \`retake login <url>\` instead — it saves the login once for the whole site. Tell me when it's done.” Then call secrets again with the same names.`);
 });
 
 server.registerTool("login", {
@@ -453,6 +453,7 @@ server.registerTool("routine_apply", {
   inputSchema: { name: z.string().describe("the demo name (demos/<name>.yaml)") },
   annotations: RETAKE_WRITE,
 }, async ({ name }) => {
+  if (!readRoutines(DEMOS)) return text("No routine in this workspace, so there is nothing to stamp: the manifest is unchanged and the defaults apply. Go on to `dry`.");
   const { name: which, routine } = pickRoutine(DEMOS, undefined);
   const file = manifestFor(DEMOS, name);
   const { changed, skipped } = applyToManifest(file, routine);
@@ -568,11 +569,11 @@ server.registerTool("draft", { description: "Let Retake draft a manifest from a 
   return text(`drafted demos/${name}.yaml (${m.steps.length} steps). Next: dry.\n\n${d.yaml}`);
 });
 
-server.registerTool("edit", { description: "Make small structured changes to a demo without rewriting it: captions, camera, holds, trim, waits, selectors, text; delete_step; insert_step {after, step:{action,…}} to add one step; set_step {step, value:{action,…}} to replace one. Steps are validated. Keeps comments. Returns what changed and whether it needs re-recording. Prefer this over write_manifest — one verb costs a line, a rewrite costs the file. Turning a demo into a launch cut is edits too: set mode: launch, then intro/outro cards, one callout at most, music (their file), compressIdle. Never do that unasked — a demo is the default and a client walkthrough is a demo.", inputSchema: { name: z.string(), edits: z.array(z.object({ op: z.string() }).passthrough()) }, annotations: RETAKE_WRITE }, async ({ name, edits }) => { LAST_DEMO = name;
+server.registerTool("edit", { description: "Make small structured changes to a demo without rewriting it: captions, camera, holds, trim, waits, selectors, text; delete_step; insert_step {after, step:{action,…}} to add one step; set_step {step, value:{action,…}} to replace one. Steps are validated. Keeps comments. Returns what changed and whether it needs re-recording. Prefer this over write_manifest — one verb costs a line, a rewrite costs the file. Step indexes count from 0, as `receipts` lists them. Each edit is one of:\n" + EDIT_SHAPES.join("\n") + "\nA launch cut (mode: launch, intro/outro cards, one callout at most, music from their file, compressIdle) has no edit verb: read_manifest, then write_manifest. Never do that unasked — a demo is the default and a client walkthrough is a demo.", inputSchema: { name: z.string(), edits: z.array(z.object({ op: z.string() }).passthrough()) }, annotations: RETAKE_WRITE }, async ({ name, edits }) => { LAST_DEMO = name;
   if (!safe(name) || !fs.existsSync(manifestPath(name))) { dropped(); return text(`no demo "${name}"`); }
   const a = applyEdits(manifestPath(name), edits as Edit[]);
   for (const d of a.done) await tell(d);
-  return text([`applied: ${a.done.join("; ") || "nothing"}`, a.skipped.length ? `skipped: ${a.skipped.join("; ")}` : "", a.rerecord ? "needs re-record" : "render-only change"].filter(Boolean).join("\n"));
+  return text([`applied: ${a.done.join("; ") || "nothing — the demo is unchanged"}`, a.skipped.length ? `skipped: ${a.skipped.join("; ")}` : "", !a.done.length ? "" : a.rerecord ? "needs re-record" : "render-only change"].filter(Boolean).join("\n"));
 });
 
 server.registerTool("dry", { description: "Run a demo with no camera: every selector and wait, strict. Seconds, not minutes. ALWAYS do this before run. Failures include what was on screen.", inputSchema: { name: z.string() }, annotations: RETAKE_WRITE }, async ({ name }) => { LAST_DEMO = name;
@@ -890,12 +891,21 @@ server.registerTool("watch", {
   const owners = [...new Set(chosen.map((j) => projectOfJourney(projects, j.name)?.id ?? ""))];
   const owner = owners.length === 1 && owners[0] ? owners[0] : undefined;
   let k = 0;
-  const { runs, skipped } = await runBatch({ root: ROOT, out: OUT, journeys: chosen, trigger: "hand", asked: run !== "all", log: (l) => {
-    if (!l.startsWith("▶")) return;
-    void tell(`Running the journey ${l.slice(2)}…`);
-    const j = chosen.find((x) => x.name === l.slice(2).trim());
-    progressNow({ step: ++k, total: chosen.length, label: j ? titleOf(j) : humanName(l.slice(2)) });
-  } });
+  // An app on this computer that isn't running is started first, when Retake knows how, and stopped after — as
+  // `retake watch run` and the window do. One it cannot start has its tests kept as not checked, never as broke.
+  const { prepareApps } = await import("../watch/app-start.js");
+  const starting: string[] = [];
+  const apps = await prepareApps({ root: ROOT, journeys: chosen, say: (l) => { if (!l.startsWith("  ")) { starting.push(l); void tell(l); } } });
+  let batch: Awaited<ReturnType<typeof runBatch>>;
+  try {
+    batch = await runBatch({ root: ROOT, out: OUT, journeys: chosen, trigger: "hand", asked: run !== "all", down: apps.down, log: (l) => {
+      if (!l.startsWith("▶")) return;
+      void tell(`Running the journey ${l.slice(2)}…`);
+      const j = chosen.find((x) => x.name === l.slice(2).trim());
+      progressNow({ step: ++k, total: chosen.length, label: j ? titleOf(j) : humanName(l.slice(2)) });
+    } });
+  } finally { apps.stop(); }
+  const { runs, skipped } = batch;
   {
     // "Ran Watch: 3 of 4 passed", counted as Activity counts a run: passed, looks different, broke.
     const passed = runs.filter((r) => r.status === "unchanged").length, diff = runs.filter((r) => r.status === "changed").length, broke = runs.filter((r) => r.status === "failed").length;
@@ -905,12 +915,18 @@ server.registerTool("watch", {
     if (!runs.length) said(skipped.length ? `Watch ran nothing: ${skipped.length === 1 ? "the test was" : `all ${skipped.length} tests were`} skipped` : "Watch had nothing to run", { project: owner });
     else said(one ? `Ran ${one.title || humanName(one.journey)}: ${how}` : `Ran Watch: ${how}`, { ok: !broke, project: owner, ref: { sessions: runs.map((r) => r.session).filter(Boolean), journeys: runs.map((r) => r.journey) } });
   }
+  // What the words were and are, so "the text changed" can be judged without opening the window.
+  const clip = (t: string) => `“${t.length > 60 ? t.slice(0, 59) + "…" : t}”`;
+  const textMoved = (t?: { added: string[]; removed: string[] }) => !t || (!t.added.length && !t.removed.length) ? ""
+    : ` (${[t.removed.length ? `was ${t.removed.slice(0, 2).map(clip).join(", ")}` : "", t.added.length ? `now ${t.added.slice(0, 2).map(clip).join(", ")}` : ""].filter(Boolean).join("; ")})`;
   const lines = runs.map((r) => {
     const c = r.changes[0];
-    return r.status === "failed" ? `${r.journey}: ${failureLine(r)}${r.dir ? ` (${r.dir})` : ""}`
-      : r.status === "changed" ? `${r.journey}: changed at step ${c.n} (${c.intent}) — ${describeChange(c)}${r.changes.length > 1 ? `, and ${r.changes.length - 1} more` : ""}. The person decides whether it is the new normal, in the window's Watch area. (${r.dir})`
+    return r.notChecked ? `${r.journey}: not checked — ${r.error} Not a failure: nothing in the app was tested.`
+      : r.status === "failed" ? `${r.journey}: ${failureLine(r)}${r.dir ? ` (${r.dir})` : ""}`
+      : r.status === "changed" ? `${r.journey}: changed at step ${c.n} (${c.intent}) — ${describeChange(c)}${textMoved(c.text)}${r.changes.length > 1 ? `; ${r.changes.length - 1} more step${r.changes.length === 2 ? "" : "s"} changed too` : ""}. The person decides whether it is the new normal, in the window's Watch area. (${r.dir})`
       : `${r.journey}: unchanged${r.firstRun ? " — the first run, kept as normal" : ""}`;
   });
+  lines.unshift(...starting);
   for (const k of skipped) lines.push(`${k.name}: skipped — ${k.why}. Whether the app is a test space is the person's answer, in the window's Watch area.`);
   return text(lines.join("\n"));
 });
@@ -950,7 +966,7 @@ server.registerTool("watch_write", {
   inputSchema: {
     url: z.string(),
     pick: z.array(z.number().int().min(1)).min(1),
-    code: z.record(z.string(), z.string()).optional().describe("your own journey file for a proposal, keyed by its number"),
+    code: z.record(z.string(), z.string()).optional().describe("your own journey file, keyed by a proposal number to pick; its `export const title` names it (else the proposal's title), and `export const changesData = true` marks one that writes"),
     test_space: z.boolean().optional().describe("the person's answer: is this app a test space? Only when they said so"),
   },
   annotations: RETAKE_WRITE,
@@ -1128,9 +1144,15 @@ server.registerTool("watch_share", { description: "Make ONE page to send someone
   }
 });
 
-server.registerTool("vandal", { description: "VANDAL, THE THOROUGH MODE: the off-path check for a Watch project. For each test it may touch, it walks the happy path once (that is how it learns the steps), then does what people really do just off it: the press that commits, twice (double-submit); a reload while it is still working; Back once it is done; 540 characters and then quotes, tags, emoji and right-to-left text in every text field; every press without waiting. Six of Destroy's nine; provider-down, provider-empty and empty-state need a demo (the `destroy` tool). Live in the window when one is open. It keeps only what broke: each broke has its screenshot at 2× and a live screenshot (the 2–3 s before it); worth a look one screenshot; held one line; everything else is deleted. It ends on a receipt (Tried · Held · Broke, one line per broken thing, TOTAL DAMAGE), returned here as text. It refuses anything not on this computer and not marked a test space, every test that e-mails real people, and a busy test space — do not try to talk it out of those. retry=true, after a fix: tries again only what broke last time; each line comes back FIXED or STILL BROKEN. fix_all=true sends every broken line of the last run to the agent as ONE fix request on the Watch queue — pass it only when the person asks. Each finding is [reproduced]: say so when you repeat one.", inputSchema: { project: z.string().describe("a project (folder under watch/)"), retry: z.boolean().optional().describe("after a fix: try again only what broke"), fix_all: z.boolean().optional().describe("Fix all: send every broken line to the agent as one request — only when the person asks") }, annotations: RETAKE_WRITE }, async ({ project, retry, fix_all }) => {
+server.registerTool("vandal", { description: "VANDAL, THE THOROUGH MODE: the off-path check for a Watch project. For each test it may touch, it walks the happy path once (that is how it learns the steps), then does what people really do just off it: the press that commits, twice (double-submit); a reload while it is still working; Back once it is done; 540 characters and then quotes, tags, emoji and right-to-left text in every text field; every press without waiting. Six of Destroy's nine; provider-down, provider-empty and empty-state need a demo (the `destroy` tool). Live in the window when one is open. It keeps only what broke: each broke has its screenshot at 2× and a live screenshot (the 2–3 s before it); worth a look one screenshot; held one line; everything else is deleted. It ends on a receipt (Tried · Held · Broke, one line per broken thing, TOTAL DAMAGE), returned here as text. It refuses anything not on this computer and not marked a test space, every test that e-mails real people, and a busy test space — do not try to talk it out of those. retry=true, after a fix: tries again only what broke last time; each line comes back FIXED or STILL BROKEN. fix_all=true sends every broken line of the last run to the agent as ONE fix request on the Watch queue — pass it only when the person asks. Each finding is [reproduced]: say so when you repeat one.", inputSchema: { project: z.string().optional().describe("a project id, as `watch` groups the tests (a folder under watch/, or the site's name for tests kept in watch/ itself); leave it out when the workspace has only one"), retry: z.boolean().optional().describe("after a fix: try again only what broke"), fix_all: z.boolean().optional().describe("Fix all: send every broken line to the agent as one request — only when the person asks") }, annotations: RETAKE_WRITE }, async ({ project, retry, fix_all }) => {
   try {
     const { letLoose, retryBroke, fixAll, describeState, readState } = await import("../ext/vandal.js");
+    if (!project) {
+      const { listProjects } = await import("../watch/projects.js");
+      const all = listProjects(ROOT);
+      if (all.length !== 1) { dropped(); return text(all.length ? `Which project? There are: ${all.map((p) => `${p.id} (${p.name})`).join(", ")}.` : "There are no Watch tests in this workspace yet: Vandal walks the tests' own steps. Add some with watch_suggest and watch_write first."); }
+      project = all[0].id;
+    }
     if (fix_all) {
       const r = fixAll({ root: ROOT, outRoot: OUT, project });
       if ("error" in r) dropped(); else said(`Saved ${r.sent === 1 ? "the 1 thing" : `the ${r.sent} things`} Vandal broke as one fix request`);
@@ -1158,7 +1180,7 @@ server.registerTool("vandal", { description: "VANDAL, THE THOROUGH MODE: the off
         : b ? `Vandal broke ${b} ${b === 1 ? "thing" : "things"} in ${name}` : `Vandal broke nothing in ${name}`;
       said(line, { ok: s.phase === "done" && (retry ? !still : true), project, ref: { vandal: { project, run: s.run } } });
     }
-    return text(describeState(s).join("\n"));
+    return text(describeState(s, OUT).join("\n"));
   } catch (e) { return text(`Vandal could not run: ${(e as Error).message.split("\n")[0]}`); }
 });
 

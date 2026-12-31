@@ -225,7 +225,7 @@ export type Plan = { root: string; candidates: Candidate[]; skipped: { name: str
     already have cannot be reached from here. */
 export const sandbox = (outRoot: string, demo: string) => path.join(outRoot, ".destroy", demo);
 
-const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])([:/]|$)/i;
+const LOCAL = /^https?:\/\/(localhost|[a-z0-9.-]+\.localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])([:/]|$)/i;
 
 /**
  * Write the candidates. Generating is always safe — it produces files and
