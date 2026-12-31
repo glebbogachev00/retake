@@ -154,10 +154,10 @@ queue next time.
   - first, once: "[ Screening ]" and "4 things to check in Larkspur", with "This is what's done. Keep what's
     right, and retake what isn't. Nothing reaches your agent until you send."; then each item in three labelled
     parts: **What changed** (the title and its one line), **Your call** (the question, if there is one), **See it**
-    (what to look at, what Retake checked, then the media);
+    (the pictures first, so they are in view the moment an item opens; then what to look at and what Retake checked);
   - **grouped**: the queue is ordered group by group, an app's items together and a release's together (in the
-    order the groups first came; the rail is the same pills in that order). Above each item, its group: a
-    release's always ("0.24.0 · Screening before release"), an app's name when more than one app waits; the
+    order the groups first came; the rail is the same pills in that order). At the far end of the item's What
+    changed rule, its group: a release's always ("0.24.0 · Screening before release"), an app's name when more than one app waits; the
     heading then names them all ("5 things to check in Larkspur, Fernleaf and 0.24.0"), and the Send list has the same
     headings;
   - the checks, one short line each: "Changes something you kept on 30 Dec." (with the two pictures),
@@ -165,7 +165,8 @@ queue next time.
     (replaced in place when it is ready, nothing else moving), or "Not checked by a first-time look";
   - the media: pictures, which open full size; videos inline, muted, with controls, by their first frame until
     played (one plays at a time); an HTML page as its still with **Open it live** (a sandboxed frame only when there
-    is no still). One still is in view without scrolling at 1440;
+    is no still). On a laptop the first row of pictures is held to the room above the choices (never under about
+    40% of the window's height), so the still is in view without scrolling at 1440;
   - a question's answers are each their own keep: **Keep: The whole day** (1), **Keep: Tomorrow's first
     booking** (2). There is no Keep and then a pick;
   - at the foot, always in reach: **Keep** (K, on an item with no question), **Retake it** (R), **Later** (L).
