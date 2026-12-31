@@ -29,6 +29,7 @@ import { BROWSERS, chromiumPath, installChromium, launchChromium } from "./brows
 import { bundledFfmpeg, recorderPatched } from "./self-repair.js";
 import { buildShare, describeComments, serveShares, shareReport, shareRoot, shareServerUp, shareUrl, SHARE_PORT } from "./share.js";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
@@ -52,7 +53,7 @@ import { SHAPES, describePlan, describeTrials, planDestroy, refuseToRun, tryCand
 import { addGolden, assertGoldenApproval, goldenSetStatus, inspectMedia, loadGoldenLedger, scoreGolden, verifyGoldenIntegrity, writeGoldenScorecard, type GoldenRubric } from "./ext/golden.js";
 import { PKG_ROOT, VERSION, entry, isDemoFile } from "./paths.js";
 import { bringUp, loadEnvSpec, stopEnvironment, verify as verifyEnv } from "./recording-env.js";
-import { STYLES, VOICES, RoutineSchema, applyToManifest, environmentFor, compare as compareRoutine, compareToReference, preflightAgainst, learnFrom, measure as measureOutputs, readPlan, describe as describeRoutine, pick as pickRoutine, readRoutines, runRoutine, routineFile, starter, voiceId, writeRoutines, type Routine } from "./routine.js";
+import { STYLES, VOICES, RoutineSchema, applyToManifest, environmentFor, compare as compareRoutine, compareToReference, preflightAgainst, referenceMissing, learnFrom, measure as measureOutputs, readPlan, describe as describeRoutine, pick as pickRoutine, readRoutines, runRoutine, routineFile, starter, voiceId, writeRoutines, type Routine } from "./routine.js";
 import { SECRET_NAME, writeEnvFile } from "./env.js";
 import { captureMatchesTake, notePreviewCapture, notePreviewRender, readPreviewReceipt } from "./preview.js";
 import { SENTENCE, organise, withAliases } from "./areas.js";
@@ -1469,13 +1470,16 @@ routine
   .command("show", { isDefault: true })
   .argument("[name]", "which routine (default: the one in use)")
   .description("what every recording will look and sound like")
-  .action((name?: string) => {
+  .action(async (name?: string) => {
     const file = readRoutines(DEMOS_DIR());
     if (!file) { say("no routine yet.\n\n  retake demo routine init    write the house standard\n"); return; }
     const which = name ?? file.use;
     const r = file.routines[which];
     if (!r) throw new Error(`no routine called "${which}" — have: ${Object.keys(file.routines).join(", ")}`);
     say(describeRoutine(which, r));
+    // The north star as a story, the same one the `routine` tool hands an agent.
+    const { northStarBrief } = await import("./north-star.js");
+    say(`\n${await northStarBrief(r, process.cwd()).catch((e: Error) => `north star: could not be read — ${e.message}`)}`);
     const others = Object.keys(file.routines).filter((n) => n !== which);
     if (others.length) say(`\n  also here: ${others.join(", ")} — \`retake demo routine use <name>\` to switch.`);
   });
@@ -1483,14 +1487,16 @@ routine
 routine
   .command("setup")
   .argument("<app-url>", "where the product runs — your local dev URL, or a live site")
-  .option("--like <video>", "one video you love: the cards, colours and shape every recording will match")
+  .option("--like <video|name>", "one video you love, or one of your approved demos by name: its rhythm, story and shape — never its colours")
+  .option("--manifest <yaml>", "the demo file behind the --like video (default: found beside it)")
+  .option("--colours", "also take the north star's colours — only when it is this product's own video", false)
   .option("--as <name>", "the routine's name (default: the project's)")
   .option("--dir <project>", "the project folder, when the app is not running yet")
   .description("a new product in one step: an isolated app, a north star, branded cards, a brief")
-  .action(async (url: string, opts: { like?: string; as?: string; dir?: string }) => {
+  .action(async (url: string, opts: { like?: string; manifest?: string; colours: boolean; as?: string; dir?: string }) => {
     const { setupProduct } = await import("./setup.js");
-    say(`setting up ${url}${opts.like ? ` to look like ${path.basename(opts.like)}` : ""}\n`);
-    const { name, routine: r, wrote, next } = await setupProduct({ url, like: opts.like, name: opts.as, dir: opts.dir, demosDir: DEMOS_DIR(), log: say });
+    say(`setting up ${url}${opts.like ? ` like ${path.basename(opts.like)}` : ""}\n`);
+    const { name, routine: r, wrote, next } = await setupProduct({ url, like: opts.like, manifest: opts.manifest, colours: opts.colours, name: opts.as, dir: opts.dir, demosDir: DEMOS_DIR(), log: say });
     say(`\n${describeRoutine(name, r)}`);
     say(`\nwrote ${wrote.join(", ")}`);
     if (next.length) {
@@ -1722,24 +1728,66 @@ routine
   .command("reference")
   .argument("[video]", "the north-star video — omit to see the current one")
   .option("--as <name>", "which routine (default: the one in use)")
-  .description("set the one approved video every cut is held to, and hear up front what this routine cannot reproduce")
-  .action(async (video: string | undefined, opts: { as?: string }) => {
+  .option("--manifest <yaml>", "the demo file behind the video — its scenes, lines and holds (default: found beside it, or the same name in demos/)")
+  .option("--like <name>", "one of your approved demos by name (`retake demo like`), instead of a video path")
+  .option("--colours", "also take its colours — only when it is this product's own video", false)
+  .description("set the one approved video every cut is held to, and the story behind it")
+  .action(async (video: string | undefined, opts: { as?: string; manifest?: string; like?: string; colours: boolean }) => {
     const file = readRoutines(DEMOS_DIR());
     if (!file) throw new Error("no routine yet — `retake demo routine init`");
     const name = opts.as ?? file.use;
     const r = file.routines[name];
     if (!r) throw new Error(`no routine called "${name}"`);
-    const target = video ? path.resolve(video.replace(/^~/, process.env.HOME ?? "~")) : r.reference;
-    if (!target) { say(`routine ${name} has no reference. \`retake demo routine reference <video>\` — the one cut you would be happy to get every time.`); return; }
-    if (!fs.existsSync(target)) throw new Error(`no such video: ${target}`);
+    const ns = await import("./north-star.js");
+    let liked: Awaited<ReturnType<typeof ns.findLiked>> = null;
+    if (opts.like) {
+      liked = ns.findLiked(opts.like);
+      if (!liked) throw new Error(`no approved demo called “${opts.like}”.\n\n${ns.describeLibrary()}`);
+      if (liked.builtin) throw new Error(`“${liked.name}” is Retake's own default — a routine with no reference already uses it; nothing to set`);
+      video = liked.video;
+    }
+    const setting = !!video;
+    const target = video ? path.resolve(video.replace(/^~/, process.env.HOME ?? "~")) : r.reference ? path.resolve(r.reference.replace(/^~/, process.env.HOME ?? "~")) : undefined;
+    if (!target) {
+      say(`routine ${name} has no reference of its own, so agents are shown Retake's ${ns.defaultNorthStar(r.voice)} default — its story and pacing, never its colours.`);
+      say(`\`retake demo routine reference <video>\` (or \`--like "<name>"\`) — the one cut you would be happy to get every time.`);
+      return;
+    }
+    if (!fs.existsSync(target)) {
+      if (setting) throw new Error(`no such video: ${target}`);
+      say(`✗ routine ${name}: the reference isn't at ${target}, so nothing was compared — and nothing will be until it is set again.`);
+      say(`  \`retake demo routine reference <video>\` sets it; \`retake demo like\` lists your approved demos.`);
+      process.exitCode = 2;
+      return;
+    }
     const { ffmpegBin } = await import("./media-bin.js");
     const [facts] = await measureOutputs([{ name: path.basename(target), file: target }], ffmpegBin());
     say(`reference  ${target}`);
     say(`           ${facts.width}×${facts.height} · ${facts.fps}fps · ${facts.seconds.toFixed(1)}s · ${facts.hasAudio ? `narrated${facts.lufs !== null ? ` at ${facts.lufs.toFixed(1)} LUFS` : ""}` : "silent"}`);
-    let next: Routine = video ? { ...r, reference: target } : r;
-    // A routine with no look of its own takes the north star's — the cards,
-    // their colours, the inset — rather than Retake's.
-    if (video && !r.card && !r.theme) {
+    // The story behind it: the demo file, given, from the library, or found.
+    let manifest: string | undefined = r.referenceManifest;
+    if (setting) {
+      manifest = opts.manifest ? path.resolve(opts.manifest.replace(/^~/, process.env.HOME ?? "~")) : liked?.manifest ?? ns.manifestForVideo(target, DEMOS_DIR());
+      if (manifest && !fs.existsSync(manifest)) throw new Error(`no such demo file: ${manifest}`);
+    }
+    if (manifest && fs.existsSync(manifest)) {
+      const story = ns.readStory(manifest);
+      say(`its demo   ${manifest} — ${story.telling}, ${story.scenes.length} scene${story.scenes.length === 1 ? "" : "s"}${story.title ? `, “${story.title}”` : ""}`);
+    } else if (manifest) {
+      say(`✗ its demo file isn't at ${manifest}, so its story can't be read`);
+    } else {
+      say(`✗ no demo file found behind this video, so agents get its format but not its story — pass --manifest <yaml>`);
+    }
+    let next: Routine = setting
+      ? { ...r, reference: target, ...(manifest ? { referenceManifest: manifest } : {}), ...(liked ? { referenceName: liked.name } : {}), ...(opts.colours ? { referenceColours: true } : {}) }
+      : r;
+    if (setting && !manifest) delete next.referenceManifest;
+    if (setting && !liked) delete next.referenceName;
+    if (setting && !opts.colours) delete next.referenceColours;
+    // A north star lends its rhythm and story: the style (inset, full bleed,
+    // vertical) and whether it opens on a card. Its colours are another
+    // product's unless --colours says they are this one's.
+    if (setting && !r.card && !r.theme) {
       const { grabFrame, readLook } = await import("./setup.js");
       const ff = ffmpegBin();
       const look = readLook({
@@ -1747,9 +1795,13 @@ routine
         body: grabFrame(ff, target, facts.seconds / 2),
         outro: grabFrame(ff, target, Math.max(0, facts.seconds - 0.8)),
       }, facts);
-      next = { ...next, style: look.style, cards: look.cards, mode: look.cards ? "launch" : r.mode, ...(look.theme ? { theme: look.theme } : {}), ...(look.card ? { card: { ...look.card, weight: 560, ornament: "none" as const } } : {}) };
-      if (look.card || look.theme) say(`ℹ these colours are the north star's — if it is another product's video, \`retake demo routine set brand ground=#… matte=#…\` gives this product its own.`);
-      say(`taken from it: ${look.style}${look.cards ? `, cards on ${look.card!.background} in ${look.card!.ink}` : ", no cards"}${look.theme ? `, inset on ${look.theme.background}` : ""}`);
+      next = { ...next, style: look.style, cards: look.cards, mode: look.cards ? "launch" : r.mode };
+      if (opts.colours) {
+        next = { ...next, ...(look.theme ? { theme: look.theme } : {}), ...(look.card ? { card: { ...look.card, weight: 560, ornament: "none" as const } } : {}) };
+        say(`taken from it: ${look.style}${look.cards ? `, cards on ${look.card!.background} in ${look.card!.ink}` : ", no cards"}${look.theme ? `, inset on ${look.theme.background}` : ""} — its colours too, as asked`);
+      } else {
+        say(`taken from it: ${look.style}${look.cards ? ", opening and closing cards" : ", no cards"} — its shape, not its colours. The cards and frame stay Retake's neutral ones until \`retake demo routine set brand ground=#… matte=#…\` gives this product its own (or --colours, when it is this product's own video).`);
+      }
       for (const n of look.notes) say(`  · ${n}`);
     }
     const gaps = preflightAgainst(facts, next);
@@ -1759,7 +1811,7 @@ routine
     } else {
       say(`\n✓ nothing in the routine contradicts the reference. \`retake demo routine check\` scores each cut against it.`);
     }
-    if (video) {
+    if (setting) {
       file.routines[name] = next;
       writeRoutines(DEMOS_DIR(), file);
       say(`\nsaved as routine ${name}'s reference.`);
@@ -1792,7 +1844,10 @@ routine
 
     // Against the north star: the cards, the frame, the sound — what a person
     // would otherwise only find by watching.
-    if (r.reference && fs.existsSync(r.reference)) {
+    // A north star that is not there is said, and is never a pass.
+    const missingRef = referenceMissing(r);
+    if (missingRef) problems.push(missingRef);
+    if (r.reference && !missingRef) {
       const [ref] = await measureOutputs([{ name: "reference", file: r.reference }], ffmpegBin());
       say(`\nagainst the reference (${path.basename(r.reference)}):`);
       for (const f of files) {
@@ -1813,6 +1868,7 @@ routine
     }
     say(`\n✗ these would not read as one set:`);
     for (const p of problems) say(`  · ${p}`);
+    if (missingRef) say(`\n  \`retake demo routine reference <video>\` sets the reference again; \`retake demo like\` lists your approved demos.`);
     say(`\n  Size and frame rate are a re-render, not a re-record: \`retake demo render outputs/<name> --preset ${STYLES[r.style].preset}\`.`);
     process.exitCode = 2;
   });
@@ -1899,6 +1955,72 @@ routine
     say(`  ${drafted.length ? `${drafted.length} drafted and waiting: ${drafted.slice(0, 4).map((i) => i.name).join(", ")}${drafted.length > 4 ? "…" : ""}` : "nothing drafted is waiting — add stories to demos/plan.json and draft them, or the runs will have nothing to do"}`);
     if (!r.reference) say(`  ℹ no north star: every take will be delivered unjudged. \`retake demo routine reference <video>\`.`);
     say(`  A notification says how each run went. \`retake demo routine schedule off\` stops it.`);
+  });
+
+// The person's approved demos, by name, in every project: "like my Ovid
+// Library one" resolves here. Kept per user (beside Retake's other state),
+// never in a workspace or a repo.
+const like = program
+  .command("like")
+  .description("your approved demos by name — say “like my <name> one” in any project")
+  .action(async () => {
+    const { describeLibrary } = await import("./north-star.js");
+    say(describeLibrary());
+  });
+
+like
+  .command("add")
+  .argument("<name>", "what you would call it — “Ovid Library”")
+  .argument("<video>", "the approved cut")
+  .option("--manifest <yaml>", "the demo file behind it — its scenes, lines and holds (default: found beside the video, or the same name in demos/)")
+  .option("--link <url>", "where it is posted, for your own reference")
+  .description("keep one approved demo by name, with the story behind it")
+  .action(async (name: string, video: string, opts: { manifest?: string; link?: string }) => {
+    const ns = await import("./north-star.js");
+    const v = path.resolve(video.replace(/^~/, os.homedir()));
+    if (!fs.existsSync(v)) throw new Error(`no such video: ${v}`);
+    const manifest = opts.manifest ? path.resolve(opts.manifest.replace(/^~/, os.homedir())) : ns.manifestForVideo(v, DEMOS_DIR());
+    let scenes: number[] | undefined, exact: boolean | undefined;
+    if (manifest && fs.existsSync(manifest)) {
+      const { ffmpegBin } = await import("./media-bin.js");
+      const [m] = await measureOutputs([{ name, file: v }], ffmpegBin());
+      const story = ns.readStory(manifest);
+      const t = ns.sceneTimes(v, manifest, m.seconds, story.scenes.length);
+      if (t) { scenes = t.at; exact = t.exact; }
+    }
+    const liked = ns.addLiked({ name, video: v, ...(manifest ? { manifest } : {}), ...(opts.link ? { link: opts.link } : {}), ...(scenes ? { scenes, exact } : {}) });
+    say(`✓ “${liked.name}” kept — ${liked.video.replace(os.homedir(), "~")}`);
+    if (liked.manifest) {
+      const story = ns.readStory(liked.manifest);
+      say(`  its demo  ${liked.manifest.replace(os.homedir(), "~")} — ${story.telling}, ${story.scenes.length} scene${story.scenes.length === 1 ? "" : "s"}${scenes ? `, scene times ${exact ? "from its render" : "estimated from its take"}` : ""}`);
+    } else {
+      say(`  ✗ no demo file found behind it, so an agent gets its format but not its story — add it again with --manifest <yaml>`);
+    }
+    say(`\nIn any project: “make me a demo like my ${liked.name} one”. The agent reads its story with \`look_reference\`;`);
+    say(`\`retake demo routine reference --like "${liked.name}"\` makes it a project's own north star.`);
+  });
+
+like
+  .command("show")
+  .argument("<name>", "an approved demo, or captioned / narrated (Retake's defaults)")
+  .description("the story behind one: each scene's line, the action it leads into, and the holds")
+  .action(async (name: string) => {
+    const ns = await import("./north-star.js");
+    const liked = ns.findLiked(name);
+    if (!liked) throw new Error(`no approved demo called “${name}”.\n\n${ns.describeLibrary()}`);
+    const s = ns.storyFor(liked);
+    if (!s) { say(`“${liked.name}” — ${liked.video}\n  no demo file behind it, so there is no story to show. \`retake demo like add "${liked.name}" <video> --manifest <yaml>\``); return; }
+    say(ns.describeStory(s.story, { name: liked.name, video: liked.video, link: liked.link, at: s.at }));
+  });
+
+like
+  .command("remove")
+  .argument("<name>")
+  .description("forget one approved demo (the video itself is not touched)")
+  .action(async (name: string) => {
+    const { removeLiked } = await import("./north-star.js");
+    if (!removeLiked(name)) throw new Error(`no approved demo called “${name}”`);
+    say(`✓ forgot “${name}” — the video is where it was`);
   });
 
 program

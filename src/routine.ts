@@ -128,6 +128,17 @@ export const RoutineSchema = z.object({
   intro: z.object({ title: z.string().max(60), subtitle: z.string().max(90).optional() }).optional(),
   /** One approved video — the north star — that every cut is compared to. */
   reference: z.string().optional(),
+  /** The demo file behind the north star: its scenes, lines and holds — the
+      story an agent copies the structure and pacing of. The video alone only
+      says the format. */
+  referenceManifest: z.string().optional(),
+  /** Where the north star came from in the person's library, when it was
+      picked by name ("like my Ovid Library one"). */
+  referenceName: z.string().optional(),
+  /** The north star's colours were taken on purpose (\`--colours\`). Absent,
+      a north star lends its rhythm and story and the app keeps its own brand,
+      so a cut is never failed for not wearing another product's colours. */
+  referenceColours: z.boolean().optional(),
   /** Where a finished video goes once it matches the reference. One that does
       not match never lands here: the folder you post from only ever holds
       videos that passed. */
@@ -340,6 +351,34 @@ export function applyToManifest(file: string, r: Routine): Stamped {
 
 /* ─── reading it back ─────────────────────────────────────────────────────── */
 
+const atRoot = (p: string, root: string) => path.resolve(root, p.replace(/^~(?=$|\/)/, os.homedir()));
+
+/** The sentence for a north star that is not there. A missing file used to
+    be skipped in silence, and a cut "passed" a comparison nobody made. */
+export function referenceMissing(r: Routine, root = process.cwd()): string | null {
+  if (!r.reference) return null;
+  const at = atRoot(r.reference, root);
+  return fs.existsSync(at) ? null : `the reference isn't at ${at}, so nothing was compared`;
+}
+
+/** The north star lines of a routine, as describe and the \`routine\` tool say them. */
+export function northStarLines(r: Routine, root = process.cwd()): string[] {
+  const missing = referenceMissing(r, root);
+  if (missing) return [`  north star ✗ ${missing} — \`retake demo routine reference <video>\` sets it again`];
+  if (r.reference) {
+    const story = r.referenceManifest ? atRoot(r.referenceManifest, root) : null;
+    return [
+      `  north star ${r.reference}${r.referenceName ? ` (“${r.referenceName}”)` : ""}`,
+      story
+        ? fs.existsSync(story) ? `             its demo ${r.referenceManifest} — the story to copy the structure and pacing of` : `             ✗ its demo file isn't at ${story}, so its story can't be read`
+        : `             no demo file behind it, so only its format is known — \`retake demo routine reference <video> --manifest <yaml>\``,
+      `             ${r.referenceColours ? "its colours are this product's too (--colours)" : "its rhythm and story, never its colours — the app keeps its own"}`,
+    ];
+  }
+  const which = r.voice === "silent" ? "captioned" : "narrated";
+  return [`  north star none of its own — Retake's ${which} default (it follows the voice): its story and pacing, never its colours`];
+}
+
 export function describe(name: string, r: Routine): string {
   const s = STYLES[r.style];
   const voice = r.voice === "silent" ? "silent" : `${voiceId(r.voice)} at ${r.rate >= 0 ? "+" : ""}${r.rate}%${VOICES[r.voice] ? ` (${r.voice})` : ""}`;
@@ -355,7 +394,7 @@ export function describe(name: string, r: Routine): string {
     `  typing     ${r.typing}${r.compressIdle ? " · idle compressed" : ""}`,
     `  cards      ${r.cards ? `title + ${r.outro ? `“${r.outro.title}”` : "no end card"} · ${r.cardMs}ms · ${r.cardTransition}` : "none"}`,
     ``,
-    ...(r.reference ? [`  north star ${r.reference}`] : []),
+    ...northStarLines(r),
     ...(r.deliver ? [`  delivers  ${r.deliver} — only videos that match the north star`] : []),
     ...(r.brief ? [`  brief      ${r.brief} — read it before writing anything for this product`] : []),
     ...(r.environment ? [`  app        ${r.environment} — \`retake demo env up\` starts it isolated and proves it`] : []),
@@ -601,6 +640,7 @@ export async function runRoutine(o: RoutineRun): Promise<ItemResult[]> {
     // Held to the north star before it goes anywhere a person will post from.
     const mp4 = path.join(out, "demo.mp4");
     const verdict = await judge(mp4, o.routine, out, o.log);
+    if (verdict.notCompared) { finish(item, "recorded", `not compared: ${verdict.notCompared}`); continue; }
     if (!verdict.ok) { finish(item, "recorded", `does not match the reference: ${verdict.why.join("; ")}`); continue; }
     if (o.routine.deliver) {
       const dest = path.join(o.routine.deliver.replace(/^~/, os.homedir()), `${item.name}.mp4`);
@@ -743,7 +783,7 @@ export function preflightAgainst(ref: ReferenceFacts, r: Routine): string[] {
   if (ref.hasAudio && r.voice === "silent") out.push("sound: the reference is narrated, the routine is silent");
   if (!ref.hasAudio && r.voice !== "silent") out.push("sound: the reference is silent, the routine narrates");
   if (!r.cards) out.push("cards: the routine makes no title or end card — check whether the reference opens on one");
-  else if (!r.card) out.push("cards: the routine uses Retake's own card, not a branded one — the reference's card will not be reproduced");
+  else if (!r.card) out.push("cards: Retake's own card, neutral, not the reference's colours — `retake demo routine set brand ground=#… matte=#…` gives this product its own");
   return out;
 }
 
@@ -800,7 +840,9 @@ export async function compareToReference(ffmpeg: string, reference: string, cand
     const shift = (a: string, b: string) => Math.hypot(...[0, 1, 2].map((i) => meanRgb(a)[i] - meanRgb(b)[i]));
     const ground = r.card?.background;
     const groundOk = async (cut: string, ref: string, fromEnd: boolean, name: string) => {
-      if (!ground) return shift(ref, cut) <= 8;
+      // No brand of its own: the reference's colours count only when they
+      // were taken on purpose. Otherwise Retake's neutral card is right.
+      if (!ground) return r.referenceColours ? shift(ref, cut) <= 8 : true;
       // A strip across the top, clear of the corner circles and the words.
       const strip = await frameAt(ffmpeg, candidate, settle, fromEnd, path.join(work, `${name}-ground.png`), "crop=iw*0.4:ih*0.06:iw*0.3:ih*0.02");
       return Math.hypot(...[0, 1, 2].map((i) => meanRgb(strip)[i] - hexToRgb(ground)[i])) <= 10;
@@ -854,8 +896,11 @@ export async function compareToReference(ffmpeg: string, reference: string, cand
 
 /** Does this cut match the routine's north star? Shape, frame rate, sound and
     loudness against the standard; the cards and the frame against the video. */
-export async function judge(mp4: string, r: Routine, workDir: string, log: (l: string) => void): Promise<{ ok: boolean; why: string[] }> {
+export async function judge(mp4: string, r: Routine, workDir: string, log: (l: string) => void): Promise<{ ok: boolean; why: string[]; notCompared?: string }> {
   const why: string[] = [];
+  // A north star that is not there is never a pass: the cut is "not compared".
+  const missing = referenceMissing(r);
+  if (missing) { log(`   ✗ not compared — ${missing}`); return { ok: false, why: [missing], notCompared: missing }; }
   const { ffmpegBin } = await import("./media-bin.js");
   const { PRESETS } = await import("./presets.js");
   const [m] = await measure([{ name: "cut", file: mp4 }], ffmpegBin());

@@ -431,7 +431,7 @@ server.registerTool("env", {
 });
 
 server.registerTool("routine", {
-  description: "Call this FIRST in any session. The workspace's locked standard — output format, captions, voice and speaking rate, music — and, when the product has one, its full recording brief: where the app runs, how to seed it, the selectors that hold, and what breaks. READ THIS BEFORE DRAFTING and do not set `preset`, `layout`, `captions`, `viewport`, `scale`, `voiceover.voice`, `voiceover.ratePercent` or `music` yourself — they are not yours to choose, and choosing them is how two videos from the same workspace come back looking and sounding different. Write the steps and the captions; call routine_apply when the manifest exists. Voices are names (andrew, ava, brian, emma, aria, ryan online; heart, michael, aiden local on the person's Mac): if the routine says silent and they want narration, ask which one.",
+  description: "Call this FIRST in any session. The workspace's locked standard — output format, captions, voice and speaking rate, music — and, when the product has one, its full recording brief: where the app runs, how to seed it, the selectors that hold, and what breaks. READ THIS BEFORE DRAFTING and do not set `preset`, `layout`, `captions`, `viewport`, `scale`, `voiceover.voice`, `voiceover.ratePercent` or `music` yourself — they are not yours to choose, and choosing them is how two videos from the same workspace come back looking and sounding different. Write the steps and the captions; call routine_apply when the manifest exists. Voices are names (andrew, ava, brian, emma, aria, ryan online; heart, michael, aiden local on the person's Mac): if the routine says silent and they want narration, ask which one. It also gives the north star — the demo to copy the structure and pacing of — as a story, scene by scene: the project's own, or Retake's captioned/narrated default. When the person says 'like my <name> one', resolve it with the library (list it if unsure: look_reference with that name), then read its story before writing a step.",
   inputSchema: {},
   annotations: READ_ONLY,
 }, async () => {
@@ -442,10 +442,60 @@ server.registerTool("routine", {
     // what breaks. Returned in full — the first call is the onboarding.
     const briefPath = routine.brief ? path.resolve(ROOT, routine.brief) : null;
     const brief = briefPath && fs.existsSync(briefPath) ? fs.readFileSync(briefPath, "utf8") : null;
-    return text(describeRoutine(name, routine) + (brief ? `\n\n────────── ${routine.brief} — read all of it before writing a step ──────────\n\n${brief}` : ""));
+    // The north star's story, not just its file name: what an agent copies
+    // is the structure and pacing, and a missing one is said, never skipped.
+    const { northStarBrief } = await import("../north-star.js");
+    const star = await northStarBrief(routine, ROOT).catch((e: Error) => `north star: could not be read — ${e.message}`);
+    return text(describeRoutine(name, routine) + `\n\n${star}` + (brief ? `\n\n────────── ${routine.brief} — read all of it before writing a step ──────────\n\n${brief}` : ""));
   } catch (e) {
-    return text(`${(e as Error).message}\n\nUntil there is one, the defaults apply and nothing is locked.`);
+    const { northStarBrief } = await import("../north-star.js");
+    const star = await northStarBrief(undefined, ROOT).catch(() => "");
+    return text(`${(e as Error).message}\n\nUntil there is one, the defaults apply and nothing is locked.${star ? `\n\n${star}` : ""}`);
   }
+});
+
+// A north star is a video an agent did not make, so `look` cannot see it.
+// This one can: the story, and a frame at each scene's start.
+server.registerTool("look_reference", {
+  description: "SEE a north star — a demo the person already loves — before writing one like it. Without `like` it is this project's own reference (or Retake's default for the routine's voice when it has none). With `like` it is one of the person's approved demos by name (\"like my Ovid Library one\" → like: \"Ovid Library\"), or \"captioned\" / \"narrated\". Returns its story — each scene's line, the action it leads into, the holds — and one image per scene at its start (`frame: end` for the result just before the next scene). Copy the structure and pacing, never the product, its words or its colours. Unknown name: it lists the library.",
+  inputSchema: {
+    like: z.string().optional().describe("an approved demo's name as the person said it, or captioned / narrated"),
+    scene: z.string().optional().describe("one scene label only"),
+    frame: z.enum(["start", "end"]).default("start"),
+    width: z.number().int().min(320).max(1280).default(720),
+  },
+  annotations: READ_ONLY,
+}, async ({ like, scene, frame: which, width }) => {
+  const ns = await import("../north-star.js");
+  const routines = readRoutines(DEMOS);
+  const r = routines ? routines.routines[routines.use] : undefined;
+  const found = ns.resolveNorthStar(r, ROOT, like);
+  if ("unknown" in found) return text(`no approved demo called “${found.unknown}”.\n\n${ns.describeLibrary()}\n\nAsk the person which one they mean; never guess.`);
+  if (!fs.existsSync(found.video)) return text(`“${found.name}”: the video isn't at ${found.video} any more.`);
+  const story = found.manifest && fs.existsSync(found.manifest) ? ns.readStory(found.manifest) : null;
+  const head = found.missing ? `✗ ${found.missing}. Showing Retake's ${found.name} default instead.\n\n` : "";
+  if (!story) return text(`${head}“${found.name}” — ${found.video}\nno demo file behind it, so its story is unknown — only its format. \`retake demo like add "${found.name}" <video> --manifest <yaml>\` adds it.`);
+  const { at, exact, seconds } = await ns.timesFor(found, story);
+  const grab = (t: number, label: string) => {
+    const out = path.join(os.tmpdir(), `retake-ref-${process.pid}-${label.replace(/[^a-z0-9-]+/gi, "-")}.jpg`);
+    execFileSync(ffmpegBin(), ["-y", "-loglevel", "error", "-ss", Math.max(0, t).toFixed(2), "-i", found.video, "-map", "0:v:0", "-frames:v", "1", "-vf", `scale=${width}:-2`, "-q:v", "5", out]);
+    const b64 = fs.readFileSync(out).toString("base64");
+    fs.rmSync(out, { force: true });
+    return { type: "image" as const, data: b64, mimeType: "image/jpeg" };
+  };
+  const content: ({ type: "text"; text: string } | { type: "image"; data: string; mimeType: string })[] = [];
+  content.push({ type: "text", text: head + ns.describeStory(story, { name: found.name, video: found.video, link: found.link, at }) + (exact ? "" : "\n\n  (scene times estimated from its take — a frame may land a beat early or late)") });
+  const picked = story.scenes.map((sc, i) => ({ sc, i })).filter(({ sc }) => !scene || sc.label === scene);
+  if (!picked.length) return text(`no scene "${scene}" — scenes: ${story.scenes.map((s) => s.label).join(", ")}`);
+  for (const { sc, i } of picked) {
+    const from = at[i] ?? 0;
+    const next = at[i + 1] ?? seconds;
+    // At the start, a beat in: the line is up and the cursor has not moved.
+    const t = which === "end" ? Math.max(from + 0.4, next - 0.5) : Math.min(from + 0.8, Math.max(from, next - 0.2));
+    content.push({ type: "text", text: `scene ${i + 1}/${story.scenes.length} “${sc.label}” · ${t.toFixed(1)}s${sc.voice ? ` · voice: ${sc.voice}` : sc.caption ? ` · caption: ${sc.caption}` : ""}` });
+    content.push(grab(Math.min(t, Math.max(0, seconds - 0.1)), `${i}-${sc.label}`));
+  }
+  return { content };
 });
 
 server.registerTool("routine_apply", {

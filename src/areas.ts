@@ -26,7 +26,7 @@ export const SENTENCE = "Retake: video recording for your coding agent — demos
 
 /** The video commands, in the groups `retake demo --help` shows them in. */
 export const DEMO_GROUPS: [heading: string, names: string[]][] = [
-  ["Make a video:", ["describe", "ideas", "validate", "dry", "run", "render", "check", "stitch", "share", "routine", "env"]],
+  ["Make a video:", ["describe", "ideas", "validate", "dry", "run", "render", "check", "stitch", "share", "routine", "like", "env"]],
   ["Judge a take:", ["verify", "sweep", "sense", "destroy", "calibrate", "flag", "unflag", "fixed", "notes", "intent", "contact"]],
   ["Takes and tools:", ["takes", "restore", "heal", "list", "presets", "golden", "gif", "scout", "build-native"]],
 ];

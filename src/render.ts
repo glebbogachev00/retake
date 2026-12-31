@@ -59,6 +59,10 @@ export type Facts = {
   mode?: "demo" | "launch";
   preset: string;
   cached?: boolean;
+  /** Where each scene starts in THIS file, seconds — cards and the opening
+      poster included. What lets another project look at a north star scene by
+      scene (`look_reference`) without re-deriving the render's clocks. */
+  scenes?: { label: string; caption?: string; at: number }[];
 };
 
 export type RenderOptions = {
@@ -1390,6 +1394,10 @@ export async function render(m: Manifest, takeIn: Take, outDir: string, opts: Re
     try { contactSheet(outDir, 2, 420, undefined); mark("contact"); } catch (e) { log?.(`contact sheet: ${(e as Error).message}`); }
   }
 
+  // Every scene's start in the finished file, for whoever later holds this
+  // video up as a north star and wants to see it scene by scene.
+  const sceneStarts = scenes(take).map((sce) => ({ label: sce.label ?? "scene", ...(sce.caption ? { caption: sce.caption } : {}), at: Math.round((Math.max(0, sce.start - take.trimBefore) + cardShift + openShift) * 100) / 100 }));
+
   // --- 5. scene stills -------------------------------------------------------
   // Every scene already carries its real timestamp, so one crisp frame per
   // scene is free — and a video usually ships with a picture next to it.
@@ -1461,6 +1469,7 @@ export async function render(m: Manifest, takeIn: Take, outDir: string, opts: Re
     sizes: Object.fromEntries([master, mp4, gif, thumbnail].filter((f): f is string => !!f && fs.existsSync(f)).map((f) => [path.basename(f), fs.statSync(f).size])),
     gifTool, layout, cameraScenes: cam.count, encoder: q.encoder, timings: t.marks, renderHash: hash, preset: q.name, master: !!master,
     mode: m.mode,
+    ...(sceneStarts.length ? { scenes: sceneStarts } : {}),
   };
   const a: Artifacts = { master, mp4, gif, thumbnail, proofLog, facts };
   writeProof(a);
