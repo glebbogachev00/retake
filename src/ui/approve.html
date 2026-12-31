@@ -232,6 +232,9 @@
   .slide.on { display:block; }
   .slide figure, .slide figure a.pic { width:100% !important; height:100% !important; max-width:none !important; display:block !important; }
   .slide figure img, .slide figure video, .media.n1 .slide figure img, .slide figure.tall img, .media.n1 .slide figure.tall img { width:100% !important; height:100% !important; max-width:none !important; aspect-ratio:auto !important; object-fit:cover !important; object-position:top center !important; }
+  /* a phone picture keeps a phone's shape, the stage's full height, in the middle (stretched to the width it blew up) */
+  .slide figure:not(.wide) a.pic { display:flex !important; justify-content:center; }
+  .slide figure:not(.wide) img, .slide figure:not(.wide) video { width:auto !important; aspect-ratio:var(--phone-ar, .46) !important; margin:0 auto; border-left:1px solid var(--line-dark); border-right:1px solid var(--line-dark); }
   .slide:has(figure.page:not(.still)) { width:100%; }
   .slide figure { flex:none; height:100%; max-width:100%; min-width:0; display:flex; align-items:center; justify-content:center; border:0; border-radius:0; box-shadow:none; background:none; overflow:visible; }
   .slide figure.page:not(.still) { width:100%; }
@@ -263,6 +266,7 @@
   <span class="rt-sp"></span>
 </header>
 <main id="app"></main>
+<script src="/motion.js"></script>
 <script src="/brand.js"></script>
 <script>
 const T = window.__retakeToken;
@@ -364,7 +368,7 @@ function mediaHtml(media, cls) {
 /** What Retake checked before this reached you: one short line each. */
 function checksHtml(it) {
   const f = it.firstLook, out = [];
-  for (const c of it.changes || []) out.push(`<p class="check warn"><b>Changes something you kept on ${esc(dayOf(c.approved))}.</b> What you kept is beside the new one.</p>`);
+  for (const c of it.changes || []) out.push(`<p class="check warn"><b>Changes something you kept on ${esc(dayOf(c.approved))}.</b> What you kept comes first in the pictures.</p>`);
   if (!f || f.state === 'none') out.push('<p class="check quiet">Not checked by a first-time look</p>');
   else if (f.state === 'pending') out.push('<p class="check quiet">A first-time look is on its way…</p>');
   else if (f.unclear) out.push(`<p class="check warn"><b>Unclear to a first-time look.</b> It read it as: ${esc(f.reading)}</p>`);
@@ -506,9 +510,11 @@ function fit() {
   const st = app.querySelector('#item .sec .slider .stage');
   if (st) {
     // The shown picture at the full width of the column, up to 80% of the window (its top shows when it is taller).
-    const on = st.querySelector('.slide.on figure') || st.querySelector('.slide figure');
-    const ar = on ? parseFloat(on.style.getPropertyValue('--ar')) || 1.6 : 1.6;
-    st.style.height = Math.round(Math.min(st.clientWidth / ar, innerHeight * 0.8)) + 'px';
+    // One height for the whole slider, from its first wide picture, so switching never makes the page jump.
+    const figs = [...st.querySelectorAll('.slide figure')];
+    const wide = figs.map(f => parseFloat(f.style.getPropertyValue('--ar')) || 0).find(a => a >= 1);
+    st.style.height = Math.round(wide ? Math.min(st.clientWidth / wide, innerHeight * 0.8) : innerHeight * 0.7) + 'px';
+    for (const f of figs) { const a = parseFloat(f.style.getPropertyValue('--ar')) || 0; if (a && a < 1) f.style.setProperty('--phone-ar', String(Math.max(a, 0.46))); }
   }
   const row = app.querySelector('#item .sec .media');
   if (!row) return;

@@ -291,12 +291,15 @@ test("the page: each check is one line under See it, a kept still sits beside th
     assert.equal((await page.textContent(".intro h2"))!, "4 things to check", "several apps or a release: just the count; each group is named on its own rule");
     assert.equal(await page.textContent("#grp"), "Larkspur");
     // What was checked, one short line each, under See it: the change from what was kept, then the first-time look.
-    assert.deepEqual(await page.$$eval("#checks .check", (x) => x.map((n) => (n.textContent ?? "").trim())), ["Changes something you kept on 30 Dec. What you kept is beside the new one.", "A first-time look: A list of rooms. Pick one."]);
-    assert.deepEqual(await page.$$eval(".kept-pair figcaption span", (x) => x.map((n) => n.textContent)), ["What you kept, 30 Dec", "Now · Rooms · Larkspur, on a laptop"]);
-    assert.equal(await page.locator(".media img").count(), 2, "the changed still is shown once, beside what was kept");
-    // The still is in view without scrolling.
-    const box = await page.locator(".kept-pair img >> nth=1").boundingBox();
-    assert.ok(box && box.y < 900 && box.y + box.height * 0.5 < 900, `the still starts in view (${JSON.stringify(box)})`);
+    assert.deepEqual(await page.$$eval("#checks .check", (x) => x.map((n) => (n.textContent ?? "").trim())), ["Changes something you kept on 30 Dec. What you kept comes first in the pictures.", "A first-time look: A list of rooms. Pick one."]);
+    // What was kept comes first in the item's one slider, then how it is now: one big picture at a time.
+    assert.equal(await page.locator(".kept-pair").count(), 0, "no separate pair: every picture is in the slider");
+    assert.deepEqual(await page.$$eval("#item .slide", (x) => x.map((n) => ((n as HTMLElement).dataset.cap || "").replace(/<[^>]+>/g, ""))), ["What you kept, 30 Dec", "Now · Rooms · Larkspur, on a laptop"]);
+    assert.equal(await page.textContent(".slcount"), "1 / 2");
+    // The picture fills the stage's width and is in view without scrolling.
+    const st = await page.locator("#item .stage").boundingBox(), img = await page.locator("#item .slide.on img").boundingBox();
+    assert.ok(st && img && Math.abs(img.width - st.width) < 4, `the picture fills the stage (${JSON.stringify({ st, img })})`);
+    assert.ok(st && st.y < 900, `the stage starts in view (${JSON.stringify(st)})`);
     await page.keyboard.press("k");
     await page.waitForFunction(() => document.querySelector("h1")?.textContent === "Bookings: plainer heading");
     assert.equal(await page.textContent("#grp"), "Larkspur", "no project: this project's");
