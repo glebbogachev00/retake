@@ -1085,7 +1085,8 @@ function acted(k, a) {
   if (!a || !a.box) return;
   const e = document.createElement('span');
   e.className = 'acted';
-  Object.assign(e.style, { left: a.box.x * 100 + '%', top: a.box.y * 100 + '%', width: a.box.width * 100 + '%', height: a.box.height * 100 + '%' });
+  // Just outside the control, 2 px each side, as the exercises draw it.
+  Object.assign(e.style, { left: 'calc(' + a.box.x * 100 + '% - 2px)', top: 'calc(' + a.box.y * 100 + '% - 2px)', width: 'calc(' + a.box.width * 100 + '% + 4px)', height: 'calc(' + a.box.height * 100 + '% + 4px)' });
   $(k + 'Marks').appendChild(e);
 }
 // One press, in each window that made it: the arrow comes in (one, splitting at the seam between the two

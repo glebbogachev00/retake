@@ -182,7 +182,8 @@ export const SAY_SCRIPT = `(() => {
     const p = document.createElementNS(NS, "path"); p.setAttribute("d", GLYPH[kind] || GLYPH.nav); svg.appendChild(p);
     return svg;
   };
-  const root = () => document.body || document.documentElement;
+  // On <html> itself, beside <body>: an app that redraws its whole body never takes the words with it.
+  const root = () => document.documentElement;
   const when = (f) => { if (root()) f(); else addEventListener("DOMContentLoaded", f, { once: true }); };
   const on = () => typeof window.__retakeSaying === "function";
   let pill = null, gone = null;
@@ -216,7 +217,8 @@ export const SAY_SCRIPT = `(() => {
     pillStyle(pill);
     fill(pill, kind, words);
     root().appendChild(pill);
-    if (top && +top > 0) pill.style.setProperty("top", +top + "px", "important"); else clear(pill);
+    if (top && +top > 0) pill.style.setProperty("top", +top + "px", "important");
+    else { clear(pill); const me0 = pill; if (document.readyState === "loading") addEventListener("DOMContentLoaded", () => setTimeout(() => clear(me0), 60), { once: true }); }
     const me = pill;
     requestAnimationFrame(() => requestAnimationFrame(() => set(me, { opacity: "1", transform: "translate(-50%,0)" })));
     gone = setTimeout(() => { set(me, { opacity: "0", transition: still() ? "none" : "opacity .22s ease" }); setTimeout(() => me.remove(), 260); }, 1780);

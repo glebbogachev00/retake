@@ -44,7 +44,7 @@
     /** When the panel's height changes with it, it eases over the fade and a little more. */
     heightExtra: 55, heightEase: 'cubic-bezier(.32,0,.22,1)',
     /** The arrow appearing and leaving. */
-    show: 180, hide: 200,
+    show: 180, hide: 180,
     /** When the demonstration ends, the arrows fade this long after; the last result stays. */
     hideAfter: 1500,
     /** With reduced motion a moving beat is at most this long, so the order still reads; reading holds stay. */
@@ -86,7 +86,7 @@
 .acted{position:absolute;pointer-events:none;border:2px solid ${T.ringColor};border-radius:6px;z-index:4;box-shadow:0 0 0 3px rgba(221,165,71,.18)}
 .acted.broke{border-color:${T.brokeColor};box-shadow:0 0 0 3px rgba(181,67,47,.18)}
 .rm-say{position:absolute;z-index:7;display:flex;align-items:center;gap:6px;padding:6px 12px 6px 9px;border-radius:999px;background:rgba(29,28,26,.92);color:#fff;font:600 12.5px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,.2);pointer-events:none;transform:translate(-50%,-3px);opacity:0;transition:opacity ${T.say.out}ms ease,transform ${T.say.out}ms ease}
-.rm-say.cue{pointer-events:none}.rm-say.on{opacity:1;transform:translate(-50%,0);transition:opacity ${T.say.in}ms ease,transform ${T.say.in}ms ease}
+.rm-say.cue{pointer-events:none}.rm-say.pressed{box-shadow:0 0 0 2px ${T.ringColor},0 0 0 5px rgba(221,165,71,.18),0 2px 10px rgba(0,0,0,.2)}.rm-say.on{opacity:1;transform:translate(-50%,0);transition:opacity ${T.say.in}ms ease,transform ${T.say.in}ms ease}
 .rm-say svg{flex:none;width:14px;height:14px;color:${T.ringColor}}.rm-say span{overflow:hidden;text-overflow:ellipsis}
 .rm-dip{position:absolute;z-index:6;background:${T.dipShade};pointer-events:none}
 .rm-typed{position:absolute;z-index:5;box-sizing:border-box;display:flex;align-items:center;padding:0 7px;overflow:hidden;white-space:pre;background:#fff;color:#1D1C1A;border-radius:4px;font:500 13px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;pointer-events:none}
@@ -388,7 +388,8 @@
         ensure(t);
         const cues = wins.map((w) => { const e = pill({ box: w.box, kind: 'reload', words: 'Refresh' }); e.classList.add('cue'); void e.offsetWidth; e.classList.add('on'); return e; });
         const centre = (e) => { const r = rectIn(layer, e); return { left: r.left + r.width / 2, top: r.top + r.height / 2 }; };
-        await S.press(wins.map((w, i) => ({ side: w.side, at: centre(cues[i]) })), t, { seam: o.seam });
+        // Outlined a beat after the press begins, as any pressed control is.
+        await S.press(wins.map((w, i) => ({ side: w.side, at: centre(cues[i]) })), t, { seam: o.seam, outline: () => cues.forEach((e) => e.classList.add('pressed')) });
         // `quiet`: only the press, where the reloaded page is shown later on a picture of its own (`arrived`).
         if (o.quiet) return;
         if (o.swap) await o.swap();
@@ -406,7 +407,7 @@
           else drop(v);
         }
         if (o.cues) {
-          for (const e of o.cues) { e.lastChild.textContent = o.words || 'Refreshed'; e.classList.remove('cue'); }
+          for (const e of o.cues) { e.lastChild.textContent = o.words || 'Refreshed'; e.classList.remove('cue', 'pressed'); }
           await heard(o.cues, t);
         } else await S.say(wins.map((w) => ({ box: w.box, kind: 'reload', words: o.words || 'Refreshed' })), t);
       },
