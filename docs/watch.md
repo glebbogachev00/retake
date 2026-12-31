@@ -596,7 +596,7 @@ stays until the next one has painted: never a blank pane.
 
 **What it keeps.** Each broke keeps its screenshot at 2× and a live
 screenshot: the 2–3 seconds of the run's own screencast frames before that
-moment (hovered, it plays them in place; clicked, it opens large), with a short
+moment (its first frame is the receipt's "Before"; the window plays them slowed on request), with a short
 clip of them for Copy as clip. Worth a look keeps one screenshot. Held is one
 line, with no pictures. Every session it ran, its frames and its scratch
 folder (`outputs/.vandal/`) are deleted when it finishes, and so is any
@@ -605,21 +605,27 @@ over, as Watch's are. What it typed into the test space is hidden from the
 nightly comparison (`watch/.made.json`), as a journey's own `makes` is.
 
 **The receipt.** In the window it is a full-width page. The top says what
-it is, once: "Vandal broke 1 thing in Capture.", the wink and the time
-("Tougher than it looks. · 31 Dec 2026, 10:54"), the tally as big numbers
-with their words (Tried, Held, Worth a look, Broke), and the one move, ringed
-in amber, with Share beside it. Then each part under its amber label, as on
-To approve: **Broke**, each a card with its picture large (about 60% of the
-width; full width on a phone) and beside it the stamp, what happened in one
-plain sentence ("“Undo”, then a reload: the words are gone."), what Vandal
-did, and the test's name; a retry adds two short lines, "Before the fix" and
-"After the fix". **Worth a look** is the same card, smaller, two to a row.
-**Held** is one short line each, with no pictures. Clicking a picture (or
-Enter on it) opens it large over the page, playing the seconds before the
-moment when there are some; Esc, Close or a click outside closes it. The text
-and picture receipts still end on `TOTAL DAMAGE: 1 thing broke. 4 held.
-Tougher than it looks.` (nothing broken: "Vandal gave up. Nothing broke.").
-When a journey Vandal bent makes data and has no tidy-up
+it is, once: the verdict stamped (BROKE in red, ALL HELD in ink), "Vandal
+broke 1 thing in Capture.", the wink, then the plate the spec sheet uses on
+Watch: a band ("Last go · 13 tries" and when), one reading ("12 of 13
+held"), a segment per try (held ink, worth a look striped amber, broke red)
+with a line from each that broke to its name, laid out so no line crosses a
+name; then the one move, ringed in amber, with Share beside it. Then each
+part under its amber label, as on To approve. **Broke**: "Before" (the first
+frame of the seconds before it) and "When it broke" side by side at one
+height, then the stamp, what happened in one plain sentence, what Vandal did
+and the test's name; a retry adds "Before the fix" and "After the fix".
+**Worth a look** is a smaller card with its one screenshot. On each still
+the control the try used has amber corner brackets, and where it broke (the
+element the failing check looked at, when it was on screen) a red outline,
+each named in one line under the picture. Stamps take their verdict's colour.
+**What Vandal tried** is a grid: a row per test, a column per kind of try, a
+square for how it went (✓ held, ✕ broke, △ worth a look, – not tried); a
+held square shows its line, the others go to their card. Clicking the
+pictures opens them large, with "Play the moment, slowed" (the clip at half
+speed, once); Esc, Close or a click outside closes it. The text and picture
+receipts still end on `TOTAL DAMAGE: 1 thing broke. 4 held. Tougher than it
+looks.` (nothing broken: "Vandal gave up. Nothing broke."). When a journey Vandal bent makes data and has no tidy-up
 of its own (its `finally`), the receipt says once: "Vandal's test rows are
 left in the test copy, and comparisons don't see them." Only counts, never points. Under Share it copies and saves as a picture
 (Copy receipt, Save receipt) or as text (Copy as text, Save as text). The
