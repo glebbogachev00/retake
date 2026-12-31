@@ -70,10 +70,11 @@ export function updateRoutes(deps: { quiet: () => string | null; restart: () => 
         : { id: "alias", line: `In your shell, retake is ${what}, so typing retake never reaches Retake. Retake couldn't find where it is set, so it can't rename it.`, closable: true };
     }
     if (h && (h.mcp.state === "other" || h.mcp.state === "missing")) {
+      // Said so a person knows what it means and what the button does; and it can be closed for good.
       const line = h.mcp.state === "other"
-        ? `Your agents' Retake tools run ${h.mcp.version ? `Retake ${h.mcp.version}` : "another Retake"} in ${tilde(h.mcp.root)}, not this one.`
-        : "Your agents' Retake tools point at a Retake that is gone.";
-      return { id: "tools", line, button: { label: "Use this one", action: "tools" } };
+        ? `This window runs Retake ${VERSION}. Your agents still use ${h.mcp.version ? `Retake ${h.mcp.version}` : "another Retake"} in ${tilde(h.mcp.root)}.`
+        : `Your agents' Retake is gone from where it was. This window runs Retake ${VERSION}.`;
+      return { id: "tools", line, button: { label: "Switch your agents to this one", action: "tools" }, closable: true };
     }
     if (h && h.skill === "old") return { id: "skill", line: "Your agents' Retake skill is from an older Retake.", button: { label: "Refresh it", action: "skill" } };
     const seen = s.seen?.window;
