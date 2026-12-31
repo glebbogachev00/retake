@@ -743,7 +743,7 @@ function ranIn(before: FixRun | null, after: FixRun): string {
 }
 
 export function fixPage(v: FixView, o: { by?: string } = {}): string {
-  const data = JSON.stringify({ title: v.title, headline: v.headline, okReply: v.okReply, steps: v.steps, start: v.start, before: !!v.before, fixedAt: v.fixedAt, failing: v.after.failed, diffAt: diffAt(v), extent: v.extent, camera: v.camera ?? null })
+  const data = JSON.stringify({ title: v.title, headline: v.headline, okReply: v.okReply, steps: v.steps, start: v.start, before: !!v.before, fixedAt: v.fixedAt, failing: v.after.failed && v.down !== "after", down: v.down ?? null, diffAt: diffAt(v), extent: v.extent, camera: v.camera ?? null })
     .replace(/</g, "\\u003c").replace(/[\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0).toString(16));
   const x = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 10M5 15L15 5"/></svg>';
   const close = (what: string) => `<button class="icon" type="button" aria-label="Close ${what}" data-dismiss>${x}</button>`;
@@ -752,7 +752,8 @@ export function fixPage(v: FixView, o: { by?: string } = {}): string {
   const arrow = (id: string) => `<span class="scursor" id="${id}" aria-hidden="true"><img alt="" src="${cursorArrow()}"><i class="ripple"></i></span>`;
   // The bar's word is a verdict only when both runs saw the app: with it down in either, it says what the after run saw.
   const passed = v.down === "after" ? "App wasn’t running" : v.down ? (v.after.failed ? "Fails" : "Passes") : v.after.failed ? "Still failing" : v.before ? "Fixed" : "Passes";
-  const tally = `${passed} · ${v.steps.filter((st) => "result" in st.after && st.after.result === "pass").length} of ${v.steps.length} passed`;
+  // The app not running checked nothing: no count of passes, and never in a verdict's colour.
+  const tally = v.down === "after" ? `${passed} · nothing was checked` : `${passed} · ${v.steps.filter((st) => "result" in st.after && st.after.result === "pass").length} of ${v.steps.length} passed`;
   const checked = v.before
     ? (() => { const t = twoTimes(v.before.at, v.after.at); return `Retake Watch ran the same test, ${quoted(v.title)}, in a real browser twice${t.sameDay ? ` on ${t.day}: before the fix at ${t.before} and after it at ${t.after}` : `: before the fix on ${t.before} and after it on ${t.after}`}.${ranIn(v.before, v.after)} It compared every step of the two runs: whether it passed, the words on the page and the picture. ${v.sub.replace(/^Retake Watch compared both runs of “[^”]*”\. /, "")}`; })()
     : `Retake Watch ran the test ${quoted(v.title)} in a real browser on ${when(v.after.at)}.${ranIn(null, v.after)} ${NO_BEFORE}${v.againstNormal ? " What is marked is where it differs from the run accepted as normal, when that step passed." : ""}`;
@@ -781,7 +782,7 @@ ${PAGE_CSS}
 <div class="intro"><h1 id="headline">${esc(v.headline)}</h1>${v.before ? (v.line ? `<p class="sub">${esc(v.line)}</p>` : "") : `<p class="sub">${esc(NO_BEFORE)}${v.line ? ` ${esc(v.line)}` : ""}</p>`}</div>
 <div id="player" role="group" aria-label="${v.before ? "Play both runs together" : "Play the run"}"><button id="play" class="rt-btn go" type="button" aria-controls="stage"></button><div class="rail" id="rail" aria-label="Choose a step"></div></div>
 <p class="stepname" id="stepName" aria-hidden="true"></p>
-<section class="stage" id="stage" aria-label="${v.before ? "The run before the fix and the run after it" : "How it works now"}"><div class="stagebar"><span class="rt-label">${esc(v.app || v.title)}</span><span class="tally">${esc(tally)}</span></div>
+<section class="stage" id="stage" aria-label="${v.before ? "The run before the fix and the run after it" : "How it works now"}"><div class="stagebar"><span class="rt-label">${esc(v.app || v.title)}</span><span class="tally${v.down === "after" ? " down" : ""}">${esc(tally)}</span></div>
 <div class="pair" id="pair">${v.before ? frame("before", "Before fix") + frame("after", "After fix") : frame("after", "Now")}</div>
 ${arrow("splitCursor")}${v.before ? arrow("beforeCursor") : ""}${arrow("afterCursor")}
 <div class="playbar"><span class="pline" aria-hidden="true"><i id="pfill"></i></span><p class="pcap" id="caption"></p><span class="clock" id="clock"></span><button class="icon full" id="full" type="button" aria-label="Full screen"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"/></svg></button></div></section>
@@ -904,7 +905,7 @@ function frames(i) {
     const key = d && !d.absent ? [d.result, d.status, d.short].join('|') : '';
     if (st.dataset.key !== key) {
       st.dataset.key = key; st.innerHTML = '';
-      if (d && !d.absent) { if (d.result === 'pass' || d.result === 'fail') st.innerHTML = ICON[d.result]; const w = document.createElement('span'); w.className = 'long'; w.textContent = d.status; st.appendChild(w); const sh = document.createElement('span'); sh.className = 'short'; sh.textContent = d.short; st.appendChild(sh); st.title = d.line; }
+      if (d && !d.absent) { if (d.result === 'pass' || (d.result === 'fail' && !(V.down === 'after' && k === 'after'))) st.innerHTML = ICON[d.result]; const w = document.createElement('span'); w.className = 'long'; w.textContent = d.status; st.appendChild(w); const sh = document.createElement('span'); sh.className = 'short'; sh.textContent = d.short; st.appendChild(sh); st.title = d.line; }
     }
     $(k + 'View').hidden = !has; absent.hidden = !!has;
     marks.innerHTML = '';
@@ -914,7 +915,8 @@ function frames(i) {
       $(k + 'View').setAttribute('aria-label', 'See larger: ' + (k === 'before' ? 'before the fix, ' : V.before ? 'after the fix, ' : '') + s.name);
       // With no run to compare, where it failed is the whole screen it stopped on: framed, and why.
       const fail = $(k + 'Fail');
-      fail.hidden = !(!V.before && d.result === 'fail' && !(d.marks && d.marks.length));
+      // An app that wasn't running is no failure of the step: never framed red.
+      fail.hidden = !(!V.before && d.result === 'fail' && !(V.down === 'after' && k === 'after') && !(d.marks && d.marks.length));
       if (!fail.hidden) fail.firstChild.textContent = d.status;
       for (const m of d.marks || []) {
         const e = document.createElement('span');
@@ -1279,7 +1281,7 @@ dialog::backdrop{background:rgba(22,24,19,.36)}.dialoghead{display:flex;align-it
    side by side, and the playback bar under them with one line on what this step shows. */
 .stage{position:relative;border:1px solid var(--line-dark);border-radius:12px;background:var(--soft);overflow:hidden}
 .stagebar{display:flex;align-items:center;justify-content:space-between;gap:12px;height:40px;padding:0 16px;border-bottom:1px solid var(--line)}
-.stagebar .rt-label{font-size:11px;letter-spacing:.055em;color:var(--ink)}.tally{font-size:13px;font-weight:560;color:var(--pass);white-space:nowrap}
+.stagebar .rt-label{font-size:11px;letter-spacing:.055em;color:var(--ink)}.tally{font-size:13px;font-weight:560;color:var(--pass);white-space:nowrap}.tally.down{color:var(--ink)}
 .stage .pair{padding:0 16px 16px}
 .stage .rt-win{background:none;box-shadow:none;overflow:visible;border-radius:0}
 .stage .rt-win-top{height:auto;padding:12px 4px 10px;gap:11px;background:none}

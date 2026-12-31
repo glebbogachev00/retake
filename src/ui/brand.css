@@ -188,6 +188,8 @@ nav.subnav { border-bottom:1.5px solid var(--ink); }
 .rt-stamp.broke { --stamp-ink:var(--fail); }
 .rt-stamp.different { --stamp-ink:var(--amber-ink); }
 .rt-stamp.fixed { --stamp-ink:var(--pass); }
+/* An app that wasn't running is no verdict on its tests: the stamp in plain ink, never red. */
+.rt-stamp.down { --stamp-ink:var(--ink); }
 /* a run going: no verdict to stamp yet, only its label, pulsing while the run really goes */
 .rt-checking { align-self:flex-start; margin:0 0 16px; padding:5px 10px 4px; border:1.5px solid var(--amber-ink); border-radius:4px; color:var(--amber-ink); font:700 11px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; animation:rt-pulse 1.6s ease-in-out infinite; }
 @keyframes rt-pulse { 50% { opacity:.4; } }
@@ -216,6 +218,8 @@ nav.subnav { border-bottom:1.5px solid var(--ink); }
 .rt-seg.chg { background:repeating-linear-gradient(135deg, var(--amber) 0 5px, transparent 5px 9px); box-shadow:inset 0 0 0 1.5px var(--amber); }
 .rt-seg.fixed { background:var(--pass); }
 .rt-seg.none { background:none; box-shadow:inset 0 0 0 1.5px var(--line-dark); }
+/* not checked: hollow, in ink, because its app wasn't running */
+.rt-seg.down { background:none; box-shadow:inset 0 0 0 1.5px var(--ink); opacity:.55; }
 .rt-seg.going { background:none; box-shadow:inset 0 0 0 2px var(--amber); animation:rt-pulse 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .rt-seg.going { animation:none; } }
 /* the lines: from the segment down to its name and what happened */

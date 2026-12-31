@@ -11,13 +11,15 @@
 import { readRuns, type Baseline } from "./journey-store.js";
 
 /** A failed run, as the project screen has it. */
-export type OutageRow = { name: string; status: string | null; failAt: number | null; reason: string | null; error: string | null; url?: string | null };
+export type OutageRow = { name: string; status: string | null; failAt: number | null; reason: string | null; error: string | null; url?: string | null;
+  /** Kept as not checked: its app could not be started, so it never ran (app-start.ts). */
+  notChecked?: boolean };
 
 /** Said by the app's name ("Larkspur"), never its host or port: an address is not something a person reads. */
 const OUTAGE: { re: RegExp; say: (app: string | null) => string }[] = [
-  { re: /net::ERR_CONNECTION_REFUSED|ECONNREFUSED|The app wasn’t running/i, say: (a) => `${a ?? "The app"} wasn’t running, so no test could start.` },
-  { re: /net::ERR_NAME_NOT_RESOLVED|ENOTFOUND|address couldn’t be found/i, say: (a) => `${a ? `${a}’s` : "The app’s"} address couldn’t be found, so no test could start.` },
-  { re: /net::ERR_CONNECTION_(?:RESET|CLOSED|TIMED_OUT)|net::ERR_TIMED_OUT|ETIMEDOUT/i, say: (a) => `${a ?? "The app"} didn’t answer, so no test could start.` },
+  { re: /net::ERR_CONNECTION_REFUSED|ECONNREFUSED|The app wasn’t running/i, say: (a) => `${a ?? "The app"} wasn’t running, so nothing was checked.` },
+  { re: /net::ERR_NAME_NOT_RESOLVED|ENOTFOUND|address couldn’t be found/i, say: (a) => `${a ? `${a}’s` : "The app’s"} address couldn’t be found, so nothing was checked.` },
+  { re: /net::ERR_CONNECTION_(?:RESET|CLOSED|TIMED_OUT)|net::ERR_TIMED_OUT|ETIMEDOUT/i, say: (a) => `${a ?? "The app"} didn’t answer, so nothing was checked.` },
 ];
 
 const hostIn = (s: string | null | undefined): string | null => {
@@ -28,12 +30,14 @@ const hostIn = (s: string | null | undefined): string | null => {
 /**
  * One outage, one problem: when two or more tests ran and every one of them failed at its first
  * step for the same reason the app could not be reached, the screen says that once, with its host,
- * instead of a row per test that all say the same. Null otherwise: distinct failures stay distinct.
+ * instead of a row per test that all say the same. One test is enough when Retake knows its app was
+ * not running (it kept it as not checked). Null otherwise: distinct failures stay distinct.
+ * It is never a break: nothing was checked.
  */
 export function outageOf(rows: OutageRow[], app: string | null = null): { broke: string; host: string | null; names: string[] } | null {
   const ran = rows.filter((r) => r.status && r.status !== "skipped");
   const failed = ran.filter((r) => r.status === "failed");
-  if (failed.length < 2 || failed.length !== ran.length) return null;
+  if (!failed.length || failed.length !== ran.length || (failed.length < 2 && !failed.every((r) => r.notChecked))) return null;
   if (failed.some((r) => r.failAt !== null && r.failAt !== 1)) return null;
   // The raw reason first: it names the kind exactly; the words shown are read only when there is none.
   const kind = (r: OutageRow) => { const k = OUTAGE.findIndex((o) => o.re.test(r.error ?? "")); return k >= 0 ? k : OUTAGE.findIndex((o) => o.re.test(r.reason ?? "")); };

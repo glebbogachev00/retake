@@ -169,7 +169,7 @@ test("a fix that did not hold says so", () => {
 });
 
 test("a verdict only when the runs saw the app: never “still fails” or Fixed when the app wasn't running", () => {
-  const barOf = (html: string) => (/<span class="tally">([^<]*)</.exec(html) || [])[1] ?? null;
+  const barOf = (html: string) => (/<span class="tally[^"]*">([^<]*)</.exec(html) || [])[1] ?? null;
   // A real failure, then a pass: Fixed. A real failure still there: Still failing.
   let root = workspace();
   run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
@@ -189,7 +189,7 @@ test("a verdict only when the runs saw the app: never “still fails” or Fixed
   html = fs.readFileSync(path.join(s.dir, "index.html"), "utf8");
   assert.equal(s.view.headline, "The app wasn’t running when “Book a room” was checked after the fix.");
   assert.ok(!/still fails|Still fail|Fixed/i.test(s.view.headline + " " + barOf(html)), `no verdict: ${s.view.headline} | ${barOf(html)}`);
-  assert.match(barOf(html)!, /^App wasn’t running · 0 of \d+ passed$/);
+  assert.equal(barOf(html), "App wasn’t running · nothing was checked");
   assert.equal(s.view.fixedAt, -1);
   assert.equal(s.view.okReply, "“Book a room”: looks right.");
   // Named as the before, a run where the app was down gives no verdict either.

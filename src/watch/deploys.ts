@@ -274,7 +274,9 @@ export function takeRunLock(root: string): (() => void) | null {
 // ---------- a run going now: how far it has got ----------
 
 /** Where a run of several journeys is, while it runs: the window says "Checking now: 7 of 24, …". */
-export type Progress = { pid: number; startedAt: string; total: number; done: number; current: string | null; names: string[] };
+export type Progress = { pid: number; startedAt: string; total: number; done: number; current: string | null; names: string[];
+  /** Before the first test: the project's app being started, "Starting Capture… then checking 3 tests". */
+  starting?: { project: string; app: string; total: number } };
 const progressFile = (root: string) => path.join(dotRetake(root), "watch-progress.json");
 export function writeProgress(root: string, p: Progress | null) {
   try {

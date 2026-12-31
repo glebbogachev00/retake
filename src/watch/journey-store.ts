@@ -100,6 +100,8 @@ export type RunRecord = {
   adopted?: number;
   /** Set when a person accepted this run as normal. */
   acceptedAt?: string;
+  /** Its app wasn't running and could not be started, so nothing in it was checked (watch/app-start.ts). */
+  notChecked?: boolean;
 };
 
 export type Baseline = {

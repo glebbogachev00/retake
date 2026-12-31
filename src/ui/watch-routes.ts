@@ -87,6 +87,8 @@ import { groupByApp, nightlyOnlyLine, outcomeWords, ranLine, readLastRun, readPr
 import { alreadyWatched, gate, journeyMeta, markSpace, originOf, spaceAnswer, spaceQuestion, withScheme } from "../watch/spaces.js";
 import type { Added, Exploration, Suggestion } from "../watch/suggest.js";
 import { hasLogin, siteOf } from "../logins.js";
+import { adoptStart, projectOrigin, readAttempt, readStart, rememberStart, startable, startLogFile } from "../watch/app-start.js";
+import { startOffer } from "../appserver.js";
 
 /** Looking around an app and adding its journeys: minutes, so it runs on its
     own and the window asks where it stands. */
@@ -366,6 +368,8 @@ export function watchRoutes(deps: WatchDeps) {
   const locks = new Map<string, Promise<unknown>>();
   const jobs = new Map<string, SuggestJob>();
   let running: import("node:child_process").ChildProcess | null = null;
+  /** How each project's app starts, as found from its folder and said on the screen, until Start it keeps it. */
+  const found = new Map<string, { dir: string; command: string; url: string }>();
   // One test done by hand at a time: it is a person at one browser.
   let trying: import("node:child_process").ChildProcess | null = null;
   /** The test the person is on in that browser (it follows Next on the card), and the ones done since it opened. */
@@ -529,12 +533,23 @@ export function watchRoutes(deps: WatchDeps) {
         // A fix, or (`recovered`) only the app back after it could not be reached: that fixed nothing, and is never called a fix.
         fixed: fixed && { since: fixed.since, at: hmOf(fixed.since), when: whenWord(fixed.since), recovered: fixOf(deps.root, n, fixed.failedAt, r.title).recovered },
         error: r.status === "failed" && last?.error ? maskEmails(last.error) : null,
+        // Its app wasn't running and couldn't be started, so it never ran: not checked, never broke.
+        notChecked: r.status === "failed" && !!last?.notChecked,
         url: (() => { try { return journeyMeta(fs.readFileSync(files.get(n)!, "utf8")).url; } catch { return null; } })() };
     });
     // One outage, one problem: every test stopped at its first step because the app could not be reached.
     // Named by the app (the project, or the site's group), never by its address.
     const appName = groups.length === 1 ? groups[0].name : chosen?.name ?? null;
-    const outage = outageOf(run.map((x) => ({ name: x.name, status: x.status, failAt: x.failAt, reason: x.reason, error: x.error, url: x.url })), appName);
+    const down = outageOf(run.map((x) => ({ name: x.name, status: x.status, failAt: x.failAt, reason: x.reason, error: x.error, url: x.url, notChecked: x.notChecked })), appName);
+    // How it gets going again: Retake starts an app on this computer when it knows how (app-start.ts). Said for the
+    // screen's one move: started next time, unknown yet (Find out how), or a start that failed, with why.
+    const outage = down && (() => {
+      const origin = chosen ? projectOrigin(deps.root, chosen) : null;
+      if (!chosen || !startable(origin)) return { ...down, start: { can: false } };
+      const st = readStart(deps.root, chosen.id), at = readAttempt(deps.root, chosen.id);
+      const failed = st && at && !at.ok && !at.unknown ? { why: at.why ?? null, at: at.at, log: !!at.log && fs.existsSync(at.log) } : null;
+      return { ...down, start: { can: true, known: !!st, command: st?.command ?? null, dir: st?.dir ?? null, failed } };
+    })();
     // A test the outage stopped shows its last good picture (dimmed on its card), never the blank frame.
     if (outage) for (const x of run) if (outage.names.includes(x.name)) {
       const good = readRuns(deps.root, x.name).filter((r) => r.status !== "failed" && r.dir && fs.existsSync(path.join(r.dir, "journey.json"))).at(-1);
@@ -557,10 +572,13 @@ export function watchRoutes(deps: WatchDeps) {
     const checking = prog && prog.current && inRun.includes(prog.current)
       ? { n: inRun.indexOf(prog.current) + 1, total: inRun.length, title: shortOf(prog.current), current: prog.current, order: inRun.map((k) => shortOf(k)), names: inRun, startedAt: prog.startedAt } : null;
     const status = checking ? `Checking now: ${checking.n} of ${checking.total}, ${checking.title}` : checkedLine(lastAt, sched ? { every: sched.every, at: sched.at } : null);
+    // Before the first test: its app being started. "Starting Capture… then checking 3 tests".
+    const starting = prog?.starting && prog.starting.project === chosen?.id ? { app: prog.starting.app, total: prog.starting.total, startedAt: prog.startedAt } : null;
     return {
       project: chosen?.id ?? null,
       status,
       checking,
+      starting,
       // When the last run started: the run's span on the screen begins there, the time "Now · started" said.
       runStartedAt: readLastRun(deps.root)?.at ?? null,
       projects: projects.map((x) => ({ id: x.id, name: x.name, loud: loud(x.journeys) })),
@@ -905,6 +923,47 @@ export function watchRoutes(deps: WatchDeps) {
       running.on("error", () => { running = null; });
       return json(res, 200, { started: which });
     }
+    // How a project's app starts, found from its folder: the folder's own start script (startOffer), never a
+    // command from the page. Found first and said; kept when the person presses Start it.
+    if (p === "/api/watch/start/find" && req.method === "POST") {
+      const b = await body<{ project?: string; dir?: string }>();
+      const pr = listProjects(deps.root).find((x) => x.id === b.project);
+      if (!pr) return json(res, 404, { error: "There is no such project." });
+      const dir = String(b.dir ?? "").trim().replace(/^~/, process.env.HOME ?? "~");
+      if (!dir) return json(res, 400, { error: "Choose the app’s folder first." });
+      if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return json(res, 400, { error: "There is no folder there. Choose the folder the app’s code is in." });
+      const off = startOffer(dir);
+      if (!off) return json(res, 400, { error: "That folder has no way to start an app: Retake looks for a dev, start, serve or preview script in its package.json." });
+      const origin = projectOrigin(deps.root, pr);
+      if (!startable(origin)) return json(res, 400, { error: `${pr.name} isn’t on this computer, so Retake can’t start it.` });
+      found.set(pr.id, { dir: off.dir, command: off.command, url: origin! });
+      return json(res, 200, { dir: off.dir, command: off.command, script: off.script });
+    }
+    if (p === "/api/watch/start/save" && req.method === "POST") {
+      const b = await body<{ project?: string }>();
+      const f = b.project ? found.get(b.project) : null;
+      if (!f) return json(res, 409, { error: "Find out how first." });
+      try { rememberStart(deps.root, f, b.project); } catch (e) { return json(res, 400, { error: (e as Error).message }); }
+      found.delete(b.project!);
+      if (running && running.exitCode === null) return json(res, 200, { saved: true, started: null });
+      running = spawn(process.execPath, [...process.execArgv, process.argv[1], "watch", "run", b.project!], { cwd: deps.root, env: { ...process.env, RETAKE_UI: `http://localhost:${deps.port ?? 4310}` }, stdio: "ignore" });
+      running.on("error", () => { running = null; });
+      return json(res, 200, { saved: true, started: b.project });
+    }
+    // The folder, chosen in the Mac's own folder picker: nothing to type.
+    if (p === "/api/watch/start/choose" && req.method === "POST") {
+      if (process.platform !== "darwin" || process.env.RETAKE_NO_PICKER === "1") return json(res, 200, { dir: null });
+      const dir = await new Promise<string | null>((done) => execFile("osascript", ["-e", 'POSIX path of (choose folder with prompt "The folder your app’s code is in")'], { timeout: 300_000 }, (err, out) => done(err ? null : String(out).trim().replace(/\/$/, "") || null)));
+      return json(res, 200, { dir });
+    }
+    // What the app said when it would not start: one click from the screen, never a terminal.
+    if (p === "/api/watch/start/log" && req.method === "GET") {
+      const id = url.searchParams.get("project") ?? "";
+      const f = /^[a-z0-9][a-z0-9-]*$/.test(id) ? startLogFile(deps.root, id) : null;
+      if (!f || !fs.existsSync(f)) return json(res, 404, { error: "There is no log." });
+      const text = maskEmails(fs.readFileSync(f, "utf8")).split("\n").slice(-60).join("\n").trim();
+      return json(res, 200, { log: text || "The app said nothing before it stopped." });
+    }
     if (p === "/api/watch/try" && req.method === "GET") {
       const titleOf = (n: string) => projectView(projectOfJourney(listProjects(deps.root), n)?.id ?? null).run.find((x) => x.name === n)?.title ?? n;
       const open = !!trying && trying.exitCode === null && trying.signalCode === null;
@@ -961,9 +1020,12 @@ export function watchRoutes(deps: WatchDeps) {
       // A failure in words a person can act on: what broke, and what to do.
       const problem = last?.status === "failed" ? problemOf((moment?.note || last.error || "").trim()) : null;
       // The one sentence, for this journey, with its lines placed the way the project's screen places them.
-      const story = last ? projectView(projectOfJourney(listProjects(deps.root), name)?.id ?? null, name).story : null;
+      const pv = last ? projectView(projectOfJourney(listProjects(deps.root), name)?.id ?? null, name) : null;
+      const story = pv?.story ?? null;
+      // Its app wasn't running, so nothing in it was checked: said as that, never as broke.
+      const down = pv?.outage && pv.outage.names.includes(name) ? pv.outage.broke.replace(/, so nothing was checked\.?$/, "") : null;
       return json(res, 200, {
-        story,
+        story, down,
         name, title: st.title, line: st.line, status: last?.status ?? null, at: last?.at ?? null, error: last?.error ? maskEmails(last.error) : null,
         when: last ? whenWord(last.at) : null, steps: stepsOf(steps.length, baseline), firstRun: last?.status === "unchanged" && !!last.firstRun, expect: at?.expect ? maskEmails(at.expect) : null, problem: problem && { ...problem, broke: maskEmails(problem.broke) },
         // Where on the session's clock the moment shows its result: a note sent from here lands on that step.
@@ -1197,6 +1259,8 @@ export function watchRoutes(deps: WatchDeps) {
       const picked = w.existing ?? listProjects(deps.root).find((x) => x.id === b.project) ?? null;
       const folder = projectFolder(deps.root, picked ?? w.fresh, !picked);
       job.addedTo = { id: (picked ?? w.fresh).id, name: (picked ?? w.fresh).name };
+      // How the app starts, when Retake already learnt it for this address (an agent's start_app): kept with the project.
+      if (folder) adoptStart(deps.root, folder, job.origin);
       job.phase = "adding"; job.line = "";
       void (async () => {
         try {

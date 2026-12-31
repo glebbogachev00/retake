@@ -1976,17 +1976,48 @@ watchCmd
     // The nightly run waits for a run a new version started, rather than racing it.
     let release = opts.scheduled ? takeRunLock(root) : null;
     for (let i = 0; opts.scheduled && !release && i < 180; i++) { await new Promise((ok) => setTimeout(ok, 10_000)); release = takeRunLock(root); }
+    // An app on this computer that isn't running is started first, when Retake knows how, and stopped after.
+    const { prepareApps } = await import("./watch/app-start.js");
+    const { writeProgress } = await import("./watch/deploys.js");
+    const startedAt = new Date().toISOString();
+    let apps: Awaited<ReturnType<typeof prepareApps>> | null = null;
     try {
+      apps = await prepareApps({ root, journeys: chosen, say, starting: (s) => writeProgress(root, s ? { pid: process.pid, startedAt, total: s.total, done: 0, current: null, names: [], starting: s } : null) });
       // A judge, when one is set up, looks at the screens that changed for what Watch spots in the interface.
       const { spotLooker } = await import("./ext/spot-look.js");
-      const { runs } = await runBatch({ root, out: watchOut(root), journeys: chosen, trigger: opts.scheduled ? "nightly" : "hand", scheduled: opts.scheduled, headed: opts.headed, log: say, asked: !opts.scheduled && which !== "all", look: spotLooker().looker });
+      const { runs } = await runBatch({ root, out: watchOut(root), journeys: chosen, trigger: opts.scheduled ? "nightly" : "hand", scheduled: opts.scheduled, headed: opts.headed, log: say, asked: !opts.scheduled && which !== "all", look: spotLooker().looker, down: apps.down });
       if (runs.some((r) => r.status === "failed")) process.exitCode = 2;
       else if (runs.some((r) => r.status === "changed")) process.exitCode = 3;
       if (opts.scheduled) {
-        const n = nightlyNotice(runs);
-        if (n) notify(n.title, n.body);   // silent when nothing changed
+        // An app that wasn't running is said as that, once: its tests checked nothing, so none of them broke.
+        const offApps = [...new Set([...apps.down.values()].map((d) => d.app))];
+        const n = nightlyNotice(runs.filter((r) => !r.notChecked));
+        const off = offApps.length ? `${offApps.join(" and ")} ${offApps.length === 1 ? "wasn’t" : "weren’t"} running and couldn’t be started, so ${offApps.length === 1 ? "its tests weren’t" : "their tests weren’t"} checked.` : "";
+        if (n || off) notify(n?.title ?? "Retake Watch", [off, n?.body].filter(Boolean).join(" ").slice(0, 220));   // silent when nothing changed
       } else if (runs.some((r) => r.status === "changed")) say(`  The window's Watch area shows what changed; \`retake watch accept <journey>\` makes it the new normal.`);
-    } finally { release?.(); }
+    } finally { apps?.stop(); release?.(); }
+  });
+
+watchCmd
+  .command("start")
+  .argument("<project>", "a project (watch/<project>/), as `retake watch journeys` groups them")
+  .requiredOption("--dir <folder>", "the app's folder")
+  .option("--command <command>", "the command that starts it (default: the folder's own dev, start, serve or preview script)")
+  .option("--url <address>", "the address it answers on (default: the one its tests use)")
+  .description("tell Retake how a project's app starts, so a check starts it when it isn't running (and stops it after). Never put a secret in the command")
+  .action(async (which: string, opts: { dir: string; command?: string; url?: string }) => {
+    const { listProjects } = await import("./watch/projects.js");
+    const { rememberStart, projectOrigin } = await import("./watch/app-start.js");
+    const { startOffer } = await import("./appserver.js");
+    const root = process.cwd();
+    const p = listProjects(root).find((x) => x.id === which);
+    if (!p) throw new Error(`no project called ${which} — ${listProjects(root).map((x) => x.id).join(", ") || "none yet"}`);
+    const command = opts.command ?? startOffer(opts.dir)?.command;
+    if (!command) throw new Error(`no dev, start, serve or preview script in ${opts.dir}: give --command`);
+    const url = opts.url ?? projectOrigin(root, p);
+    if (!url) throw new Error("its tests name no address: give --url");
+    rememberStart(root, { dir: opts.dir, command, url }, p.id);
+    say(`${p.name} starts with \`${command}\` in ${opts.dir}, at ${new URL(url).origin}. A check starts it when it isn't running, and stops it after.`);
   });
 
 watchCmd

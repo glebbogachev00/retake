@@ -223,7 +223,17 @@ server.registerTool("start_app", {
   }
   await tell(`Starting: ${command}`);
   const r = await reallyStartApp({ dir: cwd, command, expectUrl: expect_url, onProgress: (l) => void tell(l) });
-  if (r.ok) { await tell(`App is up at ${r.url}`); return text(`started (pid ${r.pid}) · answering at ${r.url}`); }
+  if (r.ok) {
+    await tell(`App is up at ${r.url}`);
+    // Watch keeps how this app starts, for the project whose tests use its address: a check then starts it by itself.
+    let kept = "";
+    try {
+      const { rememberStart, checkStart } = await import("../watch/app-start.js");
+      const url = expect_url ?? r.url!;
+      if (!checkStart({ dir: cwd, command, url })) { const k = rememberStart(ROOT, { dir: cwd, command, url }); kept = ` · Watch will start it this way before checking${k.project ? ` ${k.project}` : " it"}`; }
+    } catch { /* starting worked; keeping it is a courtesy */ }
+    return text(`started (pid ${r.pid}) · answering at ${r.url}${kept}`);
+  }
   await tell(`Could not start it: ${r.why}`);
   return text(`FAILED: ${r.why}\nlog tail:\n${r.log.slice(-800)}`);
 });
