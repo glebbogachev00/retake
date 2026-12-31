@@ -95,7 +95,10 @@ export function readLook(frames: { intro: Frame; body: Frame; outro: Frame }, si
   const middle = dominant(body, (x, y) => !inRing(x, y));
   // A one-colour ring is not enough: a dark site is dark to its edges. An
   // inset app is a rectangle — on every row its edge starts at the same column.
-  const inset = ring.share >= 0.85 && (middle.share < 0.85 || dist(ring.color, middle.color) > 24) && straightSides(body, ring.color);
+  // The ring's share is lowered by the window's soft shadow and by compression on a light
+  // matte (a white app on #e5e8e0 read as full bleed); the straight sides
+  // are what prove the inset.
+  const inset = ring.share >= 0.7 && (middle.share < 0.85 || dist(ring.color, middle.color) > 24) && straightSides(body, ring.color);
 
   const style: Look["style"] = size.height > size.width ? "mobile" : inset ? "showcase" : "fullscreen";
 

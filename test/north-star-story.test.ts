@@ -14,7 +14,7 @@ import { entry } from "../src/paths.js";
 import { ffmpegBin } from "../src/media-bin.js";
 import { NORTH_STAR_RULE, addLiked, builtIns, defaultNorthStar, describeStory, findLiked, likeKey, manifestForVideo, readLibrary, readStory, removeLiked, resolveNorthStar, sceneTimes } from "../src/north-star.js";
 import { RoutineSchema, describe as describeRoutine, judge, preflightAgainst, referenceMissing, writePlan, writeRoutines } from "../src/routine.js";
-import { NEUTRAL_CARD, routineFor, type Look } from "../src/setup.js";
+import { NEUTRAL_CARD, grabFrame, readLook, routineFor, type Look } from "../src/setup.js";
 
 const tmp = (p: string) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), p)));
 const CLI = path.resolve("node_modules/.bin/tsx");
@@ -300,4 +300,14 @@ test("over MCP: 'like my <name> one' gives the story, the instruction and frames
     const unknown = (await call("look_reference", { like: "Nothing" })).content[0].text!;
     assert.match(unknown, /no approved demo called “Nothing”[\s\S]*Quill Shelf/);
   } finally { await client.close(); }
+});
+
+test("a white app inset on a light matte, its window's shadow and all, reads as an inset — not full bleed", () => {
+  // Retake's own captioned default: card layout on #e5e8e0.
+  const look = readLook({
+    intro: grabFrame(ffmpegBin(), builtIns()[0].video, 1),
+    body: grabFrame(ffmpegBin(), builtIns()[0].video, 18),
+    outro: grabFrame(ffmpegBin(), builtIns()[0].video, 35),
+  }, { width: 1280, height: 720 });
+  assert.equal(look.style, "showcase");
 });
