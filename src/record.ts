@@ -7,7 +7,7 @@
  * guessed: for AI-driven apps the next screen arrives whenever the model
  * answers, so no one can script timings up front.
  */
-import { SAY_SCRIPT } from "./watch/page-scripts.js";
+import { SAY_SCRIPT, holdLastWords } from "./watch/page-scripts.js";
 import { isRawTake } from "./paths.js";
 import { markBusy } from "./busy.js";
 import { siteOf } from "./logins.js";
@@ -1002,6 +1002,8 @@ export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
         break;
       }
     }
+    // The last thing said on the page ("Refreshed", where a page went) stays long enough to read before the video ends.
+    if (!fastForward) await holdLastWords(page).catch(() => 0);
     endMs = Date.now();
     // Every step is done: what follows is the video being put together, not a step that is stuck.
     if (watchdog) { clearInterval(watchdog); watchdog = undefined; }

@@ -168,6 +168,18 @@ export const CURSOR_SCRIPT = `(() => {
     and none of it takes a press meant for the page: only the Refresh pill does, and it does nothing itself.
     It says nothing until the recording turns it on (the `__retakeSaying` binding): a demo's setup (a seed's
     reload) and a dry run stay silent, with the same page underneath. */
+/** How long the last words said on a page stay before a recording may end: read, never cut off (they leave at 1.78 s). */
+export const SAY_READ_MS = 1700;
+
+/** A recording about to end waits, only as long as the page's last words need to be read. Presentation time only:
+    nothing more happens on the page, and no recorded event moves. */
+export async function holdLastWords(page: { evaluate: (s: string) => Promise<unknown>; waitForTimeout: (ms: number) => Promise<void> }): Promise<number> {
+  const ago = await page.evaluate("window.__retakeSaidAt ? performance.now() - window.__retakeSaidAt : -1").catch(() => -1);
+  const left = typeof ago === "number" && ago >= 0 ? Math.ceil(SAY_READ_MS - ago) : 0;
+  if (left > 0) await page.waitForTimeout(left);
+  return Math.max(0, left);
+}
+
 export const SAY_SCRIPT = `(() => {
   if (window.top !== window || window.__retakeSay) return;
   const set = (el, o) => { for (const k in o) el.style.setProperty(k, o[k], "important"); };
@@ -220,6 +232,8 @@ export const SAY_SCRIPT = `(() => {
     if (top && +top > 0) pill.style.setProperty("top", +top + "px", "important");
     else { clear(pill); const me0 = pill; if (document.readyState === "loading") addEventListener("DOMContentLoaded", () => setTimeout(() => clear(me0), 60), { once: true }); }
     const me = pill;
+    // When it was said, so a recording that ends right after keeps it on screen long enough to read (SAY_READ_MS).
+    window.__retakeSaidAt = performance.now();
     requestAnimationFrame(() => requestAnimationFrame(() => set(me, { opacity: "1", transform: "translate(-50%,0)" })));
     gone = setTimeout(() => { set(me, { opacity: "0", transition: still() ? "none" : "opacity .22s ease" }); setTimeout(() => me.remove(), 260); }, 1780);
   });

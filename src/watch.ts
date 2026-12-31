@@ -34,7 +34,7 @@ import {
   runFix, writeFixRequest, writeMeta, writeReport, writeSteps, writeFlagsIn,
   type FlagRecord, type PageAct, type SessionMeta, type Speed, type StepAct, type StepRecord,
 } from "./watch/session.js";
-import { CURSOR_SCRIPT, SAY_SCRIPT, maskScript } from "./watch/page-scripts.js";
+import { CURSOR_SCRIPT, SAY_SCRIPT, holdLastWords, maskScript } from "./watch/page-scripts.js";
 import { humanPace, onPress } from "./watch/pace.js";
 import { readWindow } from "./ui/guard.js";
 
@@ -680,6 +680,8 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
       if (current) { const s = current as StepRecord; await shoot(s); closeCurrent(); writeSteps(dir, steps); }
       clearInterval(settle); clearInterval(remark); clearInterval(heartbeat);
       page.off("domcontentloaded", onLoad);
+      // The last thing said on the page ("Refreshed", where a page went) stays in the video long enough to read.
+      if (cdp) await holdLastWords(page).catch(() => 0);
       const endMs = now();
       if (cdp) {
         await cdp.send("Page.stopScreencast").catch(() => {});

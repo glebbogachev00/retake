@@ -10,7 +10,9 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { chromium, type Page } from "playwright";
+import { ffmpegBin } from "../src/media-bin.js";
 import { startWatch } from "../src/watch.js";
 import { wentOf } from "../src/watch/fix-share.js";
 import type { StepRecord } from "../src/watch/session.js";
@@ -74,6 +76,12 @@ test("a watched run records typing and every page arriving, and the footage says
     assert.match(reload!.still ?? "", /^shots\/press-\d+\.jpg$/, "with the screen it was pressed on");
     assert.ok(!(steps[3].acts ?? []).some((a) => a.kind === "click"), "the press on Retake's own reload control is not the page's");
     assert.deepEqual(steps[4].pages?.map((p) => [p.kind, p.how]), [["nav", "back"]]);
+    // The last words said ("Back to /a") stay in the video long enough to read: it ends no sooner than 1.6 s after.
+    const probe = spawnSync(ffmpegBin(), ["-hide_banner", "-i", path.join(dir, "session.mp4")], { encoding: "utf8" });
+    const d = /Duration: (\d+):(\d+):([\d.]+)/.exec(probe.stderr);
+    assert.ok(d, "the run has a video");
+    const length = (+d![1] * 3600 + +d![2] * 60 + +d![3]) * 1000, back = steps[4].pages![0].t;
+    assert.ok(length - back >= 1600, `the video holds ${Math.round(length - back)} ms after Back is said`);
     // In words, as a review says them; only real moves.
     assert.deepEqual(steps.map((s) => wentOf(s, steps).map((x) => x.words)), [[], ["Opened /b"], [], ["Refreshed"], ["Back to /a"]]);
   } finally { await browser.close(); app.close(); }
