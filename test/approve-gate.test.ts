@@ -83,7 +83,7 @@ test("an address becomes a still kept in the item; an address off this computer 
   assert.equal(item.media[1].caption, "Rooms · Larkspur, on a laptop");
   for (const m of item.media) assert.ok(fs.existsSync(path.join(root, "approve", item.id, m.file)), `${m.file} is inside the item`);
   assert.deepEqual(item.firstLook, { state: "none", why: "first-time looks are off here (RETAKE_MODEL=none)" });
-  assert.ok(notes.includes("Not checked by a first-time look."));
+  assert.ok(notes.includes("Not checked by a first-time look: first-time looks are off here (RETAKE_MODEL=none)."));
 
   // Not on this computer: refused before any browser is opened, and nothing is left behind.
   const before = calls.length;
