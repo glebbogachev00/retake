@@ -175,7 +175,7 @@ export async function layOut(root: string, input: AgentItem, o: { now?: Date; sh
     }
     notes.push(firstLook.state === "pending"
       ? "A first-time look is reading it now (a model with no context, asked what the screen is and what a first-time person would do). approvals will say if it found it unclear."
-      : "Not checked by a first-time look.");
+      : `Not checked by a first-time look${firstLook.state === "none" && firstLook.why ? `: ${firstLook.why}` : ""}.`);
     return { item, notes };
   } finally {
     await b.close();

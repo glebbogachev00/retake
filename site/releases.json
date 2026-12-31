@@ -18,7 +18,8 @@
         "Sessions shows only the project you picked, and every test shows the length of its own video, the same on every screen.",
         "Fix pages: the page that shows a fix never says it is fixed when your app wasn't running to check it.",
         "Vandal: its results read in one look, with what broke stamped at the top, how many tries held, a picture from before and from the moment it broke with the spot marked, and every try on every test in one grid.",
-        "Paste a link (new): give Vandal your app's address and it starts there. If your app has no tests yet, Retake writes some first. An app that isn't on this computer only opens after you say it's a test copy."
+        "Paste a link (new): give Vandal your app's address and it starts there. If your app has no tests yet, Retake writes some first. An app that isn't on this computer only opens after you say it's a test copy.",
+        "Opens where you work: the Retake window opens on Show when you make videos, on Watch when you test, and on the one you used last when you do both."
       ]
     },
     {

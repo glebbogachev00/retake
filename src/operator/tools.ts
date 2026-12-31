@@ -1256,7 +1256,7 @@ server.registerTool("to_approve", { description: "LAY OUT FINISHED WORK FOR THE 
     const n = listItems(ROOT).filter(isWaiting).length;
     await tell(`Laid out in Screening: ${it.title}`);
     said(`Added to Screening: ${it.title}`, { ref: { screening: [it.id] }, ...(project ? { project } : {}) });
-    return text([`Added “${it.title}” [${it.id}]${it.media.length ? ` with ${it.media.length} picture${it.media.length === 1 ? "" : "s"}` : ""}. ${n} item${n === 1 ? "" : "s"} now wait for the person in Screening at ${whereToSee(process.env.RETAKE_UI || readWindow(ROOT))}.`, ...notes, "Add the rest of what you finished the same way, tell the person they are there, then read their decisions with approvals (wait=true to wait for them)."].join("\n"));
+    return text([`Added “${it.title}” [${it.id}]${it.media.length ? ` with ${it.media.length} picture${it.media.length === 1 ? "" : "s"}` : ""}. ${n} item${n === 1 ? " now waits" : "s now wait"} for the person in Screening at ${whereToSee(process.env.RETAKE_UI || readWindow(ROOT))}.`, ...notes, "Add the rest of what you finished the same way, tell the person they are there, then read their decisions with approvals (wait=true to wait for them)."].join("\n"));
   } catch (e) { return errorText(`✗ ${(e as Error).message}`); }
 });
 
