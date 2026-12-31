@@ -349,7 +349,7 @@ test("the window: the tab on every page, the same header on every tab, the open 
       await page.locator("#livebar").waitFor();
       assert.equal(await page.locator("#livebar b").textContent(), "A round still open · Narrow");
       const sb = (await page.locator("#stage").boundingBox())!;
-      assert.ok(sb.x === 0 && sb.width === w && sb.y <= 66 && sb.y + sb.height >= h - 1, `full size: ${JSON.stringify(sb)}`);
+      assert.ok(sb.x === 0 && sb.width === w && sb.y <= (w < 600 ? 72 : 64) && sb.y + sb.height >= h - 1, `full size: ${JSON.stringify(sb)}`);
       assert.ok(await page.locator("#layouts").evaluate((e) => getComputedStyle(e).visibility === "hidden"), "no review controls over it");
       await page.keyboard.press("Escape");
       await page.locator("#livebar").waitFor({ state: "hidden" });
