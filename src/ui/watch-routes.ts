@@ -87,6 +87,15 @@ import { groupByApp, nightlyOnlyLine, outcomeWords, ranLine, readLastRun, readPr
 import { alreadyWatched, gate, journeyMeta, markSpace, originOf, spaceAnswer, spaceQuestion, withScheme } from "../watch/spaces.js";
 import type { Added, Exploration, Suggestion } from "../watch/suggest.js";
 import { hasLogin, siteOf } from "../logins.js";
+import { foldCalls, readCalls } from "../activity-log.js";
+import { getItem, mediaPath } from "../approve/store.js";
+
+/** Vandal's last run in a project, read off disk (its own module is a plug-in this one does not load). */
+const vandalRootOf = (out: string, project: string) => path.join(out, "vandal", project);
+function readVandal(out: string, project: string): { run?: string; receipt?: { image?: string | null }; now?: { session?: string | null } | null } | null {
+  if (!/^[a-z0-9][a-z0-9-]{0,60}$/.test(project)) return null;
+  try { return JSON.parse(fs.readFileSync(path.join(vandalRootOf(out, project), "state.json"), "utf8")); } catch { return null; }
+}
 
 /** Looking around an app and adding its journeys: minutes, so it runs on its
     own and the window asks where it stands. */
@@ -738,6 +747,66 @@ export function watchRoutes(deps: WatchDeps) {
   const wake = (l: Live) => { for (const w of [...l.waiters]) w(); };
   const control = (l?: Live) => ({ speed, next: l?.next ?? 0, hold: !!l?.hold });
 
+  /** What the agent did through Retake (src/activity-log.ts), a line each, newest first: this project's and what
+      belongs to none (a demo), each with its picture and where it opens. The call going on now also names the live
+      session showing it, when one does (a Watch run, Vandal). */
+  function agentOf(project: string | null) {
+    const out = deps.outRoot();
+    const calls = foldCalls(readCalls(out)).filter((c) => !c.project || !project || c.project === project).slice(0, 80);
+    const sessions = calls.some((c) => c.ref.sessions?.length) ? list() : [];
+    const day = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    const still = (src: string, file: string): Pic => ({ src, ...(picSize(file) ?? { width: 1280, height: 800 }), boxes: [], mark: null });
+    const demoPic = (name: string): Pic | null => {
+      if (!/^[a-z0-9-]+$/.test(name)) return null;
+      const dir = path.join(out, name);
+      if (fs.existsSync(path.join(dir, "thumbnail.png"))) return still(`/out/${name}/thumbnail.png`, path.join(dir, "thumbnail.png"));
+      let stills: string[] = [];
+      try { stills = fs.readdirSync(path.join(dir, "stills")).filter((f) => /^[A-Za-z0-9._-]+\.png$/.test(f)).sort(); } catch { /* none yet */ }
+      const f = stills.find((x) => !x.endsWith("-end.png")) ?? stills[0];
+      return f ? still(`/out/${name}/stills/${f}`, path.join(dir, "stills", f)) : null;
+    };
+    const kindOf = (tool: string) => /^(run|render|write_manifest|edit|draft|dry|verify|sense|sweep|destroy|flag|fixed|unflag|share|stitch|heal|plan_set)$/.test(tool) ? "film"
+      : tool === "vandal" ? "vandal" : /^(to_approve|approvals)$/.test(tool) ? "screen" : /^(login|secrets|ask)$/.test(tool) ? "needs" : tool === "done" ? "fixed" : tool === "start_app" ? "app" : "night";
+    return calls.map((c) => {
+      let pic: Pic | null = null, href: string | null = null;
+      const r = c.ref;
+      if (r.sessions?.length) {
+        const mine = sessions.filter((x) => r.sessions!.includes(x.id));
+        const shown = mine.find((x) => x.failed) ?? mine[0];
+        pic = shown?.pic ?? null;
+        href = r.sessions.length === 1 ? `/watch/${r.sessions[0]}` : `/watch/sessions#d-${day(c.startedAt)}`;
+      } else if (r.journeys?.length) {
+        pic = journeyPic(readLast(deps.root, r.journeys[0]));
+        href = r.journeys.length === 1 ? `/watch/j/${encodeURIComponent(r.journeys[0])}` : "/watch";
+      } else if (r.vandal) {
+        const st = readVandal(out, r.vandal.project);
+        const img = st && (!r.vandal.run || st.run === r.vandal.run) ? st.receipt?.image : null;
+        const file = img ? path.join(vandalRootOf(out, r.vandal.project), img) : null;
+        if (img && file && fs.existsSync(file)) pic = still(`/vandal-files/${r.vandal.project}/${img}`, file);
+        href = `/watch/vandal?project=${encodeURIComponent(r.vandal.project)}`;
+      } else if (r.screening?.length) {
+        const it = getItem(deps.root, r.screening[0]);
+        const m = it?.media.find((x) => x.still || /\.(png|jpe?g|webp)$/i.test(x.file));
+        const rel = m ? (m.still ?? m.file) : null;
+        const file = it && rel ? mediaPath(deps.root, it.id, rel) : null;
+        if (it && rel && file) pic = still(`/approve-files/${it.id}/${rel.split("/").map(encodeURIComponent).join("/")}`, file);
+        href = r.screening.length === 1 ? `/watch/screening#${r.screening[0]}` : "/watch/screening";
+      } else if (r.decisions) href = "/watch/screening#decided";
+      if (!pic && r.demo) pic = demoPic(r.demo);
+      if (!href && r.demo && /^[a-z0-9-]+$/.test(r.demo)) href = `/demos#demo=${r.demo}`;
+      // The live picture of what is going on now: the newest session still live that began with this call.
+      let liveId: string | null = null;
+      if (c.running) {
+        const from = Date.parse(c.startedAt) - 5000;
+        const l = [...live.values()].filter((x) => alive(x) && x.startedAt >= from).sort((a, b) => b.startedAt - a.startedAt)[0];
+        liveId = l?.id ?? null;
+        if (!pic && r.vandal) { const st = readVandal(out, r.vandal.project); liveId = liveId ?? st?.now?.session ?? null; }
+      }
+      return { id: c.id, at: c.endedAt ?? c.startedAt, startedAt: c.startedAt, endedAt: c.endedAt, running: c.running, what: c.what, line: c.line, ok: c.ok, count: c.count,
+        progress: c.progress, kind: kindOf(c.tool), pic, href, live: liveId, sessions: r.sessions ?? [] };
+    });
+  }
+
   function list() {
     let ids: string[] = [];
     try { ids = fs.readdirSync(watchRoot()).filter((x) => safeId(x)); } catch { /* none yet */ }
@@ -1004,7 +1073,7 @@ export function watchRoutes(deps: WatchDeps) {
         id: x.id, title: maskEmails(x.title), startedAt: x.startedAt, endedAt: x.endedAt, steps: x.steps, passed: x.passed, failed: x.failed,
         byHand: TRIED_RE.test(x.title), retakeDid: x.title.endsWith(TRIED_BY_RETAKE), live: x.live, journey: x.journey, pic: x.pic,
       }));
-      return json(res, 200, { project: v.project, requests: requestsOf(v.project).map(({ places: _p, ...r }) => r), sessions });
+      return json(res, 200, { project: v.project, requests: requestsOf(v.project).map(({ places: _p, ...r }) => r), sessions, agent: agentOf(v.project) });
     }
     if (p === "/api/watch/request" && req.method === "GET") {
       const s = url.searchParams.get("s") ?? "", r = url.searchParams.get("r") ?? "";

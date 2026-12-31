@@ -49,6 +49,8 @@ import { assertFinalReceipt, captureMatchesTake, notePreviewCapture, notePreview
 import { PKG_ROOT, VERSION, isDemoFile } from "../paths.js";
 import { maybeCheckLater, mcpVersionNote, versionAt } from "../update.js";
 import { healthLines, shellType, findDefinition } from "../update-health.js";
+import { readWindow } from "../ui/guard.js";
+import { dropped, progressNow, said, startCall, withCall, wordsFor, demoTitle, humanName } from "../activity-log.js";
 
 const ROOT = process.env.RETAKE_ROOT || process.cwd();
 const DEMOS = path.join(ROOT, "demos");
@@ -104,6 +106,8 @@ async function waitForHuman(kind: "question" | "approve", text: string, detail?:
 /** Tell the window how far into a recording we are. Fire-and-forget: a demo
     must never fail because a progress ping did not land. */
 async function progress(p: { phase: string; step: number; total: number; label: string; etaSec?: number; runStart?: number; clear?: boolean; quietSec?: number }) {
+  // Activity's live line: how far into the take, never the step's own code.
+  if (!p.clear) progressNow(p.phase === "rendering" ? { label: "Rendering the video" } : p.phase === "stuck" ? { step: p.step || undefined, total: p.total, label: "Waiting on the page" } : p.step ? { step: p.step, total: p.total } : { label: "Starting the browser" });
   if (!UI) return;
   const body = JSON.stringify({ progress: { ...p, demo: LAST_DEMO || undefined } });
   const url = SESSION ? `${UI}/api/operator/${SESSION}/log` : `${UI}/api/activity`;
@@ -171,6 +175,31 @@ if (!process.env.NODE_TEST_CONTEXT) shellType().then((sh) => {
   const line = healthLines({ shell: sh, definition: findDefinition()[0] ?? null, otherCommand: null, mcp: { state: "none" }, skill: "none" })[0]?.line ?? "";
   aliasNote = `\n\n${line} Use these tools, or type \`command retake …\` in the shell. The Retake window has a button that renames it.`;
 }).catch(() => {});
+// Every tool a person would recognise leaves a line in Activity (src/activity-log.ts): what it is doing while it
+// runs, what it did once it ends. Summaries only, never what was typed or a value from .env. Each line also tells
+// the window at once, so its Activity moves while the work does.
+{
+  const reg = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
+  const pushToWindow = (ev: unknown) => {
+    const ui = UI || readWindow(ROOT);
+    if (!ui) return;
+    void fetch(`${ui}/api/activity`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ agent: ev }) }).catch(() => {});
+  };
+  (server as unknown as { registerTool: (...a: unknown[]) => unknown }).registerTool = (name: unknown, config: unknown, cb: unknown) => {
+    const run = cb as (args: Record<string, unknown>, extra: unknown) => Promise<{ isError?: boolean }>;
+    return reg(name, config, async (args: Record<string, unknown>, extra: unknown) => {
+      const words = wordsFor(String(name), args ?? {}, { demos: DEMOS, root: ROOT });
+      if (!words) return run(args, extra);
+      const call = startCall({ out: OUT, root: ROOT, tool: String(name), words, onWrite: pushToWindow });
+      try {
+        const r = await withCall(call, () => run(args, extra));
+        call.end(!r?.isError);
+        return r;
+      } catch (e) { call.end(false); throw e; }
+    });
+  };
+}
+
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 const READ_LIVE_APP = { ...READ_ONLY, openWorldHint: true } as const;
 const RETAKE_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
@@ -219,10 +248,12 @@ server.registerTool("start_app", {
   // A Retake UI session exists only after the person has selected this project
   // and asked for a scan/recording. Outside the UI, preserve the explicit gate.
   if ((!UI || !SESSION) && process.env.RETAKE_ALLOW_START !== "1") {
+    dropped();
     return text(`NOT RUN. Retake will not start processes when it is driven from outside its own window, unless the person allowed it when they set Retake up. Tell them: to let this work, add RETAKE_ALLOW_START=1 to Retake's MCP config env and restart.`);
   }
   await tell(`Starting: ${command}`);
   const r = await reallyStartApp({ dir: cwd, command, expectUrl: expect_url, onProgress: (l) => void tell(l) });
+  said(r.ok ? `Started your app at ${String(r.url).replace(/^https?:\/\//, "").replace(/\/$/, "")}` : "Could not start your app", { ok: r.ok });
   if (r.ok) { await tell(`App is up at ${r.url}`); return text(`started (pid ${r.pid}) · answering at ${r.url}`); }
   await tell(`Could not start it: ${r.why}`);
   return text(`FAILED: ${r.why}\nlog tail:\n${r.log.slice(-800)}`);
@@ -497,7 +528,7 @@ server.registerTool("list_demos", { description: "Every demo in this workspace, 
 });
 
 server.registerTool("read_manifest", { description: "The full manifest of one demo, as written. Read it before you edit anything: the steps, the waits, the stubs, the seeds and any `expect:` sentences are all here, and changing a demo without reading it first is how a working take gets broken.", inputSchema: { name: z.string() }, annotations: READ_ONLY }, async ({ name }) => { LAST_DEMO = name;
-  if (!safe(name) || !fs.existsSync(manifestPath(name))) return text(`no demo "${name}"`);
+  if (!safe(name) || !fs.existsSync(manifestPath(name))) { dropped(); return text(`no demo "${name}"`); }
   return text(fs.readFileSync(manifestPath(name), "utf8"));
 });
 
@@ -528,23 +559,24 @@ server.registerTool("draft", { description: "Let Retake draft a manifest from a 
 });
 
 server.registerTool("edit", { description: "Make small structured changes to a demo without rewriting it: captions, camera, holds, trim, waits, selectors, text; delete_step; insert_step {after, step:{action,…}} to add one step; set_step {step, value:{action,…}} to replace one. Steps are validated. Keeps comments. Returns what changed and whether it needs re-recording. Prefer this over write_manifest — one verb costs a line, a rewrite costs the file. Turning a demo into a launch cut is edits too: set mode: launch, then intro/outro cards, one callout at most, music (their file), compressIdle. Never do that unasked — a demo is the default and a client walkthrough is a demo.", inputSchema: { name: z.string(), edits: z.array(z.object({ op: z.string() }).passthrough()) }, annotations: RETAKE_WRITE }, async ({ name, edits }) => { LAST_DEMO = name;
-  if (!safe(name) || !fs.existsSync(manifestPath(name))) return text(`no demo "${name}"`);
+  if (!safe(name) || !fs.existsSync(manifestPath(name))) { dropped(); return text(`no demo "${name}"`); }
   const a = applyEdits(manifestPath(name), edits as Edit[]);
   for (const d of a.done) await tell(d);
   return text([`applied: ${a.done.join("; ") || "nothing"}`, a.skipped.length ? `skipped: ${a.skipped.join("; ")}` : "", a.rerecord ? "needs re-record" : "render-only change"].filter(Boolean).join("\n"));
 });
 
 server.registerTool("dry", { description: "Run a demo with no camera: every selector and wait, strict. Seconds, not minutes. ALWAYS do this before run. Failures include what was on screen.", inputSchema: { name: z.string() }, annotations: RETAKE_WRITE }, async ({ name }) => { LAST_DEMO = name;
-  if (!safe(name) || !fs.existsSync(manifestPath(name))) return text(`no demo "${name}"`);
+  if (!safe(name) || !fs.existsSync(manifestPath(name))) { dropped(); return text(`no demo "${name}"`); }
   const { manifest } = loadManifest(manifestPath(name));
   await tell(`Checking every step of ${name} on the page…`);
   const r = await dryRun(manifest, DEMOS, () => {});
   await tell(r.ok ? `Checked: all ${manifest.steps.length} steps resolve` : `${r.failures} step(s) would fail`);
+  said(r.ok ? `Checked every step of ${demoTitle(DEMOS, name)}: all ${manifest.steps.length} work` : `Checked every step of ${demoTitle(DEMOS, name)}: ${r.failures} would fail`, { ok: r.ok });
   return text(r.ok ? `ok: all ${manifest.steps.length} steps resolve` : r.lines.join("\n"));
 });
 
 server.registerTool("run", { description: "Record the demo and render it. Slow (the demo is performed in real time). preview=true for a fast low-cost render to check the story — ALWAYS start there, and on a long demo show that draft to the person before spending the full take. Returns the receipts. SIZE IS NOT RECORDED: any take renders at any preset later (`render` with a preset), so never re-record to change the shape and never set `viewport` in a manifest — the preset owns the size and every take at a preset is identical. `check: pass` and healthy audio prove the FILE is sound, not that the demo is good — call `look` at the payoff scene and judge it: can a stranger state the promise from that frame, is the result legible at playback size, is any beat longer than what it tells you? If you cannot answer yes, fix the cut before calling done.", inputSchema: { name: z.string(), preview: z.boolean().default(true), fresh: z.boolean().optional().describe("start a genuinely new preview capture even when an unchanged take exists"), brisk: z.boolean().optional().describe("Record without the pacing: every pauseAfter skipped and every wait capped. All the steps run and all of them are in the video; only the holding still is gone. On a real demo 62% of the recording was pauses, so this is minutes instead of many while you are still changing things. Never for the take they keep — the result is correct but unwatchable."), until: z.string().optional().describe("record up to the end of this scene label, then stop — for iterating on one beat of a long demo"), from: z.string().optional().describe("RECORD ONLY WHAT CHANGED. Start the take at this scene; every earlier step still runs so the app reaches the right state, but at full speed and off camera. When you have edited part of a demo you already recorded, this tool TELLS you which scene to pass here — it diffs your manifest against the one the last take used. On a 251-step demo with the last third edited that is ~103s instead of ~469s. The result is a FRAGMENT for checking your fix, not a shippable video: watch it, and when the fix is right take one full recording to produce the deliverable") }, annotations: RETAKE_WRITE }, async ({ name, preview, fresh, until, from, brisk }) => { LAST_DEMO = name;
-  if (!safe(name) || !fs.existsSync(manifestPath(name))) return text(`no demo "${name}"`);
+  if (!safe(name) || !fs.existsSync(manifestPath(name))) { dropped(); return text(`no demo "${name}"`); }
   const loaded = loadManifest(manifestPath(name));
   // preview means "the fast shape", so a manifest that pins its own viewport
   // must not win silently — that is how a draft ends up costing what the real
@@ -561,9 +593,11 @@ server.registerTool("run", { description: "Record the demo and render it. Slow (
         && receipt.captureHash === (previous.captureHash ?? null)
         && receipt.rawVideo === previous.video
         && captureMatchesTake(previous, loaded.manifest, loaded.dir)) {
+        dropped();
         return text("Final quality is render-only. Call render with preset=post-landscape; the existing raw take will be reused and the browser will not open.");
       }
     } catch { /* no valid preview cycle */ }
+    dropped();
     return text("run preview=false is disabled because it records the browser again. Start with run preview=true, then use render for final quality.");
   }
   acquireLock(outDir);
@@ -581,6 +615,7 @@ server.registerTool("run", { description: "Record the demo and render it. Slow (
           && !receipt.finalizedAt
           && captureMatchesTake(previous, manifest, loaded.dir)) {
           if (receipt.renderCount > 0) {
+            dropped();
             return text(`preview already exists: ${path.join(outDir, "demo.mp4")}\npreview receipt: 1 capture · ${receipt.renderCount} render${receipt.renderCount === 1 ? "" : "s"} · ${receipt.totalSec.toFixed(1)}s total`);
           }
           take = previous;
@@ -644,6 +679,7 @@ server.registerTool("run", { description: "Record the demo and render it. Slow (
     await tell(failed ? `Stopped at step ${failed.index}: ${failed.summary}` : `Take done — all steps ok · ${(take.duration - take.trimBefore).toFixed(0)}s`);
     // A failed take is a finding, not a result: say exactly where and what
     // the page showed, so even a small model gets a one-line repair.
+    if (failed) said(`Recording stopped at step ${failed.index} of ${take.timeline.length}: ${demoTitle(DEMOS, name)}`, { ok: false });
     if (failed) return text(`FAILED at step ${failed.index} — ${failed.summary}: ${failed.error ?? "error"}${failed.screen ? `\nOn screen at that moment: “${failed.screen}”` : ""}\nThe camera stopped there (${(take.duration - take.trimBefore).toFixed(0)}s recorded). This is not a demo yet: edit the manifest, dry, run again. Do NOT call done on a failed take.\n\n${summariseTake(take)}`);
     // The gate: a person's eyes are the only check for whether this is the
     // RIGHT video, and they are cheapest to apply to a draft. Say so here,
@@ -798,7 +834,7 @@ server.registerTool("verify", {
   inputSchema: { name: z.string() },
   annotations: READ_ONLY,
 }, async ({ name }) => { LAST_DEMO = name;
-  if (!safe(name) || !fs.existsSync(manifestPath(name))) return text(`no demo "${name}"`);
+  if (!safe(name) || !fs.existsSync(manifestPath(name))) { dropped(); return text(`no demo "${name}"`); }
   const { manifest } = loadManifest(manifestPath(name));
   const outDir = path.join(OUT, name);
   await tell(`Looking at ${name}…`);
@@ -808,6 +844,7 @@ server.registerTool("verify", {
   // this verb exists to prevent.
   const v = await verify(manifest, outDir, (l) => void tell(l), manifestPath(name));
   await tell(v.ok ? `Looks right.` : `Something does not look right in ${name}.`);
+  said(v.ok ? `Checked ${demoTitle(DEMOS, name)} looks right: it does` : `Checked ${demoTitle(DEMOS, name)} looks right: something does not`, { ok: v.ok });
   return text(v.lines.join("\n"));
 });
 
@@ -837,8 +874,27 @@ server.registerTool("watch", {
   let chosen;
   const { listProjects, projectOfJourney } = await import("../watch/projects.js");
   const projects = listProjects(ROOT);
-  try { chosen = pickJourneys(listJourneys(ROOT), run, (j) => projectOfJourney(projects, j.name)?.id ?? ""); } catch (e) { return text((e as Error).message); }
-  const { runs, skipped } = await runBatch({ root: ROOT, out: OUT, journeys: chosen, trigger: "hand", asked: run !== "all", log: (l) => { if (l.startsWith("▶")) void tell(`Running the journey ${l.slice(2)}…`); } });
+  try { chosen = pickJourneys(listJourneys(ROOT), run, (j) => projectOfJourney(projects, j.name)?.id ?? ""); } catch (e) { dropped(); return text((e as Error).message); }
+  const { journeyMeta } = await import("../watch/spaces.js");
+  const titleOf = (j: { name: string; file: string }) => { try { return journeyMeta(fs.readFileSync(j.file, "utf8")).title ?? humanName(j.name); } catch { return humanName(j.name); } };
+  const owners = [...new Set(chosen.map((j) => projectOfJourney(projects, j.name)?.id ?? ""))];
+  const owner = owners.length === 1 && owners[0] ? owners[0] : undefined;
+  let k = 0;
+  const { runs, skipped } = await runBatch({ root: ROOT, out: OUT, journeys: chosen, trigger: "hand", asked: run !== "all", log: (l) => {
+    if (!l.startsWith("▶")) return;
+    void tell(`Running the journey ${l.slice(2)}…`);
+    const j = chosen.find((x) => x.name === l.slice(2).trim());
+    progressNow({ step: ++k, total: chosen.length, label: j ? titleOf(j) : humanName(l.slice(2)) });
+  } });
+  {
+    // "Ran Watch: 3 of 4 passed", counted as Activity counts a run: passed, looks different, broke.
+    const passed = runs.filter((r) => r.status === "unchanged").length, diff = runs.filter((r) => r.status === "changed").length, broke = runs.filter((r) => r.status === "failed").length;
+    const one = runs.length === 1 ? runs[0] : null;
+    const how = one ? (one.status === "failed" ? "it broke" : one.status === "changed" ? "it looks different" : "it passed")
+      : [!diff && !broke ? (runs.length === 2 ? "both passed" : `all ${runs.length} passed`) : `${passed} of ${runs.length} passed`, diff ? `${diff} look${diff === 1 ? "s" : ""} different` : "", broke && diff ? `${broke} broke` : ""].filter(Boolean).join(", ");
+    if (!runs.length) said(skipped.length ? `Watch ran nothing: ${skipped.length === 1 ? "the test was" : `all ${skipped.length} tests were`} skipped` : "Watch had nothing to run", { project: owner });
+    else said(one ? `Ran ${one.title || humanName(one.journey)}: ${how}` : `Ran Watch: ${how}`, { ok: !broke, project: owner, ref: { sessions: runs.map((r) => r.session).filter(Boolean), journeys: runs.map((r) => r.journey) } });
+  }
   const lines = runs.map((r) => {
     const c = r.changes[0];
     return r.status === "failed" ? `${r.journey}: ${failureLine(r)}${r.dir ? ` (${r.dir})` : ""}`
@@ -870,6 +926,7 @@ server.registerTool("watch_suggest", {
       ? `This app needs a sign-in. Tell the person: “Open ${UI} — this app needs a sign-in. Use a test account.” When they say done, call watch_suggest again to see what is behind it.`
       : `This app needs a sign-in. Tell the person: “This app needs a sign-in. Use a test account: run \`retake login ${s.origin}\` in your Retake workspace.” When they say done, call watch_suggest again.`, "");
   } else if (x.signInError) lines.push(`The saved sign-in did not work (${x.signInError}); only the pages before it were seen.`, "");
+  said(s.proposals.length ? `Found ${s.proposals.length === 1 ? "1 test" : `${s.proposals.length} tests`} worth writing for ${hostName(s.origin)}` : `Found nothing worth testing at ${hostName(s.origin)}`);
   if (!s.proposals.length) return text([...lines, `Nothing worth watching was found at ${hostName(s.origin)}.`].join("\n"));
   lines.push(`${hostName(s.origin)} — ${s.proposals.length} journeys (proposed by ${s.by}):`);
   s.proposals.forEach((p, i) => lines.push(`${i + 1}. ${p.title} [${p.changes === "data" ? "changes data" : "reads only"}] — ${p.checks}`, `   steps: ${JSON.stringify(p.steps)}`));
@@ -895,8 +952,16 @@ server.registerTool("watch_write", {
   if (pick.some((n) => n > s.proposals.length)) return text(`pick from 1 to ${s.proposals.length}`);
   if (test_space !== undefined && spaceAnswer(ROOT, s.origin) === null) markSpace(ROOT, s.origin, test_space);
   const own = code ? Object.fromEntries(Object.entries(code).map(([k, v]) => [Number(k), v])) : undefined;
-  const res = await addJourneys({ root: ROOT, out: OUT, suggestion: s, pick, code: own, log: (l) => void tell(l) });
+  let k = 0;
+  const res = await addJourneys({ root: ROOT, out: OUT, suggestion: s, pick, code: own, log: (l) => { void tell(l); progressNow({ step: Math.min(pick.length, ++k), total: pick.length }); } });
   const n = res.filter((r) => r.added).length;
+  {
+    const added = res.filter((r) => r.added);
+    const { listProjects, projectOfJourney } = await import("../watch/projects.js");
+    const owner = added.length ? projectOfJourney(listProjects(ROOT), added[0].name ?? "")?.id : undefined;
+    said(!added.length ? `No test was added: ${res[0]?.already ? "it is already watched" : (res[0]?.why ?? "none passed").replace(/\.$/, "")}` : added.length === 1 ? `Wrote a test: ${added[0].title}` : added.length === 2 ? `Wrote 2 tests: ${added[0].title} and ${added[1].title}` : `Wrote ${added.length} tests: ${added[0].title} and ${added.length - 1} more`,
+      { ok: added.length > 0, project: owner, ref: { journeys: added.map((r) => r.name ?? "").filter(Boolean) } });
+  }
   return text([...res.map((r) => (r.added ? `added: ${r.title} — watch/${r.name}.mjs` : `not added: ${r.title} — ${r.why}`)),
     "", n ? `${n} added to ${hostName(s.origin)}'s journeys. Running them each night and whenever the app changes is the person's switch: \`retake watch schedule on\`. Never install it without asking.` : "Nothing was added."].join("\n"));
 });
@@ -906,7 +971,7 @@ server.registerTool("sense", {
   inputSchema: { name: z.string() },
   annotations: READ_ONLY,
 }, async ({ name }) => { LAST_DEMO = name;
-  if (!safe(name) || !fs.existsSync(manifestPath(name))) return text(`no demo "${name}"`);
+  if (!safe(name) || !fs.existsSync(manifestPath(name))) { dropped(); return text(`no demo "${name}"`); }
   const { manifest } = loadManifest(manifestPath(name));
   await tell(`Checking whether ${name} adds up…`);
   const v = sense(manifest, path.join(OUT, name), (l) => void tell(l));
@@ -918,14 +983,15 @@ server.registerTool("destroy", {
   inputSchema: { name: z.string(), only: z.array(z.string()).optional(), run: z.boolean().optional(), generate_only: z.boolean().optional() },
   annotations: RETAKE_WRITE,
 }, async ({ name, only, run, generate_only }) => { LAST_DEMO = name;
-  if (!safe(name) || !fs.existsSync(manifestPath(name))) return text(`no demo "${name}"`);
+  if (!safe(name) || !fs.existsSync(manifestPath(name))) { dropped(); return text(`no demo "${name}"`); }
   const loaded = loadManifest(manifestPath(name));
   const plan = planDestroy(loaded.manifest, OUT, { only });
   const out = describePlan(plan, loaded.manifest);
-  if (plan.refused || generate_only === true || !plan.candidates.length) return text(out.join("\n"));
+  if (plan.refused || generate_only === true || !plan.candidates.length) { if (plan.refused || !plan.candidates.length) dropped(); else said(`Wrote ${plan.candidates.length} ways to break ${demoTitle(DEMOS, name)}`); return text(out.join("\n")); }
   const no = refuseToRun(loaded.manifest, process.env, OUT);
   if (no) return text([...out, "", `Not running these: ${no}`].join("\n"));
   await tell(`Trying ${plan.candidates.length} ways to break ${name}…`);
+  said(`Tried ${plan.candidates.length} ways to break ${demoTitle(DEMOS, name)}`);
   const trials = await tryCandidates(plan, { mode: run === true ? "run" : "dry", manifestDir: loaded.dir, outRoot: OUT, log: (l) => void tell(l) });
   return text([...out, ...describeTrials(trials, run === true ? "run" : "dry")].join("\n"));
 });
@@ -936,7 +1002,7 @@ server.registerTool("sweep", {
   inputSchema: { name: z.string(), all: z.boolean().optional() },
   annotations: READ_ONLY,
 }, async ({ name, all }) => { LAST_DEMO = name;
-  if (!safe(name) || !fs.existsSync(manifestPath(name))) return text(`no demo "${name}"`);
+  if (!safe(name) || !fs.existsSync(manifestPath(name))) { dropped(); return text(`no demo "${name}"`); }
   const { manifest } = loadManifest(manifestPath(name));
   await tell(`Looking at every frame of ${name}…`);
   const r = await sweep(manifest, path.join(OUT, name), (l) => void tell(l), { all: all === true });
@@ -949,7 +1015,7 @@ server.registerTool("flag", {
   inputSchema: { name: z.string(), scene: z.string(), expect: z.string(), question: z.string().optional() },
   annotations: RETAKE_WRITE,
 }, async ({ name, scene, expect, question }) => { LAST_DEMO = name;
-  if (!safe(name) || !fs.existsSync(manifestPath(name))) return text(`no demo "${name}"`);
+  if (!safe(name) || !fs.existsSync(manifestPath(name))) { dropped(); return text(`no demo "${name}"`); }
   const r = flag(manifestPath(name), { scene, expect, question: question ?? expect, source: question ? "sense" : "you" });
   if ("error" in r) return text(`could not flag it: ${r.error}`);
   await tell(`Flagged on ${scene}: ${expect}`);
@@ -961,7 +1027,7 @@ server.registerTool("fixed", {
   inputSchema: { name: z.string(), clips: z.boolean().optional() },
   annotations: READ_ONLY,
 }, async ({ name, clips }) => { LAST_DEMO = name;
-  if (!safe(name) || !fs.existsSync(manifestPath(name))) return text(`no demo "${name}"`);
+  if (!safe(name) || !fs.existsSync(manifestPath(name))) { dropped(); return text(`no demo "${name}"`); }
   const { manifest } = loadManifest(manifestPath(name));
   await tell(`Checking what was flagged on ${name}…`);
   const r = await checkFlags(manifestPath(name), manifest, path.join(OUT, name), { clips: clips !== false, log: (l) => void tell(l) });
@@ -973,7 +1039,7 @@ server.registerTool("unflag", {
   inputSchema: { name: z.string(), what: z.string() },
   annotations: RETAKE_WRITE,
 }, async ({ name, what }) => { LAST_DEMO = name;
-  if (!safe(name) || !fs.existsSync(manifestPath(name))) return text(`no demo "${name}"`);
+  if (!safe(name) || !fs.existsSync(manifestPath(name))) { dropped(); return text(`no demo "${name}"`); }
   const r = unflag(manifestPath(name), what);
   return text("error" in r ? r.error : `No longer watching: "${r.removed.expect}"`);
 });
@@ -1057,12 +1123,31 @@ server.registerTool("vandal", { description: "VANDAL, THE THOROUGH MODE: the off
     const { letLoose, retryBroke, fixAll, describeState, readState } = await import("../ext/vandal.js");
     if (fix_all) {
       const r = fixAll({ root: ROOT, outRoot: OUT, project });
+      if ("error" in r) dropped(); else said(`Saved ${r.sent === 1 ? "the 1 thing" : `the ${r.sent} things`} Vandal broke as one fix request`);
       return text("error" in r ? r.error : `Sent ${r.sent} to the agent in one request: ${r.md}\nThe request is the person's: read it and fix what is real.`);
     }
-    if (!retry && readState(OUT, project)?.phase === "running") return text("Vandal is already loose in that project.");
+    if (!retry && readState(OUT, project)?.phase === "running") { dropped(); return text("Vandal is already loose in that project."); }
     const { readWindow } = await import("../ui/guard.js");
     await tell(retry ? `Trying again what broke in ${project}…` : `Vandal is loose in ${project}…`);
-    const s = await (retry ? retryBroke : letLoose)({ root: ROOT, outRoot: OUT, project, ui: process.env.RETAKE_UI || readWindow(ROOT) || false, log: (l) => void tell(l) });
+    // Its live line: the test it is on, and what it is doing to it.
+    let on = "", tries = 0;
+    const s = await (retry ? retryBroke : letLoose)({ root: ROOT, outRoot: OUT, project, ui: process.env.RETAKE_UI || readWindow(ROOT) || false, log: (l) => {
+      void tell(l);
+      const head = /^▶ (.+?): the happy path first/.exec(l);
+      if (head) { on = head[1]; progressNow({ label: `${on}: the happy path first` }); return; }
+      const t = /^ {2}(\S.*?)…?$/.exec(l);
+      if (t && !/^ {4}/.test(l)) { tries++; progressNow({ step: tries, label: on ? `${on}: ${t[1]}` : t[1] }); }
+    } });
+    {
+      const name = s.name || humanName(project), b = s.tally?.broke ?? 0;
+      const fixedNow = s.attempts.filter((x) => x.retry?.verdict === "held").length, still = s.attempts.filter((x) => x.retry && x.retry.verdict !== "held").length;
+      const line = s.phase === "refused" ? `Vandal did not run in ${name}${s.refused ? `: ${s.refused.split(/: | — /)[0].replace(/\.$/, "")}` : ""}`
+        : s.phase === "failed" || s.phase === "stopped" ? `Vandal stopped in ${name} before it finished`
+        : s.nothing ? `Vandal found nothing to try in ${name}`
+        : retry ? `Tried again what broke in ${name}: ${fixedNow} fixed${still ? `, ${still} still broken` : ""}`
+        : b ? `Vandal broke ${b} ${b === 1 ? "thing" : "things"} in ${name}` : `Vandal broke nothing in ${name}`;
+      said(line, { ok: s.phase === "done" && (retry ? !still : true), project, ref: { vandal: { project, run: s.run } } });
+    }
     return text(describeState(s).join("\n"));
   } catch (e) { return text(`Vandal could not run: ${(e as Error).message.split("\n")[0]}`); }
 });
@@ -1086,6 +1171,7 @@ server.registerTool("watch_spot", { description: "WHAT WATCH SPOTTED IN THE INTE
       if (!mine.length) continue;
       if (lines.length) lines.push("");
       const sp = spotProject(ROOT, p, mine.length === p.journeys.length ? undefined : mine);
+      said(send_all ? `Sent what Watch spotted in ${p.name} as one fix request` : sp.findings.length ? `Read what Watch spotted in ${p.name}: ${sp.findings.length} ${sp.findings.length === 1 ? "thing" : "things"}` : `Read what Watch spotted in ${p.name}: nothing`, { project: p.id });
       lines.push(...spotReport(sp, { name: p.name, outRoot: OUT, root: ROOT }));
       if (!send_all) continue;
       if (!sp.findings.length) { lines.push(`${p.name}: nothing left to send.`); continue; }
@@ -1136,6 +1222,7 @@ server.registerTool("to_approve", { description: "LAY OUT FINISHED WORK FOR THE 
     if (it.firstLook?.state === "pending") void firstLook(ROOT, it.id).catch(() => {});
     const n = listItems(ROOT).filter(isWaiting).length;
     await tell(`Laid out in Screening: ${it.title}`);
+    said(`Added to Screening: ${it.title}`, { ref: { screening: [it.id] }, ...(project ? { project } : {}) });
     return text([`Added “${it.title}” [${it.id}]${it.media.length ? ` with ${it.media.length} picture${it.media.length === 1 ? "" : "s"}` : ""}. ${n} item${n === 1 ? "" : "s"} now wait for the person in Screening at ${whereToSee(process.env.RETAKE_UI || readWindow(ROOT))}.`, ...notes, "Add the rest of what you finished the same way, tell the person they are there, then read their decisions with approvals (wait=true to wait for them)."].join("\n"));
   } catch (e) { return errorText(`✗ ${(e as Error).message}`); }
 });

@@ -1090,7 +1090,9 @@ export function serve(port: number) {
       // Without this, the app shows nothing until a file lands — so the tools
       // report here, and the page watches, and the person can see the work.
       if (p === "/api/activity" && req.method === "POST") {
-        const b = JSON.parse(await readBody(req)) as { line?: string; demo?: string; done?: boolean; who?: string };
+        const b = JSON.parse(await readBody(req)) as { line?: string; demo?: string; done?: boolean; who?: string; agent?: unknown };
+        // A line of Activity was written (src/activity-log.ts): the pages showing it look again. Nothing else changes.
+        if (b.agent) { for (const w of activityWatchers) w({ type: "agent", data: {} }); return json(res, 200, { ok: true }); }
         noteActivity(b);
         return json(res, 200, { ok: true });
       }

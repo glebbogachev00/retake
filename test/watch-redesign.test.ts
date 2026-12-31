@@ -142,7 +142,7 @@ test("Needs you is an agent waiting on the person: only an agent's sign-in ask n
 
 // ---------- in a browser ----------
 
-test("Activity: what needs you first, each request on one line from Sent to Fixed, then what happened earlier, a day at a time; a request opens on its own page", { timeout: 60_000 }, async () => {
+test("Activity: what needs you first, each request on one line from Sent to Fixed, then what happened, a sitting at a time; a request opens on its own page", { timeout: 60_000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   try {
     // One fixed clock for the page and the data, never the wall clock: noon on 28 Dec 2026, local time.
@@ -170,14 +170,14 @@ test("Activity: what needs you first, each request on one line from Sent to Fixe
     await page.goto("http://a.test/watch/activity");
     await page.waitForSelector(".needs");
     const text = (sel: string) => page.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
-    assert.deepEqual(await text(".gh > span:first-child"), ["Needs you", "In progress", "Earlier"]);
+    // What needs you, then a part per sitting: the open request where it stands now, the run an hour before.
+    assert.deepEqual(await text(".act .lab"), ["Needs you", "This morning, 11:30–11:50", "This morning, 11:01"]);
     assert.deepEqual(await text(".needs .nr .x"), ["Sign in to shop.test"], "only the agent's ask needs you, not the window's own form");
     assert.equal(await page.isVisible("#hactdot"), true, "a dot on Activity, never a number");
     // Saved, not sent: the request waits in the workspace until the agent next works there.
     assert.deepEqual(await text(".prow .st4 i"), ["Saved", "Seen", "Working", "Fixed"]);
     assert.deepEqual(await text(".prow .st4 i.cur"), ["Working"]);
-    assert.deepEqual(await text(".rows.faded .day"), ["Today"]);
-    assert.deepEqual(await text(".rows.faded .row .t"), ["Saved “Press Pay” failed for your agent", "The run: it passed"]);
+    assert.deepEqual(await text(".sit .row .t"), ["Saved “Press Pay” failed for your agent", "The run: it passed"]);
     // Answering it, right there.
     await page.click("[data-signin='l1']");
     await page.fill("#lu", "tester@shop.test");
