@@ -31,10 +31,11 @@ export function answer(working = false) {
 }
 
 /** Routes the window's page and its answers onto a page; returns the POSTs it makes, in order. `answer`, when
-    given, is what the screen is told instead (another state of the same project); `more` answers other GETs. */
-export async function serveWindow(page: Page, o: { working?: boolean; answer?: unknown; more?: Record<string, unknown> } = {}) {
+    given, is what the screen is told instead (another state of the same project); `extra` adds to the answer it
+    is told; `more` answers other GETs. */
+export async function serveWindow(page: Page, o: { working?: boolean; answer?: unknown; extra?: Record<string, unknown>; more?: Record<string, unknown> } = {}) {
   const posts: string[] = [];
-  const J = o.answer ?? answer(o.working);
+  const J = { ...((o.answer ?? answer(o.working)) as Record<string, unknown>), ...(o.extra ?? {}) };
   const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
   await page.route(`${BASE}/**`, (route: Route) => {
     const u = new URL(route.request().url());

@@ -43,3 +43,6 @@ VIDEO-CRITIQUE-FIX-BRIEF.md
 
 # The Mac capture helper, built from native/capture by scripts/build-native.mjs
 native/bin/
+
+# Screening items made in this folder (retake release review) stay on this machine.
+/approve/

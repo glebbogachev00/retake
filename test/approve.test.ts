@@ -1,0 +1,414 @@
+/* To approve (docs/approve.md): an agent lays finished work out, the person goes through it one item at a
+   time in the window, and the decisions go back to the agent by themselves. The store copies media in and
+   serves only what is inside each item's folder; Watch's project screen says "N to approve" only when some
+   wait; the page drafts every verdict until Send; `approvals` gives the comments back word for word. */
+import "../src/browser-home.js";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { chromium, type Page } from "playwright";
+import { type NewItem, addItem, describeDecisions, isWaiting, listItems, mediaPath, readNewItem, sendDecisions, shortOf, slugOf, unreadSends, waitForSend } from "../src/approve/store.js";
+import { approveRoutes } from "../src/ui/approve-routes.js";
+import { checkRequest, readBodyLimited, MAX_BODY } from "../src/ui/guard.js";
+import { watchRoutes } from "../src/ui/watch-routes.js";
+import { BASE, answer, serveWindow } from "./prototype-window.js";
+
+const UI = path.join(import.meta.dirname, "..", "src", "ui");
+const read = (f: string) => fs.readFileSync(path.join(UI, f), "utf8");
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
+const PORT = 4476;
+
+/** A workspace with a Watch project, Larkspur, and a folder of things an agent made. */
+function workspace() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "retake-approve-"));
+  fs.mkdirSync(path.join(root, "watch", "larkspur"), { recursive: true });
+  fs.writeFileSync(path.join(root, "watch", "larkspur", "find-a-room.mjs"), `export const title = "Find a room";\nexport default async () => {};\n`);
+  fs.writeFileSync(path.join(root, "watch", "larkspur", "project.json"), JSON.stringify({ name: "Larkspur" }));
+  const made = path.join(root, "made");
+  fs.mkdirSync(path.join(made, "page", "css"), { recursive: true });
+  fs.writeFileSync(path.join(made, "rooms.png"), PNG);
+  fs.writeFileSync(path.join(made, "rooms.mp4"), Buffer.alloc(64, 1));
+  fs.writeFileSync(path.join(made, "page", "index.html"), "<!doctype html><link rel=stylesheet href=css/a.css><h1>Rooms</h1>");
+  fs.writeFileSync(path.join(made, "page", "css", "a.css"), "h1{color:teal}");
+  fs.writeFileSync(path.join(made, "page", ".secret"), "no");
+  fs.writeFileSync(path.join(root, ".env"), "TOKEN=never-served\n");
+  return { root, made };
+}
+
+/** Three items, as the sample has them: one with a video, one with a question, one wording change shown as a picture. */
+function three(root: string, made: string) {
+  const t0 = Date.parse("2026-12-31T09:00:00Z");
+  const a = addItem(root, { title: "Rooms: filter by size", what: "Rooms has chips for how many people a room seats.", look: ["Press 6+: five rooms are left."], media: [{ path: path.join(made, "rooms.mp4"), caption: "Rooms on a laptop" }, { path: path.join(made, "rooms.png") }] }, new Date(t0));
+  const b = addItem(root, { title: "Today opens on what is next", what: "Today starts at your next booking.", media: [{ path: path.join(made, "rooms.png") }], ask: { question: "When nothing is booked, what should Today show?", choices: ["The whole day", "Tomorrow's first booking"] } }, new Date(t0 + 1000));
+  const c = addItem(root, { title: "Bookings: a plainer heading", media: [{ path: path.join(made, "rooms.png") }], what: "The Bookings page is headed “Your bookings”." }, new Date(t0 + 2000));
+  return [a, b, c];
+}
+
+// ---------- the store ----------
+
+test("adding an item copies its media into its own folder, names it by its title, and refuses what is not there", () => {
+  const { root, made } = workspace();
+  const it = addItem(root, { title: "Rooms: filter by size", what: "Rooms has chips.", look: ["One", "Two"], media: [{ path: path.join(made, "rooms.mp4"), caption: "Laptop" }, { path: path.join(made, "rooms.png") }, { path: path.join(made, "page") }], project: "Larkspur" });
+  assert.equal(it.id, "rooms-filter-by-size", "a readable slug from the title");
+  const dir = path.join(root, "approve", it.id);
+  assert.deepEqual(it.media, [{ file: "rooms.mp4", caption: "Laptop" }, { file: "rooms.png" }, { file: "page/index.html" }]);
+  for (const f of ["rooms.mp4", "rooms.png", "page/index.html", "page/css/a.css"]) assert.ok(fs.existsSync(path.join(dir, f)), `${f} copied`);
+  assert.ok(!fs.existsSync(path.join(dir, "page", ".secret")), "a hidden file is never copied");
+  // A copy, not a link: the original can go and the item keeps its media.
+  fs.rmSync(path.join(made, "rooms.png"));
+  assert.ok(fs.existsSync(path.join(dir, "rooms.png")));
+  const stored = JSON.parse(fs.readFileSync(path.join(dir, "item.json"), "utf8"));
+  assert.deepEqual(Object.keys(stored).sort(), ["look", "made", "media", "project", "title", "what"]);
+  // The same title again is a new item, never an overwrite.
+  assert.equal(addItem(root, { title: "Rooms: filter by size", media: [{ path: path.join(made, "rooms.mp4") }], what: "Again." }).id, "rooms-filter-by-size-2");
+
+  const before = fs.readdirSync(path.join(root, "approve")).sort();
+  assert.throws(() => addItem(root, { title: "Cart total", what: "x", media: [{ path: path.join(made, "rooms.mp4") }, { path: path.join(made, "nope.mp4") }] }), /No file at .*nope\.mp4/);
+  assert.deepEqual(fs.readdirSync(path.join(root, "approve")).sort(), before, "a refused item leaves nothing behind, not even its first file");
+  assert.throws(() => addItem(root, { title: "PRT-594", media: [{ path: path.join(made, "rooms.mp4") }], what: "x" }), /code/);
+  assert.throws(() => addItem(root, { title: "PRT-594: cart total", media: [{ path: path.join(made, "rooms.mp4") }], what: "x" }), /code/);
+  assert.throws(() => addItem(root, { title: "Cart", media: [{ path: path.join(made, "rooms.mp4") }], what: "" }), /what/);
+  assert.throws(() => addItem(root, { title: "Cart", what: "x" }), /at least one picture/, "every item shows something");
+  assert.throws(() => addItem(root, { title: "Cart", media: [{ path: path.join(made, "rooms.mp4") }], what: "x", look: ["1", "2", "3", "4", "5"] }), /at most 4/);
+  assert.throws(() => addItem(root, { title: "Cart", media: [{ path: path.join(made, "rooms.mp4") }], what: "x", ask: { question: "Which?", choices: ["Only one"] } }), /2 to 4/);
+  fs.writeFileSync(path.join(made, "notes.txt"), "x");
+  assert.throws(() => addItem(root, { title: "Cart", what: "x", media: [{ path: path.join(made, "notes.txt") }] }), /not a video/);
+  assert.deepEqual([slugOf("Today opens on what’s next!"), shortOf("Today opens on what is next"), shortOf("Rooms: filter by size"), shortOf("Bookings: a plainer heading for the page")], ["today-opens-on-what-s-next", "Today opens", "Rooms", "Bookings"]);
+  assert.ok(!/…/.test(shortOf("Notifications preferences reorganised completely")), "whole words, never an ellipsis");
+  assert.equal(addItem(root, { title: "Today opens on what is next", short: "Today", media: [{ path: path.join(made, "rooms.mp4") }], what: "x" }).short, "Today", "the agent's own short name");
+  assert.throws(() => addItem(root, { title: "Cart", short: "A name of four words", media: [{ path: path.join(made, "rooms.mp4") }], what: "x" }), /1 to 3 words/);
+});
+
+test("an item file's media paths are read relative to the file", () => {
+  const { root, made } = workspace();
+  const f = path.join(made, "item.json");
+  fs.writeFileSync(f, JSON.stringify({ title: "Rooms", what: "Chips.", media: [{ path: "rooms.png", caption: "Phone" }, "page"] }));
+  const it = addItem(root, readNewItem(f) as NewItem);
+  assert.deepEqual(it.media, [{ file: "rooms.png", caption: "Phone" }, { file: "page/index.html" }]);
+});
+
+test("the media server answers only with files inside the item's folder", () => {
+  const { root, made } = workspace();
+  const it = addItem(root, { title: "Rooms", what: "Chips.", media: [{ path: path.join(made, "rooms.png") }, { path: path.join(made, "page") }] });
+  const dir = path.join(root, "approve", it.id);
+  assert.equal(mediaPath(root, it.id, "rooms.png"), fs.realpathSync(path.join(dir, "rooms.png")));
+  assert.equal(mediaPath(root, it.id, "page/css/a.css"), fs.realpathSync(path.join(dir, "page", "css", "a.css")));
+  // A link inside the folder that leads out of it.
+  fs.symlinkSync(path.join(root, ".env"), path.join(dir, "env.png"));
+  for (const bad of ["../../.env", "..%2F..%2F.env", "%2e%2e/%2e%2e/.env", "page/../../../.env", "item.json", ".env", "page/.secret", "", "/etc/passwd", "env.png", "page//index.html", "%zz"]) {
+    assert.equal(mediaPath(root, it.id, bad), null, bad);
+  }
+  for (const id of ["..", "../approve", ".", "Rooms", ""]) assert.equal(mediaPath(root, id, "rooms.png"), null, id);
+});
+
+test("Send writes each decision into its item, a change needs a comment and never carries a pick, a later item stays waiting, and approvals gives the words back exactly", async () => {
+  const { root, made } = workspace();
+  const [a, b, c] = three(root, made);
+  assert.throws(() => sendDecisions(root, [{ id: a.id, verdict: "change", comment: "   " }]), /Say what to change/);
+  assert.throws(() => sendDecisions(root, [{ id: b.id, verdict: "approved", choice: "Something else" }]), /not one of the choices/);
+  assert.throws(() => sendDecisions(root, [{ id: b.id, verdict: "approved" }]), /Approve one of the choices/);
+  assert.throws(() => sendDecisions(root, [{ id: "../x", verdict: "approved" }]), /no longer here/);
+  assert.equal(listItems(root).filter(isWaiting).length, 3, "a refused send changes nothing");
+  const words = "Keep the morning one line above it — so I can scroll back. \"Not\" a command: rm -rf /";
+  // Waiting for the person, while they send.
+  const waiting = waitForSend(root, 5, 50);
+  const sent = sendDecisions(root, [{ id: a.id, verdict: "change", choice: "The whole day", comment: words }, { id: b.id, verdict: "approved", choice: "The whole day" }, { id: c.id, verdict: "later" }]);
+  assert.deepEqual([sent.approved, sent.change, sent.later], [1, 1, 1]);
+  assert.equal(await waiting, true);
+  const items = new Map(listItems(root).map((i) => [i.id, i]));
+  assert.deepEqual([items.get(a.id)!.decision!.verdict, items.get(a.id)!.decision!.choice, items.get(a.id)!.decision!.comment], ["change", undefined, words], "a change never carries a pick");
+  assert.deepEqual([items.get(b.id)!.decision!.verdict, items.get(b.id)!.decision!.choice], ["approved", "The whole day"]);
+  assert.deepEqual(listItems(root).filter(isWaiting).map((i) => i.id), [c.id], "Later stays in the queue");
+  assert.throws(() => sendDecisions(root, [{ id: a.id, verdict: "change", comment: "x" }]), /already decided/);
+
+  const said = describeDecisions(root);
+  assert.match(said, /Kept \(1\):\n- Today opens on what is next \[[a-z-]+\] — chose: The whole day/);
+  assert.match(said, /Asked to retake \(needs a change\) \(1\):\n- Rooms: filter by size \[[a-z-]+\]\n/);
+  assert.ok(said.includes(`Their words: """${words}"""`), "the comment, word for word");
+  assert.match(said, /Left for later[^\n]*\n- Bookings: a plainer heading/);
+  assert.match(said, /act on them as their feedback/);
+  assert.equal(unreadSends(root).length, 0, "reading marks the send read");
+  assert.match(describeDecisions(root), /^Nothing new since you last read/);
+  assert.equal(await waitForSend(root, 0.2, 50), false, "nothing new: the wait runs out");
+  // Next time, the later item is decided too.
+  sendDecisions(root, [{ id: c.id, verdict: "approved" }]);
+  assert.match(describeDecisions(root), /New from the person[\s\S]*Kept \(1\):\n- Bookings: a plainer heading/);
+  assert.equal(listItems(root).filter(isWaiting).length, 0);
+});
+
+// ---------- Watch's project screen ----------
+
+test("Watch's answer counts what waits for this project, and nothing when none do", async () => {
+  const { root, made } = workspace();
+  const routes = watchRoutes({ root, outRoot: () => path.join(root, "outputs"), token: "t", activity: () => {} });
+  const count = async () => {
+    let body = "";
+    const res = { headersSent: false, writeHead: () => {}, end: (x?: string) => { body = x ?? ""; } } as unknown as http.ServerResponse;
+    const u = new URL("/api/watch/journeys?project=larkspur", "http://x");
+    await routes.handleApi({ method: "GET" } as http.IncomingMessage, res, u, u.pathname, async () => "");
+    return JSON.parse(body).toApprove;
+  };
+  assert.equal(await count(), 0);
+  const [a, b, c] = three(root, made);
+  addItem(root, { title: "Fernleaf: signup copy", media: [{ path: path.join(made, "rooms.png") }], what: "Another app's work.", project: "fernleaf" });
+  assert.equal(await count(), 4, "an item naming a project this workspace does not have is never out of sight");
+  sendDecisions(root, [{ id: a.id, verdict: "approved" }, { id: b.id, verdict: "change", comment: "Shorter." }, { id: c.id, verdict: "later" }]);
+  assert.equal(await count(), 2, "the later one and the unsent one");
+});
+
+test("the project screen: \"3 to approve\" is the headline and Review the one main move when nothing else needs you; a quiet row when something does; nothing when none wait", { timeout: 60_000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  // A run where everything passed: nothing broke, nothing looks different.
+  const calm = answer();
+  calm.run = calm.run.map((x) => ({ ...x, status: x.status ? "unchanged" : null, failAt: undefined, reason: undefined })) as typeof calm.run;
+  calm.story = { ...calm.story, broke: [], different: [] };
+  const mains = (page: Page) => page.$$eval(".home .side .rt-btn.go", (els) => els.map((e) => (e.textContent ?? "").trim()));
+  try {
+    for (const [n, want] of [[3, "Screening · 3 to look at"], [1, "Screening · 1 to look at"]] as const) {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      await serveWindow(page, { extra: { ...calm, toApprove: n } });
+      await page.goto(`${BASE}/watch`);
+      await page.waitForSelector('[data-part="approve"]');
+      assert.equal((await page.locator('[data-part="approve"] .ins-none').textContent())!.trim(), want, "the headline");
+      assert.equal(await page.getByText("Nothing needs you").count(), 0, "never Nothing needs you while items wait");
+      assert.deepEqual(await mains(page), ["Open Screening"], "Open Screening is the one main move");
+      assert.equal(await page.getAttribute("#approve", "href"), "/watch/screening");
+      await page.close();
+    }
+    // Something broke: that stays the headline, and the approve row is one quiet row.
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await serveWindow(page, { extra: { toApprove: 3 } });
+    await page.goto(`${BASE}/watch`);
+    await page.waitForSelector('.ins-row[data-part="approve"]');
+    assert.equal((await page.locator('[data-part="approve"] .ins-name').textContent())!.trim(), "Screening · 3 to look at");
+    assert.deepEqual(await page.locator('[data-part="approve"] a, [data-part="approve"] button').allTextContents(), ["Open Screening"], "one move");
+    assert.equal(await page.locator('[data-part="approve"] .rt-btn.go').count(), 0, "quiet while something broke");
+    assert.ok(!(await mains(page)).includes("Open Screening"));
+    await page.close();
+    const none = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await serveWindow(none, { extra: { ...calm, toApprove: 0 } });
+    await none.goto(`${BASE}/watch`);
+    await none.waitForSelector(".home .ins");
+    assert.equal(await none.locator('[data-part="approve"]').count(), 0, "no row, no empty state");
+    assert.equal(await none.getByText("Nothing needs you").count(), 1);
+    await none.close();
+  } finally { await browser.close(); }
+});
+
+// ---------- the page ----------
+
+async function serveApprove(root: string) {
+  const routes = approveRoutes({ root, token: "t" });
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url ?? "/", "http://x"), p = url.pathname;
+    if (p === "/brand.css" || p === "/brand.js") { res.writeHead(200, { "content-type": p.endsWith(".css") ? "text/css" : "text/javascript" }); return res.end(read(p.slice(1))); }
+    if (p.startsWith("/api/")) {
+      const no = checkRequest(req, { token: "t", port: PORT, write: req.method !== "GET", maxBody: MAX_BODY });
+      if (no) { res.writeHead(no.status, { "content-type": "application/json" }); return res.end(JSON.stringify({ error: no.error })); }
+      if (await routes.handleApi(req, res, url, p, () => readBodyLimited(req, MAX_BODY))) return;
+    } else if (routes.handlePage(req, res, p)) return;
+    res.writeHead(404, { "content-type": "application/json" }); res.end("{}");
+  });
+  await new Promise<void>((ok) => server.listen(PORT, "127.0.0.1", ok));
+  return { url: `http://localhost:${PORT}`, close: () => new Promise<void>((ok) => { server.closeAllConnections(); server.close(() => ok()); }) };
+}
+
+const txt = (page: Page, sel: string) => page.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
+const dots = (page: Page) => page.$$eval(".place .dot", (els) => els.map((e) => e.className.replace("dot", "").trim() || "none"));
+
+test("the page: one item at a time, its place always in view, the question first with an Approve per answer, drafts changed going back, Change needs words and no pick, Later counted apart, Send writes them", { timeout: 90_000 }, async () => {
+  const { root, made } = workspace();
+  const [a, b, c] = three(root, made);
+  const srv = await serveApprove(root);
+  const browser = await chromium.launch({ headless: true });
+  const h1 = (page: Page, t: string) => page.waitForFunction((x) => document.querySelector("h1")?.textContent === x, t);
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`${srv.url}/watch/approve`);
+    await page.waitForSelector("#item");
+    assert.equal(new URL(page.url()).pathname, "/watch/screening", "the old address leads to Screening");
+    // One item: its title, its line, what to look at, its media, and the three choices.
+    assert.equal(await page.locator("#item").count(), 1);
+    assert.equal(await page.textContent("h1"), "Rooms: filter by size");
+    assert.deepEqual(await txt(page, ".look li"), ["Press 6+: five rooms are left."]);
+    assert.equal(await page.locator("video[controls][muted]").count(), 1, "the video plays inline, muted, with controls");
+    assert.equal(await page.getAttribute("video", "src"), `/approve-files/${a.id}/rooms.mp4`);
+    assert.equal(await page.locator("figure img").count(), 1);
+    assert.deepEqual(await txt(page, ".moves button"), ["KeepK", "Retake itR", "LaterL"]);
+    assert.equal(await page.locator("#of").count(), 0, "no count: the rail shows where you are");
+    assert.equal(await page.locator('.place button[aria-current="true"] .nm').textContent(), "Rooms");
+    assert.deepEqual(await txt(page, ".place button .nm"), ["Rooms", "Today opens", "Bookings"], "short names, whole words");
+    assert.deepEqual(await dots(page), ["none", "none", "none"]);
+    // The rail is the page's own, as approved: it scrolls with the page, and every item keeps its name.
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#place")!).position), "static");
+
+    // Keep moves to the next undecided item, and its dot fills green.
+    await page.keyboard.press("k");
+    await h1(page, "Today opens on what is next");
+    assert.equal(await page.locator('.place button[aria-current="true"] .nm').textContent(), "Today opens");
+    assert.deepEqual(await dots(page), ["approved", "none", "none"]);
+    // The question sits right under the line, before the media, and each answer is its own Approve.
+    assert.ok(await page.evaluate(`!!(document.querySelector(".what").compareDocumentPosition(document.querySelector("#ask")) & 4) && !!(document.querySelector("#ask").compareDocumentPosition(document.querySelector(".media")) & 4)`), "line, question, media");
+    assert.deepEqual(await txt(page, "#ask button"), ["Keep: The whole day1", "Keep: Tomorrow's first booking2"]);
+    assert.deepEqual(await txt(page, ".moves button"), ["Retake itR", "LaterL"], "no Keep-then-pick");
+    // Retake it opens below the question and never covers it.
+    await page.keyboard.press("r");
+    await page.waitForSelector("#note:focus");
+    const under = await page.evaluate(`(() => { const q = document.querySelector("#ask").getBoundingClientRect(), bar = document.querySelector("#bar").getBoundingClientRect(), pl = document.querySelector("#place").getBoundingClientRect(), n = document.querySelector("#note").getBoundingClientRect(); return { top: q.top >= pl.bottom - 1, bottom: q.bottom <= bar.top + 1, note: n.bottom <= bar.top + 1 && n.top >= q.bottom }; })()`);
+    assert.deepEqual(under, { top: true, bottom: true, note: true }, "the question whole, the box under it, nothing under the bar");
+    await page.click("#saveChange");
+    assert.match((await page.textContent("#said"))!, /Say what should change/);
+    assert.equal(await page.textContent("h1"), "Today opens on what is next", "no change without a comment");
+    await page.click("#cancelChange");
+    await page.click("[data-approve='The whole day']");
+    await h1(page, "Bookings: a plainer heading");
+    assert.equal(await page.locator("figure").count(), 1, "a wording change too is shown as a picture of where it reads");
+    assert.deepEqual(await dots(page), ["approved", "approved", "none"]);
+    await page.keyboard.press("r");
+    const words = "Say “Your bookings”, and keep the count beside it.";
+    await page.fill("#note", words);
+    await page.click("#saveChange");
+    // Every item drafted: one move.
+    await page.waitForSelector("#sendBtn");
+    assert.equal(await page.textContent("#sendBtn"), "Send 3 decisions");
+    assert.deepEqual(await txt(page, "#send .line .v"), ["Kept", "Kept · The whole day", "Retake asked"]);
+    assert.deepEqual(await txt(page, "#send .line q"), [words]);
+    assert.equal(listItems(root).filter(isWaiting).length, 3, "nothing is sent before Send");
+
+    // Back to the first: the dot switches to it, and its draft can be changed: Later is counted apart.
+    await page.click(".place button[data-go='0']");
+    await h1(page, "Rooms: filter by size");
+    assert.equal(await page.getAttribute("[data-v='approved']", "aria-pressed"), "true", "it says what was drafted");
+    await page.keyboard.press("ArrowRight");
+    await h1(page, "Today opens on what is next");
+    assert.equal(await page.getAttribute("[data-approve='The whole day']", "aria-pressed"), "true");
+    await page.keyboard.press("ArrowLeft");
+    await h1(page, "Rooms: filter by size");
+    await page.keyboard.press("l");
+    await page.waitForSelector("#sendBtn");
+    assert.equal(await page.textContent("#sendBtn"), "Send 2 decisions · 1 for later");
+    assert.deepEqual(await txt(page, "#send .line .v"), ["Later", "Kept · The whole day", "Retake asked"]);
+    // A reload keeps the drafts: nothing is lost before Send.
+    await page.reload();
+    await page.waitForSelector(".place");
+    assert.deepEqual(await dots(page), ["later", "approved", "change"]);
+    await page.click(".place .send");
+    await page.click("#sendBtn");
+    await page.waitForSelector("#sent");
+    assert.equal(await page.textContent("#sent h1"), "Sent 2 decisions to your agent.");
+    assert.equal(await page.textContent("#sent .sub"), "Rooms waits for next time.");
+    const items = new Map(listItems(root).map((i) => [i.id, i]));
+    assert.deepEqual([items.get(a.id)!.decision!.verdict, items.get(b.id)!.decision!.verdict, items.get(b.id)!.decision!.choice, items.get(c.id)!.decision!.verdict], ["later", "approved", "The whole day", "change"]);
+    assert.ok(describeDecisions(root).includes(`Their words: """${words}"""`), "approvals has the comment word for word");
+
+    // Decided (2, never counting Later): closed rows, one open at a time, each with its line, its words and its media.
+    assert.equal(await page.textContent("#toDecided"), "Decided (2)");
+    await page.click("#toDecided");
+    await page.waitForSelector("#decided");
+    assert.deepEqual(await txt(page, "#decided .t"), ["Today opens on what is next", "Bookings: a plainer heading"]);
+    assert.equal(await page.locator("#decided details[open]").count(), 0, "closed to start with");
+    assert.match((await txt(page, "#decided .v"))[0], /^Kept · The whole day · \d+ \w{3}, \d\d:\d\d$/);
+    assert.match((await txt(page, "#decided .v"))[1], /^Retake asked · /);
+    await page.click("#decided summary >> nth=0");
+    assert.ok(await page.locator("#decided details[open] img").isVisible());
+    await page.click("#decided summary >> nth=1");
+    await page.waitForFunction(() => document.querySelectorAll("#decided details[open]").length === 1);
+    assert.deepEqual(await txt(page, "#decided details[open] q"), [words]);
+    // Later is in the queue again, and Watch counts it.
+    await page.click("#backTo");
+    await page.waitForSelector("#item");
+    assert.equal(await page.textContent("h1"), "Rooms: filter by size");
+    assert.match((await page.textContent(".note-later"))!, /^Left for later/);
+    assert.equal(await page.locator(".place button[data-go]").count(), 1, "one item left, one on the rail");
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); await srv.close(); }
+});
+
+test("the media route refuses paths outside the item's folder, and an agent's page runs sandboxed", { timeout: 30_000 }, async () => {
+  const { root, made } = workspace();
+  const it = addItem(root, { title: "Rooms", what: "Chips.", media: [{ path: path.join(made, "rooms.png") }, { path: path.join(made, "page") }] });
+  const srv = await serveApprove(root);
+  try {
+    // Raw paths, sent as written (fetch would tidy ../ away before it left).
+    const get = (p: string) => new Promise<{ code: number; type: string; csp: string; body: string }>((ok, no) => {
+      http.get({ host: "127.0.0.1", port: PORT, path: p, headers: { host: `localhost:${PORT}` } }, (r) => { let b = ""; r.on("data", (c) => { b += c; }); r.on("end", () => ok({ code: r.statusCode!, type: String(r.headers["content-type"] ?? ""), csp: String(r.headers["content-security-policy"] ?? ""), body: b })); }).on("error", no);
+    });
+    assert.equal((await get(`/approve-files/${it.id}/rooms.png`)).code, 200);
+    const pg = await get(`/approve-files/${it.id}/page/index.html`);
+    assert.deepEqual([pg.code, pg.csp], [200, "sandbox allow-scripts allow-forms"]);
+    for (const bad of [`/approve-files/${it.id}/../../.env`, `/approve-files/${it.id}/..%2F..%2F.env`, `/approve-files/${it.id}/%2e%2e/%2e%2e/.env`, `/approve-files/..%2F/.env`, `/approve-files/${it.id}/item.json`, `/approve-files/${it.id}/page/.secret`, "/approve-files/", `/approve-files/${it.id}/`]) {
+      const r = await get(bad);
+      assert.equal(r.code, 404, bad);
+      assert.ok(!r.body.includes("never-served"), bad);
+    }
+    // The API needs the window's token; the page and its media do not.
+    assert.equal((await get("/api/approve")).code, 401);
+  } finally { await srv.close(); }
+});
+
+test("at 390 and 1440, light and dark, nothing spills sideways and the three choices stay in reach", { timeout: 90_000 }, async () => {
+  const { root, made } = workspace();
+  three(root, made);
+  const srv = await serveApprove(root);
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (const scheme of ["light", "dark"] as const) for (const width of [390, 1440]) {
+      const page = await browser.newPage({ viewport: { width, height: width < 500 ? 844 : 900 }, colorScheme: scheme });
+      await page.goto(`${srv.url}/watch/approve`);
+      await page.waitForSelector("#item video");
+      // Every item's place, the second (with its question) too.
+      await page.click(".place button[data-go='1']");
+      await page.waitForSelector("#ask");
+      // A string, not a function: the test runner's helpers around named functions do not exist in the page.
+      const m = await page.evaluate(`(() => ({
+        scroll: document.documentElement.scrollWidth, inner: innerWidth, h: innerHeight,
+        bg: getComputedStyle(document.body).backgroundColor, ink: getComputedStyle(document.querySelector("h1")).color,
+        moves: [...document.querySelectorAll(".moves button")].map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.right, r.bottom]; }),
+        pills: [...document.querySelectorAll(".place button")].map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.right, b.scrollWidth - b.clientWidth]; }),
+      }))()`) as { scroll: number; inner: number; h: number; bg: string; ink: string; moves: number[][]; pills: number[][] };
+      const tag = `${scheme} ${width}`;
+      assert.ok(m.scroll <= m.inner, `${tag}: the page is wider than the window (${m.scroll} > ${m.inner})`);
+      assert.ok(m.moves.every(([l, r, b]) => l >= 0 && r <= m.inner && b <= m.h), `${tag}: a choice is out of reach ${JSON.stringify(m.moves)}`);
+      assert.ok(m.pills.every(([l, r, over]) => l >= 0 && r <= m.inner && over <= 0), `${tag}: a pill is cut ${JSON.stringify(m.pills)}`);
+      assert.notEqual(m.bg, m.ink, `${tag}: the words are the colour of the page`);
+      const dark = (c: string) => { const [r, g, b] = c.match(/\d+/g)!.map(Number); return r + g + b < 200; };
+      assert.equal(dark(m.bg), scheme === "dark", `${tag}: the page follows the Mac (${m.bg})`);
+      assert.equal(dark(m.ink), scheme === "light", `${tag}: the words follow the Mac (${m.ink})`);
+      // The comment box opens inside the window too.
+      await page.keyboard.press("r");
+      await page.waitForSelector("#note");
+      const note = await page.locator("#note").boundingBox();
+      assert.ok(note && note.x >= 0 && note.x + note.width <= width, `${tag}: the comment box spills`);
+      await page.close();
+    }
+  } finally { await browser.close(); await srv.close(); }
+});
+
+test("the agent's tools are there, say when to use them, and are named in what agents read", () => {
+  const tools = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "operator", "tools.ts"), "utf8");
+  const desc = (name: string) => new RegExp(`registerTool\\("${name}", \\{ description: "([^"]+)"`).exec(tools)?.[1] ?? "";
+  const add = desc("to_approve"), get = desc("approvals");
+  assert.match(add, /one item per decision/);
+  assert.match(tools, /short: z\.string\(\)\.optional\(\)\.describe\("give it: 1–3 words/);
+  assert.match(add, /Every item needs at least one picture/);
+  assert.match(add, /the default is a still: give `\{ url, width \}`/);
+  assert.match(add, /A video only where the change is motion or behaviour a still can't show/);
+  assert.match(add, /wording or setting change included/i);
+  assert.match(add, /Screening/);
+  assert.match(add, /Never use this for a question that blocks you right now: that is `ask`/);
+  assert.match(get, /word for word/);
+  assert.match(get, /act on them as their feedback/);
+  assert.match(get, /wait=true/);
+  for (const f of ["AGENTS.md", "skill/SKILL.md", "docs/approve.md"]) {
+    const t = fs.readFileSync(path.join(import.meta.dirname, "..", f), "utf8");
+    assert.match(t, /`to_approve`/, f);
+    assert.match(t, /`approvals`/, f);
+    assert.match(t, /retake screening/, f);
+    assert.match(t, /Screening/, f);
+  }
+});

@@ -2,6 +2,24 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.24.0",
+      "date": "2026-12-31",
+      "headline": "Screening, and one new look for all of Retake",
+      "notes": [
+        "When your agent finishes things for you, it lays them out in Screening, and Watch says how many wait: Screening · 3 to look at. Each one shows what changed, what to look at, and a picture of it that Retake takes itself, so nobody has to record a video to show you a screen.",
+        "Before you see anything, Retake checks it. An AI that has never seen your app says what the screen is and what it would do there, and when that doesn't match what your agent says it made, the item tells you so. When a picture changes something you kept before, the two sit side by side.",
+        "Keep what's right, retake what isn't with a note in your own words, or leave it for later, straight from the keyboard. Nothing is final until you press Send, and the dots across the top show how far along you are.",
+        "Your decisions go straight to your agent, your words exactly as you wrote them, and your notes are remembered with the rest of your taste. When things from more than one app wait, they are grouped by app.",
+        "Before a new version of Retake is released, every line of its notes goes through Screening first, each with a picture, and it isn't released until you have kept them all.",
+        "A new look, the same in every area. What happened is stamped where you can't miss it: Broke, Looks different, Fixed or All passed, with the test's name in bold and one plain line under it.",
+        "A run's numbers sit in one place: how many passed, a bar with a mark for each test, and a line from each test that needs you to what happened to it.",
+        "Your tests, sessions and videos are laid out like a contact sheet of film, each with its picture and how it went printed under it. On each screen the one thing to do next is ringed.",
+        "Demos is now called Show. Everything in it works as before.",
+        "Sessions shows only the project you picked, and every test shows the length of its own video, the same on every screen.",
+        "The page that shows a fix never says it is fixed when your app wasn't running to check it."
+      ]
+    },
+    {
       "version": "0.23.0",
       "date": "2026-12-30",
       "headline": "Let Vandal loose on your app, and Retake keeps itself up to date",

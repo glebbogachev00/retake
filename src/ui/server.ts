@@ -61,6 +61,7 @@ import { describeSchedule, readSchedule, scheduleLoaded } from "../schedule.js";
 import { synthesize, voiceCachePath, LOCAL_VOICE, localModelReady } from "../voice.js";
 import type { watchRoutes } from "./watch-routes.js";
 import { prototypeRoutes } from "./prototype-tab.js";
+import { approveRoutes } from "./approve-routes.js";
 
 const ROOT = PROJECT_ROOT;
 const DEMOS = path.join(ROOT, "demos");
@@ -557,6 +558,8 @@ export function serve(port: number) {
   });
   // Prototype: the screens with versions, and the taste they left (src/ui/prototype-tab.ts).
   const proto = prototypeRoutes({ root: ROOT, outRoot, token: TOKEN, port });
+  // Screening (was To approve): finished work an agent laid out, decided one item at a time (src/ui/approve-routes.ts).
+  const approve = approveRoutes({ root: ROOT, token: TOKEN });
   // Vandal (src/ext/vandal.ts): let Retake loose on a project's app, keep only what broke. One run at a time, in a
   // process of its own, like a Watch run; the window reads the state it writes and shows the attempt live.
   let vandal: { child: ChildProcess; project: string; at: number } | null = null;
@@ -641,9 +644,11 @@ export function serve(port: number) {
         const watch = p.startsWith("/api/watch") ? await watchP : null;
         if (watch && await watch.handleApi(req, res, url, p, () => readBody(req))) return;
         if (p.startsWith("/api/prototype") && await proto.handleApi(req, res, url, p, () => readBody(req))) return;
+        if (p.startsWith("/api/approve") && await approve.handleApi(req, res, url, p, () => readBody(req))) return;
         if (p === "/api/update" && await updates.handleApi(req, res, p, () => readBody(req), json)) return;
         if (p.startsWith("/api/vandal") && await vandalApi(req, res, url, p)) return;
       } else if (p.startsWith("/vandal-files/") && req.method === "GET") { if (await vandalFile(req, res, p)) return; }
+      else if ((p.startsWith("/watch/approve") || p.startsWith("/watch/screening") || p.startsWith("/approve-files/")) && approve.handlePage(req, res, p)) return;
       else if (p.startsWith("/watch")) { const watch = await watchP; if (watch?.handlePage(req, res, p)) return; }
       else if (p.startsWith("/prototype") && proto.handlePage(req, res, p)) return;
       // Watch is the front door: `/` opens it, and Demos lives at /demos.

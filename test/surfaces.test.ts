@@ -64,7 +64,9 @@ test("every CLI verb is either agent-facing or deliberately human-only", () => {
   // neither is a verb somebody forgot to finish.
   const tools = new Set(mcpTools());
   // A verb with parts (`retake taste shape`) is reached by a tool named for its part (`taste_shape`).
-  const reached = (v: string) => tools.has(v) || [...tools].some((t) => t.startsWith(`${v.replace(/-/g, "_")}_`));
+  // A verb whose tools are named for what the agent does with it: `retake approve` is `to_approve` and `approvals`.
+  const NAMED: Record<string, string[]> = { approve: ["to_approve", "approvals"] };
+  const reached = (v: string) => tools.has(v) || [...tools].some((t) => t.startsWith(`${v.replace(/-/g, "_")}_`)) || (NAMED[v] ?? []).some((t) => tools.has(t));
   const invisible = cliVerbs().filter((v) => !HUMAN_ONLY.has(v) && !reached(v));
   assert.deepEqual(invisible, [], `these verbs exist but no agent can reach them: ${invisible.join(", ")}\n` +
     "Give each one an MCP tool, or add it to HUMAN_ONLY with a reason.");
