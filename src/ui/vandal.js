@@ -1,9 +1,10 @@
 /* Vandal's screen in the Watch window (/watch/vandal): let Retake loose on a project's app and see what broke.
  *
  * The app live, framed on where things happen; one typed line saying what is being tried; a ledger stamped
- * Held or Broke line by line. When it finishes, the result is a receipt ("Total damage"): the app and the
- * time, Tried · Held · Broke, one line per broken thing with its screenshot and live screenshot, one line of
- * what held, and TOTAL DAMAGE. Every number is a count of something that happened. Its main move is Fix all.
+ * Held or Broke line by line. When it finishes, the result is the receipt at full width: what it is on top
+ * (what broke, in which app, when, the tally as big numbers, the one move), then each finding as a card under
+ * its amber label (Broke, Worth a look, Held), the picture large and opening larger. Every number is a count
+ * of something that happened. Its main move is Fix all.
  *
  * The words are in the voice Gleb picked (30 Dec 2026): few words, total confidence, one wink. The joke is
  * on the app or the bug, never the person; every line says what is really being tried; no exclamation marks.
@@ -65,7 +66,9 @@
     const move = R.unsent ? { kind: 'fix-all', words: R.unsent === 1 && broke.length === 1 ? 'Fix it' : `Fix all ${R.unsent}` }
       : sentAll ? { kind: 'retry', words: 'Retry what broke' } : { kind: 'again', words: 'Let Vandal loose again' };
     return { ...base, phase: S.phase === 'failed' ? 'failed' : 'done', stopped: S.phase === 'stopped', run: S.run, problem: S.problem || '',
-      headline: broke.length ? `Total damage: ${broke.length} thing${broke.length === 1 ? '' : 's'} broke.` : R.damage,
+      // The top says what this is, once, in plain words: what broke, in which app.
+      headline: broke.length ? `Vandal broke ${broke.length} thing${broke.length === 1 ? '' : 's'} in ${name}.` : `Vandal gave up: nothing in ${name} broke.`,
+      closer: R.closer || '', held: R.heldLines || [],
       receipt: { ...R, lines: R.lines.map(line) }, counts: R.counts, damage: R.damage, sentAll,
       after: sentAll ? 'With your agent. Once it is fixed, retry what broke.' : '',
       left: (S.skipped || []).map((k) => `Skipped ${k.title}: ${k.why}.`), move,
@@ -75,7 +78,7 @@
         clip: (R.lines.find((l) => l.status === 'broke' && l.live && l.live.clip) || {}).n || null } : null };
   }
   function line(l) {
-    return { n: l.n, status: l.status, again: !!l.again, label: l.label || l.shape, press: l.press || null, made: l.made || null, frame: l.frame || null, title: l.title, words: l.words, note: l.note, was: l.was, shape: l.shape, still: l.still || null, width: l.width || 0, height: l.height || 0,
+    return { n: l.n, status: l.status, again: !!l.again, headline: l.headline || l.note, before: l.before || '', after: l.after || '', label: l.label || l.shape, press: l.press || null, made: l.made || null, frame: l.frame || null, title: l.title, words: l.words, note: l.note, was: l.was, shape: l.shape, still: l.still || null, width: l.width || 0, height: l.height || 0,
       live: l.live && l.live.frames && l.live.frames.length ? l.live : null, sent: !!l.sent };
   }
 
@@ -89,31 +92,31 @@
   const liveApp = (M, T) => M.now && M.now.session
     ? `<img class="vd-app" alt="The app, live" data-session="${escH(M.now.session)}"${framing(M.now.frame)} src="/api/watch/${encodeURIComponent(M.now.session)}/live.mjpg?t=${encodeURIComponent(T || '')}">`
     : `<span class="vd-app vd-app-wait">${escH(M.phase === 'starting' ? 'Opening the app…' : 'Opening the next one…')}</span>`;
-  /** The moment's caption: the run is over, so it is a moment to replay, never "Live". */
-  const holdLine = (c, cls) => c.live ? `<p class="vd-hold${cls ? ' ' + cls : ''}">Hold to play the moment it broke · ${(c.live.ms / 1000).toFixed(1)} s</p>` : '';
-  /** A live screenshot: the moment at 2×, and the 2–3 seconds before it, played while it is held. Framed the
-      way the live view was, so the app reads at its own size; the caption under it unless `caption` is false. */
-  function liveShot(M, c, cls, o) {
+  /** A finished picture: the moment, framed the way the live view was, so the app reads at its own size.
+      Hovering it plays the seconds before it in place (DESIGN-LANGUAGE, the sixth exception); clicking it, or
+      Enter, opens it large (openViewer). */
+  function liveShot(M, c, cls) {
     if (!c.still) return '';
-    o = o || {};
     const frames = c.live ? escH(JSON.stringify(c.live.frames.map((f) => [file(M, f.file), f.t]))) : '';
     const secs = c.live ? (c.live.ms / 1000).toFixed(1) : '';
     const f = c.frame && c.frame.width > 0 && c.frame.width < 1 ? c.frame : null;
     const fit = framing(f);
     // What was pressed, placed inside the framing.
     const inFrame = (b) => (f ? { x: (b.x - f.x) / f.width, y: (b.y - f.y) / f.width, width: b.width / f.width, height: b.height / f.width } : b);
-    const at = (b) => `left:${(b.x * 100).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.width * 100).toFixed(2)}%;height:${(b.height * 100).toFixed(2)}%`;
     const p = c.press ? inFrame(c.press) : null;
     // A duplicate: a faint outline on just the rows that one go made, so the picture counts what the line says.
     const made = (c.made || []).map((b) => `<i class="vd-made" style="${at(inFrame(b))}" aria-hidden="true"></i>`).join('');
-    return `<figure class="vd-shot ${cls || ''}${c.live ? ' is-live' : ''}${f ? ' framed' : ''}" tabindex="0" data-shot="${c.n}"${c.live ? ` data-frames="${frames}" data-ms="${c.live.ms}" aria-label="Live screenshot. Hold to play the ${secs} seconds before it broke."` : ' aria-label="Screenshot"'}>`
+    // Its own shape: the framing keeps the screenshot's proportions.
+    const shape = c.width && c.height ? ` style="aspect-ratio:${c.width} / ${c.height}"` : '';
+    return `<figure class="${['vd-shot', cls, c.live && 'is-live', f && 'framed'].filter(Boolean).join(' ')}" tabindex="0" role="button" data-shot="${c.n}"${shape}${c.live ? ` data-frames="${frames}" data-ms="${c.live.ms}"` : ''} aria-label="${c.live ? `See it large, with the ${secs} seconds before it broke` : 'See the picture large'}">`
       + `<img class="vd-still" alt="" src="${file(M, c.still)}"${c.width ? ` width="${Math.round(c.width / 2)}" height="${Math.round(c.height / 2)}"` : ''}${fit}>`
       // The click: corner brackets snap around what was pressed, on the moment (Balanced, the brand board's pick).
       + made + (p ? `<i class="vd-press" style="${at(p)}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '')
       + (c.live ? `<img class="vd-play" alt="" hidden${fit}>` : '')
-      + '</figure>'
-      + (o.caption === false ? '' : holdLine(c));
+      + (c.live ? `<span class="vd-chip" aria-hidden="true"><i class="vd-tri"></i>${secs} s</span>` : '')
+      + '</figure>';
   }
+  const at = (b) => `left:${(b.x * 100).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.width * 100).toFixed(2)}%;height:${(b.height * 100).toFixed(2)}%`;
   const moveBtn = (M, cls) => {
     const m = M.move;
     if (m.kind === 'wait') return `<p class="vd-small">${escH(m.words)}.</p>`;
@@ -122,7 +125,6 @@
     return `<button class="rt-btn ${cls || 'go'}" type="button" data-move="${m.kind}"${m.origin ? ` data-origin="${escH(m.origin)}"` : ''}>${escH(m.words)}</button>`;
   };
   const moves = (M, cls) => `<div class="vd-moves">${moveBtn(M, cls)}${M.share ? '<button class="rt-quiet" type="button" data-move="share">Share</button>' : ''}<span class="vd-said" data-said="move" role="status"></span></div>${M.after ? `<p class="vd-small">${escH(M.after)}</p>` : ''}`;
-  const backLink = (M) => `<a class="back" href="/watch">‹ ${escH(M.name)}</a>`;
   const leftLine = (M) => M.left && M.left.length ? `<p class="vd-left">${escH(M.left.join(' '))}</p>` : '';
   const ledgerRows = (M) => (M.landed || []).map((x) => `<li class="vd-row" data-n="${x.n}"><span class="vd-w">${escH(x.words)}</span>${stamp(x.verdict)}</li>`).join('');
   const nowLine = (M, cls) => `<p class="vd-now ${cls || ''}" data-typed="${escH(M.now.words)}">${escH(M.now.words)}…</p>${M.wait ? `<p class="vd-small vd-wait">${escH(M.wait)}</p>` : ''}`;
@@ -130,32 +132,46 @@
   const idle = (M) => `<section class="vd-idle"><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1>${M.line ? `<p class="vd-line">${escH(M.line)}</p>` : ''}<div class="vd-moves">${moveBtn(M)}</div>${M.small ? `<p class="vd-small">${escH(M.small)}</p>` : ''}</section>`;
   const refused = (M) => `<section class="vd-idle"><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1><p class="vd-line">${escH(M.line)}</p><div class="vd-moves">${moveBtn(M)}</div>${leftLine(M)}</section>`;
 
-  /** The receipt: a till slip, each broken line with its screenshot in it. */
-  function slip(M) {
+  /** The receipt, full size: what this is and the one move on top, then each finding as a card under its label. */
+  function receipt(M) {
     const R = M.receipt;
-    const rows = R.lines.map((c) => `<div class="vd-ln ${c.status}" data-n="${c.n}">`
-      + `<p class="vd-ln-top">${stamp(c.again ? 'still' : c.status)}<span class="vd-ln-w">${escH(c.words)}.</span></p>`
-      + `${c.was ? `<p class="vd-ln-of">${escH(c.was)}</p>` : ''}<p class="vd-ln-note">${escH(c.note)}</p><p class="vd-ln-of">${escH(c.title)}</p>`
-      + (c.status === 'fixed' ? '' : liveShot(M, c, 'full'))
-      + '</div>').join('');
-    return `<section class="vd-slip" aria-label="Receipt"><p class="vd-slip-h">Vandal</p><p class="vd-c">${escH(M.name)}</p><p class="vd-c vd-dim">${escH(R.when)}</p>`
-      + `<hr><p class="vd-c vd-counts-line">${escH(R.countsLine)}</p><hr>${rows}${rows ? '<hr>' : ''}${R.held ? `<p class="vd-held">${escH(R.held)}</p><hr>` : ''}`
-      + `<p class="vd-total">${escH(R.damage)}</p>${M.stopped ? '<p class="vd-c vd-dim">Stopped before the end.</p>' : ''}${R.leftRows ? `<p class="vd-c vd-dim vd-rows">${escH(R.leftRows)}</p>` : ''}</section>`;
+    const C = R.counts || {};
+    const sec = (label, body, cls) => body ? `<section class="vd-sec ${cls || ''}"><h2 class="vd-part">${label}</h2>${body}</section>` : '';
+    const nums = [['Tried', C.tried], ['Held', C.held], ...(C.fixed ? [['Fixed', C.fixed]] : []), ...(C.look ? [['Worth a look', C.look]] : []), ['Broke', C.broke]];
+    const tally = `<dl class="vd-nums" aria-label="${escH(R.countsLine)}">${nums.map(([w, n]) => `<div class="vd-num"><dd>${n || 0}</dd><dt>${w}</dt></div>`).join('')}</dl>`;
+    const head = `<header class="vd-head"><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1>`
+      + `<p class="vd-sub">${escH([M.closer, R.when].filter(Boolean).join(' · '))}${M.stopped ? ' · Stopped before the end.' : ''}</p>${tally}${moves(M)}</header>`;
+    const card = (c, size) => {
+      const pic = c.status === 'fixed' ? '' : liveShot(M, c);
+      const two = c.before ? `<dl class="vd-ba"><div><dt>Before the fix</dt><dd>${escH(c.before)}</dd></div><div><dt>After the fix</dt><dd>${escH(c.after)}</dd></div></dl>` : '';
+      return `<article class="vd-card ${size} ${c.status}${pic ? '' : ' bare'}" data-n="${c.n}">${pic ? `<div class="vd-pic">${pic}</div>` : ''}`
+        + `<div class="vd-txt">${stamp(c.again ? 'still' : c.status)}<h3 class="vd-card-h">${escH(c.headline)}</h3>`
+        + `<p class="vd-did">${escH(c.words)}.</p>${two}<p class="rt-label vd-test">${escH(c.title)}</p></div></article>`;
+    };
+    const of = (st) => R.lines.filter((c) => c.status === st);
+    const broke = of('broke').map((c) => card(c, 'big')).join('');
+    const fixed = of('fixed').map((c) => card(c, 'small')).join('');
+    const look = of('look').map((c) => card(c, 'small')).join('');
+    const held = M.held.length ? `<ul class="vd-held-rows">${M.held.map((h) => `<li><span class="vd-held-k">${escH(h.label)}</span><span class="vd-held-w">${escH(h.note)}</span><span class="vd-held-t">${escH(h.title)}</span></li>`).join('')}</ul>`
+      : R.held ? `<p class="vd-held-w">${escH(R.held)}</p>` : '';
+    const foot = [M.problem, ...(M.left || []), R.leftRows].filter(Boolean);
+    return head + sec('Broke', broke) + sec('Fixed', fixed ? `<div class="vd-grid">${fixed}</div>` : '') + sec('Worth a look', look ? `<div class="vd-grid">${look}</div>` : '') + sec('Held', held)
+      + (foot.length ? `<footer class="vd-foot">${foot.map((x) => `<p>${escH(x)}</p>`).join('')}</footer>` : '');
   }
 
   // ---------- the screen ----------
 
   /** The app live, one typed line, the ledger under it. Done: the receipt, screenshots in it. */
   function view(M, T) {
-    if (M.phase === 'idle') return `<div class="vd vd-ledger">${backLink(M)}${idle(M)}</div>`;
-    if (M.phase === 'refused') return `<div class="vd vd-ledger">${backLink(M)}${refused(M)}</div>`;
+    if (M.phase === 'idle') return `<div class="vd vd-ledger">${idle(M)}</div>`;
+    if (M.phase === 'refused') return `<div class="vd vd-ledger">${refused(M)}</div>`;
     if (M.phase === 'running' || M.phase === 'starting') {
       return `<div class="vd vd-ledger working"><div class="vd-top"><p class="rt-label rec"><i class="dot"></i>Vandal · live</p><div data-k="tally">${tallyOf(M)}</div>${moveBtn(M)}</div><h1 class="vd-h3">${escH(M.headline)}</h1>`
         + `<div class="vd-frame" data-k="app">${liveApp(M, T)}</div>`
         + `<div data-k="now">${nowLine(M, 'typed')}</div>`
         + `<ol class="vd-ledger-rows" data-k="rows">${ledgerRows(M)}</ol></div>`;
     }
-    return `<div class="vd vd-ledger done">${backLink(M)}${slip(M)}${moves(M)}${M.problem ? `<p class="vd-left">${escH(M.problem)}</p>` : ''}${leftLine(M)}</div>`;
+    return `<div class="vd vd-ledger done">${receipt(M)}</div>`;
   }
 
   // ---------- in the window ----------
@@ -256,7 +272,12 @@
           else { b.disabled = false; say('move', (r && r.error) || 'It could not be sent.'); }
         }
       });
-      root.querySelectorAll('.vd-shot.is-live').forEach(holdToPlay);
+      root.querySelectorAll('.vd-shot').forEach((fig) => {
+        preview(fig);
+        const open = () => { const M = model(A), c = M.receipt && M.receipt.lines.find((x) => String(x.n) === fig.dataset.shot); if (c) openViewer(M, c, fig); };
+        fig.addEventListener('click', open);
+        fig.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); open(); } });
+      });
     }
     /** Share: the picture they are about to post (Stamped first, the other designs one press away), the post's
         words to edit, then X, Copy or Save. Nothing is chosen for them and nothing is remembered. */
@@ -328,32 +349,73 @@
     load();
   }
 
-  /** Held, it plays the seconds before the moment, as they were; let go, it is the moment again. */
-  function holdToPlay(fig) {
-    let frames = [];
-    try { frames = JSON.parse(fig.dataset.frames || '[]'); } catch (e) { frames = []; }
-    if (!frames.length) return;
-    const play = fig.querySelector('.vd-play'), still = fig.querySelector('.vd-still');
-    let timers = [], warm = false;
-    const preload = () => { if (warm) return; warm = true; for (const [src] of frames) { const i = new Image(); i.src = src; } };
-    const stop = () => { timers.forEach(clearTimeout); timers = []; play.hidden = true; still.style.visibility = ''; fig.classList.remove('playing'); };
-    const start = (e) => {
-      if (e && e.button > 0) return;
-      if (e && e.cancelable) e.preventDefault();
-      stop(); preload();
-      fig.classList.add('playing');
+  /** Plays the seconds before the moment into `play`, over `still`; `done` when it rests on the moment again. */
+  function player(frames, play, still, ms) {
+    let timers = [];
+    const stop = () => { timers.forEach(clearTimeout); timers = []; play.hidden = true; still.style.visibility = ''; };
+    const start = (done) => {
+      stop();
       play.src = frames[0][0]; play.hidden = false; still.style.visibility = 'hidden';
       for (const [src, t] of frames.slice(1)) timers.push(setTimeout(() => { play.src = src; }, t));
-      timers.push(setTimeout(stop, Number(fig.dataset.ms || 2600) + 250));
+      timers.push(setTimeout(() => { stop(); if (done) done(); }, Number(ms || 2600) + 250));
     };
-    fig.addEventListener('pointerenter', preload);
-    fig.addEventListener('pointerdown', start);
-    fig.addEventListener('pointerup', stop);
-    fig.addEventListener('pointerleave', stop);
-    fig.addEventListener('pointercancel', stop);
-    fig.addEventListener('contextmenu', (e) => e.preventDefault());
-    fig.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); start(); } });
-    fig.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') stop(); });
+    return { start, stop };
+  }
+  const framesOf = (el) => { try { return JSON.parse(el.dataset.frames || '[]'); } catch (e) { return []; } };
+  const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /** A card's picture previews itself (DESIGN-LANGUAGE, the sixth exception): hovered or focused, it grows a
+      little and plays the seconds before the moment in place, muted, once; left, it is the moment again. */
+  function preview(fig) {
+    const frames = framesOf(fig);
+    if (!frames.length) return;
+    const P = player(frames, fig.querySelector('.vd-play'), fig.querySelector('.vd-still'), fig.dataset.ms);
+    let warm = false;
+    const preload = () => { if (warm) return; warm = true; for (const [src] of frames) { const i = new Image(); i.src = src; } };
+    const on = () => { if (fig.dataset.back) { delete fig.dataset.back; return; } if (reducedMotion()) return; preload(); fig.classList.add('playing'); P.start(() => fig.classList.remove('playing')); };
+    const off = () => { P.stop(); fig.classList.remove('playing'); };
+    fig.addEventListener('pointerenter', on);
+    fig.addEventListener('pointerleave', off);
+    fig.addEventListener('focus', on);
+    fig.addEventListener('blur', off);
+  }
+
+  /** The picture, large, over the page: the moment it broke playing when there is one, else the screenshot at
+      full size. Esc, Close or a click outside it closes it, and focus goes back to the picture. */
+  function openViewer(M, c, from) {
+    if (document.querySelector('.vd-view')) return;
+    const frames = c.live ? c.live.frames.map((f) => [file(M, f.file), f.t]) : [];
+    const marks = (c.made || []).map((b) => `<i class="vd-made" style="${at(b)}" aria-hidden="true"></i>`).join('')
+      + (c.press ? `<i class="vd-press" style="${at(c.press)}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '');
+    const secs = c.live ? (c.live.ms / 1000).toFixed(1) : '';
+    const box = document.createElement('div');
+    box.className = 'vd-view';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', c.headline);
+    box.innerHTML = `<div class="vd-view-in"${c.width && c.height ? ` style="--ar:${(c.width / c.height).toFixed(4)}"` : ''}><div class="vd-view-top">${stamp(c.again ? 'still' : c.status)}<p class="vd-view-h">${escH(c.headline)}</p><button class="rt-btn" type="button" data-view="close">Close</button></div>`
+      + `<div class="vd-view-pic"${c.width && c.height ? ` style="aspect-ratio:${c.width} / ${c.height}"` : ''}><img class="vd-still" alt="${escH(c.headline)}" src="${file(M, c.still)}">${marks}${frames.length ? '<img class="vd-play" alt="" hidden>' : ''}</div>`
+      + (frames.length ? `<p class="vd-view-cap"><span data-view="said">The ${secs} seconds before it broke</span><button class="rt-quiet" type="button" data-view="again">Play again</button></p>` : '')
+      + '</div>';
+    document.body.appendChild(box);
+    const said = box.querySelector('[data-view="said"]');
+    let P = null;
+    if (frames.length) {
+      P = player(frames, box.querySelector('.vd-play'), box.querySelector('.vd-still'), c.live.ms);
+      const run = () => { box.classList.add('playing'); if (said) said.textContent = `The ${secs} seconds before it broke`; P.start(() => { box.classList.remove('playing'); if (said) said.textContent = 'The moment it broke'; }); };
+      box.querySelector('[data-view="again"]').onclick = run;
+      run();
+    }
+    const close = () => { if (P) P.stop(); box.remove(); removeEventListener('keydown', key, true); if (from && from.isConnected) { from.dataset.back = '1'; from.focus({ preventScroll: true }); } };
+    const key = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      // Focus stays inside while it is open.
+      if (e.key === 'Tab') { const all = [...box.querySelectorAll('button')]; const i = all.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === all.length - 1) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); } }
+    };
+    addEventListener('keydown', key, true);
+    box.addEventListener('click', (e) => { if (e.target === box) close(); });
+    box.querySelector('[data-view="close"]').onclick = close;
+    box.querySelector('[data-view="close"]').focus({ preventScroll: true });
   }
 
   const api = { model, view, tallyLine, mount };

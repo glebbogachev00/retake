@@ -11,7 +11,7 @@ import path from "node:path";
 import vm from "node:vm";
 import {
   commitOf, commitMoves, deriveAbuses, readAttempt, liveWindow, keepWhatBroke, refuseJourney, swapIn, typedOf,
-  receiptCounts, receiptText, receiptView, damageLine, statusOf, toRetry, sendVandal, fixAll, sendToAgent, stateFile, vandalRoot,
+  receiptCounts, receiptText, receiptView, headlineOf, plainNote, damageLine, statusOf, toRetry, sendVandal, fixAll, sendToAgent, stateFile, vandalRoot,
   tidyAfter, scratchRoot, canBend, describeState, frameOf, LEFT_ROWS, pressBefore, newRows, provenance, receiptHtml, shareLayout, shareData, SHARE_DESIGNS, ONLY_ON_DEMOS, ON_JOURNEYS, LINES, letLoose, postText, worstOf, xIntent, SHARE_SIZES, type Trace, type VandalState, type Attempt, type Outcome,
 } from "../src/ext/vandal.js";
 import { LONG, WEIRD } from "../src/ext/destroy.js";
@@ -274,6 +274,26 @@ test("Retry what broke: only the broken lines; each comes back FIXED or STILL BR
   assert.match(t, /STILL BROKEN\n {7}Words 4/);
 });
 
+test("the page's words: one plain sentence per finding, and a retry as Before the fix / After the fix", () => {
+  const old = "After the reload, step 3 broke. It promised “The slip is off the board and back in the box, to fix” and showed this: Still on the board. Here’s the moment it happened.";
+  const now = "After the reload, step 3 broke. It promised “The slip is off the board and back in the box, to fix” and showed this: The words are gone: not on the board, not back in the box.";
+  const a = attempt(7, "reload-midway", "broke", { words: "Reloading while “Undo” is still thinking", note: old, retry: { at, verdict: "broke", note: now } });
+  assert.equal(headlineOf(a), "“Undo”, then a reload: the words are gone.");
+  const l = receiptView(stateOf([a])).lines[0];
+  assert.equal(l.headline, "“Undo”, then a reload: the words are gone.");
+  assert.equal(l.before, "Still on the board.");
+  assert.equal(l.after, "The words are gone: not on the board, not back in the box.");
+  assert.equal(headlineOf({ ...a, retry: undefined, words: "Hitting Back after “Save”, as if it never happened", shape: "back-button", note: "After Back, step 1 broke. It promised “Saved” and showed nothing." }), "“Save”, then Back: nothing showed.");
+  // Notes from before are said the way they are said now: one sentence, no "its own check" or "Look whether".
+  assert.equal(plainNote("Every press went through without waiting. Look whether anything went early."), "Every press went through before the page was ready: check nothing went early.");
+  assert.equal(plainNote("540 characters went in, fewer came back."), "540 characters went in, fewer came back.");
+  // What held, one short line each.
+  const v = receiptView(stateOf([attempt(1, "double-submit", "held", { note: "The button locked after the first press." }), a]));
+  assert.deepEqual(v.heldLines, [{ n: 1, label: "Double-submit", title: "Place an order", note: "The button locked after the first press." }]);
+  assert.equal(v.closer, "Softer than it looks.");
+  for (const l of v.lines) assert.doesNotMatch(`${l.headline} ${l.before} ${l.after}`, /Here’s the moment|its own check/);
+});
+
 test("Send to agent and Fix all use Watch's own queue: one session, one request, every line a vandal note", () => {
   const { root } = workspace();
   const outRoot = path.join(root, "outputs");
@@ -424,10 +444,10 @@ test("the live picture is framed on where things happen, with room so no word is
   const fr = { x: 0.2, y: 0.1, width: 0.5, height: 0.5 };
   const st = stateOf([attempt(1, "double-submit", "broke", { still: "r/s.png", width: 2560, height: 1600, frame: fr, press: { x: 0.6, y: 0.2, width: 0.1, height: 0.05 }, live: { clip: null, frames: [{ file: "r/live/001.jpg", t: 0 }], ms: 2600 } })]);
   const done = V.view(V.model({ project: "shop", state: st, receipt: receiptView(st) }));
-  assert.match(done, /class="vd-shot full is-live framed"/);
+  assert.match(done, /class="vd-shot is-live framed"[^>]*style="aspect-ratio:2560 \/ 1600"/, "the picture keeps its own shape");
   assert.match(done, /class="vd-still"[^>]*style="position:absolute;width:200\.000%;height:200\.000%;left:-40\.000%;top:-20\.000%/);
   assert.match(done, /class="vd-press" style="left:80\.00%;top:20\.00%;width:20\.00%;height:10\.00%"/);
-  assert.match(done, /<\/figure><p class="vd-hold">Hold to play the moment it broke · 2\.6 s<\/p>/);
+  assert.match(done, /<span class="vd-chip" aria-hidden="true"><i class="vd-tri"><\/i>2\.6 s<\/span><\/figure>/, "how long the moment plays, on the picture");
 });
 
 test("the receipt says once when Vandal's rows are left in the test copy, and the skipped tests in plain words", () => {
@@ -478,7 +498,7 @@ test("the screen: every state decided, one obvious move, and no versions left", 
   assert.equal(V.model({ project: "shop", state: two, receipt: receiptView(two) }).move.words, "Fix all 2");
   const held = stateOf([attempt(1, "reload-midway", "held")]);
   const calm = V.model({ project: "shop", state: held, receipt: receiptView(held) });
-  assert.equal(calm.headline, "Vandal gave up. Nothing broke.");
+  assert.equal(calm.headline, "Vandal gave up: nothing in Shop broke.");
   assert.equal(calm.move.kind, "again");
   const sentAll = stateOf([attempt(1, "double-submit", "broke", { sent: { session: "x", request: "fix-request" } })]);
   assert.equal(V.model({ project: "shop", state: sentAll, receipt: receiptView(sentAll) }).move.words, "Retry what broke");
@@ -491,13 +511,19 @@ test("the screen: every state decided, one obvious move, and no versions left", 
   assert.match(r, /data-verdict="broke"/, "what landed, stamped");
   assert.match(r, /data-move="stop"/, "a way out");
   const d = V.view(done);
-  assert.match(d, /TOTAL DAMAGE: 1 thing broke\. 1 held\. Softer than it looks\./, "the receipt's total");
-  assert.match(d.replace(/<[^>]+>/g, ""), /Tried 2\s*·\s*Held 1\s*·\s*Broke 1/, "the counts");
+  // The top says what it is, once: the headline, the wink and when, the tally in big numbers.
+  assert.match(d, /<h1 class="vd-h">Vandal broke 1 thing in Shop\.<\/h1><p class="vd-sub">Softer than it looks\. · /, "what this is");
+  assert.match(d, /aria-label="Tried 2 · Held 1 · Broke 1"/, "the counts");
+  assert.match(d.replace(/<[^>]+>/g, " "), /2\s+Tried\s+1\s+Held\s+1\s+Broke/, "each number with its word");
+  // Each part under its label, Broke first; a held line has no picture.
+  assert.match(d, /<h2 class="vd-part">Broke<\/h2><article class="vd-card big broke" data-n="1">/);
+  assert.match(d, /<h2 class="vd-part">Held<\/h2><ul class="vd-held-rows"><li><span class="vd-held-k">Reload midway<\/span><span class="vd-held-w">Note 2\.<\/span>/);
+  assert.doesNotMatch(d, /‹ |class="back"/, "no way back hanging on the left: the header names the app");
   assert.match(d, /still%402x\.png/, "the 2× screenshot");
   assert.match(d, /data-frames=/, "the live screenshot");
   // Once it is over nothing says Live over the picture: the moment's caption sits under it.
   assert.doesNotMatch(d, /vd-live-tag|>Live</, "no Live over a finished picture");
-  assert.match(d, /<p class="vd-hold">Hold to play the moment it broke · 2\.6 s<\/p>/, "the caption");
+  assert.match(d, /role="button"[^>]*aria-label="See it large, with the 2\.6 seconds before it broke"/, "the picture opens large");
   assert.equal((d.match(/rt-btn [^"]*go/g) || []).length, 1, "one obvious move");
   assert.match(d, /data-move="fix-all"[^>]*>Fix it</, "Fix it is that move");
   assert.match(d, /data-move="fix-all"[^]*?data-move="share">Share</, "Share, quietly, after Fix all");

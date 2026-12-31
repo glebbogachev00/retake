@@ -596,7 +596,7 @@ stays until the next one has painted: never a blank pane.
 
 **What it keeps.** Each broke keeps its screenshot at 2× and a live
 screenshot: the 2–3 seconds of the run's own screencast frames before that
-moment (held, it plays them; let go, it is the moment again), with a short
+moment (hovered, it plays them in place; clicked, it opens large), with a short
 clip of them for Copy as clip. Worth a look keeps one screenshot. Held is one
 line, with no pictures. Every session it ran, its frames and its scratch
 folder (`outputs/.vandal/`) are deleted when it finishes, and so is any
@@ -604,12 +604,22 @@ earlier run of the project. Screenshots are taken with every mask painted
 over, as Watch's are. What it typed into the test space is hidden from the
 nightly comparison (`watch/.made.json`), as a journey's own `makes` is.
 
-**The receipt.** It ends on a till slip: the app and the time, "Tried 5 ·
-Held 4 · Broke 1", one line per broken thing with its screenshot and live
-screenshot, one line of what held, and `TOTAL DAMAGE: 1 thing broke. 4 held.
+**The receipt.** In the window it is a full-width page. The top says what
+it is, once: "Vandal broke 1 thing in Capture.", the wink and the time
+("Tougher than it looks. · 31 Dec 2026, 10:54"), the tally as big numbers
+with their words (Tried, Held, Worth a look, Broke), and the one move, ringed
+in amber, with Share beside it. Then each part under its amber label, as on
+To approve: **Broke**, each a card with its picture large (about 60% of the
+width; full width on a phone) and beside it the stamp, what happened in one
+plain sentence ("“Undo”, then a reload: the words are gone."), what Vandal
+did, and the test's name; a retry adds two short lines, "Before the fix" and
+"After the fix". **Worth a look** is the same card, smaller, two to a row.
+**Held** is one short line each, with no pictures. Clicking a picture (or
+Enter on it) opens it large over the page, playing the seconds before the
+moment when there are some; Esc, Close or a click outside closes it. The text
+and picture receipts still end on `TOTAL DAMAGE: 1 thing broke. 4 held.
 Tougher than it looks.` (nothing broken: "Vandal gave up. Nothing broke.").
-A finished picture is never labelled live: "Hold to play the moment it
-broke" sits under it. When a journey Vandal bent makes data and has no tidy-up
+When a journey Vandal bent makes data and has no tidy-up
 of its own (its `finally`), the receipt says once: "Vandal's test rows are
 left in the test copy, and comparisons don't see them." Only counts, never points. Under Share it copies and saves as a picture
 (Copy receipt, Save receipt) or as text (Copy as text, Save as text). The
