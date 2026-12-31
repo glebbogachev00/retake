@@ -1780,7 +1780,7 @@ async function drawDemos() {
         ? `<span class="busy">${esc(PHASE_SHORT[busy.phase] || busy.phase)}${busy.of ? ` ${busy.step}/${busy.of}` : ''}</span>`
         : `<small>${esc(when)}</small>`;
       // A demo with a take is shown by its poster, a frame on the library's strip of film.
-      const poster = p.lastTake ? `<span class="fr-pic" aria-hidden="true"><img loading="lazy" alt="" src="/out/${encodeURIComponent(p.name)}/thumbnail.png?v=${encodeURIComponent(p.lastTake.finishedAt || '')}" onerror="this.remove()"></span>` : '<span class="fr-pic blank" aria-hidden="true">No take yet</span>';
+      const poster = p.lastTake && p.poster ? `<span class="fr-pic" aria-hidden="true"><img loading="lazy" alt="" src="/out/${encodeURIComponent(p.name)}/thumbnail.png?v=${encodeURIComponent(p.lastTake.finishedAt || '')}"></span>` : `<span class="fr-pic blank" aria-hidden="true">${p.lastTake ? 'No poster' : 'No take yet'}</span>`;
       el.innerHTML = `${poster}<input type="checkbox" class="pick"${picked.has(p.name) ? ' checked' : ''}><span class="dot ${busy ? 'live' : dot}"></span><span class="nm" title="${esc(p.name)}">${esc(p.title || p.name)}</span>${badge}<button class="zap" title="Archive this demo">✕</button>`;
       const box = el.querySelector('.pick');
       const syncGroup = () => { const gb = det.querySelector('.gpick'); if (gb) gb.checked = items.every((x) => picked.has(x.name)); };

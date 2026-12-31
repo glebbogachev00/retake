@@ -770,6 +770,8 @@ ${markFavicon()}
 <style>
 ${brandCss()}
 ${PAGE_CSS}
+/* One move ringed in amber (brand.css): the client's answer, Looks right; Play and the rest stay plain. */
+.rt-btn.go:not(#ok) { box-shadow:none; }
 </style>
 </head>
 <body class="client${v.before ? "" : " alone"}">

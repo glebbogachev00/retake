@@ -476,7 +476,8 @@ test("the run shows every step with its time and how it went; a step jumps the v
   await page.waitForSelector(".pl-big:not([hidden])", { timeout: 5_000 });
   const rows = await page.$$eval("#rsteps .row.step", (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
   assert.deepEqual(rows, ["✓Open the portal0:00 ▸", "✓Type the e-mail0:01 ▸", "✕Press NextNo code screen0:02 ▸"]);
-  assert.equal(await page.textContent("#steps .res"), "Passed");
+  assert.equal(await page.textContent("#steps .rt-stamp"), "Passed", "the verdict, stamped over the name");
+  assert.equal(await page.textContent("#steps .res"), "", "and not said again under it");
   // The controls sit under the video, not on it.
   assert.equal(await page.evaluate(`document.querySelector("#stage .pl-ctrl")`), null);
   assert.ok(await page.evaluate(`document.querySelector(".pl-ctrl").getBoundingClientRect().top >= document.getElementById("stage").getBoundingClientRect().bottom`));

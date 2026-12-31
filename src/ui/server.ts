@@ -310,7 +310,9 @@ function listDemos(project?: string) {
           needsRecord = !captureMatchesTake(t, m, path.dirname(file));
         } catch { /* ignore */ }
       }
-      return { name, file: f, title, url, group, valid, settings, lastTake, needsRecord };
+      // Its poster, when its take has one: the library shows each demo as a frame on film.
+      const poster = fs.existsSync(path.join(outRoot(), name, "thumbnail.png"));
+      return { name, file: f, title, url, group, valid, settings, lastTake, needsRecord, poster };
     })
     .filter((demo) => !wanted || assignments?.[demo.name] === wanted);
   return [...listed, ...orphanedRecordings(listed.map((d) => d.name))].filter((demo) => !wanted || assignments?.[demo.name] === wanted);

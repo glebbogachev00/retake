@@ -476,6 +476,16 @@ ${brandCss()}
   footer .rt-brand { font-size:15px; }
   footer a.site { margin-left:auto; font-family:var(--mono); }
   @media (max-width: 560px) { footer a.site { margin-left:0; } .pager { flex-wrap:wrap; } .pager .quiet { flex-basis:100%; } }
+  /* The sheet's look, as in the window: a real verdict stamped over the test's bold name, labels in monospace
+     capitals, the moves ringed in amber where there is one. */
+  h1 { font-weight:700; letter-spacing:-.045em; }
+  .item h2 { font-weight:700; }
+  .stamp { justify-self:start; width:max-content; --stamp-ink:var(--fail); margin:0 0 4px 2px; padding:6px 11px 5px; border:2.5px solid var(--stamp-ink); outline:1.25px solid var(--stamp-ink); outline-offset:2.5px; border-radius:5px; color:var(--stamp-ink); font:800 15px/0.95 var(--cond); letter-spacing:.07em; text-transform:uppercase; transform:rotate(-3.5deg); opacity:.9; }
+  .stamp.changed { --stamp-ink:var(--amber-ink); }
+  .status, .when { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
+  .item .stamp { order:-2; } .item h2 { order:-1; }
+  .list p { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
+  .item { border-top:1.5px solid var(--ink); }
 </style>
 </head>
 <body>
@@ -517,7 +527,9 @@ const pic = (p) => '<div class="pic"><span class="holder"><img src="' + esc(p.sr
 function show(i) {
   at = i;
   const v = V[i];
-  let h = '<p class="status ' + v.kind + '">' + esc(v.line) + (groupOf(v) ? ' <span class="group">· ' + esc(groupOf(v)) + "</span>" : "") + "</p>" + (V.length === 1 && v.title === TITLE ? "" : "<h2>" + esc(v.group && !loud(v) ? v.short : v.title) + "</h2>");
+  // A real verdict is stamped; the line under it says when.
+  const stamp = v.kind === "failed" ? "Broke" : v.kind === "changed" ? "Looks different" : "";
+  let h = (stamp ? '<span class="stamp ' + v.kind + '" aria-hidden="true">' + stamp + "</span>" : "") + '<p class="status ' + v.kind + '">' + esc(v.line) + (groupOf(v) ? ' <span class="group">· ' + esc(groupOf(v)) + "</span>" : "") + "</p>" + (V.length === 1 && v.title === TITLE ? "" : "<h2>" + esc(v.group && !loud(v) ? v.short : v.title) + "</h2>");
   if (v.reason) h += '<p class="reason">' + esc(v.reason) + "</p>";
   if (v.journeys && v.journeys.length > 1) h += '<ul class="who">' + v.journeys.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ul>";
   if ((v.removed && v.removed.length) || (v.added && v.added.length)) h += '<div class="diff">' + (v.removed || []).map((t) => '<div class="gone">' + esc(t) + "</div>").join("") + (v.added || []).map((t) => '<div class="new">' + esc(t) + "</div>").join("") + "</div>";
