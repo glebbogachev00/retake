@@ -72,6 +72,19 @@ export type Act = { kind: "click" | "fill"; selector: string; label: string;
 export type Trace = { acts: Act[]; results: { ok: boolean; after: number; url?: string }[] };
 
 const pathOf = (u: string | undefined) => { try { const x = new URL(u ?? ""); return x.origin + x.pathname + x.search; } catch { return u ?? ""; } };
+/** Did the journey end where the normal way ends? An address made from what was typed ("/books/night-ferry"
+    for a book called Night Ferry) is the same place with other words in it, so that part of it is not compared:
+    a different title makes a different address, and that alone is not a page that wouldn't go on. */
+export function samePlace(end: string, happyEnd: string, typed: string[]): boolean {
+  if (pathOf(end) === pathOf(happyEnd)) return true;
+  let a: URL, b: URL;
+  try { a = new URL(end); b = new URL(happyEnd); } catch { return false; }
+  if (a.origin !== b.origin) return false;
+  const slugs = typed.map((v) => v.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")).filter((v) => v.length >= 3);
+  const sa = a.pathname.split("/"), sb = b.pathname.split("/");
+  return slugs.length > 0 && sa.length === sb.length && sb.every((seg, i) => seg === sa[i] || slugs.some((v) => seg.includes(v)));
+}
+
 /** Did the press that commits move to another page? Only then is there a finished flow for Back to go back into. */
 export function commitMoves(t: Trace, commit: number | null): boolean {
   if (commit === null) return false;
@@ -149,7 +162,8 @@ export function deriveAbuses(t: Trace, meta: { changesData: boolean }): { tries:
 
 export type Verdict = "broke" | "look" | "held";
 /** Which moment shows it: the error, the screen after the press, the first failed check, after Back, the end. */
-export type Moment = "threw" | "after" | "fail" | "back" | "end";
+/** "before" is the screen just before the try acts (its first changed press or typing), for the receipt's Before. */
+export type Moment = "threw" | "after" | "fail" | "back" | "end" | "before";
 
 /** What happened in one attempt, measured. */
 export type Outcome = {
@@ -187,8 +201,8 @@ export function readAttempt(shape: JourneyShape, o: Outcome, expected: number | 
   if (o.threw) return { verdict: "broke", note: `The app threw: ${cut(o.threw)}`, moment: "threw" };
   if (o.made !== null && expected !== null && expected >= 1 && o.made > expected)
     return { verdict: "broke", note: `One go made ${o.made} ${made}${expected > 1 ? `, where the normal way makes ${expected}` : ""}.`, moment: "after" };
-  // "After the reload, step 1 broke. It promised “…” and showed: … Here's the moment it happened."
-  const failed = (lead: string): Reading => ({ verdict: "broke", note: o.failNote ? `${lead}, ${cut(o.failNote, 220)}` : `${lead}, it broke. Here’s the moment it happened.`, moment: "fail" });
+  // "After the reload, step 1 broke. It promised “…” and showed this: …"
+  const failed = (lead: string): Reading => ({ verdict: "broke", note: o.failNote ? `${lead}, ${cut(o.failNote, 220)}` : `${lead}, it broke.`, moment: "fail" });
   const counted = o.made !== null && expected !== null && expected >= 1 && o.made === expected;
   switch (shape) {
     case "double-submit":
@@ -196,7 +210,7 @@ export function readAttempt(shape: JourneyShape, o: Outcome, expected: number | 
       if (o.second === "disabled") return { verdict: "held", note: "The button locked after the first press.", moment: "after" };
       if (o.failed) return failed("After the second press");
       return counted ? { verdict: "held", note: "Pressed twice. It made one.", moment: "after" }
-        : { verdict: "look", note: "The second press landed. Look whether it made two.", moment: "after" };
+        : { verdict: "look", note: "The second press landed: check it made only one.", moment: "after" };
     case "reload-midway":
       return o.failed ? failed("After the reload") : { verdict: "held", note: "Reloaded mid-save. It came back whole.", moment: "end" };
     case "back-button":
@@ -212,16 +226,16 @@ export function readAttempt(shape: JourneyShape, o: Outcome, expected: number | 
       if (o.spills) return { verdict: "broke", note: "540 characters spill out of their box.", moment: "end" };
       if (o.stuck) return { verdict: "broke", note: "With 540 characters, the page wouldn't go on.", moment: "fail" };
       if (o.shown) return { verdict: "held", note: "540 characters, and it kept them in their box.", moment: "end" };
-      return { verdict: "look", note: o.failed ? "It took all 540; its own check looks for what it typed, so it can't say more. Look whether the name was kept." : "It took all 540, then didn't show them. Look where they went.", moment: "end" };
+      return { verdict: "look", note: o.failed ? "It took all 540 characters: check the name was kept." : "It took all 540 characters, then didn't show them.", moment: "end" };
     case "awkward-input":
       if (o.ranTag) return { verdict: "broke", note: "It ran the tag it was given: <b>tags</b> came out bold.", moment: "end" };
       if (o.stuck) return { verdict: "broke", note: "With quotes, tags and emoji, the page wouldn't go on.", moment: "fail" };
       if (o.intact) return { verdict: "held", note: "Quotes, tags and emoji came back as typed.", moment: "end" };
-      return { verdict: "look", note: o.failed ? "It took them; its own check looks for what it typed, so it can't say more. Look for mangled text." : "It took them, but they don't read back the same. Look for mangled text.", moment: "end" };
+      return { verdict: "look", note: o.failed ? "It took the odd text: check none of it came out mangled." : "The odd text doesn't read back the same.", moment: "end" };
     case "impatient":
       if (o.failed) return { verdict: "held", note: "It wouldn’t be rushed.", moment: "fail" };
       return counted ? { verdict: "held", note: "No waiting, still one.", moment: "end" }
-        : { verdict: "look", note: "Every press went through without waiting. Look whether anything went early.", moment: "end" };
+        : { verdict: "look", note: "Every press went through before the page was ready: check nothing went early.", moment: "end" };
   }
 }
 
@@ -299,6 +313,13 @@ export type Kept = { still?: string; width?: number; height?: number; live?: { c
   press?: Box;
   /** A duplicate: the rows this one go made, as shares of the screenshot, outlined so the picture agrees with the line. */
   made?: Box[];
+  /** Where it broke: what the failing check was looking at, as shares of the screenshot, outlined in red. */
+  where?: Box;
+  /** Whose box `press` is: the control this try used, or (that control gone by the moment) the last press before it. */
+  pressFrom?: "control" | "last";
+  /** The screen just before the try acted, at 2×, and where its control was on it: the receipt's Before. */
+  beforeStill?: string;
+  beforePress?: Box;
   /** The live view's framing for the journey: the finished picture is shown framed the same way. */
   frame?: Box };
 /** A broken line tried again after a fix: held means fixed. */
@@ -363,6 +384,8 @@ export function tallyLine(t: { held: number; broke: number; look: number }): str
 export async function keepWhatBroke(o: {
   verdict: Verdict; sessionDir: string; dest: string; rel: string;
   still: { file: string; t: number } | null; frames: Frame0[];
+  /** The screen just before the try acted. */
+  before?: { file: string } | null;
   encode?: (dir: string, frames: Frame0[], endMs: number, out: string) => Promise<void>;
 }): Promise<Kept> {
   const kept: Kept = {};
@@ -373,6 +396,10 @@ export async function keepWhatBroke(o: {
     kept.still = `${o.rel}/still@2x.png`;
     const png = fs.readFileSync(path.join(o.dest, "still@2x.png"));
     if (png.length > 24) { kept.width = png.readUInt32BE(16); kept.height = png.readUInt32BE(20); }
+    if (o.before && fs.existsSync(o.before.file)) {
+      fs.copyFileSync(o.before.file, path.join(o.dest, "before@2x.png"));
+      kept.beforeStill = `${o.rel}/before@2x.png`;
+    }
     if (o.verdict !== "broke") return kept;
     const w = liveWindow(o.frames, o.still.t);
     if (!w.frames.length) return kept;
@@ -423,6 +450,11 @@ type Hooks = {
   beforeEach?: (i: number) => Promise<void>;
   afterCommit?: (frame: Frame, selector: string, real: (sel: string, o?: Record<string, unknown>) => Promise<unknown>) => Promise<void>;
   committed: boolean;
+  /** The last thing the journey looked at (a check reads it): where a failing check points. */
+  look?: string;
+  /** Just before the try first does something the normal way does not (the press that commits, typing the
+      swapped text, the first press made without waiting): the Before picture is taken. */
+  beforeAct?: () => Promise<void>;
 };
 const HOOKS = new WeakMap<Page, Hooks>();
 let installed = false;
@@ -464,7 +496,12 @@ function install(page: Page): void {
   for (const name of ["dblclick", "tap", "press", "check", "uncheck", "hover", "isVisible", "isHidden", "isEnabled", "textContent", "innerText", "inputValue", "getAttribute", "waitForSelector", "$", "$$", "$eval", "$$eval", "selectOption"]) {
     const real = F[name];
     if (typeof real !== "function") continue;
-    F[name] = function (this: Frame, sel: unknown, ...rest: unknown[]) { return real.call(this, sub(of(this), sel), ...rest); };
+    const looks = !["dblclick", "tap", "press", "check", "uncheck", "hover", "selectOption"].includes(name);
+    F[name] = function (this: Frame, sel: unknown, ...rest: unknown[]) {
+      const h = of(this), s = sub(h, sel);
+      if (looks && h && !h.signingIn && typeof s === "string") h.look = s;
+      return real.call(this, s, ...rest);
+    };
   }
 
   const click = F.click;
@@ -482,6 +519,7 @@ function install(page: Page): void {
     try { url = this.page().url(); } catch { /* a page going away */ }
     h.acts.push({ kind: "click", selector: sel, label: label || labelFromSelector(sel), url });
     const isCommit = h.commit === i;
+    if (isCommit || h.force) await h.beforeAct?.();
     await h.beforeEach?.(i);
     if (isCommit) await h.beforeCommit?.(this, sel);
     const out = await click.call(this, sel, h.force ? { ...o, force: true } : o);
@@ -509,6 +547,7 @@ function install(page: Page): void {
     } catch { /* not there yet: Playwright says so */ }
     h.acts.push({ kind: "fill", selector: sel, label: info.label, text: info.text, value });
     const swapped = info.text ? h.swap.find(([from]) => from === value)?.[1] : undefined;
+    if (swapped !== undefined) await h.beforeAct?.();
     return real.call(this, sel, swapped ?? value, o);
   };
   F.fill = fillLike(F.fill);
@@ -532,7 +571,7 @@ type AttemptResult = {
 export type Box = { x: number; y: number; width: number; height: number };
 /** A screenshot of a moment: the control the try used, and for what it makes, the rows this try added and how
     many like them were there before it. */
-type Still = { file: string; t: number; press?: Box; made?: Box[]; before?: number };
+type Still = { file: string; t: number; press?: Box; made?: Box[]; before?: number; where?: Box };
 
 /** On the page: the box holding everything a person reads or presses, leaving out the site's own header and
     menus, in CSS pixels of the viewport. */
@@ -604,13 +643,15 @@ export function newRows<T extends { sig: string }>(before: string[], after: T[])
 }
 
 const LONG_CHECK = `(probe, full) => {
-  const out = { sideways: document.documentElement.scrollWidth > innerWidth + 2, spills: 0, shown: 0, cut: false };
-  for (const f of document.querySelectorAll('input, textarea')) { const v = f.value || ''; if (v.startsWith(probe) && v.length < full.length) out.cut = true; }
+  const out = { sideways: document.documentElement.scrollWidth > innerWidth + 2, spills: 0, shown: 0, cut: false, cutAt: null };
+  // Where it came back shorter, as shares of the screen, when it is on it: the receipt outlines it in red.
+  const mark = (el) => { if (out.cutAt) return; const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight) out.cutAt = { x: r.left / innerWidth, y: r.top / innerHeight, width: r.width / innerWidth, height: r.height / innerHeight }; };
+  for (const f of document.querySelectorAll('input, textarea')) { const v = f.value || ''; if (v.startsWith(probe) && v.length < full.length) { out.cut = true; mark(f); } }
   for (const el of document.querySelectorAll('body *')) {
     const own = [...el.childNodes].filter((n) => n.nodeType === 3 && (n.nodeValue || '').includes(probe));
     if (!own.length) continue;
     out.shown++;
-    if (own.every((n) => !(n.nodeValue || '').includes(full)) && !(el.textContent || '').includes(full)) out.cut = true;
+    if (own.every((n) => !(n.nodeValue || '').includes(full)) && !(el.textContent || '').includes(full)) { out.cut = true; mark(el); }
     const cs = getComputedStyle(el);
     if (el.scrollWidth > el.clientWidth + 2 && cs.overflowX === 'visible' && cs.display !== 'inline') out.spills++;
   }
@@ -703,9 +744,19 @@ async function attempt(o: {
         before = was.length;
         if (added) made = added.filter((r) => r.y >= 0 && r.y + r.h <= vp.height).map((r) => ({ x: Math.max(0, r.x) / vp.width, y: r.y / vp.height, width: Math.min(r.w, vp.width - Math.max(0, r.x)) / vp.width, height: r.h / vp.height }));
       }
-      stills[m] = { file, t, ...(press ? { press } : {}), ...(made ? { made } : {}), ...(before !== undefined ? { before } : {}) };
+      // Where it broke: on the failed check's moment, what that check was looking at, when it is on this screen;
+      // at the end, what the page check found broken (the text that came back shorter).
+      let where: Box | undefined = m === "end" ? endWhere ?? undefined : undefined;
+      if (m === "fail" && h.look && vp) {
+        const bb = await page.locator(h.look).first().boundingBox({ timeout: 500 } as never).catch(() => null);
+        if (bb && bb.width > 0 && bb.height > 0 && bb.x >= 0 && bb.y >= 0 && bb.x + bb.width <= vp.width && bb.y + bb.height <= vp.height && bb.width * bb.height < vp.width * vp.height * 0.6)
+          where = { x: bb.x / vp.width, y: bb.y / vp.height, width: bb.width / vp.width, height: bb.height / vp.height };
+      }
+      stills[m] = { file, t, ...(press ? { press } : {}), ...(made ? { made } : {}), ...(before !== undefined ? { before } : {}), ...(where ? { where } : {}) };
     } catch { /* no picture of that moment */ }
   };
+  if (o.plan) h.beforeAct = () => shoot("before");
+  let endWhere: Box | null = null;
   let threw: string | null = null;
   page.on("pageerror", (e) => { if (!threw) { threw = e.message.split("\n")[0]; void shoot("threw"); } });
 
@@ -737,7 +788,7 @@ async function attempt(o: {
 
   const secrets = new Set<string>();
   let open = false, intent = "", expect = "", stepN = 0, failed = false, failNote = "";
-  const promised = (got: string) => `step ${stepN || 1} broke. It promised ${expect ? `“${expect.replace(/[.\s]+$/, "")}”` : `to ${intent.toLowerCase() || "finish"}`} and showed ${got ? `this: ${got.replace(/[.\s]+$/, "")}` : "nothing"}. Here’s the moment it happened.`;
+  const promised = (got: string) => `step ${stepN || 1} broke. It promised ${expect ? `“${expect.replace(/[.\s]+$/, "")}”` : `to ${intent.toLowerCase() || "finish"}`} and showed ${got ? `this: ${got.replace(/[.\s]+$/, "")}` : "nothing"}.`;
   const w: Watch = {
     get dir() { return watch.dir; },
     get link() { return watch.link; },
@@ -781,7 +832,7 @@ async function attempt(o: {
   }
   const endUrl = page.isClosed() ? "" : page.url();
   const outcome: Outcome = { failed, failNote, threw: null, made: null, ...(second ? { second } : {}),
-    ...(failed && o.happyEnd && endUrl && pathOf(endUrl) !== pathOf(o.happyEnd) ? { stuck: true } : {}) };
+    ...(failed && o.happyEnd && endUrl && !samePlace(endUrl, o.happyEnd, o.trace ? typedOf(o.trace).map((f) => f.value) : []) ? { stuck: true } : {}) };
   // After the journey: what each shape measures.
   try {
     if (shape === "back-button" && !page.isClosed()) {
@@ -793,7 +844,12 @@ async function attempt(o: {
       outcome.blank = !outcome.resubmit && originOf(url) === o.j.origin && !(await page.evaluate(() => (document.body?.innerText ?? "").trim().length).catch(() => 0));
       await shoot("back");
     }
-    if (shape === "long-input" && !page.isClosed()) Object.assign(outcome, await page.evaluate(`(${LONG_CHECK})(${JSON.stringify(LONG.slice(0, 60))}, ${JSON.stringify(LONG)})`).catch(() => ({})));
+    if (shape === "long-input" && !page.isClosed()) {
+      const got = (await page.evaluate(`(${LONG_CHECK})(${JSON.stringify(LONG.slice(0, 60))}, ${JSON.stringify(LONG)})`).catch(() => ({}))) as Partial<Outcome> & { cutAt?: Box | null };
+      endWhere = got.cut && got.cutAt ? got.cutAt : null;
+      delete got.cutAt;
+      Object.assign(outcome, got);
+    }
     if (shape === "awkward-input" && !page.isClosed()) Object.assign(outcome, await page.evaluate(`(${AWKWARD_CHECK})(${JSON.stringify(WEIRD)})`).catch(() => ({})));
     await shoot("end");
     // How many it made in one go: on a fresh load of the page it was made on, so only what was kept counts.
@@ -973,14 +1029,18 @@ async function oneTry(a: { browser: Browser; o: LooseOptions; j: J; t: Try; happ
   const expected = j.makes.length ? a.happy.made : r.outcome.madeOf !== undefined ? 1 : null;
   const reading = readAttempt(t.shape, r.outcome, expected, j.makes[0] ? quote(j.makes[0]) : r.outcome.madeOf ? quote(r.outcome.madeOf) : "it");
   const still = r.stills[reading.moment] ?? r.stills.fail ?? r.stills.end ?? null;
-  const press = still?.press ?? null;
+  // The brackets: the control the try used; gone by the moment, the last press before it, as Watch recorded it.
+  const press = still?.press ?? (still ? pressBefore(r.presses, still.t) : null);
+  const pressFrom = still?.press ? "control" : "last";
   // One go made more than it should: the picture outlines just the rows it made, so a viewer counts the same
   // number the line says. When those rows can't be told from the ones before, the line says how many were there.
   const dup = r.outcome.made !== null && expected !== null && expected >= 1 && r.outcome.made > expected;
   const marks = dup && still?.made && still.made.length === r.outcome.made ? still.made : null;
   if (dup && !marks && still?.before) reading.note = reading.note.replace(/\.$/, `; ${still.before} ${still.before === 1 ? "was" : "were"} there before.`);
-  const kept = await keepWhatBroke({ verdict: reading.verdict, sessionDir: r.sessionDir, dest: path.join(vandalRoot(a.o.outRoot, a.o.project), a.rel), rel: a.rel, still, frames: r.frames });
-  if (press && kept.still) kept.press = press;
+  const kept = await keepWhatBroke({ verdict: reading.verdict, sessionDir: r.sessionDir, dest: path.join(vandalRoot(a.o.outRoot, a.o.project), a.rel), rel: a.rel, still, frames: r.frames, before: r.stills.before ?? null });
+  if (kept.beforeStill && r.stills.before?.press) kept.beforePress = r.stills.before.press;
+  if (press && kept.still) { kept.press = press; kept.pressFrom = pressFrom; }
+  if (still?.where && kept.still) kept.where = still.where;
   if (marks && kept.still) kept.made = marks;
   if (a.happy.frame && kept.still) kept.frame = a.happy.frame;
   a.log(`    ${reading.verdict.toUpperCase()} ${reading.note}`);
@@ -1035,7 +1095,7 @@ export async function retryBroke(o: LooseOptions): Promise<VandalState> {
         // Broke again: the new pictures stand for it now, the old ones go.
         const old = a.still ? path.dirname(path.join(vroot, a.still)) : null;
         if (old && old !== path.join(vroot, rel)) fs.rmSync(old, { recursive: true, force: true });
-        Object.assign(a, { still: got.kept.still, width: got.kept.width, height: got.kept.height, live: got.kept.live, press: got.kept.press, made: got.kept.made, frame: got.kept.frame, moment: got.moment });
+        Object.assign(a, { still: got.kept.still, width: got.kept.width, height: got.kept.height, live: got.kept.live, press: got.kept.press, pressFrom: got.kept.pressFrom, where: got.kept.where, beforeStill: got.kept.beforeStill, beforePress: got.kept.beforePress, made: got.kept.made, frame: got.kept.frame, moment: got.moment });
       }
       mark({ verdict: got.verdict, note: got.note });
     }
@@ -1120,17 +1180,67 @@ export function lineWords(a: Pick<Attempt, "note" | "retry" | "verdict">): { not
   return statusOf(a) === "fixed" ? { note: `After the fix: ${a.retry.note}`, was: `Before: ${a.note}` } : { note: `Tried again after a fix: ${a.retry.note}`, was: `Before: ${a.note}` };
 }
 
+/** Notes written before 31 Dec 2026, said the way they are said now: one plain sentence each. */
+const SAID_NOW: Record<string, string> = {
+  "The second press landed. Look whether it made two.": "The second press landed: check it made only one.",
+  "It took all 540; its own check looks for what it typed, so it can't say more. Look whether the name was kept.": "It took all 540 characters: check the name was kept.",
+  "It took all 540, then didn't show them. Look where they went.": "It took all 540 characters, then didn't show them.",
+  "It took them; its own check looks for what it typed, so it can't say more. Look for mangled text.": "It took the odd text: check none of it came out mangled.",
+  "It took them, but they don't read back the same. Look for mangled text.": "The odd text doesn't read back the same.",
+  "Every press went through without waiting. Look whether anything went early.": "Every press went through before the page was ready: check nothing went early.",
+};
+const HERE = /\s*Here’s the moment it happened\.$/;
+/** What a broken step showed, from its note ("…and showed this: X."), or null when the note is not one. */
+function shownOf(note: string): string | null {
+  const m = /\bbroke\. It promised .*? and showed (this: )?(.*?)\.?$/.exec(note.replace(HERE, ""));
+  if (!m) return null;
+  return m[1] ? m[2] : "Nothing showed";
+}
+const sentence = (s: string) => { const t = s.trim().replace(/[.\s]+$/, ""); return t ? `${t[0].toUpperCase()}${t.slice(1)}.` : ""; };
+const lower = (s: string) => (s[1] && s[1] === s[1].toUpperCase() && /[A-Z]/.test(s[1]) ? s : s[0].toLowerCase() + s.slice(1));
+/** A note as one plain sentence: what the app did. */
+export function plainNote(note: string): string {
+  const shown = shownOf(note);
+  if (shown) return sentence(shown);
+  const n = note.replace(HERE, "");
+  return SAID_NOW[n] ?? n;
+}
+/** What happened, in one short plain sentence: the page's headline for a finding. "“Undo”, then a reload: the words are gone." */
+export function headlineOf(a: Pick<Attempt, "shape" | "words" | "note" | "retry">): string {
+  const note = a.retry ? a.retry.note : a.note;
+  const shown = shownOf(note);
+  if (!shown) return plainNote(note);
+  const button = /“[^”]+”/.exec(a.words)?.[0] ?? "";
+  const lead = a.shape === "reload-midway" ? `${button || "The press"}, then a reload` : a.shape === "back-button" ? `${button || "The press"}, then Back`
+    : a.shape === "double-submit" ? `${button || "The button"}, pressed twice` : "Then";
+  // The first clause says it: "The words are gone: not on the board, …" → "the words are gone".
+  const short = shown.split(/:\s/)[0].replace(/[.\s]+$/, "");
+  return `${lead}: ${lower(short)}.`;
+}
+/** What the failing check promised, from its note ("…It promised “X” and showed…"), or null. */
+export function promisedOf(note: string): string | null {
+  return /\bbroke\. It promised “(.+?)” and showed\b/.exec(note)?.[1] ?? null;
+}
+/** A finding tried again after a fix, as two short lines. */
+export function beforeAfter(a: Pick<Attempt, "note" | "retry">): { before: string; after: string } | null {
+  return a.retry ? { before: plainNote(a.note), after: plainNote(a.retry.note) } : null;
+}
+
 /** The receipt as the window draws it: the same counts and lines as the text and the picture, from one place. */
 export function receiptView(s: VandalState) {
   const c = receiptCounts(s);
   const order = ["broke", "look", "fixed"];
   const lines = s.attempts.filter((a) => statusOf(a) !== "held").map((a) => ({
     n: a.n, status: statusOf(a), again: !!a.retry && statusOf(a) !== "fixed", title: a.title, shape: a.shape, label: LABEL[a.shape], words: a.words, press: a.press ?? null, made: a.made ?? null, frame: a.frame ?? null,
-    ...lineWords(a),
+    pressFrom: a.pressFrom ?? null, where: a.where ?? null, beforeStill: a.beforeStill ?? null, beforePress: a.beforePress ?? null, expected: promisedOf(a.retry ? a.retry.note : a.note),
+    ...lineWords(a), headline: headlineOf(a), ...(beforeAfter(a) ?? {}),
     still: a.still ?? null, width: a.width ?? 0, height: a.height ?? 0, live: a.live ?? null, sent: !!a.sent,
   })).sort((x, y) => order.indexOf(x.status) - order.indexOf(y.status) || x.n - y.n);
   const h = heldLine(s);
   return { when: when(s.endedAt ?? s.startedAt), counts: c, countsLine: countsLine(c), damage: damageLine(c.broke, c.held + c.fixed), held: h ? `Held: ${h}.` : null, lines,
+    // The page's words: the wink on its own, and each thing that held as one short line.
+    closer: c.broke ? closer(c.broke, c.held + c.fixed) : "Vandal gave up.",
+    heldLines: s.attempts.filter((a) => statusOf(a) === "held").map((a) => ({ n: a.n, shape: a.shape, label: LABEL[a.shape], title: a.title, note: plainNote(a.note) })),
     unsent: lines.filter((l) => l.status === "broke" && !l.sent).length, text: receiptText(s), files: s.receipt ?? null,
     host: s.host ?? null, provenance: provenance(s), leftRows: s.leftRows ? LEFT_ROWS : null, heldLabels: s.attempts.filter((a) => statusOf(a) === "held").map((a) => LABEL[a.shape]),
     post: { text: postText(s), x: xIntent(postText(s)) },

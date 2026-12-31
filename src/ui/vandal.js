@@ -1,9 +1,10 @@
 /* Vandal's screen in the Watch window (/watch/vandal): let Retake loose on a project's app and see what broke.
  *
  * The app live, framed on where things happen; one typed line saying what is being tried; a ledger stamped
- * Held or Broke line by line. When it finishes, the result is a receipt ("Total damage"): the app and the
- * time, Tried · Held · Broke, one line per broken thing with its screenshot and live screenshot, one line of
- * what held, and TOTAL DAMAGE. Every number is a count of something that happened. Its main move is Fix all.
+ * Held or Broke line by line. When it finishes, the result is the receipt at full width: what it is on top
+ * (the verdict stamped, the headline, the spec sheet's plate, the one move), then each finding as a card under
+ * its amber label (Broke with Before / When it broke, Worth a look), and What Vandal tried as a grid. Every
+ * number is a count of something that happened. Its main move is Fix all.
  *
  * The words are in the voice Gleb picked (30 Dec 2026): few words, total confidence, one wink. The joke is
  * on the app or the bug, never the person; every line says what is really being tried; no exclamation marks.
@@ -65,7 +66,9 @@
     const move = R.unsent ? { kind: 'fix-all', words: R.unsent === 1 && broke.length === 1 ? 'Fix it' : `Fix all ${R.unsent}` }
       : sentAll ? { kind: 'retry', words: 'Retry what broke' } : { kind: 'again', words: 'Let Vandal loose again' };
     return { ...base, phase: S.phase === 'failed' ? 'failed' : 'done', stopped: S.phase === 'stopped', run: S.run, problem: S.problem || '',
-      headline: broke.length ? `Total damage: ${broke.length} thing${broke.length === 1 ? '' : 's'} broke.` : R.damage,
+      // The top says what this is, once, in plain words: what broke, in which app.
+      headline: broke.length ? `Vandal broke ${broke.length} thing${broke.length === 1 ? '' : 's'} in ${name}.` : `Vandal gave up: nothing in ${name} broke.`,
+      closer: R.closer || '', held: R.heldLines || [],
       receipt: { ...R, lines: R.lines.map(line) }, counts: R.counts, damage: R.damage, sentAll,
       after: sentAll ? 'With your agent. Once it is fixed, retry what broke.' : '',
       left: (S.skipped || []).map((k) => `Skipped ${k.title}: ${k.why}.`), move,
@@ -75,7 +78,7 @@
         clip: (R.lines.find((l) => l.status === 'broke' && l.live && l.live.clip) || {}).n || null } : null };
   }
   function line(l) {
-    return { n: l.n, status: l.status, again: !!l.again, label: l.label || l.shape, press: l.press || null, made: l.made || null, frame: l.frame || null, title: l.title, words: l.words, note: l.note, was: l.was, shape: l.shape, still: l.still || null, width: l.width || 0, height: l.height || 0,
+    return { n: l.n, status: l.status, again: !!l.again, headline: l.headline || l.note, before: l.before || '', after: l.after || '', label: l.label || l.shape, press: l.press || null, pressFrom: l.pressFrom || null, where: l.where || null, beforeStill: l.beforeStill || null, beforePress: l.beforePress || null, expected: l.expected || null, made: l.made || null, frame: l.frame || null, title: l.title, words: l.words, note: l.note, was: l.was, shape: l.shape, still: l.still || null, width: l.width || 0, height: l.height || 0,
       live: l.live && l.live.frames && l.live.frames.length ? l.live : null, sent: !!l.sent };
   }
 
@@ -89,31 +92,61 @@
   const liveApp = (M, T) => M.now && M.now.session
     ? `<img class="vd-app" alt="The app, live" data-session="${escH(M.now.session)}"${framing(M.now.frame)} src="/api/watch/${encodeURIComponent(M.now.session)}/live.mjpg?t=${encodeURIComponent(T || '')}">`
     : `<span class="vd-app vd-app-wait">${escH(M.phase === 'starting' ? 'Opening the app…' : 'Opening the next one…')}</span>`;
-  /** The moment's caption: the run is over, so it is a moment to replay, never "Live". */
-  const holdLine = (c, cls) => c.live ? `<p class="vd-hold${cls ? ' ' + cls : ''}">Hold to play the moment it broke · ${(c.live.ms / 1000).toFixed(1)} s</p>` : '';
-  /** A live screenshot: the moment at 2×, and the 2–3 seconds before it, played while it is held. Framed the
-      way the live view was, so the app reads at its own size; the caption under it unless `caption` is false. */
-  function liveShot(M, c, cls, o) {
-    if (!c.still) return '';
-    o = o || {};
-    const frames = c.live ? escH(JSON.stringify(c.live.frames.map((f) => [file(M, f.file), f.t]))) : '';
-    const secs = c.live ? (c.live.ms / 1000).toFixed(1) : '';
-    const f = c.frame && c.frame.width > 0 && c.frame.width < 1 ? c.frame : null;
-    const fit = framing(f);
-    // What was pressed, placed inside the framing.
-    const inFrame = (b) => (f ? { x: (b.x - f.x) / f.width, y: (b.y - f.y) / f.width, width: b.width / f.width, height: b.height / f.width } : b);
-    const at = (b) => `left:${(b.x * 100).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.width * 100).toFixed(2)}%;height:${(b.height * 100).toFixed(2)}%`;
-    const p = c.press ? inFrame(c.press) : null;
-    // A duplicate: a faint outline on just the rows that one go made, so the picture counts what the line says.
-    const made = (c.made || []).map((b) => `<i class="vd-made" style="${at(inFrame(b))}" aria-hidden="true"></i>`).join('');
-    return `<figure class="vd-shot ${cls || ''}${c.live ? ' is-live' : ''}${f ? ' framed' : ''}" tabindex="0" data-shot="${c.n}"${c.live ? ` data-frames="${frames}" data-ms="${c.live.ms}" aria-label="Live screenshot. Hold to play the ${secs} seconds before it broke."` : ' aria-label="Screenshot"'}>`
-      + `<img class="vd-still" alt="" src="${file(M, c.still)}"${c.width ? ` width="${Math.round(c.width / 2)}" height="${Math.round(c.height / 2)}"` : ''}${fit}>`
-      // The click: corner brackets snap around what was pressed, on the moment (Balanced, the brand board's pick).
-      + made + (p ? `<i class="vd-press" style="${at(p)}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '')
-      + (c.live ? `<img class="vd-play" alt="" hidden${fit}>` : '')
-      + '</figure>'
-      + (o.caption === false ? '' : holdLine(c));
+  /** A framing shifted the least so a box sits inside it, with a little room; the same size, so both stills of a
+      finding stay at one zoom. */
+  function toward(f, b) {
+    if (!f || !b) return f;
+    const w = f.width, pad = 0.02;
+    const axis = (at, lo, len) => (lo >= at && lo + len <= at + w) ? at : Math.min(Math.max(0, len + 2 * pad > w ? lo + len / 2 - w / 2 : lo - pad < at ? lo - pad : lo + len + pad - w), 1 - w);
+    return { ...f, x: axis(f.x, b.x, b.width), y: axis(f.y, b.y, b.height) };
   }
+  /** One finished still, framed the way the live view was, so the app reads at its own size; what was pressed
+      and what one go made are marked only on the moment it broke. */
+  function still(M, c, src, o) {
+    o = o || {};
+    const box = o.box !== undefined ? o.box : c.press;
+    // The journey's framing, moved (never zoomed) so what is marked on this still is inside it.
+    const f = toward(c.frame && c.frame.width > 0 && c.frame.width < 1 ? c.frame : null, (o.marks && c.where) || (o.press && box) || null);
+    const fit = framing(f);
+    const inFrame = (b) => (f ? { x: (b.x - f.x) / f.width, y: (b.y - f.y) / f.width, width: b.width / f.width, height: b.height / f.width } : b);
+    const p = o.press && box ? inFrame(box) : null;
+    const wh = o.marks && c.where ? inFrame(c.where) : null;
+    // A duplicate: a faint outline on just the rows that one go made, so the picture counts what the line says.
+    const made = o.marks ? (c.made || []).map((b) => `<i class="vd-made" style="${at(inFrame(b))}" aria-hidden="true"></i>`).join('') : '';
+    const shape = c.width && c.height ? ` style="aspect-ratio:${c.width} / ${c.height}"` : '';
+    return `<span class="${['vd-frm', f && 'framed'].filter(Boolean).join(' ')}"${shape}><img class="vd-still" alt="" src="${src}"${c.width ? ` width="${Math.round(c.width / 2)}" height="${Math.round(c.height / 2)}"` : ''}${fit}>`
+      // The click: corner brackets snap around what was pressed, on the moment (Balanced, the brand board's pick).
+      + made + (wh ? `<i class="vd-where" style="${at(wh)}" aria-hidden="true"></i>` : '') + (p ? `<i class="vd-press" style="${at(p)}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '') + '</span>';
+  }
+  /** A finding's pictures: with the seconds before it kept, "Before" and "When it broke" side by side at one
+      height, so the difference shows without playing anything; else its one screenshot. Clicking, or Enter,
+      opens them large (openViewer). */
+  function liveShot(M, c, cls) {
+    if (!c.still) return '';
+    // Before and When it broke for what broke; Worth a look keeps its one screenshot.
+    const before = c.status === 'broke' ? beforeOf(M, c) : null;
+    const cap = captions(c);
+    const one = (w, pic, line) => `<span class="vd-one"><span class="vd-lab">${w}</span>${pic}${line ? `<span class="vd-cap">${line}</span>` : ''}</span>`;
+    const body = before
+      ? `<span class="vd-two">${one('Before', still(M, c, before, { press: true, box: c.beforeStill ? c.beforePress : c.press }), cap.before)}${one('When it broke', still(M, c, file(M, c.still), { marks: true, press: !c.where }), cap.broke)}</span>`
+      : `<span class="vd-one">${still(M, c, file(M, c.still), { marks: true, press: true })}${cap.single ? `<span class="vd-cap">${cap.single}</span>` : ''}</span>`;
+    return `<figure class="${['vd-shot', cls, before && 'pair'].filter(Boolean).join(' ')}" tabindex="0" role="button" data-shot="${c.n}" aria-label="${before ? 'See before and when it broke, large' : 'See the picture large'}">${body}</figure>`;
+  }
+  /** The Before picture: the screen just before the try acted; for receipts made before that was kept, the
+      first frame of the seconds before it broke. */
+  const beforeOf = (M, c) => c.beforeStill ? file(M, c.beforeStill) : c.live && c.live.frames && c.live.frames.length ? file(M, c.live.frames[0].file) : null;
+  /** One line under each still naming what is marked on it: the control in amber brackets, where it broke in red. */
+  function captions(c) {
+    const q = /“[^”]+”/.exec(c.words || '');
+    const typing = c.shape === 'long-input' || c.shape === 'awkward-input';
+    const control = q ? (typing ? `typed into ${escH(q[0])}` : `${escH(q[0])} pressed`) : (typing ? 'the field it typed into' : 'what it pressed');
+    const pressed = c.press ? (c.pressFrom === 'last' ? `<b>Marked:</b> the last press` : `<b>Marked:</b> ${control}`) : '';
+    const beforeMarked = c.beforeStill ? (c.beforePress ? `<b>Marked:</b> ${control}, just before` : 'Just before Vandal acted') : '';
+    const where = c.where ? `<b>In red:</b> ${c.expected ? `it should show “${escH(c.expected.replace(/[.\s]+$/, ''))}”` : c.shape === 'long-input' ? 'where the 540 characters came back shorter' : 'what its check looked at'}` : '';
+    const earlier = c.live && c.live.ms ? `${(c.live.ms / 1000).toFixed(1)} s earlier` : '';
+    return { before: c.beforeStill ? beforeMarked : (pressed || earlier), broke: where || pressed, single: where || pressed };
+  }
+  const at = (b) => `left:${(b.x * 100).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.width * 100).toFixed(2)}%;height:${(b.height * 100).toFixed(2)}%`;
   const moveBtn = (M, cls) => {
     const m = M.move;
     if (m.kind === 'wait') return `<p class="vd-small">${escH(m.words)}.</p>`;
@@ -122,42 +155,98 @@
     return `<button class="rt-btn ${cls || 'go'}" type="button" data-move="${m.kind}"${m.origin ? ` data-origin="${escH(m.origin)}"` : ''}>${escH(m.words)}</button>`;
   };
   const moves = (M, cls) => `<div class="vd-moves">${moveBtn(M, cls)}${M.share ? '<button class="rt-quiet" type="button" data-move="share">Share</button>' : ''}<span class="vd-said" data-said="move" role="status"></span></div>${M.after ? `<p class="vd-small">${escH(M.after)}</p>` : ''}`;
-  const backLink = (M) => `<a class="back" href="/watch">‹ ${escH(M.name)}</a>`;
   const leftLine = (M) => M.left && M.left.length ? `<p class="vd-left">${escH(M.left.join(' '))}</p>` : '';
   const ledgerRows = (M) => (M.landed || []).map((x) => `<li class="vd-row" data-n="${x.n}"><span class="vd-w">${escH(x.words)}</span>${stamp(x.verdict)}</li>`).join('');
   const nowLine = (M, cls) => `<p class="vd-now ${cls || ''}" data-typed="${escH(M.now.words)}">${escH(M.now.words)}…</p>${M.wait ? `<p class="vd-small vd-wait">${escH(M.wait)}</p>` : ''}`;
-  /** A number and its word never part at a line's end ("4 HELD", "Tried 5"): a no-break space joins them. */
-  const nb = (t) => escH(t).replace(/(\d)\s+(?=\p{L})/gu, '$1\u00a0').replace(/(\p{L})\s+(?=\d)/gu, '$1\u00a0');
-  const tallyOf = (M, cls) => `<p class="vd-tally ${cls || ''}" aria-live="polite">${nb(M.tallyLine || (M.retrying ? 'Trying again' : 'Nothing back yet'))}</p>`;
+  const tallyOf = (M, cls) => `<p class="vd-tally ${cls || ''}" aria-live="polite">${escH(M.tallyLine || (M.retrying ? 'Trying again' : 'Nothing back yet'))}</p>`;
   const idle = (M) => `<section class="vd-idle"><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1>${M.line ? `<p class="vd-line">${escH(M.line)}</p>` : ''}<div class="vd-moves">${moveBtn(M)}</div>${M.small ? `<p class="vd-small">${escH(M.small)}</p>` : ''}</section>`;
   const refused = (M) => `<section class="vd-idle"><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1><p class="vd-line">${escH(M.line)}</p><div class="vd-moves">${moveBtn(M)}</div>${leftLine(M)}</section>`;
 
-  /** The receipt: a till slip, each broken line with its screenshot in it. */
-  function slip(M) {
+  /** Each kind of try in plain words, in the order Vandal tries them. */
+  const KIND = { 'double-submit': 'Pressed twice', 'reload-midway': 'Reload midway', 'back-button': 'Back', 'long-input': 'Long text', 'awkward-input': 'Odd text', impatient: 'Not waiting' };
+  const kindOf = (shape, label) => KIND[shape] || label || shape;
+  /** Every try in the order it was made: the findings and what held, from the one receipt. */
+  function triesOf(M) {
     const R = M.receipt;
-    const rows = R.lines.map((c) => `<div class="vd-ln ${c.status}" data-n="${c.n}">`
-      + `<p class="vd-ln-top">${stamp(c.again ? 'still' : c.status)}<span class="vd-ln-w">${escH(c.words)}.</span></p>`
-      + `${c.was ? `<p class="vd-ln-of">${escH(c.was)}</p>` : ''}<p class="vd-ln-note">${nb(c.note)}</p><p class="vd-ln-of">${escH(c.title)}</p>`
-      + (c.status === 'fixed' ? '' : liveShot(M, c, 'full'))
-      + '</div>').join('');
-    return `<section class="vd-slip" aria-label="Receipt"><p class="vd-slip-h">Vandal</p><p class="vd-c">${escH(M.name)}</p><p class="vd-c vd-dim">${escH(R.when)}</p>`
-      + `<hr><p class="vd-c vd-counts-line">${nb(R.countsLine)}</p><hr>${rows}${rows ? '<hr>' : ''}${R.held ? `<p class="vd-held">${nb(R.held)}</p><hr>` : ''}`
-      + `<p class="vd-total">${nb(R.damage)}</p>${M.stopped ? '<p class="vd-c vd-dim">Stopped before the end.</p>' : ''}${R.leftRows ? `<p class="vd-c vd-dim vd-rows">${escH(R.leftRows)}</p>` : ''}</section>`;
+    return [...R.lines.map((l) => ({ n: l.n, shape: l.shape, label: l.label, title: l.title, status: l.again ? 'broke' : l.status, again: l.again, said: l.headline })),
+      ...(M.held || []).map((h) => ({ n: h.n, shape: h.shape, label: h.label, title: h.title, status: 'held', said: h.note }))].sort((a, b) => a.n - b.n);
+  }
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  /** The top, as the spec sheet's plate (the look kept for Watch): the verdict stamped, the headline, then the
+      plate: when, one reading, a segment per try with a line from each that broke to its name; then the move. */
+  function plate(M) {
+    const R = M.receipt, T = triesOf(M);
+    const tried = T.length, broke = T.filter((t) => t.status === 'broke').length, look = T.filter((t) => t.status === 'look').length;
+    const segs = T.map((t) => `<i class="vd-seg ${t.status}" title="${escH(`${kindOf(t.shape, t.label)} · ${t.title}`)}"></i>`).join('');
+    const calls = T.map((t, i) => t.status !== 'broke' ? '' : `<span class="vd-line" style="--x:${((i + 0.5) / tried * 100).toFixed(3)}%"></span><span class="vd-call" style="--x:${((i + 0.5) / tried * 100).toFixed(3)}%"><b>${escH(kindOf(t.shape, t.label))}</b><span class="vd-call-t"> · ${escH(t.title)}</span></span>`).join('');
+    const all = !broke && !look;
+    return `<div class="vd-plate${all ? ' vd-all' : ''}"><div class="vd-band"><span><b>Last go</b> · ${count(tried, 'try', 'tries')}</span>${R.when ? `<span>${escH(R.when)}</span>` : ''}</div>`
+      + `<div class="vd-read"><b>${tried - broke}</b><span>of ${tried} held</span>${look ? `<em>${count(look, 'worth a look', 'worth a look')}</em>` : ''}</div>`
+      + (all ? '' : `<div class="vd-bar" style="--n:${tried}" aria-hidden="true">${segs}</div>`)
+      + (calls ? `<div class="vd-calls">${calls}</div>` : '') + '</div>';
+  }
+
+  /** What Vandal tried: one row per test, one column per kind of try, each cell how it went. Held reads its line
+      on hover or focus; broke and worth a look go to their card. */
+  function triedGrid(M) {
+    const T = triesOf(M);
+    if (!T.length) return '';
+    const kinds = Object.keys(KIND).filter((k) => T.some((t) => t.shape === k)).concat([...new Set(T.map((t) => t.shape))].filter((k) => !KIND[k]));
+    const tests = [...new Set(T.map((t) => t.title))];
+    const mark = { held: '✓', fixed: '✓', broke: '✕', look: '△' };
+    const word = { held: 'held', fixed: 'fixed', broke: 'broke', look: 'worth a look' };
+    const cell = (t, k) => {
+      if (!t) return '<td><span class="vd-cell none" aria-label="Not tried">–</span></td>';
+      const label = `${kindOf(k, t.label)} on ${t.title}: ${word[t.status]}. ${t.said || ''}`;
+      const inner = `<i aria-hidden="true">${mark[t.status]}</i><span class="vd-tip" aria-hidden="true">${escH(t.said || '')}</span>`;
+      return t.status === 'held' ? `<td><span class="vd-cell held" tabindex="0" role="img" aria-label="${escH(label)}" data-said="${escH(t.said || '')}">${inner}</span></td>`
+        : `<td><a class="vd-cell ${t.status}" href="#vd-n-${t.n}" data-to="${t.n}" aria-label="${escH(label)}" data-said="${escH(t.said || '')}">${inner}</a></td>`;
+    };
+    const rows = tests.map((title) => `<tr><th scope="row">${escH(title)}</th>${kinds.map((k) => cell(T.find((t) => t.title === title && t.shape === k), k)).join('')}</tr>`).join('');
+    const broke = T.filter((t) => t.status === 'broke').length;
+    const line = broke ? `Every try on every test: what held, and the ${broke === 1 ? 'one thing' : `${broke} things`} that broke.` : 'Every try on every test: nothing broke.';
+    return `<p class="vd-tried-line">${line}</p><div class="vd-tried-wrap"><table class="vd-tried"><thead><tr><td></td>${kinds.map((k) => `<th scope="col">${escH(kindOf(k))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><p class="vd-tip-line" data-tipline aria-live="polite"></p>`;
+  }
+
+  /** The receipt, full size: what this is and the one move on top, then each finding as a card under its label. */
+  function receipt(M) {
+    const R = M.receipt;
+    const sec = (label, body, cls) => body ? `<section class="vd-sec ${cls || ''}"><h2 class="vd-part">${label}</h2>${body}</section>` : '';
+    const anyBroke = R.lines.some((l) => l.status === 'broke');
+    const head = `<header class="vd-head"><span class="vd-verdict${anyBroke ? ' broke' : ''}" aria-hidden="true">${anyBroke ? 'Broke' : 'All held'}</span><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1>`
+      + `<p class="vd-sub">${escH(M.closer || '')}${M.stopped ? ' Stopped before the end.' : ''}</p>${plate(M)}${moves(M)}</header>`;
+    const card = (c, size) => {
+      const pic = c.status === 'fixed' ? '' : liveShot(M, c);
+      const pair = /class="vd-shot[^"]*pair/.test(pic);
+      const two = c.before ? `<dl class="vd-ba"><div><dt>Before the fix</dt><dd>${escH(c.before)}</dd></div><div><dt>After the fix</dt><dd>${escH(c.after)}</dd></div></dl>` : '';
+      return `<article class="vd-card ${size} ${c.status}${pic ? '' : ' bare'}${pair && size === 'big' ? ' wide' : ''}" id="vd-n-${c.n}" data-n="${c.n}">${pic ? `<div class="vd-pic">${pic}</div>` : ''}`
+        + `<div class="vd-txt">${stamp(c.again ? 'still' : c.status)}<h3 class="vd-card-h">${escH(c.headline)}</h3>`
+        + `<p class="vd-did">${escH(c.words)}.</p>${two}<p class="rt-label vd-test">${escH(c.title)}</p></div></article>`;
+    };
+    const of = (st) => R.lines.filter((c) => c.status === st);
+    const broke = of('broke').map((c) => card(c, 'big')).join('');
+    const fixed = of('fixed').map((c) => card(c, 'small')).join('');
+    const look = of('look').map((c) => card(c, 'small')).join('');
+    const foot = [M.problem, ...(M.left || []), R.leftRows].filter(Boolean);
+    return head + sec('Broke', broke) + sec('Fixed', fixed ? `<div class="vd-grid">${fixed}</div>` : '') + sec('Worth a look', look ? `<div class="vd-grid">${look}</div>` : '')
+      + sec('What Vandal tried', triedGrid(M), 'vd-tried-sec')
+      + (foot.length ? `<footer class="vd-foot">${foot.map((x) => `<p>${escH(x)}</p>`).join('')}</footer>` : '');
   }
 
   // ---------- the screen ----------
 
   /** The app live, one typed line, the ledger under it. Done: the receipt, screenshots in it. */
   function view(M, T) {
-    if (M.phase === 'idle') return `<div class="vd vd-ledger">${backLink(M)}${idle(M)}</div>`;
-    if (M.phase === 'refused') return `<div class="vd vd-ledger">${backLink(M)}${refused(M)}</div>`;
+    if (M.phase === 'idle') return `<div class="vd vd-ledger">${idle(M)}</div>`;
+    if (M.phase === 'refused') return `<div class="vd vd-ledger">${refused(M)}</div>`;
     if (M.phase === 'running' || M.phase === 'starting') {
       return `<div class="vd vd-ledger working"><div class="vd-top"><p class="rt-label rec"><i class="dot"></i>Vandal · live</p><div data-k="tally">${tallyOf(M)}</div>${moveBtn(M)}</div><h1 class="vd-h3">${escH(M.headline)}</h1>`
         + `<div class="vd-frame" data-k="app">${liveApp(M, T)}</div>`
         + `<div data-k="now">${nowLine(M, 'typed')}</div>`
         + `<ol class="vd-ledger-rows" data-k="rows">${ledgerRows(M)}</ol></div>`;
     }
-    return `<div class="vd vd-ledger done">${backLink(M)}${slip(M)}${moves(M)}${M.problem ? `<p class="vd-left">${escH(M.problem)}</p>` : ''}${leftLine(M)}</div>`;
+    return `<div class="vd vd-ledger done">${receipt(M)}</div>`;
   }
 
   // ---------- in the window ----------
@@ -258,8 +347,31 @@
           else { b.disabled = false; say('move', (r && r.error) || 'It could not be sent.'); }
         }
       });
-      root.querySelectorAll('.vd-shot.is-live').forEach(holdToPlay);
+      root.querySelectorAll('.vd-shot').forEach((fig) => {
+        const open = () => { const M = model(A), c = M.receipt && M.receipt.lines.find((x) => String(x.n) === fig.dataset.shot); if (c) openViewer(M, c, fig); };
+        fig.addEventListener('click', open);
+        fig.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); open(); } });
+      });
+      // What Vandal tried: a held cell reads its line; broke and worth a look go to their card and ring it.
+      const tipLine = root.querySelector('[data-tipline]');
+      root.querySelectorAll('.vd-cell[data-said]').forEach((cell) => {
+        const show = () => { if (tipLine) tipLine.textContent = cell.dataset.said; };
+        cell.addEventListener('focus', show);
+        cell.addEventListener('pointerenter', show);
+        if (cell.dataset.to) cell.addEventListener('click', (e) => {
+          const card = root.querySelector(`#vd-n-${cell.dataset.to}`);
+          if (!card) return;
+          e.preventDefault();
+          card.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' });
+          card.classList.remove('rung'); void card.offsetWidth; card.classList.add('rung');
+          setTimeout(() => card.classList.remove('rung'), 1800);
+        });
+      });
+      layAll();
     }
+    // The plate's lines, laid out again when the width changes.
+    const layAll = () => root.querySelectorAll('.vd-calls').forEach(lay);
+    addEventListener('resize', () => { clearTimeout(layAll.t); layAll.t = setTimeout(layAll, 120); });
     /** Share: the picture they are about to post (Stamped first, the other designs one press away), the post's
         words to edit, then X, Copy or Save. Nothing is chosen for them and nothing is remembered. */
     function openShare(M) {
@@ -330,32 +442,113 @@
     load();
   }
 
-  /** Held, it plays the seconds before the moment, as they were; let go, it is the moment again. */
-  function holdToPlay(fig) {
-    let frames = [];
-    try { frames = JSON.parse(fig.dataset.frames || '[]'); } catch (e) { frames = []; }
-    if (!frames.length) return;
-    const play = fig.querySelector('.vd-play'), still = fig.querySelector('.vd-still');
-    let timers = [], warm = false;
-    const preload = () => { if (warm) return; warm = true; for (const [src] of frames) { const i = new Image(); i.src = src; } };
-    const stop = () => { timers.forEach(clearTimeout); timers = []; play.hidden = true; still.style.visibility = ''; fig.classList.remove('playing'); };
-    const start = (e) => {
-      if (e && e.button > 0) return;
-      if (e && e.cancelable) e.preventDefault();
-      stop(); preload();
-      fig.classList.add('playing');
+  /** Plays the seconds before the moment into `play`, over `still`; `done` when it rests on the moment again. */
+  function player(frames, play, still, ms) {
+    let timers = [];
+    const stop = () => { timers.forEach(clearTimeout); timers = []; play.hidden = true; still.style.visibility = ''; };
+    const start = (done) => {
+      stop();
       play.src = frames[0][0]; play.hidden = false; still.style.visibility = 'hidden';
       for (const [src, t] of frames.slice(1)) timers.push(setTimeout(() => { play.src = src; }, t));
-      timers.push(setTimeout(stop, Number(fig.dataset.ms || 2600) + 250));
+      timers.push(setTimeout(() => { stop(); if (done) done(); }, Number(ms || 2600) + 250));
     };
-    fig.addEventListener('pointerenter', preload);
-    fig.addEventListener('pointerdown', start);
-    fig.addEventListener('pointerup', stop);
-    fig.addEventListener('pointerleave', stop);
-    fig.addEventListener('pointercancel', stop);
-    fig.addEventListener('contextmenu', (e) => e.preventDefault());
-    fig.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); start(); } });
-    fig.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') stop(); });
+    return { start, stop };
+  }
+  const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /** The plate's lines laid out so none crosses a name (as the spec sheet's lay): a name runs right from its line,
+      or hangs left of it near the plate's right edge, and sits on a row below every line its words pass over,
+      so a line never runs through a name; two names on one row never overlap. Always ends: a name that would
+      pass over a line which passes over it in turn is cut short with an ellipsis instead. */
+  function lay(calls) {
+    const W = calls.clientWidth;
+    if (!W) return;
+    const it = [...calls.querySelectorAll('.vd-call')].map((c) => {
+      c.style.maxWidth = ''; c.classList.remove('right');
+      const x = parseFloat(c.style.getPropertyValue('--x')) / 100 * W, w = Math.min(c.scrollWidth + 14, W);
+      return { c, line: c.previousElementSibling, x, w, right: false, a: x, b: Math.min(W, x + w), row: 0 };
+    });
+    const over = (p, q) => q.x >= p.a - 4 && q.x <= p.b + 4;
+    // A name runs right from its line; one that would run off the edge hangs left instead, but only over open
+    // plate (no other line under it), else it is cut short. So no two names ever sit over each other's lines.
+    for (const p of it) if (p.x + p.w > W && p.x - p.w >= 0) {
+      const a = p.x - p.w;
+      if (!it.some((q) => q !== p && q.x >= a - 4 && q.x <= p.x + 4)) Object.assign(p, { right: true, a, b: p.x });
+    }
+    for (let k = 0, moved = true; moved && k < it.length * 3; k++) {
+      moved = false;
+      for (const p of it) {
+        let row = 0;
+        for (const q of it) if (q !== p && over(p, q)) row = Math.max(row, q.row + 1);
+        for (const q of it) if (q !== p && q.row === row && !(p.b < q.a - 8 || p.a > q.b + 8) && q.x < p.x) row = Math.max(row, q.row + 1);
+        if (row !== p.row) { p.row = row; moved = true; }
+      }
+    }
+    for (const p of it) {
+      for (const e of [p.c, p.line]) e.style.setProperty('--row', String(p.row));
+      p.c.classList.toggle('right', p.right);
+      p.c.style.maxWidth = `${Math.max(24, p.b - p.a)}px`;
+    }
+    calls.style.setProperty('--rows', String(Math.max(0, ...it.map((p) => p.row)) + 1));
+  }
+
+  /** The pictures, large, over the page: Before and When it broke side by side, with a quiet "Play the moment,
+      slowed" that plays the seconds between them at half speed, once; else the one screenshot at full size.
+      Esc, Close or a click outside closes it, and focus goes back to the picture. */
+  function openViewer(M, c, from) {
+    if (document.querySelector('.vd-view')) return;
+    const frames = c.live && c.live.frames ? c.live.frames.map((f) => [file(M, f.file), f.t]) : [];
+    const bracket = (x) => x ? `<i class="vd-press" style="${at(x)}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '';
+    const brackets = bracket(c.press), beforeSrc = c.status === 'broke' ? beforeOf(M, c) : null;
+    const marks = (c.made || []).map((b) => `<i class="vd-made" style="${at(b)}" aria-hidden="true"></i>`).join('')
+      + (c.where ? `<i class="vd-where" style="${at(c.where)}" aria-hidden="true"></i>` : brackets);
+    const cap = captions(c), capLine = (x) => x ? `<p class="vd-cap">${x}</p>` : '';
+    const ar = c.width && c.height ? c.width / c.height : 1.6;
+    const pic = (src, alt, extra) => `<div class="vd-view-pic" style="aspect-ratio:${ar.toFixed(4)}"><img class="vd-still" alt="${escH(alt)}" src="${src}">${extra || ''}</div>`;
+    const pair = !!beforeSrc;
+    const box = document.createElement('div');
+    box.className = 'vd-view' + (pair ? ' pair' : '');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', c.headline);
+    box.innerHTML = `<div class="vd-view-in" style="--ar:${(pair ? ar * 2 : ar).toFixed(4)}"><div class="vd-view-top">${stamp(c.again ? 'still' : c.status)}<p class="vd-view-h">${escH(c.headline)}</p><button class="rt-btn" type="button" data-view="close">Close</button></div>`
+      + (pair ? `<div class="vd-view-two"><div><p class="vd-lab">Before</p>${pic(beforeSrc, 'Before', bracket(c.beforeStill ? c.beforePress : c.press))}${capLine(cap.before)}</div><div><p class="vd-lab">When it broke</p>${pic(file(M, c.still), 'When it broke', `${marks}<img class="vd-play" alt="" hidden>${c.live && c.live.clip ? '<video class="vd-clip" muted playsinline preload="auto" hidden></video>' : ''}`)}${capLine(cap.broke)}</div></div>`
+        : pic(file(M, c.still), c.headline, marks) + capLine(cap.single))
+      + (frames.length ? '<p class="vd-view-cap"><button class="rt-quiet" type="button" data-view="play">Play the moment, slowed</button></p>' : '')
+      + '</div>';
+    document.body.appendChild(box);
+    let stopPlay = () => {};
+    if (frames.length) {
+      const btn = box.querySelector('[data-view="play"]'), right = box.querySelectorAll('.vd-view-pic')[1];
+      const still = right.querySelector('.vd-still'), video = right.querySelector('.vd-clip'), play = right.querySelector('.vd-play');
+      const done = () => { box.classList.remove('playing'); btn.textContent = 'Play the moment, slowed'; btn.disabled = false; };
+      btn.onclick = () => {
+        btn.disabled = true; btn.textContent = 'Playing at half speed…'; box.classList.add('playing');
+        if (video) {
+          video.src = file(M, c.live.clip);
+          const end = () => { video.hidden = true; still.style.visibility = ''; done(); };
+          video.onended = end; video.onerror = end;
+          video.hidden = false; still.style.visibility = 'hidden';
+          video.currentTime = 0; video.playbackRate = 0.5;
+          const p = video.play(); if (p && p.catch) p.catch(end);
+          stopPlay = () => { video.pause(); end(); };
+        } else {
+          // No clip: the frames themselves, at half speed.
+          const P = player(frames.map(([src, t]) => [src, t * 2]), play, still, (c.live.ms || 2600) * 2);
+          P.start(done); stopPlay = () => { P.stop(); done(); };
+        }
+      };
+    }
+    const close = () => { stopPlay(); box.remove(); removeEventListener('keydown', key, true); if (from && from.isConnected) from.focus({ preventScroll: true }); };
+    const key = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      // Focus stays inside while it is open.
+      if (e.key === 'Tab') { const all = [...box.querySelectorAll('button')]; const i = all.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === all.length - 1) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); } }
+    };
+    addEventListener('keydown', key, true);
+    box.addEventListener('click', (e) => { if (e.target === box) close(); });
+    box.querySelector('[data-view="close"]').onclick = close;
+    box.querySelector('[data-view="close"]').focus({ preventScroll: true });
   }
 
   const api = { model, view, tallyLine, mount };

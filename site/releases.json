@@ -16,7 +16,9 @@
         "Your tests, sessions and videos are laid out like a contact sheet of film, each with its picture and how it went printed under it. On each screen the one thing to do next is ringed.",
         "Demos is now called Show. Everything in it works as before.",
         "Sessions shows only the project you picked, and every test shows the length of its own video, the same on every screen.",
-        "The page that shows a fix never says it is fixed when your app wasn't running to check it."
+        "The page that shows a fix never says it is fixed when your app wasn't running to check it.",
+        "Vandal's results read in one look: what broke stamped at the top, how many tries held, a picture from before and from the moment it broke with the spot marked, and every try on every test in one grid.",
+        "New: Paste a link. Give Vandal the address of your app and it starts from there, with nothing set up first."
       ]
     },
     {

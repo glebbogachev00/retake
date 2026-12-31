@@ -1994,12 +1994,24 @@ watchCmd
   .argument("[project]", "a project (watch/<project>/, or the one the window shows); with only one project, that one")
   .option("--retry", "after a fix: try again only what broke last time; each line comes back Fixed or Broke", false)
   .option("--fix-all", "send every broken line of the last run to the agent as one fix request (Fix all) — only when the person asks", false)
+  .option("--link <url>", "an app's address instead of a project: its tests if the workspace has them, else Retake writes the ones that type and press first; only on this computer or a test space")
   .description("let Vandal loose on a project: each test's happy path once, then what people really do just off it (a second press, a reload, Back, 540-character and awkward names, no waiting); keeps only what broke, and ends on a receipt")
-  .action(async (which: string | undefined, opts: { retry: boolean; fixAll: boolean }) => {
-    const { letLoose, retryBroke, fixAll, describeState } = await import("./ext/vandal.js");
+  .action(async (which: string | undefined, opts: { retry: boolean; fixAll: boolean; link?: string }) => {
+    const { letLoose, retryBroke, fixAll, describeState, readState } = await import("./ext/vandal.js");
     const { listProjects } = await import("./watch/projects.js");
     const { readWindow } = await import("./ui/guard.js");
     const root = process.cwd();
+    if (opts.link) {
+      const { writeThenLoose } = await import("./ext/vandal-link.js");
+      let stop = false;
+      for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { stop = true; });
+      const l = await writeThenLoose({ root, outRoot: watchOut(root), url: opts.link, ui: process.env.RETAKE_UI || readWindow(root) || false, log: say, stopped: () => stop });
+      const s = l.project ? readState(watchOut(root), l.project) : null;
+      if (s) for (const x of describeState(s)) say(x);
+      if (l.phase === "nothing" || l.phase === "failed") process.exitCode = 1;
+      else if (s?.tally.broke) process.exitCode = 2;
+      return;
+    }
     const projects = listProjects(root);
     const project = which ?? (projects.length === 1 ? projects[0].id : null);
     if (!project) throw new Error(projects.length ? `which project? ${projects.map((p) => p.id).join(", ")}` : "no projects yet: a project is a folder of journeys under watch/");

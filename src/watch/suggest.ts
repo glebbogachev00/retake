@@ -100,6 +100,33 @@ const FACTS_SCRIPT = String.raw`(() => {
     const search = f.getAttribute("role") === "search" || fields.some((x) => x.type === "search") || (method === "get" && fields.length === 1);
     return { selector: sel(f) || "form", method, fields, submit, signIn: password && fields.length <= 3, search };
   });
+  // A text box outside any <form>, as most apps built with script have them ("Say it however it comes out.",
+  // then Capture): with the press beside it, the last button with words in the nearest box holding both, it is
+  // a form like any other, so a journey can type and press as a person would. Never a find box, never a press
+  // that signs out, deletes, clears or undoes.
+  const leave = /sign ?out|log ?out|delete|remove|cancel|clear|undo/i;
+  for (const i of Array.from(document.querySelectorAll("textarea, input")).filter((x) => vis(x) && !x.closest("form")).slice(0, 8)) {
+    if (forms.length >= 6) break;
+    const type = i.tagName === "TEXTAREA" ? "textarea" : (i.type || "text").toLowerCase();
+    if (!/^(text|textarea|email|url)$/.test(type) || /search|find/i.test([i.getAttribute("aria-label"), i.getAttribute("placeholder"), i.getAttribute("name"), i.id].join(" "))) continue;
+    let box = i.parentElement, b = null;
+    for (let k = 0; box && box !== document.body && k < 4 && !b; k++, box = box.parentElement) {
+      const bs = Array.from(box.querySelectorAll("button, [role=button]")).filter((x) => vis(x) && words(x) && !leave.test(words(x)) && sel(x));
+      b = bs[bs.length - 1] || null;
+    }
+    const s = sel(i);
+    if (!b || !s) continue;
+    // :has-text matches any button holding those words, a logo "capture." included: a class of its own, or the exact words.
+    // Its words as written, not as styled: a button set in capitals is still "Old", not "OLD".
+    const said = (b.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+    let bs = sel(b);
+    if (/:has-text/.test(bs)) {
+      const cls = Array.from(b.classList).map((c) => "button." + esc(c)).find(uniq);
+      bs = cls || (b.tagName.toLowerCase() + ':text-is("' + q(said) + '")');
+    }
+    forms.push({ selector: s, method: "post", fields: [{ selector: s, label: labelOf(i), type, name: i.getAttribute("name") || "", required: false }],
+      submit: { selector: bs, text: said }, signIn: false, search: false });
+  }
   const navEls = new Set(Array.from(document.querySelectorAll("nav a[href], header a[href], aside a[href], [role=navigation] a[href]")));
   const links = Array.from(document.querySelectorAll("a[href]")).filter(vis).map((a) => {
     let u; try { u = new URL(a.getAttribute("href"), location.href); } catch { return null; }
@@ -530,7 +557,9 @@ export function journeySource(p: Proposal, o: { origin: string; signInUrl?: stri
     `const seen = (page, text) => page.getByText(text).first().waitFor({ state: "visible", timeout: 10_000 }).then(() => true, () => false);`,
     ...(lands.size ? [
       `// One more of it than before: what was just sent landed.`,
-      `const grew = async (page, text, before) => { for (let i = 0; i < 20; i++) { if ((await page.getByText(text, { exact: true }).count()) > before) return true; await page.waitForTimeout(500); } return false; };`,
+      // What is typed into a box is not yet made: only the words on the page count, never a field still holding them.
+      `const shown = (page, text) => page.getByText(text, { exact: true }).and(page.locator(":not(textarea):not(input)")).count();`,
+      `const grew = async (page, text, before) => { for (let i = 0; i < 20; i++) { if ((await shown(page, text)) > before) return true; await page.waitForTimeout(500); } return false; };`,
     ] : []),
     ``,
     `export default async function (page, w, { signIn }) {`,
@@ -546,7 +575,7 @@ export function journeySource(p: Proposal, o: { origin: string; signInUrl?: stri
     for (let i = 0; i < steps.length; i++) {
       const s = steps[i];
       if (i === landsAt) {
-        lines.push(`  const before = await page.getByText(${js(made)}, { exact: true }).count();`, `  await page.click(${js((s as { selector: string }).selector)}, { timeout: 10_000 });`,
+        lines.push(`  const before = await shown(page, ${js(made)});`, `  await page.click(${js((s as { selector: string }).selector)}, { timeout: 10_000 });`,
           `  const landed = await grew(page, ${js(made)}, before);`, `  await w.result(landed, landed ? ${js("The test entry is there")} : ${js("The test entry did not appear")});`);
         break;
       }
@@ -580,7 +609,7 @@ export function journeySource(p: Proposal, o: { origin: string; signInUrl?: stri
     } else if (s.do === "reload") {
       lines.push(`  await page.reload();`, ...(next ? [] : [`  await w.result(true, "Loaded again");`]));
     } else if (s.do === "click" && lands.has(i)) {
-      lines.push(`  const before${i} = await page.getByText(${js(next!)}, { exact: true }).count();`, `  await page.click(${js(s.selector)}, { timeout: 10_000 });`,
+      lines.push(`  const before${i} = await shown(page, ${js(next!)});`, `  await page.click(${js(s.selector)}, { timeout: 10_000 });`,
         `  const landed${i} = await grew(page, ${js(next!)}, before${i});`, `  await w.result(landed${i}, landed${i} ? ${js("The test entry is there")} : ${js("The test entry did not appear")});`);
       i++;
       continue;
