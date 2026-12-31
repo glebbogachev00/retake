@@ -483,7 +483,10 @@ async function load(quiet) {
   D.waiting = D.waiting.map((it, i) => [it, i]).sort((a, b) => order.get(groupOf(a[0]).key) - order.get(groupOf(b[0]).key) || a[1] - b[1]).map(x => x[0]);
   if (window.retakeProject && D.projects.length && D.project) window.retakeProject.draw(D.projects, D.project.id, id => { project = id; V = { kind: 'item', at: 0 }; justSent = null; load(); });
   if (quiet) return before !== D.waiting.map(x => x.id).join();
+  // An address may name an item (#<its id>), so a link, or a still Retake takes of the page, opens on it.
+  const named = D.waiting.findIndex(x => '#' + x.id === location.hash);
   if (location.hash === '#decided' && D.decided.length) V = { kind: 'decided' };
+  else if (named >= 0) V = { kind: 'item', at: named };
   else V = { kind: 'item', at: Math.max(0, nextUndecided(-1)) };
   draw();
 }

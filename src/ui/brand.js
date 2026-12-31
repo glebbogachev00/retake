@@ -30,6 +30,9 @@
   }
 })();
 
+/** The project Watch shows: the one last opened, kept for both areas. An address may name it (?project=<id>), so
+    a link (or a still Retake takes of the page) opens on that project. */
+try { const q = new URLSearchParams(location.search).get('project'); if (q && /^[a-z0-9][a-z0-9-]{0,63}$/.test(q)) localStorage.setItem('retake-project', q); } catch (e) {}
 /** The project Watch shows: the one last opened, kept for both areas. */
 window.retakeProject = {
   get() { try { return localStorage.getItem('retake-project'); } catch (e) { return null; } },
