@@ -10,7 +10,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { chromium, type Page } from "playwright";
-import { addItem, describeDecisions, isWaiting, listItems, mediaPath, readNewItem, sendDecisions, shortOf, slugOf, unreadSends, waitForSend } from "../src/approve/store.js";
+import { type NewItem, addItem, describeDecisions, isWaiting, listItems, mediaPath, readNewItem, sendDecisions, shortOf, slugOf, unreadSends, waitForSend } from "../src/approve/store.js";
 import { approveRoutes } from "../src/ui/approve-routes.js";
 import { checkRequest, readBodyLimited, MAX_BODY } from "../src/ui/guard.js";
 import { watchRoutes } from "../src/ui/watch-routes.js";
@@ -86,7 +86,7 @@ test("an item file's media paths are read relative to the file", () => {
   const { root, made } = workspace();
   const f = path.join(made, "item.json");
   fs.writeFileSync(f, JSON.stringify({ title: "Rooms", what: "Chips.", media: [{ path: "rooms.png", caption: "Phone" }, "page"] }));
-  const it = addItem(root, readNewItem(f));
+  const it = addItem(root, readNewItem(f) as NewItem);
   assert.deepEqual(it.media, [{ file: "rooms.png", caption: "Phone" }, { file: "page/index.html" }]);
 });
 
@@ -125,8 +125,8 @@ test("Send writes each decision into its item, a change needs a comment and neve
   assert.throws(() => sendDecisions(root, [{ id: a.id, verdict: "change", comment: "x" }]), /already decided/);
 
   const said = describeDecisions(root);
-  assert.match(said, /Approved \(1\):\n- Today opens on what is next \[[a-z-]+\] — chose: The whole day/);
-  assert.match(said, /Needs a change \(1\):\n- Rooms: filter by size \[[a-z-]+\]\n/);
+  assert.match(said, /Kept \(1\):\n- Today opens on what is next \[[a-z-]+\] — chose: The whole day/);
+  assert.match(said, /Asked to retake \(needs a change\) \(1\):\n- Rooms: filter by size \[[a-z-]+\]\n/);
   assert.ok(said.includes(`Their words: """${words}"""`), "the comment, word for word");
   assert.match(said, /Left for later[^\n]*\n- Bookings: a plainer heading/);
   assert.match(said, /act on them as their feedback/);
@@ -135,7 +135,7 @@ test("Send writes each decision into its item, a change needs a comment and neve
   assert.equal(await waitForSend(root, 0.2, 50), false, "nothing new: the wait runs out");
   // Next time, the later item is decided too.
   sendDecisions(root, [{ id: c.id, verdict: "approved" }]);
-  assert.match(describeDecisions(root), /New from the person[\s\S]*Approved \(1\):\n- Bookings: a plainer heading/);
+  assert.match(describeDecisions(root), /New from the person[\s\S]*Kept \(1\):\n- Bookings: a plainer heading/);
   assert.equal(listItems(root).filter(isWaiting).length, 0);
 });
 
@@ -167,15 +167,15 @@ test("the project screen: \"3 to approve\" is the headline and Review the one ma
   calm.story = { ...calm.story, broke: [], different: [] };
   const mains = (page: Page) => page.$$eval(".home .side .rt-btn.go", (els) => els.map((e) => (e.textContent ?? "").trim()));
   try {
-    for (const [n, want] of [[3, "3 to approve"], [1, "1 to approve"]] as const) {
+    for (const [n, want] of [[3, "Screening · 3 to look at"], [1, "Screening · 1 to look at"]] as const) {
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
       await serveWindow(page, { extra: { ...calm, toApprove: n } });
       await page.goto(`${BASE}/watch`);
       await page.waitForSelector('[data-part="approve"]');
       assert.equal((await page.locator('[data-part="approve"] .ins-none').textContent())!.trim(), want, "the headline");
       assert.equal(await page.getByText("Nothing needs you").count(), 0, "never Nothing needs you while items wait");
-      assert.deepEqual(await mains(page), ["Review"], "Review is the one main move");
-      assert.equal(await page.getAttribute("#approve", "href"), "/watch/approve");
+      assert.deepEqual(await mains(page), ["Open Screening"], "Open Screening is the one main move");
+      assert.equal(await page.getAttribute("#approve", "href"), "/watch/screening");
       await page.close();
     }
     // Something broke: that stays the headline, and the approve row is one quiet row.
@@ -183,10 +183,10 @@ test("the project screen: \"3 to approve\" is the headline and Review the one ma
     await serveWindow(page, { extra: { toApprove: 3 } });
     await page.goto(`${BASE}/watch`);
     await page.waitForSelector('.ins-row[data-part="approve"]');
-    assert.equal((await page.locator('[data-part="approve"] .ins-name').textContent())!.trim(), "3 to approve");
-    assert.deepEqual(await page.locator('[data-part="approve"] a, [data-part="approve"] button').allTextContents(), ["Review"], "one move");
+    assert.equal((await page.locator('[data-part="approve"] .ins-name').textContent())!.trim(), "Screening · 3 to look at");
+    assert.deepEqual(await page.locator('[data-part="approve"] a, [data-part="approve"] button').allTextContents(), ["Open Screening"], "one move");
     assert.equal(await page.locator('[data-part="approve"] .rt-btn.go').count(), 0, "quiet while something broke");
-    assert.ok(!(await mains(page)).includes("Review"));
+    assert.ok(!(await mains(page)).includes("Open Screening"));
     await page.close();
     const none = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await serveWindow(none, { extra: { ...calm, toApprove: 0 } });
@@ -231,6 +231,7 @@ test("the page: one item at a time, its place always in view, the question first
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(`${srv.url}/watch/approve`);
     await page.waitForSelector("#item");
+    assert.equal(new URL(page.url()).pathname, "/watch/screening", "the old address leads to Screening");
     // One item: its title, its line, what to look at, its media, and the three choices.
     assert.equal(await page.locator("#item").count(), 1);
     assert.equal(await page.textContent("h1"), "Rooms: filter by size");
@@ -238,7 +239,7 @@ test("the page: one item at a time, its place always in view, the question first
     assert.equal(await page.locator("video[controls][muted]").count(), 1, "the video plays inline, muted, with controls");
     assert.equal(await page.getAttribute("video", "src"), `/approve-files/${a.id}/rooms.mp4`);
     assert.equal(await page.locator("figure img").count(), 1);
-    assert.deepEqual(await txt(page, ".moves button"), ["ApproveA", "ChangeC", "LaterL"]);
+    assert.deepEqual(await txt(page, ".moves button"), ["KeepK", "Retake itR", "LaterL"]);
     assert.equal(await page.locator("#of").count(), 0, "no count: the rail shows where you are");
     assert.equal(await page.locator('.place button[aria-current="true"] .nm').textContent(), "Rooms");
     assert.deepEqual(await txt(page, ".place button .nm"), ["Rooms", "Today opens", "Bookings"], "short names, whole words");
@@ -246,17 +247,17 @@ test("the page: one item at a time, its place always in view, the question first
     // The rail is the page's own, as approved: it scrolls with the page, and every item keeps its name.
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#place")!).position), "static");
 
-    // Approve moves to the next undecided item, and its dot fills green.
-    await page.keyboard.press("a");
+    // Keep moves to the next undecided item, and its dot fills green.
+    await page.keyboard.press("k");
     await h1(page, "Today opens on what is next");
     assert.equal(await page.locator('.place button[aria-current="true"] .nm').textContent(), "Today opens");
     assert.deepEqual(await dots(page), ["approved", "none", "none"]);
     // The question sits right under the line, before the media, and each answer is its own Approve.
     assert.ok(await page.evaluate(`!!(document.querySelector(".what").compareDocumentPosition(document.querySelector("#ask")) & 4) && !!(document.querySelector("#ask").compareDocumentPosition(document.querySelector(".media")) & 4)`), "line, question, media");
-    assert.deepEqual(await txt(page, "#ask button"), ["Approve: The whole day1", "Approve: Tomorrow's first booking2"]);
-    assert.deepEqual(await txt(page, ".moves button"), ["ChangeC", "LaterL"], "no Approve-then-pick");
-    // Change opens below the question and never covers it.
-    await page.keyboard.press("c");
+    assert.deepEqual(await txt(page, "#ask button"), ["Keep: The whole day1", "Keep: Tomorrow's first booking2"]);
+    assert.deepEqual(await txt(page, ".moves button"), ["Retake itR", "LaterL"], "no Keep-then-pick");
+    // Retake it opens below the question and never covers it.
+    await page.keyboard.press("r");
     await page.waitForSelector("#note:focus");
     const under = await page.evaluate(`(() => { const q = document.querySelector("#ask").getBoundingClientRect(), bar = document.querySelector("#bar").getBoundingClientRect(), pl = document.querySelector("#place").getBoundingClientRect(), n = document.querySelector("#note").getBoundingClientRect(); return { top: q.top >= pl.bottom - 1, bottom: q.bottom <= bar.top + 1, note: n.bottom <= bar.top + 1 && n.top >= q.bottom }; })()`);
     assert.deepEqual(under, { top: true, bottom: true, note: true }, "the question whole, the box under it, nothing under the bar");
@@ -268,14 +269,14 @@ test("the page: one item at a time, its place always in view, the question first
     await h1(page, "Bookings: a plainer heading");
     assert.equal(await page.locator("figure").count(), 1, "a wording change too is shown as a picture of where it reads");
     assert.deepEqual(await dots(page), ["approved", "approved", "none"]);
-    await page.keyboard.press("c");
+    await page.keyboard.press("r");
     const words = "Say “Your bookings”, and keep the count beside it.";
     await page.fill("#note", words);
     await page.click("#saveChange");
     // Every item drafted: one move.
     await page.waitForSelector("#sendBtn");
     assert.equal(await page.textContent("#sendBtn"), "Send 3 decisions");
-    assert.deepEqual(await txt(page, "#send .line .v"), ["Approved", "Approved · The whole day", "Change requested"]);
+    assert.deepEqual(await txt(page, "#send .line .v"), ["Kept", "Kept · The whole day", "Retake asked"]);
     assert.deepEqual(await txt(page, "#send .line q"), [words]);
     assert.equal(listItems(root).filter(isWaiting).length, 3, "nothing is sent before Send");
 
@@ -291,7 +292,7 @@ test("the page: one item at a time, its place always in view, the question first
     await page.keyboard.press("l");
     await page.waitForSelector("#sendBtn");
     assert.equal(await page.textContent("#sendBtn"), "Send 2 decisions · 1 for later");
-    assert.deepEqual(await txt(page, "#send .line .v"), ["Later", "Approved · The whole day", "Change requested"]);
+    assert.deepEqual(await txt(page, "#send .line .v"), ["Later", "Kept · The whole day", "Retake asked"]);
     // A reload keeps the drafts: nothing is lost before Send.
     await page.reload();
     await page.waitForSelector(".place");
@@ -311,8 +312,8 @@ test("the page: one item at a time, its place always in view, the question first
     await page.waitForSelector("#decided");
     assert.deepEqual(await txt(page, "#decided .t"), ["Today opens on what is next", "Bookings: a plainer heading"]);
     assert.equal(await page.locator("#decided details[open]").count(), 0, "closed to start with");
-    assert.match((await txt(page, "#decided .v"))[0], /^Approved · The whole day · \d+ \w{3}, \d\d:\d\d$/);
-    assert.match((await txt(page, "#decided .v"))[1], /^Change requested · /);
+    assert.match((await txt(page, "#decided .v"))[0], /^Kept · The whole day · \d+ \w{3}, \d\d:\d\d$/);
+    assert.match((await txt(page, "#decided .v"))[1], /^Retake asked · /);
     await page.click("#decided summary >> nth=0");
     assert.ok(await page.locator("#decided details[open] img").isVisible());
     await page.click("#decided summary >> nth=1");
@@ -379,7 +380,7 @@ test("at 390 and 1440, light and dark, nothing spills sideways and the three cho
       assert.equal(dark(m.bg), scheme === "dark", `${tag}: the page follows the Mac (${m.bg})`);
       assert.equal(dark(m.ink), scheme === "light", `${tag}: the words follow the Mac (${m.ink})`);
       // The comment box opens inside the window too.
-      await page.keyboard.press("c");
+      await page.keyboard.press("r");
       await page.waitForSelector("#note");
       const note = await page.locator("#note").boundingBox();
       assert.ok(note && note.x >= 0 && note.x + note.width <= width, `${tag}: the comment box spills`);
@@ -395,7 +396,10 @@ test("the agent's tools are there, say when to use them, and are named in what a
   assert.match(add, /one item per decision/);
   assert.match(tools, /short: z\.string\(\)\.optional\(\)\.describe\("give it: 1–3 words/);
   assert.match(add, /Every item needs at least one picture/);
-  assert.match(add, /a wording or setting change included/);
+  assert.match(add, /the default is a still: give `\{ url, width \}`/);
+  assert.match(add, /A video only where the change is motion or behaviour a still can't show/);
+  assert.match(add, /wording or setting change included/i);
+  assert.match(add, /Screening/);
   assert.match(add, /Never use this for a question that blocks you right now: that is `ask`/);
   assert.match(get, /word for word/);
   assert.match(get, /act on them as their feedback/);
@@ -404,6 +408,7 @@ test("the agent's tools are there, say when to use them, and are named in what a
     const t = fs.readFileSync(path.join(import.meta.dirname, "..", f), "utf8");
     assert.match(t, /`to_approve`/, f);
     assert.match(t, /`approvals`/, f);
-    assert.match(t, /retake approve/, f);
+    assert.match(t, /retake screening/, f);
+    assert.match(t, /Screening/, f);
   }
 });
