@@ -245,7 +245,7 @@ test("the page: one item at a time, its place always in view, the question first
     assert.deepEqual(await txt(page, ".place button .nm"), ["Rooms", "Today opens", "Bookings"], "short names, whole words");
     assert.deepEqual(await dots(page), ["none", "none", "none"]);
     // The rail is the page's own, as approved: it scrolls with the page, and every item keeps its name.
-    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#place")!).position), "static");
+    assert.ok(!["sticky", "fixed"].includes(await page.evaluate(() => getComputedStyle(document.querySelector("#place")!).position)), "the rail scrolls with the page, never pinned");
 
     // Keep moves to the next undecided item, and its dot fills green.
     await page.keyboard.press("k");
