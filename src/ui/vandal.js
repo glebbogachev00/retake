@@ -92,14 +92,23 @@
   const liveApp = (M, T) => M.now && M.now.session
     ? `<img class="vd-app" alt="The app, live" data-session="${escH(M.now.session)}"${framing(M.now.frame)} src="/api/watch/${encodeURIComponent(M.now.session)}/live.mjpg?t=${encodeURIComponent(T || '')}">`
     : `<span class="vd-app vd-app-wait">${escH(M.phase === 'starting' ? 'Opening the app…' : 'Opening the next one…')}</span>`;
+  /** A framing shifted the least so a box sits inside it, with a little room; the same size, so both stills of a
+      finding stay at one zoom. */
+  function toward(f, b) {
+    if (!f || !b) return f;
+    const w = f.width, pad = 0.02;
+    const axis = (at, lo, len) => (lo >= at && lo + len <= at + w) ? at : Math.min(Math.max(0, len + 2 * pad > w ? lo + len / 2 - w / 2 : lo - pad < at ? lo - pad : lo + len + pad - w), 1 - w);
+    return { ...f, x: axis(f.x, b.x, b.width), y: axis(f.y, b.y, b.height) };
+  }
   /** One finished still, framed the way the live view was, so the app reads at its own size; what was pressed
       and what one go made are marked only on the moment it broke. */
   function still(M, c, src, o) {
     o = o || {};
-    const f = c.frame && c.frame.width > 0 && c.frame.width < 1 ? c.frame : null;
+    const box = o.box !== undefined ? o.box : c.press;
+    // The journey's framing, moved (never zoomed) so what is marked on this still is inside it.
+    const f = toward(c.frame && c.frame.width > 0 && c.frame.width < 1 ? c.frame : null, (o.marks && c.where) || (o.press && box) || null);
     const fit = framing(f);
     const inFrame = (b) => (f ? { x: (b.x - f.x) / f.width, y: (b.y - f.y) / f.width, width: b.width / f.width, height: b.height / f.width } : b);
-    const box = o.box !== undefined ? o.box : c.press;
     const p = o.press && box ? inFrame(box) : null;
     const wh = o.marks && c.where ? inFrame(c.where) : null;
     // A duplicate: a faint outline on just the rows that one go made, so the picture counts what the line says.
@@ -133,7 +142,7 @@
     const control = q ? (typing ? `typed into ${escH(q[0])}` : `${escH(q[0])} pressed`) : (typing ? 'the field it typed into' : 'what it pressed');
     const pressed = c.press ? (c.pressFrom === 'last' ? `<b>Marked:</b> the last press` : `<b>Marked:</b> ${control}`) : '';
     const beforeMarked = c.beforeStill ? (c.beforePress ? `<b>Marked:</b> ${control}, just before` : 'Just before Vandal acted') : '';
-    const where = c.where ? `<b>In red:</b> ${c.expected ? `it should show “${escH(c.expected.replace(/[.\s]+$/, ''))}”` : 'what its check looked at'}` : '';
+    const where = c.where ? `<b>In red:</b> ${c.expected ? `it should show “${escH(c.expected.replace(/[.\s]+$/, ''))}”` : c.shape === 'long-input' ? 'where the 540 characters came back shorter' : 'what its check looked at'}` : '';
     const earlier = c.live && c.live.ms ? `${(c.live.ms / 1000).toFixed(1)} s earlier` : '';
     return { before: c.beforeStill ? beforeMarked : (pressed || earlier), broke: where || pressed, single: where || pressed };
   }

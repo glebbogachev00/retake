@@ -462,6 +462,9 @@ test("the live picture is framed on where things happen, with room so no word is
   // Where it broke, when the failing check's element was on screen: outlined in red, said under the picture.
   const st2 = stateOf([attempt(1, "reload-midway", "broke", { words: "Reloading while “Undo” is still thinking", note: "After the reload, step 3 broke. It promised “The slip is back in the box” and showed this: Still on the board.", still: "r/s.png", width: 2560, height: 1600, press: { x: 0.6, y: 0.2, width: 0.1, height: 0.05 }, pressFrom: "control", where: { x: 0.1, y: 0.5, width: 0.4, height: 0.1 }, live: { clip: "r/live.mp4", frames: [{ file: "r/live/001.jpg", t: 0 }], ms: 2600 } })]);
   const d2 = V.view(V.model({ project: "shop", state: st2, receipt: receiptView(st2) }));
+  // A mark outside the journey's framing moves the framing (never the zoom) so it is in the picture.
+  const st4 = stateOf([{ ...st2.attempts[0], frame: fr, where: { x: 0.3, y: 0.05, width: 0.1, height: 0.05 } }]);
+  assert.match(V.view(V.model({ project: "shop", state: st4, receipt: receiptView(st4) })), /src="\/vandal-files\/shop\/r\/s\.png"[^>]*style="position:absolute;width:200\.000%;height:200\.000%;left:-40\.000%;top:-6\.000%/);
   // With the screen just before the try acted kept, Before is that, its control bracketed where it was then.
   const st3 = stateOf([{ ...st2.attempts[0], beforeStill: "r/before@2x.png", beforePress: { x: 0.5, y: 0.5, width: 0.1, height: 0.05 } }]);
   const d3 = V.view(V.model({ project: "shop", state: st3, receipt: receiptView(st3) }));

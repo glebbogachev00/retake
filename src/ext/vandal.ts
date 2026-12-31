@@ -643,13 +643,15 @@ export function newRows<T extends { sig: string }>(before: string[], after: T[])
 }
 
 const LONG_CHECK = `(probe, full) => {
-  const out = { sideways: document.documentElement.scrollWidth > innerWidth + 2, spills: 0, shown: 0, cut: false };
-  for (const f of document.querySelectorAll('input, textarea')) { const v = f.value || ''; if (v.startsWith(probe) && v.length < full.length) out.cut = true; }
+  const out = { sideways: document.documentElement.scrollWidth > innerWidth + 2, spills: 0, shown: 0, cut: false, cutAt: null };
+  // Where it came back shorter, as shares of the screen, when it is on it: the receipt outlines it in red.
+  const mark = (el) => { if (out.cutAt) return; const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight) out.cutAt = { x: r.left / innerWidth, y: r.top / innerHeight, width: r.width / innerWidth, height: r.height / innerHeight }; };
+  for (const f of document.querySelectorAll('input, textarea')) { const v = f.value || ''; if (v.startsWith(probe) && v.length < full.length) { out.cut = true; mark(f); } }
   for (const el of document.querySelectorAll('body *')) {
     const own = [...el.childNodes].filter((n) => n.nodeType === 3 && (n.nodeValue || '').includes(probe));
     if (!own.length) continue;
     out.shown++;
-    if (own.every((n) => !(n.nodeValue || '').includes(full)) && !(el.textContent || '').includes(full)) out.cut = true;
+    if (own.every((n) => !(n.nodeValue || '').includes(full)) && !(el.textContent || '').includes(full)) { out.cut = true; mark(el); }
     const cs = getComputedStyle(el);
     if (el.scrollWidth > el.clientWidth + 2 && cs.overflowX === 'visible' && cs.display !== 'inline') out.spills++;
   }
@@ -742,8 +744,9 @@ async function attempt(o: {
         before = was.length;
         if (added) made = added.filter((r) => r.y >= 0 && r.y + r.h <= vp.height).map((r) => ({ x: Math.max(0, r.x) / vp.width, y: r.y / vp.height, width: Math.min(r.w, vp.width - Math.max(0, r.x)) / vp.width, height: r.h / vp.height }));
       }
-      // Where it broke: on the failed check's moment, what that check was looking at, when it is on this screen.
-      let where: Box | undefined;
+      // Where it broke: on the failed check's moment, what that check was looking at, when it is on this screen;
+      // at the end, what the page check found broken (the text that came back shorter).
+      let where: Box | undefined = m === "end" ? endWhere ?? undefined : undefined;
       if (m === "fail" && h.look && vp) {
         const bb = await page.locator(h.look).first().boundingBox({ timeout: 500 } as never).catch(() => null);
         if (bb && bb.width > 0 && bb.height > 0 && bb.x >= 0 && bb.y >= 0 && bb.x + bb.width <= vp.width && bb.y + bb.height <= vp.height && bb.width * bb.height < vp.width * vp.height * 0.6)
@@ -753,6 +756,7 @@ async function attempt(o: {
     } catch { /* no picture of that moment */ }
   };
   if (o.plan) h.beforeAct = () => shoot("before");
+  let endWhere: Box | null = null;
   let threw: string | null = null;
   page.on("pageerror", (e) => { if (!threw) { threw = e.message.split("\n")[0]; void shoot("threw"); } });
 
@@ -840,7 +844,12 @@ async function attempt(o: {
       outcome.blank = !outcome.resubmit && originOf(url) === o.j.origin && !(await page.evaluate(() => (document.body?.innerText ?? "").trim().length).catch(() => 0));
       await shoot("back");
     }
-    if (shape === "long-input" && !page.isClosed()) Object.assign(outcome, await page.evaluate(`(${LONG_CHECK})(${JSON.stringify(LONG.slice(0, 60))}, ${JSON.stringify(LONG)})`).catch(() => ({})));
+    if (shape === "long-input" && !page.isClosed()) {
+      const got = (await page.evaluate(`(${LONG_CHECK})(${JSON.stringify(LONG.slice(0, 60))}, ${JSON.stringify(LONG)})`).catch(() => ({}))) as Partial<Outcome> & { cutAt?: Box | null };
+      endWhere = got.cut && got.cutAt ? got.cutAt : null;
+      delete got.cutAt;
+      Object.assign(outcome, got);
+    }
     if (shape === "awkward-input" && !page.isClosed()) Object.assign(outcome, await page.evaluate(`(${AWKWARD_CHECK})(${JSON.stringify(WEIRD)})`).catch(() => ({})));
     await shoot("end");
     // How many it made in one go: on a fresh load of the page it was made on, so only what was kept counts.
