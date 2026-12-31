@@ -181,11 +181,11 @@ every screenshot: minutes, only when they want it.
 **To approve: finished work, decided by the person** (`docs/approve.md`). When
 you have finished things the person must decide on, lay each out with
 `to_approve` (CLI: `retake approve add <item.json>`): one item per decision, a
-plain title (never a ticket code), one sentence of what changed, up to four
-lines of what to look at, and media only where the change can be seen (a
+plain title (never a ticket code), a 1–3 word `short` name for its dot, one
+sentence of what changed, up to four lines of what to look at, and media only where the change can be seen (a
 wording or a setting change gets just its line). Media paths are copied into
 the workspace (`approve/<id>/`); a path that does not exist is refused. `ask`
-adds one question with 2–4 choices. They go through the items one at a time
+adds one question with 2–4 choices, each its own Approve. They go through the items one at a time
 in the window (Watch shows "3 to approve"; `retake approve` opens it):
 Approve, Change with a comment, or Later, then Send. Read what they sent with
 `approvals` (CLI: `retake approve decisions`, `--wait` to wait for Send): what

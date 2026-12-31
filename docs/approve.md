@@ -31,6 +31,9 @@ approve/
 `item.json`:
 
 - `title`: a plain name for what was done. A ticket code (PRT-594) is refused: names, never codes.
+- `short` (optional, and the agent should give it): 1–3 words naming the item on its dot ("Room filter").
+  Without it, the title's part before a colon when that is a few words, else its first two or three words,
+  never ending on a small word. Whole words, never cut with an ellipsis.
 - `what`: one sentence, what changed.
 - `look`: 0–4 short lines, what to look at.
 - `media`: `[{ file, caption }]`. A video (mp4, webm, mov), a picture (png, jpg, gif, webp, svg), or an HTML
@@ -39,7 +42,9 @@ approve/
 - `project` (optional): the Watch project it belongs to. An item naming no project, or one this workspace does
   not have, shows on every project's screen, so nothing laid out is ever out of sight.
 - `made`: when it was added (ISO time).
-- `decision`, once sent: `{ verdict: "approved" | "change" | "later", choice?, comment?, at }`.
+- `decision`, once sent: `{ verdict: "approved" | "change" | "later", choice?, comment?, at }`. A pick (`choice`)
+  belongs only to an approval: approving an item with a question needs one, and a change or a later never
+  carries one.
 
 The id is a short slug of the title (`rooms-filter-by-size`); the same title again makes `…-2`, never an
 overwrite. An item is checked whole before anything is copied, and made in a hidden folder that is moved into
@@ -60,28 +65,32 @@ place, so a refused item leaves nothing behind. A **later** item stays waiting: 
 
 ## In the window
 
-- **On Watch's project screen**, when items wait, the side panel has one row, "3 to approve" ("1 to approve"),
-  with one move, **Review**. When none wait there is nothing: no row, no empty state.
-  (`toApprove` in `GET /api/watch/journeys`.)
+- **On Watch's project screen**, when items wait and nothing broke or looks different, the side panel's headline
+  is "3 to approve" ("1 to approve"), never "Nothing needs you", and **Review** is the one main move; the
+  run's own prompt steps back to a plain button. When something broke or looks different, that stays the
+  headline and "3 to approve" is one quiet row with Review. When none wait there is nothing: no row, no empty
+  state. (`toApprove` in `GET /api/watch/journeys`; it counts items left for later too.)
 - **The page, `/watch/approve`**, one item at a time:
-  - a rail across the top, one pill per item with its short name (the title before a colon, a few words) and
-    a dot filled by its draft verdict: approve green, change red, later grey, none outlined. Clicking one
-    switches to it; on a phone the rail scrolls sideways;
-  - "1 of 3", the title, the one line of what changed, **What to look at**;
+  - where you are, held under the header while you scroll: "2 of 3" and one pill per item with its short name
+    and a dot filled by its draft verdict (approve green, change red, later grey, none outlined). Clicking one
+    switches to it. On a phone the other items are their dots alone, so nothing in the row is ever cut;
+  - the title, the one line of what changed, then the question if there is one, then **What to look at**;
   - the media: videos inline, muted, with controls (one plays at a time); pictures, which open full size; an
     HTML page in a sandboxed frame with "Open in its own tab";
-  - the question and its choices, if any;
-  - at the foot, always in reach: **Approve** (A), **Change** (C), **Later** (L). Change opens "What should
-    change?" with **Ask for this change** (⌘↵) and Cancel; a change needs words. Approve on an item with a
-    question asks for a pick first.
+  - a question's answers are each their own approve move: **Approve: The whole day** (1),
+    **Approve: Tomorrow's first booking** (2). There is no Approve and then a pick;
+  - at the foot, always in reach: **Approve** (A, on an item with no question), **Change** (C), **Later** (L).
+    Change opens "What should change?" right under the line and the question, never over them, with
+    **Ask for this change** (⌘↵) and Cancel; a change needs words, and never carries a pick.
 - Choosing moves to the next undecided item. **Every verdict is a draft until Send**: any item can be opened
   again from the rail (or ← →) and changed. Drafts are kept in the browser, so a reload loses nothing.
-- When every item has a draft, the page shows them as a list (each opens its item again) and one move:
-  **Send 3 decisions**. Sent, it says "Sent 3 decisions to your agent. Your agent can read them now.", and
-  that any left for later stay for next time; then **Back to Watch**.
-- **Decided (N)**, a quiet link at the foot: each sent item with its verdict, choice, comment and date; opening
-  one shows its line and its media again.
-- Keyboard: ← → between items, A / C / L to choose, never while typing. Works at 390 and 1440, light and dark.
+- When every item has a draft, the page shows them as a list ("Approved · The whole day", "Change requested"
+  with its words, "Later"; each opens its item again) and one move. Later is not a decision: **Send 2
+  decisions · 1 for later**. Sent: "Sent 2 decisions to your agent." and "Bookings waits for next time."
+  (or "Your agent can read them now."); then **Back to Watch**.
+- **Decided (N)**, a quiet link at the foot, counting approvals and changes only: closed rows, one open at a
+  time, each with its verdict and date, and opened, its line, the words sent with it and its media.
+- Keyboard: ← → between items, A / C / L to choose, 1–4 to approve a question's answer, never while typing. Works at 390 and 1440, light and dark.
   The only motion is the soft ~200ms fade between items; reduced motion turns it off.
 
 ## Routes
@@ -97,5 +106,5 @@ POST /api/approve/send               { decisions: [{ id, verdict, choice?, comme
 
 The code: `src/approve/store.ts` (the store), `src/ui/approve-routes.ts` and `src/ui/approve.html` (the page),
 the row in `src/ui/watch.html`, the tools in `src/operator/tools.ts`, the commands in `src/cli.ts`. Tests:
-`test/approve.test.ts`. A sample to look at: `node scripts/approve-sample.mjs` (three made-up Larkspur items,
-the window on port 4471).
+`test/approve.test.ts`. A sample to look at: `node scripts/approve-sample.mjs` (four made-up Larkspur items, one
+an HTML page, the window on port 4471).
