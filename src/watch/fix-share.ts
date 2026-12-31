@@ -784,7 +784,7 @@ function ranIn(before: FixRun | null, after: FixRun): string {
 }
 
 export function fixPage(v: FixView, o: { by?: string } = {}): string {
-  const data = JSON.stringify({ title: v.title, headline: v.headline, okReply: v.okReply, steps: v.steps, start: v.start, before: !!v.before, fixedAt: v.fixedAt, failing: v.after.failed, diffAt: diffAt(v), extent: v.extent, camera: v.camera ?? null, down: v.down ?? null })
+  const data = JSON.stringify({ title: v.title, headline: v.headline, okReply: v.okReply, steps: v.steps, start: v.start, before: !!v.before, fixedAt: v.fixedAt, failing: v.after.failed && v.down !== "after", diffAt: diffAt(v), extent: v.extent, camera: v.camera ?? null, down: v.down ?? null })
     .replace(/</g, "\\u003c").replace(/[\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0).toString(16));
   const x = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l10 10M5 15L15 5"/></svg>';
   const close = (what: string) => `<button class="icon" type="button" aria-label="Close ${what}" data-dismiss>${x}</button>`;
@@ -968,7 +968,8 @@ function frames(i) {
       $(k + 'View').setAttribute('aria-label', 'See larger: ' + (k === 'before' ? 'before the fix, ' : V.before ? 'after the fix, ' : '') + s.name);
       // With no run to compare, where it failed is the whole screen it stopped on: framed, and why.
       const fail = $(k + 'Fail');
-      fail.hidden = !(!V.before && d.result === 'fail' && !(d.marks && d.marks.length));
+      // An app that wasn't running is no failure of the step: never framed red.
+      fail.hidden = !(!V.before && d.result === 'fail' && !(V.down === 'after' && k === 'after') && !(d.marks && d.marks.length));
       if (!fail.hidden) fail.firstChild.textContent = d.status;
       for (const m of d.marks || []) {
         const e = document.createElement('span');

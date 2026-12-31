@@ -186,6 +186,17 @@
   .home .ins-big.chg { color:var(--amber-ink); }
   /* A test an outage stopped: its last good picture, dimmed, under "Couldn't start"; nothing blank. */
   .home .tframe.dim { opacity:.42; filter:grayscale(.6); }
+  /* Find out how: the app's folder, then the command its own scripts give, then Start it. One step at a time. */
+  .home .card .how { width:100%; margin:22px 0 0; }
+  .home .card .howrow { display:flex; gap:14px; align-items:center; }
+  .home .card .howrow input { flex:1; min-width:0; font:inherit; font-size:16px; color:inherit; background:var(--panel); border:1px solid var(--line-dark); border-radius:6px; padding:11px 14px; outline:none; min-height:46px; }
+  .home .card .howrow input:focus { border-color:var(--ink); }
+  .home .card .how .btns { margin-top:18px; }
+  .home .card .how .err:empty { display:none; }
+  .home .card .howcmd { margin:0; display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 12px; }
+  .home .card .howcmd code { font:14px var(--mono); color:var(--ink); background:var(--panel); border:1px solid var(--line-dark); border-radius:6px; padding:7px 11px; overflow-wrap:anywhere; }
+  .home .card .startlog { width:100%; max-height:320px; overflow:auto; margin:20px 0 0; padding:14px 16px; font:12px/1.55 var(--mono); color:var(--ink); background:var(--panel); border:1px solid var(--line-dark); border-radius:6px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .home .card .howcmd .small { color:var(--muted); font-size:var(--small); overflow-wrap:anywhere; }
   .home .ins-none { margin:0; font-size:22px; font-weight:600; line-height:1.3; letter-spacing:-.01em; }
   .home .ins-reads { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; margin:22px 0 0; padding-top:18px; border-top:1px solid var(--line-dark); }
   .home .ins-reads.two, .home .ins-reads.one { grid-template-columns:repeat(2, minmax(0,1fr)); margin-top:18px; }
@@ -1427,6 +1438,10 @@ document.addEventListener('error', e => {
 /** The time on a phone: the row's second line, after the status. */
 const ph = (t, lead = ' · ') => t ? `<span class="ph">${lead}${esc(t)}</span>` : '';
 /* ✓ passed · △ looks different · ✕ broke · – not run */
+/** A test its app stopped before it could start (the app wasn't running): never broke, only not checked. */
+const isDown = (J, x) => !!(J && J.outage && x && x.status === 'failed' && J.outage.names.includes(x.name));
+/** Why nothing was checked, from the outage's own sentence: "Larkspur wasn’t running". */
+const downWhy = J => (J && J.outage ? J.outage.broke : '').replace(/, so nothing was checked\.?$/, '').replace(/, so no test could start\.?$/, '');
 const markOf = x => x.status === 'failed' ? ['✕', 'fail', 'Broke'] : x.status === 'changed' ? ['△', 'chg', 'Looks different'] : x.status === 'unchanged' ? ['✓', '', 'Passed'] : ['–', '', 'Not run'];
 /** `counted`: the line also says how many steps there are, so "Broke at step 6" does not say "of 6" again. */
 function statusOf(x, seen, phone = '', counted = false) {
@@ -1491,7 +1506,7 @@ async function home() {
   const [A, needs] = await Promise.all([api('/api/watch/activity?project=' + encodeURIComponent(J.project || '')).catch(() => null), needsList()]);
   HOME = { J, A: A && A.sessions ? A : { requests: [], sessions: [] }, needs };
   // A run started from Check again: "starting" until it reports its first test (or a minute has gone with no sign of it).
-  if (HS.starting && (J.checking || Date.now() - HS.starting > 60_000 || (J.runStartedAt && Date.parse(J.runStartedAt) >= HS.starting - 2000))) HS.starting = 0;
+  if (HS.starting && (J.checking || J.starting || Date.now() - HS.starting > 60_000 || (J.runStartedAt && Date.parse(J.runStartedAt) >= HS.starting - 2000))) HS.starting = 0;
   // The list open from before a run, once that run has its own: the new list, in place.
   if (HS.spotOpen && !J.checking && HS.spotKey !== spotKey(J)) {
     const D = await api('/api/watch/spotted?project=' + encodeURIComponent(J.project || '')).catch(() => null);
@@ -1506,7 +1521,7 @@ async function home() {
   if (qs.get('share')) { history.replaceState(null, '', '/watch'); shareBox(J.project || 'all', document.getElementById('sharebox'), 'this project'); }
   if (qs.get('spotted') && !HS.spotOpen) { history.replaceState(null, '', '/watch'); openSpotted(); }
   // A run going now moves the line along; otherwise a quiet look now and then.
-  homeTimer = setTimeout(home, J.checking || HS.starting ? 1500 : 15000);
+  homeTimer = setTimeout(home, J.checking || J.starting || HS.starting ? 1500 : 15000);
 }
 
 /** The project screen's parts, from one answer. */
@@ -1559,8 +1574,8 @@ function homeParts() {
     // The one being checked has no result yet: no mark of the last run's, no edge, the run's dot and its words.
     const [m, mc] = now || wait ? ['', ''] : [m0, mc0];
     // An outage stopped it before it could start: it says so, now and while a run checks it again, and shows no blank frame.
-    const stoppedByOutage = x.status === 'failed' && !!J.outage && J.outage.names.includes(x.name);
-    const lastTime = stoppedByOutage ? 'couldn’t start' : (w0 || 'Not run').replace(/^./, (c) => c.toLowerCase());
+    const stoppedByOutage = isDown(J, x);
+    const lastTime = stoppedByOutage ? 'not checked' : (w0 || 'Not run').replace(/^./, (c) => c.toLowerCase());
     // A phone's screen is shown whole, upright, inside the same frame: never cropped.
     const tall = x.pic && x.pic.height > x.pic.width;
     const vid = x.video ? ` data-video="${esc(x.video)}"${x.moment != null ? ` data-moment="${x.moment}"` : ''}` : '';
@@ -1570,8 +1585,8 @@ function homeParts() {
     const specs = [lenWords(x.length || x.seconds), nSteps ? `${nSteps} step${nSteps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
     // Stopped by an outage before it could start: the test is fine, its frame is blank. It says so, with no blank picture.
     const down = !now && !wait && stoppedByOutage;
-    const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(lastTime)}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : down ? '<span class="s">Couldn’t start</span>' : statusOf(x, seen, '', !!nSteps);
-    return `<a class="tcard${mc && !down ? ' ' + mc : ''}${now ? ' now' : ''}${wait ? ' waiting' : ''}${tall && !down ? ' tall' : ''}" data-journey="${esc(x.name)}" data-status="${esc(x.status || 'none')}" href="${href}" title="${esc(fullLine(x, S))}"${stoppedByOutage ? '' : vid}>`
+    const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(lastTime)}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : down ? `<span class="s">Not checked: ${esc(downWhy(J))}</span>` : statusOf(x, seen, '', !!nSteps);
+    return `<a class="tcard${mc && !down ? ' ' + mc : ''}${down ? ' down' : ''}${now ? ' now' : ''}${wait ? ' waiting' : ''}${tall && !down ? ' tall' : ''}" data-journey="${esc(x.name)}" data-status="${esc(stoppedByOutage ? 'not-checked' : x.status || 'none')}" href="${href}" title="${esc(stoppedByOutage ? `Not checked: ${downWhy(J)}` : fullLine(x, S))}"${stoppedByOutage ? '' : vid}>`
       + `<span class="tframe${stoppedByOutage ? ' dim' : ''}">${stoppedByOutage ? (x.lastGood ? pv(x.lastGood, 'big', kind) : '') : pv(x.pic, 'big', kind) || tile(kind)}</span>`
       + `<span class="tbody"><span class="tt">${esc(x.short || x.title)}</span>`
       + `<span class="tab">${esc(x.about || '')}</span>`
@@ -1608,7 +1623,9 @@ function drawHome() {
   const P = homeParts();
   const J = P.J, S = P.S, R = P.R, C = J.checking;
   // ---- the left side, the instrument: how many need you, the readings, the run, then each problem ----
-  const counts = { passed: R.filter(x => x.status === 'unchanged').length, broke: S.broke.length, different: S.different.length };
+  // An app that wasn't running broke nothing: its tests are not checked, counted on their own, never as broke.
+  const off = J.outage ? J.outage.names.length : 0;
+  const counts = { passed: R.filter(x => x.status === 'unchanged').length, broke: Math.max(0, S.broke.length - off), different: S.different.length };
   const need = counts.broke + counts.different;
   // Whose results these are, so they are never read as the run going now.
   // One heading at rest and during a run: these are each test's latest result either way.
@@ -1639,6 +1656,10 @@ function drawHome() {
     const pct = Math.round((C.n - 1 + within) / C.total * 100);
     const what = C.title ? (J.live ? `<a class="ins-now" href="/watch/${esc(J.live)}" title="Watch it live">${esc(C.title)}</a>` : `<span class="ins-now">${esc(C.title)}</span>`) : '';
     when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">${what}</p><p class="ins-v">${left ? esc(left[0].toUpperCase() + left.slice(1)) : `${C.n} of ${C.total}`}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span></div>`;
+  } else if (J.starting) {
+    // Its app first: "Starting Capture… then checking 3 tests", in the run's own live line.
+    const n = J.starting.total;
+    when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now" id="startline">Starting ${esc(J.starting.app)}… then checking ${n} test${n === 1 ? '' : 's'}</p><p class="ins-v">0 of ${n}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></span></div>`;
   } else if (HS.starting) {
     when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">Starting the run…</p><p class="ins-v">0 of ${R.length}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></span></div>`;
   } else {
@@ -1651,7 +1672,7 @@ function drawHome() {
   }
   // Something broke: the problem and its one move are the loudest thing here; the numbers sit quietly under them.
   // Kept through a run too: the sentence stays, the run's progress sits under it.
-  const loud = counts.broke > 0;
+  const loud = counts.broke > 0 || !!J.outage;
   // What an agent finished and laid out for you to decide on. With nothing broken or different it is the headline and
   // its Open Screening the one main move (the run's own prompt steps back); otherwise it is one quiet row in the list.
   const nAp = Number(J.toApprove) || 0;
@@ -1662,7 +1683,7 @@ function drawHome() {
       // Nothing broke or looks different, and your agent laid work out for you: that is what needs you, and Open Screening is the move.
       : apHead ? `<div data-part="approve"><p class="ins-none">Screening · ${nAp} to look at</p><p class="ins-again"><a class="rt-btn go" id="approve" href="/watch/screening">Open Screening</a></p></div>`
       : `<p class="ins-none">Nothing needs you</p>`)
-    + `<dl class="ins-reads" data-part="marks">${[['Passed', counts.passed], [J.outage ? 'Didn’t start' : 'Broke', counts.broke], ['Look different', counts.different]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
+    + `<dl class="ins-reads" data-part="marks">${[['Passed', counts.passed], J.outage ? ['Not checked', off] : ['Broke', counts.broke], ['Look different', counts.different]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
     + when + '</section>';
   // The screen's card is the first problem (its next move sends every one that broke); then every other problem,
   // in Watch's own words, with the moves the window has for it.
@@ -1711,8 +1732,8 @@ function drawHome() {
   h += '</div></div></div>';
   // What the screen is showing, for a concept's look: a run going now, and how the last one went.
   const root = document.documentElement;
-  root.dataset.run = C || J.live ? 'working' : P.ran.length ? 'done' : 'none';
-  root.dataset.result = S.broke.length ? 'broke' : S.different.length ? 'different' : P.ran.length ? 'passed' : 'none';
+  root.dataset.run = C || J.live || J.starting ? 'working' : P.ran.length ? 'done' : 'none';
+  root.dataset.result = J.outage ? 'not-running' : S.broke.length ? 'broke' : S.different.length ? 'different' : P.ran.length ? 'passed' : 'none';
   // Each side scrolls on its own: a redraw keeps where each was.
   const keep = [...app.querySelectorAll('.home .side, .home .ins-list, .home .main')].map(e => e.scrollTop);
   // Already on the screen: only what changed changes, so a card under the pointer keeps playing and nothing jumps.
@@ -1855,7 +1876,8 @@ function dressHome(P) {
   if (card) {
     const ct = card.querySelector('.ct'), words = ct ? ct.textContent.replace(/^[✓✕△]\s*/, '').trim() : '';
     let head = '', sub = '';
-    if (card.classList.contains('loud') && s.card.kind === 'broke') stamp = 'broke';
+    if (card.classList.contains('down')) stamp = 'down';
+    else if (card.classList.contains('loud') && s.card.kind === 'broke' && !P.J.outage) stamp = 'broke';
     else if (s.card.kind === 'different') {
       stamp = 'different';
       const diff = s.tests.filter((t) => t.status === 'changed'), one = diff.length === 1 ? diff[0].title : null;
@@ -1879,7 +1901,7 @@ function dressHome(P) {
     } else if (s.card.kind === 'passed' && !s.working && /went as it did before/.test(words)) { stamp = 'held'; card.classList.add('all-held'); }
     if (head) card.appendChild(el('p', 'verdict-name', esc(head)));
     if (sub) card.appendChild(el('p', 'verdict-line', esc(sub)));
-    const W = { broke: 'Broke', fixed: 'Fixed', different: 'Looks different', held: 'All passed' };
+    const W = { broke: 'Broke', fixed: 'Fixed', different: 'Looks different', held: 'All passed', down: 'Not running' };
     if (stamp) {
       const st = el('span', `rt-stamp ${stamp}`, W[stamp]);
       st.setAttribute('aria-hidden', 'true');
@@ -1904,9 +1926,10 @@ function dressHome(P) {
     const cardOf = (t) => screen.querySelector(`.tcard[data-journey="${CSS.escape(t.name)}"]`);
     const said = (t) => ((cardOf(t) || document).querySelector('.tmeta .s') || {}).textContent || '';
     // (a test being checked is 'going': the session page's own .now line has a margin of its own)
-    const kind = (t) => t.now ? 'going' : doneNow && !doneNow.has(t.name) ? 'none' : t.status === 'failed' ? 'broke' : t.status === 'changed' ? 'chg' : (cardOf(t) || { classList: { contains: () => false } }).classList.contains('fixed-now') ? 'fixed' : t.status === 'unchanged' ? 'held' : 'none';
+    const kind = (t) => t.now ? 'going' : doneNow && !doneNow.has(t.name) ? 'none' : isDown(P.J, t) ? 'down' : t.status === 'failed' ? 'broke' : t.status === 'changed' ? 'chg' : (cardOf(t) || { classList: { contains: () => false } }).classList.contains('fixed-now') ? 'fixed' : t.status === 'unchanged' ? 'held' : 'none';
     // A run going: the plate is this run's, filling as tests finish; the last run's results stay on the film as "last time".
-    const RC = P.J.checking, going = RC && Array.isArray(RC.names) ? RC : null;
+    // Its app being started first: the run is going, nothing checked yet.
+    const RC = P.J.checking || (P.J.starting ? { n: 1, total: P.J.starting.total, names: [], startedAt: P.J.starting.startedAt, starting: P.J.starting.app } : null), going = RC && Array.isArray(RC.names) ? RC : null;
     const doneNow = going ? new Set(going.names.slice(0, Math.max(0, going.n - 1))) : null;
     const ran = s.tests.filter((t) => t.status && t.status !== 'skipped');
     const held = ran.filter((t) => t.status === 'unchanged').length, notRun = s.tests.length - ran.length;
@@ -1916,9 +1939,11 @@ function dressHome(P) {
     let when = s.checked || '';
     for (const d of side.querySelectorAll('.ins-reads > div')) if (/^Checked$/i.test(((d.querySelector('dt') || {}).textContent || '').trim())) when = ((d.querySelector('dd') || {}).textContent || '').trim() || when;
     // The band says what the plate is about; the project's name is in the header right above it.
-    const band = going ? el('div', 'rt-plate-band', `<span><b>Now</b> · checking</span>${going.startedAt ? `<span>Started ${esc(hm(going.startedAt))}</span>` : ''}`)
-      : el('div', 'rt-plate-band', `<span><b>Last run</b> · ${s.tests.length} test${s.tests.length === 1 ? '' : 's'}</span>${when ? `<span>${esc(when)}</span>` : ''}`);
-    const read = going ? el('div', 'rt-read', `<b>${doneNow.size}</b><span>of ${going.total} checked</span>`) : el('div', 'rt-read', `<b>${held}</b><span>of ${ran.length} passed</span>`);
+    const outage = !going && !!P.J.outage;
+    const band = going ? el('div', 'rt-plate-band', `<span><b>Now</b> · ${going.starting ? `starting ${esc(going.starting)}` : 'checking'}</span>${going.startedAt ? `<span>Started ${esc(hm(going.startedAt))}</span>` : ''}`)
+      : el('div', 'rt-plate-band', `<span><b>${outage ? 'Couldn’t start' : 'Last run'}</b> · ${s.tests.length} test${s.tests.length === 1 ? '' : 's'}</span>${when ? `<span>${esc(when)}</span>` : ''}`);
+    // An app that wasn't running: nothing was checked, so nothing passed or broke.
+    const read = going ? el('div', 'rt-read', `<b>${doneNow.size}</b><span>of ${going.total} checked</span>`) : outage ? el('div', 'rt-read', `<b>0</b><span>of ${s.tests.length} checked</span>`) : el('div', 'rt-read', `<b>${held}</b><span>of ${ran.length} passed</span>`);
     const bar = el('div', 'rt-segs');
     bar.style.setProperty('--n', String(s.tests.length));
     const names = el('div', 'rt-names');
@@ -1927,13 +1952,13 @@ function dressHome(P) {
     let row = 0;
     // Three or more lines on one plate: each label is the test's name only (its frame on the film says what happened),
     // so every name fits whole.
-    const many = s.tests.filter((t) => !['held', 'none'].includes(kind(t))).length >= 3;
+    const many = s.tests.filter((t) => !['held', 'none', 'down'].includes(kind(t))).length >= 3;
     s.tests.forEach((t, i) => {
       const k = kind(t);
       const seg = el('i', `rt-seg ${k}`);
       seg.title = t.title;
       bar.appendChild(seg);
-      if (k === 'held' || k === 'none') return;
+      if (k === 'held' || k === 'none' || k === 'down') return;
       // What happened, in the run's own words: why it broke or what now reads differently, never the caption again.
       const why = (t.happened || '').replace(/\.$/, '');
       const what = k === 'going' ? 'checking now' : k === 'fixed' ? 'passes again' : why ? why.replace(/^./, (c) => c.toLowerCase()) : (said(t) || (k === 'broke' ? 'Broke' : 'Looks different')).replace(/^./, (c) => c.toLowerCase());
@@ -1949,7 +1974,8 @@ function dressHome(P) {
     if (row) plate.appendChild(names);
     if (foot.textContent) plate.appendChild(foot);
     // When nothing needs you, the reading says it all: no bar of segments that all look the same.
-    if (!row && !notRun && !s.working) plate.classList.add('all-passed');
+    if (!row && !notRun && !s.working && !outage) plate.classList.add('all-passed');
+    if (outage) plate.classList.add('not-running');
     marks.before(plate);
     // Segments too narrow for their names (many tests): the names go on one line under the bar instead.
     if (row && [...names.children].some((n) => n.scrollWidth > n.clientWidth + 1 || n.getBoundingClientRect().height > 40)) names.classList.add('list');
@@ -1976,7 +2002,7 @@ function screenState(P) {
     checked: at ? at[1] : null, next: at ? at[2] : null,
     // What the screen's own card is about: the first test that broke (its next move sends every one that broke), or all that look different, or none.
     card: F({ kind: P.J.ask ? 'ask' : P.S.broke.length ? 'broke' : P.S.different.length ? 'different' : P.ran.length ? 'passed' : 'none', journey: P.S.broke[0] || null }),
-    working: !!(C || P.J.live), status: P.J.status || '', headline: P.headline,
+    working: !!(C || P.J.live || P.J.starting), status: P.J.status || '', headline: P.headline,
     ran: P.ran.length, passed: P.passed, broke: P.S.broke.length, different: P.S.different.length,
     // A run going now: how far, the test it is on, and the order it checks them in (titles).
     checking: C ? F({ n: C.n, total: C.total, title: C.title, order: F([...(C.order || [])]), startedAt: C.startedAt || null }) : null,
@@ -2061,10 +2087,28 @@ function homeCard(J, R, S, seen, word) {
   const runWordBtn = part ? (left === 1 ? 'Watch the one left' : `Watch the ${left} left`) : 'Watch the run';
   const quiet = HS.spotOpen ? 'rt-btn' : 'rt-btn go';
   const ran = R.filter(x => x.status && x.status !== 'skipped');
-  // One outage, one problem: the app could not be reached, so no test could start. Its one move is to check again.
+  // One outage, one problem: the app could not be reached, so nothing was checked. Never a break: no red, no ✕.
+  // Its one move gets it going: Retake starts an app on this computer by itself when it knows how.
   if (J.outage) {
-    return `<section class="card loud" data-part="card"><p class="ct"><span class="mk fail" aria-hidden="true">✕</span>${esc(J.outage.broke)}</p><p class="cw">Start it, then check again. Nothing in the tests needs changing.</p>
-      <div class="btns">${checkAgainBtn(J, 'rt-btn go')}</div><p class="said" id="said"></p><div id="more"></div></section>`;
+    const O = J.outage, st = O.start || {}, app = J.appName || 'the app';
+    // While a run goes (its app being started, then each test): the sentence stays, the run's own line says the rest.
+    if (J.checking || J.starting || HS.starting) return `<section class="card loud" data-part="card"><p class="ct">${esc(O.broke)}</p><p class="said" id="said"></p></section>`;
+    let cw, btns;
+    if (st.can && st.known && st.failed) {
+      cw = `Retake tried to start it, but ${st.failed.why || 'it did not start'}.`;
+      btns = checkAgainBtn(J, 'rt-btn go', 'Try starting it again') + (st.failed.log ? '<button class="rt-quiet" type="button" id="startlog" aria-expanded="false">See its log</button>' : '');
+    } else if (st.can && !st.known) {
+      cw = `Retake doesn’t know how to start ${app} yet.`;
+      btns = `<button class="rt-btn go" type="button" id="findhow">Find out how</button>`;
+    } else if (st.can) {
+      cw = 'Retake starts it before checking, and stops it after.';
+      btns = checkAgainBtn(J, 'rt-btn go', 'Start it and check');
+    } else {
+      cw = 'Nothing in the tests needs changing. Check again once it’s back.';
+      btns = checkAgainBtn(J, 'rt-btn go');
+    }
+    return `<section class="card loud down" data-part="card"><p class="ct">${esc(O.broke)}</p><p class="cw" id="downline">${esc(cw)}</p>
+      <div class="btns" id="downbtns">${btns}</div><p class="said" id="said"></p><div id="more"></div></section>`;
   }
   if (S.broke.length) {
     const i = R.findIndex(x => x.name === S.broke[0]), x = R[i] || {};
@@ -2127,6 +2171,15 @@ function wireHome() {
   // One test's difference accepted, as its own page does.
   app.querySelectorAll('[data-accept]').forEach(b => b.onclick = async () => { b.disabled = true; for (const journey of b.dataset.accept.split(' ').filter(Boolean)) await api('/api/watch/expected', { journey }); lastHtml = null; home(); });
   app.querySelectorAll('[data-checkagain]').forEach(b => b.onclick = () => checkAgain(J, b));
+  if ($('findhow')) $('findhow').onclick = () => findHow(J);
+  // What the app said when it would not start, opened in place under the card.
+  const lg = $('startlog');
+  if (lg) lg.onclick = async () => {
+    if (more.innerHTML) { more.innerHTML = ''; lg.textContent = 'See its log'; lg.setAttribute('aria-expanded', 'false'); holdHome = false; return; }
+    holdHome = true; lg.textContent = 'Hide its log'; lg.setAttribute('aria-expanded', 'true');
+    const r = await api('/api/watch/start/log?project=' + encodeURIComponent(J.project || '')).catch(() => null);
+    more.innerHTML = `<pre class="startlog" id="startlogtext">${esc((r && (r.log || r.error)) || 'The log is gone.')}</pre>`;
+  };
   const mv = $('move');
   if (mv && mv.dataset.move === 'expected') mv.onclick = async () => { mv.disabled = true; await api('/api/watch/expected', { project: J.project }); lastHtml = null; home(); };
   if (mv && mv.dataset.move === 'tell') mv.onclick = () => tellFromHome(J.project, S.broke, mv);
@@ -2142,6 +2195,47 @@ async function checkAgain(J, btn) {
   HS.starting = Date.now();
   lastHtml = null; drawHome();
   clearTimeout(homeTimer); homeTimer = setTimeout(home, 1500);
+}
+
+/** Find out how to start the app: its folder (the Mac's folder picker, or the path, prefilled when an agent said it),
+    then the command its own scripts give, said before anything runs; Start it keeps it and checks. One step at a time. */
+function findHow(J) {
+  const more = document.getElementById('more'), btns = document.getElementById('downbtns'), line = document.getElementById('downline');
+  if (!more || !btns) return;
+  holdHome = true;
+  const app = J.appName || 'the app', st = (J.outage && J.outage.start) || {};
+  btns.innerHTML = '';
+  if (line) line.textContent = `Where is ${app}’s code? Retake looks in its folder for how it starts.`;
+  more.innerHTML = `<form class="how" id="howf"><div class="howrow"><input id="howdir" type="text" spellcheck="false" autocomplete="off" placeholder="~/Documents/${esc(app.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}" aria-label="The folder ${esc(app)}’s code is in" value="${esc(st.dir || '')}"><button class="rt-quiet" type="button" id="howpick">Choose…</button></div><div class="btns"><button class="rt-btn go" type="submit" id="howlook">Look in it</button><button class="rt-quiet" type="button" id="howcancel">Cancel</button></div><p class="err" id="howerr"></p></form>`;
+  const $ = s => document.getElementById(s), dir = $('howdir'), err = $('howerr');
+  const back = () => { holdHome = false; lastHtml = null; drawHome(); };
+  $('howcancel').onclick = back;
+  $('howpick').onclick = async () => {
+    const b = $('howpick'); b.disabled = true;
+    const r = await api('/api/watch/start/choose', {}).catch(() => null);
+    b.disabled = false;
+    if (r && r.dir) { dir.value = r.dir; $('howf').requestSubmit(); } else dir.focus();
+  };
+  $('howf').onsubmit = async e => {
+    e.preventDefault();
+    if (!dir.value.trim()) { dir.focus(); return; }
+    err.textContent = ''; $('howlook').disabled = true;
+    const r = await api('/api/watch/start/find', { project: J.project, dir: dir.value.trim() }).catch(x => ({ error: String(x && x.message || x) }));
+    $('howlook').disabled = false;
+    if (!r || r.error) { err.textContent = (r && r.error) || 'Retake couldn’t look in that folder.'; return; }
+    if (line) line.textContent = `Found it, in ${app}’s own scripts. Retake keeps it, and starts ${app} this way before every check.`;
+    more.innerHTML = `<div class="how found"><p class="howcmd"><code>${esc(r.command)}</code> <span class="small">in ${esc(r.dir.replace(/^\/Users\/[^/]+/, '~'))}</span></p><div class="btns"><button class="rt-btn go" type="button" id="howstart">Start it</button><button class="rt-quiet" type="button" id="howother">Another folder</button></div><p class="err" id="howerr"></p></div>`;
+    $('howother').onclick = () => findHow(J);
+    $('howstart').onclick = async () => {
+      $('howstart').disabled = true;
+      const k = await api('/api/watch/start/save', { project: J.project }).catch(x => ({ error: String(x && x.message || x) }));
+      if (!k || k.error) { $('howstart').disabled = false; $('howerr').textContent = (k && k.error) || 'Retake couldn’t keep it.'; return; }
+      // Remembered: from now on every check starts it by itself. This one starts now.
+      HS.starting = Date.now(); holdHome = false; lastHtml = null; drawHome();
+      clearTimeout(homeTimer); homeTimer = setTimeout(home, 1200);
+    };
+  };
+  if (!st.dir) dir.focus();
 }
 
 /** Tell your agent: each failure goes out as a note on its session, the way an Unclear does. It counts down, and Undo takes it all back. */
@@ -2554,6 +2648,7 @@ async function runPage() {
       : `<div class="upcard"><a class="uc" href="/watch">${tile('back')}<span class="ux"><span class="uk">The last test</span><span class="ut">Back to ${esc(word.toLowerCase())}</span></span></a><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`;
   };
   const resultOf = (x, steps) => {
+    if (isDown(J, x)) return ['down', `Not checked: ${downWhy(J)}`];
     if (x.status === 'failed') { const f = steps.find(y => y.result === 'fail'); return ['fail', f ? `Broke at “${f.intent}”` : 'Broke']; }
     if (x.status === 'changed') return ['chg', S.each && S.each[x.name] ? `Looks different: ${S.each[x.name]}` : 'Looks different'];
     if (x.status === 'unchanged') return ['', 'Passed'];
@@ -2612,7 +2707,7 @@ async function runPage() {
     const steps = (st && st.steps) || [];
     const [rc, rw] = resultOf(x, steps);
     // The verdict on the stamp, what happened under the name: never the verdict twice.
-    const vd = { fail: ['broke', 'Broke'], chg: ['different', 'Looks different'] }[rc] || (x.status === 'unchanged' ? ['held', 'Passed'] : null);
+    const vd = { fail: ['broke', 'Broke'], chg: ['different', 'Looks different'], down: ['down', 'Not running'] }[rc] || (x.status === 'unchanged' ? ['held', 'Passed'] : null);
     $('rstamp').hidden = !vd; if (vd) { $('rstamp').className = 'rt-stamp ' + vd[0]; $('rstamp').textContent = vd[1]; }
     $('rres').className = 'res ' + rc; $('rres').textContent = vd ? rw.replace(/^Broke at /, 'At ').replace(/^Looks different(: )?/, '').replace(/^Passed$/, '').replace(/^./, c => c.toUpperCase()) : rw;
     let pl = null;
@@ -2874,7 +2969,7 @@ async function testsPage() {
   const word = runWord(newest);
   let cur = NaN; try { cur = Number(sessionStorage.getItem('retake-run-at') ?? 'x'); } catch (e) {}
   // The run's numbers once, on its plate, as the project screen says them; the tests under it on film.
-  let h = `<div class="col"><a class="back" href="/watch/run${Number.isInteger(cur) ? '#' + (cur + 1) : ''}">‹ Back to the video</a><div class="head" style="margin-top:12px"><h1 class="title">${esc(possessive(word))} tests</h1></div>${runPlate(R, word, range)}`;
+  let h = `<div class="col"><a class="back" href="/watch/run${Number.isInteger(cur) ? '#' + (cur + 1) : ''}">‹ Back to the video</a><div class="head" style="margin-top:12px"><h1 class="title">${esc(possessive(word))} tests</h1></div>${runPlate(R, word, range, J)}`;
   const groups = [];
   R.forEach((x, i) => { const g = groups.at(-1); if (g && g.name === (x.chapter || '')) g.items.push([x, i]); else groups.push({ name: x.chapter || '', items: [[x, i]] }); });
   for (const g of groups) {
@@ -2892,11 +2987,16 @@ async function testsPage() {
 }
 
 /** A run's numbers on a plate: what it is about and when, how many passed as one reading, a segment per test. */
-function runPlate(R, word, range) {
+function runPlate(R, word, range, J = null) {
   const ran = R.filter(x => x.status && x.status !== 'skipped');
   if (!ran.length) return '';
   const held = ran.filter(x => x.status === 'unchanged').length, notRun = R.length - ran.length;
   const secs = ran.reduce((a, x) => a + (x.seconds || 0), 0);
+  // An app that wasn't running: nothing was checked, so its segments are hollow and nothing reads as passed or broke.
+  if (J && J.outage) return `<div class="rt-plate run-plate not-running"><div class="rt-plate-band"><span><b>Couldn’t start</b>${range ? ' · ' + esc(range) : ''}</span><span>${R.length} test${R.length === 1 ? '' : 's'}</span></div>`
+    + `<div class="rt-read"><b>0</b><span>of ${R.length} checked</span></div>`
+    + `<div class="rt-segs" style="--n:${R.length}">${R.map(x => `<i class="rt-seg ${isDown(J, x) ? 'down' : 'none'}" title="${esc(x.short || x.title)}"></i>`).join('')}</div>`
+    + `<div class="rt-plate-foot">${esc(downWhy(J))}</div></div>`;
   const seg = x => x.status === 'failed' ? 'broke' : x.status === 'changed' ? 'chg' : x.status === 'unchanged' ? (x.fixed && daysAgo(x.fixed.since) <= 1 ? 'fixed' : 'held') : 'none';
   const all = held === ran.length && !notRun;
   return `<div class="rt-plate run-plate${all ? ' all-passed' : ''}"><div class="rt-plate-band"><span><b>${esc(word)}</b>${range ? ' · ' + esc(range) : ''}</span><span>${R.length} test${R.length === 1 ? '' : 's'}</span></div>`
@@ -3484,15 +3584,16 @@ async function journey(name) {
   if (J.error && !J.name) { paint(`<p class="quiet">${esc(J.error)}</p>`); return; }
   document.title = J.title + ' · Watch';
   const P = J.problem, S = J.story, m = J.moment;
-  const failed = J.status === 'failed', changed = J.status === 'changed';
+  const down = J.status === 'failed' && !!J.down, failed = J.status === 'failed' && !down, changed = J.status === 'changed';
   let word = 'Watch';
   try { const L = await listOf(project.get()); header(L, L.project); word = runWord(runSpan(L.run || []).newest); } catch (e) {}
   // One sentence, and the one decision it asks for.
   const sentence = changed && S && S.what ? stop(`${/, and /.test(S.what) ? 'Some things look' : 'One thing looks'} different: ${S.what}`)
     : failed ? (P && P.signIn ? P.broke : m ? `At “${m.intent}”${P && P.broke ? `: ${P.broke.replace(/^\p{Lu}(?!\p{Lu})/u, c => c.toLowerCase())}` : ''}` : P && P.broke ? P.broke : 'It broke.')
+    : down ? `Not checked: ${J.down}. Nothing in this test needs changing.`
     : !J.status ? 'Run it now, with you watching. Retake opens a browser and signs you in.' : J.line;
-  // A real verdict is stamped; the line under the name says only where.
-  const stamp = failed ? ['broke', 'Broke'] : changed ? ['different', 'Looks different'] : J.status === 'unchanged' ? ['held', 'Passed'] : null;
+  // A real verdict is stamped; the line under the name says only where. An app that wasn't running is no verdict on the test.
+  const stamp = down ? ['down', 'Not running'] : failed ? ['broke', 'Broke'] : changed ? ['different', 'Looks different'] : J.status === 'unchanged' ? ['held', 'Passed'] : null;
   const kind = failed || changed ? (m ? `Step ${m.n}${failed && J.steps ? ` of ${J.steps}` : ''}` : '') : !J.status ? 'Not run yet' : J.status === 'skipped' ? 'Skipped' : '';
   let h = `<div class="col"><a class="back" href="/watch">‹ ${esc(word)}</a><div class="fhead">${stamp ? `<span class="rt-stamp ${stamp[0]}">${stamp[1]}</span>` : ''}<h1 class="title">${esc(J.title)}</h1>${kind ? `<p class="kind">${esc(kind)}</p>` : ''}</div><section class="card"><p class="cw">${words(sentence)}</p><div class="btns" id="act">`;
   if (changed) h += `<button class="rt-btn go" id="expected" type="button">That’s expected</button>${J.session ? '<button class="rt-btn" id="tell" type="button">Tell your agent</button>' : ''}`;
@@ -3500,7 +3601,9 @@ async function journey(name) {
   else if (failed && J.session) h += `<button class="rt-btn go" id="tell" type="button">Tell your agent</button>`;
   if (S && S.closeup) h += '<button class="rt-quiet" id="showme" type="button">Show me</button>';
   // A page that asks a decision keeps to it; trying it yourself is there when nothing is waiting on you.
-  if (!changed && !failed) h += `<button class="rt-btn go" id="tryit" type="button">Try it yourself</button>` + (J.tryNext ? `<a class="rt-quiet" id="trynext" href="${esc(J.tryNext.href)}" title="Next test: ${esc(J.tryNext.title)}">Next</a>` : '');
+  // Its app wasn't running: the one move is on the project's screen, where Retake starts it.
+  if (down) h += '<a class="rt-btn go" id="getrunning" href="/watch">Get it running</a>';
+  else if (!changed && !failed) h += `<button class="rt-btn go" id="tryit" type="button">Try it yourself</button>` + (J.tryNext ? `<a class="rt-quiet" id="trynext" href="${esc(J.tryNext.href)}" title="Next test: ${esc(J.tryNext.title)}">Next</a>` : '');
   h += '</div><div id="more"></div><p class="said" id="sent"></p><div id="closeup"></div></section></div>';
   paint(h);
   const $ = s => document.getElementById(s);

@@ -276,15 +276,15 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
   if (outage) {
     const down = each.filter((e) => outage.names.includes(e.row.name));
     const at = down.map((e) => e.at).filter(Boolean).sort().at(-1);
-    const said = /couldn’t be found/.test(outage.broke) ? `${app}’s address couldn’t be found when the tests ran, so none could start.`
-      : /didn’t answer/.test(outage.broke) ? `${app} didn’t answer when the tests ran, so none could start.`
-      : `${app} wasn’t running when the tests ran, so none could start.`;
+    const said = /couldn’t be found/.test(outage.broke) ? `${app}’s address couldn’t be found when the tests ran, so nothing was checked.`
+      : /didn’t answer/.test(outage.broke) ? `${app} didn’t answer when the tests ran, so nothing was checked.`
+      : `${app} wasn’t running when the tests ran, so nothing was checked.`;
     const seen = down.map((e) => e.errorPic).find(Boolean);
     const pic = seen ? copy(seen, "browser") : null;
     items.push({
-      kind: "failed", title: said, short: said, group: null, line: at ? `Couldn’t run ${whenWord(at, now)}` : "Couldn’t run",
+      kind: "failed", title: said, short: said, group: null, line: at ? `Not checked ${whenWord(at, now)}` : "Not checked",
       reason: `Nothing in the tests needs changing. Once ${app} is running, they can run again.`,
-      journeys: down.map((e) => `${e.item.title}: didn’t start`), pictures: pic ? [{ label: "What the browser showed", src: pic }] : [],
+      journeys: down.map((e) => `${e.item.title}: not checked`), pictures: pic ? [{ label: "What the browser showed", src: pic }] : [],
       video: null, poster: null, start: 0, steps: [], notes: down.flatMap((e) => e.item.notes),
     });
   }

@@ -935,6 +935,17 @@ function stateKeeper(o: LooseOptions, state: VandalState) {
   return { vroot, save, finish };
 }
 
+/** Its app first, as Watch does before a check: started when it isn't running and Retake knows how, stopped after.
+    When it can't be, nothing is tried, and that is said as the app not running, never as anything broke. */
+async function appFirst(o: LooseOptions, pr: Project, journeys: { name: string; file: string }[]): Promise<{ stop: () => void; why?: undefined } | { why: string; stop?: undefined }> {
+  const { prepareApps, readAttempt } = await import("../watch/app-start.js");
+  const prep = await prepareApps({ root: o.root, journeys, say: o.log });
+  if (!prep.down.size) return { stop: prep.stop };
+  prep.stop();
+  const a = readAttempt(o.root, pr.id);
+  return { why: `${pr.name} wasn’t running, so nothing was checked.${a?.unknown ? ` Retake doesn’t know how to start ${pr.name} yet.` : a?.why ? ` Retake tried to start it, but ${a.why}.` : ""}` };
+}
+
 /**
  * Let Vandal loose on a project: every journey it may touch, the happy path first, then each abuse its
  * steps allow. The state is written as it goes (state.json), so the window shows each attempt as it lands.
@@ -958,6 +969,8 @@ export async function letLoose(o: LooseOptions): Promise<VandalState> {
   if (!release) return finish("refused", "Another run is using the test space right now. Try again once it has finished.");
   state.host = hostName(chosen[0].origin);
   save();
+  const app = await appFirst(o, pr, chosen);
+  if (app.why) { release(); state.nothing = true; return finish("refused", app.why); }
 
   const scratch = scratchRoot(o.outRoot, o.project);
   fs.rmSync(scratch, { recursive: true, force: true });
@@ -1002,6 +1015,7 @@ export async function letLoose(o: LooseOptions): Promise<VandalState> {
     if (!drawn) await writeReceipt(state, vroot, browser).catch(() => {});
     save();
     await browser?.close().catch(() => {});
+    app.stop?.();
     release();
     tidyAfter(o.outRoot, o.project, run);
   }
@@ -1069,6 +1083,8 @@ export async function retryBroke(o: LooseOptions): Promise<VandalState> {
   if (b) { state.problem = b; save(); return state; }
   const release = takeRunLock(o.root);
   if (!release) { state.problem = "Another run is using the test space right now. Try again once it has finished."; save(); return state; }
+  const app = await appFirst(o, pr, listJourneys(o.root).filter((j) => todo.some((a) => a.journey === j.name)));
+  if (app.why) { release(); state.problem = app.why; save(); return state; }
   state.phase = "running"; state.retrying = true; state.problem = undefined; state.endedAt = null;
   save();
   const scratch = scratchRoot(o.outRoot, o.project);
@@ -1109,6 +1125,7 @@ export async function retryBroke(o: LooseOptions): Promise<VandalState> {
     if (!drawn) await writeReceipt(state, vroot, browser).catch(() => {});
     save();
     await browser?.close().catch(() => {});
+    app.stop?.();
     release();
     fs.rmSync(scratch, { recursive: true, force: true });
     try { fs.rmdirSync(path.dirname(scratch)); } catch { /* other projects' scratch */ }
