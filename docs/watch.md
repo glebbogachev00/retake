@@ -232,6 +232,17 @@ is kept, along with every night that changed or failed, and any session
 someone left a note on. What the runs printed is in
 `.retake/watch-schedule.log`.
 
+### An app that isn't running
+
+Before any check (the window's Check again, the nightly run, `retake watch
+run`, the `watch` tool, Vandal), a project whose app is on this computer and
+doesn't answer is started first, when Retake knows how, and stopped after.
+It learns how from the window's Find out how, from an agent's `start_app` for
+that address, or from `retake watch start <project> --dir <folder> [--command
+"<how it starts>"]` (kept in `watch/<project>/project.json`). An app that
+can't be started is "not running", and its tests "not checked": never a
+failure. A command that carries a secret is refused.
+
 ### Projects
 
 A project is a folder under `watch/`: `watch/capture/*.mjs` is the project
