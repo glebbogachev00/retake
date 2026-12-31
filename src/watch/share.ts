@@ -484,6 +484,7 @@ ${brandCss()}
   .stamp.changed { --stamp-ink:var(--amber-ink); }
   .status, .when { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
   .item .stamp { order:-2; } .item h2 { order:-1; }
+  .stamp ~ .status { color:var(--muted); }
   .list p { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
   .item { border-top:1.5px solid var(--ink); }
 </style>
