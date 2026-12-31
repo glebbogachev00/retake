@@ -121,8 +121,14 @@
   .livebar .link:hover { color:#fff; }
   .livebar .exit { flex:none; min-height:38px; padding:0 15px; border-radius:8px; border:1px solid #46463e; background:#1c1c18; color:#f2f1e9; font-weight:600; font-size:14px; cursor:pointer; }
   .livebar .exit:hover { border-color:#afaea3; }
+  /* Test live keeps the selector: the same layouts, switched in place without leaving the test. */
+  .livebar .layouts { flex:none; padding:3px; border-color:#46463e; background:#1c1c18; flex-wrap:nowrap; }
+  .livebar .layouts button { padding:6px 12px; font-size:13.5px; color:#afaea3; }
+  .livebar .layouts button:hover { color:#fff; background:#26261f; }
+  .livebar .layouts button[aria-checked="true"] { background:#2e2717; color:#e8b04b; }
+  .livebar .layouts:empty { display:none; }
   body.testing { overflow:hidden; }
-  body.testing .rt-top, body.testing .rt-tabs, body.testing .crumbs, body.testing .rhead, body.testing .layouts, body.testing .acts, body.testing .notebox, body.testing .rfoot { visibility:hidden; }
+  body.testing .rt-top, body.testing .rt-tabs, body.testing .crumbs, body.testing .rhead, body.testing #layouts, body.testing .acts, body.testing .notebox, body.testing .rfoot { visibility:hidden; }
   body.testing .stage { position:fixed; left:0; right:0; top:56px; bottom:0; height:auto; z-index:49; border:0; border-radius:0; }
 
   /* Rounds whose files are gone: one card, a line each, behind one link. */
@@ -174,6 +180,8 @@
     .keptView { padding:16px; gap:18px; }
     .keptView h2 { font-size:24px; }
     .livebar { height:64px; padding:0 14px; gap:12px; }
+    .livebar .lh, .livebar .brand, .livebar .dot { display:none; }
+    .livebar .layouts button { padding:6px 9px; }
     .livebar .brand, .livebar .dot, .livebar .sp { display:none; }
     .livebar .what { flex:1 1 0; min-width:0; display:grid; gap:2px; }
     .livebar .of { display:none; }
@@ -278,6 +286,7 @@
   <span class="brand">Retake</span><i class="dot" aria-hidden="true"></i>
   <span class="what"><b><span class="of" id="liveOf"></span><span id="liveName"></span></b><span class="lh" id="liveHint"></span></span>
   <span class="sp"></span>
+  <div class="layouts live" id="liveLayouts" role="radiogroup" aria-label="Layouts"></div>
   <button class="link" type="button" id="liveReset" hidden>Reset</button>
   <button class="exit" type="button" id="exitTest">Exit test</button>
 </div>
@@ -596,6 +605,9 @@ function drawLive(r) {
   $('liveName').textContent = v.name;
   $('liveHint').textContent = isSample(r) ? 'Sample only. Nothing is sent.' : (v.try || r.task || '');
   $('liveReset').hidden = !isSample(r);
+  // The selector, as in the review: every layout of this round, the one on screen checked.
+  $('liveLayouts').innerHTML = r.versions.length > 1 ? r.versions.map((x) => `<button type="button" role="radio" data-v="${esc(x.id)}" aria-checked="${x.id === v.id}" title="${esc(x.idea || '')}">${esc(x.name)}</button>`).join('') : '';
+  for (const b of $('liveLayouts').querySelectorAll('button')) b.onclick = () => { view.v = b.dataset.v; go({ review: r.file, v: view.v, kept: view.kept, live: 1, from: view.from || 'review' }, true); };
   $('exitTest').focus({ preventScroll: true });
 }
 function stopLive() {
