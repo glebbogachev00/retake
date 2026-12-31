@@ -110,7 +110,7 @@
     const link = document.getElementById('workflow-detail-link'); link.href = step.href; link.textContent = step.link + ' ↗';
     document.getElementById('workflow-panel').setAttribute('aria-labelledby', button.id);
     if (button.dataset.step === 'record') visual.innerHTML = recordVisual;
-    if (button.dataset.step === 'review') visual.innerHTML = '<img class="workflow-image" src="/retake-ui.png" width="2880" height="1800" alt="Retake local library showing a recorded take and scene stills">';
+    if (button.dataset.step === 'review') visual.innerHTML = '<img class="workflow-image" src="/retake-ui.png" width="2880" height="1800" alt="Retake Show: the library of recorded demos on film, and a recorded take playing">';
     if (button.dataset.step === 'rerun') visual.innerHTML = '<div class="rerun-visual"><div class="take-card"><img src="/media/retake-proof-first-run-poster.jpg" width="1920" height="1080" alt="Recorded first-run proof example"><span>First recorded take</span></div><div class="take-card new"><img src="/media/retake-proof-rerun-poster.jpg" width="1920" height="1080" alt="Recorded rerun proof example"><span>Revised captions</span></div></div>';
   }, true);
   wireTabs('[data-setup]', button => {

@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://www.useretake.app/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Retake's local recording library and video player">
+<meta property="og:image:alt" content="Retake, video recording for your coding agent, beside its Watch window replaying a test">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Retake | Video recording for your coding agent">
 <meta name="twitter:description" content="Record real web apps with your coding agent. Review, correct, and rerun.">
@@ -33,7 +33,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="header wrap">
   <a class="brand logo" href="#" aria-label="Retake home" data-logo="point"><span class="lg lg-point"><svg class="mark" viewBox="0 0 48 48" width="29" height="29" aria-hidden="true" focusable="false"><g class="c tl"><rect x="3" y="3" width="15" height="6"/><rect x="3" y="3" width="6" height="15"/></g><g class="c tr"><rect x="30" y="3" width="15" height="6"/><rect x="39" y="3" width="6" height="15"/></g><g class="c bl"><rect x="3" y="39" width="15" height="6"/><rect x="3" y="30" width="6" height="15"/></g><g class="c br"><rect x="30" y="39" width="15" height="6"/><rect x="39" y="30" width="6" height="15"/></g><rect class="pt" x="18" y="18" width="12" height="12"/></svg><span class="lg-word">Retake</span></span><span class="lg lg-focus"><svg class="mark" viewBox="0 0 48 48" width="29" height="29" aria-hidden="true" focusable="false"><g class="c tl"><rect x="3" y="3" width="15" height="6"/><rect x="3" y="3" width="6" height="15"/></g><g class="c tr"><rect x="30" y="3" width="15" height="6"/><rect x="39" y="3" width="6" height="15"/></g><g class="c bl"><rect x="3" y="39" width="15" height="6"/><rect x="3" y="30" width="6" height="15"/></g><g class="c br a"><rect x="30" y="39" width="15" height="6"/><rect x="39" y="30" width="6" height="15"/></g></svg><span class="lg-word">Retake</span></span><span class="lg lg-name"><span class="bracketed"><i class="b l"></i>Retake<i class="b r"></i></span></span></a>
-  <nav aria-label="Main navigation"><a href="#watch">Watch</a><a href="#examples">Show</a><a href="#workflow">How it works</a><a href="/docs/">Docs <span aria-hidden="true">↗</span></a></nav>
+  <nav aria-label="Main navigation"><a href="#watch">Watch</a><a href="#screening">Screening</a><a href="#examples">Show</a><a href="#workflow">How it works</a><a href="/docs/">Docs <span aria-hidden="true">↗</span></a></nav>
   <div class="header-actions"><a class="mobile-docs" href="/docs/">Docs</a><a class="nav-cta" href="#connect"><span class="desktop-setup-label">Connect your agent</span><span class="mobile-setup-label">Setup</span><span aria-hidden="true">↗</span></a></div>
 </header>
 <main id="main">
@@ -71,6 +71,7 @@
       <div class="example-tabs" role="tablist" aria-label="Retake Watch">
         <button id="wtab-run" role="tab" aria-selected="true" aria-controls="wpanel-run" tabindex="0" data-watch="run"><span class="tab-index">01</span> Watch it run</button>
         <button id="wtab-try" role="tab" aria-selected="false" aria-controls="wpanel-try" tabindex="-1" data-watch="try"><span class="tab-index">02</span> Try it yourself</button>
+        <button id="wtab-vandal" role="tab" aria-selected="false" aria-controls="wpanel-vandal" tabindex="-1" data-watch="vandal"><span class="tab-index">03</span> Vandal</button>
       </div>
       <div class="example-body" id="wpanel-run" role="tabpanel" aria-labelledby="wtab-run" tabindex="0">
         <div class="brief-column">
@@ -80,8 +81,8 @@
         </div>
         <figure class="example-video">
           <div class="player-top"><span class="player-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>localhost:4310/watch</span><span class="video-format">Recorded with Retake</span></div>
-          <div class="video-stage"><div class="clip-frame"><video class="clip-video" muted loop playsinline controls preload="none" width="1280" height="960" poster="/media/watch-run-capture-v1.jpg" aria-label="The Retake Watch window replaying a test of Capture, recorded with Retake: by itself it searches the board for pricing and opens the Pricing thread while the steps tick off, then says one line changed from “the two teams” to “the three teams”."><source src="/media/watch-run-capture-v1.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden aria-label="Pause the Watch clip"><span aria-hidden="true"></span></button></div></div>
-          <figcaption><span>Capture <span class="caption-muted">/ Watch it run</span></span><span>13 sec · Silent</span></figcaption>
+          <div class="video-stage"><div class="clip-frame"><video class="clip-video" muted loop playsinline controls preload="none" width="1280" height="960" poster="/media/watch-run-capture-v2.jpg" aria-label="The Retake Watch window replaying a test of Capture, recorded with Retake: by itself it searches the board for pricing and opens the Pricing thread while the steps tick off, then says one line changed from “the two teams” to “the three teams”."><source src="/media/watch-run-capture-v2.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden aria-label="Pause the Watch clip"><span aria-hidden="true"></span></button></div></div>
+          <figcaption><span>Capture <span class="caption-muted">/ Watch it run</span></span><span>19 sec · Silent</span></figcaption>
         </figure>
       </div>
       <div class="example-body" id="wpanel-try" role="tabpanel" aria-labelledby="wtab-try" tabindex="0" hidden>
@@ -92,12 +93,46 @@
         </div>
         <figure class="example-video">
           <div class="player-top"><span class="player-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>localhost:3291/app</span><span class="video-format">Recorded with Retake</span></div>
-          <div class="video-stage"><div class="clip-frame"><video class="clip-video" muted loop playsinline controls preload="none" width="1280" height="960" poster="/media/try-it-yourself-capture-v1.jpg" aria-label="Try it yourself on Capture, recorded with Retake: a bar along the bottom outlines the search field and has the word to type ready; the person types it, presses Do it for me on the next step, and the last card says all 3 steps went as expected."><source src="/media/try-it-yourself-capture-v1.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden aria-label="Pause the Try it yourself clip"><span aria-hidden="true"></span></button></div></div>
-          <figcaption><span>Capture <span class="caption-muted">/ Try it yourself</span></span><span>14 sec · Silent</span></figcaption>
+          <div class="video-stage"><div class="clip-frame"><video class="clip-video" muted loop playsinline controls preload="none" width="1280" height="960" poster="/media/try-it-yourself-capture-v2.jpg" aria-label="Try it yourself on Capture, recorded with Retake: a bar along the bottom outlines the search field and has the word to type ready; the person types it, presses Do it for me on the next step, and the last card says all 3 steps went as expected."><source src="/media/try-it-yourself-capture-v2.mp4" type="video/mp4"></video><button class="clip-toggle" type="button" hidden aria-label="Pause the Try it yourself clip"><span aria-hidden="true"></span></button></div></div>
+          <figcaption><span>Capture <span class="caption-muted">/ Try it yourself</span></span><span>15 sec · Silent</span></figcaption>
+        </figure>
+      </div>
+      <div class="example-body" id="wpanel-vandal" role="tabpanel" aria-labelledby="wtab-vandal" tabindex="0" hidden>
+        <div class="brief-column">
+          <div class="micro-label"><span class="tiny-prompt" aria-hidden="true">&gt;_</span> Just off the happy path</div>
+          <p class="example-request">“It does what people really do: presses twice, reloads midway, goes Back, types far too much.”</p>
+          <div class="request-bottom"><p>It keeps only what broke, with the seconds before it, and ends on a receipt. Press Fix it and it becomes a fix request.</p><span class="local-tag">Only what broke</span></div>
+        </div>
+        <figure class="example-video">
+          <div class="player-top"><span class="player-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>localhost:4310/watch/vandal</span><span class="video-format">Retake window</span></div>
+          <div class="video-stage"><div class="clip-frame"><img class="clip-video" src="/media/vandal-receipt-v1.jpg" width="2560" height="1920" loading="lazy" decoding="async" alt="Vandal's receipt for Capture in the Retake window: a Broke stamp, Vandal broke 1 thing in Capture, 12 of 13 held with the one that broke marked red on the bar, Reload midway on Undo a capture, and Fix it; below, the page before and when it broke, with red brackets on what the step was checking."></div></div>
+          <figcaption><span>Capture <span class="caption-muted">/ Vandal</span></span><span>Receipt · Still</span></figcaption>
         </figure>
       </div>
     </div>
     <div class="example-meta watch-meta"><div class="watch-start"><code>npx retake-demos@latest https://your.app</code><span>Opens Retake on your machine and suggests what to watch. Free and open source.</span></div><a href="/docs/watch">How Watch works ↗</a></div>
+  </section>
+
+  <section class="watch-section screening-section wrap" id="screening" aria-labelledby="screening-title">
+    <div class="section-marker"><span>Retake Screening</span><span class="mono marker-right">retake screening · Keep it or retake it</span></div>
+    <div class="section-heading"><h2 id="screening-title">Retake Screening<br><span>Your agent’s work, checked first.</span></h2><p>Before a release or a test, everything your agent made, one thing at a time.</p></div>
+    <div class="example-shell watch-shell">
+      <div class="example-body">
+        <div class="brief-column">
+          <div class="micro-label"><span class="tiny-prompt" aria-hidden="true">&gt;_</span> Before it reaches you</div>
+          <ol class="screening-points">
+            <li><strong>Checked first</strong><span>It works, it holds, a first-time look understands it, and it fits your taste.</span></li>
+            <li><strong>What changed</strong><span>One sentence for each change, with its picture and the spot marked.</span></li>
+            <li><strong>Keep it or Retake it</strong><span>A note and a screenshot go back to your agent.</span></li>
+          </ol>
+        </div>
+        <figure class="example-video">
+          <div class="player-top"><span class="player-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>localhost:4310/watch/screening</span><span class="video-format">Retake window</span></div>
+          <div class="video-stage"><div class="clip-frame"><img class="clip-video" src="/media/screening-v1.jpg" width="2560" height="1920" loading="lazy" decoding="async" alt="Screening in the Retake window: One thing to check in Capture. What changed: The Pricing thread names three teams, with a still of the thread and amber brackets round its next step, and Keep, Retake it and Later at the foot."></div></div>
+          <figcaption><span>Capture <span class="caption-muted">/ Screening</span></span><span>Still</span></figcaption>
+        </figure>
+      </div>
+    </div>
   </section>
 
   <section class="example-section wrap" id="examples" aria-labelledby="examples-title">
