@@ -180,7 +180,7 @@ nav.subnav { border-bottom:1.5px solid var(--ink); }
 /* ---------- the stamp: a real verdict, in one ink, a little crooked ----------
    Broke in red, Looks different in amber, Fixed in green, All passed in ink; the bold name and a plain line go under it.
    No stamp where there is no verdict. */
-.rt-stamp { --stamp-ink:var(--ink); order:-2; display:inline-flex; flex-direction:column; align-items:center; margin:0 0 18px 2px; padding:8px 14px 7px; color:var(--stamp-ink); border:2.5px solid var(--stamp-ink); outline:1.25px solid var(--stamp-ink); outline-offset:2.5px; border-radius:5px; font:800 22px/0.95 var(--cond); letter-spacing:.07em; text-transform:uppercase; transform:rotate(-3.5deg); opacity:.9; mix-blend-mode:multiply; pointer-events:none; }
+.rt-stamp { --stamp-ink:var(--ink); order:-2; display:inline-flex; justify-self:start; width:max-content; flex-direction:column; align-items:center; margin:0 0 18px 2px; padding:8px 14px 7px; color:var(--stamp-ink); border:2.5px solid var(--stamp-ink); outline:1.25px solid var(--stamp-ink); outline-offset:2.5px; border-radius:5px; font:800 22px/0.95 var(--cond); letter-spacing:.07em; text-transform:uppercase; transform:rotate(-3.5deg); opacity:.9; mix-blend-mode:multiply; pointer-events:none; }
 
 .rt-stamp.broke { --stamp-ink:var(--fail); }
 .rt-stamp.different { --stamp-ink:var(--amber-ink); }
@@ -234,3 +234,59 @@ nav.subnav { border-bottom:1.5px solid var(--ink); }
 .rt-plate-foot { padding:14px 16px 0; font:500 12px/1.5 var(--mono); letter-spacing:.02em; color:var(--muted); }
 .rt-plate.all-passed .rt-segs { display:none; }
 .rt-plate.all-passed .rt-read { padding-bottom:0; }
+
+/* ---------- film: a collection of runs, takes, videos or screens, as a contact sheet ----------
+   Each row a strip: every frame carries its own piece of the film and the sprocket holes along its top and bottom
+   edge, so frames side by side are one strip at any width, and the rows lie on the page like strips on a contact
+   sheet. Under each picture its name and its specs, printed on the film's edge in monospace. On a dark page the film
+   is darker than the page and light comes through its holes. Film only for things that really are takes, runs,
+   videos or screens. */
+.rt-film { display:grid; grid-template-columns:repeat(var(--per, 3), minmax(0,1fr)); column-gap:0; row-gap:20px; padding:16px 0 4px; }
+.rt-frame { position:relative; display:flex; flex-direction:column; gap:12px; min-width:0; padding:30px 12px; background:var(--film); color:var(--film-ink); text-decoration:none; font-family:var(--sans); text-align:left; border:0; cursor:pointer; }
+.rt-frame::before, .rt-frame::after {
+  content:""; position:absolute; left:0; right:0; height:9px; background:var(--hole); pointer-events:none;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px round no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px round no-repeat; }
+.rt-frame::before { top:10px; }
+.rt-frame::after { bottom:10px; }
+/* the picture, a hair inside the film; what broke is ringed red, what looks different amber; it grows a little on a hover */
+.rt-pic { position:relative; display:block; aspect-ratio:16/10; border-radius:3px; overflow:hidden; background:var(--film-frame); transition:transform .2s ease; }
+.rt-pic > img, .rt-pic > video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center top; display:block; }
+.rt-frame:hover .rt-pic, .rt-frame:focus-visible .rt-pic { transform:scale(1.05); z-index:1; }
+@media (prefers-reduced-motion: reduce) { .rt-pic { transition:none; } .rt-frame:hover .rt-pic, .rt-frame:focus-visible .rt-pic { transform:none; } }
+.rt-frame.fail .rt-pic { box-shadow:0 0 0 2px var(--film-fail); }
+.rt-frame.chg .rt-pic { outline:1.5px dashed var(--film-chg); outline-offset:3px; }
+.rt-frame.pass .rt-pic { box-shadow:0 0 0 2px var(--film-pass); }
+.rt-frame.kept .rt-pic { box-shadow:0 0 0 2px var(--amber); }
+.rt-frame:focus-visible { outline:2px solid var(--amber); outline-offset:2px; }
+.rt-name { font-size:15px; font-weight:700; line-height:1.3; letter-spacing:-.015em; color:var(--film-ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rt-about { margin-top:-8px; font-size:12.5px; line-height:1.4; color:var(--film-muted); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.rt-about:empty { display:none; }
+.rt-specs { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; margin-top:auto; padding-top:8px; border-top:1px dashed var(--film-rule); font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--film-muted); }
+.rt-specs > * + *::before { content:"·"; margin-right:8px; color:var(--film-faint); }
+.rt-specs .ink, .rt-specs > :first-child { color:var(--film-ink); }
+.rt-specs .fail { color:var(--film-fail); font-weight:700; }
+.rt-specs .chg, .rt-specs .now { color:var(--film-chg); }
+.rt-specs .pass { color:var(--film-pass); }
+/* a picture-less take: a quiet tile on the film, its mark in the middle */
+.rt-pic.blank { display:grid; place-items:center; color:var(--film-muted); font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+/* the strip runs down a phone, one frame under the other, its holes along the sides */
+@media (max-width: 600px) {
+  .rt-film { grid-template-columns:1fr; row-gap:0; }
+  .rt-frame { padding:18px 34px; }
+  .rt-frame::before, .rt-frame::after { top:0; bottom:0; left:auto; right:auto; width:9px; height:auto; -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='22'%3E%3Crect y='5' width='9' height='12' rx='2.2'/%3E%3C/svg%3E"); mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='22'%3E%3Crect y='5' width='9' height='12' rx='2.2'/%3E%3C/svg%3E"); -webkit-mask-size:9px 22px; mask-size:9px 22px; -webkit-mask-repeat:no-repeat round; mask-repeat:no-repeat round; }
+  .rt-frame::before { left:12px; }
+  .rt-frame::after { right:12px; }
+  .rt-frame:first-child { border-radius:4px 4px 0 0; }
+  .rt-frame:last-child { border-radius:0 0 4px 4px; }
+  .rt-frame:only-child { border-radius:4px; }
+}
+
+/* ---------- peaking: the one move on a screen, ringed in amber as a camera outlines what is in focus ---------- */
+.rt-btn.go { box-shadow:0 0 0 3px var(--paper), 0 0 0 5.5px var(--amber); }
+.rt-btn.go.calm { box-shadow:none; }
+
+/* ---------- a label, where one is truly needed: monospace capitals in brackets ---------- */
+.rt-k { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+.rt-k::before { content:"[ "; color:var(--faint); }
+.rt-k::after { content:" ]"; color:var(--faint); }

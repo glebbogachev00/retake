@@ -809,6 +809,63 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
 .home .side:has(.all-held) .card > .rt-stamp { order:1; align-self:flex-start; }
 .home .side:has(.all-held) .ins-none { order:2; margin:0; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; color:var(--ink); }
 @media (max-width: 600px) { .home .side:has(.all-held) .ins-none { font-size:34px; } }
+
+/* ---------- every other Watch page, in the sheet's look ----------
+   Headings and labels in monospace capitals over ink rules; a real verdict stamped, its bold name and a plain line
+   under it; a run's numbers on a plate; its tests and sessions on film; the one move ringed in amber (brand.css). */
+.col .title, .shead h1 { font-weight:700; letter-spacing:-.035em; line-height:1.08; }
+.col > .head .title, .fhead .title, .theend .title { font-size:34px; }
+@media (max-width: 600px) { .col > .head .title, .fhead .title, .theend .title { font-size:28px; } }
+.head .check { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+.gh { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--ink); padding:4px 0 10px; }
+.gh .gx { font:inherit; letter-spacing:inherit; }
+.day { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); border-bottom:0; padding:30px 0 10px; }
+.day::before { content:"[ "; color:var(--faint); }
+.day::after { content:" ]"; color:var(--faint); }
+.day + .row { border-top:1px solid var(--line); }
+.back { font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+.row .tm, .trow .w { font-family:var(--mono); font-size:12px; }
+.row:not(.step) .s { font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+.day + .rt-film { padding-top:12px; }
+/* a test's own page and the run's: the stamp, the bold name, the line under it */
+.fhead { gap:10px; margin:28px 0 28px; }
+.fhead .rt-stamp { margin:0 0 10px 2px; }
+.fhead .kind { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+.card { background:none; border-radius:0; padding:0; }
+.card .cw { font-size:17px; line-height:1.45; }
+.chapter .gh { font:inherit; letter-spacing:0; text-transform:none; color:var(--ink); padding:4px 0 14px; }
+.chapter .gh .rt-stamp { display:flex; width:max-content; margin:0 0 14px 2px; font-size:17px; padding:6px 11px 5px; }
+.chapter .gh .nm { font-size:26px; font-weight:700; letter-spacing:-.03em; line-height:1.1; }
+.chapter .gh .res, .chapter .gh .res.fail, .chapter .gh .res.chg { margin-top:8px; color:var(--ink); }
+.chapter .gh .res:empty { display:none; }
+.rtop .trybtn { font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+/* the next test under the video: the next frame of the strip */
+.upcard { position:relative; padding:24px 20px 24px 12px; background:var(--film); color:var(--film-ink); border-radius:0; }
+.upcard::before, .upcard::after { content:""; position:absolute; left:0; right:0; height:7px; background:var(--hole); pointer-events:none;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='7'%3E%3Crect x='4' width='10' height='7' rx='1.8'/%3E%3C/svg%3E") 0 0 / 18px 7px round no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='7'%3E%3Crect x='4' width='10' height='7' rx='1.8'/%3E%3C/svg%3E") 0 0 / 18px 7px round no-repeat; }
+.upcard::before { top:8px; }
+.upcard::after { bottom:8px; }
+.upcard .pv { outline-color:transparent; }
+.upcard .uk { font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--film-muted); }
+.upcard .ut { color:var(--film-ink); }
+.upcard .uc:hover .ut, .upcard .uc.soon .uk { color:var(--film-chg); }
+.upcard .ua { font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--film-muted); }
+.upcard .ua:hover { color:var(--film-ink); }
+/* a run's plate on its own page */
+.run-plate { margin:0 0 8px; }
+.run-plate .rt-plate-foot:not(:empty) { padding-bottom:14px; }
+.run-plate.all-passed .rt-read { padding-bottom:18px; }
+/* a form in a panel (sharing a run, a sign-in): the plate's edge, no soft fill */
+.sheet { background:var(--panel); border:1.5px solid var(--plate-edge); border-radius:6px; }
+/* with the share box open, its own move is the one ringed */
+.home .side:has(#sharebox .sheet) .card .rt-btn.go { box-shadow:none; }
+/* a picture on the film fills its frame; the frame grows it, never the picture itself */
+.rt-pic .pv { position:absolute; inset:0; width:100%; height:100%; border-radius:0; outline:0; background:var(--film-frame); }
+.rt-pic .pv:not(.ico):hover { transform:none; box-shadow:none; }
+.rt-pic .pv.ico { background:var(--film-frame); color:var(--film-muted); }
+.rt-pic .pv.ico svg { width:26px; height:26px; }
+.row.step .tl { font-family:var(--mono); font-size:12px; }
 </style>
 </head>
 <body>
@@ -2422,7 +2479,7 @@ async function runPage() {
     const tnb = $('trynext'); tnb.hidden = true; tnb.title = tn >= 0 ? `Next test: ${R[tn].title}` : '';
     $('trysent').textContent = '';
     $('runbody').innerHTML = `<div class="watch"><div><div id="player"><div class="screen starting" id="stage"><img class="still poster" id="poster" alt=""${x.open && x.open.still ? ` src="${esc(x.open.still)}"` : ' hidden'}>${pill()}</div><p class="runcap" id="runcap" aria-live="polite"></p></div>${upcard(i)}</div>
-      <section class="grp chapter" id="steps"><h2 class="gh"><span class="nm">${esc(x.short || x.title)}</span><span class="res" id="rres"></span></h2><div id="rsteps"></div></section></div>`;
+      <section class="grp chapter" id="steps"><h2 class="gh"><span class="rt-stamp" id="rstamp" hidden></span><span class="nm">${esc(x.short || x.title)}</span><span class="res" id="rres"></span></h2><div id="rsteps"></div></section></div>`;
     $('nextv').onclick = skip;
     if ($('upnext')) $('upnext').onclick = skip;
     // Trying it: the video stops, and Next appears beside Try it yourself, where the person looks to go on.
@@ -2440,7 +2497,10 @@ async function runPage() {
     if (at !== i) return;
     const steps = (st && st.steps) || [];
     const [rc, rw] = resultOf(x, steps);
-    $('rres').className = 'res ' + rc; $('rres').textContent = rw;
+    // The verdict on the stamp, what happened under the name: never the verdict twice.
+    const vd = { fail: ['broke', 'Broke'], chg: ['different', 'Looks different'] }[rc] || (x.status === 'unchanged' ? ['held', 'Passed'] : null);
+    $('rstamp').hidden = !vd; if (vd) { $('rstamp').className = 'rt-stamp ' + vd[0]; $('rstamp').textContent = vd[1]; }
+    $('rres').className = 'res ' + rc; $('rres').textContent = vd ? rw.replace(/^Broke at /, 'At ').replace(/^Looks different(: )?/, '').replace(/^Passed$/, '').replace(/^./, c => c.toUpperCase()) : rw;
     let pl = null;
     const draw = () => { if (pl) pl.draw(); };
     // Every step, with its time in the video and how it went; a step jumps the video there.
@@ -2688,24 +2748,36 @@ async function testsPage() {
   const { newest, range } = runSpan(R, J.runStartedAt);
   const word = runWord(newest);
   let cur = NaN; try { cur = Number(sessionStorage.getItem('retake-run-at') ?? 'x'); } catch (e) {}
-  const ran = R.filter(x => x.status && x.status !== 'skipped');
-  const ok = ran.filter(x => x.status === 'unchanged' || x.status === 'changed').length;
-  let h = `<div class="col"><a class="back" href="/watch/run${Number.isInteger(cur) ? '#' + (cur + 1) : ''}">‹ Back to the video</a><div class="head" style="margin-top:12px"><h1 class="title">${esc(possessive(word))} tests</h1><span class="check">${[range, ran.length ? `${ok} of ${ran.length} passed` : ''].filter(Boolean).join(' · ')}</span></div>`;
+  // The run's numbers once, on its plate, as the project screen says them; the tests under it on film.
+  let h = `<div class="col"><a class="back" href="/watch/run${Number.isInteger(cur) ? '#' + (cur + 1) : ''}">‹ Back to the video</a><div class="head" style="margin-top:12px"><h1 class="title">${esc(possessive(word))} tests</h1></div>${runPlate(R, word, range)}`;
   const groups = [];
   R.forEach((x, i) => { const g = groups.at(-1); if (g && g.name === (x.chapter || '')) g.items.push([x, i]); else groups.push({ name: x.chapter || '', items: [[x, i]] }); });
   for (const g of groups) {
     const gran = g.items.filter(([x]) => x.status && x.status !== 'skipped');
-    const gok = gran.filter(([x]) => x.status === 'unchanged' || x.status === 'changed').length;
     // A chapter may carry a note after " · " (why it is not run each night): the note, to its first comma, sits on the right.
     const [cname, cnote] = (g.name || 'Tests').split(' · ');
-    h += `<section class="grp"><h2 class="gh"><span>${esc(cname)}</span><span class="gx">${gran.length ? `${gok} of ${gran.length} passed` : esc(cnote ? cnote.split(',')[0] : 'Not run yet')}</span></h2>`;
+    h += `<section class="grp"><h2 class="gh"><span>${esc(cname)}</span><span class="gx">${gran.length ? '' : esc(cnote ? cnote.split(',')[0] : 'Not run yet')}</span></h2><div class="rt-film">`;
     h += g.items.map(([x, i]) => {
       const [m, mc] = markOf(x);
       const href = x.session && x.status !== 'skipped' ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
-      return `<a class="row vrow" href="${href}" title="${esc(fullLine(x, S))}"><span class="m ${mc}">${m}</span>${pv(x.pic) || tile(x.session ? 'night' : 'try')}<span class="t">${esc(x.short || x.title)}</span>${i === cur ? `<span class="s now">Watching${ph(lenWords(x.seconds))}</span>` : statusOf(x, seen, lenWords(x.seconds))}<span class="tm lenw">${lenWords(x.seconds)}</span></a>`;
-    }).join('') + '</section>';
+      return `<a class="rt-frame${mc ? ' ' + mc : ''}" href="${href}" title="${esc(fullLine(x, S))}"><span class="rt-pic">${pv(x.pic) || tile(x.session ? 'night' : 'try')}</span><span class="rt-name">${esc(x.short || x.title)}</span><span class="rt-specs"><span class="${mc}">${m} ${i === cur ? 'Watching' : statusOf(x, seen).replace(/<[^>]+>/g, '')}</span>${x.seconds ? `<span>${esc(lenWords(x.seconds))}</span>` : ''}</span></a>`;
+    }).join('') + '</div></section>';
   }
   paint(h + '</div>');
+}
+
+/** A run's numbers on a plate: what it is about and when, how many passed as one reading, a segment per test. */
+function runPlate(R, word, range) {
+  const ran = R.filter(x => x.status && x.status !== 'skipped');
+  if (!ran.length) return '';
+  const held = ran.filter(x => x.status === 'unchanged').length, notRun = R.length - ran.length;
+  const secs = ran.reduce((a, x) => a + (x.seconds || 0), 0);
+  const seg = x => x.status === 'failed' ? 'broke' : x.status === 'changed' ? 'chg' : x.status === 'unchanged' ? (x.fixed && daysAgo(x.fixed.since) <= 1 ? 'fixed' : 'held') : 'none';
+  const all = held === ran.length && !notRun;
+  return `<div class="rt-plate run-plate${all ? ' all-passed' : ''}"><div class="rt-plate-band"><span><b>${esc(word)}</b>${range ? ' · ' + esc(range) : ''}</span><span>${R.length} test${R.length === 1 ? '' : 's'}</span></div>`
+    + `<div class="rt-read"><b>${held}</b><span>of ${ran.length} passed</span></div>`
+    + `<div class="rt-segs" style="--n:${R.length}">${R.map(x => `<i class="rt-seg ${seg(x)}" title="${esc(x.short || x.title)}"></i>`).join('')}</div>`
+    + `<div class="rt-plate-foot">${[secs ? `Took ${esc(lenWords(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · ')}</div></div>`;
 }
 
 // ---------- Activity: what the computer and your agent are doing ----------
@@ -3294,8 +3366,10 @@ async function journey(name) {
   const sentence = changed && S && S.what ? stop(`${/, and /.test(S.what) ? 'Some things look' : 'One thing looks'} different: ${S.what}`)
     : failed ? (P && P.signIn ? P.broke : `It broke${m ? ` at “${m.intent}”` : ''}${P && P.broke ? `: ${P.broke.replace(/^\p{Lu}(?!\p{Lu})/u, c => c.toLowerCase())}` : '.'}`)
     : !J.status ? 'Run it now, with you watching. Retake opens a browser and signs you in.' : J.line;
-  const kind = failed ? `Broke${m ? ` · step ${m.n}${J.steps ? ` of ${J.steps}` : ''}` : ''}` : changed ? `Looks different${m ? ` · step ${m.n}` : ''}` : !J.status ? 'Not run yet' : J.status === 'skipped' ? 'Skipped' : 'Passed';
-  let h = `<div class="col"><a class="back" href="/watch">‹ ${esc(word)}</a><div class="fhead"><p class="kind">${esc(kind)}</p><h1 class="title">${esc(J.title)}</h1></div><section class="card"><p class="cw">${words(sentence)}</p><div class="btns" id="act">`;
+  // A real verdict is stamped; the line under the name says only where.
+  const stamp = failed ? ['broke', 'Broke'] : changed ? ['different', 'Looks different'] : J.status === 'unchanged' ? ['held', 'Passed'] : null;
+  const kind = failed || changed ? (m ? `Step ${m.n}${failed && J.steps ? ` of ${J.steps}` : ''}` : '') : !J.status ? 'Not run yet' : J.status === 'skipped' ? 'Skipped' : '';
+  let h = `<div class="col"><a class="back" href="/watch">‹ ${esc(word)}</a><div class="fhead">${stamp ? `<span class="rt-stamp ${stamp[0]}">${stamp[1]}</span>` : ''}<h1 class="title">${esc(J.title)}</h1>${kind ? `<p class="kind">${esc(kind)}</p>` : ''}</div><section class="card"><p class="cw">${words(sentence)}</p><div class="btns" id="act">`;
   if (changed) h += `<button class="rt-btn go" id="expected" type="button">That’s expected</button>${J.session ? '<button class="rt-btn" id="tell" type="button">Tell your agent</button>' : ''}`;
   else if (failed && P && P.signIn) h += `<button class="rt-btn go" id="signin" type="button">Save the sign-in</button>`;
   else if (failed && J.session) h += `<button class="rt-btn go" id="tell" type="button">Tell your agent</button>`;
@@ -3384,16 +3458,18 @@ async function sessions() {
   if (!all) { setTimeout(sessions, 5000); return; }
   listOf(project.get()).then(J => header(J, J.project)).catch(() => {});
   if (!all.length) { paint('<p class="quiet">Nothing has been watched yet.</p>'); return; }
-  const row = s => {
-    const bits = [s.steps + (s.steps === 1 ? ' step' : ' steps'), s.failed ? s.failed + ' failed' : '', s.flags ? s.flags + ' flagged' : ''].filter(Boolean).join(' · ');
-    const m = s.live ? '<span class="dot" aria-label="Live"></span>' : s.failed ? '✕' : '✓';
-    return `<a class="row vrow" href="/watch/${esc(s.id)}"><span class="m${s.failed && !s.live ? ' fail' : ''}">${m}</span>${pv(s.pic, '', TRIED_RE.test(s.title) ? 'try' : 'night') || tile(TRIED_RE.test(s.title) ? 'try' : 'night')}<span class="t">${esc(s.title)}</span><span class="s">${bits}${ph(hm(s.startedAt))}</span><span class="tm">${hm(s.startedAt)}</span></a>`;
+  // Each session is a take: a frame on the day's strip, its picture, its name and its specs printed under it.
+  const frame = s => {
+    const kind = TRIED_RE.test(s.title) ? 'try' : 'night';
+    const result = s.live ? '<span class="now">● Live</span>' : s.failed ? `<span class="fail">✕ ${s.failed} failed</span>` : '<span>✓ Passed</span>';
+    const specs = [result, `<span>${s.steps} step${s.steps === 1 ? '' : 's'}</span>`, s.flags ? `<span class="chg">${s.flags} flagged</span>` : '', `<span>${hm(s.startedAt)}</span>`].join('');
+    return `<a class="rt-frame${s.failed && !s.live ? ' fail' : ''}" href="/watch/${esc(s.id)}"><span class="rt-pic">${pv(s.pic, '', kind) || tile(kind)}</span><span class="rt-name">${esc(s.title)}</span><span class="rt-specs">${specs}</span></a>`;
   };
   const part = (title, list) => {
     if (!list.length) return '';
     let h = `<section class="grp"><h2 class="gh"><span>${title}</span><span class="gx"></span></h2>`, day = null;
-    for (const s of list) { const k = dayKey(s.startedAt); if (k !== day) { day = k; h += `<div class="day" id="d-${k}">${esc(dayWord(s.startedAt))}${daysAgo(s.startedAt) >= 7 ? '' : ''}</div>`; } h += row(s); }
-    return h + '</section>';
+    for (const s of list) { const k = dayKey(s.startedAt); if (k !== day) { if (day) h += '</div>'; day = k; h += `<div class="day" id="d-${k}">${esc(dayWord(s.startedAt))}</div><div class="rt-film">`; } h += frame(s); }
+    return h + (day ? '</div>' : '') + '</section>';
   };
   const week = all.filter(s => daysAgo(s.startedAt) < 7), older = all.filter(s => daysAgo(s.startedAt) >= 7);
   paint(`<div class="col"><div class="head"><h1 class="title">Sessions</h1><span class="check">Newest first</span></div>${part('This week', week)}${part('Earlier', older)}</div>`);
