@@ -341,3 +341,10 @@ body .rt-top, body nav.subnav, body .rt-tabs:not([hidden]), body .rt-self { padd
    They lock on from a little outside, once (~160ms); with reduced motion they are simply there. Placed over a
    picture by brand.js (retakeFocus), in the picture's own coordinates, scaled to the size it is shown at. */
 /* (The brackets themselves are RetakeMotion's .rm-focus, src/ui/motion.js: one look in the window, the shared pages and the videos.) */
+
+/* ---------- the line under the header: a hairline that fades out at both ends ----------
+   Kept 31 Dec (Prototype round cb24a3e68e8b, Hairline). Under the header and under a phone's second row. */
+.rt-top, nav.subnav, .rt-tabs:not([hidden]) { border-bottom-color:transparent; }
+nav.subnav, .rt-tabs:not([hidden]) { position:relative; }
+.rt-top::after, nav.subnav::after, .rt-tabs:not([hidden])::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:1px; pointer-events:none;
+  background:linear-gradient(90deg, transparent, var(--line-dark) 14%, var(--line-dark) 86%, transparent); }
