@@ -20,7 +20,7 @@ import { createRequire } from "node:module";
 import { runJourney } from "../src/watch/journeys.js";
 import { readLast, readSnapshots } from "../src/watch/journey-store.js";
 import { readFlagsIn } from "../src/watch/session.js";
-import { KIND_WORDS, LOOK_FILE, NOTHING, dismiss, groupForAll, latestSteps, lookAt, parseRules, readSpotState, spot, spotReport, termPattern, type Finding, type Looker } from "../src/watch/spotted.js";
+import { KIND_WORDS, LOOK_FILE, NOTHING, dismiss, groupForAll, latestSteps, lookAt, parseRules, quote, readSpotState, spot, spotReport, termPattern, type Finding, type Looker } from "../src/watch/spotted.js";
 import { runBatch } from "../src/watch/auto.js";
 import { watchRoutes } from "../src/ui/watch-routes.js";
 
@@ -58,6 +58,11 @@ const EXPLAINER = [
 ];
 const REQUEST = (explainer = EXPLAINER) => page("Request", `<h1>Request licences</h1>${explainer.map((p) => `<p>${p}</p>`).join("")}<form><label>Seats <input name="seats"></label> <button class="main">Send request</button></form>`);
 
+// One filled button with a glyph inside it (the landing page's "Connect your agent ↗"), and a page with two filled buttons.
+const CTA = (label: string) => `<a href="#" style="display:inline-flex;gap:20px;background:#252720;color:#fff;padding:12px 18px;border-radius:6px;text-decoration:none">${label} <span aria-hidden="true">↗</span></a>`;
+const ONE_CTA = `<!doctype html><html><head><meta charset="utf-8"></head><body style="font:15px system-ui;margin:40px"><h1>Record your app</h1>${CTA("Connect your agent")} <a href="#" style="padding:12px 18px;border:1px solid #ccc">Watch the demo</a></body></html>`;
+const TWO_CTA = `<!doctype html><html><head><meta charset="utf-8"></head><body style="font:15px system-ui;margin:40px"><h1>Record your app</h1>${CTA("Connect your agent")} ${CTA("Start a trial")}</body></html>`;
+
 const CLEAN = `<!doctype html><html><body style="font:15px system-ui;margin:40px"><h1>Projects</h1><p>Two projects.</p><ul><li>Alpha</li><li>Beta</li></ul><button style="background:#1a5fd0;color:#fff;border:0;padding:8px 14px">New project</button></body></html>`;
 
 function site() {
@@ -69,6 +74,8 @@ function site() {
     if (u.pathname === "/devices") return res.end(DEVICES);
     if (u.pathname === "/request") return res.end(REQUEST(state.explainer));
     if (u.pathname === "/clean") return res.end(CLEAN);
+    if (u.pathname === "/one-cta") return res.end(ONE_CTA);
+    if (u.pathname === "/two-cta") return res.end(TWO_CTA);
     res.end(page("?", "<h1>?</h1>"));
   });
   return new Promise<{ url: string; state: typeof state; close: () => void }>((ok) => server.listen(0, "127.0.0.1", () => ok({ url: `http://127.0.0.1:${(server.address() as { port: number }).port}`, state, close: () => server.close() })));
@@ -91,16 +98,26 @@ export default async function (page, w) {
   await w.result(await page.isVisible("h1"));
 }`;
 
+const BUTTONS = (url: string) => `
+export const title = "Buttons";
+export default async function (page, w) {
+  for (const [p, name] of [["/one-cta", "Open one"], ["/two-cta", "Open two"]]) {
+    await w.step(name, "It opens");
+    await page.goto(${JSON.stringify(url)} + p);
+    await w.result(await page.isVisible("h1"));
+  }
+}`;
 const s = await site();
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "retake-spotted-"));
 const out = path.join(root, "outputs");
-for (const [folder, name, src] of [["portal", "portal", PORTAL(s.url)], ["clean", "plain", PLAIN(s.url)]] as const) {
+for (const [folder, name, src] of [["portal", "portal", PORTAL(s.url)], ["clean", "plain", PLAIN(s.url)], ["buttons", "buttons", BUTTONS(s.url)]] as const) {
   fs.mkdirSync(path.join(root, "watch", folder), { recursive: true });
   fs.writeFileSync(path.join(root, "watch", folder, `${name}.mjs`), src);
 }
 const run = (folder: string, name: string) => runJourney({ root, name, file: path.join(root, "watch", folder, `${name}.mjs`), out, ui: false });
 await run("portal", "portal");
 await run("clean", "plain");
+await run("buttons", "buttons");
 const browser = await chromium.launch({ headless: true });
 test.after(() => { s.close(); return browser.close(); });
 
@@ -179,6 +196,27 @@ test("“Updates every 10 s” and a Refresh button on a live page", () => {
   assert.ok(f.evidence.includes("“Refresh” (a button)"));
   assert.ok(f.places[0].boxes.length >= 1, "boxed");
   proof(f);
+});
+
+test("more than one main action counts buttons, never a glyph inside one: the ↗ in “Connect your agent ↗” is that button", () => {
+  const found = spot(root, ["buttons"], { projectFolder: "buttons" }).findings.filter((f) => f.kind === "actions");
+  assert.equal(found.length, 1, `only the page with two filled buttons; got: ${found.map((f) => f.title).join(" | ")}`);
+  const f = found[0];
+  assert.equal(f.title, "2 main-looking actions on one screen: “Connect your agent” and “Start a trial”");
+  assert.ok(!f.title.includes("↗") && !f.evidence.join(" ").includes("↗"), "the glyph is never an action of its own");
+  assert.equal(f.places.length, 1);
+  assert.equal(f.places[0].intent, "Open two");
+  assert.equal(f.places[0].boxes.length, 2, "one box per lit button, as many as the title counts");
+});
+
+test("a quote in a finding is cut at a word, never mid-word", () => {
+  const long = "Every licence renews on a 65-item schedule that the office keeps in the shared calendar";
+  const cut = quote(long, 30);
+  assert.equal(cut, "“Every licence renews on a…”");
+  const words = new Set(long.split(" "));
+  assert.ok(cut.slice(1, -2).split(" ").every((w) => words.has(w)), `only whole words: ${cut}`);
+  assert.equal(quote("Short enough", 30), "“Short enough”", "a short one is kept whole, no ellipsis");
+  assert.equal(quote("Ends on a comma, then more words that run on and on", 18), "“Ends on a comma…”", "no comma left hanging before the ellipsis");
 });
 
 test("a run with nothing to find says exactly “Nothing spotted by these checks”", () => {

@@ -409,7 +409,7 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   assert.deepEqual(await text(".grp .gh"), ["Last night · 03:00–03:02"], "when it ran; how it went is said once, on the left");
   assert.deepEqual(await text(".grp .day"), ["Browsing", "Paying"]);
   const seen = (sel: string) => page.$$eval(sel, (els) => els.map((e) => ((e as HTMLElement).innerText ?? "").replace(/\s+/g, "").trim()));
-  assert.deepEqual(await seen(".tcard"), ["Home✓Passed·watched22s2steps", "Pay△Looksdifferent1min15s4steps", "Pay,onaphone✕Brokeatstep1of330s3steps"], "each card: its name, how it went, how long it took, its steps");
+  assert.deepEqual(await seen(".tcard"), ["Home✓Passed·watched22s2steps", "Pay△Looksdifferent1min15s4steps", "Pay,onaphone✕Brokeatstep130s3steps"], "each card: its name, how it went, how long it took, its steps");
   assert.equal(await page.getAttribute(".tcard >> nth=1", "href"), "/watch/run#2", "a card plays that test");
   assert.equal(await page.getAttribute(".tcard >> nth=1", "title"), "Changed: “Included” now reads “£40”", "the whole line on hover");
   // A picture on every card: a real frame with Retake's box, or a soft tile where there is none.
@@ -419,7 +419,7 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   // On a phone the cards stand one above the other, each with its time and how it went.
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.$eval(".cards", (e) => getComputedStyle(e).gridTemplateColumns.split(" ").length), 1);
-  assert.deepEqual(await page.$$eval(".tcard .s", (els) => els.map((e) => (e as HTMLElement).innerText.trim())), ["Passed · watched", "Looks different", "Broke at step 1 of 3"]);
+  assert.deepEqual(await page.$$eval(".tcard .s", (els) => els.map((e) => (e as HTMLElement).innerText.trim())), ["Passed · watched", "Looks different", "Broke at step 1"], "the card says how many steps once, in its specs");
   await ctx.close();
 });
 

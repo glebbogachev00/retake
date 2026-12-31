@@ -90,6 +90,8 @@ export type FixView = {
   /** How much of each picture's height holds anything: the lowest line across every step of both
       runs, with a little room, as a share of the picture. The frame shows that much, no empty page. */
   extent: number;
+  /** The app didn't start in one of the runs (not running, not found, no answer), and which: no verdict is given. */
+  down?: "before" | "after";
   /** The one frame for the whole of Play: the smallest part of the page that holds everything the steps
       press, mark or change, with the lines that label them (the row, its heading, the total), grown to
       whole lines so no word is cut, and never the page's empty margins or its menus unless a step is there. */
@@ -260,7 +262,14 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   const theStep = (st: StepRecord) => `the step ${quoted(maskEmails(st.intent))}`;
   const pairOf = (st: StepRecord | undefined) => pairs.find(([x, y]) => y === st || (!y && x === st));
   let headline: string, focus: [StepRecord | null, StepRecord | null] | undefined, amountLine: string | null = null, opensOn: number | undefined;
-  if (!before) {
+  // The app not running is not a verdict on the fix: said as that, never as "still fails" or "Fixed".
+  const downAfter = after.failed && outageRun(after.dir), downBefore = !!before?.failed && outageRun(before.dir);
+  const down = downAfter ? "after" as const : downBefore ? "before" as const : undefined;
+  if (down) {
+    focus = pairOf(aStop);
+    headline = downAfter ? `The app wasn’t running when ${quoted(title)} was checked${before ? " after the fix" : ""}.`
+      : `The app wasn’t running in the run before the fix, so there is nothing to compare.`;
+  } else if (!before) {
     focus = pairOf(aStop);
     headline = !stillBroken ? `Every step of ${quoted(title)} passes.`
       : !aStop ? `${quoted(title)} didn’t finish.`
@@ -319,8 +328,8 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   const at = (n: number | undefined) => (n === undefined ? -1 : steps.findIndex((_, i) => (pairs[i][1] ?? pairs[i][0])!.n === n));
   const start = [at(opensOn), at(fixed[0]), at(changedNs[0]), at(aStop?.n)].find((i) => i >= 0) ?? Math.max(0, steps.length - 1);
   const sure = headline !== "Did the fix hold?";
-  const okReply = `${quoted(title)}: looks right.${before && fixed.length && !stillBroken && sure ? ` ${headline}` : ""}`;
-  const fixedAt = before && fixed.length && !stillBroken && sure ? start : -1;
+  const okReply = `${quoted(title)}: looks right.${before && fixed.length && !stillBroken && sure && !down ? ` ${headline}` : ""}`;
+  const fixedAt = before && fixed.length && !stillBroken && sure && !down ? start : -1;
   // With no run from before: a step that fails now is set against the run accepted as normal,
   // where that step passed, so its picture marks what differs (what is missing, what reads
   // otherwise) the way the moment of difference does. Without a normal for it, nothing is marked.
@@ -345,7 +354,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   const extent = all.length ? Math.min(1, Math.max(0.35, ...lowest)) : 1;
   const camera = cameraOf(steps, all);
   const app = o.root ? listProjects(o.root).find((p) => p.journeys.includes(o.journey))?.name ?? null : null;
-  return { journey: o.journey, title, headline, line, sub, before, after, steps, start, okReply, fixedAt, extent, againstNormal, app, camera };
+  return { journey: o.journey, title, headline, line, sub, before, after, steps, start, okReply, fixedAt, extent, againstNormal, app, camera, down };
 }
 
 /** A run's note that reads as a count and an amount ("3 plants: $114.00", "3 plants: $38.00, not $114.00"):
@@ -741,7 +750,8 @@ export function fixPage(v: FixView, o: { by?: string } = {}): string {
   const frame = (k: "before" | "after", label: string) => `<div class="rt-win frame" id="${k}Shell"><div class="rt-win-top"><span class="fl">${label}</span><span class="status" id="${k}Status"></span></div><div class="appbody"><button class="shot" id="${k}View" type="button"><span class="zoomer" id="${k}Zoom"><img class="capture" alt="" id="${k}Pic"><img class="capture next" alt="" id="${k}Next" aria-hidden="true"><span class="spot" id="${k}Spot" aria-hidden="true"></span><span class="marks" id="${k}Marks" aria-hidden="true"></span></span></button><span class="failframe" id="${k}Fail" hidden><span class="failwhy"></span></span><p class="absent" id="${k}Absent" hidden></p></div><ul class="notes" id="${k}Notes" hidden></ul></div>`;
   // The cursors ride over both windows: one comes in, splits into one per window, and does the same thing in both.
   const arrow = (id: string) => `<span class="scursor" id="${id}" aria-hidden="true"><img alt="" src="${cursorArrow()}"><i class="ripple"></i></span>`;
-  const passed = v.after.failed ? "Still failing" : v.before ? "Fixed" : "Passes";
+  // The bar's word is a verdict only when both runs saw the app: with it down in either, it says what the after run saw.
+  const passed = v.down === "after" ? "App wasn’t running" : v.down ? (v.after.failed ? "Fails" : "Passes") : v.after.failed ? "Still failing" : v.before ? "Fixed" : "Passes";
   const tally = `${passed} · ${v.steps.filter((st) => "result" in st.after && st.after.result === "pass").length} of ${v.steps.length} passed`;
   const checked = v.before
     ? (() => { const t = twoTimes(v.before.at, v.after.at); return `Retake Watch ran the same test, ${quoted(v.title)}, in a real browser twice${t.sameDay ? ` on ${t.day}: before the fix at ${t.before} and after it at ${t.after}` : `: before the fix on ${t.before} and after it on ${t.after}`}.${ranIn(v.before, v.after)} It compared every step of the two runs: whether it passed, the words on the page and the picture. ${v.sub.replace(/^Retake Watch compared both runs of “[^”]*”\. /, "")}`; })()

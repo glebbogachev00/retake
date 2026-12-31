@@ -1162,10 +1162,11 @@ document.addEventListener('error', e => {
 const ph = (t, lead = ' · ') => t ? `<span class="ph">${lead}${esc(t)}</span>` : '';
 /* ✓ passed · △ looks different · ✕ broke · – not run */
 const markOf = x => x.status === 'failed' ? ['✕', 'fail', 'Broke'] : x.status === 'changed' ? ['△', 'chg', 'Looks different'] : x.status === 'unchanged' ? ['✓', '', 'Passed'] : ['–', '', 'Not run'];
-function statusOf(x, seen, phone = '') {
+/** `counted`: the line also says how many steps there are, so "Broke at step 6" does not say "of 6" again. */
+function statusOf(x, seen, phone = '', counted = false) {
   const w = x.session && seen && seen.has(x.session) ? ' · watched' : '';
   const p = ph(phone);
-  if (x.status === 'failed') return `<span class="s fail">${x.failAt ? `Broke at step ${x.failAt}${(x.of || x.steps) > 1 ? ` of ${x.of || x.steps}` : ''}` : 'Broke'}${p}</span>`;
+  if (x.status === 'failed') return `<span class="s fail">${x.failAt ? `Broke at step ${x.failAt}${(x.of || x.steps) > 1 && !counted ? ` of ${x.of || x.steps}` : ''}` : 'Broke'}${p}</span>`;
   if (x.status === 'changed') return `<span class="s">Looks different${w}${p}</span>`;
   if (x.status === 'unchanged') return `<span class="s">${x.fixed && daysAgo(x.fixed.since) <= 1 ? `${x.fixed.recovered ? 'Passes again' : 'Fixed'} at ${esc(x.fixed.at)}` : x.firstRun ? 'Passed its first run' : 'Passed'}${w}${p}</span>`;
   if (x.status === 'skipped') return `<span class="s">Skipped${p}</span>`;
@@ -1297,10 +1298,11 @@ function homeParts() {
     const vid = x.video ? ` data-video="${esc(x.video)}"${x.moment != null ? ` data-moment="${x.moment}"` : ''}` : '';
     // How it went, with its real specs: the result, how long it took, how many steps.
     const nSteps = x.of || x.steps;
-    const specs = [lenWords(x.seconds), nSteps ? `${nSteps} step${nSteps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
+    // How long it is: the run's own video, the same clock Watch the run plays it on (not the time to watch it, holds and all).
+    const specs = [lenWords(x.length || x.seconds), nSteps ? `${nSteps} step${nSteps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
     // Stopped by an outage before it could start: the test is fine, its frame is blank. It says so, with no blank picture.
     const down = !now && !wait && stoppedByOutage;
-    const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(lastTime)}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : down ? '<span class="s">Couldn’t start</span>' : statusOf(x, seen);
+    const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(lastTime)}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : down ? '<span class="s">Couldn’t start</span>' : statusOf(x, seen, '', !!nSteps);
     return `<a class="tcard${mc && !down ? ' ' + mc : ''}${now ? ' now' : ''}${wait ? ' waiting' : ''}${tall && !down ? ' tall' : ''}" data-journey="${esc(x.name)}" data-status="${esc(x.status || 'none')}" href="${href}" title="${esc(fullLine(x, S))}"${stoppedByOutage ? '' : vid}>`
       + `<span class="tframe${stoppedByOutage ? ' dim' : ''}">${stoppedByOutage ? (x.lastGood ? pv(x.lastGood, 'big', kind) : '') : pv(x.pic, 'big', kind) || tile(kind)}</span>`
       + `<span class="tbody"><span class="tt">${esc(x.short || x.title)}</span>`
@@ -2491,7 +2493,9 @@ async function findingPage() {
     : `<div class="actions"><button class="rt-btn go" type="button" id="send">Send to agent</button><button class="rt-quiet" type="button" id="dismiss">Not an issue</button></div><p class="small err" id="ferr" style="padding:0 4px"></p>`;
   const places = F.places.map(x => {
     const ppic = x.src ? { src: x.src, width: x.width, height: x.height, boxes: [] } : null;
-    const inner = `${pv(ppic, 'play') || tile('night')}<span class="t">${esc(x.title)}</span><span class="s">Step ${x.n}${ph(x.t != null ? clockOf(x.t) : '')}</span><span class="tm">${x.t != null ? clockOf(x.t) : ''}</span>`;
+    // The step's time as Watch the run gives it (when the step began), the same clock in both places.
+    const at = x.start != null ? x.start : x.t;
+    const inner = `${pv(ppic, 'play') || tile('night')}<span class="t">${esc(x.title)}</span><span class="s">Step ${x.n}${ph(at != null ? clockOf(at) : '')}</span><span class="tm">${at != null ? clockOf(at) : ''}</span>`;
     return x.href ? `<a class="row vrow nom" href="${esc(x.href)}" title="${esc(x.intent)}">${inner}</a>` : `<div class="row vrow nom">${inner}</div>`;
   }).join('');
   paint(`<div class="col wide"><a class="back" href="${back[0]}">‹ ${esc(back[1])}</a>
@@ -3036,7 +3040,8 @@ function followTry(out, btn) {
 // ---------- every session, newest first, a day at a time ----------
 let sessionsScrolled = false;
 async function sessions() {
-  const all = await api('/api/watch/sessions').catch(() => null);
+  // The project being looked at, and only its sessions: one project at a time, as on every Watch screen.
+  const all = await api('/api/watch/sessions' + (project.get() ? '?project=' + encodeURIComponent(project.get()) : '')).catch(() => null);
   if (!all) { setTimeout(sessions, 5000); return; }
   listOf(project.get()).then(J => header(J, J.project)).catch(() => {});
   if (!all.length) { paint('<p class="quiet">Nothing has been watched yet.</p>'); return; }

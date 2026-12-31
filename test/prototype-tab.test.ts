@@ -450,7 +450,12 @@ test("the window with no versions yet: the sample, Room search, to try right the
       assert.equal(await page.locator("#sub").textContent(), "Test a screen with sample data or compare its layouts.");
       assert.equal(await page.locator(".card .name").textContent(), "Room search");
       // One prototype alone uses the whole width.
-      const cw = (await page.locator(".card").boundingBox())!.width, gw = (await page.locator("#waiting").boundingBox())!.width;
+      // The overview redraws every few seconds; measure once both boxes are on screen together.
+      let cw = 0, gw = 0;
+      for (let i = 0; i < 20 && !(cw && gw); i++) {
+        const c = await page.locator("#waiting .card").boundingBox(), g = await page.locator("#waiting").boundingBox();
+        if (c && g) { cw = c.width; gw = g.width; } else await page.waitForTimeout(100);
+      }
       assert.ok(Math.abs(cw - gw) < 2, `a lone card is the grid's width: ${cw} of ${gw}`);
       assert.equal(await page.locator(".card .task").textContent(), "Book a room with a screen.");
       assert.equal(await page.locator(".card [data-compare]").textContent(), "Compare 4 layouts");

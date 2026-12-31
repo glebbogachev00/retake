@@ -75,7 +75,7 @@ import { fixedOf, outageOf, passedAfter, stepsOf } from "../watch/outcome.js";
 import { readRuns, type Baseline } from "../watch/journey-store.js";
 import { fixOf } from "../watch/share.js";
 import type { Snapshot } from "../watch/compare.js";
-import { aboutTime, chapterOf, checkedLine, declaredChapters, nextTryName, readsFirst, runOrder, watchSeconds } from "../watch/run.js";
+import { aboutTime, chapterOf, checkedLine, declaredChapters, nextTryName, readsFirst, runOrder, videoSeconds, watchSeconds } from "../watch/run.js";
 import { readSchedule } from "../schedule.js";
 import { changedBoxes, tellStory } from "../watch/story.js";
 import { KIND_WORDS, NOTHING, cropOf, dismiss, homeSession, markedCrop, readSpotState, requestNote, sendAllSpotted, sentAllLine, spotProjectCached, spottedLine, writeSpotState, type Finding } from "../watch/spotted.js";
@@ -516,7 +516,7 @@ export function watchRoutes(deps: WatchDeps) {
       const firstRun = r.status === "unchanged" && !!last?.firstRun;
       // It failed before and passes again: since when.
       const fixed = r.status === "unchanged" || r.status === "changed" ? fixedOf(deps.root, n) : null;
-      return { name: n, title: r.title, short: shortOf(n), status: r.status, session: has ? last!.session : null, seconds: has ? Math.round(watchSeconds(last!.dir)) : 0, chapter: chapters.get(n) ?? null, reason, tryNext,
+      return { name: n, title: r.title, short: shortOf(n), status: r.status, session: has ? last!.session : null, seconds: has ? Math.round(watchSeconds(last!.dir)) : 0, length: has ? Math.round(videoSeconds(last!.dir)) : 0, chapter: chapters.get(n) ?? null, reason, tryNext,
         at: has ? meta?.startedAt ?? last!.at : null, steps: steps.length, of, failAt, pic: has && r.status !== "skipped" ? journeyPic(last) : null,
         video, moment: video && momentMs != null ? Math.max(0, momentMs / 1000 - 1) : null, about, firstRun,
         mark: has && r.status !== "skipped" ? markOf(last, baseOf.get(n) ?? null) : null,
@@ -593,7 +593,7 @@ export function watchRoutes(deps: WatchDeps) {
         const has = !!p.shot && fs.existsSync(path.join(dir, p.shot));
         return {
           journey: p.journey, title: p.title, n: p.n, intent: maskEmails(p.intent), page: p.page, note: p.note ? maskEmails(p.note) : null,
-          t: p.t, href: fs.existsSync(path.join(dir, "session.json")) ? `/watch/${p.session}${p.t !== null ? `?t=${p.t}` : ""}` : null,
+          t: p.t, start: p.start ?? null, href: fs.existsSync(path.join(dir, "session.json")) ? `/watch/${p.session}${p.t !== null ? `?t=${p.t}` : ""}` : null,
           src: has ? `/watch-files/${p.session}/${p.shot}` : null, width: p.width, height: p.height,
           boxes: has ? p.boxes : [], crop: has ? cropOf(p) : null,
         };
@@ -859,7 +859,13 @@ export function watchRoutes(deps: WatchDeps) {
     const body = async <T>() => { const t = await readBody(); return (t ? JSON.parse(t) : {}) as T; };
 
     if (p === "/api/watch/where" && req.method === "GET") return json(res, 200, { out: deps.outRoot(), speed });
-    if (p === "/api/watch/sessions" && req.method === "GET") return json(res, 200, list());
+    // One project at a time: with ?project=, only the sessions of its own tests (and any not of a test at all).
+    if (p === "/api/watch/sessions" && req.method === "GET") {
+      const want = url.searchParams.get("project");
+      const proj = want ? listProjects(deps.root).find((x) => x.id === want) : null;
+      const mine = proj ? new Set(proj.journeys) : null;
+      return json(res, 200, mine ? list().filter((x) => !x.journey || mine.has(x.journey)) : list());
+    }
 
     // ---- journeys ----
     if (p === "/api/watch/journeys" && req.method === "GET") {

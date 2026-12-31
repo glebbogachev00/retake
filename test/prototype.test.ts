@@ -477,7 +477,7 @@ test("a test's card is a proper card: one surface and one padding, its picture i
     assert.deepEqual(anatomy.map((a) => a.text), [
       ["Sign in", "Signs in with the test account and lands on Today.", "✓Passed4 s2 steps"],
       ["Book a room", "Open Rooms, then open Juniper, then press Book Juniper.", "△Looks different9 s5 steps"],
-      ["Pay", "", "✕Broke at step 2 of 36 s3 steps"],
+      ["Pay", "", "✕Broke at step 26 s3 steps"],
       ["Cancel a booking", "", "–Open to try it"],
     ]);
     // Hovered: the whole card lifts as one, and its video plays inside the picture's frame, nothing outside the card.

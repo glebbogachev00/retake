@@ -168,6 +168,54 @@ test("a fix that did not hold says so", () => {
   assert.equal(s.view.okReply, "“Book a room”: looks right.");
 });
 
+test("a verdict only when the runs saw the app: never “still fails” or Fixed when the app wasn't running", () => {
+  const barOf = (html: string) => (/<span class="tally">([^<]*)</.exec(html) || [])[1] ?? null;
+  // A real failure, then a pass: Fixed. A real failure still there: Still failing.
+  let root = workspace();
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "pass"]);
+  let html = fs.readFileSync(path.join(buildFixShare({ root, outRoot: out(root), journey: "book" }).dir, "index.html"), "utf8");
+  assert.equal(barOf(html), "Fixed · 2 of 2 passed");
+  root = workspace();
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "fail"]);
+  html = fs.readFileSync(path.join(buildFixShare({ root, outRoot: out(root), journey: "book" }).dir, "index.html"), "utf8");
+  assert.equal(barOf(html), "Still failing · 1 of 2 passed");
+  // A real failure, then the app not running: no verdict, the honest line.
+  root = workspace();
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["fail"], { error: "page.goto: net::ERR_CONNECTION_REFUSED at http://shop.test/" });
+  const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
+  html = fs.readFileSync(path.join(s.dir, "index.html"), "utf8");
+  assert.equal(s.view.headline, "The app wasn’t running when “Book a room” was checked after the fix.");
+  assert.ok(!/still fails|Still fail|Fixed/i.test(s.view.headline + " " + barOf(html)), `no verdict: ${s.view.headline} | ${barOf(html)}`);
+  assert.match(barOf(html)!, /^App wasn’t running · 0 of \d+ passed$/);
+  assert.equal(s.view.fixedAt, -1);
+  assert.equal(s.view.okReply, "“Book a room”: looks right.");
+  // Named as the before, a run where the app was down gives no verdict either.
+  root = workspace();
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["fail"], { error: "page.goto: net::ERR_CONNECTION_REFUSED at http://shop.test/" });
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "pass"]);
+  const t = buildFixShare({ root, outRoot: out(root), journey: "book", before: "book-1", after: "book-2" });
+  html = fs.readFileSync(path.join(t.dir, "index.html"), "utf8");
+  assert.match(t.view.headline, /^The app wasn’t running in the run before the fix/);
+  assert.equal(barOf(html), "Passes · 2 of 2 passed", "what the after run saw, never Fixed");
+  assert.equal(t.view.fixedAt, -1);
+  assert.equal(t.view.okReply, "“Book a room”: looks right.", "the reply claims no fix");
+});
+
+test("every count on the page agrees with its own pictures: the bar counts the after window's passing steps", () => {
+  const root = workspace();
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "pass"]);
+  const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
+  const html = fs.readFileSync(path.join(s.dir, "index.html"), "utf8");
+  const shown = s.view.steps.length, passing = s.view.steps.filter((st) => "result" in st.after && st.after.result === "pass").length;
+  // One picture per step in the after window, and the bar's count is of those pictures.
+  assert.equal(fs.readdirSync(path.join(s.dir, "v")).filter((f) => f.startsWith("after-")).length, shown);
+  assert.match(html, new RegExp(`<span class="tally">Fixed · ${passing} of ${shown} passed</span>`));
+});
+
 const ask = (routes: ReturnType<typeof watchRoutes>) => async (p: string, method = "GET", payload: unknown = {}) => {
   let body = "", code = 0;
   const res = { headersSent: false, setHeader: () => {}, writeHead: (c: number) => { code = c; }, end: (b?: string) => { body = b ?? ""; } } as unknown as http.ServerResponse;
@@ -308,6 +356,24 @@ test("a press is shown where it happened, on the picture of the screen it happen
   const scrolled = { ...one, scroll: { x: 0, y: 0 } } as StepRecord;
   const later = step(2, "", [press(0.5, 0.3, "http://a/one", { scroll: { x: 0, y: 0.4 } }), press(0.5, 0.8, "http://a/one", { scroll: { x: 0, y: 0.4 } })]);
   assert.deepEqual(actsOn(later, [scrolled, later], [snap(1, false)]), [{ x: 0.5, y: 0.7, click: true }]);
+});
+
+test("Sessions show one project at a time: only the chosen project's sessions", async () => {
+  const root = workspace();
+  fs.mkdirSync(path.join(root, "watch", "cafe"), { recursive: true });
+  fs.writeFileSync(path.join(root, "watch", "cafe", "orders.mjs"), "export const title = 'See the orders';\nexport default async () => {};\n");
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "pass"]);
+  // A session of the other project's test.
+  const dir = path.join(out(root), "watch", "orders-1");
+  fs.mkdirSync(dir, { recursive: true });
+  writeSteps(dir, []);
+  writeMeta(dir, { id: "orders-1", title: "See the orders", startedAt: "2026-12-21T10:00:00.000Z", endedAt: "2026-12-21T10:00:05.000Z", video: null, journey: "orders.mjs" });
+  writeRun(root, { journey: "orders", title: "See the orders", at: "2026-12-21T10:00:00.000Z", session: "orders-1", dir, status: "unchanged", scheduled: false, error: null, steps: 0, changes: [] });
+  const routes = watchRoutes({ root, outRoot: () => out(root), token: "t", activity: () => {} });
+  const ids = async (q: string) => ((await ask(routes)("/api/watch/sessions" + q)).json as { id: string }[]).map((x) => x.id).sort();
+  assert.deepEqual(await ids("?project=shop"), ["book-1"], "the shop's sessions only");
+  assert.deepEqual(await ids("?project=cafe"), ["orders-1"]);
+  assert.deepEqual(await ids(""), ["book-1", "orders-1"], "with no project named, every session, as before");
 });
 
 test("an outage is no before: Share offers no fix when the app was only down, and the page finds no before in it", async () => {
