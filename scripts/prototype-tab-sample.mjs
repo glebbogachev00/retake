@@ -12,7 +12,7 @@
  *   node scripts/prototype-tab-sample.mjs              → http://localhost:4341/prototype
  *   PORT=4342 node scripts/prototype-tab-sample.mjs
  *   EMPTY=1 node scripts/prototype-tab-sample.mjs      no prototype files and no taste: the page with nothing yet
- *   ROUND=watch-dna node scripts/prototype-tab-sample.mjs   only that round (prototype/watch-dna.json)
+ *   ROUND=watch-concepts node scripts/prototype-tab-sample.mjs   only that round (prototype/watch-concepts.json)
  *   STATE=broken node scripts/prototype-tab-sample.mjs      Larkspur's run in that state, and Fernway beside it so the
  *        project switcher switches: quiet (nothing needs you), broken (a booking is lost), different (the price
  *        reads differently) or fixed (it broke, then passed again). Check again finds the same state again.

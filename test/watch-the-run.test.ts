@@ -406,10 +406,11 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   assert.deepEqual(await page.$$eval(".go", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Tell your agent"], "the one accent");
   assert.equal(await page.getAttribute(".card a.rt-quiet", "href"), "/watch/run#3", "Watch it plays the one that broke");
   // What was checked: the run's span and count, chapters, and a card per test: its picture, title, mark, time, how it went.
-  assert.deepEqual(await text(".grp .gh"), ["Last night · 03:00–03:02"], "when it ran; how it went is said once, on the left");
+  assert.deepEqual(await text(".grp .gh"), ["Each test, as it ran"], "the run named only as the run; when it was checked is said once, on the plate");
+  assert.match((await text(".rt-plate-band"))[0], /today at 03:00$/i, "when, on the plate");
   assert.deepEqual(await text(".grp .day"), ["Browsing", "Paying"]);
   const seen = (sel: string) => page.$$eval(sel, (els) => els.map((e) => ((e as HTMLElement).innerText ?? "").replace(/\s+/g, "").trim()));
-  assert.deepEqual(await seen(".tcard"), ["Home✓Passed·watched22s2steps", "Pay△Looksdifferent1min15s4steps", "Pay,onaphone✕Brokeatstep130s3steps"], "each card: its name, how it went, how long it took, its steps");
+  assert.deepEqual(await seen(".tcard"), ["Home✓PASSED·WATCHED22s2steps", "Pay△LOOKSDIFFERENT1min15s4steps", "Pay,onaphone✕BROKEATSTEP130s3steps"], "each card: its name, then how it went printed on the film's edge in capitals, how long it took, its steps");
   assert.equal(await page.getAttribute(".tcard >> nth=1", "href"), "/watch/run#2", "a card plays that test");
   assert.equal(await page.getAttribute(".tcard >> nth=1", "title"), "Changed: “Included” now reads “£40”", "the whole line on hover");
   // A picture on every card: a real frame with Retake's box, or a soft tile where there is none.
@@ -419,7 +420,7 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   // On a phone the cards stand one above the other, each with its time and how it went.
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.$eval(".cards", (e) => getComputedStyle(e).gridTemplateColumns.split(" ").length), 1);
-  assert.deepEqual(await page.$$eval(".tcard .s", (els) => els.map((e) => (e as HTMLElement).innerText.trim())), ["Passed · watched", "Looks different", "Broke at step 1"], "the card says how many steps once, in its specs");
+  assert.deepEqual(await page.$$eval(".tcard .s", (els) => els.map((e) => (e as HTMLElement).innerText.trim())), ["PASSED · WATCHED", "LOOKS DIFFERENT", "BROKE AT STEP 1"], "the card says how many steps once, in its specs");
   await ctx.close();
 });
 

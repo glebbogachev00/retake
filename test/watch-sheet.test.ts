@@ -1,7 +1,6 @@
-/* The DNA round of Watch's project screen (prototype/watch-dna.json): The spec sheet, on film, beside the screen as kept.
-   First the check every concept passes (test/prototype-concepts.test.ts, run over this round); then, in each
-   version and in each of the screen's four states, the control that state is about does what it does on the
-   screen as kept:
+/* Watch's project screen, the spec sheet on film (kept from the Prototype round "the look of Retake", 30 Dec 2026).
+   In each of the screen's states the control that state is about does what it does, and each state says its one
+   thing once, in its own words:
 
      quiet      Check again starts a run, and Watch the run opens the run
      broken     Tell your agent saves the failure for the agent (in the shared check)
@@ -9,24 +8,12 @@
      fixed      Show the fix makes the page that shows the fix
      every one  a test's card plays its video under the pointer, and the project switcher opens and switches
 
-     RETAKE_UI=http://127.0.0.1:9 RETAKE_MODEL=none ./node_modules/.bin/tsx --test test/prototype-dna.test.ts
-     CONCEPT=sheet …   one version only */
+     RETAKE_UI=http://127.0.0.1:9 RETAKE_MODEL=none ./node_modules/.bin/tsx --test test/watch-sheet.test.ts */
 import "../src/browser-home.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
-import { loadPrototype } from "../src/prototype/versions.js";
-import { switcherScript } from "../src/prototype/switcher.js";
 import { BASE, answer, serveWindow } from "./prototype-window.js";
-
-process.env.PROTOTYPE ||= "prototype/watch-dna.json";
-await import("./prototype-concepts.test.js");
-
-const FILE = path.resolve(import.meta.dirname, "..", process.env.PROTOTYPE);
-const P = loadPrototype(FILE, `${BASE}/watch`);
-const ONLY = process.env.CONCEPT?.trim();
-const IDS = ["current", ...P.versions.map((v) => v.id).filter((id) => id !== "current")].filter((id) => !ONLY || id === ONLY);
 
 type State = "quiet" | "different" | "fixed" | "working";
 /** The same project of four tests in another state, with a second project for the switcher. */
@@ -49,15 +36,12 @@ function stateOf(state: State) {
   return J;
 }
 
-async function open(browser: Browser, id: string, state: State | "broken", width = 1440, colorScheme: "light" | "dark" = "light") {
+async function open(browser: Browser, state: State | "broken", width = 1440, colorScheme: "light" | "dark" = "light") {
   const page = await browser.newPage({ colorScheme, viewport: { width, height: width < 600 ? 844 : 900 } });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const J = state === "broken" ? { ...answer(false), projects: [{ id: "p", name: "Larkspur", loud: 1 }, { id: "q", name: "Fernleaf", loud: 0 }] } : stateOf(state);
   const posts = await serveWindow(page, { answer: J, more: { "/api/watch/share/fixes": { fixes: [{ journey: "book", title: "Book a room" }] } } });
-  await page.exposeBinding("__retakeProtoAct", () => {});
-  await page.addInitScript(switcherScript(P));
-  await page.addInitScript((v) => { if (!sessionStorage.getItem("set")) { localStorage.setItem("retake.version", v); sessionStorage.setItem("set", "1"); } }, id);
   await page.goto(`${BASE}/watch`);
   await page.waitForSelector(".home");
   await page.waitForTimeout(300);
@@ -83,13 +67,12 @@ async function pressable(page: Page, sel: string) {
   return el;
 }
 
-for (const id of IDS) {
+{
   for (const width of [1440, 390]) {
-    test(`"${id}" at ${width}, nothing needs you: Check again starts a run, Watch the run opens it`, { timeout: 60_000 }, async () => {
+    test(`at ${width}, nothing needs you: Check again starts a run, Watch the run opens it`, { timeout: 60_000 }, async () => {
       const browser = await chromium.launch({ headless: true });
       try {
-        const { page, posts, errors } = await open(browser, id, "quiet", width);
-        assert.equal(await page.evaluate(() => document.documentElement.dataset.concept || "current"), id);
+        const { page, posts, errors } = await open(browser, "quiet", width);
         assert.match((await page.textContent("#move")) || "", /Watch the run/);
         assert.equal(await (await pressable(page, "#move")).getAttribute("href"), "/watch/run");
         await (await pressable(page, "[data-checkagain]")).click();
@@ -99,10 +82,10 @@ for (const id of IDS) {
       } finally { await browser.close(); }
     });
 
-    test(`"${id}" at ${width}, something looks different: That's expected accepts it`, { timeout: 60_000 }, async () => {
+    test(`at ${width}, something looks different: That's expected accepts it`, { timeout: 60_000 }, async () => {
       const browser = await chromium.launch({ headless: true });
       try {
-        const { page, posts, errors } = await open(browser, id, "different", width);
+        const { page, posts, errors } = await open(browser, "different", width);
         const mv = await pressable(page, "#move");
         assert.match((await mv.textContent()) || "", /That’s expected/);
         await mv.click();
@@ -112,10 +95,10 @@ for (const id of IDS) {
       } finally { await browser.close(); }
     });
 
-    test(`"${id}" at ${width}, just fixed: Show the fix makes the page that shows it`, { timeout: 60_000 }, async () => {
+    test(`at ${width}, just fixed: Show the fix makes the page that shows it`, { timeout: 60_000 }, async () => {
       const browser = await chromium.launch({ headless: true });
       try {
-        const { page, posts, errors } = await open(browser, id, "fixed", width);
+        const { page, posts, errors } = await open(browser, "fixed", width);
         const b = await pressable(page, "[data-showfix]");
         assert.match((await b.textContent()) || "", /Show the fix/);
         await b.click();
@@ -126,10 +109,10 @@ for (const id of IDS) {
     });
   }
 
-  test(`"${id}", something broke: a test's card plays its video under the pointer, and the project switcher switches`, { timeout: 60_000 }, async () => {
+  test(`something broke: a test's card plays its video under the pointer, and the project switcher switches`, { timeout: 60_000 }, async () => {
     const browser = await chromium.launch({ headless: true });
     try {
-      const { page, errors } = await open(browser, id, "broken");
+      const { page, errors } = await open(browser, "broken");
       const card = await pressable(page, 'a.tcard[data-journey="book"]');
       // Its own video, asked for the moment the pointer is on it (the test's stand-in file is no video, so it goes again at once).
       const asked = page.waitForRequest("**/watch-files/s2/session.mp4", { timeout: 3000 }).then(() => true, () => false);
@@ -149,56 +132,56 @@ for (const id of IDS) {
     } finally { await browser.close(); }
   });
 
-  if (id !== "current") {
-    test(`"${id}": each state says its one thing once, in its own words`, { timeout: 90_000 }, async () => {
+  {
+    test(`each state says its one thing once, in its own words`, { timeout: 90_000 }, async () => {
       const browser = await chromium.launch({ headless: true });
       try {
         // Something looks different: the test is named in the verdict, its row that would only repeat it is folded, one way to watch.
-        let { page } = await open(browser, id, "different");
-        const head = (await page.textContent(".dna-h"))?.trim() || "";
+        let { page } = await open(browser, "different");
+        const head = (await page.textContent(".verdict-name"))?.trim() || "";
         assert.match(head, /^Book a room/, `the verdict names the test (it says “${head}”)`);
         assert.equal(await page.locator('.ins-row.chg:visible').count(), 0, "the row that repeats the verdict is folded away");
         assert.equal(await page.locator('[data-part="side"] a:visible:text-is("Watch it")').count(), 0, "one way to watch, the card's own");
-        assert.equal((await page.textContent(".sh-stamp"))?.trim(), "Looks different");
+        assert.equal((await page.textContent(".rt-stamp"))?.trim(), "Looks different");
         // One move and one way to see it: what changed when there is a close-up of it, otherwise the run.
         const moves = await page.locator('[data-part="side"] .card .btns > :visible').allInnerTexts();
         assert.equal(moves.length, 2, `one move and one way to see it (it offers ${moves.join(", ")})`);
         assert.equal(moves[0], "That’s expected");
         await page.close();
         // Just fixed: the verdict is the test, as in every state, and the line under it says it passes again; no time in either.
-        ({ page } = await open(browser, id, "fixed"));
-        const fixed = (await page.textContent(".dna-h"))?.trim() || "", again = (await page.textContent(".sh-sub"))?.trim() || "";
+        ({ page } = await open(browser, "fixed"));
+        const fixed = (await page.textContent(".verdict-name"))?.trim() || "", again = (await page.textContent(".verdict-line"))?.trim() || "";
         assert.equal(fixed, "Book a room", `the fixed verdict names the test (it says “${fixed}”)`);
         assert.match(again, /^Passes again\.$/, `under it (it says “${again}”)`);
         assert.equal(times(fixed + again), 0, "no time in the verdict");
-        assert.equal((await page.textContent(".sh-stamp"))?.trim(), "Fixed");
+        assert.equal((await page.textContent(".rt-stamp"))?.trim(), "Fixed");
         assert.equal(times(await seen(page)), 1, "the time is said once, on the plate");
         await page.close();
         // Nothing needs you.
-        ({ page } = await open(browser, id, "quiet"));
-        assert.equal((await page.textContent(".sh-stamp"))?.trim(), "All passed");
+        ({ page } = await open(browser, "quiet"));
+        assert.equal((await page.textContent(".rt-stamp"))?.trim(), "All passed");
         const top = (sel: string) => page.locator(sel).first().evaluate((e) => e.getBoundingClientRect().top);
-        const [st, none, mv] = [await top(".sh-stamp"), await top(".ins-none"), await top("#move")];
+        const [st, none, mv] = [await top(".rt-stamp"), await top(".ins-none"), await top("#move")];
         assert.ok(st < none && none < mv, `the stamp, then what it means for you, then the move (tops ${st}, ${none}, ${mv})`);
         // The plate: what it is about, one reading, a segment per test, and no line when nothing needs you.
-        assert.match((await page.textContent(".sh-band")) || "", /^Last run · 4 tests/, "what the plate is about, and how many tests the bar stands for");
-        assert.match((await page.textContent(".sh-read")) || "", /^(\d)of \1 passed$/);
-        assert.equal(await page.locator(".sh-seg").count(), 4);
-        assert.equal(await page.locator(".sh-call").count(), 0, "no line when nothing needs you");
+        assert.match((await page.textContent(".rt-plate-band")) || "", /^Last run · 4 tests/, "what the plate is about, and how many tests the bar stands for");
+        assert.match((await page.textContent(".rt-read")) || "", /^(\d)of \1 passed$/);
+        assert.equal(await page.locator(".rt-seg").count(), 4);
+        assert.equal(await page.locator(".rt-call").count(), 0, "no line when nothing needs you");
         // No bar of segments that all look the same; it stays only to show a test that was not run.
-        assert.equal(await page.locator(".sh-bar:visible").count(), (await page.locator(".sh-seg.none").count()) ? 1 : 0, "the bar only when it says something");
+        assert.equal(await page.locator(".rt-segs:visible").count(), (await page.locator(".rt-seg.none").count()) ? 1 : 0, "the bar only when it says something");
         assert.equal(await page.locator('[data-part="marks"]:visible').count(), 0, "the screen's counts, said by the plate instead");
         await page.close();
         // Something broke.
-        ({ page } = await open(browser, id, "broken"));
-        assert.equal((await page.textContent(".sh-stamp"))?.trim(), "Broke");
+        ({ page } = await open(browser, "broken"));
+        assert.equal((await page.textContent(".rt-stamp"))?.trim(), "Broke");
         const failed = await page.locator('a.tcard[data-status="failed"]').count();
         assert.ok(failed > 0);
-        assert.equal(await page.locator(".sh-seg.broke").count(), failed, "a red segment for each test that broke");
-        const calls = await page.locator(".sh-call").allInnerTexts();
-        assert.equal(calls.length, await page.locator(".sh-seg:not(.held):not(.none)").count(), `a line from each test that needs you to its name and what happened (${calls.join(" | ")})`);
+        assert.equal(await page.locator(".rt-seg.broke").count(), failed, "a red segment for each test that broke");
+        const calls = await page.locator(".rt-call").allInnerTexts();
+        assert.equal(calls.length, await page.locator(".rt-seg:not(.held):not(.none)").count(), `a line from each test that needs you to its name and what happened (${calls.join(" | ")})`);
         // Each line names the test and says what happened in the run's own words, never the caption under its frame again.
-        const verdict = ((await page.textContent(".card.loud .ct, .dna-h")) || "").replace(/^[✓✕△]\s*/, "").trim();
+        const verdict = ((await page.textContent(".card.loud .ct, .verdict-name")) || "").replace(/^[✓✕△]\s*/, "").trim();
         for (const c of calls) if (c !== verdict) assert.match(c, /^[^:]+: \S/, `a test's name and what happened (${c})`);
         assert.ok(calls.includes(verdict), `the verdict's own test is named only, the verdict says what happened (${calls.join(" | ")}; verdict ${verdict})`);
         // Where the run says why it broke, the line says so, never the caption under its frame again.
@@ -206,7 +189,7 @@ for (const id of IDS) {
         if (pay) assert.doesNotMatch(pay, /broke at step/i, `the reason, not the caption (${pay})`);
         // Lines never cross a label: every line's x sits outside each label on a row above its own.
         const crossed = await page.evaluate(() => {
-          const els = [...document.querySelectorAll(".sh-call")].map((c) => ({ r: c.getBoundingClientRect(), row: +getComputedStyle(c).getPropertyValue("--row") || 0, line: (c.previousElementSibling as HTMLElement).getBoundingClientRect() }));
+          const els = [...document.querySelectorAll(".rt-call")].map((c) => ({ r: c.getBoundingClientRect(), row: +getComputedStyle(c).getPropertyValue("--row") || 0, line: (c.previousElementSibling as HTMLElement).getBoundingClientRect() }));
           return els.some((p) => els.some((q) => q !== p && q.row > p.row && q.line.left >= p.r.left && q.line.left <= p.r.right));
         });
         assert.equal(crossed, false, "no line runs through another test's label");
@@ -214,27 +197,27 @@ for (const id of IDS) {
       } finally { await browser.close(); }
     });
 
-    for (const width of [1440, 390]) test(`"${id}" at ${width}, a run going: it says what it is checking and the last run's numbers as the last run's`, { timeout: 60_000 }, async () => {
+    for (const width of [1440, 390]) test(`at ${width}, a run going: it says what it is checking and the last run's numbers as the last run's`, { timeout: 60_000 }, async () => {
       const browser = await chromium.launch({ headless: true });
       try {
-        const { page, errors } = await open(browser, id, "working", width);
+        const { page, errors } = await open(browser, "working", width);
         const words = await seen(page);
         assert.doesNotMatch(words, /Nothing needs you/, "never “Nothing needs you” while a run goes");
         assert.ok(await page.locator(".ins-what-now .ins-now:visible").count(), "what is being checked is on screen");
         // "Checking Book a room…": the CHECKING label says the verb, the line under it the test.
-        assert.equal(await page.locator(".sh-stamp").count(), 0, "no stamp on a verdict not reached yet");
-        assert.equal(await page.locator(".sh-checking:visible").count(), 1, "the CHECKING label instead");
-        assert.match((await page.textContent(".sh-band")) || "", /last run/i, "the plate is the last run's");
-        assert.equal(await page.locator(".sh-seg.now").count(), 1, "the test being checked, marked on the bar");
+        assert.equal(await page.locator(".rt-stamp").count(), 0, "no stamp on a verdict not reached yet");
+        assert.equal(await page.locator(".rt-checking:visible").count(), 1, "the CHECKING label instead");
+        assert.match((await page.textContent(".rt-plate-band")) || "", /last run/i, "the plate is the last run's");
+        assert.equal(await page.locator(".rt-seg.going").count(), 1, "the test being checked, marked on the bar");
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
     });
   }
 
-  if (id === "sheet") for (const scheme of ["light", "dark"] as const) for (const width of [1440, 390]) test(`"sheet" at ${width} on a ${scheme} page: the run is on film, its holes cut through to the page`, { timeout: 60_000 }, async () => {
+  for (const scheme of ["light", "dark"] as const) for (const width of [1440, 390]) test(`at ${width} on a ${scheme} page: the run is on film, its holes cut through to the page`, { timeout: 60_000 }, async () => {
     const browser = await chromium.launch({ headless: true });
     try {
-      const { page, errors } = await open(browser, id, "broken", width, scheme);
+      const { page, errors } = await open(browser, "broken", width, scheme);
       // A frame playing under the pointer stays in its strip.
       const box = await page.locator('a.tcard[data-journey="book"]').boundingBox();
       await page.locator('a.tcard[data-journey="book"]').hover();

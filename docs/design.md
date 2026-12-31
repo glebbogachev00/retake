@@ -202,6 +202,15 @@ up to the moment the results differ.
   - **Test live:** the chosen layout full size, with no review controls; Esc or Exit test returns.
   This replaces the stepper on the right edge for the Prototype tab (round 4's pick); the bar
   and stepper inside a person's own app stay until he says otherwise.
+- **Retake's look: "The spec sheet, on film", kept** (the round "Watch · the look of Retake"). Applied to Watch's
+  project screen as its own code, and to be carried to every other section before it ships: "Yeah, let's apply
+  that… but we do need to make sure that the other sections align with the look of the app before we implement
+  it… you might need to create more images for this." Before that: "it needs to be like clear in terms of what it
+  shows, so that people look at it, it's like, okay, I understand everything." *(31 Dec 2026)* What it is: a stamp
+  on a real verdict, the bold name and a plain line under it; the run's numbers on a plate (a band saying what and
+  when, one big reading, a segment per test, a line from what needs you to its name); the one move ringed in
+  amber; the run as a contact sheet, each row a strip of film with its specs printed under each frame; monospace
+  capitals for the window's areas, the current one underlined in amber.
 
 ## Asked for, next
 

@@ -30,7 +30,8 @@
   #topRight { display:flex; gap:18px; align-items:center; }
   .hl { border:0; background:none; padding:4px 0; color:var(--muted); font-size:var(--small); display:inline-flex; gap:7px; align-items:center; cursor:pointer; white-space:nowrap; }
   .hl:hover, .hl[aria-current="page"] { color:var(--ink); }
-  .hl[aria-current="page"] { font-weight:600; }
+  /* The page's own links in the header: monospace capitals, as the areas are. */
+  .rt-top .hl { font:500 11.5px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
   #liveTop:empty { display:none; }
   .live-top { color:var(--ink); }
   .subnav { display:none; }
@@ -43,7 +44,7 @@
     .rt-brand > span { display:none; }
     .subnav { display:flex; gap:16px; padding:10px 16px; font-size:var(--small); color:var(--muted); border-bottom:1px solid var(--line); }
     .subnav a, .subnav button { color:var(--muted); background:none; border:0; padding:0; font-size:var(--small); cursor:pointer; }
-    .subnav [aria-current="page"] { color:var(--ink); font-weight:600; }
+    .subnav [aria-current="page"] { color:var(--ink); }
     .subnav .sp { flex:1; }
     .subnav #hact2 { display:inline-flex; gap:5px; align-items:center; }
   }
@@ -249,8 +250,6 @@
   /* Something broke: the problem leads, in large type, with its one move; the numbers under it are quiet. */
   .home .ins.has-problem .card { border-top:0; padding:0 0 4px; }
   .home .ins.has-problem .card .ct { font-size:22px; line-height:1.3; letter-spacing:-.01em; }
-  .home .ins.has-problem .card .ct:has(.mk) { display:flex; gap:10px; align-items:baseline; }
-  .home .ins.has-problem .card .ct .mk { flex:none; width:18px; margin:0; font-size:18px; }
   .home .ins.has-problem .card .cw { font-size:var(--body); color:var(--ink); margin-top:8px; }
   .home .ins.has-problem .card:has(.mk) .cw, .home .ins.has-problem .card:has(.mk) .btns, .home .ins.has-problem .card:has(.mk) .said { padding-left:28px; }
   .home .ins.has-problem .ins-reads { margin-top:18px; }
@@ -286,7 +285,7 @@
   .home .ins-ok { min-height:36px; padding:6px 14px; }
   /* Laptop: each side scrolls on its own, inside the window; the cards have room to lift without being clipped. */
   @container (min-width: 961px) {
-    .home .beside { align-items:stretch; height:calc(100dvh - 58px - 24px - var(--retake-room, 0px)); }
+    .home .beside { align-items:stretch; height:calc(100dvh - 62px - 40px - var(--retake-room, 0px)); }
     .home .side { min-height:0; display:flex; flex-direction:column; padding-bottom:16px; overflow:hidden; }
     .home .side > .ins, .home .side > #sharebox { flex:none; }
     .home .ins-list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
@@ -331,7 +330,6 @@
   .home .tcard .tmeta .m.chg { color:var(--amber-ink); }
   .home .tcard .tmeta .s { white-space:nowrap; color:var(--ink); }
   .home .tcard .tmeta .s.fail { color:var(--fail); font-weight:600; }
-  .home .tcard .tmeta .s.now { color:var(--amber-ink); font-weight:600; }
   .home .tcard .tmeta .sp { white-space:nowrap; font-variant-numeric:tabular-nums; }
   .home .tcard .tmeta .sp::before { content:"·"; margin-right:8px; color:var(--faint); }
   .home .tcard .ph { display:none; }
@@ -638,6 +636,179 @@
     *, *::before, *::after { animation:none !important; transition:none !important; }
     .ripple { display:none; }
   }
+
+/* The spec sheet, on film (balanced). RED and Oakley: the spec worn with pride, one dare. Watch reads like a product
+   sheet: a bracket label, the verdict set in bold with its rubber stamp, the one move ringed in amber (peaking),
+   the run's numbers printed on an ink-headed spec plate. The run beside it is a contact sheet: each row of
+   tests a strip of film, its specs printed under each frame in monospace. Same paper, ink and amber; the
+   stamp's red only for what broke. The sheet stays still, the run scrolls. */
+
+
+/* ---------- the page: the sheet on the left, the run beside it ---------- */
+.col.home { max-width:1200px; padding-top:40px; }
+.home .beside { grid-template-columns:420px minmax(0,1fr); gap:64px; }
+.home .side { display:flex; flex-direction:column; padding:8px 8px 28px; margin:-8px -8px 0; }
+.home .ins, .home .ins-list, html[data-run="working"] .home .check { display:contents; }
+@container (min-width: 961px) {
+  .home .side { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
+}
+.home #sharebox { order:0; }
+.home .ins-whose { order:1; }
+.home .ins-none { order:2; }
+.home .rt-checking { order:2; }
+.home .card { order:3; }
+.home .check > *, .home .ins-run > * { order:4; }
+.home .ins-row { order:5; }
+.home [data-part="marks"] { order:6; }
+.home .check { order:7; }
+.home .ins-vandal { order:8; }
+.home .said-once { display:none; }
+html[data-run="working"] .home .ins-none { display:none; }
+.home .ins > .ins-k, .home .ins-big { display:none; }
+
+/* the label: a real one, in brackets */
+.home .ins-whose { margin:0 0 22px; font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+.home .ins-whose::before { content:"[ "; color:var(--faint); }
+.home .ins-whose::after { content:" ]"; color:var(--faint); }
+
+/* the verdict: bold, tight, the size of a release name */
+.home .ins-none { margin:0 0 10px; font-size:15px; font-weight:600; letter-spacing:-.01em; color:var(--muted); }
+.home .side:not(:has(.card)) .ins-none { font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; color:var(--ink); margin:0 0 28px; }
+.home .card, .home .ins.has-problem .card { display:flex; flex-direction:column; align-items:flex-start; background:none; border:0; border-radius:0; padding:0 0 30px; gap:0; }
+.home .card .ct, .home .ins.has-problem .card .ct { display:block; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; text-wrap:balance; }
+.home .card .ct .mk { display:none; }
+.home .verdict-name { order:-1; margin:0; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; text-wrap:balance; }
+.home .card.fixed-named .ct { display:none; }
+.home .card.named:not(.loud) .ct { text-wrap:pretty; max-width:none; margin:14px 0 0; font-size:17px; font-weight:400; line-height:1.45; letter-spacing:0; color:var(--ink); }
+.home .card:not(.loud) .ct { font-size:32px; letter-spacing:-.035em; line-height:1.08; }
+.home .card .cw, .home .ins.has-problem .card .cw, .home .ins.has-problem .card:has(.mk) .cw { margin:14px 0 0; padding:0; font-size:17px; line-height:1.45; color:var(--ink); }
+.home .card .btns, .home .ins.has-problem .card:has(.mk) .btns, .home .card:has(.mk) .btns { display:flex; flex-wrap:wrap; align-items:center; gap:12px 22px; margin:26px 0 0; padding:0; }
+.home .card .said, .home .card:has(.mk) .said { padding:0; margin-top:12px; }
+.home .card .said:empty { display:none; }
+.home .card #more { align-self:stretch; margin-top:14px; }
+.home .card .rt-btn { min-height:46px; padding:11px 20px; font-size:14px; border-radius:8px; }
+/* peaking: the one move, outlined in amber as a camera outlines what is in focus */
+.home .card .rt-btn.go { box-shadow:0 0 0 3px var(--paper), 0 0 0 5.5px var(--amber); }
+.home .card .rt-quiet { font-size:14px; font-weight:600; color:var(--ink); padding:6px 0; }
+
+.home .verdict-line { order:-1; margin:14px 0 0; font-size:17px; line-height:1.45; color:var(--ink); }
+
+/* the other problems: rows of the sheet, ruled */
+.home .ins-row { padding:14px 0; border-top:1px solid var(--line-dark); }
+.home .ins-row:last-of-type { border-bottom:1px solid var(--line-dark); margin-bottom:26px; }
+.home .ins-row .mk.chg { color:var(--amber-ink); }
+
+/* ---------- the spec plate: what it is about, one reading, the run as a bar, a line to what needs you ----------
+   Read in one look: the band names the project's run and when; the big number says how many tests held; the bar
+   has a segment per test, coloured by how it went; and a line runs from each test that needs you to its name and
+   what happened, as a product sheet draws a line from each part to its name. Check again closes the plate. */
+.home [data-part="marks"], .home .check .ins-reads { display:none; }
+.home .rt-plate { order:6; border-bottom:0; border-radius:6px 6px 0 0; }
+/* Check again closes the plate */
+.home .check { order:7; display:block; margin:0; padding:14px 16px 16px; min-height:0; border:1.5px solid var(--plate-edge); border-top:0; border-radius:0 0 6px 6px; background:var(--panel); }
+.home .ins-again { margin:0; }
+.home .ins-again .rt-btn { min-height:34px; width:auto; padding:0 16px; font:600 11.5px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; border-color:var(--line-dark); border-radius:4px; }
+.home .check .said { margin:8px 0 0; font-size:13px; }
+.home .check .said:empty { display:none; }
+/* a run going: no Check again, the plate closes itself */
+html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate-edge); border-radius:6px; padding-bottom:16px; }
+/* a run going: CHECKING, then "Book a room…" as the verdict, "1 of 4 · about 1 min left" and the bar under it,
+   and the plate is the last run's */
+.home .ins-run .ins-k { display:none; }
+.home .ins-run .ins-what-now { margin:0; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; }
+.home .side:has(.card) .ins-run .ins-what-now { margin-top:-8px; font-size:17px; letter-spacing:-.01em; }
+/* the CHECKING label over it says the verb: the verdict line is the test, "Book a room…" */
+.home .ins-what-now .ins-now::after { content:"…"; }
+.home .ins-what-now a { color:var(--ink); text-decoration:none; }
+.home .ins-run .ins-v { margin:12px 0 0; font:500 12px/1.6 var(--mono); color:var(--muted); }
+.home .ins-run .ins-bar { height:4px; border-radius:0; background:var(--line); margin:10px 0 30px; }
+.home .ins-rest .ins-bar { display:none; }
+.home .ins-vandal { margin:16px 0 0; }
+
+
+/* ---------- the run: named variants, each with its specs ---------- */
+.home .main [data-part="run"] > .gh, .home .gh { border-bottom:1px solid var(--line-dark); font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--ink); padding:4px 0 10px; }
+.home .gh .gx { font:inherit; letter-spacing:inherit; }
+.home .main [data-part="run"] > .gh::after { display:none; }
+.home .day { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); border-bottom:0; padding:30px 0 0; }
+.home .day::before { content:"[ "; color:var(--faint); }
+.home .day::after { content:" ]"; color:var(--faint); }
+/* ---------- the run: a contact sheet, each row of tests one strip of film ----------
+   Every card carries its own piece of the strip: the film behind it and the sprocket holes along its top and
+   bottom edge (its ::before and ::after), so a row of cards side by side is one strip at any width, and the rows
+   lie on the sheet like strips on a contact sheet. The holes are cut out of the film: they are the page's own
+   colour. On a dark page the film is lifted off the ground and edged, so it reads as film, never as a slab. */
+.home .cards { column-gap:0; row-gap:20px; padding-top:16px; }
+.home .tcard { --pad:0px; padding:30px 12px 30px; gap:12px; border-radius:0; background:var(--film); color:var(--film-ink); box-shadow:none; transform:none; }
+.home .tcard::before, .home .tcard::after {
+  content:""; position:absolute; left:0; right:0; height:9px; background:var(--hole); pointer-events:none;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px round no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px round no-repeat; }
+.home .tcard::before { top:10px; }
+.home .tcard::after { bottom:10px; }
+/* the frame: the picture, a hair inside the film; what broke is ringed red, what looks different amber */
+.home .tcard .tframe { border-radius:3px; background:var(--film-frame); box-shadow:none; }
+.home .tcard .pv { border-radius:3px; }
+.home .tcard.fail, .home .tcard.chg, .home .tcard.playing, .home .tcard.playing.fail, .home .tcard.playing.chg { background:var(--film); box-shadow:none; transform:none; }
+.home .tcard.fail .tframe { box-shadow:0 0 0 2px var(--film-fail); }
+.home .tcard.chg .tframe { box-shadow:none; outline:1.5px dashed var(--film-chg); outline-offset:3px; }
+.home .tcard.fixed-now .tframe { box-shadow:0 0 0 2px var(--film-pass); }
+.home .tcard.playing .tframe { box-shadow:0 0 0 2px var(--film-ink); }
+.home .tcard.playing.fail .tframe { box-shadow:0 0 0 2px var(--film-fail); }
+.home .tcard.playing.chg .tframe { box-shadow:none; }
+.home .tcard.playing.fixed-now .tframe { box-shadow:0 0 0 2px var(--film-pass); }
+/* a frame previews itself: the picture grows a little inside the film, and the strip holds still */
+.home .tcard .tframe { transition:transform .2s ease; }
+.home .tcard.playing .tframe { transform:scale(1.05); z-index:1; }
+@media (prefers-reduced-motion: reduce) { .home .tcard.playing .tframe { transform:none; transition:none; } }
+.home .tcard.waiting { opacity:1; }
+.home .tcard.waiting > * { opacity:.5; }
+.home .tcard.waiting:hover > *, .home .tcard.waiting:focus-visible > * { opacity:1; }
+.home .tcard:focus-visible { outline:2px solid var(--amber); outline-offset:2px; }
+.home .tcard.playing { z-index:auto; }
+/* under each frame, its name and its specs, printed on the film's edge in monospace */
+.home .tcard .tbody { padding:0 2px; gap:3px; }
+.home .tcard .tt { font-size:15px; font-weight:700; letter-spacing:-.015em; color:var(--film-ink); }
+.home .tcard .tab { font-size:12.5px; color:var(--film-muted); }
+.home .tcard .tmeta { margin-top:8px; padding-top:8px; border-top:1px dashed var(--film-rule); font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--film-muted); }
+.home .tcard .tmeta .m, .home .tcard .tmeta .s { font:inherit; color:var(--film-muted); }
+.home .tcard .tmeta .s { color:var(--film-ink); }
+.home .tcard .tmeta .s.fail, .home .tcard .tmeta .m.fail { color:var(--film-fail); font-weight:700; }
+.home .tcard .tmeta .m.chg, .home .tcard .tmeta .s.now { color:var(--film-chg); }
+.home .tcard .tmeta .sp::before { color:var(--film-faint); }
+.home .tcard .tmeta .sp { text-transform:none; letter-spacing:.02em; }
+.home .tcard .tmeta .sp.said-once { display:none; }
+.home .tcard.chg .tmeta .s { color:var(--film-chg); }
+.home .tcard.fixed-now .tmeta .s, .home .tcard.fixed-now .tmeta .m { color:var(--film-pass); }
+
+/* ---------- narrower: the sheet over the run ---------- */
+@container (max-width: 960px) {
+  .home .beside { grid-template-columns:1fr; gap:36px; }
+}
+@media (max-width: 600px) {
+  .col.home { padding-top:28px; }
+  .home .card .ct, .home .ins.has-problem .card .ct, .home .side:not(:has(.card)) .ins-none { font-size:34px; }
+  .home .card:not(.loud) .ct { font-size:26px; }
+  .home .card .cw, .home .ins.has-problem .card .cw, .home .card.named:not(.loud) .ct { font-size:16px; }
+  .home .verdict-name, .home .ins-run .ins-what-now { font-size:34px; }
+  .home .card .btns, .home .ins.has-problem .card:has(.mk) .btns, .home .card:has(.mk) .btns { display:flex; flex-wrap:wrap; align-items:center; gap:14px 22px; }
+  /* the strip runs down the phone, one frame under the other, its holes along the sides */
+  .home .cards { row-gap:0; }
+  .home .tcard { padding:18px 34px; }
+  .home .tcard::before, .home .tcard::after { top:0; bottom:0; left:auto; right:auto; width:9px; height:auto; -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='22'%3E%3Crect y='5' width='9' height='12' rx='2.2'/%3E%3C/svg%3E"); mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='22'%3E%3Crect y='5' width='9' height='12' rx='2.2'/%3E%3C/svg%3E"); -webkit-mask-size:9px 22px; mask-size:9px 22px; -webkit-mask-repeat:no-repeat round; mask-repeat:no-repeat round; }
+  .home .tcard::before { left:12px; }
+  .home .tcard::after { right:12px; }
+  .home .tcard:first-child { border-radius:4px 4px 0 0; }
+  .home .tcard:last-child { border-radius:0 0 4px 4px; }
+}
+.home .side:has(.rt-stamp):not(:has(.all-held)) .ins-none { display:none; }
+.home .side:has(.all-held) .card .ct { display:none; }
+.home .side:has(.all-held) .card { display:contents; }
+.home .side:has(.all-held) .card > * { order:3; }
+.home .side:has(.all-held) .card > .btns { margin-bottom:30px; }
+.home .side:has(.all-held) .card > .rt-stamp { order:1; align-self:flex-start; }
+.home .side:has(.all-held) .ins-none { order:2; margin:0; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; color:var(--ink); }
+@media (max-width: 600px) { .home .side:has(.all-held) .ins-none { font-size:34px; } }
 </style>
 </head>
 <body>
@@ -1277,8 +1448,8 @@ function homeParts() {
   const notRunHref = (x, i) => x.session && x.status !== 'skipped' ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
   // When the run was, only: how it went is said once, on the left (a count here counted "looks different" as passed, and disagreed with it).
   // While a run goes it is named by when it started (its end is not known yet); after, by its span.
-  const runHead = J.checking && J.checking.startedAt ? `<h2 class="gh"><span>Now · started ${hm(J.checking.startedAt)}</span><span class="gx"></span></h2>`
-    : `<h2 class="gh"><span>${esc(word)}${range ? ' · ' + range : ''}</span><span class="gx"></span></h2>`;
+  // The run is named only as the run: when it ran is said once, on the plate beside it.
+  const runHead = `<h2 class="gh"><span>Each test, as it ran</span><span class="gx"></span></h2>`;
   // Each test as a card: its own picture, large, and its video playing in place under the pointer (the preview).
   const nowName = J.checking && J.checking.current;
   // While a run goes: the tests it has not reached yet still show how they went last time, and say so.
@@ -1447,6 +1618,7 @@ function drawHome() {
     if (list) { const more = () => list.classList.toggle('more', list.scrollHeight - list.scrollTop - list.clientHeight > 2); more(); if (!list.dataset.fade) { list.dataset.fade = '1'; list.addEventListener('scroll', more, { passive: true }); } }
     wireHome(); preview.gone();
   }
+  dressHome(P);
   concept.paint(P);
 }
 
@@ -1519,6 +1691,208 @@ window.retakeScreen = Object.freeze({
   async expected(journey, btn) { if (btn) btn.disabled = true; await api('/api/watch/expected', { journey }); lastHtml = null; home(); },
 });
 
+// ---------- the spec sheet: the stamp, the verdict and the plate, from the screen's own state ----------
+/* Drawn over the screen just made, from what it shows and nothing pressable (the moves stay the screen's own):
+   a stamp on every real verdict (Broke, Fixed, Looks different, All passed) and, while a run goes, a CHECKING
+   label instead; the verdict naming its test, with the row that would only repeat it folded away; and the spec
+   plate, which says the run's numbers in one look. The time is said once, on the plate. */
+function dressHome(P) {
+  const screen = app, s = screenState(P);
+  const took = (sec) => sec < 60 ? `${Math.round(sec)} s` : `${Math.floor(sec / 60)} min${sec % 60 >= 1 ? ` ${Math.round(sec % 60)} s` : ''}`;
+  const el = (tag, cls, html) => { const e = document.createElement(tag); e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  // What the last drawing added goes first: the screen's own markup is what the next one starts from.
+  screen.querySelectorAll('.rt-stamp, .rt-plate, .rt-checking, .verdict-name, .verdict-line').forEach((e) => e.remove());
+  screen.querySelectorAll('.all-held, .fixed-now, .said-once, .named, .fixed-named').forEach((e) => e.classList.remove('all-held', 'fixed-now', 'said-once', 'named', 'fixed-named'));
+  // The lines laid out so none crosses another, from the rightmost test leftwards: each label on the first row its
+  // own line can reach without running through a label above it, clear of the labels on that row and of the lines
+  // running down through it; it reads to the right of its line, or hangs to its left where there is more room, and
+  // is cut short (…) only when neither side has room for all of it. It always finds a row.
+  function lay(calls) {
+    const W = calls.clientWidth;
+    if (!W) return;
+    const MIN = 72;
+    const items = [...calls.querySelectorAll('.rt-call')].map((c) => {
+      const x = parseFloat(c.style.getPropertyValue('--x')) / 100 * W;
+      return { c, line: c.previousElementSibling, x, w: Math.min(c.scrollWidth + 14, W), row: 0, a: x, b: x, right: false };
+    }).sort((p, q) => q.x - p.x);
+    const placed = [];
+    // The room on row r either side of x: up to the nearest label on that row, or line passing down through it.
+    const room = (it, r) => {
+      const walls = placed.flatMap((p) => p.row === r ? [[p.a - 8, p.b + 8]] : p.row > r ? [[p.x - 4, p.x + 4]] : []);
+      if (walls.some(([lo, hi]) => it.x >= lo && it.x <= hi)) return null;
+      const right = Math.min(W, ...walls.filter(([lo]) => lo > it.x).map(([lo]) => lo)) - it.x;
+      const left = it.x - Math.max(0, ...walls.filter(([, hi]) => hi < it.x).map(([, hi]) => hi));
+      return { right, left };
+    };
+    const put = (it, r, rm) => {
+      const hang = rm.right < it.w && rm.left > rm.right;
+      const w = Math.min(it.w, hang ? rm.left : rm.right);
+      Object.assign(it, { row: r, right: hang, a: hang ? it.x - w : it.x, b: hang ? it.x : it.x + w, max: w });
+    };
+    for (const it of items) {
+      let at = -1, rm = null;
+      for (let r = 0; r <= placed.length; r++) {
+        // its own line runs down through the rows above r: no label there may sit across it
+        if (placed.some((p) => p.row < r && it.x >= p.a - 4 && it.x <= p.b + 4)) continue;
+        const q = room(it, r);
+        if (!q) continue;
+        if (Math.max(q.right, q.left) >= it.w) { at = r; rm = q; break; }
+        if (at < 0 && Math.max(q.right, q.left) >= MIN) { at = r; rm = q; }
+      }
+      if (at < 0) { at = Math.max(0, ...placed.map((p) => p.row)) + 1; rm = { right: W - it.x, left: it.x }; }
+      put(it, at, rm);
+      placed.push(it);
+    }
+    for (const it of placed) {
+      for (const e of [it.c, it.line]) e.style.setProperty('--row', String(it.row));
+      it.c.classList.toggle('right', it.right);
+      it.c.style.maxWidth = `${Math.max(0, it.max - 4)}px`;
+    }
+    calls.style.setProperty('--rows', String(Math.max(...placed.map((p) => p.row)) + 1));
+  }
+  // The frames' captions: a fix in its own green, and "of 6" already says how many steps there are.
+  for (const c of screen.querySelectorAll('.tcard')) {
+    const st = c.querySelector('.tmeta .s');
+    if (!st) continue;
+    if (/^Fixed\b/.test(st.textContent || '')) c.classList.add('fixed-now');
+    if (/\bof \d+\b/.test(st.textContent || '')) for (const sp of c.querySelectorAll('.tmeta .sp')) if (/\bsteps?$/.test(sp.textContent || '')) sp.classList.add('said-once');
+  }
+  const side = screen.querySelector('[data-part="side"]');
+  if (!side) return;
+  const card = side.querySelector('.card');
+  // The verdict and its stamp. Never a time here: the plate says when.
+  let stamp = '';
+  if (card) {
+    const ct = card.querySelector('.ct'), words = ct ? ct.textContent.replace(/^[✓✕△]\s*/, '').trim() : '';
+    let head = '', sub = '';
+    if (card.classList.contains('loud') && s.card.kind === 'broke') stamp = 'broke';
+    else if (s.card.kind === 'different') {
+      stamp = 'different';
+      const diff = s.tests.filter((t) => t.status === 'changed'), one = diff.length === 1 ? diff[0].title : null;
+      head = one || `${diff.length} tests`;
+      if (one) for (const row of side.querySelectorAll('.ins-row.chg')) {
+        const name = (row.querySelector('.ins-name') || {}).textContent || '';
+        if (name.replace(/^[△✕]\s*/, '').replace(/ · laptop and phone$/, '').trim() === one) row.classList.add('said-once');
+      }
+      card.classList.add('named');
+      // One way to see it: what changed, when the screen can show it; the frame on the strip plays the run.
+      if (card.querySelector('#showme')) for (const a of card.querySelectorAll('.btns a.rt-quiet')) if (/^Watch/.test(a.textContent || '')) a.classList.add('said-once');
+    } else if (/^Fixed:/.test(words)) {
+      stamp = 'fixed';
+      // The verdict is the test, as in every state; what happened to it is the line under it.
+      const said = words.replace(/^Fixed:\s*/, '').replace(/ since .*$/, '').replace(/, the last .*$/, '').replace(/\.$/, '');
+      const named = said.match(/^“([^”]+)”\s*(.*)$/);
+      head = named ? named[1] : said;
+      const rest = named && named[2] ? named[2] : '';
+      if (rest) sub = rest.charAt(0).toUpperCase() + rest.slice(1) + '.';
+      card.classList.add('fixed-named');
+    } else if (s.card.kind === 'passed' && !s.working && /went as it did before/.test(words)) { stamp = 'held'; card.classList.add('all-held'); }
+    if (head) card.appendChild(el('p', 'verdict-name', esc(head)));
+    if (sub) card.appendChild(el('p', 'verdict-line', esc(sub)));
+    const W = { broke: 'Broke', fixed: 'Fixed', different: 'Looks different', held: 'All passed' };
+    if (stamp) {
+      const st = el('span', `rt-stamp ${stamp}`, W[stamp]);
+      st.setAttribute('aria-hidden', 'true');
+      card.appendChild(st);
+    }
+  }
+  // "Latest results" says nothing the stamp doesn't; a name ("Maya's results") stays.
+  const whose = side.querySelector('.ins-whose');
+  if (whose && /^latest results$/i.test((whose.textContent || '').trim())) whose.classList.add('said-once');
+  // While a run goes: no stamp on a verdict not reached yet, only the run's own label.
+  if (s.working && !stamp) {
+    const c = el('span', 'rt-checking', 'Checking');
+    c.setAttribute('aria-hidden', 'true');
+    side.appendChild(c);
+  }
+  // The plate: what it is about (the project's last run, and when), how many tests held as one big reading,
+  // the run as a bar with one segment per test, and a line from each test that needs you to its name and what
+  // happened to it, in Watch's own words. It stands in for the screen's counts, which say the same less plainly.
+  const marks = side.querySelector('[data-part="marks"]');
+  if (marks && s.tests.length) {
+    const cardOf = (t) => screen.querySelector(`.tcard[data-journey="${CSS.escape(t.name)}"]`);
+    const said = (t) => ((cardOf(t) || document).querySelector('.tmeta .s') || {}).textContent || '';
+    // (a test being checked is 'going': the session page's own .now line has a margin of its own)
+    const kind = (t) => t.now ? 'going' : t.status === 'failed' ? 'broke' : t.status === 'changed' ? 'chg' : (cardOf(t) || { classList: { contains: () => false } }).classList.contains('fixed-now') ? 'fixed' : t.status === 'unchanged' ? 'held' : 'none';
+    const ran = s.tests.filter((t) => t.status && t.status !== 'skipped');
+    const held = ran.filter((t) => t.status === 'unchanged').length, notRun = s.tests.length - ran.length;
+    const secs = ran.reduce((a, t) => a + (t.seconds || 0), 0);
+    const plate = el('div', 'rt-plate');
+    // When: the screen's own "Checked" line, which it keeps whether or not checks are scheduled.
+    let when = s.checked || '';
+    for (const d of side.querySelectorAll('.ins-reads > div')) if (/^Checked$/i.test(((d.querySelector('dt') || {}).textContent || '').trim())) when = ((d.querySelector('dd') || {}).textContent || '').trim() || when;
+    // The band says what the plate is about; the project's name is in the header right above it.
+    const band = el('div', 'rt-plate-band', `<span><b>Last run</b> · ${s.tests.length} test${s.tests.length === 1 ? '' : 's'}</span>${when ? `<span>${esc(when)}</span>` : ''}`);
+    const read = el('div', 'rt-read', `<b>${held}</b><span>of ${ran.length} passed</span>`);
+    const bar = el('div', 'rt-segs');
+    bar.style.setProperty('--n', String(s.tests.length));
+    const calls = el('div', 'rt-calls');
+    const named = ((side.querySelector('.verdict-name') || side.querySelector('.card.loud .ct') || {}).textContent || '').replace(/^[✓✕△]\s*/, '').trim();
+    let row = 0;
+    s.tests.forEach((t, i) => {
+      const k = kind(t);
+      const seg = el('i', `rt-seg ${k}`);
+      seg.title = t.title;
+      bar.appendChild(seg);
+      if (k === 'held' || k === 'none') return;
+      // What happened, in the run's own words: why it broke or what now reads differently, never the caption again.
+      const why = (t.happened || '').replace(/\.$/, '');
+      const what = k === 'going' ? 'checking now' : k === 'fixed' ? 'passes again' : why ? why.replace(/^./, (c) => c.toLowerCase()) : (said(t) || (k === 'broke' ? 'Broke' : 'Looks different')).replace(/^./, (c) => c.toLowerCase());
+      const x = (i + 0.5) / s.tests.length * 100;
+      // The test the verdict is about is named only: the verdict above already says what happened to it.
+      const c = el('span', `rt-call ${k}`, t.title === named ? `<b>${esc(t.title)}</b>` : `<b>${esc(t.title)}</b>: ${esc(what)}`);
+      const line = el('span', `rt-lead ${k}`);
+      for (const e of [c, line]) e.style.setProperty('--x', `${x}%`);
+      row++;
+      calls.append(line, c);
+    });
+    const foot = el('div', 'rt-plate-foot', [secs ? `Took ${esc(took(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · '));
+    plate.append(band, read, bar);
+    if (row) plate.appendChild(calls);
+    if (foot.textContent) plate.appendChild(foot);
+    // When nothing needs you, the reading says it all: no bar of segments that all look the same.
+    if (!row && !notRun && !s.working) plate.classList.add('all-passed');
+    marks.before(plate);
+    if (row) lay(calls);
+  }
+}
+
+/** What the screen shows, for the sheet's own marks and for a concept to build its own view from. Frozen: a look reads it, never changes it. */
+function screenState(P) {
+  const F = Object.freeze;
+  if (!P) return null;
+  const C = P.J.checking, hrefs = new Map();
+  P.ranList.forEach(([x, i]) => hrefs.set(x.name, P.hrefOf(x, i)));
+  P.notRun.forEach(([x, i]) => hrefs.set(x.name, P.notRunHref(x, i)));
+  const starts = P.R.map(x => x.at).filter(Boolean).sort();
+  // What happened to a test, in Watch's own words: why it broke, or what now reads differently.
+  const happened = x => {
+    if (x.status === 'failed') { const w = x.reason ? (/ failed: (.+)$/.exec(x.reason) || [])[1] || x.reason : ''; return w ? w[0].toUpperCase() + w.slice(1).replace(/([^.!?])$/, '$1.') : null; }
+    if (x.status === 'changed') { const w = P.S.each && P.S.each[x.name]; return w ? w[0].toUpperCase() + w.slice(1).replace(/([^.!?])$/, '$1.') : null; }
+    return null;
+  };
+  // When it was checked and when it is checked next, from the status line at rest ("Checked today at 15:50 · next check tonight at 02:00").
+  const at = /^Checked (.+?) · next check (.+)$/.exec(P.J.status || '');
+  return F({
+    checked: at ? at[1] : null, next: at ? at[2] : null,
+    // What the screen's own card is about: the first test that broke (its next move sends every one that broke), or all that look different, or none.
+    card: F({ kind: P.J.ask ? 'ask' : P.S.broke.length ? 'broke' : P.S.different.length ? 'different' : P.ran.length ? 'passed' : 'none', journey: P.S.broke[0] || null }),
+    working: !!(C || P.J.live), status: P.J.status || '', headline: P.headline,
+    ran: P.ran.length, passed: P.passed, broke: P.S.broke.length, different: P.S.different.length,
+    // A run going now: how far, the test it is on, and the order it checks them in (titles).
+    checking: C ? F({ n: C.n, total: C.total, title: C.title, order: F([...(C.order || [])]), startedAt: C.startedAt || null }) : null,
+    current: C ? C.title : null,
+    // The run on screen: when its first test started.
+    run: F({ startedAt: C && C.startedAt ? C.startedAt : starts[0] || null }),
+    // Each test, in the run's order: its own picture and video, and where it opens.
+    tests: F(P.R.map(x => F({
+      name: x.name, title: x.short || x.title, status: x.status || null, chapter: x.chapter || null, at: x.at || null, seconds: x.seconds || 0,
+      steps: x.steps || 0, failAt: x.failAt || null, picture: x.pic && x.pic.src ? x.pic.src : null, video: x.video || null, moment: x.moment ?? null,
+      href: hrefs.get(x.name) || null, now: !!(C && C.current === x.name), about: x.about || null, happened: happened(x),
+    }))),
+  });
+}
+
 // ---------- Retake Prototype: a concept's look over the same screen ----------
 /* Retake sets localStorage["retake.version"] to `current` or a concept's id and sends a retake:version event
    when it changes. A concept is a look, never other data or other wiring: src/ui/concepts/<id>.css (every rule
@@ -1529,43 +1903,8 @@ const concept = (() => {
   const looks = {}, loading = {};
   let on = null;
   const pick = () => { try { const v = localStorage.getItem('retake.version'); return v && v !== 'current' && /^[a-z][a-z0-9-]{0,23}$/.test(v) ? v : null; } catch (e) { return null; } };
-  // What the screen shows, for a concept to build its own view from. Frozen: a look reads it, never changes it.
-  const F = Object.freeze;
-  const state = P => {
-    if (!P) return null;
-    const C = P.J.checking, hrefs = new Map();
-    P.ranList.forEach(([x, i]) => hrefs.set(x.name, P.hrefOf(x, i)));
-    P.notRun.forEach(([x, i]) => hrefs.set(x.name, P.notRunHref(x, i)));
-    const starts = P.R.map(x => x.at).filter(Boolean).sort();
-    // What happened to a test, in Watch's own words: why it broke, or what now reads differently.
-    const happened = x => {
-      if (x.status === 'failed') { const w = x.reason ? (/ failed: (.+)$/.exec(x.reason) || [])[1] || x.reason : ''; return w ? w[0].toUpperCase() + w.slice(1).replace(/([^.!?])$/, '$1.') : null; }
-      if (x.status === 'changed') { const w = P.S.each && P.S.each[x.name]; return w ? w[0].toUpperCase() + w.slice(1).replace(/([^.!?])$/, '$1.') : null; }
-      return null;
-    };
-    // When it was checked and when it is checked next, from the status line at rest ("Checked today at 15:50 · next check tonight at 02:00").
-    const at = /^Checked (.+?) · next check (.+)$/.exec(P.J.status || '');
-    return F({
-      checked: at ? at[1] : null, next: at ? at[2] : null,
-      // What the screen's own card is about: the first test that broke (its next move sends every one that broke), or all that look different, or none.
-      card: F({ kind: P.J.ask ? 'ask' : P.S.broke.length ? 'broke' : P.S.different.length ? 'different' : P.ran.length ? 'passed' : 'none', journey: P.S.broke[0] || null }),
-      working: !!(C || P.J.live), status: P.J.status || '', headline: P.headline,
-      ran: P.ran.length, passed: P.passed, broke: P.S.broke.length, different: P.S.different.length,
-      // A run going now: how far, the test it is on, and the order it checks them in (titles).
-      checking: C ? F({ n: C.n, total: C.total, title: C.title, order: F([...(C.order || [])]), startedAt: C.startedAt || null }) : null,
-      current: C ? C.title : null,
-      // The run on screen: when its first test started.
-      run: F({ startedAt: C && C.startedAt ? C.startedAt : starts[0] || null }),
-      // Each test, in the run's order: its own picture and video, and where it opens.
-      tests: F(P.R.map(x => F({
-        name: x.name, title: x.short || x.title, status: x.status || null, chapter: x.chapter || null, at: x.at || null, seconds: x.seconds || 0,
-        steps: x.steps || 0, failAt: x.failAt || null, picture: x.pic && x.pic.src ? x.pic.src : null, video: x.video || null, moment: x.moment ?? null,
-        href: hrefs.get(x.name) || null, now: !!(C && C.current === x.name), about: x.about || null, happened: happened(x),
-      }))),
-    });
-  };
   let last = null;
-  const paintNow = () => { const L = on && looks[on]; if (L && L.paint && last) { try { L.paint(app, state(last)); } catch (e) { console.warn('concept', on, e); } } };
+  const paintNow = () => { const L = on && looks[on]; if (L && L.paint && last) { try { L.paint(app, screenState(last)); } catch (e) { console.warn('concept', on, e); } } };
   window.retakeConcept = (cid, look) => { looks[cid] = look || {}; if (cid === on) paintNow(); };
   const apply = () => {
     const want = location.pathname === '/watch' || location.pathname === '/watch/' ? pick() : null;
