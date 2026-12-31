@@ -1,8 +1,8 @@
-/* The spec sheet (balanced). RED and Oakley: the spec worn with pride, one dare. Watch reads like a product
+/* The spec sheet, on film (balanced). RED and Oakley: the spec worn with pride, one dare. Watch reads like a product
    sheet: a bracket label, the verdict set in bold with its rubber stamp, the one move ringed in amber (peaking),
-   the run's numbers printed on an ink-headed spec plate, and a provenance line that signs the page. The run
-   beside it is a sheet of named variants: each test's picture, its name, and its specs in monospace.
-   Same paper, ink and amber; the stamp's red only for what broke. The sheet stays still, the run scrolls. */
+   the run's numbers printed on an ink-headed spec plate. The run beside it is a contact sheet: each row of
+   tests a strip of film, its specs printed under each frame in monospace. Same paper, ink and amber; the
+   stamp's red only for what broke. The sheet stays still, the run scrolls. */
 
 /* ---------- the window: the labels in monospace, the current area underlined in amber ---------- */
 html[data-concept="sheet"] .rt-top { border-bottom:1.5px solid var(--ink); height:60px; }
@@ -119,20 +119,47 @@ html[data-concept="sheet"] .home .main [data-part="run"] > .gh > span:first-chil
 html[data-concept="sheet"] .home .day { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); border-bottom:0; padding:30px 0 0; }
 html[data-concept="sheet"] .home .day::before { content:"[ "; color:var(--faint); }
 html[data-concept="sheet"] .home .day::after { content:" ]"; color:var(--faint); }
-html[data-concept="sheet"] .home .cards { gap:22px; padding-top:14px; }
-html[data-concept="sheet"] .home .tcard { --pad:12px; background:var(--panel); border-radius:12px; box-shadow:inset 0 0 0 1px var(--line-dark); gap:14px; }
-html[data-concept="sheet"] .home .tcard .tframe { border-radius:7px; box-shadow:0 0 0 1px var(--line); }
-html[data-concept="sheet"] .home .tcard .tbody { padding:0 4px 4px; gap:3px; }
-html[data-concept="sheet"] .home .tcard .tt { font-size:16px; font-weight:700; letter-spacing:-.015em; }
-html[data-concept="sheet"] .home .tcard .tab { font-size:13px; }
-html[data-concept="sheet"] .home .tcard .tmeta { margin-top:8px; padding-top:9px; border-top:1px dashed var(--line-dark); font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
-html[data-concept="sheet"] .home .tcard .tmeta .m, html[data-concept="sheet"] .home .tcard .tmeta .s { font:inherit; }
-html[data-concept="sheet"] .home .tcard .tmeta .s.fail { font-weight:700; }
-html[data-concept="sheet"] .home .tcard.fail { box-shadow:inset 0 0 0 2px var(--fail); }
-html[data-concept="sheet"] .home .tcard.chg { box-shadow:inset 0 0 0 2px var(--amber); }
-html[data-concept="sheet"] .home .tcard.playing { box-shadow:inset 0 0 0 1px var(--line-dark), 0 2px 6px -2px rgba(37,39,32,.10), 0 22px 44px -24px rgba(37,39,32,.32); }
-html[data-concept="sheet"] .home .tcard.playing.fail { box-shadow:inset 0 0 0 2px var(--fail), 0 22px 44px -24px rgba(37,39,32,.32); }
-html[data-concept="sheet"] .home .tcard.playing.chg { box-shadow:inset 0 0 0 2px var(--amber), 0 22px 44px -24px rgba(37,39,32,.32); }
+/* ---------- the run: a contact sheet, each row of tests one strip of film ----------
+   Every card carries its own piece of the strip: the film behind it and the sprocket holes along its top and
+   bottom edge (its ::before and ::after), so a row of cards side by side is one strip at any width, and the rows
+   lie on the sheet like strips on a contact sheet. The holes are cut out of the film: they are the page's own
+   colour. On a dark page the film is lifted off the ground and edged, so it reads as film, never as a slab. */
+html[data-concept="sheet"] .home .cards {
+  --film:#1e1f1b; --film-edge:transparent; --film-frame:#2a2b26; --film-ink:#f3f2ea; --film-muted:#a6a59a; --film-faint:#64635a;
+  --film-rule:rgba(255,255,255,.16); --film-fail:#f0735a; --film-chg:#e8b04b; --hole:var(--paper);
+  column-gap:0; row-gap:20px; padding-top:16px; }
+@media (prefers-color-scheme: dark) { html[data-concept="sheet"]:not([data-theme="light"]) .home .cards { --film:#2b2a25; --film-edge:#3d3c35; --film-frame:#1a1a17; --film-ink:#ecebe3; --film-muted:#a19f94; --film-faint:#64635a; --film-rule:rgba(255,255,255,.13); } }
+html[data-concept="sheet"][data-theme="dark"] .home .cards { --film:#2b2a25; --film-edge:#3d3c35; --film-frame:#1a1a17; --film-ink:#ecebe3; --film-muted:#a19f94; --film-faint:#64635a; --film-rule:rgba(255,255,255,.13); }
+html[data-concept="sheet"] .home .tcard { --pad:0px; padding:30px 12px 30px; gap:12px; border-radius:0; background:var(--film); color:var(--film-ink); box-shadow:inset 0 1px 0 var(--film-edge), inset 0 -1px 0 var(--film-edge); }
+html[data-concept="sheet"] .home .tcard::before, html[data-concept="sheet"] .home .tcard::after {
+  content:""; position:absolute; left:4px; right:4px; height:9px; background:var(--hole); pointer-events:none;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px space no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px space no-repeat; }
+html[data-concept="sheet"] .home .tcard::before { top:10px; }
+html[data-concept="sheet"] .home .tcard::after { bottom:10px; }
+/* the frame: the picture, a hair inside the film; what broke is ringed red, what looks different amber */
+html[data-concept="sheet"] .home .tcard .tframe { border-radius:3px; background:var(--film-frame); box-shadow:none; }
+html[data-concept="sheet"] .home .tcard .pv { border-radius:3px; }
+html[data-concept="sheet"] .home .tcard.fail, html[data-concept="sheet"] .home .tcard.chg, html[data-concept="sheet"] .home .tcard.playing, html[data-concept="sheet"] .home .tcard.playing.fail, html[data-concept="sheet"] .home .tcard.playing.chg { background:var(--film); box-shadow:inset 0 1px 0 var(--film-edge), inset 0 -1px 0 var(--film-edge); }
+html[data-concept="sheet"] .home .tcard.fail .tframe { box-shadow:0 0 0 2px var(--film-fail); }
+html[data-concept="sheet"] .home .tcard.chg .tframe { box-shadow:0 0 0 2px var(--film-chg); }
+html[data-concept="sheet"] .home .tcard.playing .tframe { box-shadow:0 0 0 2px var(--film-ink); }
+html[data-concept="sheet"] .home .tcard.playing.fail .tframe { box-shadow:0 0 0 2px var(--film-fail); }
+html[data-concept="sheet"] .home .tcard.playing.chg .tframe { box-shadow:0 0 0 2px var(--film-chg); }
+html[data-concept="sheet"] .home .tcard.waiting { opacity:1; }
+html[data-concept="sheet"] .home .tcard.waiting > * { opacity:.5; }
+html[data-concept="sheet"] .home .tcard.waiting:hover > *, html[data-concept="sheet"] .home .tcard.waiting:focus-visible > * { opacity:1; }
+html[data-concept="sheet"] .home .tcard:focus-visible { outline:2px solid var(--amber); outline-offset:2px; }
+/* under each frame, its name and its specs, printed on the film's edge in monospace */
+html[data-concept="sheet"] .home .tcard .tbody { padding:0 2px; gap:3px; }
+html[data-concept="sheet"] .home .tcard .tt { font-size:15px; font-weight:700; letter-spacing:-.015em; color:var(--film-ink); }
+html[data-concept="sheet"] .home .tcard .tab { font-size:12.5px; color:var(--film-muted); }
+html[data-concept="sheet"] .home .tcard .tmeta { margin-top:8px; padding-top:8px; border-top:1px dashed var(--film-rule); font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--film-muted); }
+html[data-concept="sheet"] .home .tcard .tmeta .m, html[data-concept="sheet"] .home .tcard .tmeta .s { font:inherit; color:var(--film-muted); }
+html[data-concept="sheet"] .home .tcard .tmeta .s { color:var(--film-ink); }
+html[data-concept="sheet"] .home .tcard .tmeta .s.fail, html[data-concept="sheet"] .home .tcard .tmeta .m.fail { color:var(--film-fail); font-weight:700; }
+html[data-concept="sheet"] .home .tcard .tmeta .m.chg, html[data-concept="sheet"] .home .tcard .tmeta .s.now { color:var(--film-chg); }
+html[data-concept="sheet"] .home .tcard .tmeta .sp::before { color:var(--film-faint); }
 
 /* ---------- narrower: the sheet over the run ---------- */
 @container (max-width: 960px) {
@@ -149,5 +176,14 @@ html[data-concept="sheet"] .home .tcard.playing.chg { box-shadow:inset 0 0 0 2px
   html[data-concept="sheet"] .home .check { padding-top:14px; }
   html[data-concept="sheet"] .home .card .btns, html[data-concept="sheet"] .home .ins.has-problem .card:has(.mk) .btns, html[data-concept="sheet"] .home .card:has(.mk) .btns { display:grid; grid-template-columns:auto auto; justify-content:start; gap:14px 22px; }
   html[data-concept="sheet"] .home .card .btns > .rt-btn.go { grid-column:1 / -1; justify-self:start; }
+  /* the strip runs down the phone, one frame under the other, its holes along the sides */
+  html[data-concept="sheet"] .home .cards { row-gap:0; }
+  html[data-concept="sheet"] .home .tcard { padding:18px 34px; box-shadow:inset 1px 0 0 var(--film-edge), inset -1px 0 0 var(--film-edge); }
+  html[data-concept="sheet"] .home .tcard.fail, html[data-concept="sheet"] .home .tcard.chg, html[data-concept="sheet"] .home .tcard.playing, html[data-concept="sheet"] .home .tcard.playing.fail, html[data-concept="sheet"] .home .tcard.playing.chg { box-shadow:inset 1px 0 0 var(--film-edge), inset -1px 0 0 var(--film-edge); }
+  html[data-concept="sheet"] .home .tcard::before, html[data-concept="sheet"] .home .tcard::after { top:4px; bottom:4px; left:auto; right:auto; width:9px; height:auto; -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='22'%3E%3Crect y='5' width='9' height='12' rx='2.2'/%3E%3C/svg%3E"); mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='22'%3E%3Crect y='5' width='9' height='12' rx='2.2'/%3E%3C/svg%3E"); -webkit-mask-size:9px 22px; mask-size:9px 22px; -webkit-mask-repeat:no-repeat space; mask-repeat:no-repeat space; }
+  html[data-concept="sheet"] .home .tcard::before { left:12px; }
+  html[data-concept="sheet"] .home .tcard::after { right:12px; }
+  html[data-concept="sheet"] .home .tcard:first-child { border-radius:4px 4px 0 0; }
+  html[data-concept="sheet"] .home .tcard:last-child { border-radius:0 0 4px 4px; }
 }
 html[data-concept="sheet"] .home .side:has(.sh-stamp) .ins-none { display:none; }

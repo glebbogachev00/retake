@@ -1,4 +1,4 @@
-/* The DNA round of Watch's project screen (prototype/watch-dna.json): One sentence, The spec sheet and The dial.
+/* The DNA round of Watch's project screen (prototype/watch-dna.json): The spec sheet, on film, beside the screen as kept.
    First the check every concept passes (test/prototype-concepts.test.ts, run over this round); then, in each
    version and in each of the screen's four states, the control that state is about does what it does on the
    screen as kept:
@@ -49,8 +49,8 @@ function stateOf(state: State) {
   return J;
 }
 
-async function open(browser: Browser, id: string, state: State | "broken", width = 1440) {
-  const page = await browser.newPage({ viewport: { width, height: width < 600 ? 844 : 900 } });
+async function open(browser: Browser, id: string, state: State | "broken", width = 1440, colorScheme: "light" | "dark" = "light") {
+  const page = await browser.newPage({ colorScheme, viewport: { width, height: width < 600 ? 844 : 900 } });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const J = state === "broken" ? { ...answer(false), projects: [{ id: "p", name: "Larkspur", loud: 1 }, { id: "q", name: "Fernleaf", loud: 0 }] } : stateOf(state);
@@ -159,7 +159,6 @@ for (const id of IDS) {
         assert.match(head, /^Book a room/, `the verdict names the test (it says “${head}”)`);
         assert.equal(await page.locator('.ins-row.chg:visible').count(), 0, "the row that repeats the verdict is folded away");
         assert.equal(await page.locator('[data-part="side"] a:visible:text-is("Watch it")').count(), 0, "one way to watch, the card's own");
-        if (id === "dial") assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".card .ct")!).textTransform), "none", "the page's own words keep their case");
         if (id === "sheet") assert.match((await page.textContent(".sh-stamp")) || "", /^Looks different/);
         await page.close();
         // Just fixed: the verdict says what passes again, with no time in it.
@@ -172,12 +171,10 @@ for (const id of IDS) {
         // Nothing needs you.
         ({ page } = await open(browser, id, "quiet"));
         if (id === "sheet") assert.match((await page.textContent(".sh-stamp")) || "", /^All held/);
-        if (id === "sentence") assert.equal(times(await seen(page)), 0, "the time is the run's, said over the run only");
         await page.close();
         // Something broke.
         ({ page } = await open(browser, id, "broken"));
         if (id === "sheet") assert.match((await page.textContent(".sh-stamp")) || "", /^Broke/);
-        if (id === "dial") assert.equal(await page.locator('[data-part="marks"] > div:visible').count(), 2, "the counts leave out Broke, which the dial and the verdict say");
         await page.close();
       } finally { await browser.close(); }
     });
@@ -189,22 +186,39 @@ for (const id of IDS) {
         const words = await seen(page);
         assert.doesNotMatch(words, /Nothing needs you/, "never “Nothing needs you” while a run goes");
         assert.ok(await page.locator(".ins-what-now .ins-now:visible").count(), "what is being checked is on screen");
-        // "Checking Book a room…": the sheet says the verb on its CHECKING label, the others in the line itself.
-        if (id !== "sheet") assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(".ins-what-now .ins-now")!, "::before").content), '"Checking "');
-        if (id === "sheet") {
-          assert.equal(await page.locator(".sh-stamp").count(), 0, "no stamp on a verdict not reached yet");
-          assert.equal(await page.locator(".sh-checking:visible").count(), 1, "the CHECKING label instead");
-          assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('[data-part="marks"]')!, "::before").content), '"Last run"');
-        } else {
-          assert.match((await page.textContent(".dna-last")) || "", /^Last run: 3 passed$/);
-          assert.doesNotMatch(words.replace(/Last run: 3 passed/i, ""), /3 passed/i, "the numbers are only said as the last run's");
-        }
-        if (id === "dial") {
-          assert.equal(await page.locator(".dl-dial text.big").count(), 0, "no number in the dial that reads as needing you");
-          assert.match((await page.textContent(".dl-dial")) || "", /Checking\s*1 of 4/);
-        }
+        // "Checking Book a room…": the CHECKING label says the verb, the line under it the test.
+        assert.equal(await page.locator(".sh-stamp").count(), 0, "no stamp on a verdict not reached yet");
+        assert.equal(await page.locator(".sh-checking:visible").count(), 1, "the CHECKING label instead");
+        assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('[data-part="marks"]')!, "::before").content), '"Last run"');
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
     });
   }
+
+  if (id === "sheet") for (const scheme of ["light", "dark"] as const) for (const width of [1440, 390]) test(`"sheet" at ${width} on a ${scheme} page: the run is on film, its holes cut through to the page`, { timeout: 60_000 }, async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const { page, errors } = await open(browser, id, "broken", width, scheme);
+      const f = await page.evaluate(() => {
+        const cards = [...document.querySelectorAll(".home .cards .tcard")] as HTMLElement[];
+        const page = getComputedStyle(document.body).backgroundColor;
+        return {
+          cards: cards.length,
+          holes: cards.filter((c) => getComputedStyle(c, "::before").content !== "none" && getComputedStyle(c, "::after").content !== "none").length,
+          hole: getComputedStyle(cards[0], "::before").backgroundColor === page,
+          film: getComputedStyle(cards[0]).backgroundColor, page,
+          rows: new Set(cards.map((c) => Math.round(c.getBoundingClientRect().top))).size,
+          gaps: cards.slice(1).filter((c, i) => Math.round(c.getBoundingClientRect().top) === Math.round(cards[i].getBoundingClientRect().top) && Math.round(c.getBoundingClientRect().left - cards[i].getBoundingClientRect().right) !== 0).length,
+        };
+      });
+      assert.equal(f.holes, f.cards, "every frame carries its piece of the strip, holes top and bottom (or down the sides)");
+      assert.ok(f.hole, "the holes are the page's own colour, cut through the film");
+      const lum = (c: string) => { const [r, g, b] = (c.match(/[\d.]+/g) || []).map(Number); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const apart = Math.abs(lum(f.film) - lum(f.page));
+      assert.ok(apart > 18, `the film stands off the page, never a slab the colour of the ground (it is ${apart.toFixed(1)} apart)`);
+      assert.equal(f.gaps, 0, "frames side by side join into one strip");
+      if (width === 390) assert.equal(f.rows, f.cards, "on a phone the strip runs down, one frame under the other");
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
 }

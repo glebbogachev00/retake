@@ -9,26 +9,12 @@
       "try": "See what needs you and do it.",
       "card": "Status beside the run, every test a card"
     },
-    "sentence": {
-      "name": "One sentence",
-      "spectrum": "minimal",
-      "idea": "Few words, done for real: the screen says one sentence as large as a headline and gives its one move; the numbers are one quiet line under it, and the run is a strip of film, its frames side by side.",
-      "try": "Read the one sentence at the top and press the button under it; then find the test it is about on the strip of film.",
-      "card": "One large sentence, one move, the run on a strip of film"
-    },
     "sheet": {
-      "name": "The spec sheet",
+      "name": "The spec sheet, on film",
       "spectrum": "balanced",
-      "idea": "Watch as a product sheet: the verdict in bold under its stamp, the run's numbers printed on an ink-headed spec plate, every test a named variant with its specs, and the one move ringed in amber.",
-      "try": "Read the stamp and the verdict under it, check the numbers on the spec plate, then press the move ringed in amber.",
-      "card": "A bold verdict, a stamp, a spec plate"
-    },
-    "dial": {
-      "name": "The dial",
-      "spectrum": "maximal",
-      "idea": "The one reading that matters, how many tests need you, in the centre of a big dial with a mark for every test round it; loud condensed type on a night ground, the run laid out like a watch in its box, and one amber move.",
-      "try": "Read the number in the dial and the mark that is red or amber, then press the amber button; start a check and watch the dial go round.",
-      "card": "One number in a dial, on a night ground"
+      "idea": "Watch as a product sheet with its run on film: the verdict in bold under its stamp, the run's numbers on an ink-headed spec plate, the one move ringed in amber, and the run beside it as a contact sheet, each row of tests a strip of film with its specs printed under each frame.",
+      "try": "Read the stamp and the verdict under it, press the move ringed in amber, then find the test it is about on the strip; switch the Mac to dark and the film still reads as film.",
+      "card": "A bold verdict, a stamp, the run on film"
     }
   }
 }
