@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * To approve, to look at: a throwaway workspace with three made-up items about Larkspur (the made-up
+ * To approve, to look at: a throwaway workspace with four made-up items about Larkspur (the made-up
  * room-booking app in test/fixtures/larkspur), with real media recorded from it, and the window running on
  * it. Nothing of yours is touched; the workspace is a new folder under the system's temp folder.
  *
@@ -70,23 +70,49 @@ try {
   lark.server.close();
 }
 
-// The three items, each laid out the way an agent does it: `retake approve add <item.json>`.
+// A page an agent made: a screen that is not built into the app yet, shown as it would look.
+fs.mkdirSync(path.join(media, "empty-rooms"), { recursive: true });
+fs.writeFileSync(path.join(media, "empty-rooms", "style.css"), `body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f6f6fb;color:#1d1b2e}
+header{display:flex;align-items:center;gap:22px;height:56px;padding:0 28px;background:#fff;border-bottom:1px solid #e7e6f0}
+header b{display:flex;align-items:center;gap:8px}header i{width:18px;height:18px;border-radius:5px;background:#5b4bdb}
+nav{display:flex;gap:6px;font-size:13px;color:#6b6880}nav span{padding:5px 10px;border-radius:7px}nav .on{background:#efeefb;color:#1d1b2e}
+main{max-width:760px;margin:0 auto;padding:40px 28px}h1{font-size:24px;margin:0 0 4px}p.sub{color:#6b6880;margin:0 0 28px}
+.empty{background:#fff;border:1px solid #e7e6f0;border-radius:14px;padding:44px 32px;text-align:center}
+.empty h2{font-size:19px;margin:0 0 8px}.empty p{color:#6b6880;margin:0 0 22px}
+.btn{display:inline-block;padding:10px 18px;border-radius:9px;background:#5b4bdb;color:#fff;font-weight:600;text-decoration:none}
+.soon{margin-top:18px;font-size:13px;color:#6b6880}`);
+fs.writeFileSync(path.join(media, "empty-rooms", "index.html"), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rooms · Larkspur</title><link rel="stylesheet" href="style.css"></head>
+<body><header><b><i></i>Larkspur</b><nav><span>Today</span><span class="on">Rooms</span><span>Bookings</span></nav></header>
+<main><h1>Rooms</h1><p class="sub">9 rooms on 4 floors · Wednesday 25 November</p>
+<section class="empty"><h2>No room for ten is free at 14:00</h2><p>Hawthorn seats twelve and is free from 15:30.</p><a class="btn" href="#">Book Hawthorn at 15:30</a><p class="soon">Or pick another time.</p></section></main></body></html>`);
+
+// The four items, each laid out the way an agent does it: `retake approve add <item.json>`.
 const items = [
   {
     title: "Rooms: filter by size",
+    short: "Room filter",
     what: "Rooms has a row of chips for how many people a room seats, and picking one leaves only the rooms that fit.",
     look: ["Press 6+ in the video: five rooms are left.", "On a phone the chips stay on one line."],
     media: [{ path: fs.existsSync(path.join(media, "rooms-filter.mp4")) ? "made/rooms-filter.mp4" : "made/rooms-filter.webm", caption: "Rooms on a laptop, picking 6+" }, { path: "made/rooms-phone.png", caption: "The same on a phone" }],
   },
   {
     title: "Today opens on what is next",
+    short: "Today",
     what: "Today starts at your next booking instead of the top of the day, so the meeting you are about to go to is the first thing you see.",
     look: ["The next booking is at the top, with the room and who is coming."],
     media: [{ path: "made/today-laptop.png", caption: "Today on a laptop" }],
     ask: { question: "When nothing is booked for the rest of the day, what should Today show?", choices: ["The whole day", "Tomorrow's first booking"] },
   },
   {
+    title: "Rooms: when nothing fits",
+    short: "Nothing fits",
+    what: "When no room is free for the size and time you asked for, Rooms offers the nearest one that is, with one button to book it.",
+    look: ["The page is a working mock-up: it is not in the app yet.", "One suggestion and one button, nothing else."],
+    media: [{ path: "made/empty-rooms", caption: "Rooms, nothing free for ten at 14:00" }],
+  },
+  {
     title: "Bookings: a plainer heading",
+    short: "Bookings heading",
     what: "The Bookings page is headed “Your bookings” instead of “Reservations overview”.",
     look: [],
   },
@@ -114,7 +140,7 @@ for (let i = 0; i < 120; i++) {
   await new Promise((r) => setTimeout(r, 500));
 }
 say(`✓ Sample workspace: ${ws}`);
-say(`✓ Watch, with "3 to approve": http://localhost:${PORT}/watch`);
+say(`✓ Watch, with "4 to approve": http://localhost:${PORT}/watch`);
 say(`✓ To approve: http://localhost:${PORT}/watch/approve`);
 say(`  (window pid ${child.pid}; Ctrl-C stops it)`);
 child.on("exit", (code) => process.exit(code ?? 0));
