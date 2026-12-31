@@ -124,7 +124,7 @@ test("Undo takes a note back: the flag is gone; one already sent to be fixed sta
 
 const browser = await chromium.launch({ headless: true });
 test.after(() => browser.close());
-const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
 const serveWindow = (api: (u: URL) => unknown) => async (route: Route) => {
   const u = new URL(route.request().url());
   if (files[u.pathname]) return route.fulfill({ contentType: files[u.pathname][0], body: files[u.pathname][1] });

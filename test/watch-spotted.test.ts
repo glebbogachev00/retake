@@ -467,7 +467,7 @@ test("retake watch spot <project> --send-all: the list, then the same one reques
 });
 
 async function windowWith(J: unknown, L: unknown | (() => unknown)) {
-  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
   const posts: { path: string; body: unknown }[] = [];
   const pg = await browser.newPage();
   await pg.route("http://h.test/**", (route: Route) => {

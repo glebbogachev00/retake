@@ -349,7 +349,7 @@ export function readablePx(outW: number, outH: number): number {
 }
 
 /** Steps that happen somewhere on the page, which the viewer must see. */
-const ACTIVE = new Set(["click", "drag", "fill", "hover", "keyboard", "navigate", "scroll", "select", "type", "upload", "download", "zoom"]);
+const ACTIVE = new Set(["click", "drag", "fill", "hover", "keyboard", "navigate", "reload", "scroll", "select", "type", "upload", "download", "zoom"]);
 
 /** Smootherstep: no kick when a move starts or lands. */
 const ease = (p: number) => p * p * p * (p * (6 * p - 15) + 10);

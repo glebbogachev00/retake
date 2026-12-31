@@ -23,7 +23,7 @@ test("a step's still has no cursor in it, while the page still draws one for the
     await page.click("#go");
     await page.waitForTimeout(150);
     // The cursor is on the page, for the video.
-    assert.equal(await page.locator('[data-retake="cursor"] svg').count(), 1, "drawn for the video");
+    assert.equal(await page.locator('[data-retake="cursor"] img').count(), 1, "drawn for the video");
     assert.equal(await page.$eval('[data-retake="cursor"]', (e) => getComputedStyle(e).opacity), "1");
     await w.result(true, "pressed");
     const { dir } = await w.end();

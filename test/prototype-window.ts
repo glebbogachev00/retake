@@ -35,7 +35,7 @@ export function answer(working = false) {
 export async function serveWindow(page: Page, o: { working?: boolean; answer?: unknown; more?: Record<string, unknown> } = {}) {
   const posts: string[] = [];
   const J = o.answer ?? answer(o.working);
-  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
   await page.route(`${BASE}/**`, (route: Route) => {
     const u = new URL(route.request().url());
     const json = (v: unknown) => route.fulfill({ contentType: "application/json", body: JSON.stringify(v) });

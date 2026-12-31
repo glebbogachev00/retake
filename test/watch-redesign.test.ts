@@ -150,7 +150,7 @@ test("Activity: what needs you first, each request on one line from Sent to Fixe
     const iso = (minAgo: number) => new Date(now.getTime() - minAgo * 60_000).toISOString();
     const req = { session: "s1", request: "fix-request", what: "“Press Pay” failed", state: "working", times: [iso(30), iso(25), iso(10), null], pr: "https://github.com/o/r/pull/24", pic: { src: "/watch-files/s1/shots/flag-01.jpg", width: 1280, height: 800, boxes: [], mark: null }, href: "/watch/request?s=s1&r=fix-request", sessionTitle: "Shop – pay",
       places: [{ text: "“Press Pay” failed", step: 2, intent: "Press Pay", time: "0:02", href: "/watch/s1?t=2", pic: { src: "/watch-files/s1/shots/flag-01.jpg", width: 1280, height: 800, boxes: [], mark: null } }] };
-    const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+    const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
     const page = await browser.newPage();
     await page.clock.install({ time: now });
     const posts: string[] = [];
@@ -207,7 +207,7 @@ test("a picture never shows Retake's marks without its frame: a frame that will 
       { name: "c", title: "C", short: "C", status: "changed", session: "s2", seconds: 1, at: new Date().toISOString(), pic: { src: "/watch-files/s2/snapshots/step-01.png", width: 1280, height: 800, boxes: box, mark: "changed", alts: [] } },
     ];
     const J = { project: "p", projects: [], journeys: run.map((x) => ({ name: x.name })), run, status: "", checking: null, story: { sentence: "", what: "", broke: [], different: ["a", "c"], closeup: null, each: {} } };
-    const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+    const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
     const page = await browser.newPage();
     await page.route("http://p.test/**", (route: Route) => {
       const u = new URL(route.request().url());

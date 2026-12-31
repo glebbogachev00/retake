@@ -725,6 +725,15 @@ export function serve(port: number) {
         res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store, must-revalidate" });
         return res.end(fs.readFileSync(path.join(HERE, "brand.js")));
       }
+      // Retake's motion (how a replay's arrow moves, presses and changes screens) and its arrow, shared by every replay.
+      if (p === "/motion.js" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store, must-revalidate" });
+        return res.end(fs.readFileSync(path.join(HERE, "motion.js")));
+      }
+      if (p === "/cursor-arrow.png" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "max-age=86400" });
+        return res.end(fs.readFileSync(path.join(PKG_ROOT, "assets", "cursor-arrow.png")));
+      }
       // Vandal's screen in the Watch window, read each time like the pages.
       const vm = /^\/vandal\.(css|js)$/.exec(p);
       if (vm && req.method === "GET") {

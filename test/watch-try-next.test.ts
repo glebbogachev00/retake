@@ -83,7 +83,7 @@ test("the window: Next appears beside Try it yourself once you press it, takes y
       { name: "pay", title: "Pay", short: "Pay", status: null, session: null, seconds: 0, tryNext: null },
     ];
     let polls = 0;
-    const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+    const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
     const page = await browser.newPage();
     await page.route("http://r.test/**", (route: Route) => {
       const u = new URL(route.request().url());
@@ -132,7 +132,7 @@ test("pressing Try it yourself: the button waits, a line types while the browser
       const ctx = await browser.newContext({ reducedMotion: reduced ? "reduce" : "no-preference" });
       const page = await ctx.newPage();
       let step = false;
-      const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+      const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
       await page.route("http://r.test/**", (route: Route) => {
         const u = new URL(route.request().url());
         const json = (v: unknown) => route.fulfill({ contentType: "application/json", body: JSON.stringify(v) });

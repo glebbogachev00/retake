@@ -162,6 +162,9 @@
 
   // ---------- in the window ----------
 
+  /** Retake's motion (/motion.js, loaded by the window): the timings every replay shares. */
+  const motion = () => (typeof window !== 'undefined' && window.RetakeMotion) || null;
+
   function mount(root, ctx) {
     let A = null, drawnKey = null, timer = null, pressed = false, shownPhase = null;
     const projectId = () => ctx.project() || '';
@@ -181,7 +184,11 @@
       const key = [M.phase, M.run || '', JSON.stringify(M.receipt || null), M.move && M.move.kind].join('|');
       const html = view(M, ctx.T);
       if (key !== drawnKey || !root.querySelector('.vd')) {
-        root.innerHTML = html; drawnKey = key; wire();
+        // Into the ledger: the run's last screen fades out over the receipt, already drawn under it.
+        const Mo = motion(), into = Mo && (shownPhase === 'running' || shownPhase === 'starting') && M.phase !== shownPhase;
+        if (into) Mo.ghost(root, () => { root.innerHTML = html; }, Mo.T.fade.ledger, { height: false, freeze: 'img.vd-app' });
+        else root.innerHTML = html;
+        drawnKey = key; wire();
         // A new phase is a new screen: it starts at its top, wherever the press that started it was.
         if (M.phase !== shownPhase) { if (shownPhase !== null) scrollTo(0, 0); shownPhase = M.phase; }
       }
@@ -209,7 +216,18 @@
             if (here.querySelector(`img.next[data-session="${a.dataset.session}"]`)) continue;
             here.querySelectorAll('img.next').forEach((x) => x.remove());
             const n = a.cloneNode(true); n.classList.add('next');
-            const show = () => { if (!n.isConnected) return; here.querySelectorAll('img.vd-app').forEach((x) => { if (x !== n) x.remove(); }); n.classList.remove('next'); };
+            // Once the next one has painted, it is shown under the last, which fades out over it (Retake's frame change).
+            const show = () => {
+              if (!n.isConnected || !n.classList.contains('next')) return;
+              const old = Array.from(here.querySelectorAll('img.vd-app')).filter((x) => x !== n), Mo = motion();
+              n.classList.remove('next');
+              if (!Mo || Mo.reduced() || !old.length) { old.forEach((x) => x.remove()); return; }
+              here.insertBefore(n, here.firstChild);
+              for (const x of old) {
+                if (!x.getAttribute('style')) Object.assign(x.style, { position: 'absolute', inset: '0' });
+                x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Mo.T.fade.frames, easing: Mo.T.framesEase, fill: 'forwards' }).addEventListener('finish', () => x.remove());
+              }
+            };
             n.addEventListener('load', show, { once: true });
             setTimeout(show, 2500);
             here.appendChild(n);
