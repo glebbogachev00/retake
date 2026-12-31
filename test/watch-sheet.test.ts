@@ -167,7 +167,7 @@ async function pressable(page: Page, sel: string) {
         assert.match((await page.textContent(".rt-plate-band")) || "", /^Last run · 4 tests/, "what the plate is about, and how many tests the bar stands for");
         assert.match((await page.textContent(".rt-read")) || "", /^(\d)of \1 passed$/);
         assert.equal(await page.locator(".rt-seg").count(), 4);
-        assert.equal(await page.locator(".rt-call").count(), 0, "no line when nothing needs you");
+        assert.equal(await page.locator(".rt-name").count(), 0, "no names when nothing needs you");
         // No bar of segments that all look the same; it stays only to show a test that was not run.
         assert.equal(await page.locator(".rt-segs:visible").count(), (await page.locator(".rt-seg.none").count()) ? 1 : 0, "the bar only when it says something");
         assert.equal(await page.locator('[data-part="marks"]:visible').count(), 0, "the screen's counts, said by the plate instead");
@@ -178,21 +178,15 @@ async function pressable(page: Page, sel: string) {
         const failed = await page.locator('a.tcard[data-status="failed"]').count();
         assert.ok(failed > 0);
         assert.equal(await page.locator(".rt-seg.broke").count(), failed, "a red segment for each test that broke");
-        const calls = await page.locator(".rt-call").allInnerTexts();
-        assert.equal(calls.length, await page.locator(".rt-seg:not(.held):not(.none)").count(), `a line from each test that needs you to its name and what happened (${calls.join(" | ")})`);
-        // Each line names the test and says what happened in the run's own words, never the caption under its frame again.
-        const verdict = ((await page.textContent(".card.loud .ct, .verdict-name")) || "").replace(/^[✓✕△]\s*/, "").trim();
-        for (const c of calls) if (c !== verdict) assert.match(c, /^[^:]+: \S/, `a test's name and what happened (${c})`);
-        assert.ok(calls.includes(verdict), `the verdict's own test is named only, the verdict says what happened (${calls.join(" | ")}; verdict ${verdict})`);
-        // Where the run says why it broke, the line says so, never the caption under its frame again.
-        const pay = calls.find((c) => c.startsWith("Pay"));
-        if (pay) assert.doesNotMatch(pay, /broke at step/i, `the reason, not the caption (${pay})`);
-        // Lines never cross a label: every line's x sits outside each label on a row above its own.
-        const crossed = await page.evaluate(() => {
-          const els = [...document.querySelectorAll(".rt-call")].map((c) => ({ r: c.getBoundingClientRect(), row: +getComputedStyle(c).getPropertyValue("--row") || 0, line: (c.previousElementSibling as HTMLElement).getBoundingClientRect() }));
-          return els.some((p) => els.some((q) => q !== p && q.row > p.row && q.line.left >= p.r.left && q.line.left <= p.r.right));
+        // Each test that needs you is named right under its own segment: no lines to follow.
+        const names = await page.locator(".rt-name").allInnerTexts();
+        assert.equal(names.length, await page.locator(".rt-seg:not(.held):not(.none)").count(), `a name for each segment that needs you (${names.join(" | ")})`);
+        assert.equal(await page.locator(".rt-lead").count(), 0, "no leader lines");
+        const under = await page.evaluate(() => {
+          const segs = [...document.querySelectorAll(".rt-seg")] as HTMLElement[];
+          return ([...document.querySelectorAll(".rt-names:not(.list) .rt-name")] as HTMLElement[]).every((n) => { const col = +n.style.gridColumn - 1, sr = segs[col].getBoundingClientRect(), nr = n.getBoundingClientRect(); return Math.abs(nr.left - sr.left) < 2; });
         });
-        assert.equal(crossed, false, "no line runs through another test's label");
+        assert.ok(under, "each name starts under its own segment");
         await page.close();
       } finally { await browser.close(); }
     });
