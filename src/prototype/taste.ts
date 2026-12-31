@@ -70,6 +70,18 @@ export function scoreWhyEntry(o: { at: Date; screen: string; round: number; word
     `- Chose the screen made without this file over the one shaped with it: ${quote(o.words)}`].join("\n") + "\n";
 }
 
+/**
+ * A note from Screening (`docs/approve.md`): the person asked for something they were shown to be retaken, and said
+ * what should change. Their words, whole, as one quoted line, the same as a note, marked as from Screening. The heading
+ * names what it was about (its title, and its app or release); no brackets and no "Kept:" line, so the Prototype tab
+ * never takes it for a round of versions. Null when they said nothing.
+ */
+export function screeningTasteEntry(o: { at: Date; title: string; project?: string; release?: string; words: string }): string | null {
+  if (!o.words.trim()) return null;
+  const where = [o.title.replace(/\s+/g, " ").trim(), o.project?.trim(), o.release ? `release ${o.release.trim()}` : ""].filter(Boolean).join(" · ");
+  return [`## ${when(o.at)} · ${where}`, "", `- Asked to retake it: ${quote(o.words)} (from Screening)`].join("\n") + "\n";
+}
+
 /** Which taste a screen was shaped with: the first 12 characters of the sha256 of the file as it was (none: "none"). */
 export function tasteHash(root: string): string {
   let text: string;
