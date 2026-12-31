@@ -345,8 +345,9 @@ function mediaHtml(media, cls) {
   if (!media || !media.length) return '';
   const fig = m => {
     const cap = m.caption ? `<span>${esc(m.caption)}</span>` : '<span></span>';
-    // A video loads only when played: its first frame stands in until then.
-    if (m.kind === 'video') return `<figure><video src="${esc(m.src)}"${m.poster ? ` poster="${esc(m.poster)}"` : ''} controls muted playsinline loop preload="${m.poster ? 'none' : 'metadata'}"></video>${m.caption ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
+    // A video plays only when pressed: its first frame stands in until then. Only its size is fetched first, so a
+    // laptop video gets a laptop's shape in the stage (a phone-shaped sliver otherwise).
+    if (m.kind === 'video') return `<figure><video src="${esc(m.src)}"${m.poster ? ` poster="${esc(m.poster)}"` : ''} controls muted playsinline loop preload="metadata"></video>${m.caption ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
     const mk = m.mark ? ` data-mark="${esc(JSON.stringify(m.mark))}"` : '';
     if (m.kind === 'image') return `<figure><a class="pic" href="${esc(m.src)}" target="_blank" rel="noopener"><img src="${esc(m.src)}" alt="${esc(m.caption || '')}" decoding="async"${mk}></a>${m.caption ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
     // A page an agent made shows as a still of it, quick to judge; the live page is one quiet link away.
