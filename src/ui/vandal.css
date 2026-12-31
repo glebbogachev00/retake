@@ -245,3 +245,11 @@ a.vd-cell:hover { transform: scale(1.08); }
 
 /* one column (brand.css): Vandal starts at the header's left edge */
 .vd { box-sizing: border-box; width: min(var(--col-max), calc(100% - 2 * var(--col-gap))); max-width: none; padding-left: 0; padding-right: 0; }
+
+/* the other top, to choose between in Screening (?top=centred): the stamp, heading, plate and move centred in the column */
+html[data-vd-top="centred"] .vd-head { align-items: center; text-align: center; }
+html[data-vd-top="centred"] .vd-head .vd-verdict { margin-left: 0; }
+html[data-vd-top="centred"] .vd-head .vd-plate { align-self: center; width: 100%; max-width: 820px; text-align: left; }
+html[data-vd-top="centred"] .vd-head .vd-moves { justify-content: center; }
+html[data-vd-top="centred"] .vd-idle { text-align: center; display: flex; flex-direction: column; align-items: center; }
+html[data-vd-top="centred"] .vd-idle .vd-moves { justify-content: center; }

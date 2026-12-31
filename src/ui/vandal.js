@@ -251,6 +251,9 @@
 
   // ---------- in the window ----------
 
+  // Two tops to choose between, in Screening (31 Dec): left like every page (as it is), or centred (?top=centred).
+  // Only one stays once he picks.
+  try { if (new URLSearchParams(location.search).get('top') === 'centred') document.documentElement.dataset.vdTop = 'centred'; } catch (e) { /* not a page */ }
   function mount(root, ctx) {
     let A = null, drawnKey = null, timer = null, pressed = false, shownPhase = null;
     const projectId = () => ctx.project() || '';

@@ -169,7 +169,7 @@ test("a fix that did not hold says so", () => {
 });
 
 test("a verdict only when the runs saw the app: never “still fails” or Fixed when the app wasn't running", () => {
-  const barOf = (html: string) => (/<span class="tally">([^<]*)</.exec(html) || [])[1] ?? null;
+  const barOf = (html: string) => (/<span class="tally[^"]*">([^<]*)</.exec(html) || [])[1] ?? null;
   // A real failure, then a pass: Fixed. A real failure still there: Still failing.
   let root = workspace();
   run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
@@ -187,9 +187,10 @@ test("a verdict only when the runs saw the app: never “still fails” or Fixed
   run(root, "book-2", "2026-12-21T10:00:00.000Z", ["fail"], { error: "page.goto: net::ERR_CONNECTION_REFUSED at http://shop.test/" });
   const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
   html = fs.readFileSync(path.join(s.dir, "index.html"), "utf8");
-  assert.equal(s.view.headline, "The app wasn’t running when “Book a room” was checked after the fix.");
+  assert.equal(s.view.headline, "Book a room, before and after the fix.", "the headline names the test, never the outage");
+  assert.equal(s.view.line, null, "no second line saying it again");
   assert.ok(!/still fails|Still fail|Fixed/i.test(s.view.headline + " " + barOf(html)), `no verdict: ${s.view.headline} | ${barOf(html)}`);
-  assert.match(barOf(html)!, /^App wasn’t running · 0 of \d+ passed$/);
+  assert.equal(barOf(html), "", "no count of steps that never ran: the after run says it, quietly, by its own window");
   assert.equal(s.view.fixedAt, -1);
   assert.equal(s.view.okReply, "“Book a room”: looks right.");
   // Named as the before, a run where the app was down gives no verdict either.
@@ -198,8 +199,8 @@ test("a verdict only when the runs saw the app: never “still fails” or Fixed
   run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "pass"]);
   const t = buildFixShare({ root, outRoot: out(root), journey: "book", before: "book-1", after: "book-2" });
   html = fs.readFileSync(path.join(t.dir, "index.html"), "utf8");
-  assert.match(t.view.headline, /^The app wasn’t running in the run before the fix/);
-  assert.equal(barOf(html), "Passes · 2 of 2 passed", "what the after run saw, never Fixed");
+  assert.equal(t.view.headline, "Book a room: nothing to compare yet.");
+  assert.equal(barOf(html), "The app wasn’t running before the fix · Passes", "what the after run saw, never Fixed");
   assert.equal(t.view.fixedAt, -1);
   assert.equal(t.view.okReply, "“Book a room”: looks right.", "the reply claims no fix");
 });
