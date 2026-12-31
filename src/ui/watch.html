@@ -709,6 +709,9 @@ html[data-run="working"] .home .ins-none { display:none; }
    what happened, as a product sheet draws a line from each part to its name. Check again closes the plate. */
 .home [data-part="marks"], .home .check .ins-reads { display:none; }
 .home .rt-plate { order:6; border-bottom:0; border-radius:6px 6px 0 0; }
+/* The side column scrolls when it is taller than the window: nothing in it is ever squeezed (a squeezed plate clipped its
+   own reading and bar, leaving an empty box). */
+.home .side > *, .home .side .ins > *, .home .side .ins-list > *, .home .side .check > * { flex-shrink:0; }
 /* Check again closes the plate */
 .home .check { order:7; display:block; margin:0; padding:14px 16px 16px; min-height:0; border:1.5px solid var(--plate-edge); border-top:0; border-radius:0 0 6px 6px; background:var(--panel); }
 .home .ins-again { margin:0; }
@@ -888,6 +891,18 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
 /* no plate before anything has run: Check again's foot has no plate to close */
 .home .side:not(:has(.rt-plate)) .check { border:0; padding:0; background:none; }
 @media (max-width: 600px) { .home [data-part="approve"]:not(.ins-row) .ins-none { font-size:34px; } }
+
+/* ---------- one column (brand.css): every page starts at the header's left edge ---------- */
+.col, .col.wide, .col.home, .add { box-sizing:border-box; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); max-width:none; margin-left:auto; margin-right:auto; padding-left:0; padding-right:0; }
+.session-col { margin-left:max(var(--col-gap), calc((100% - var(--col-max)) / 2)); margin-right:auto; padding-left:0; padding-right:0; max-width:min(var(--col-max), calc(100% - 2 * var(--col-gap)), calc((100vh - var(--chrome)) * 1.6)); }
+.add { margin-top:72px; }
+.add > * { max-width:600px; }
+.quiet { text-align:left; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); margin-left:auto; margin-right:auto; margin-top:72px; }
+/* a page's own words sit under its title, never across from it */
+.head { display:block; }
+.head .check { display:block; margin-top:8px; }
+.rtop { justify-content:flex-start; gap:40px; }
+@media (max-width: 600px) { .col, .col.wide, .add { padding-top:32px; } .add { margin-top:0; } }
 </style>
 </head>
 <body>
@@ -1799,48 +1814,28 @@ function dressHome(P) {
   // own line can reach without running through a label above it, clear of the labels on that row and of the lines
   // running down through it; it reads to the right of its line, or hangs to its left where there is more room, and
   // is cut short (…) only when neither side has room for all of it. It always finds a row.
+  // The lines laid out so none ever crosses a label. Each label has its own row under the bar; a line runs from its
+  // segment down to its own row, so it passes only the rows above it. Labels that fit to the right of their line go
+  // first, the rightmost on top (each spans only to its right, where no later line runs); labels that must hang to
+  // the left go below them, the leftmost first (each spans only to its left, where no later line runs). A label is
+  // never wider than its room: it stops short of the next line to its right that runs below it.
   function lay(calls) {
     const W = calls.clientWidth;
     if (!W) return;
-    const MIN = 72;
     const items = [...calls.querySelectorAll('.rt-call')].map((c) => {
       const x = parseFloat(c.style.getPropertyValue('--x')) / 100 * W;
-      return { c, line: c.previousElementSibling, x, w: Math.min(c.scrollWidth + 14, W), row: 0, a: x, b: x, right: false };
-    }).sort((p, q) => q.x - p.x);
-    const placed = [];
-    // The room on row r either side of x: up to the nearest label on that row, or line passing down through it.
-    const room = (it, r) => {
-      const walls = placed.flatMap((p) => p.row === r ? [[p.a - 8, p.b + 8]] : p.row > r ? [[p.x - 4, p.x + 4]] : []);
-      if (walls.some(([lo, hi]) => it.x >= lo && it.x <= hi)) return null;
-      const right = Math.min(W, ...walls.filter(([lo]) => lo > it.x).map(([lo]) => lo)) - it.x;
-      const left = it.x - Math.max(0, ...walls.filter(([, hi]) => hi < it.x).map(([, hi]) => hi));
-      return { right, left };
-    };
-    const put = (it, r, rm) => {
-      const hang = rm.right < it.w && rm.left > rm.right;
-      const w = Math.min(it.w, hang ? rm.left : rm.right);
-      Object.assign(it, { row: r, right: hang, a: hang ? it.x - w : it.x, b: hang ? it.x : it.x + w, max: w });
-    };
-    for (const it of items) {
-      let at = -1, rm = null;
-      for (let r = 0; r <= placed.length; r++) {
-        // its own line runs down through the rows above r: no label there may sit across it
-        if (placed.some((p) => p.row < r && it.x >= p.a - 4 && it.x <= p.b + 4)) continue;
-        const q = room(it, r);
-        if (!q) continue;
-        if (Math.max(q.right, q.left) >= it.w) { at = r; rm = q; break; }
-        if (at < 0 && Math.max(q.right, q.left) >= MIN) { at = r; rm = q; }
-      }
-      if (at < 0) { at = Math.max(0, ...placed.map((p) => p.row)) + 1; rm = { right: W - it.x, left: it.x }; }
-      put(it, at, rm);
-      placed.push(it);
-    }
-    for (const it of placed) {
-      for (const e of [it.c, it.line]) e.style.setProperty('--row', String(it.row));
-      it.c.classList.toggle('right', it.right);
-      it.c.style.maxWidth = `${Math.max(0, it.max - 4)}px`;
-    }
-    calls.style.setProperty('--rows', String(Math.max(...placed.map((p) => p.row)) + 1));
+      return { c, line: c.previousElementSibling, x, w: Math.min(c.scrollWidth + 14, W) };
+    });
+    for (const it of items) it.hang = it.x + it.w > W && it.x >= W * 0.4;
+    const toRight = items.filter((i) => !i.hang).sort((p, q) => q.x - p.x);
+    const toLeft = items.filter((i) => i.hang).sort((p, q) => p.x - q.x);
+    [...toRight, ...toLeft].forEach((it, r) => {
+      const max = it.hang ? it.x : Math.min(W, ...toLeft.filter((h) => h.x > it.x).map((h) => h.x - 8)) - it.x;
+      for (const e of [it.c, it.line]) e.style.setProperty('--row', String(r));
+      it.c.classList.toggle('right', it.hang);
+      it.c.style.maxWidth = `${Math.max(0, max - 4)}px`;
+    });
+    calls.style.setProperty('--rows', String(items.length));
   }
   // When the plate says the run was checked: the screen's own "Checked" line, kept whether or not checks are scheduled.
   const plateTime = [...app.querySelectorAll('.home .ins-reads > div')].filter((d) => /^Checked$/i.test(((d.querySelector('dt') || {}).textContent || '').trim())).map((d) => (d.querySelector('dd') || {}).textContent || '').join(' ') || s.checked || '';
@@ -1929,6 +1924,9 @@ function dressHome(P) {
     const calls = el('div', 'rt-calls');
     const named = ((side.querySelector('.verdict-name') || side.querySelector('.card.loud .ct') || {}).textContent || '').replace(/^[✓✕△]\s*/, '').trim();
     let row = 0;
+    // Three or more lines on one plate: each label is the test's name only (its frame on the film says what happened),
+    // so every name fits whole.
+    const many = s.tests.filter((t) => !['held', 'none'].includes(kind(t))).length >= 3;
     s.tests.forEach((t, i) => {
       const k = kind(t);
       const seg = el('i', `rt-seg ${k}`);
@@ -1940,7 +1938,7 @@ function dressHome(P) {
       const what = k === 'going' ? 'checking now' : k === 'fixed' ? 'passes again' : why ? why.replace(/^./, (c) => c.toLowerCase()) : (said(t) || (k === 'broke' ? 'Broke' : 'Looks different')).replace(/^./, (c) => c.toLowerCase());
       const x = (i + 0.5) / s.tests.length * 100;
       // The test the verdict is about is named only: the verdict above already says what happened to it.
-      const c = el('span', `rt-call ${k}`, t.title === named ? `<b>${esc(t.title)}</b>` : `<b>${esc(t.title)}</b>: ${esc(what)}`);
+      const c = el('span', `rt-call ${k}`, t.title === named || many ? `<b>${esc(t.title)}</b>` : `<b>${esc(t.title)}</b>: ${esc(what)}`);
       const line = el('span', `rt-lead ${k}`);
       for (const e of [c, line]) e.style.setProperty('--x', `${x}%`);
       row++;
