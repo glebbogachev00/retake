@@ -1077,7 +1077,8 @@ server.registerTool("heal", {
 }, async ({ apply }) => {
   const orphans = findOrphans(OUT, DEMOS);
   const written = apply === true ? healOrphans(orphans, DEMOS) : null;
-  return text(describeOrphans(orphans, written).join("\n"));
+  // Over MCP the way to write them back is this tool's own apply, not the terminal's flag.
+  return text(describeOrphans(orphans, written).join("\n").replace("`retake demo heal --apply` writes", "Call heal with apply=true: it writes"));
 });
 
 
