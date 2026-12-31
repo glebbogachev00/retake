@@ -72,6 +72,19 @@ export type Act = { kind: "click" | "fill"; selector: string; label: string;
 export type Trace = { acts: Act[]; results: { ok: boolean; after: number; url?: string }[] };
 
 const pathOf = (u: string | undefined) => { try { const x = new URL(u ?? ""); return x.origin + x.pathname + x.search; } catch { return u ?? ""; } };
+/** Did the journey end where the normal way ends? An address made from what was typed ("/books/night-ferry"
+    for a book called Night Ferry) is the same place with other words in it, so that part of it is not compared:
+    a different title makes a different address, and that alone is not a page that wouldn't go on. */
+export function samePlace(end: string, happyEnd: string, typed: string[]): boolean {
+  if (pathOf(end) === pathOf(happyEnd)) return true;
+  let a: URL, b: URL;
+  try { a = new URL(end); b = new URL(happyEnd); } catch { return false; }
+  if (a.origin !== b.origin) return false;
+  const slugs = typed.map((v) => v.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")).filter((v) => v.length >= 3);
+  const sa = a.pathname.split("/"), sb = b.pathname.split("/");
+  return slugs.length > 0 && sa.length === sb.length && sb.every((seg, i) => seg === sa[i] || slugs.some((v) => seg.includes(v)));
+}
+
 /** Did the press that commits move to another page? Only then is there a finished flow for Back to go back into. */
 export function commitMoves(t: Trace, commit: number | null): boolean {
   if (commit === null) return false;
@@ -781,7 +794,7 @@ async function attempt(o: {
   }
   const endUrl = page.isClosed() ? "" : page.url();
   const outcome: Outcome = { failed, failNote, threw: null, made: null, ...(second ? { second } : {}),
-    ...(failed && o.happyEnd && endUrl && pathOf(endUrl) !== pathOf(o.happyEnd) ? { stuck: true } : {}) };
+    ...(failed && o.happyEnd && endUrl && !samePlace(endUrl, o.happyEnd, o.trace ? typedOf(o.trace).map((f) => f.value) : []) ? { stuck: true } : {}) };
   // After the journey: what each shape measures.
   try {
     if (shape === "back-button" && !page.isClosed()) {

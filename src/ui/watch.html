@@ -555,6 +555,9 @@
   .field, .add input[type=text], .add input[type=password], .add input[type=email], .add input[type=url] { flex:1; min-width:0; font:inherit; font-size:16px; color:inherit; background:var(--panel); border:1px solid var(--line-dark); border-radius:6px; padding:11px 14px; outline:none; min-height:46px; }
   .field:focus, .add input:focus { border-color:var(--ink); }
   .add .rt-btn { min-height:46px; }
+  .add.vlink .rt-label { margin:0 0 14px; }
+  .add.vlink .wait { font-size:17px; }
+  @media (max-width:520px) { .add.vlink { margin-top:10vh; } .add.vlink form { flex-direction:column; } }
   .fields { display:grid; gap:10px; }
   .btnrow { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:16px; }
   .btnrow .sp { flex:1; }
@@ -1058,6 +1061,7 @@ else if (id === 'activity') activityPage();
 else if (id === 'finding') findingPage();
 else if (id === 'request') requestPage();
 else if (id === 'vandal') vandalPage();
+else if (id === 'loose') loosePage();
 else if (!id) home();
 else session(id);
 
@@ -3278,6 +3282,14 @@ function vandalPage() {
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/vandal.css'; document.head.appendChild(css);
   const js = document.createElement('script'); js.src = '/vandal.js';
   js.onload = () => window.retakeVandal.mount(app, { api, T, project: () => project.get(), setProject: p => project.set(p), listOf });
+  document.head.appendChild(js);
+}
+
+// ---------- Paste a link: Vandal on any app's address (src/ui/vandal-link.js) ----------
+function loosePage() {
+  listOf(project.get()).then(J => header(J, J.project)).catch(() => {});
+  const js = document.createElement('script'); js.src = '/vandal-link.js';
+  js.onload = () => window.retakeVandalLink.mount(app, { api, setProject: p => project.set(p) });
   document.head.appendChild(js);
 }
 

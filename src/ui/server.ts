@@ -562,6 +562,34 @@ export function serve(port: number) {
     const V = await import("../ext/vandal.js");
     const okProject = (x: unknown): x is string => typeof x === "string" && /^[a-z0-9][a-z0-9-]{0,60}$/.test(x);
     const going = () => !!vandal && vandal.child.exitCode === null && vandal.child.signalCode === null;
+    const loose = (args: string[], project: string) => {
+      const child = spawn(process.execPath, [...process.execArgv, process.argv[1], "watch", "vandal", ...args], { cwd: ROOT, env: { ...process.env, RETAKE_UI: `http://localhost:${port}` }, stdio: "ignore" });
+      vandal = { child, project, at: Date.now() };
+      child.on("error", () => { vandal = null; });
+    };
+    // Paste a link (src/ext/vandal-link.ts): where it goes is decided here, before anything opens it.
+    if (p === "/api/vandal/link") {
+      const L = await import("../ext/vandal-link.js");
+      if (req.method === "GET") {
+        const link = going() || vandal ? L.readLink(outRoot()) : null;
+        // The tests are written and Vandal has its project now: this window's run is that project's.
+        if (link?.project && vandal && !vandal.project) vandal.project = link.project;
+        json(res, 200, { link: link && vandal && Date.parse(link.at) >= vandal.at - 1000 ? link : null, going: going() });
+        return true;
+      }
+      if (req.method !== "POST") return false;
+      const b = JSON.parse((await readBody(req)) || "{}") as { url?: string; test?: boolean };
+      if (going()) { json(res, 409, { error: "Vandal is already loose. One at a time." }); return true; }
+      const d = L.decideLink(ROOT, String(b.url ?? ""), typeof b.test === "boolean" ? b.test : undefined);
+      if (d.kind === "bad") { json(res, 400, { error: d.why }); return true; }
+      if (d.kind === "ask") { json(res, 200, { ask: { host: d.host, question: d.question, why: d.why } }); return true; }
+      if (d.kind === "no") { json(res, 200, { no: { host: d.host, line: d.line } }); return true; }
+      if (d.kind === "go") { loose([d.project], d.project); json(res, 200, { started: d.project }); return true; }
+      fs.rmSync(L.linkFile(outRoot()), { force: true });
+      loose(["--link", d.origin], "");
+      json(res, 200, { writing: d.host });
+      return true;
+    }
     if (p === "/api/vandal" && req.method === "GET") {
       const project = url.searchParams.get("project");
       if (!okProject(project)) { json(res, 400, { error: "Which project?" }); return true; }
@@ -724,10 +752,11 @@ export function serve(port: number) {
         return res.end(fs.readFileSync(path.join(HERE, "brand.js")));
       }
       // Vandal's screen in the Watch window, read each time like the pages.
-      const vm = /^\/vandal\.(css|js)$/.exec(p);
-      if (vm && req.method === "GET") {
-        res.writeHead(200, { "content-type": vm[1] === "css" ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8", "cache-control": "no-store, must-revalidate" });
-        return res.end(fs.readFileSync(path.join(HERE, `vandal.${vm[1]}`)));
+      // Paste a link (vandal-link.js) is its front door, and shares its look.
+      const vm = /^\/vandal(-link)?\.(css|js)$/.exec(p);
+      if (vm && req.method === "GET" && !(vm[1] && vm[2] === "css")) {
+        res.writeHead(200, { "content-type": vm[2] === "css" ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8", "cache-control": "no-store, must-revalidate" });
+        return res.end(fs.readFileSync(path.join(HERE, `vandal${vm[1] ?? ""}.${vm[2]}`)));
       }
       // Retake Prototype's concepts: a look over the project screen, one id each (docs/prototype.md, "Concepts").
       // A concept named in a prototype file but not built yet is an empty file: the screen as it is.
