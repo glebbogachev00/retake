@@ -9,7 +9,7 @@
   const el = (tag, cls, html) => { const e = document.createElement(tag); e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function clear(root) {
-    root.querySelectorAll('.sh-stamp, .sh-row, .sh-checking, .dna-h, .sh-sub').forEach((e) => e.remove());
+    root.querySelectorAll('.sh-stamp, .sh-row, .sh-plate, .sh-checking, .dna-h, .sh-sub').forEach((e) => e.remove());
     root.querySelectorAll('.sh-n0, .sh-broke, .sh-diff, .sh-quiet, .sh-fixed, .sh-said, .dna-gone, .dna-sub, .dna-fixed').forEach((e) => e.classList.remove('sh-n0', 'sh-broke', 'sh-diff', 'sh-quiet', 'sh-fixed', 'sh-said', 'dna-gone', 'dna-sub', 'dna-fixed'));
   }
   retakeConcept(ID, {
@@ -70,19 +70,49 @@
         c.setAttribute('aria-hidden', 'true');
         side.appendChild(c);
       }
-      // The plate: its numbers, quiet when nothing; and what the run adds up to.
+      // The plate: what it is about (the project's last run, and when), how many tests held as one big reading,
+      // the run as a bar with one segment per test, and a line from each test that needs you to its name and what
+      // happened to it, in Watch's own words. It replaces the screen's counts, which say the same less plainly.
       const marks = side.querySelector('[data-part="marks"]');
-      if (marks) {
-        for (const row of marks.querySelectorAll(':scope > div')) {
-          const v = (row.querySelector('dd') || {}).textContent;
-          if (/^Look(s)? different$/i.test((row.querySelector('dt') || {}).textContent || '')) row.classList.add('sh-diff');
-          if (v === '0') row.classList.add('sh-n0');
-          else if (/^(Broke|Didn’t start)$/.test((row.querySelector('dt') || {}).textContent || '')) row.classList.add('sh-broke');
-        }
+      if (marks && s.tests.length) {
+        const proj = ((document.querySelector('.rt-proj') || {}).textContent || '').replace(/[▾▼⌄]/g, '').trim();
+        const card = (t) => screen.querySelector(`.tcard[data-journey="${CSS.escape(t.name)}"]`);
+        const said = (t) => ((card(t) || document).querySelector('.tmeta .s') || {}).textContent || '';
+        const kind = (t) => t.now ? 'now' : t.status === 'failed' ? 'broke' : t.status === 'changed' ? 'chg' : (card(t) || { classList: { contains: () => false } }).classList.contains('sh-fixed') ? 'fixed' : t.status === 'unchanged' ? 'held' : 'none';
         const ran = s.tests.filter((t) => t.status && t.status !== 'skipped');
+        const held = ran.filter((t) => t.status === 'unchanged').length, notRun = s.tests.length - ran.length;
         const secs = ran.reduce((a, t) => a + (t.seconds || 0), 0);
-        const rows = [['Run time', secs ? took(secs) : '']].filter(([, v]) => v);
-        if (!s.working) for (const [k, v] of rows) marks.appendChild(el('div', 'sh-row', `<dt>${k}</dt><dd>${esc(v)}</dd>`));
+        const plate = el('div', 'sh-plate');
+        // When: the screen's own "Checked" line, which it keeps whether or not checks are scheduled.
+        let when = s.checked || '';
+        for (const d of side.querySelectorAll('.ins-reads > div')) if (/^Checked$/i.test(((d.querySelector('dt') || {}).textContent || '').trim())) when = ((d.querySelector('dd') || {}).textContent || '').trim() || when;
+        const band = el('div', 'sh-band', `<span><b>${esc(proj || 'This project')}</b> · last run</span>${when ? `<span>${esc(when)}</span>` : ''}`);
+        const read = el('div', 'sh-read', `<b>${held}</b><span>of ${ran.length} passed</span>`);
+        if (ran.length - held) read.insertAdjacentHTML('beforeend', `<em class="${s.broke ? 'broke' : 'chg'}">${ran.length - held} ${s.broke ? 'broke' : ran.length - held === 1 ? 'looks different' : 'look different'}</em>`);
+        const bar = el('div', 'sh-bar');
+        bar.style.setProperty('--n', String(s.tests.length));
+        const calls = el('div', 'sh-calls');
+        let row = 0;
+        s.tests.forEach((t, i) => {
+          const k = kind(t);
+          const seg = el('i', `sh-seg ${k}`);
+          seg.title = t.title;
+          bar.appendChild(seg);
+          if (k === 'held' || k === 'none') return;
+          const what = k === 'now' ? 'checking now' : k === 'fixed' ? 'fixed' : (said(t) || (k === 'broke' ? 'Broke' : 'Looks different')).replace(/^./, (c) => c.toLowerCase());
+          const x = (i + 0.5) / s.tests.length * 100;
+          const c = el('span', `sh-call ${k}${x > 55 ? ' right' : ''}`, `<b>${esc(t.title)}</b> ${esc(what)}`);
+          const line = el('span', `sh-line ${k}`);
+          for (const e of [c, line]) { e.style.setProperty('--x', `${x}%`); e.style.setProperty('--row', String(row)); }
+          row++;
+          calls.append(line, c);
+        });
+        calls.style.setProperty('--rows', String(row));
+        const foot = el('div', 'sh-foot', [secs ? `Took ${esc(took(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · '));
+        plate.append(band, read, bar);
+        if (row) plate.appendChild(calls);
+        if (foot.textContent) plate.appendChild(foot);
+        marks.before(plate);
       }
     },
     leave() { clear(document); },

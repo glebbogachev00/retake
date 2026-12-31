@@ -81,26 +81,55 @@ html[data-concept="sheet"] .home .ins-row { padding:14px 0; border-top:1px solid
 html[data-concept="sheet"] .home .ins-row:last-of-type { border-bottom:1px solid var(--line-dark); margin-bottom:26px; }
 html[data-concept="sheet"] .home .ins-row .mk.chg { color:var(--amber-ink); }
 
-/* ---------- the spec plate: an ink bar, then one ruled row per number ---------- */
-html[data-concept="sheet"] .home [data-part="marks"] { display:block; margin:0; padding:0; border:1.5px solid var(--plate-edge); border-bottom:0; border-radius:4px 4px 0 0; background:var(--panel); overflow:hidden; }
-html[data-concept="sheet"] .home [data-part="marks"]::before { content:"Specs"; display:block; padding:8px 14px; background:var(--film); color:var(--film-ink); font:700 11px/1.4 var(--mono); letter-spacing:.16em; text-transform:uppercase; }
-html[data-concept="sheet"] .home [data-part="marks"] > div, html[data-concept="sheet"] .home .check .ins-reads > div { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:12px; margin:0; padding:9px 14px; border-top:1px solid var(--line-dark); }
-html[data-concept="sheet"] .home [data-part="marks"] > div:first-child { border-top:0; }
-html[data-concept="sheet"] .home [data-part="marks"] dt, html[data-concept="sheet"] .home .check dt { font:500 11px/1.5 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
-html[data-concept="sheet"] .home [data-part="marks"] dd, html[data-concept="sheet"] .home .ins.has-problem [data-part="marks"] dd, html[data-concept="sheet"] .home .check dd, html[data-concept="sheet"] .home .ins-reads.one dd { margin:0; font:600 14px/1.5 var(--mono); color:var(--ink); text-align:right; font-variant-numeric:tabular-nums; }
-html[data-concept="sheet"] .home [data-part="marks"] > div.sh-n0 { display:none; }
-html[data-concept="sheet"] .home [data-part="marks"] > div { border-top:0; }
-html[data-concept="sheet"] .home [data-part="marks"] > div:not(.sh-n0) ~ div { border-top:1px solid var(--line-dark); }
-html[data-concept="sheet"] .home [data-part="marks"] > div.sh-diff dt { font-size:0; }
-html[data-concept="sheet"] .home [data-part="marks"] > div.sh-diff dt::before { content:"Looks different"; font-size:11px; }
-html[data-concept="sheet"] .home [data-part="marks"] > div.sh-broke dd { color:var(--fail); }
-html[data-concept="sheet"] .home .check { display:block; margin:0; padding:0 0 14px; min-height:0; border:1.5px solid var(--plate-edge); border-top:1px solid var(--line-dark); border-radius:0 0 4px 4px; background:var(--panel); }
-html[data-concept="sheet"] .home .check .ins-reads { display:block; margin:0; padding:0; border:0; }
-html[data-concept="sheet"] .home .check .ins-reads > div:first-child { border-top:0; }
-html[data-concept="sheet"] .home .ins-again { margin:4px 14px 0; }
-html[data-concept="sheet"] .home .ins-again .rt-btn { min-height:34px; width:auto; padding:0 16px; font:600 11.5px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; border-color:var(--ink); border-radius:4px; }
-html[data-concept="sheet"] .home .check .said { margin:8px 14px 0; font-size:13px; }
+/* ---------- the spec plate: what it is about, one reading, the run as a bar, a line to what needs you ----------
+   Read in one look: the band names the project's run and when; the big number says how many tests held; the bar
+   has a segment per test, coloured by how it went; and a line runs from each test that needs you to its name and
+   what happened, as a product sheet draws a line from each part to its name. Check again closes the plate. */
+html[data-concept="sheet"] .home [data-part="marks"], html[data-concept="sheet"] .home .check .ins-reads { display:none; }
+html[data-concept="sheet"] .home .sh-plate { order:6; border:1.5px solid var(--plate-edge); border-bottom:0; border-radius:6px 6px 0 0; background:var(--panel); overflow:hidden; }
+html[data-concept="sheet"] .sh-band { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:9px 16px; background:var(--film); color:var(--film-muted); font:500 11px/1.4 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+html[data-concept="sheet"] .sh-band b { color:var(--film-ink); font-weight:700; }
+/* the reading: one big number and what it counts */
+html[data-concept="sheet"] .sh-read { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; padding:18px 16px 4px; }
+html[data-concept="sheet"] .sh-read b { font:800 64px/.9 "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", var(--sans); letter-spacing:-.01em; color:var(--ink); font-variant-numeric:tabular-nums; }
+html[data-concept="sheet"] .sh-read span { font:700 19px/1 "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", var(--sans); letter-spacing:.08em; text-transform:uppercase; color:var(--ink); }
+html[data-concept="sheet"] .sh-read em { margin-left:auto; font:700 13px/1 var(--mono); font-style:normal; letter-spacing:.1em; text-transform:uppercase; }
+html[data-concept="sheet"] .sh-read em.broke { color:var(--fail); }
+html[data-concept="sheet"] .sh-read em.chg { color:var(--amber-ink); }
+/* the run: one segment per test, in the run's order */
+html[data-concept="sheet"] .sh-bar { display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); gap:4px; margin:14px 16px 0; }
+html[data-concept="sheet"] .sh-seg { height:16px; border-radius:2px; background:var(--ink); }
+html[data-concept="sheet"] .sh-seg.broke { background:var(--fail); }
+html[data-concept="sheet"] .sh-seg.chg { background:repeating-linear-gradient(135deg, var(--amber) 0 5px, transparent 5px 9px); box-shadow:inset 0 0 0 1.5px var(--amber); }
+html[data-concept="sheet"] .sh-seg.fixed { background:var(--pass); }
+html[data-concept="sheet"] .sh-seg.none { background:none; box-shadow:inset 0 0 0 1.5px var(--line-dark); }
+html[data-concept="sheet"] .sh-seg.now { background:none; box-shadow:inset 0 0 0 2px var(--amber); animation:sh-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { html[data-concept="sheet"] .sh-seg.now { animation:none; } }
+/* the lines: from the segment down to its name and what happened */
+html[data-concept="sheet"] .sh-calls { position:relative; height:calc(var(--rows) * 26px + 14px); margin:0 16px; }
+html[data-concept="sheet"] .sh-call { --c:var(--muted); position:absolute; top:calc(14px + var(--row) * 26px); left:var(--x); max-width:calc(100% - var(--x)); padding-left:12px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:13.5px; line-height:18px; color:var(--muted); }
+html[data-concept="sheet"] .sh-call.right { left:auto; right:calc(100% - var(--x)); max-width:var(--x); padding:0 12px 0 0; text-align:right; }
+html[data-concept="sheet"] .sh-call b { color:var(--ink); font-weight:650; }
+html[data-concept="sheet"] .sh-call.broke { --c:var(--fail); }
+html[data-concept="sheet"] .sh-call.chg, html[data-concept="sheet"] .sh-call.now { --c:var(--amber); }
+html[data-concept="sheet"] .sh-call.fixed { --c:var(--pass); }
+/* the line is drawn in the box under the bar, from the segment's middle down to the label */
+html[data-concept="sheet"] .sh-line { position:absolute; top:0; left:var(--x); width:1.5px; height:calc(14px + var(--row) * 26px + 9px); margin-left:-.75px; background:var(--c); }
+html[data-concept="sheet"] .sh-line::after { content:""; position:absolute; left:-2.25px; bottom:-3px; width:6px; height:6px; border-radius:50%; background:var(--c); }
+html[data-concept="sheet"] .sh-line.broke { --c:var(--fail); }
+html[data-concept="sheet"] .sh-line.chg, html[data-concept="sheet"] .sh-line.now { --c:var(--amber); }
+html[data-concept="sheet"] .sh-line.fixed { --c:var(--pass); }
+html[data-concept="sheet"] .sh-call { left:calc(var(--x) + 4px); }
+html[data-concept="sheet"] .sh-call.right { right:calc(100% - var(--x) + 4px); }
+html[data-concept="sheet"] .sh-foot { padding:14px 16px 0; font:500 11px/1.5 var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+/* Check again closes the plate */
+html[data-concept="sheet"] .home .check { order:7; display:block; margin:0; padding:14px 16px 16px; min-height:0; border:1.5px solid var(--plate-edge); border-top:0; border-radius:0 0 6px 6px; background:var(--panel); }
+html[data-concept="sheet"] .home .ins-again { margin:0; }
+html[data-concept="sheet"] .home .ins-again .rt-btn { min-height:34px; width:auto; padding:0 16px; font:600 11.5px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; border-color:var(--line-dark); border-radius:4px; }
+html[data-concept="sheet"] .home .check .said { margin:8px 0 0; font-size:13px; }
 html[data-concept="sheet"] .home .check .said:empty { display:none; }
+/* a run going: no Check again, the plate closes itself */
+html[data-concept="sheet"][data-run="working"] .home .sh-plate { border-bottom:1.5px solid var(--plate-edge); border-radius:6px; padding-bottom:16px; }
 /* a run going: CHECKING, then "Book a room…" as the verdict, "1 of 4 · about 1 min left" and the bar under it,
    and the plate is the last run's */
 html[data-concept="sheet"] .home .ins-run .ins-k { display:none; }
@@ -111,8 +140,6 @@ html[data-concept="sheet"] .home .ins-what-now .ins-now::after { content:"…"; 
 html[data-concept="sheet"] .home .ins-what-now a { color:var(--ink); text-decoration:none; }
 html[data-concept="sheet"] .home .ins-run .ins-v { margin:12px 0 0; font:500 12px/1.6 var(--mono); color:var(--muted); }
 html[data-concept="sheet"] .home .ins-run .ins-bar { height:4px; border-radius:0; background:var(--line); margin:10px 0 30px; }
-html[data-concept="sheet"][data-run="working"] .home [data-part="marks"]::before { content:"Last run"; }
-html[data-concept="sheet"][data-run="working"] .home [data-part="marks"] { border-bottom:1.5px solid var(--plate-edge); border-radius:4px; }
 html[data-concept="sheet"] .home .ins-rest .ins-bar { display:none; }
 html[data-concept="sheet"] .home .ins-vandal { margin:16px 0 0; }
 

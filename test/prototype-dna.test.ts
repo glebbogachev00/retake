@@ -180,13 +180,22 @@ for (const id of IDS) {
         const top = (sel: string) => page.locator(sel).first().evaluate((e) => e.getBoundingClientRect().top);
         const [st, none, mv] = [await top(".sh-stamp"), await top(".ins-none"), await top("#move")];
         assert.ok(st < none && none < mv, `the stamp, then what it means for you, then the move (tops ${st}, ${none}, ${mv})`);
-        const rows = await page.locator('[data-part="marks"] > div:visible dd').allInnerTexts();
-        assert.ok(rows.length && !rows.includes("0"), `only the numbers that are not nothing (it shows ${rows.join(", ")})`);
-        assert.equal(await page.locator('[data-part="marks"] > div:visible dt:text-is("Steps")').count(), 0, "no sum of the steps the frames already say");
+        // The plate: what it is about, one reading, a segment per test, and no line when nothing needs you.
+        assert.match((await page.textContent(".sh-band")) || "", /^Larkspur · last run/);
+        assert.match((await page.textContent(".sh-read")) || "", /^(\d)of \1 passed$/);
+        assert.equal(await page.locator(".sh-seg").count(), 4);
+        assert.equal(await page.locator(".sh-call").count(), 0, "no line when nothing needs you");
+        assert.equal(await page.locator('[data-part="marks"]:visible').count(), 0, "the screen's counts, said by the plate instead");
         await page.close();
         // Something broke.
         ({ page } = await open(browser, id, "broken"));
         assert.equal((await page.textContent(".sh-stamp"))?.trim(), "Broke");
+        const failed = await page.locator('a.tcard[data-status="failed"]').count();
+        assert.ok(failed > 0);
+        assert.equal(await page.locator(".sh-seg.broke").count(), failed, "a red segment for each test that broke");
+        const calls = await page.locator(".sh-call").allInnerTexts();
+        assert.equal(calls.length, await page.locator(".sh-seg:not(.held):not(.none)").count(), `a line from each test that needs you to its name and what happened (${calls.join(" | ")})`);
+        assert.ok(calls.some((c) => / broke at step \d+ of \d+$/.test(c)), `the broken test named with where it broke (${calls.join(" | ")})`);
         await page.close();
       } finally { await browser.close(); }
     });
@@ -201,7 +210,8 @@ for (const id of IDS) {
         // "Checking Book a room…": the CHECKING label says the verb, the line under it the test.
         assert.equal(await page.locator(".sh-stamp").count(), 0, "no stamp on a verdict not reached yet");
         assert.equal(await page.locator(".sh-checking:visible").count(), 1, "the CHECKING label instead");
-        assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('[data-part="marks"]')!, "::before").content), '"Last run"');
+        assert.match((await page.textContent(".sh-band")) || "", /last run/i, "the plate is the last run's");
+        assert.equal(await page.locator(".sh-seg.now").count(), 1, "the test being checked, marked on the bar");
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }
     });
