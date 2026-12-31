@@ -530,8 +530,11 @@ function show(i) {
   const v = V[i];
   // A real verdict is stamped; the line under it says when.
   const stamp = v.kind === "failed" ? "Broke" : v.kind === "changed" ? "Looks different" : "";
-  let h = (stamp ? '<span class="stamp ' + v.kind + '" aria-hidden="true">' + stamp + "</span>" : "") + '<p class="status ' + v.kind + '">' + esc(v.line) + (groupOf(v) ? ' <span class="group">· ' + esc(groupOf(v)) + "</span>" : "") + "</p>" + (V.length === 1 && v.title === TITLE ? "" : "<h2>" + esc(v.group && !loud(v) ? v.short : v.title) + "</h2>");
-  if (v.reason) h += '<p class="reason">' + esc(v.reason) + "</p>";
+  // Under the stamp, only when; the reason as one plain sentence, never "failed" again.
+  const whenLine = stamp ? v.line.replace(/^(Failed|Broke|Looks different|Changed) +/i, "").replace(/^./, (c) => c.toUpperCase()) : v.line;
+  const plainReason = stamp && v.reason ? v.reason.replace(/^(“[^”]+”) +failed: */, "At $1: ").replace(/([^.!?])$/, "$1.") : v.reason;
+  let h = (stamp ? '<span class="stamp ' + v.kind + '" aria-hidden="true">' + stamp + "</span>" : "") + '<p class="status ' + v.kind + '">' + esc(whenLine) + (groupOf(v) ? ' <span class="group">· ' + esc(groupOf(v)) + "</span>" : "") + "</p>" + (V.length === 1 && v.title === TITLE ? "" : "<h2>" + esc(v.group && !loud(v) ? v.short : v.title) + "</h2>");
+  if (plainReason) h += '<p class="reason">' + esc(plainReason) + "</p>";
   if (v.journeys && v.journeys.length > 1) h += '<ul class="who">' + v.journeys.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ul>";
   if ((v.removed && v.removed.length) || (v.added && v.added.length)) h += '<div class="diff">' + (v.removed || []).map((t) => '<div class="gone">' + esc(t) + "</div>").join("") + (v.added || []).map((t) => '<div class="new">' + esc(t) + "</div>").join("") + "</div>";
   if (v.pictures.length) h += '<div class="pair">' + v.pictures.map((p) => win(p.label, pic(p))).join("") + "</div>";

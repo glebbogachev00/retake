@@ -377,7 +377,7 @@ test("the project screen is status beside the run, with no version set; a concep
     await p2.evaluate(`window.retakeConcept('probe2', { paint(app, s) { window.w = [s.current, s.checking.order.join('|'), s.checking.n, s.tests.filter((t) => t.now).map((t) => t.name)]; } })`);
     await p2.evaluate("localStorage.setItem('retake.version', 'probe2'); dispatchEvent(new CustomEvent('retake:version', { detail: 'probe2' }))");
     assert.deepEqual(await p2.evaluate("window.w"), ["Pay", "Sign in|Book a room|Pay|Cancel a booking", 3, ["pay"]]);
-    assert.match(await p2.textContent('[data-part="status"]') ?? "", /^Checking nowPay3 of 4 · (under a minute|about \d+ min) left$/);
+    assert.match(await p2.textContent('[data-part="status"]') ?? "", /^Checking nowPay(Under a minute|About \d+ min) left$/);
   } finally { await browser.close(); }
 });
 
@@ -504,7 +504,7 @@ test("a test's card is a frame on a strip of film: the film behind it with room 
     await p2.waitForSelector(".tcard.now");
     assert.deepEqual(await p2.$eval(".tcard.now", (c) => [c.getAttribute("data-journey"), c.querySelector(".tmeta")!.textContent!.trim(), getComputedStyle(c).boxShadow.includes("inset")]), ["pay", "Checking now", false], "no result yet: no mark, no edge, the run's dot and its words");
     assert.deepEqual(await p2.$$eval(".tcard.waiting", (els) => els.map((c) => [c.getAttribute("data-journey"), c.querySelector(".tmeta")!.textContent!.trim(), getComputedStyle(c.querySelector(".tbody")!).opacity])), [["later", "Waiting · last time: not run", "0.5"]], "what the run has not reached yet says so");
-    assert.equal(await p2.textContent('[data-part="run"] > .gh'), "Each test, as it ran", "the run named only as the run: when is said on the plate");
+    assert.match(await p2.textContent('[data-part="run"] > .gh') ?? "", /^Now · started \d\d:\d\d$/);
     // Level with the card beside it, and the same height: the running card is the same shape as the others.
     assert.deepEqual(await p2.$eval(".tcard.now", (c) => { const all = [...c.parentElement!.children]; const k = all.indexOf(c); const n = all[k % 2 ? k - 1 : k + 1]; const a = c.getBoundingClientRect(), b = n.getBoundingClientRect(); return [Math.round(a.top - b.top), Math.round(a.height - b.height)]; }), [0, 0], "the card being checked sits level with its neighbour, the same height");
     // Its words line is the same height as every other card's (the dot is drawn on the words, not beside them).
@@ -521,7 +521,7 @@ test("a test's card is a frame on a strip of film: the film behind it with room 
     // by that much while it runs: the run's own words come first.)
     // The time left only counts down: once it has said under a minute, it never says more.
     await p2.evaluate("RUNCLOCK.left = 30; lastHtml = ''; drawHome()");
-    assert.match(await p2.textContent('[data-part="status"]') ?? "", /under a minute left$/);
+    assert.match(await p2.textContent('[data-part="status"]') ?? "", /under a minute left$/i);
     // That's expected waits while the run checks that test again; it is back once its new result is in.
     const acceptOf = (p: Page) => p.$$eval(".ins-row [data-accept]", (els) => els.map((e) => e.getAttribute("data-accept")));
     assert.deepEqual(await acceptOf(p2), ["book"], "already checked in this run: its new result is in");

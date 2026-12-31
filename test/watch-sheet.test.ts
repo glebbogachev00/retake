@@ -207,7 +207,9 @@ async function pressable(page: Page, sel: string) {
         // "Checking Book a room…": the CHECKING label says the verb, the line under it the test.
         assert.equal(await page.locator(".rt-stamp").count(), 0, "no stamp on a verdict not reached yet");
         assert.equal(await page.locator(".rt-checking:visible").count(), 1, "the CHECKING label instead");
-        assert.match((await page.textContent(".rt-plate-band")) || "", /last run/i, "the plate is the last run's");
+        assert.match((await page.textContent(".rt-plate-band")) || "", /^Now · checking/, "the plate is this run's, as it goes");
+        assert.match((await page.textContent(".rt-read")) || "", /^0of 4 checked$/, "how many it has checked, filling as tests finish");
+        assert.equal(await page.locator(".rt-plate-foot:visible").count(), 0, "no Took while it goes");
         assert.equal(await page.locator(".rt-seg.going").count(), 1, "the test being checked, marked on the bar");
         assert.deepEqual(errors, []);
       } finally { await browser.close(); }

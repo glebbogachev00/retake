@@ -528,8 +528,8 @@
   .demo .fr-pic.blank { display:grid; place-items:center; color:var(--film-muted); font:500 10px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
   .demo:hover .fr-pic { transform:scale(1.05); }
   @media (prefers-reduced-motion: reduce) { .demo .fr-pic { transition:none; } .demo:hover .fr-pic { transform:none; } }
-  .demo.on .fr-pic { box-shadow:0 0 0 2px var(--amber); }
-  .demo .nm { color:var(--film-ink); font-weight:650; }
+  .demo.on .fr-pic { box-shadow:0 0 0 2px var(--film-ink); }
+  .demo .nm { color:var(--film-ink); font-weight:650; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.3; }
   .demo small, .demo .busy { color:var(--film-muted); font:500 10px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
   .demo .zap { color:var(--film-muted); }
   .demo .pick { position:absolute; top:22px; left:36px; z-index:2; }
@@ -541,9 +541,13 @@
   .pin .under #vidWhole { grid-area:whole; justify-self:end; }
   .pin .under .acts { grid-area:acts; }
   .vstate { grid-area:state; justify-self:start; --stamp-ink:var(--ink); margin:0 0 8px 2px; padding:6px 11px 5px; border:2.5px solid var(--stamp-ink); outline:1.25px solid var(--stamp-ink); outline-offset:2.5px; border-radius:5px; background:none; color:var(--stamp-ink); font:800 15px/0.95 var(--cond); letter-spacing:.07em; text-transform:uppercase; transform:rotate(-3.5deg); opacity:.9; }
-  .vstate.done { --stamp-ink:var(--ink); color:var(--stamp-ink); background:none; }
-  .vstate.part { --stamp-ink:var(--amber-ink); color:var(--stamp-ink); background:none; }
+  /* only a take whose steps failed is a verdict, and stamped; the rest is said in the spec line, in monospace */
+  .vstate.done, .vstate.part { transform:none; opacity:1; border:0; outline:0; padding:0; margin:0; font:500 11px/1.6 var(--mono); letter-spacing:.09em; background:none; }
+  .vstate.done { color:var(--muted); }
+  .vstate.part { color:var(--amber-ink); }
+  .pin .under:has(.vstate.done, .vstate.part) { grid-template-areas:"whole whole" "title acts" "state acts" "meta acts"; row-gap:2px; }
   .vstate.bad { --stamp-ink:var(--fail); color:var(--stamp-ink); background:none; }
+  @media (max-width: 600px) { .pin .under:has(.vstate.done, .vstate.part) { grid-template-areas:"title" "state" "meta" "acts" "whole"; } }
   .vstate:empty { display:none; }
   @media (max-width: 600px) { .pin .under { grid-template-columns:minmax(0,1fr); grid-template-areas:"state" "title" "meta" "acts" "whole"; } .pin .under #vidWhole { justify-self:start; } .pin .under .acts { margin-top:8px; flex-wrap:wrap; } }
   /* the first-run card: on the plate's edge, its step in monospace capitals, its one move ringed */

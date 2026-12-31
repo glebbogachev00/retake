@@ -723,6 +723,8 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
 .home .ins-run .ins-v { margin:12px 0 0; font:500 12px/1.6 var(--mono); color:var(--muted); }
 .home .ins-run .ins-bar { height:4px; border-radius:0; background:var(--line); margin:10px 0 30px; }
 .home .ins-rest .ins-bar { display:none; }
+/* the bar under what is being checked shows only once it has something to show */
+.home .ins-run .ins-bar[aria-valuenow="0"] { visibility:hidden; }
 .home .ins-vandal { margin:16px 0 0; }
 
 
@@ -816,7 +818,6 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
 .col .title, .shead h1 { font-weight:700; letter-spacing:-.035em; line-height:1.08; }
 .col > .head .title, .fhead .title, .theend .title { font-size:34px; }
 @media (max-width: 600px) { .col > .head .title, .fhead .title, .theend .title { font-size:28px; } }
-.head .check { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
 .gh { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--ink); padding:4px 0 10px; }
 .gh .gx { font:inherit; letter-spacing:inherit; }
 .day { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); border-bottom:0; padding:30px 0 10px; }
@@ -856,6 +857,7 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
 .run-plate { margin:0 0 8px; }
 .run-plate + .grp { margin-top:48px; }
 .add .display, .add h1 { font-weight:700; letter-spacing:-.035em; }
+@media (max-width: 600px) { .add .display, .add h1 { font-size:26px; text-wrap:balance; margin-right:12px; } }
 .run-plate .rt-plate-foot:not(:empty) { padding-bottom:14px; }
 .run-plate.all-passed .rt-read { padding-bottom:18px; }
 /* a form in a panel (sharing a run, a sign-in): the plate's edge, no soft fill */
@@ -1508,7 +1510,9 @@ function homeParts() {
   // When the run was, only: how it went is said once, on the left (a count here counted "looks different" as passed, and disagreed with it).
   // While a run goes it is named by when it started (its end is not known yet); after, by its span.
   // The run is named only as the run: when it ran is said once, on the plate beside it.
-  const runHead = `<h2 class="gh"><span>Each test, as it ran</span><span class="gx"></span></h2>`;
+  // While a run goes it is named by when it started, as the plate says.
+  const runHead = J.checking && J.checking.startedAt ? `<h2 class="gh"><span>Now · started ${hm(J.checking.startedAt)}</span><span class="gx"></span></h2>`
+    : `<h2 class="gh"><span>Each test, as it ran</span><span class="gx"></span></h2>`;
   // Each test as a card: its own picture, large, and its video playing in place under the pointer (the preview).
   const nowName = J.checking && J.checking.current;
   // While a run goes: the tests it has not reached yet still show how they went last time, and say so.
@@ -1600,7 +1604,7 @@ function drawHome() {
     }
     const pct = Math.round((C.n - 1 + within) / C.total * 100);
     const what = C.title ? (J.live ? `<a class="ins-now" href="/watch/${esc(J.live)}" title="Watch it live">${esc(C.title)}</a>` : `<span class="ins-now">${esc(C.title)}</span>`) : '';
-    when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">${what}</p><p class="ins-v">${C.n} of ${C.total}${left ? ` · ${esc(left)}` : ''}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span></div>`;
+    when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">${what}</p><p class="ins-v">${left ? esc(left[0].toUpperCase() + left.slice(1)) : `${C.n} of ${C.total}`}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span></div>`;
   } else if (HS.starting) {
     when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">Starting the run…</p><p class="ins-v">0 of ${R.length}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></span></div>`;
   } else {
@@ -1809,11 +1813,14 @@ function dressHome(P) {
     }
     calls.style.setProperty('--rows', String(Math.max(...placed.map((p) => p.row)) + 1));
   }
+  // When the plate says the run was checked: the screen's own "Checked" line, kept whether or not checks are scheduled.
+  const plateTime = [...app.querySelectorAll('.home .ins-reads > div')].filter((d) => /^Checked$/i.test(((d.querySelector('dt') || {}).textContent || '').trim())).map((d) => (d.querySelector('dd') || {}).textContent || '').join(' ') || s.checked || '';
   // The frames' captions: a fix in its own green, and "of 6" already says how many steps there are.
   for (const c of screen.querySelectorAll('.tcard')) {
     const st = c.querySelector('.tmeta .s');
     if (!st) continue;
-    if (/^Fixed\b/.test(st.textContent || '')) c.classList.add('fixed-now');
+    // A fix at the time the plate already says is said once, there; a fix at its own time keeps it.
+    if (/^(Fixed|Passes again)\b/.test(st.textContent || '')) { c.classList.add('fixed-now'); for (const n of st.childNodes) if (n.nodeType === 3) n.nodeValue = n.nodeValue.replace(/ at (\d\d:\d\d)/, (m, t) => plateTime.includes(t) ? '' : m); }
     if (/\bof \d+\b/.test(st.textContent || '')) for (const sp of c.querySelectorAll('.tmeta .sp')) if (/\bsteps?$/.test(sp.textContent || '')) sp.classList.add('said-once');
   }
   const side = screen.querySelector('[data-part="side"]');
@@ -1872,7 +1879,10 @@ function dressHome(P) {
     const cardOf = (t) => screen.querySelector(`.tcard[data-journey="${CSS.escape(t.name)}"]`);
     const said = (t) => ((cardOf(t) || document).querySelector('.tmeta .s') || {}).textContent || '';
     // (a test being checked is 'going': the session page's own .now line has a margin of its own)
-    const kind = (t) => t.now ? 'going' : t.status === 'failed' ? 'broke' : t.status === 'changed' ? 'chg' : (cardOf(t) || { classList: { contains: () => false } }).classList.contains('fixed-now') ? 'fixed' : t.status === 'unchanged' ? 'held' : 'none';
+    const kind = (t) => t.now ? 'going' : doneNow && !doneNow.has(t.name) ? 'none' : t.status === 'failed' ? 'broke' : t.status === 'changed' ? 'chg' : (cardOf(t) || { classList: { contains: () => false } }).classList.contains('fixed-now') ? 'fixed' : t.status === 'unchanged' ? 'held' : 'none';
+    // A run going: the plate is this run's, filling as tests finish; the last run's results stay on the film as "last time".
+    const RC = P.J.checking, going = RC && Array.isArray(RC.names) ? RC : null;
+    const doneNow = going ? new Set(going.names.slice(0, Math.max(0, going.n - 1))) : null;
     const ran = s.tests.filter((t) => t.status && t.status !== 'skipped');
     const held = ran.filter((t) => t.status === 'unchanged').length, notRun = s.tests.length - ran.length;
     const secs = ran.reduce((a, t) => a + (t.seconds || 0), 0);
@@ -1881,8 +1891,9 @@ function dressHome(P) {
     let when = s.checked || '';
     for (const d of side.querySelectorAll('.ins-reads > div')) if (/^Checked$/i.test(((d.querySelector('dt') || {}).textContent || '').trim())) when = ((d.querySelector('dd') || {}).textContent || '').trim() || when;
     // The band says what the plate is about; the project's name is in the header right above it.
-    const band = el('div', 'rt-plate-band', `<span><b>Last run</b> · ${s.tests.length} test${s.tests.length === 1 ? '' : 's'}</span>${when ? `<span>${esc(when)}</span>` : ''}`);
-    const read = el('div', 'rt-read', `<b>${held}</b><span>of ${ran.length} passed</span>`);
+    const band = going ? el('div', 'rt-plate-band', `<span><b>Now</b> · checking</span>${going.startedAt ? `<span>Started ${esc(hm(going.startedAt))}</span>` : ''}`)
+      : el('div', 'rt-plate-band', `<span><b>Last run</b> · ${s.tests.length} test${s.tests.length === 1 ? '' : 's'}</span>${when ? `<span>${esc(when)}</span>` : ''}`);
+    const read = going ? el('div', 'rt-read', `<b>${doneNow.size}</b><span>of ${going.total} checked</span>`) : el('div', 'rt-read', `<b>${held}</b><span>of ${ran.length} passed</span>`);
     const bar = el('div', 'rt-segs');
     bar.style.setProperty('--n', String(s.tests.length));
     const calls = el('div', 'rt-calls');
@@ -1905,7 +1916,7 @@ function dressHome(P) {
       row++;
       calls.append(line, c);
     });
-    const foot = el('div', 'rt-plate-foot', [secs ? `Took ${esc(took(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · '));
+    const foot = el('div', 'rt-plate-foot', going ? '' : [secs ? `Took ${esc(took(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · '));
     plate.append(band, read, bar);
     if (row) plate.appendChild(calls);
     if (foot.textContent) plate.appendChild(foot);
@@ -2758,11 +2769,11 @@ async function testsPage() {
     const gran = g.items.filter(([x]) => x.status && x.status !== 'skipped');
     // A chapter may carry a note after " · " (why it is not run each night): the note, to its first comma, sits on the right.
     const [cname, cnote] = (g.name || 'Tests').split(' · ');
-    h += `<section class="grp"><h2 class="gh"><span>${esc(cname)}</span><span class="gx">${gran.length ? '' : esc(cnote ? cnote.split(',')[0] : 'Not run yet')}</span></h2><div class="rt-film">`;
+    h += `<section class="grp"><h2 class="gh"><span>${esc(cname)}</span><span class="gx">${gran.length ? '' : esc(cnote ? cnote.split(',')[0] : 'Not run yet')}</span></h2><div class="rt-film pair" style="--per:2">`;
     h += g.items.map(([x, i]) => {
       const [m, mc] = markOf(x);
       const href = x.session && x.status !== 'skipped' ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
-      return `<a class="rt-frame${mc ? ' ' + mc : ''}" href="${href}" title="${esc(fullLine(x, S))}"><span class="rt-pic">${pv(x.pic) || tile(x.session ? 'night' : 'try')}</span><span class="rt-name">${esc(x.short || x.title)}</span><span class="rt-specs"><span class="${mc}">${m} ${i === cur ? 'Watching' : statusOf(x, seen).replace(/<[^>]+>/g, '')}</span>${x.seconds ? `<span>${esc(lenWords(x.seconds))}</span>` : ''}</span></a>`;
+      return `<a class="rt-frame${mc ? ' ' + mc : ''}" href="${href}" title="${esc(fullLine(x, S))}"><span class="rt-pic">${pv(x.pic) || tile(x.session ? 'night' : 'try')}</span><span class="rt-name">${esc(x.short || x.title)}</span><span class="rt-specs"><span class="${mc}">${m} ${i === cur ? 'Watching' : statusOf(x, seen).replace(/<[^>]+>/g, '')}</span>${x.length || x.seconds ? `<span class="u">${esc(lenWords(x.length || x.seconds))}</span>` : ''}</span></a>`;
     }).join('') + '</div></section>';
   }
   paint(h + '</div>');
@@ -3366,7 +3377,7 @@ async function journey(name) {
   try { const L = await listOf(project.get()); header(L, L.project); word = runWord(runSpan(L.run || []).newest); } catch (e) {}
   // One sentence, and the one decision it asks for.
   const sentence = changed && S && S.what ? stop(`${/, and /.test(S.what) ? 'Some things look' : 'One thing looks'} different: ${S.what}`)
-    : failed ? (P && P.signIn ? P.broke : `It broke${m ? ` at “${m.intent}”` : ''}${P && P.broke ? `: ${P.broke.replace(/^\p{Lu}(?!\p{Lu})/u, c => c.toLowerCase())}` : '.'}`)
+    : failed ? (P && P.signIn ? P.broke : m ? `At “${m.intent}”${P && P.broke ? `: ${P.broke.replace(/^\p{Lu}(?!\p{Lu})/u, c => c.toLowerCase())}` : ''}` : P && P.broke ? P.broke : 'It broke.')
     : !J.status ? 'Run it now, with you watching. Retake opens a browser and signs you in.' : J.line;
   // A real verdict is stamped; the line under the name says only where.
   const stamp = failed ? ['broke', 'Broke'] : changed ? ['different', 'Looks different'] : J.status === 'unchanged' ? ['held', 'Passed'] : null;
@@ -3464,13 +3475,13 @@ async function sessions() {
   const frame = s => {
     const kind = TRIED_RE.test(s.title) ? 'try' : 'night';
     const result = s.live ? '<span class="now">● Live</span>' : s.failed ? `<span class="fail">✕ ${s.failed} failed</span>` : '<span>✓ Passed</span>';
-    const specs = [result, `<span>${s.steps} step${s.steps === 1 ? '' : 's'}</span>`, s.flags ? `<span class="chg">${s.flags} flagged</span>` : '', `<span>${hm(s.startedAt)}</span>`].join('');
+    const specs = [result, `<span class="u">${s.steps} step${s.steps === 1 ? '' : 's'}</span>`, s.flags ? `<span class="chg">${s.flags} flagged</span>` : '', `<span>${hm(s.startedAt)}</span>`].join('');
     return `<a class="rt-frame${s.failed && !s.live ? ' fail' : ''}" href="/watch/${esc(s.id)}"><span class="rt-pic">${pv(s.pic, '', kind) || tile(kind)}</span><span class="rt-name">${esc(s.title)}</span><span class="rt-specs">${specs}</span></a>`;
   };
   const part = (title, list) => {
     if (!list.length) return '';
     let h = `<section class="grp"><h2 class="gh"><span>${title}</span><span class="gx"></span></h2>`, day = null;
-    for (const s of list) { const k = dayKey(s.startedAt); if (k !== day) { if (day) h += '</div>'; day = k; h += `<div class="day" id="d-${k}">${esc(dayWord(s.startedAt))}</div><div class="rt-film">`; } h += frame(s); }
+    for (const s of list) { const k = dayKey(s.startedAt); if (k !== day) { if (day) h += '</div>'; day = k; h += `<div class="day" id="d-${k}">${esc(dayWord(s.startedAt))}</div><div class="rt-film pair">`; } h += frame(s); }
     return h + (day ? '</div>' : '') + '</section>';
   };
   const week = all.filter(s => daysAgo(s.startedAt) < 7), older = all.filter(s => daysAgo(s.startedAt) >= 7);
