@@ -19,9 +19,8 @@
   .fade { animation:in .2s ease both; }
   @keyframes in { from { opacity:0; } }
 
-  /* ---------- where you are: "2 of 3" and one dot per item, held under the header while you scroll ---------- */
-  .place { position:sticky; top:58px; z-index:6; display:flex; align-items:center; flex-wrap:wrap; gap:8px 6px; margin:0 -8px 26px; padding:10px 8px; background:var(--paper); border-bottom:1px solid var(--line); }
-  .place .of { margin-right:8px; }
+  /* ---------- the rail: one dot per item with its short name, as the page Gleb approved on 30 Dec; it wraps ---------- */
+  .place { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0 0 26px; }
   .place button { flex:none; display:inline-flex; align-items:center; gap:8px; min-height:34px; padding:5px 13px; border:1px solid var(--line); border-radius:999px; background:var(--panel); color:var(--muted); font-size:13.5px; white-space:nowrap; cursor:pointer; transition:border-color .2s, color .2s; }
   .place button:hover { color:var(--ink); border-color:var(--line-dark); }
   .place button[aria-current="true"] { color:var(--ink); border-color:var(--ink); font-weight:600; }
@@ -105,10 +104,8 @@
 
   @media (max-width: 760px) {
     main { padding:12px 16px 0; }
-    .place { top:54px; margin:0 -16px 20px; padding:10px 16px; }
+    .place { margin-bottom:22px; }
     /* On a phone the other items are their dots alone: nothing in the row is ever cut. */
-    .place button:not([aria-current="true"]):not(.send) { width:34px; padding:0; justify-content:center; }
-    .place button:not([aria-current="true"]):not(.send) .nm { display:none; }
     .media.n2, .media.many { grid-template-columns:1fr; }
     figure iframe { height:60vh; }
     .what { font-size:16px; }
@@ -179,13 +176,12 @@ function mediaHtml(media) {
   return `<div class="media ${media.length === 1 ? 'n1' : media.length === 2 ? 'n2' : 'many'}">${media.map(fig).join('')}</div>`;
 }
 
-/** Where you are, held at the top: "2 of 3", a dot for each item, and Send once every one has a verdict. */
+/** The rail: a dot for each item with its short name, and Send once every one has a verdict. No count: the rail shows it. */
 function place() {
   if (!D.waiting.length) return '';
-  const of = V.kind === 'send' ? 'Ready to send' : `${V.at + 1} of ${D.waiting.length}`;
   const dots = D.waiting.map((it, i) => `<button type="button" data-go="${i}"${V.kind === 'item' && V.at === i ? ' aria-current="true"' : ''} title="${esc(it.title)}"><span class="dot ${verdictOf(it)}" aria-hidden="true"></span><span class="nm">${esc(it.short)}</span><span class="rt-sr">${verdictOf(it) ? ` — ${DOTNAME[verdictOf(it)]}` : ' — not decided'}</span></button>`).join('');
   const send = allDrafted() ? `<button type="button" class="send" data-go="send"${V.kind === 'send' ? ' aria-current="true"' : ''}>Send</button>` : '';
-  return `<nav class="place" id="place" aria-label="To approve"><span class="rt-label of" id="of">${esc(of)}</span>${dots}${send}</nav>`;
+  return `<nav class="place" id="place" aria-label="To approve">${dots}${send}</nav>`;
 }
 
 function foot() {

@@ -238,18 +238,17 @@ test("the page: one item at a time, its place always in view, the question first
     assert.equal(await page.getAttribute("video", "src"), `/approve-files/${a.id}/rooms.mp4`);
     assert.equal(await page.locator("figure img").count(), 1);
     assert.deepEqual(await txt(page, ".moves button"), ["ApproveA", "ChangeC", "LaterL"]);
-    assert.equal(await page.textContent("#of"), "1 of 3");
+    assert.equal(await page.locator("#of").count(), 0, "no count: the rail shows where you are");
+    assert.equal(await page.locator('.place button[aria-current="true"] .nm').textContent(), "Rooms");
     assert.deepEqual(await txt(page, ".place button .nm"), ["Rooms", "Today opens", "Bookings"], "short names, whole words");
     assert.deepEqual(await dots(page), ["none", "none", "none"]);
-    // The place stays in view while you scroll.
-    await page.evaluate("window.scrollTo(0, document.body.scrollHeight)");
-    const placed = await page.locator("#place").boundingBox();
-    assert.ok(placed && placed.y >= 0 && placed.y < 120 && await page.locator("#of").isVisible(), "the dots and 1 of 3 stay at the top");
+    // The rail is the page's own, as approved: it scrolls with the page, and every item keeps its name.
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#place")!).position), "static");
 
     // Approve moves to the next undecided item, and its dot fills green.
     await page.keyboard.press("a");
     await h1(page, "Today opens on what is next");
-    assert.equal(await page.textContent("#of"), "2 of 3");
+    assert.equal(await page.locator('.place button[aria-current="true"] .nm').textContent(), "Today opens");
     assert.deepEqual(await dots(page), ["approved", "none", "none"]);
     // The question sits right under the line, before the media, and each answer is its own Approve.
     assert.ok(await page.evaluate(`!!(document.querySelector(".what").compareDocumentPosition(document.querySelector("#ask")) & 4) && !!(document.querySelector("#ask").compareDocumentPosition(document.querySelector(".media")) & 4)`), "line, question, media");
@@ -323,7 +322,7 @@ test("the page: one item at a time, its place always in view, the question first
     await page.waitForSelector("#item");
     assert.equal(await page.textContent("h1"), "Rooms: filter by size");
     assert.match((await page.textContent(".note-later"))!, /^Left for later/);
-    assert.equal(await page.textContent("#of"), "1 of 1");
+    assert.equal(await page.locator(".place button[data-go]").count(), 1, "one item left, one on the rail");
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await srv.close(); }
 });

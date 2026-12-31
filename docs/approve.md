@@ -71,7 +71,7 @@ place, so a refused item leaves nothing behind. A **later** item stays waiting: 
   headline and "3 to approve" is one quiet row with Review. When none wait there is nothing: no row, no empty
   state. (`toApprove` in `GET /api/watch/journeys`; it counts items left for later too.)
 - **The page, `/watch/approve`**, one item at a time:
-  - where you are, held under the header while you scroll: "2 of 3" and one pill per item with its short name
+  - the rail: one pill per item with its short name and its dot, the current one ringed; it wraps on a phone and has no count (Gleb, 31 Dec: "remove 2 out of 4. It's not needed… That slider is really good. Do not change anything about it.")
     and a dot filled by its draft verdict (approve green, change red, later grey, none outlined). Clicking one
     switches to it. On a phone the other items are their dots alone, so nothing in the row is ever cut;
   - the title, the one line of what changed, then the question if there is one, then **What to look at**;
