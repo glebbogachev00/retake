@@ -142,7 +142,7 @@ export const Step = z.discriminatedUnion("action", [
       Movement in a game is a key held down; a tap moves nothing. */
   Base.extend({ action: z.literal("keyboard"), key: z.string().min(1), holdMs: z.number().int().min(1).max(10_000).optional() }).strict(),
   Base.extend({ action: z.literal("navigate"), url: z.string().min(1) }).strict(),
-  /** Reload the page, shown as one: the arrow presses a small reload control at the top left, the page dips
+  /** Reload the page, shown as one: the arrow presses a small "Refresh" pill at the top centre, the page dips
       and says "Refreshed" as it comes back. For a demo of what survives a refresh. */
   Base.extend({ action: z.literal("reload") }).strict(),
   Base.extend({ action: z.literal("screenshot"), name: z.string().optional() }).strict(),

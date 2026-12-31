@@ -55,7 +55,7 @@ test("a watched run records typing and every page arriving, and the footage says
     await w.step("Refresh", "B again");
     await page.reload();
     await page.waitForFunction(() => Array.from(document.querySelectorAll('[data-retake="cursor"] span')).some((e) => e.textContent === "Refreshed"));
-    assert.equal(await page.locator("[data-retake-reload]").count(), 0, "the reload control went with the page it was pressed on");
+    assert.equal(await page.locator("[data-retake-reload]").count(), 0, "the Refresh pill went with the page it was pressed on");
     await w.result(true, "reloaded");
     await w.step("Back", "A");
     await page.goBack();
@@ -124,16 +124,17 @@ test("a review's replay: typing appears key by key beside a parked arrow; a relo
     await page.evaluate(`(() => { const t = S.begin(); S.type([{ box: { left: 100, top: 200, width: 220, height: 32 }, secret: true, text: 'x' }], t); })()`);
     await page.waitForFunction("document.querySelector('.rm-typed span') && document.querySelector('.rm-typed span').textContent.length === 8", null, { timeout: 4000 });
     assert.match(await page.textContent(".rm-typed span") ?? "", /^•{8}$/);
-    // A reload: the control at the top left, the press on it, then the dip and the words.
+    // A reload: Retake's "Refresh" pill at the top centre, the press on it, then the dip, and the pill says "Refreshed".
     await page.evaluate(`(() => { const t = S.begin(); window.box = { left: 0, top: 0, width: 800, height: 500 }; S.reload([{ box }], t, { swap: () => { log.push('swap'); } }).then(() => log.push('reloaded')); })()`);
-    await page.waitForSelector(".rm-reload.on");
+    await page.waitForSelector(".rm-say.cue.on");
     assert.equal(await page.locator(".rm-typed").count(), 0, "a new demonstration clears what the last one typed");
-    const chip = await page.$eval(".rm-reload", (e) => [parseFloat((e as HTMLElement).style.left), parseFloat((e as HTMLElement).style.top)]);
-    assert.deepEqual(chip, [24, 22]);
+    assert.equal(await page.textContent(".rm-say span"), "Refresh");
+    const cue = await page.$eval(".rm-say", (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; });
+    assert.equal(cue[0], 400, "at the top centre of the window");
     await page.waitForFunction("log.includes('swap')", null, { timeout: 4000 });
-    assert.deepEqual(await page.evaluate(`[parseFloat(S.single.style.left), parseFloat(S.single.style.top), S.single.classList.contains('click')]`), [24, 22, true], "pressed on the control");
+    assert.deepEqual(await page.evaluate(`[Math.round(parseFloat(S.single.style.left)), Math.round(parseFloat(S.single.style.top)), S.single.classList.contains('click')]`), [cue[0], cue[1], true], "pressed on the pill");
     assert.equal(await page.locator(".rm-dip").count(), 1, "the page dips as it comes in");
-    await page.waitForSelector(".rm-say.on");
+    assert.equal(await page.locator(".rm-say").count(), 1, "the same pill, now saying it");
     assert.equal(await page.textContent(".rm-say span"), "Refreshed");
     await page.waitForFunction("log.includes('reloaded')", null, { timeout: 4000 });
     // Pause holds the words where they are; cancel takes them away.

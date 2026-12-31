@@ -340,7 +340,7 @@ outputs:
 
 On a new workspace, `retake ui` opens the first-demo flow and writes the manifest from your answers.
 
-**Steps** — `click`, `type`, `fill`, `select`, `hover`, `drag`, `scroll`, `keyboard`, `navigate`, `reload`, `wait`, `waitFor`, `evaluate`, `upload`, `download`, `screenshot`, `scene`. Every step takes `pauseAfter`, `waitFor`, `timeout`, `secret`. Targets are a selector, or a point — `{x, y}` or `{selector, dx, dy}` — for canvases and SVG editors. A `reload` is shown as one (the arrow presses a small reload control, the page dips and says "Refreshed"), and every new page says where it went, so a video never jumps in silence. `${VAR}` expands from `.env` and fails loudly when unset.
+**Steps** — `click`, `type`, `fill`, `select`, `hover`, `drag`, `scroll`, `keyboard`, `navigate`, `reload`, `wait`, `waitFor`, `evaluate`, `upload`, `download`, `screenshot`, `scene`. Every step takes `pauseAfter`, `waitFor`, `timeout`, `secret`. Targets are a selector, or a point — `{x, y}` or `{selector, dx, dy}` — for canvases and SVG editors. A `reload` is shown as one (the arrow presses a small "Refresh" pill at the top centre, the page dips and it says "Refreshed"), and every new page says where it went, so a video never jumps in silence. `${VAR}` expands from `.env` and fails loudly when unset.
 
 **Waits** take three modifiers, because a bare selector resolves the moment the element exists: `gone: true` waits for it to leave (the previous action's banner), `minChars: 40` waits for it to hold real text (a streamed reply), `stableMs: 500` waits for its subtree to stop changing.
 

@@ -1618,7 +1618,7 @@ export async function runStep(rec: PageRecorder, page: Page, step: Step, m: Mani
       await rec.navigate(expandEnv(step.url));
       break;
     case "reload":
-      // Shown as one: the arrow presses a small reload control at the top left (it takes the press and does
+      // Shown as one: the arrow presses Retake's small "Refresh" pill at the top centre (it takes the press and does
       // nothing with it), then the page reloads, and dips and says "Refreshed" as it comes back (SAY_SCRIPT).
       try {
         if (await page.evaluate("window.__retakeReloadCue ? window.__retakeReloadCue() : false").catch(() => false)) {

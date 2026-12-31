@@ -1114,7 +1114,7 @@ async function arrive(s, tok, landed) {
   const swap = async () => { MO.clear({ fade: true }); await Promise.all(slots.map((k) => picture(k, s[k], true, tok))); if (!MO.alive(tok)) throw RetakeMotion.CANCEL; landed(); };
   if (reloads.length) {
     const wins = reloads.map((k) => ({ side: slots.indexOf(k), box: winBox(k) }));
-    const seam = reloads.length > 1 ? MO.seam($('beforeShell'), $('afterShell'), wins.map((w) => ({ left: w.box.left + MT.reloadAt[0], top: w.box.top + MT.reloadAt[1] }))) : null;
+    const seam = reloads.length > 1 ? MO.seam($('beforeShell'), $('afterShell'), wins.map((w) => ({ left: w.box.left + w.box.width / 2, top: w.box.top + MT.sayTop + 14 }))) : null;
     await MO.reload(wins, tok, { seam, swap });
   } else await swap();
   const most = Math.max(0, ...slots.map((k) => went(k).filter((w) => w.kind !== 'reload').length));

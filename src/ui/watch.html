@@ -2386,7 +2386,7 @@ function markLayer(stage, media) {
     read(b) { if (b && MO.single.classList.contains('on')) quiet(MO.read([{ box: (({ x, y, w, h }) => ({ left: x, top: y, width: w, height: h }))(rect(b)) }], moTok)); },
     /** A step's acts on this picture, in the order they happened, on the motion's clock (after `o.after` ms):
         each press pressed, each typing typed into its field with the arrow parked beside it, and, when the step
-        ended in a reload (`o.reload`), the arrow pressing the small reload control at the top left. */
+        ended in a reload (`o.reload`), the arrow pressing Retake's small "Refresh" pill at the top centre. */
     walk(acts, o = {}) {
       // On the token the picture was shown with (halt), so the words of its arrival go on beside it.
       const t = moTok;

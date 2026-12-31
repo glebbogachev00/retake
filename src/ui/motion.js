@@ -53,8 +53,9 @@
     say: Object.freeze({ in: 180, hold: 1600, out: 220 }),
     /** A reload: the page dips under a light veil that clears as the new page arrives. */
     dip: 420, dipShade: 'rgba(21,21,18,.2)',
-    /** The small reload control the arrow presses, this far in from its window's top left corner (its centre). */
-    reloadAt: Object.freeze([24, 22]),
+    /** Where the words sit: at the top centre of their window, this far down. A reload is pressed there too, on
+        Retake's own small "Refresh" pill, which then says "Refreshed": never on the app's own controls. */
+    sayTop: 10,
     /** Typing: one key after another, never longer than keyMax for the whole value; the arrow parks beside the field. */
     key: 42, keyMax: 1300, park: 8,
     /** Where it broke, beside the amber of where to look. */
@@ -85,10 +86,8 @@
 .acted{position:absolute;pointer-events:none;border:2px solid ${T.ringColor};border-radius:6px;z-index:4;box-shadow:0 0 0 3px rgba(221,165,71,.18)}
 .acted.broke{border-color:${T.brokeColor};box-shadow:0 0 0 3px rgba(181,67,47,.18)}
 .rm-say{position:absolute;z-index:7;display:flex;align-items:center;gap:6px;padding:6px 12px 6px 9px;border-radius:999px;background:rgba(29,28,26,.92);color:#fff;font:600 12.5px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,.2);pointer-events:none;transform:translate(-50%,-3px);opacity:0;transition:opacity ${T.say.out}ms ease,transform ${T.say.out}ms ease}
-.rm-say.on{opacity:1;transform:translate(-50%,0);transition:opacity ${T.say.in}ms ease,transform ${T.say.in}ms ease}
+.rm-say.cue{pointer-events:none}.rm-say.on{opacity:1;transform:translate(-50%,0);transition:opacity ${T.say.in}ms ease,transform ${T.say.in}ms ease}
 .rm-say svg{flex:none;width:14px;height:14px;color:${T.ringColor}}.rm-say span{overflow:hidden;text-overflow:ellipsis}
-.rm-reload{position:absolute;z-index:7;width:30px;height:30px;margin:-15px 0 0 -15px;box-sizing:border-box;border-radius:50%;background:#fff;color:#1D1C1A;border:1px solid rgba(29,28,26,.16);box-shadow:0 2px 8px rgba(0,0,0,.16);display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity ${T.say.in}ms ease}
-.rm-reload.on{opacity:1}.rm-reload svg{width:16px;height:16px}
 .rm-dip{position:absolute;z-index:6;background:${T.dipShade};pointer-events:none}
 .rm-typed{position:absolute;z-index:5;box-sizing:border-box;display:flex;align-items:center;padding:0 7px;overflow:hidden;white-space:pre;background:#fff;color:#1D1C1A;border-radius:4px;font:500 13px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;pointer-events:none}
 .rm-typed b{display:inline-block;width:1.5px;height:1.05em;margin-left:1px;background:#1D1C1A;font-weight:inherit}
@@ -96,7 +95,7 @@
 .rm-fadeout{position:absolute!important;left:0;right:0;top:0;z-index:5;margin:0!important;overflow:hidden;pointer-events:none!important}
 @media(max-width:${px(T.breakpoints.narrow)}){.scursor{width:${px(T.arrow.narrow)}}}
 @media(max-width:${px(T.breakpoints.phone)}){.scursor{width:${px(T.arrow.phone)}}}
-@media(prefers-reduced-motion:reduce){.rm-say,.rm-say.on,.rm-reload{transition:none!important}.rm-dip{display:none}.scursor,.scursor.on{transition:none!important}.scursor img,.scursor .ripple{animation:none!important}.scursor .ripple{opacity:0!important}}
+@media(prefers-reduced-motion:reduce){.rm-say,.rm-say.on{transition:none!important}.rm-dip{display:none}.scursor,.scursor.on{transition:none!important}.scursor img,.scursor .ripple{animation:none!important}.scursor .ripple{opacity:0!important}}
 `;
   }
 
@@ -171,6 +170,21 @@
       return e;
     };
     const drop = (e) => { passing.delete(e); e.remove(); };
+    /** Retake's pill of words at the top centre of a window: { box, kind, words }. */
+    const pill = (x) => {
+      const e = drawn('rm-say');
+      e.innerHTML = glyph(x.kind) + '<span></span>';
+      e.lastChild.textContent = x.words;
+      Object.assign(e.style, { left: px(x.box.left + x.box.width / 2), top: px(x.box.top + T.sayTop), maxWidth: px(Math.max(80, x.box.width - 24)) });
+      return e;
+    };
+    /** Words shown: held to be read, then gone, on the motion's clock; resolves once they can be read. */
+    const heard = async (shown, t) => {
+      if (!shown.length) return;
+      const gone = () => { for (const e of shown) { e.classList.remove('on'); setTimeout(() => drop(e), reduced() ? 0 : T.say.out + 40); } };
+      wait(T.say.in + T.say.hold, t, { hold: true }).then(gone, () => {});
+      await wait(T.say.in + T.readHold, t, { hold: true });
+    };
     const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const isOn = (c) => c.classList.contains('on');
@@ -349,54 +363,40 @@
       async say(items, t) {
         ensure(t);
         const shown = items.filter((x) => x && x.box && x.words).map((x) => {
-          const e = drawn('rm-say');
-          e.innerHTML = glyph(x.kind) + '<span></span>';
-          e.lastChild.textContent = x.words;
-          Object.assign(e.style, { left: px(x.box.left + x.box.width / 2), top: px(x.box.top + 10), maxWidth: px(Math.max(80, x.box.width - 24)) });
+          const e = pill(x);
           // Never over an arrow (it has just pressed something near the top): just below it instead.
           const r = e.getBoundingClientRect();
           for (const c of [single, ...sides]) {
             if (!isOn(c)) continue;
             const a = c.getBoundingClientRect();
-            if (a.right > r.left - 6 && a.left < r.right + 6 && a.bottom > r.top - 6 && a.top < r.bottom + 6) e.style.top = px(Math.max(x.box.top + 10, at(c).top + a.height + 8));
+            if (a.right > r.left - 6 && a.left < r.right + 6 && a.bottom > r.top - 6 && a.top < r.bottom + 6) e.style.top = px(Math.max(x.box.top + T.sayTop, at(c).top + a.height + 8));
           }
           void e.offsetWidth;
           e.classList.add('on');
           return e;
         });
-        if (!shown.length) return;
-        const gone = () => { for (const e of shown) { e.classList.remove('on'); setTimeout(() => drop(e), reduced() ? 0 : T.say.out + 40); } };
-        wait(T.say.in + T.say.hold, t, { hold: true }).then(gone, () => {});
-        await wait(T.say.in + T.readHold, t, { hold: true });
+        await heard(shown, t);
       },
       /**
-       * A reload, shown as one: a small reload control appears at the top left of each window `wins`
-       * [{ side?, box }], the arrows go to it and press it (splitting between two windows as any press does),
-       * `o.swap()` brings the reloaded page in, the page dips under a light veil that clears, and it says
-       * "Refreshed" near the top. Never shown unless the run recorded the reload.
+       * A reload, shown as one: a small "Refresh" pill of Retake's own at the top centre of each window `wins`
+       * [{ side?, box }], where the words always sit; the arrows go to it and press it (splitting between two
+       * windows as any press does), `o.swap()` brings the reloaded page in, the page dips under a light veil that
+       * clears, and the pill says "Refreshed". Never shown unless the run recorded the reload.
        */
       async reload(wins, t, o) {
         o = o || {};
         ensure(t);
-        const at = (b) => ({ left: b.left + T.reloadAt[0], top: b.top + T.reloadAt[1] });
-        const chips = wins.map((w) => {
-          const e = drawn('rm-reload');
-          e.innerHTML = glyph('reload');
-          const p = at(w.box);
-          Object.assign(e.style, { left: px(p.left), top: px(p.top) });
-          void e.offsetWidth;
-          e.classList.add('on');
-          return e;
-        });
-        await S.press(wins.map((w) => ({ side: w.side, at: at(w.box) })), t, { seam: o.seam });
+        const cues = wins.map((w) => { const e = pill({ box: w.box, kind: 'reload', words: 'Refresh' }); e.classList.add('cue'); void e.offsetWidth; e.classList.add('on'); return e; });
+        const centre = (e) => { const r = rectIn(layer, e); return { left: r.left + r.width / 2, top: r.top + r.height / 2 }; };
+        await S.press(wins.map((w, i) => ({ side: w.side, at: centre(cues[i]) })), t, { seam: o.seam });
         // `quiet`: only the press, where the reloaded page is shown later on a picture of its own (`arrived`).
-        if (o.quiet) { for (const e of chips) { e.classList.remove('on'); setTimeout(() => drop(e), T.say.out + 40); } return; }
+        if (o.quiet) return;
         if (o.swap) await o.swap();
         ensure(t);
-        for (const e of chips) { e.classList.remove('on'); setTimeout(() => drop(e), T.say.out + 40); }
-        await S.arrived(wins, t, o);
+        await S.arrived(wins, t, { ...o, cues });
       },
-      /** The reloaded page in: it dips under a light veil that clears, and says "Refreshed" near the top. */
+      /** The reloaded page in: it dips under a light veil that clears, and says "Refreshed" at the top centre (the
+          pill that was pressed, `o.cues`, when there is one). */
       async arrived(wins, t, o) {
         o = o || {};
         ensure(t);
@@ -405,7 +405,10 @@
           if (typeof v.animate === 'function') track(v.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.dip, easing: T.fadeEase, fill: 'forwards' })).addEventListener('finish', () => drop(v));
           else drop(v);
         }
-        await S.say(wins.map((w) => ({ box: w.box, kind: 'reload', words: o.words || 'Refreshed' })), t);
+        if (o.cues) {
+          for (const e of o.cues) { e.lastChild.textContent = o.words || 'Refreshed'; e.classList.remove('cue'); }
+          await heard(o.cues, t);
+        } else await S.say(wins.map((w) => ({ box: w.box, kind: 'reload', words: o.words || 'Refreshed' })), t);
       },
       /**
        * Typing: each arrow parks just beside its field `targets` [{ side?, box (the field), text, secret }] and the

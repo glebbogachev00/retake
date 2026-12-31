@@ -448,7 +448,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
   // A person's pace: the cursor reaches a thing before it is pressed, and text is typed, not pasted.
   if (!opts.byHand) {
     humanPace(page);
-    // A reload a journey makes is shown as one: the arrow presses a small reload control at the top left, then
+    // A reload a journey makes is shown as one: the arrow presses Retake's small "Refresh" pill at the top centre, then
     // the page reloads (and dips, and says "Refreshed"). Back and forward say which they were.
     const realReload = page.reload.bind(page), realBack = page.goBack.bind(page), realForward = page.goForward.bind(page);
     page.reload = async (o) => {
