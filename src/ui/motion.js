@@ -60,6 +60,9 @@
     key: 42, keyMax: 1300, park: 8,
     /** Where it broke, beside the amber of where to look. */
     brokeColor: '#b5432f',
+    /** Retake's one highlight: four amber corner brackets, like a camera's focus frame, that lock onto what to look
+        at: in from this far outside, over this long, on the glide's curve. Corners this long, at most a third of a side. */
+    focus: Object.freeze({ from: 8, ms: 160, corner: 12, stroke: 2 }),
     /** The arrow's width: desktop, at 740 px and below, at 370 px and below. */
     arrow: Object.freeze({ wide: 26, narrow: 22, phone: 21 }),
     breakpoints: Object.freeze({ narrow: 740, phone: 370 }),
@@ -83,8 +86,10 @@
 @keyframes rm-down{0%,100%{transform:scale(1)}35%{transform:scale(${T.pressScale})}}
 @keyframes rm-ring{0%{opacity:${T.ringOpacity};transform:translate(-50%,-50%) scale(${T.ringFrom})}100%{opacity:0;transform:translate(-50%,-50%) scale(${T.ringTo})}}
 .rm-held .scursor img,.rm-held .scursor .ripple{animation-play-state:paused}
-.acted{position:absolute;pointer-events:none;border:2px solid ${T.ringColor};border-radius:6px;z-index:4;box-shadow:0 0 0 3px rgba(221,165,71,.18)}
-.acted.broke{border-color:${T.brokeColor};box-shadow:0 0 0 3px rgba(181,67,47,.18)}
+.acted{position:absolute;pointer-events:none;z-index:4}
+.acted,.rm-focus{--rm-c:${T.ringColor};--rm-k:min(${T.focus.corner}px,34%);box-sizing:content-box;border:0!important;border-radius:0;background-image:linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c));background-repeat:no-repeat;background-size:var(--rm-k) ${T.focus.stroke}px,${T.focus.stroke}px var(--rm-k),var(--rm-k) ${T.focus.stroke}px,${T.focus.stroke}px var(--rm-k),var(--rm-k) ${T.focus.stroke}px,${T.focus.stroke}px var(--rm-k),var(--rm-k) ${T.focus.stroke}px,${T.focus.stroke}px var(--rm-k);background-position:0 0,0 0,100% 0,100% 0,100% 100%,100% 100%,0 100%,0 100%;animation:rm-focus ${T.focus.ms}ms ${T.glideEase} backwards}
+.acted.broke,.rm-focus.broke{--rm-c:${T.brokeColor}}
+@keyframes rm-focus{from{margin:-${T.focus.from}px;padding:${T.focus.from}px;opacity:0}to{margin:0;padding:0;opacity:1}}
 .rm-say{position:absolute;z-index:7;display:flex;align-items:center;gap:6px;padding:6px 12px 6px 9px;border-radius:999px;background:rgba(29,28,26,.92);color:#fff;font:600 12.5px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,.2);pointer-events:none;transform:translate(-50%,-3px);opacity:0;transition:opacity ${T.say.out}ms ease,transform ${T.say.out}ms ease}
 .rm-say.cue{pointer-events:none}.rm-say.pressed{box-shadow:0 0 0 2px ${T.ringColor},0 0 0 5px rgba(221,165,71,.18),0 2px 10px rgba(0,0,0,.2)}.rm-say.on{opacity:1;transform:translate(-50%,0);transition:opacity ${T.say.in}ms ease,transform ${T.say.in}ms ease}
 .rm-say svg{flex:none;width:14px;height:14px;color:${T.ringColor}}.rm-say span{overflow:hidden;text-overflow:ellipsis}
@@ -95,7 +100,7 @@
 .rm-fadeout{position:absolute!important;left:0;right:0;top:0;z-index:5;margin:0!important;overflow:hidden;pointer-events:none!important}
 @media(max-width:${px(T.breakpoints.narrow)}){.scursor{width:${px(T.arrow.narrow)}}}
 @media(max-width:${px(T.breakpoints.phone)}){.scursor{width:${px(T.arrow.phone)}}}
-@media(prefers-reduced-motion:reduce){.rm-say,.rm-say.on{transition:none!important}.rm-dip{display:none}.scursor,.scursor.on{transition:none!important}.scursor img,.scursor .ripple{animation:none!important}.scursor .ripple{opacity:0!important}}
+@media(prefers-reduced-motion:reduce){.acted,.rm-focus{animation:none!important}.rm-say,.rm-say.on{transition:none!important}.rm-dip{display:none}.scursor,.scursor.on{transition:none!important}.scursor img,.scursor .ripple{animation:none!important}.scursor .ripple{opacity:0!important}}
 `;
   }
 

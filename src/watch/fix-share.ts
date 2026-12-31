@@ -964,7 +964,8 @@ function frames(i) {
       if (!fail.hidden) fail.firstChild.textContent = d.status;
       for (const m of d.marks || []) {
         const e = document.createElement('span');
-        e.className = (m.gap ? 'ghost ' : 'bracket ') + (d.tone || 'changed') + (m.main ? ' main' : '');
+        // What changed: Retake's focus brackets (RetakeMotion's .rm-focus), amber, green where it now passes, red where it broke.
+        e.className = (m.gap ? 'ghost ' : 'bracket rm-focus ') + (d.tone || 'changed') + (m.main ? ' main' : '') + (!m.gap && d.tone === 'fail' ? ' broke' : '');
         const z = d.spot && d.spot.zoom;
         if (z && m.width) e.style.setProperty('--at', Math.max(1, (z.x - m.x) * 100) + '%');
         if (m.gap) { const t = document.createElement('span'); t.className = 'gaplabel'; t.textContent = 'Missing here'; e.appendChild(t); }
@@ -1318,10 +1319,10 @@ main{margin:0 auto;width:min(var(--wrap),calc(100% - 56px));padding:clamp(18px,3
 .spot{position:absolute;border-radius:7px;pointer-events:none;opacity:0;z-index:2;box-shadow:0 0 0 4000px rgba(251,250,247,.2);transition:opacity .5s ease}.spot.on{opacity:1}.spot.instant{transition:none}
 .spotlit .bracket:not(.main){opacity:.55}
 .marks{position:absolute;inset:0;pointer-events:none}
-.bracket{position:absolute;pointer-events:none;border:2px solid var(--amber);border-radius:7px;z-index:3}.bracket.pass{border-color:var(--pass)}.bracket.fail{border-color:var(--fail)}
+.bracket{position:absolute;pointer-events:none;z-index:3;--rm-c:var(--amber)}.bracket.pass{--rm-c:var(--pass)}.bracket.fail{--rm-c:var(--fail)}
 /* Over the app's own (light) picture, so in the light theme's colours whatever the page's theme. */
-.bracket.main.pass{background:rgba(93,111,72,.18)}
-.addlabel{position:absolute;left:var(--at,10%);top:0;transform:translateY(-118%);padding:0 5px;border-radius:3px;background:#fffefa;color:#4a5c37;font:650 10px/1.3 var(--sans);letter-spacing:.01em;white-space:nowrap}.addlabel.right,.addlabel.left,.addlabel.inside{top:50%;transform:translateY(-50%)}.addlabel.right{left:calc(100% + 6px)}.addlabel.left{left:auto;right:calc(100% + 6px)}.addlabel.inside{left:auto;right:4px}.bracket.main.fail{background:rgba(181,67,47,.10)}
+.bracket.main.pass{background-color:rgba(93,111,72,.18)}
+.addlabel{position:absolute;left:var(--at,10%);top:0;transform:translateY(-118%);padding:0 5px;border-radius:3px;background:#fffefa;color:#4a5c37;font:650 10px/1.3 var(--sans);letter-spacing:.01em;white-space:nowrap}.addlabel.right,.addlabel.left,.addlabel.inside{top:50%;transform:translateY(-50%)}.addlabel.right{left:calc(100% + 6px)}.addlabel.left{left:auto;right:calc(100% + 6px)}.addlabel.inside{left:auto;right:4px}.bracket.main.fail{background-color:rgba(181,67,47,.10)}
 .ghost{position:absolute;pointer-events:none;z-index:3;border:1.5px dashed #b5432f;border-radius:6px;background:rgba(181,67,47,.09);display:flex;align-items:center;padding-left:var(--at,10%)}
 .ghost:not(.fail){border-color:#8a601e;background:rgba(221,165,71,.12)}
 .gaplabel{color:#b5432f;font:650 10px/1.1 var(--sans);letter-spacing:.01em;white-space:nowrap}
@@ -1386,7 +1387,7 @@ dialog::backdrop{background:rgba(22,24,19,.36)}.dialoghead{display:flex;align-it
  #player{gap:15px;margin-bottom:14px}.rail{gap:6px}.stop{font-size:12.5px;gap:6px}.stop .pip{width:7px;height:7px}.stop[aria-current=step] .pip{box-shadow:0 0 0 2.5px var(--amber-soft)}
  #play{width:88px;padding:0 9px;font-size:13px;height:41px;min-height:41px;gap:4px}#play svg{width:15px;height:15px}
  .actions{margin-top:14px;gap:9px}.actions>.rt-btn.go,.actions>.quiet{padding:0 12px;font-size:14px;min-height:44px;min-width:0}
- .dialoghead{padding:12px 15px 7px 19px}.dialogbody{padding:1px 19px 19px}.rt-btn{padding:0 15px}.replyrow{flex-direction:column;align-items:stretch;gap:13px}.replyrow .rt-btn{width:100%}.bracket{border-width:1.6px;border-radius:5px}.gaplabel{font-size:8.5px}.status .long{display:none}.status .short{display:inline}.absent{min-height:110px;font-size:13px}
+ .dialoghead{padding:12px 15px 7px 19px}.dialogbody{padding:1px 19px 19px}.rt-btn{padding:0 15px}.replyrow{flex-direction:column;align-items:stretch;gap:13px}.replyrow .rt-btn{width:100%}.bracket{--rm-k:min(10px,34%)}.gaplabel{font-size:8.5px}.status .long{display:none}.status .short{display:inline}.absent{min-height:110px;font-size:13px}
  .stage .pair{padding:0 10px 10px}.stagebar{height:34px;padding:0 11px}.stagebar .rt-label{font-size:9.5px}.tally{font-size:11.5px}.fl{font-size:15px}.stage .rt-win-top{padding:9px 2px 7px}.stage .status{font-size:12.5px}
  .playbar{min-height:44px;padding:5px 6px 5px 12px;gap:8px}.pcap{font-size:12.5px;white-space:normal;line-height:1.3}.clock{font-size:10.5px}.stop.past .pip{width:13px;height:13px}}
 @media(max-width:370px){.rt-top{padding-inline:12px;gap:12px;height:44px}.nav .rt-label{font-size:8.5px}.rt-brand{font-size:16px}main{width:calc(100% - 24px);padding:11px 0}.intro h1{font-size:24px}.pair{gap:8px}.actions{gap:5px;margin-top:9px}.rt-win-top{height:28px}.rt-dots{display:none}#player{gap:11px;margin-bottom:8px}#play{width:76px;height:39px;min-height:39px;font-size:12.5px;padding:0 5px;gap:2px}.rail{gap:4px}.stop{font-size:12px;gap:4px;min-height:40px}.status{font-size:11.5px}}

@@ -389,7 +389,10 @@ test("on a phone: the camera follows the action a little in, and the problem's b
   assert.equal(await w.pg.locator(".mk-box").count(), 0, "no box while the camera moves");
   await w.pg.waitForSelector(".mk-box", { timeout: 2000 });
   assert.match(await w.pg.$eval("#vid", (e) => (e as HTMLElement).style.transform), /scale\((?!1\.35\))[\d.]+\)/, "zoomed further on the problem");
-  assert.equal(await w.pg.$eval(".mk-box", (e) => getComputedStyle(e).borderTopWidth), "2px", "a thin line, whatever the zoom");
+  // Retake's focus brackets, thin whatever the zoom; measured once they have locked on.
+  await w.pg.waitForTimeout(200);
+  assert.match(await w.pg.$eval(".mk-box", (e) => getComputedStyle(e).backgroundSize), /^min\(12px, 34%\) 2px, 2px min\(12px, 34%\)|2px/, "thin corner brackets, whatever the zoom");
+  assert.equal(await w.pg.$eval(".mk-box", (e) => e.classList.contains("rm-focus")), true);
   // The heading's bottom, on the screen through the same camera, is above the ring.
   const ringTop = await w.pg.$eval(".mk-box", (e) => e.getBoundingClientRect().top);
   const headBottom = await w.pg.evaluate(`(() => { const v = document.getElementById("vid"), s = document.getElementById("stage"), r = s.getBoundingClientRect();
