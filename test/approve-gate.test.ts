@@ -268,7 +268,7 @@ test("the page: each check is one line under See it, a kept still sits beside th
     // Each app's items next to each other, then the release: the rail is the same pills in that order, and nothing else.
     assert.deepEqual(await page.$$eval(".place button .nm", (x) => x.map((n) => n.textContent)), ["Banner", "Bookings", "Sign-up", "Vandal"]);
     assert.equal(await page.locator(".place .grp, .place p").count(), 0, "the rail stays exactly as it is");
-    assert.equal((await page.textContent(".intro h2"))!, "4 things to check in Larkspur, Fernleaf and 0.24.0");
+    assert.equal((await page.textContent(".intro h2"))!, "4 things to check", "several apps or a release: just the count; each group is named on its own rule");
     assert.equal(await page.textContent("#grp"), "Larkspur");
     // What was checked, one short line each, under See it: the change from what was kept, then the first-time look.
     assert.deepEqual(await page.$$eval("#checks .check", (x) => x.map((n) => (n.textContent ?? "").trim())), ["Changes something you kept on 30 Dec. What you kept is beside the new one.", "A first-time look: A list of rooms. Pick one."]);

@@ -279,7 +279,9 @@ function place() {
 function intro() {
   const n = D.waiting.length, gs = groups();
   const names = gs.map(g => g.name).filter(Boolean);
-  const on = names.length ? ` in ${andList(names)}` : '';
+  // One app: "4 things to check in Larkspur". Several apps or a release: just the count; each group's name sits on
+  // its own rule, so the headline never mixes app names with a version number.
+  const on = names.length === 1 && !/^\d/.test(names[0]) ? ` in ${names[0]}` : '';
   return `<header class="intro"><span class="rt-label k">Screening</span><h2>${n === 1 ? 'One thing' : `${n} things`} to check${esc(on)}</h2><p>This is what’s done. Keep what’s right, and retake what isn’t. Nothing reaches your agent until you send.</p></header>`;
 }
 
