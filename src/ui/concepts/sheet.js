@@ -15,6 +15,34 @@
   retakeConcept(ID, {
     paint(screen, s) {
       clear(screen);
+      // The lines laid out so none crosses another: each label on the first row where it sits clear of every
+      // line passing down through that row, and its own line clear of every label above it; a label that would
+      // run off the plate's right edge hangs to the left of its line instead.
+      function lay(calls) {
+        const W = calls.clientWidth;
+        if (!W) return;
+        const items = [...calls.querySelectorAll('.sh-call')].map((c) => {
+          const x = parseFloat(c.style.getPropertyValue('--x')) / 100 * W, w = Math.min(c.scrollWidth + 14, W);
+          const right = x + w > W && x - w >= 0;
+          return { c, line: c.previousElementSibling, x, right, a: right ? x - w : x, b: right ? x : Math.min(W, x + w), row: 0 };
+        }).sort((p, q) => q.x - p.x);
+        const placed = [];
+        for (const it of items) {
+          for (let r = 0; ; r++) {
+            const ok = placed.every((p) => (p.row < r ? !(it.x >= p.a - 4 && it.x <= p.b + 4) : true)
+              && (p.row > r ? !(p.x >= it.a - 4 && p.x <= it.b + 4) : true)
+              && (p.row === r ? (it.b < p.a - 8 || it.a > p.b + 8) : true));
+            if (ok) { it.row = r; break; }
+          }
+          placed.push(it);
+        }
+        for (const it of placed) {
+          for (const e of [it.c, it.line]) e.style.setProperty('--row', String(it.row));
+          it.c.classList.toggle('right', it.right);
+          if (!it.right) it.c.style.maxWidth = `${W - it.x}px`;
+        }
+        calls.style.setProperty('--rows', String(Math.max(...placed.map((p) => p.row)) + 1));
+      }
       // The frames' captions: a fix in its own green, and "of 6" already says how many steps there are.
       for (const c of screen.querySelectorAll('.tcard')) {
         const st = c.querySelector('.tmeta .s');
@@ -54,7 +82,7 @@
         } else if (s.card.kind === 'passed' && !s.working && /went as it did before/.test(words)) { stamp = 'held'; card.classList.add('sh-quiet'); }
         if (head) card.appendChild(el('p', 'dna-h', esc(head)));
         if (sub) card.appendChild(el('p', 'sh-sub', esc(sub)));
-        const W = { broke: 'Broke', fixed: 'Fixed', different: 'Looks different', held: 'All held' };
+        const W = { broke: 'Broke', fixed: 'Fixed', different: 'Looks different', held: 'All passed' };
         if (stamp) {
           const st = el('span', `sh-stamp ${stamp}`, W[stamp]);
           st.setAttribute('aria-hidden', 'true');
@@ -86,12 +114,13 @@
         // When: the screen's own "Checked" line, which it keeps whether or not checks are scheduled.
         let when = s.checked || '';
         for (const d of side.querySelectorAll('.ins-reads > div')) if (/^Checked$/i.test(((d.querySelector('dt') || {}).textContent || '').trim())) when = ((d.querySelector('dd') || {}).textContent || '').trim() || when;
-        const band = el('div', 'sh-band', `<span><b>${esc(proj || 'This project')}</b> · last run</span>${when ? `<span>${esc(when)}</span>` : ''}`);
+        // The band says what the plate is about; the project's name is in the header right above it.
+        const band = el('div', 'sh-band', `<span><b>Last run</b> · ${s.tests.length} test${s.tests.length === 1 ? '' : 's'}</span>${when ? `<span>${esc(when)}</span>` : ''}`);
         const read = el('div', 'sh-read', `<b>${held}</b><span>of ${ran.length} passed</span>`);
-        if (ran.length - held) read.insertAdjacentHTML('beforeend', `<em class="${s.broke ? 'broke' : 'chg'}">${ran.length - held} ${s.broke ? 'broke' : ran.length - held === 1 ? 'looks different' : 'look different'}</em>`);
         const bar = el('div', 'sh-bar');
         bar.style.setProperty('--n', String(s.tests.length));
         const calls = el('div', 'sh-calls');
+        const named = ((side.querySelector('.dna-h') || side.querySelector('.card.loud .ct') || {}).textContent || '').replace(/^[✓✕△]\s*/, '').trim();
         let row = 0;
         s.tests.forEach((t, i) => {
           const k = kind(t);
@@ -99,20 +128,25 @@
           seg.title = t.title;
           bar.appendChild(seg);
           if (k === 'held' || k === 'none') return;
-          const what = k === 'now' ? 'checking now' : k === 'fixed' ? 'fixed' : (said(t) || (k === 'broke' ? 'Broke' : 'Looks different')).replace(/^./, (c) => c.toLowerCase());
+          // What happened, in the run's own words: why it broke or what now reads differently, never the caption again.
+          const why = (t.happened || '').replace(/\.$/, '');
+          const what = k === 'now' ? 'checking now' : k === 'fixed' ? 'passes again' : why ? why.replace(/^./, (c) => c.toLowerCase()) : (said(t) || (k === 'broke' ? 'Broke' : 'Looks different')).replace(/^./, (c) => c.toLowerCase());
           const x = (i + 0.5) / s.tests.length * 100;
-          const c = el('span', `sh-call ${k}${x > 55 ? ' right' : ''}`, `<b>${esc(t.title)}</b> ${esc(what)}`);
+          // The test the verdict is about is named only: the verdict above already says what happened to it.
+          const c = el('span', `sh-call ${k}`, t.title === named ? `<b>${esc(t.title)}</b>` : `<b>${esc(t.title)}</b>: ${esc(what)}`);
           const line = el('span', `sh-line ${k}`);
-          for (const e of [c, line]) { e.style.setProperty('--x', `${x}%`); e.style.setProperty('--row', String(row)); }
+          for (const e of [c, line]) e.style.setProperty('--x', `${x}%`);
           row++;
           calls.append(line, c);
         });
-        calls.style.setProperty('--rows', String(row));
         const foot = el('div', 'sh-foot', [secs ? `Took ${esc(took(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · '));
         plate.append(band, read, bar);
         if (row) plate.appendChild(calls);
         if (foot.textContent) plate.appendChild(foot);
+        // When nothing needs you, the reading says it all: no bar of segments that all look the same.
+        if (!row && !notRun && !s.working) plate.classList.add('sh-all');
         marks.before(plate);
+        if (row) lay(calls);
       }
     },
     leave() { clear(document); },

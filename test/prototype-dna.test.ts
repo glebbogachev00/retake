@@ -176,15 +176,17 @@ for (const id of IDS) {
         await page.close();
         // Nothing needs you.
         ({ page } = await open(browser, id, "quiet"));
-        assert.equal((await page.textContent(".sh-stamp"))?.trim(), "All held");
+        assert.equal((await page.textContent(".sh-stamp"))?.trim(), "All passed");
         const top = (sel: string) => page.locator(sel).first().evaluate((e) => e.getBoundingClientRect().top);
         const [st, none, mv] = [await top(".sh-stamp"), await top(".ins-none"), await top("#move")];
         assert.ok(st < none && none < mv, `the stamp, then what it means for you, then the move (tops ${st}, ${none}, ${mv})`);
         // The plate: what it is about, one reading, a segment per test, and no line when nothing needs you.
-        assert.match((await page.textContent(".sh-band")) || "", /^Larkspur · last run/);
+        assert.match((await page.textContent(".sh-band")) || "", /^Last run · 4 tests/, "what the plate is about, and how many tests the bar stands for");
         assert.match((await page.textContent(".sh-read")) || "", /^(\d)of \1 passed$/);
         assert.equal(await page.locator(".sh-seg").count(), 4);
         assert.equal(await page.locator(".sh-call").count(), 0, "no line when nothing needs you");
+        // No bar of segments that all look the same; it stays only to show a test that was not run.
+        assert.equal(await page.locator(".sh-bar:visible").count(), (await page.locator(".sh-seg.none").count()) ? 1 : 0, "the bar only when it says something");
         assert.equal(await page.locator('[data-part="marks"]:visible').count(), 0, "the screen's counts, said by the plate instead");
         await page.close();
         // Something broke.
@@ -195,7 +197,19 @@ for (const id of IDS) {
         assert.equal(await page.locator(".sh-seg.broke").count(), failed, "a red segment for each test that broke");
         const calls = await page.locator(".sh-call").allInnerTexts();
         assert.equal(calls.length, await page.locator(".sh-seg:not(.held):not(.none)").count(), `a line from each test that needs you to its name and what happened (${calls.join(" | ")})`);
-        assert.ok(calls.some((c) => / broke at step \d+ of \d+$/.test(c)), `the broken test named with where it broke (${calls.join(" | ")})`);
+        // Each line names the test and says what happened in the run's own words, never the caption under its frame again.
+        const verdict = ((await page.textContent(".card.loud .ct, .dna-h")) || "").replace(/^[✓✕△]\s*/, "").trim();
+        for (const c of calls) if (c !== verdict) assert.match(c, /^[^:]+: \S/, `a test's name and what happened (${c})`);
+        assert.ok(calls.includes(verdict), `the verdict's own test is named only, the verdict says what happened (${calls.join(" | ")}; verdict ${verdict})`);
+        // Where the run says why it broke, the line says so, never the caption under its frame again.
+        const pay = calls.find((c) => c.startsWith("Pay"));
+        if (pay) assert.doesNotMatch(pay, /broke at step/i, `the reason, not the caption (${pay})`);
+        // Lines never cross a label: every line's x sits outside each label on a row above its own.
+        const crossed = await page.evaluate(() => {
+          const els = [...document.querySelectorAll(".sh-call")].map((c) => ({ r: c.getBoundingClientRect(), row: +getComputedStyle(c).getPropertyValue("--row") || 0, line: (c.previousElementSibling as HTMLElement).getBoundingClientRect() }));
+          return els.some((p) => els.some((q) => q !== p && q.row > p.row && q.line.left >= p.r.left && q.line.left <= p.r.right));
+        });
+        assert.equal(crossed, false, "no line runs through another test's label");
         await page.close();
       } finally { await browser.close(); }
     });
