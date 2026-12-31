@@ -68,6 +68,8 @@
   .media { display:flex; flex-wrap:wrap; gap:16px; margin-top:24px; align-items:flex-start; }
   figure { --ar:1.6; flex:var(--ar) 1 0; min-width:0; background:var(--panel); border:1px solid var(--line-dark); border-radius:10px; overflow:hidden; box-shadow:var(--shadow-sm); }
   figure video, figure img { display:block; width:100%; height:auto; background:#11120f; }
+  .media-rows > .media + .media { margin-top:22px; }
+  figcaption span { overflow-wrap:anywhere; }
   .media.n1 figure { flex:none; width:fit-content; max-width:100%; }
   /* A page an agent made is a whole screen: it takes the full width, tall enough to read without scrolling much. */
   .media figure.page, .media.n1 figure.page, .media.n1 figure.wide { flex:1 1 100%; width:100%; }
@@ -233,6 +235,13 @@ function mediaHtml(media, cls) {
     if (m.still) return `<figure class="page still"><a class="pic" href="${esc(m.still)}" target="_blank" rel="noopener"><img src="${esc(m.still)}" alt="${esc(m.caption || 'The page')}" decoding="async"></a><figcaption>${cap}<a href="${esc(m.src)}" target="_blank" rel="noopener">Open it live</a></figcaption></figure>`;
     return `<figure class="page"><iframe src="${esc(m.src)}" sandbox="allow-scripts allow-forms" title="${esc(m.caption || 'The page')}"></iframe><figcaption>${cap}<a href="${esc(m.src)}" target="_blank" rel="noopener">Open it live</a></figcaption></figure>`;
   };
+  // More than two pictures: one pair per row (a laptop still with its phone one), each row level at its own shapes,
+  // so nothing shrinks too small to read.
+  if (media.length > 2) {
+    const rows = [];
+    for (let i = 0; i < media.length; i += 2) rows.push(media.slice(i, i + 2));
+    return `<div class="media-rows${cls ? ' ' + cls : ''}">${rows.map(r => `<div class="media ${r.length === 1 ? 'n1' : 'n2'}">${r.map(fig).join('')}</div>`).join('')}</div>`;
+  }
   return `<div class="media ${media.length === 1 ? 'n1' : media.length === 2 ? 'n2' : 'many'}${cls ? ' ' + cls : ''}">${media.map(fig).join('')}</div>`;
 }
 
