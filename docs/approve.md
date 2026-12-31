@@ -74,7 +74,7 @@ place, so a refused item leaves nothing behind. A **later** item stays waiting: 
   - the rail: one pill per item with its short name and its dot, the current one ringed; it wraps on a phone and has no count (Gleb, 31 Dec: "remove 2 out of 4. It's not needed… That slider is really good. Do not change anything about it.")
     and a dot filled by its draft verdict (approve green, change red, later grey, none outlined). Clicking one
     switches to it. On a phone the other items are their dots alone, so nothing in the row is ever cut;
-  - the title, the one line of what changed, then the question if there is one, then **What to look at**;
+  - first, once: "To approve" and "4 things to check in Larkspur", with one line on what to do; then each item in three labelled parts: **What changed** (the title and its one line), **Your call** (the question, if there is one), **See it** (what to look at, then the media);
   - the media: videos inline, muted, with controls (one plays at a time); pictures, which open full size; an
     HTML page in a sandboxed frame with "Open in its own tab";
   - a question's answers are each their own approve move: **Approve: The whole day** (1),

@@ -35,10 +35,22 @@
   h1 { font-size:clamp(26px, 3.4vw, 36px); font-weight:650; letter-spacing:-.04em; line-height:1.15; }
   .what { margin-top:10px; max-width:760px; color:var(--muted); font-size:17px; line-height:1.5; }
   .note-later { margin-top:8px; font-size:13.5px; color:var(--muted); }
-  .look { margin-top:22px; max-width:760px; padding:14px 18px; border-left:3px solid var(--amber); background:var(--amber-soft); border-radius:0 8px 8px 0; }
-  .look h2 { font-size:14px; font-weight:650; margin-bottom:4px; }
-  .look ul { padding-left:18px; }
+  /* The page says what it is before anything else, once: what these are and what to do with them. */
+  .intro { margin:0 0 22px; }
+  .intro .k { display:block; margin-bottom:8px; }
+  .intro h2 { font-size:clamp(22px, 2.6vw, 28px); font-weight:650; letter-spacing:-.035em; line-height:1.15; }
+  .intro p { margin-top:6px; max-width:720px; color:var(--muted); font-size:15.5px; line-height:1.5; }
+  /* Each item reads in three parts, top to bottom, each with its label: what changed, see it, your call. */
+  .part { display:block; margin:30px 0 10px; font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+  .part:first-child { margin-top:0; }
+  #item { padding-top:26px; border-top:1px solid var(--line-dark); }
+  .look { max-width:760px; }
+  .look ul { margin:0; padding-left:18px; font-size:15.5px; line-height:1.55; }
   .look li { margin:2px 0; }
+  .bar { display:flex; flex-wrap:wrap; align-items:center; column-gap:16px; }
+  .bar .part { margin:0; }
+  .bar > p { flex-basis:100%; }
+  .bar > p:empty { display:none; }
   /* Pictures side by side share one height: each takes a width in step with its own shape (--ar, set once it
      loads), so a laptop video and a phone screen sit level with no bars beside either. One alone keeps its shape. */
   .media { display:flex; flex-wrap:wrap; gap:16px; margin-top:24px; align-items:flex-start; }
@@ -189,6 +201,12 @@ function place() {
   return `<nav class="place" id="place" aria-label="To approve">${dots}${send}</nav>`;
 }
 
+/** What this page is and what to do, said first and once. */
+function intro() {
+  const n = D.waiting.length, on = D.project && D.project.name ? ` in ${D.project.name}` : '';
+  return `<header class="intro"><span class="rt-label k">To approve</span><h2>${n === 1 ? 'One thing' : `${n} things`} to check${esc(on)}</h2><p>Your agent made these. Look at each one, then approve it, ask for a change, or leave it for later. Nothing reaches your agent until you send.</p></header>`;
+}
+
 function foot() {
   return D.decided.length ? `<p class="foot"><a href="#decided" id="toDecided">Decided (${D.decided.length})</a></p>` : '<p class="foot none"></p>';
 }
@@ -199,15 +217,16 @@ function itemHtml() {
   // A question: each answer is its own Approve, so there is no Approve and then a pick.
   const ask = it.ask ? `<section class="ask" id="ask"><h2>${esc(it.ask.question)}</h2><div class="choices" role="group" aria-label="${esc(it.ask.question)}">${it.ask.choices.map((c, i) => `<button class="rt-btn" type="button" data-approve="${esc(c)}" aria-pressed="${v === 'approved' && d.choice === c}">Approve: ${esc(c)}<kbd>${i + 1}</kbd></button>`).join('')}</div></section>` : '';
   const comment = commenting ? `<section class="comment" id="comment"><label for="note">What should change?</label><textarea id="note" placeholder="Say it the way you would to your agent.">${esc(d.comment || '')}</textarea></section>` : '';
-  const look = it.look && it.look.length ? `<section class="look"><h2>What to look at</h2><ul>${it.look.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>` : '';
+  const look = it.look && it.look.length ? `<section class="look"><ul>${it.look.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>` : '';
+  const seeIt = look || (it.media && it.media.length) ? `<span class="part">See it</span>${look}${mediaHtml(it.media)}` : '';
   const pressed = x => v === x ? ' aria-pressed="true"' : ' aria-pressed="false"';
   const moves = commenting
     ? `<div class="moves"><button class="rt-btn go" type="button" id="saveChange">Ask for this change<kbd>⌘↵</kbd></button><button class="rt-quiet" type="button" id="cancelChange">Cancel</button></div>`
     : `<div class="moves">${it.ask ? '' : `<button class="rt-btn ${v ? '' : 'go '}v-approved" type="button" data-v="approved"${pressed('approved')}>Approve<kbd>A</kbd></button>`}<button class="rt-btn v-change" type="button" data-v="change"${pressed('change')}>Change<kbd>C</kbd></button><button class="rt-btn v-later" type="button" data-v="later"${pressed('later')}>Later<kbd>L</kbd></button></div>`;
   const yours = !commenting && v === 'change' && d.comment ? `<p class="said">Your change: “${esc(d.comment)}”</p>` : '';
   const later = it.decision && it.decision.verdict === 'later' ? `<p class="note-later">Left for later ${esc(when(it.decision.at))}</p>` : '';
-  return `<article class="fade" id="item" data-id="${esc(it.id)}"><h1>${esc(it.title)}</h1><p class="what">${esc(it.what)}</p>${later}${ask}${comment}${look}${mediaHtml(it.media)}
-    <div class="bar" id="bar">${moves}${yours}<p class="said${bad ? ' bad' : ''}" id="said" role="status">${esc(said)}</p></div></article>`;
+  return `<article class="fade" id="item" data-id="${esc(it.id)}"><span class="part">What changed</span><h1>${esc(it.title)}</h1><p class="what">${esc(it.what)}</p>${later}${ask ? `<span class="part">Your call</span>${ask}` : ''}${comment}${seeIt}
+    <div class="bar" id="bar">${commenting ? '' : `<span class="part">${ask ? 'Or' : 'Your call'}</span>`}${moves}${yours}<p class="said${bad ? ' bad' : ''}" id="said" role="status">${esc(said)}</p></div></article>`;
 }
 
 /** What Send will send: the decisions, and apart from them what waits for later. */
@@ -256,7 +275,7 @@ function draw() {
   const body = V.kind === 'decided' ? decidedHtml()
     : V.kind === 'sent' ? sentHtml() + foot()
     : V.kind === 'empty' ? emptyHtml() + foot()
-    : place() + (V.kind === 'send' ? sendHtml() : itemHtml()) + foot();
+    : intro() + place() + (V.kind === 'send' ? sendHtml() : itemHtml()) + foot();
   app.innerHTML = body;
   wire();
 }
