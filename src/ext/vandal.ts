@@ -1424,7 +1424,7 @@ export function describeState(s: VandalState, outRoot?: string): string[] {
   if (s.phase === "refused") return [s.nothing ? `Vandal tried nothing: ${s.refused}` : `Vandal didn't start: ${s.refused}`];
   const out = receiptText(s).trimEnd().split("\n");
   const pics = s.attempts.filter((a) => a.still && statusOf(a) !== "fixed" && statusOf(a) !== "held");
-  if (pics.length) { out.push("", "[reproduced] Vandal did each of these for real. The screenshots:"); for (const a of pics) out.push(`  ${a.title} · ${a.shape}: ${outRoot ? near(path.join(vandalRoot(outRoot, s.project), a.still)) : a.still}`); }
+  if (pics.length) { out.push("", "[reproduced] Vandal did each of these for real. The screenshots:"); for (const a of pics) out.push(`  ${a.title} · ${a.shape}: ${outRoot && a.still ? near(path.join(vandalRoot(outRoot, s.project), a.still)) : a.still}`); }
   for (const k of s.skipped) out.push(`  · left alone: ${k.title} — ${k.why}`);
   if (s.problem) out.push("", s.problem);
   if (s.phase === "stopped") out.push("", "Stopped before the end.");
