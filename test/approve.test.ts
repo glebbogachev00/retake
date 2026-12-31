@@ -19,7 +19,7 @@ import { BASE, answer, serveWindow } from "./prototype-window.js";
 const UI = path.join(import.meta.dirname, "..", "src", "ui");
 const read = (f: string) => fs.readFileSync(path.join(UI, f), "utf8");
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
-const PORT = 4476;
+const PORT = Number(process.env.APPROVE_TEST_PORT) || 4476;
 
 /** A workspace with a Watch project, Larkspur, and a folder of things an agent made. */
 function workspace() {

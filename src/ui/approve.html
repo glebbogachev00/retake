@@ -23,18 +23,35 @@
   /* The rail as a timeline (Gleb, 31 Dec: "a line that connects dots and names above it"): one stop per item, its
      short name above its dot, a line running through the dots; the dot fills with the item's draft verdict, the
      stop you are on is ringed, and Send is the last stop once every item has a verdict. */
-  .place { position:relative; display:flex; align-items:flex-end; gap:0; margin:0 0 24px; padding:6px 0 8px; overflow-x:auto; scrollbar-width:none; }
+  .place { position:relative; display:flex; align-items:flex-end; gap:0; width:min(100%, calc(var(--stops, 4) * 118px)); margin:0 0 24px; padding:6px 0 8px; overflow-x:auto; scrollbar-width:none; }
   .place::-webkit-scrollbar { display:none; }
-  .place::before { content:""; position:absolute; left:0; right:0; bottom:14px; height:1px; background:var(--line-dark); }
+  .place::before, .place::after { content:""; position:absolute; bottom:13.5px; height:2px; border-radius:2px; pointer-events:none; }
+  /* the line runs from the middle of the first stop to the middle of the last; the amber part is how far along you are */
+  .place::before { left:calc(100% / var(--stops) / 2); right:calc(100% / var(--stops) / 2); background:var(--line-dark); }
+  .place::after { left:calc(100% / var(--stops) / 2); width:calc((100% - 100% / var(--stops)) * var(--fill)); background:var(--amber); transition:width .3s cubic-bezier(.3,.7,.2,1); }
+  @media (prefers-reduced-motion: reduce) { .place::after { transition:none; } }
   .place button { position:relative; flex:1 1 0; min-width:64px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:9px; padding:0 4px; border:0; background:none; color:var(--muted); font-size:12.5px; line-height:1.25; cursor:pointer; transition:color .2s; }
   .place button .nm { order:-1; text-align:center; text-wrap:balance; min-height:2.5em; display:flex; align-items:flex-end; }
   .place button .dot { width:13px; height:13px; border-width:2px; background:var(--paper); }
   .place button:hover { color:var(--ink); }
   .place button[aria-current="true"] { color:var(--ink); font-weight:650; }
-  .place button[aria-current="true"] .dot { box-shadow:0 0 0 3px var(--paper), 0 0 0 4.5px var(--ink); }
+  .place button { z-index:1; }
+  .place button .dot { position:relative; display:grid; place-items:center; }
+  /* where you are: amber, with a soft amber glow (the client's fix page) */
+  .place button[aria-current="true"] .dot { background:var(--amber); border-color:var(--amber); box-shadow:0 0 0 5px var(--amber-soft); }
+  .place button[aria-current="true"] .nm { color:var(--amber-ink); }
+  /* kept: green with a tick; retake: red with a cross; later: grey */
+  .place button .dot.approved, .place button .dot.change { width:17px; height:17px; }
+  .place button .dot.approved::after { content:""; width:7px; height:4px; margin-top:-2px; border:solid #fff; border-width:0 0 2px 2px; transform:rotate(-45deg); }
+  .place button .dot.change::after { content:"×"; color:#fff; font:700 12px/1 var(--sans); margin-top:-1px; }
+  .place button[aria-current="true"] .dot.approved, .place button[aria-current="true"] .dot.change, .place button[aria-current="true"] .dot.later { box-shadow:0 0 0 5px var(--amber-soft); }
   .place button:focus-visible { outline:none; }
   .place button:focus-visible .nm { text-decoration:underline; text-underline-offset:3px; }
   .place .send { color:var(--amber-ink); font-weight:650; flex:0 0 auto; min-width:56px; }
+  .place.compact { width:100% !important; overflow:visible; }
+  .place.compact button { flex:1 1 0 !important; min-width:0 !important; }
+  .place.compact button .nm { visibility:hidden; white-space:nowrap; }
+  .place.compact button[aria-current="true"] .nm { visibility:visible; overflow:visible; }
   .place .send::after { content:""; order:1; width:13px; height:13px; border-radius:50%; background:var(--amber); }
   .dot { display:inline-block; flex:none; width:9px; height:9px; border-radius:50%; border:1.5px solid var(--line-dark); background:transparent; transition:background-color .2s, border-color .2s; }
   .dot.approved { background:var(--pass); border-color:var(--pass); }
@@ -174,7 +191,8 @@
   @media (max-width: 760px) {
     main { padding:12px 16px 0; }
     .place { margin-bottom:22px; }
-    .place button { flex:0 0 76px; }
+    .place { width:calc(var(--stops, 4) * 84px); max-width:none; }
+    .place button { flex:0 0 84px; min-width:0; }
     /* On a phone the other items are their dots alone: nothing in the row is ever cut. */
     .sec { padding-top:24px; }
     .media { flex-direction:column; }
@@ -320,9 +338,10 @@ function mediaHtml(media, cls) {
     const cap = m.caption ? `<span>${esc(m.caption)}</span>` : '<span></span>';
     // A video loads only when played: its first frame stands in until then.
     if (m.kind === 'video') return `<figure><video src="${esc(m.src)}"${m.poster ? ` poster="${esc(m.poster)}"` : ''} controls muted playsinline loop preload="${m.poster ? 'none' : 'metadata'}"></video>${m.caption ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
-    if (m.kind === 'image') return `<figure><a class="pic" href="${esc(m.src)}" target="_blank" rel="noopener"><img src="${esc(m.src)}" alt="${esc(m.caption || '')}" decoding="async"></a>${m.caption ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
+    const mk = m.mark ? ` data-mark="${esc(JSON.stringify(m.mark))}"` : '';
+    if (m.kind === 'image') return `<figure><a class="pic" href="${esc(m.src)}" target="_blank" rel="noopener"><img src="${esc(m.src)}" alt="${esc(m.caption || '')}" decoding="async"${mk}></a>${m.caption ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
     // A page an agent made shows as a still of it, quick to judge; the live page is one quiet link away.
-    if (m.still) return `<figure class="page still"><a class="pic" href="${esc(m.still)}" target="_blank" rel="noopener"><img src="${esc(m.still)}" alt="${esc(m.caption || 'The page')}" decoding="async"></a><figcaption>${cap}<a href="${esc(m.src)}" target="_blank" rel="noopener">Open it live</a></figcaption></figure>`;
+    if (m.still) return `<figure class="page still"><a class="pic" href="${esc(m.still)}" target="_blank" rel="noopener"><img src="${esc(m.still)}" alt="${esc(m.caption || 'The page')}" decoding="async"${mk}></a><figcaption>${cap}<a href="${esc(m.src)}" target="_blank" rel="noopener">Open it live</a></figcaption></figure>`;
     return `<figure class="page"><iframe src="${esc(m.src)}" sandbox="allow-scripts allow-forms" title="${esc(m.caption || 'The page')}"></iframe><figcaption>${cap}<a href="${esc(m.src)}" target="_blank" rel="noopener">Open it live</a></figcaption></figure>`;
   };
   // What you kept beside the new one: the two side by side, to compare.
@@ -369,11 +388,25 @@ const groups = () => { const seen = new Map(); D.waiting.forEach(it => { const g
 const groupHead = it => { const g = groupOf(it); return g.release || groups().length > 1 ? g.head : ''; };
 
 /** The rail: a dot for each item with its short name, and Send once every one has a verdict. No count: the rail shows it. */
+/** When the stops don't fit their names (many items, a phone), the rail goes compact as the client's fix page does:
+    every stop a dot on one line across the column, only the current stop's name shown. */
+function compactRail() {
+  const r = document.getElementById('place');
+  if (!r) return;
+  r.classList.remove('compact');
+  const room = r.parentElement ? r.parentElement.clientWidth : innerWidth;
+  if (r.scrollWidth > room + 1 || r.getBoundingClientRect().width > room + 1) r.classList.add('compact');
+}
+addEventListener('resize', () => compactRail());
+
 function place() {
   if (!D.waiting.length) return '';
   const dots = D.waiting.map((it, i) => `<button type="button" data-go="${i}"${V.kind === 'item' && V.at === i ? ' aria-current="true"' : ''} title="${esc(it.title)}"><span class="dot ${verdictOf(it)}" aria-hidden="true"></span><span class="nm">${esc(it.short)}</span><span class="rt-sr">${verdictOf(it) ? ` — ${DOTNAME[verdictOf(it)]}` : ' — not decided'}</span></button>`).join('');
   const send = allDrafted() ? `<button type="button" class="send" data-go="send"${V.kind === 'send' ? ' aria-current="true"' : ''}><span class="nm">Send</span></button>` : '';
-  return `<nav class="place" id="place" aria-label="To approve">${dots}${send}</nav>`;
+  // How far along: the amber line fills from the first stop to the one you are on, as the client's fix page does.
+  const n = D.waiting.length + (send ? 1 : 0), at = V.kind === 'send' ? n - 1 : V.at;
+  const fill = n > 1 ? Math.max(0, Math.min(1, at / (n - 1))) : 0;
+  return `<nav class="place" id="place" aria-label="To approve" style="--fill:${fill.toFixed(4)};--stops:${n}">${dots}${send}</nav>`;
 }
 
 /** What this page is and what to do, said first and once. */
@@ -492,6 +525,7 @@ function draw() {
     : intro() + place() + (V.kind === 'send' ? sendHtml() : itemHtml()) + foot();
   app.innerHTML = body;
   wire();
+  compactRail();
   fit();
 }
 
@@ -678,6 +712,8 @@ setInterval(async () => {
 const shape = (e) => {
   const m = e.target, f = m && m.closest && m.closest('figure');
   if (!f) return;
+  // What to look at, pointed at with Retake's focus brackets, over the picture as it is drawn.
+  if (m.dataset && m.dataset.mark && !m.dataset.marked && window.retakeFocus) { m.dataset.marked = '1'; try { const b = JSON.parse(m.dataset.mark); retakeFocus.over(m, b, b.kind); } catch (err) {} }
   const w = m.videoWidth || m.naturalWidth, h = m.videoHeight || m.naturalHeight;
   // A whole page taken as one still can be far taller than a screen: it is laid out as one screen (a phone's 0.46,
   // a laptop's 1.0, told apart by the still's own width), its top part shown, the whole page one click away.
