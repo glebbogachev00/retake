@@ -2294,6 +2294,55 @@ watchCmd
     if (res.some((r) => !r.added && !r.already)) process.exitCode = 2;
   });
 
+// ---------- To approve: finished work, laid out for the person to decide on ----------
+// The agent adds items; the person goes through them in the window (Watch → To approve) and sends their
+// decisions; the agent reads them back. src/approve/store.ts keeps them in approve/<id>/ in the workspace.
+
+const approveCmd = program
+  .command("approve")
+  .description("finished work for you to approve: open the page in the window (add and decisions are for your agent)")
+  .action(async () => {
+    const { listItems, isWaiting } = await import("./approve/store.js");
+    const { readWindow } = await import("./ui/guard.js");
+    const root = process.cwd();
+    const n = listItems(root).filter(isWaiting).length;
+    const win = readWindow(root);
+    if (!win) { say(`${n ? `${n} to approve.` : "Nothing to approve."} The Retake window is not open: start it with \`retake ui\`, then open http://localhost:4310/watch/approve.`); return; }
+    say(`▶ ${n ? `${n} to approve` : "Nothing to approve"}: ${win}/watch/approve`);
+    openBrowser(`${win}/watch/approve`);
+  });
+
+approveCmd
+  .command("add")
+  .argument("<item.json>", "{ title, what, look: [..], media: [{ path, caption }], ask?: { question, choices }, project? }; media paths are relative to the file")
+  .description("lay out one finished item for the person to approve; its media are copied into the workspace")
+  .action(async (file: string) => {
+    const { addItem, readNewItem, listItems, isWaiting, whereToSee } = await import("./approve/store.js");
+    const { readWindow } = await import("./ui/guard.js");
+    const root = process.cwd();
+    const it = addItem(root, readNewItem(file));
+    const n = listItems(root).filter(isWaiting).length;
+    say(`✓ Added “${it.title}” [${it.id}]. ${n} to approve at ${whereToSee(readWindow(root))}.`);
+  });
+
+approveCmd
+  .command("decisions")
+  .option("--wait [seconds]", "wait until the person sends their decisions (default 600 s)")
+  .option("--all", "every decision ever sent, not only the new ones")
+  .description("what the person approved, what needs a change (their words), what they left for later")
+  .action(async (opts: { wait?: string | boolean; all?: boolean }) => {
+    const { describeDecisions, unreadSends, waitForSend, whereToSee } = await import("./approve/store.js");
+    const { readWindow } = await import("./ui/guard.js");
+    const root = process.cwd();
+    const where = whereToSee(readWindow(root));
+    if (opts.wait && !unreadSends(root).length) {
+      const secs = typeof opts.wait === "string" && Number(opts.wait) > 0 ? Number(opts.wait) : 600;
+      say(`▶ Waiting for the decisions (up to ${secs} s). They decide at ${where}.`);
+      if (!(await waitForSend(root, secs))) { say("Nothing sent yet."); process.exitCode = 3; return; }
+    }
+    say(describeDecisions(root, { all: opts.all, where }));
+  });
+
 // ---------- Taste: taste memory in action ----------
 // A plug-in: shaping a screen to the person's taste (taste.md and the workspace's design rules), and the score that
 // shows whether it helps. Loaded only when `retake taste` is typed.
