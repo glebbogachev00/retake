@@ -39,21 +39,22 @@
   .intro { margin:0 0 22px; }
   .intro .k { display:block; margin-bottom:8px; }
   .intro h2 { font-size:clamp(22px, 2.6vw, 28px); font-weight:650; letter-spacing:-.035em; line-height:1.15; }
-  .intro p { margin-top:6px; max-width:720px; color:var(--muted); font-size:15.5px; line-height:1.5; }
+  .intro p { margin-top:6px; max-width:880px; color:var(--muted); font-size:15.5px; line-height:1.5; }
   /* Each item reads in three parts, top to bottom, each with its label: what changed, see it, your call. */
   .part { display:block; margin:0 0 10px; font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
   /* each part starts with its label on a line of its own, a rule running out from it, so the parts never run
      together; the content under it has the full width */
-  .sec { padding:30px 0 0; }
+  .sec { padding:22px 0 0; }
   .sec > .part { display:flex; align-items:center; gap:14px; margin:0 0 16px; }
-  .sec > .part::after { content:""; flex:1; height:1px; background:var(--line-dark); }
+  .sec > .part::after { content:""; flex:1; height:1px; background:var(--line-dark); order:1; }
   /* the labels in amber, so it is clear at a glance which part you are reading */
   .sec > .part { color:var(--amber-ink); font-weight:600; font-size:11.5px; }
   .sec > .part::after { background:var(--amber); opacity:.35; }
   .bar .part { color:var(--amber-ink); font-weight:600; }
   .sec > .body { min-width:0; }
   .sec .body > :first-child { margin-top:0; }
-  .sec .media { margin-top:18px; }
+  .sec .media { margin-top:0; }
+  .sec .media + .look, .sec .media + .checks, .sec .look + .checks { margin-top:12px; }
   .sec .ask { margin-top:0; }
   .look { max-width:760px; }
   .look ul { margin:0; padding-left:18px; font-size:15.5px; line-height:1.55; }
@@ -142,7 +143,9 @@
   .kept-pair { margin-top:12px; }
   .kept-pair figure:first-child { opacity:.92; }
   /* the app or release an item belongs to, when the queue holds more than one */
-  .grp { margin:0 0 -12px; font-size:13.5px; font-weight:600; color:var(--muted); letter-spacing:-.01em; }
+  /* the item's app or release sits at the far end of the What changed rule: no line of its own */
+  .sec > .part .grp { order:2; flex:none; font:600 12px/1.6 var(--sans); letter-spacing:0; text-transform:none; color:var(--muted); }
+  .grp { font-size:13.5px; font-weight:600; color:var(--muted); letter-spacing:-.01em; }
   .lines .grp { margin:18px 4px 6px; }
   .lines .grp:first-child { margin-top:12px; }
   .media.n1 figure.page.still img { max-height:56vh; width:auto; }
@@ -288,16 +291,17 @@ function itemHtml() {
   const ask = it.ask ? `<section class="ask" id="ask"><h2>${esc(it.ask.question)}</h2><div class="choices" role="group" aria-label="${esc(it.ask.question)}">${it.ask.choices.map((c, i) => `<button class="rt-btn" type="button" data-approve="${esc(c)}" aria-pressed="${v === 'approved' && d.choice === c}">Keep: ${esc(c)}<kbd>${i + 1}</kbd></button>`).join('')}</div></section>` : '';
   const comment = commenting ? `<section class="comment" id="comment"><label for="note">What should change?</label><textarea id="note" placeholder="Say it the way you would to your agent.">${esc(d.comment || '')}</textarea></section>` : '';
   const look = it.look && it.look.length ? `<section class="look"><ul>${it.look.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>` : '';
-  const seeIt = look || (it.media && it.media.length) ? `<span class="part">See it</span>${look}<div class="checks" id="checks">${checksHtml(it)}</div>${seeMedia(it)}` : '';
+  // The picture first, so it is in view the moment the item opens; what to look at and what Retake checked under it.
+  const seeIt = look || (it.media && it.media.length) ? `<span class="part">See it</span>${seeMedia(it)}${look}<div class="checks" id="checks">${checksHtml(it)}</div>` : '';
   const pressed = x => v === x ? ' aria-pressed="true"' : ' aria-pressed="false"';
   const moves = commenting
     ? `<div class="moves"><button class="rt-btn go" type="button" id="saveChange">Retake it with this note<kbd>⌘↵</kbd></button><button class="rt-quiet" type="button" id="cancelChange">Cancel</button></div>`
     : `<div class="moves">${it.ask ? '' : `<button class="rt-btn ${v ? '' : 'go '}v-approved" type="button" data-v="approved"${pressed('approved')}>Keep<kbd>K</kbd></button>`}<button class="rt-btn v-change" type="button" data-v="change"${pressed('change')}>Retake it<kbd>R</kbd></button><button class="rt-btn v-later" type="button" data-v="later"${pressed('later')}>Later<kbd>L</kbd></button></div>`;
   const yours = !commenting && v === 'change' && d.comment ? `<p class="said">Your note: “${esc(d.comment)}”</p>` : '';
   const later = it.decision && it.decision.verdict === 'later' ? `<p class="note-later">Left for later ${esc(when(it.decision.at))}</p>` : '';
-  const sec = (label, body) => `<section class="sec"><span class="part">${label}</span><div class="body">${body}</div></section>`;
+  const sec = (label, body, end) => `<section class="sec"><span class="part">${label}${end || ''}</span><div class="body">${body}</div></section>`;
   const head = groupHead(it);
-  return `<article class="fade" id="item" data-id="${esc(it.id)}">${head ? `<p class="grp" id="grp">${esc(head)}</p>` : ''}${sec('What changed', `<h1>${esc(it.title)}</h1><p class="what">${esc(it.what)}</p>${later}`)}${ask ? sec('Your call', ask) : ''}${comment ? sec('Your note', comment) : ''}${seeIt ? sec('See it', seeIt.replace('<span class="part">See it</span>', '')) : ''}
+  return `<article class="fade" id="item" data-id="${esc(it.id)}">${sec('What changed', `<h1>${esc(it.title)}</h1><p class="what">${esc(it.what)}</p>${later}`, head ? `<span class="grp" id="grp">${esc(head)}</span>` : '')}${ask ? sec('Your call', ask) : ''}${comment ? sec('Your note', comment) : ''}${seeIt ? sec('See it', seeIt.replace('<span class="part">See it</span>', '')) : ''}
     <div class="bar" id="bar">${commenting ? '' : `<span class="part">${ask ? 'Or' : 'Your call'}</span>`}${moves}${yours}<p class="said${bad ? ' bad' : ''}" id="said" role="status">${esc(said)}</p></div></article>`;
 }
 
@@ -341,6 +345,25 @@ function decidedHtml() {
   return `<section class="fade" id="decided">${back}<h1>Decided</h1><div class="lines">${rows}</div></section><p class="foot none"></p>`;
 }
 
+/** On a laptop, the item's first row of pictures is sized to the room left above the choices, so the whole still
+    is in view the moment an item opens (each opens full size with a click). The row keeps every picture's shape:
+    only its width is held in. Never smaller than about 40% of the window's height. */
+function fit() {
+  const row = app.querySelector('#item .sec .media');
+  if (!row) return;
+  row.style.maxWidth = '';
+  if (innerWidth <= 760) return;
+  const figs = [...row.children];
+  const ars = figs.map(f => parseFloat(f.style.getPropertyValue('--ar') || getComputedStyle(f).getPropertyValue('--ar')) || 1.6);
+  const bar = document.getElementById('bar');
+  const cap = row.querySelector('figcaption') ? 38 : 0;
+  const top = row.getBoundingClientRect().top + scrollY;
+  const room = Math.max(innerHeight - top - (bar ? bar.offsetHeight : 0) - 18 - cap, innerHeight * 0.4);
+  const want = room * ars.reduce((x, y) => x + y, 0) + 16 * (figs.length - 1) + 2 * figs.length;
+  if (want < row.clientWidth) row.style.maxWidth = Math.round(want) + 'px';
+}
+addEventListener('resize', fit);
+
 function draw() {
   if (V.kind === 'item' && !D.waiting.length) V = { kind: justSent ? 'sent' : 'empty' };
   if (V.kind === 'item' && V.at >= D.waiting.length) V.at = D.waiting.length - 1;
@@ -351,6 +374,7 @@ function draw() {
     : intro() + place() + (V.kind === 'send' ? sendHtml() : itemHtml()) + foot();
   app.innerHTML = body;
   wire();
+  fit();
 }
 
 function go(to) {
@@ -487,7 +511,7 @@ const shape = (e) => {
   const m = e.target, f = m && m.closest && m.closest('figure');
   if (!f) return;
   const w = m.videoWidth || m.naturalWidth, h = m.videoHeight || m.naturalHeight;
-  if (w && h) { f.style.setProperty('--ar', String(w / h)); f.classList.toggle('wide', w > h); }
+  if (w && h) { f.style.setProperty('--ar', String(w / h)); f.classList.toggle('wide', w > h); fit(); }
 };
 document.addEventListener('load', shape, true);
 document.addEventListener('loadedmetadata', shape, true);

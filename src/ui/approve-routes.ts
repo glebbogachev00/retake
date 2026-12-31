@@ -113,7 +113,8 @@ export function approveRoutes(deps: ApproveDeps) {
         projects: all.map((x) => ({ id: x.id, name: x.name })),
         waiting: mine.filter(isWaiting).map(view),
         // Newest first: what was just decided is at the top.
-        decided: mine.filter((i) => !isWaiting(i)).sort((a, b) => b.decision!.at.localeCompare(a.decision!.at)).map(view),
+        // A release line still waiting for its still is neither: it is the agent's, not the person's.
+        decided: mine.filter((i) => i.decision && i.decision.verdict !== "later").sort((a, b) => b.decision!.at.localeCompare(a.decision!.at)).map(view),
         sent: sends.at(-1) ?? null,
       });
     }
