@@ -20,12 +20,22 @@
   @keyframes in { from { opacity:0; } }
 
   /* ---------- the rail: one dot per item with its short name, as the page Gleb approved on 30 Dec; it wraps ---------- */
-  .place { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0 0 26px; }
-  .place button { flex:none; display:inline-flex; align-items:center; gap:8px; min-height:34px; padding:5px 13px; border:1px solid var(--line); border-radius:999px; background:var(--panel); color:var(--muted); font-size:13.5px; white-space:nowrap; cursor:pointer; transition:border-color .2s, color .2s; }
-  .place button:hover { color:var(--ink); border-color:var(--line-dark); }
-  .place button[aria-current="true"] { color:var(--ink); border-color:var(--ink); font-weight:600; }
-  .place button:focus-visible { outline:2px solid var(--amber-ink); outline-offset:2px; }
-  .place .send { color:var(--ink); font-weight:600; }
+  /* The rail as a timeline (Gleb, 31 Dec: "a line that connects dots and names above it"): one stop per item, its
+     short name above its dot, a line running through the dots; the dot fills with the item's draft verdict, the
+     stop you are on is ringed, and Send is the last stop once every item has a verdict. */
+  .place { position:relative; display:flex; align-items:flex-end; gap:0; margin:0 0 24px; padding:6px 0 8px; overflow-x:auto; scrollbar-width:none; }
+  .place::-webkit-scrollbar { display:none; }
+  .place::before { content:""; position:absolute; left:0; right:0; bottom:14px; height:1px; background:var(--line-dark); }
+  .place button { position:relative; flex:1 1 0; min-width:64px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:9px; padding:0 4px; border:0; background:none; color:var(--muted); font-size:12.5px; line-height:1.25; cursor:pointer; transition:color .2s; }
+  .place button .nm { order:-1; text-align:center; text-wrap:balance; min-height:2.5em; display:flex; align-items:flex-end; }
+  .place button .dot { width:13px; height:13px; border-width:2px; background:var(--paper); }
+  .place button:hover { color:var(--ink); }
+  .place button[aria-current="true"] { color:var(--ink); font-weight:650; }
+  .place button[aria-current="true"] .dot { box-shadow:0 0 0 3px var(--paper), 0 0 0 4.5px var(--ink); }
+  .place button:focus-visible { outline:none; }
+  .place button:focus-visible .nm { text-decoration:underline; text-underline-offset:3px; }
+  .place .send { color:var(--amber-ink); font-weight:650; flex:0 0 auto; min-width:56px; }
+  .place .send::after { content:""; order:1; width:13px; height:13px; border-radius:50%; background:var(--amber); }
   .dot { display:inline-block; flex:none; width:9px; height:9px; border-radius:50%; border:1.5px solid var(--line-dark); background:transparent; transition:background-color .2s, border-color .2s; }
   .dot.approved { background:var(--pass); border-color:var(--pass); }
   .dot.change { background:var(--fail); border-color:var(--fail); }
@@ -155,6 +165,7 @@
   @media (max-width: 760px) {
     main { padding:12px 16px 0; }
     .place { margin-bottom:22px; }
+    .place button { flex:0 0 76px; }
     /* On a phone the other items are their dots alone: nothing in the row is ever cut. */
     .sec { padding-top:24px; }
     .media { flex-direction:column; }
@@ -174,6 +185,14 @@
   /* The window's look (brand.css) for the header and type; this page's own layout, moves and colours stay as approved:
      no amber ring on its buttons. */
   .rt-btn.go { box-shadow:none; }
+  /* A picture opens large on this page, never in another tab: Esc, Close, a click outside or Back returns. */
+  .viewer { position:fixed; inset:0; z-index:60; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:56px 32px 28px; background:rgba(12,12,10,.86); animation:in .2s ease both; }
+  .viewer[hidden] { display:none; }
+  .viewer img { display:block; max-width:min(1400px, 100%); max-height:calc(100vh - 140px); width:auto; height:auto; border-radius:8px; box-shadow:0 30px 80px -30px rgba(0,0,0,.8); background:#fff; }
+  .viewer .vcap { color:#d8d7cf; font-size:14px; text-align:center; }
+  .viewer .vcap .n { margin-left:10px; color:#8f8e85; font:500 11px/1.6 var(--mono); letter-spacing:.08em; }
+  .viewer .vclose { position:absolute; top:14px; right:18px; min-height:36px; padding:0 14px; border-radius:8px; border:1px solid #46463e; background:#1c1c18; color:#f2f1e9; font-weight:600; font-size:14px; cursor:pointer; }
+  @media (prefers-reduced-motion: reduce) { .viewer { animation:none; } }
 </style>
 </head>
 <body>
@@ -280,7 +299,7 @@ const groupHead = it => { const g = groupOf(it); return g.release || groups().le
 function place() {
   if (!D.waiting.length) return '';
   const dots = D.waiting.map((it, i) => `<button type="button" data-go="${i}"${V.kind === 'item' && V.at === i ? ' aria-current="true"' : ''} title="${esc(it.title)}"><span class="dot ${verdictOf(it)}" aria-hidden="true"></span><span class="nm">${esc(it.short)}</span><span class="rt-sr">${verdictOf(it) ? ` — ${DOTNAME[verdictOf(it)]}` : ' — not decided'}</span></button>`).join('');
-  const send = allDrafted() ? `<button type="button" class="send" data-go="send"${V.kind === 'send' ? ' aria-current="true"' : ''}>Send</button>` : '';
+  const send = allDrafted() ? `<button type="button" class="send" data-go="send"${V.kind === 'send' ? ' aria-current="true"' : ''}><span class="nm">Send</span></button>` : '';
   return `<nav class="place" id="place" aria-label="To approve">${dots}${send}</nav>`;
 }
 
@@ -466,7 +485,46 @@ function wire() {
   app.querySelectorAll('video').forEach(v => v.addEventListener('play', () => app.querySelectorAll('video').forEach(o => { if (o !== v) o.pause(); })));
 }
 
+// ---------- the picture viewer ----------
+const viewer = document.createElement('div');
+viewer.className = 'viewer'; viewer.hidden = true; viewer.setAttribute('role', 'dialog'); viewer.setAttribute('aria-label', 'Picture');
+viewer.innerHTML = '<button class="vclose" type="button">Close</button><img alt=""><p class="vcap"></p>';
+document.body.appendChild(viewer);
+let pics = [], picAt = 0, picFrom = null;
+function showPic(i) {
+  picAt = (i + pics.length) % pics.length;
+  const a = pics[picAt], cap = (a.closest('figure')?.querySelector('figcaption span')?.textContent || '').trim();
+  viewer.querySelector('img').src = a.getAttribute('href');
+  viewer.querySelector('.vcap').innerHTML = esc(cap) + (pics.length > 1 ? `<span class="n">${picAt + 1} / ${pics.length}</span>` : '');
+}
+function openPic(a) {
+  pics = [...app.querySelectorAll('#item a.pic')]; if (!pics.length) pics = [a];
+  picFrom = a; showPic(Math.max(0, pics.indexOf(a)));
+  viewer.hidden = false;
+  history.pushState({ retakeViewer: 1 }, '');
+  viewer.querySelector('.vclose').focus({ preventScroll: true });
+}
+function closePic(fromHistory) {
+  if (viewer.hidden) return;
+  viewer.hidden = true;
+  if (!fromHistory && history.state && history.state.retakeViewer) history.back();
+  if (picFrom) picFrom.focus({ preventScroll: true });
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a.pic');
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault(); openPic(a);
+});
+viewer.addEventListener('click', e => { if (e.target === viewer || e.target.classList.contains('vclose')) closePic(); });
+addEventListener('popstate', () => closePic(true));
+
 addEventListener('keydown', e => {
+  if (!viewer.hidden) {
+    if (e.key === 'Escape') { e.preventDefault(); closePic(); }
+    else if (e.key === 'ArrowRight' && pics.length > 1) { e.preventDefault(); showPic(picAt + 1); }
+    else if (e.key === 'ArrowLeft' && pics.length > 1) { e.preventDefault(); showPic(picAt - 1); }
+    return;
+  }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const tag = (e.target && e.target.tagName) || '';
   if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT' || commenting) return;
