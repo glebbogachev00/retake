@@ -1907,6 +1907,9 @@ async function drawArchive() {
 }
 
 async function newest() {
+  // A link can name the demo it opens (Activity's lines do): /demos#demo=<name>, once, on arrival.
+  const named = /^#demo=([a-z0-9-]+)$/.exec(location.hash);
+  if (named) { history.replaceState(null, '', location.pathname + location.search); if (await pin(named[1])) return; }
   const withTake = demos.filter((x) => x.lastTake).sort((a, b) => new Date(b.lastTake.finishedAt) - new Date(a.lastTake.finishedAt));
   for (const d of withTake) if (await pin(d.name)) return;
 }
