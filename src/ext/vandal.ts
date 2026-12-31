@@ -43,7 +43,7 @@ import { encodeFrames, NO_CURSOR, startWatch, type Watch, type WatchInternal } f
 import { addToolMade, DESKTOP, signInOn, type JourneyKit, type JourneyModule } from "../watch/journeys.js";
 import { listJourneys } from "../watch/journey-store.js";
 import { listProjects, type Project } from "../watch/projects.js";
-import { readProgress, takeRunLock } from "../watch/deploys.js";
+import { journeyOrigin, readProgress, takeRunLock } from "../watch/deploys.js";
 import { hostName, isLocalHost, isTestSpace, journeyMeta, originOf } from "../watch/spaces.js";
 import { appendFlag, readJson, readSteps, writeFixRequest, writeJson, writeMeta, writeReport, writeSteps, writeFlagsIn, type StepRecord } from "../watch/session.js";
 import { LONG, WEIRD } from "./destroy.js";
@@ -243,6 +243,12 @@ export function readAttempt(shape: JourneyShape, o: Outcome, expected: number | 
 
 const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])([:/]|$)/i;
 
+/** The app a journey tests: the address it declares, else the one its code will use (an environment setting it
+    reads, or the address beside it), as a Watch run finds it. A test that takes its address from the environment
+    still says which app it tests. */
+const appOf = (root: string, j: { name: string; file: string }, declared?: string | null): string | null =>
+  (declared ? originOf(declared) : null) ?? journeyOrigin(root, j);
+
 /** Why Vandal will not touch this journey, in one sentence, or null. Nothing here can be overridden: a
     person who wants a remote app broken says it is a test space, the one question Watch already asks. */
 export function refuseJourney(root: string, j: { name: string; file: string }): string | null {
@@ -250,7 +256,7 @@ export function refuseJourney(root: string, j: { name: string; file: string }): 
   try { src = fs.readFileSync(j.file, "utf8"); } catch { return "its file is gone"; }
   const m = journeyMeta(src);
   if (m.onlyWhenAsked) return "it e-mails real people, so it runs only when you ask for it by name";
-  const origin = m.url ? originOf(m.url) : null;
+  const origin = appOf(root, j, m.url);
   if (!origin) return "it doesn't say which app it tests";
   let host = "";
   try { host = new URL(origin).hostname; } catch { /* checked below */ }
@@ -904,13 +910,14 @@ async function journeysOf(root: string, pr: Project, skipped: VandalState["skipp
     const meta = journeyMeta(src);
     const title = meta.title ?? name;
     const no = refuseJourney(root, { name, file });
-    if (no) { skipped.push({ journey: name, title, why: no, ...(/not marked as a test space/.test(no) && meta.url ? { origin: originOf(meta.url) ?? undefined } : {}) }); continue; }
+    const origin = appOf(root, { name, file }, meta.url);
+    if (no) { skipped.push({ journey: name, title, why: no, ...(/not marked as a test space/.test(no) && origin ? { origin } : {}) }); continue; }
     let mod: JourneyModule;
     try { mod = (await import(`${pathToFileURL(file).href}?v=${fs.statSync(file).mtimeMs}`)) as JourneyModule; }
     catch (e) { skipped.push({ journey: name, title, why: "its file would not open as a test" }); continue; }
     if (typeof mod.default !== "function") { skipped.push({ journey: name, title, why: "its file has no steps to run" }); continue; }
     const phone = !!mod.viewport && mod.viewport.width <= 480;
-    chosen.push({ name, file, title: String(mod.title ?? title), mod, makes: meta.makes, changesData: meta.changesData, origin: originOf(meta.url!)!, phone });
+    chosen.push({ name, file, title: String(mod.title ?? title), mod, makes: meta.makes, changesData: meta.changesData, origin: origin!, phone });
   }
   // A phone copy of a laptop journey has the same steps: the laptop one is enough.
   const laptopTitles = new Set(chosen.filter((j) => !j.phone).map((j) => j.title));
