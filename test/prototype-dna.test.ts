@@ -159,22 +159,34 @@ for (const id of IDS) {
         assert.match(head, /^Book a room/, `the verdict names the test (it says “${head}”)`);
         assert.equal(await page.locator('.ins-row.chg:visible').count(), 0, "the row that repeats the verdict is folded away");
         assert.equal(await page.locator('[data-part="side"] a:visible:text-is("Watch it")').count(), 0, "one way to watch, the card's own");
-        if (id === "sheet") assert.match((await page.textContent(".sh-stamp")) || "", /^Looks different/);
+        assert.equal((await page.textContent(".sh-stamp"))?.trim(), "Looks different");
+        // One move and one way to see it: what changed when there is a close-up of it, otherwise the run.
+        const moves = await page.locator('[data-part="side"] .card .btns > :visible').allInnerTexts();
+        assert.equal(moves.length, 2, `one move and one way to see it (it offers ${moves.join(", ")})`);
+        assert.equal(moves[0], "That’s expected");
         await page.close();
-        // Just fixed: the verdict says what passes again, with no time in it.
+        // Just fixed: the verdict is the test, as in every state, and the line under it says it passes again; no time in either.
         ({ page } = await open(browser, id, "fixed"));
-        const fixed = (await page.textContent(".dna-h"))?.trim() || "";
-        assert.match(fixed, /passes again\.$/i, `the fixed verdict (it says “${fixed}”)`);
-        assert.equal(times(fixed), 0, "no time in the verdict");
-        if (id === "sheet") { assert.match((await page.textContent(".sh-stamp")) || "", /^FixedSeen in the run$/); assert.equal(times(await seen(page)), 1, "the time is said once, on the plate"); }
+        const fixed = (await page.textContent(".dna-h"))?.trim() || "", again = (await page.textContent(".sh-sub"))?.trim() || "";
+        assert.equal(fixed, "Book a room", `the fixed verdict names the test (it says “${fixed}”)`);
+        assert.match(again, /^Passes again\.$/, `under it (it says “${again}”)`);
+        assert.equal(times(fixed + again), 0, "no time in the verdict");
+        assert.equal((await page.textContent(".sh-stamp"))?.trim(), "Fixed");
+        assert.equal(times(await seen(page)), 1, "the time is said once, on the plate");
         await page.close();
         // Nothing needs you.
         ({ page } = await open(browser, id, "quiet"));
-        if (id === "sheet") assert.match((await page.textContent(".sh-stamp")) || "", /^All held/);
+        assert.equal((await page.textContent(".sh-stamp"))?.trim(), "All held");
+        const top = (sel: string) => page.locator(sel).first().evaluate((e) => e.getBoundingClientRect().top);
+        const [st, none, mv] = [await top(".sh-stamp"), await top(".ins-none"), await top("#move")];
+        assert.ok(st < none && none < mv, `the stamp, then what it means for you, then the move (tops ${st}, ${none}, ${mv})`);
+        const rows = await page.locator('[data-part="marks"] > div:visible dd').allInnerTexts();
+        assert.ok(rows.length && !rows.includes("0"), `only the numbers that are not nothing (it shows ${rows.join(", ")})`);
+        assert.equal(await page.locator('[data-part="marks"] > div:visible dt:text-is("Steps")').count(), 0, "no sum of the steps the frames already say");
         await page.close();
         // Something broke.
         ({ page } = await open(browser, id, "broken"));
-        if (id === "sheet") assert.match((await page.textContent(".sh-stamp")) || "", /^Broke/);
+        assert.equal((await page.textContent(".sh-stamp"))?.trim(), "Broke");
         await page.close();
       } finally { await browser.close(); }
     });
@@ -199,23 +211,32 @@ for (const id of IDS) {
     const browser = await chromium.launch({ headless: true });
     try {
       const { page, errors } = await open(browser, id, "broken", width, scheme);
+      // A frame playing under the pointer stays in its strip.
+      const box = await page.locator('a.tcard[data-journey="book"]').boundingBox();
+      await page.locator('a.tcard[data-journey="book"]').hover();
+      await page.waitForTimeout(400);
+      const moved = await page.locator('a.tcard[data-journey="book"]').boundingBox();
+      assert.deepEqual([moved!.width, moved!.height].map(Math.round), [box!.width, box!.height].map(Math.round), "the frame playing does not grow out of the strip");
+      await page.mouse.move(2, 2);
       const f = await page.evaluate(() => {
         const cards = [...document.querySelectorAll(".home .cards .tcard")] as HTMLElement[];
         const page = getComputedStyle(document.body).backgroundColor;
         return {
           cards: cards.length,
           holes: cards.filter((c) => getComputedStyle(c, "::before").content !== "none" && getComputedStyle(c, "::after").content !== "none").length,
-          hole: getComputedStyle(cards[0], "::before").backgroundColor === page,
+          hole: getComputedStyle(cards[0], "::before").backgroundColor,
           film: getComputedStyle(cards[0]).backgroundColor, page,
           rows: new Set(cards.map((c) => Math.round(c.getBoundingClientRect().top))).size,
           gaps: cards.slice(1).filter((c, i) => Math.round(c.getBoundingClientRect().top) === Math.round(cards[i].getBoundingClientRect().top) && Math.round(c.getBoundingClientRect().left - cards[i].getBoundingClientRect().right) !== 0).length,
         };
       });
       assert.equal(f.holes, f.cards, "every frame carries its piece of the strip, holes top and bottom (or down the sides)");
-      assert.ok(f.hole, "the holes are the page's own colour, cut through the film");
       const lum = (c: string) => { const [r, g, b] = (c.match(/[\d.]+/g) || []).map(Number); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-      const apart = Math.abs(lum(f.film) - lum(f.page));
-      assert.ok(apart > 18, `the film stands off the page, never a slab the colour of the ground (it is ${apart.toFixed(1)} apart)`);
+      // The holes are lighter than the film, so light comes through them: the page itself on paper, a lit grey on a dark page.
+      const lit = lum(f.hole) - lum(f.film);
+      assert.ok(lit > 40, `light comes through the holes (they are ${lit.toFixed(1)} lighter than the film)`);
+      if (scheme === "light") assert.equal(f.hole, f.page, "on paper the holes are the paper, cut through the film");
+      else assert.ok(lum(f.film) < lum(f.page), "on a dark page the film is darker than the page, never a grey slab");
       assert.equal(f.gaps, 0, "frames side by side join into one strip");
       if (width === 390) assert.equal(f.rows, f.cards, "on a phone the strip runs down, one frame under the other");
       assert.deepEqual(errors, []);

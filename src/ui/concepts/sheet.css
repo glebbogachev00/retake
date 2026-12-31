@@ -63,9 +63,12 @@ html[data-concept="sheet"] .home .card .rt-quiet { font-size:14px; font-weight:6
 
 /* the stamp: one ink, a little crooked, on a real verdict only */
 html[data-concept="sheet"] .sh-stamp { --sh-ink:var(--ink); order:-2; display:inline-flex; flex-direction:column; align-items:center; margin:0 0 18px 2px; padding:8px 14px 6px; color:var(--sh-ink); border:2.5px solid var(--sh-ink); outline:1.25px solid var(--sh-ink); outline-offset:2.5px; border-radius:5px; font:800 22px/0.95 "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", var(--sans); letter-spacing:.07em; text-transform:uppercase; transform:rotate(-3.5deg); opacity:.9; mix-blend-mode:multiply; pointer-events:none; }
-html[data-concept="sheet"] .sh-stamp small { margin-top:5px; font:600 8.5px/1.2 var(--mono); letter-spacing:.12em; }
+
 html[data-concept="sheet"] .sh-stamp.broke { --sh-ink:var(--fail); }
 html[data-concept="sheet"] .sh-stamp.different { --sh-ink:var(--amber-ink); }
+html[data-concept="sheet"] .sh-stamp.fixed { --sh-ink:var(--pass); }
+html[data-concept="sheet"] .sh-stamp { padding:8px 14px 7px; }
+html[data-concept="sheet"] .home .sh-sub { order:-1; margin:14px 0 0; font-size:17px; line-height:1.45; color:var(--ink); }
 /* a run going: no verdict to stamp yet, only its label, pulsing while the run really goes */
 html[data-concept="sheet"] .sh-checking { align-self:flex-start; margin:0 0 16px; padding:5px 10px 4px; border:1.5px solid var(--amber-ink); border-radius:4px; color:var(--amber-ink); font:700 11px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; animation:sh-pulse 1.6s ease-in-out infinite; }
 @keyframes sh-pulse { 50% { opacity:.4; } }
@@ -79,15 +82,19 @@ html[data-concept="sheet"] .home .ins-row:last-of-type { border-bottom:1px solid
 html[data-concept="sheet"] .home .ins-row .mk.chg { color:var(--amber-ink); }
 
 /* ---------- the spec plate: an ink bar, then one ruled row per number ---------- */
-html[data-concept="sheet"] .home [data-part="marks"] { display:block; margin:0; padding:0; border:1.5px solid var(--ink); border-bottom:0; border-radius:4px 4px 0 0; background:var(--panel); overflow:hidden; }
-html[data-concept="sheet"] .home [data-part="marks"]::before { content:"Specs"; display:block; padding:8px 14px; background:var(--ink); color:var(--on-ink); font:700 11px/1.4 var(--mono); letter-spacing:.16em; text-transform:uppercase; }
+html[data-concept="sheet"] .home [data-part="marks"] { display:block; margin:0; padding:0; border:1.5px solid var(--plate-edge); border-bottom:0; border-radius:4px 4px 0 0; background:var(--panel); overflow:hidden; }
+html[data-concept="sheet"] .home [data-part="marks"]::before { content:"Specs"; display:block; padding:8px 14px; background:var(--film); color:var(--film-ink); font:700 11px/1.4 var(--mono); letter-spacing:.16em; text-transform:uppercase; }
 html[data-concept="sheet"] .home [data-part="marks"] > div, html[data-concept="sheet"] .home .check .ins-reads > div { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:12px; margin:0; padding:9px 14px; border-top:1px solid var(--line-dark); }
 html[data-concept="sheet"] .home [data-part="marks"] > div:first-child { border-top:0; }
 html[data-concept="sheet"] .home [data-part="marks"] dt, html[data-concept="sheet"] .home .check dt { font:500 11px/1.5 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
 html[data-concept="sheet"] .home [data-part="marks"] dd, html[data-concept="sheet"] .home .ins.has-problem [data-part="marks"] dd, html[data-concept="sheet"] .home .check dd, html[data-concept="sheet"] .home .ins-reads.one dd { margin:0; font:600 14px/1.5 var(--mono); color:var(--ink); text-align:right; font-variant-numeric:tabular-nums; }
-html[data-concept="sheet"] .home [data-part="marks"] > div.sh-n0 dd { color:var(--faint); }
+html[data-concept="sheet"] .home [data-part="marks"] > div.sh-n0 { display:none; }
+html[data-concept="sheet"] .home [data-part="marks"] > div { border-top:0; }
+html[data-concept="sheet"] .home [data-part="marks"] > div:not(.sh-n0) ~ div { border-top:1px solid var(--line-dark); }
+html[data-concept="sheet"] .home [data-part="marks"] > div.sh-diff dt { font-size:0; }
+html[data-concept="sheet"] .home [data-part="marks"] > div.sh-diff dt::before { content:"Looks different"; font-size:11px; }
 html[data-concept="sheet"] .home [data-part="marks"] > div.sh-broke dd { color:var(--fail); }
-html[data-concept="sheet"] .home .check { display:block; margin:0; padding:0 0 14px; min-height:0; border:1.5px solid var(--ink); border-top:1px solid var(--line-dark); border-radius:0 0 4px 4px; background:var(--panel); }
+html[data-concept="sheet"] .home .check { display:block; margin:0; padding:0 0 14px; min-height:0; border:1.5px solid var(--plate-edge); border-top:1px solid var(--line-dark); border-radius:0 0 4px 4px; background:var(--panel); }
 html[data-concept="sheet"] .home .check .ins-reads { display:block; margin:0; padding:0; border:0; }
 html[data-concept="sheet"] .home .check .ins-reads > div:first-child { border-top:0; }
 html[data-concept="sheet"] .home .ins-again { margin:4px 14px 0; }
@@ -105,17 +112,18 @@ html[data-concept="sheet"] .home .ins-what-now a { color:var(--ink); text-decora
 html[data-concept="sheet"] .home .ins-run .ins-v { margin:12px 0 0; font:500 12px/1.6 var(--mono); color:var(--muted); }
 html[data-concept="sheet"] .home .ins-run .ins-bar { height:4px; border-radius:0; background:var(--line); margin:10px 0 30px; }
 html[data-concept="sheet"][data-run="working"] .home [data-part="marks"]::before { content:"Last run"; }
-html[data-concept="sheet"][data-run="working"] .home [data-part="marks"] { border-bottom:1.5px solid var(--ink); border-radius:4px; }
+html[data-concept="sheet"][data-run="working"] .home [data-part="marks"] { border-bottom:1.5px solid var(--plate-edge); border-radius:4px; }
 html[data-concept="sheet"] .home .ins-rest .ins-bar { display:none; }
 html[data-concept="sheet"] .home .ins-vandal { margin:16px 0 0; }
 
 
 /* ---------- the run: named variants, each with its specs ---------- */
-html[data-concept="sheet"] .home .main [data-part="run"] > .gh, html[data-concept="sheet"] .home .gh { border-bottom:1.5px solid var(--ink); font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--ink); padding:4px 0 10px; }
+html[data-concept="sheet"] .home .main [data-part="run"] > .gh, html[data-concept="sheet"] .home .gh { border-bottom:1px solid var(--line-dark); font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--ink); padding:4px 0 10px; }
 html[data-concept="sheet"] .home .gh .gx { font:inherit; letter-spacing:inherit; }
 /* the time is said once, on the plate: the run is named only as the run */
 html[data-concept="sheet"] .home .main [data-part="run"] > .gh > span:first-child { font-size:0; }
 html[data-concept="sheet"] .home .main [data-part="run"] > .gh > span:first-child::before { content:"The run"; font-size:11px; }
+html[data-concept="sheet"] .home .main [data-part="run"] > .gh::after { display:none; }
 html[data-concept="sheet"] .home .day { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); border-bottom:0; padding:30px 0 0; }
 html[data-concept="sheet"] .home .day::before { content:"[ "; color:var(--faint); }
 html[data-concept="sheet"] .home .day::after { content:" ]"; color:var(--faint); }
@@ -124,23 +132,24 @@ html[data-concept="sheet"] .home .day::after { content:" ]"; color:var(--faint);
    bottom edge (its ::before and ::after), so a row of cards side by side is one strip at any width, and the rows
    lie on the sheet like strips on a contact sheet. The holes are cut out of the film: they are the page's own
    colour. On a dark page the film is lifted off the ground and edged, so it reads as film, never as a slab. */
-html[data-concept="sheet"] .home .cards {
-  --film:#1e1f1b; --film-edge:transparent; --film-frame:#2a2b26; --film-ink:#f3f2ea; --film-muted:#a6a59a; --film-faint:#64635a;
-  --film-rule:rgba(255,255,255,.16); --film-fail:#f0735a; --film-chg:#e8b04b; --hole:var(--paper);
-  column-gap:0; row-gap:20px; padding-top:16px; }
-@media (prefers-color-scheme: dark) { html[data-concept="sheet"]:not([data-theme="light"]) .home .cards { --film:#2b2a25; --film-edge:#3d3c35; --film-frame:#1a1a17; --film-ink:#ecebe3; --film-muted:#a19f94; --film-faint:#64635a; --film-rule:rgba(255,255,255,.13); } }
-html[data-concept="sheet"][data-theme="dark"] .home .cards { --film:#2b2a25; --film-edge:#3d3c35; --film-frame:#1a1a17; --film-ink:#ecebe3; --film-muted:#a19f94; --film-faint:#64635a; --film-rule:rgba(255,255,255,.13); }
-html[data-concept="sheet"] .home .tcard { --pad:0px; padding:30px 12px 30px; gap:12px; border-radius:0; background:var(--film); color:var(--film-ink); box-shadow:inset 0 1px 0 var(--film-edge), inset 0 -1px 0 var(--film-edge); }
+html[data-concept="sheet"] .home {
+  --film:#1e1f1b; --film-frame:#2a2b26; --film-ink:#f3f2ea; --film-muted:#a6a59a; --film-faint:#64635a;
+  --film-rule:rgba(255,255,255,.16); --film-fail:#f0735a; --film-chg:#e8b04b; --hole:var(--paper); --plate-edge:var(--ink); }
+/* dark: the stock darker than the page, and the light coming through its holes */
+@media (prefers-color-scheme: dark) { html[data-concept="sheet"]:not([data-theme="light"]) .home { --film:#0c0c0a; --film-frame:#1a1a17; --film-ink:#ecebe3; --film-muted:#a19f94; --film-faint:#5a5950; --film-rule:rgba(255,255,255,.12); --hole:#4a4840; --plate-edge:#3e3d36; } }
+html[data-concept="sheet"][data-theme="dark"] .home { --film:#0c0c0a; --film-frame:#1a1a17; --film-ink:#ecebe3; --film-muted:#a19f94; --film-faint:#5a5950; --film-rule:rgba(255,255,255,.12); --hole:#4a4840; --plate-edge:#3e3d36; }
+html[data-concept="sheet"] .home .cards { column-gap:0; row-gap:20px; padding-top:16px; }
+html[data-concept="sheet"] .home .tcard { --pad:0px; padding:30px 12px 30px; gap:12px; border-radius:0; background:var(--film); color:var(--film-ink); box-shadow:none; transform:none; }
 html[data-concept="sheet"] .home .tcard::before, html[data-concept="sheet"] .home .tcard::after {
-  content:""; position:absolute; left:4px; right:4px; height:9px; background:var(--hole); pointer-events:none;
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px space no-repeat;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px space no-repeat; }
+  content:""; position:absolute; left:0; right:0; height:9px; background:var(--hole); pointer-events:none;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px round no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px round no-repeat; }
 html[data-concept="sheet"] .home .tcard::before { top:10px; }
 html[data-concept="sheet"] .home .tcard::after { bottom:10px; }
 /* the frame: the picture, a hair inside the film; what broke is ringed red, what looks different amber */
 html[data-concept="sheet"] .home .tcard .tframe { border-radius:3px; background:var(--film-frame); box-shadow:none; }
 html[data-concept="sheet"] .home .tcard .pv { border-radius:3px; }
-html[data-concept="sheet"] .home .tcard.fail, html[data-concept="sheet"] .home .tcard.chg, html[data-concept="sheet"] .home .tcard.playing, html[data-concept="sheet"] .home .tcard.playing.fail, html[data-concept="sheet"] .home .tcard.playing.chg { background:var(--film); box-shadow:inset 0 1px 0 var(--film-edge), inset 0 -1px 0 var(--film-edge); }
+html[data-concept="sheet"] .home .tcard.fail, html[data-concept="sheet"] .home .tcard.chg, html[data-concept="sheet"] .home .tcard.playing, html[data-concept="sheet"] .home .tcard.playing.fail, html[data-concept="sheet"] .home .tcard.playing.chg { background:var(--film); box-shadow:none; transform:none; }
 html[data-concept="sheet"] .home .tcard.fail .tframe { box-shadow:0 0 0 2px var(--film-fail); }
 html[data-concept="sheet"] .home .tcard.chg .tframe { box-shadow:0 0 0 2px var(--film-chg); }
 html[data-concept="sheet"] .home .tcard.playing .tframe { box-shadow:0 0 0 2px var(--film-ink); }
@@ -150,6 +159,7 @@ html[data-concept="sheet"] .home .tcard.waiting { opacity:1; }
 html[data-concept="sheet"] .home .tcard.waiting > * { opacity:.5; }
 html[data-concept="sheet"] .home .tcard.waiting:hover > *, html[data-concept="sheet"] .home .tcard.waiting:focus-visible > * { opacity:1; }
 html[data-concept="sheet"] .home .tcard:focus-visible { outline:2px solid var(--amber); outline-offset:2px; }
+html[data-concept="sheet"] .home .tcard.playing { z-index:auto; }
 /* under each frame, its name and its specs, printed on the film's edge in monospace */
 html[data-concept="sheet"] .home .tcard .tbody { padding:0 2px; gap:3px; }
 html[data-concept="sheet"] .home .tcard .tt { font-size:15px; font-weight:700; letter-spacing:-.015em; color:var(--film-ink); }
@@ -174,16 +184,21 @@ html[data-concept="sheet"] .home .tcard .tmeta .sp::before { color:var(--film-fa
   /* before the run, only the three counts and Check again */
   html[data-concept="sheet"] .home .check .ins-reads, html[data-concept="sheet"] .home [data-part="marks"] > .sh-row { display:none; }
   html[data-concept="sheet"] .home .check { padding-top:14px; }
-  html[data-concept="sheet"] .home .card .btns, html[data-concept="sheet"] .home .ins.has-problem .card:has(.mk) .btns, html[data-concept="sheet"] .home .card:has(.mk) .btns { display:grid; grid-template-columns:auto auto; justify-content:start; gap:14px 22px; }
-  html[data-concept="sheet"] .home .card .btns > .rt-btn.go { grid-column:1 / -1; justify-self:start; }
+  html[data-concept="sheet"] .home .card .btns, html[data-concept="sheet"] .home .ins.has-problem .card:has(.mk) .btns, html[data-concept="sheet"] .home .card:has(.mk) .btns { display:flex; flex-wrap:wrap; align-items:center; gap:14px 22px; }
   /* the strip runs down the phone, one frame under the other, its holes along the sides */
   html[data-concept="sheet"] .home .cards { row-gap:0; }
-  html[data-concept="sheet"] .home .tcard { padding:18px 34px; box-shadow:inset 1px 0 0 var(--film-edge), inset -1px 0 0 var(--film-edge); }
-  html[data-concept="sheet"] .home .tcard.fail, html[data-concept="sheet"] .home .tcard.chg, html[data-concept="sheet"] .home .tcard.playing, html[data-concept="sheet"] .home .tcard.playing.fail, html[data-concept="sheet"] .home .tcard.playing.chg { box-shadow:inset 1px 0 0 var(--film-edge), inset -1px 0 0 var(--film-edge); }
-  html[data-concept="sheet"] .home .tcard::before, html[data-concept="sheet"] .home .tcard::after { top:4px; bottom:4px; left:auto; right:auto; width:9px; height:auto; -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='22'%3E%3Crect y='5' width='9' height='12' rx='2.2'/%3E%3C/svg%3E"); mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='22'%3E%3Crect y='5' width='9' height='12' rx='2.2'/%3E%3C/svg%3E"); -webkit-mask-size:9px 22px; mask-size:9px 22px; -webkit-mask-repeat:no-repeat space; mask-repeat:no-repeat space; }
+  html[data-concept="sheet"] .home .tcard { padding:18px 34px; }
+  html[data-concept="sheet"] .home .tcard::before, html[data-concept="sheet"] .home .tcard::after { top:0; bottom:0; left:auto; right:auto; width:9px; height:auto; -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='22'%3E%3Crect y='5' width='9' height='12' rx='2.2'/%3E%3C/svg%3E"); mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='22'%3E%3Crect y='5' width='9' height='12' rx='2.2'/%3E%3C/svg%3E"); -webkit-mask-size:9px 22px; mask-size:9px 22px; -webkit-mask-repeat:no-repeat round; mask-repeat:no-repeat round; }
   html[data-concept="sheet"] .home .tcard::before { left:12px; }
   html[data-concept="sheet"] .home .tcard::after { right:12px; }
   html[data-concept="sheet"] .home .tcard:first-child { border-radius:4px 4px 0 0; }
   html[data-concept="sheet"] .home .tcard:last-child { border-radius:0 0 4px 4px; }
 }
-html[data-concept="sheet"] .home .side:has(.sh-stamp) .ins-none { display:none; }
+html[data-concept="sheet"] .home .side:has(.sh-stamp):not(:has(.sh-quiet)) .ins-none { display:none; }
+html[data-concept="sheet"] .home .side:has(.sh-quiet) .card .ct { display:none; }
+html[data-concept="sheet"] .home .side:has(.sh-quiet) .card { display:contents; }
+html[data-concept="sheet"] .home .side:has(.sh-quiet) .card > * { order:3; }
+html[data-concept="sheet"] .home .side:has(.sh-quiet) .card > .btns { margin-bottom:30px; }
+html[data-concept="sheet"] .home .side:has(.sh-quiet) .card > .sh-stamp { order:1; align-self:flex-start; }
+html[data-concept="sheet"] .home .side:has(.sh-quiet) .ins-none { order:2; margin:0; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; color:var(--ink); }
+@media (max-width: 600px) { html[data-concept="sheet"] .home .side:has(.sh-quiet) .ins-none { font-size:34px; } }
