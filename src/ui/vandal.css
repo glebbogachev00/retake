@@ -253,3 +253,8 @@ html[data-vd-top="centred"] .vd-head .vd-plate { align-self: center; width: 100%
 html[data-vd-top="centred"] .vd-head .vd-moves { justify-content: center; }
 html[data-vd-top="centred"] .vd-idle { text-align: center; display: flex; flex-direction: column; align-items: center; }
 html[data-vd-top="centred"] .vd-idle .vd-moves { justify-content: center; }
+
+/* Where it broke and what was pressed: Retake's focus brackets (brand.css), red and amber, in the same places. */
+.vd-where.rt-focus { border: 0; border-radius: 0; box-shadow: none; background: none; }
+.vd-press.rt-focus { animation: rt-focus-lock .16s cubic-bezier(.3,.7,.2,1) both; }
+.vd-press.rt-focus > b { border-color: var(--c); }

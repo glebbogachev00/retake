@@ -15,7 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { chromium, type Browser } from "playwright";
-import { earlierRounds, keptOf, listScreens, markOpened, readLine, readPicks, readTaste, roundName, triedOf, verdictOf, whereItDiffers } from "../src/ui/prototype-tab.js";
+import { earlierRounds, keptOf, listScreens, markOpened, readLine, readPicks, readTaste, roundName, triedOf, verdictOf, howItDiffers, whereItDiffers } from "../src/ui/prototype-tab.js";
 import { appendTaste, tasteEntry } from "../src/prototype/taste.js";
 import { versionSteps } from "../src/prototype/open.js";
 import { WORDS, fixSpelling } from "../src/ui/spelling.js";
@@ -538,6 +538,14 @@ test("a version's picture shows where it differs from the current one", async ()
     assert.ok(f.w < 0.6, `zoomed in on it: ${f.w}`);
     assert.equal(await whereItDiffers(browser, cur, cur), null, "nothing differs: the whole picture");
     assert.equal(await whereItDiffers(browser, cur, all), null, "everything differs (a rebuild): the whole picture");
+    // The brackets: the panel that changed is one box; the same picture says it is the same; a rebuild has none.
+    const d = await howItDiffers(browser, cur, part);
+    assert.equal(d.same, false);
+    assert.equal(d.boxes.length, 1, JSON.stringify(d));
+    const b = { x: d.boxes[0].x * 1440, y: d.boxes[0].y * 900, w: d.boxes[0].w * 1440, h: d.boxes[0].h * 900 };
+    assert.ok(Math.abs(b.x - 1000) < 30 && Math.abs(b.y - 560) < 30 && Math.abs(b.w - 300) < 40 && Math.abs(b.h - 200) < 40, JSON.stringify(b));
+    assert.deepEqual(await howItDiffers(browser, cur, cur), { same: true, boxes: [] }, "the same picture: said so");
+    assert.deepEqual(await howItDiffers(browser, cur, all), { same: false, boxes: [] }, "a rebuild: no brackets");
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

@@ -207,3 +207,56 @@ window.retakeProject = {
   setInterval(() => { if (!document.hidden) ask(); }, 4000);
   addEventListener('focus', ask);
 })();
+
+/* The focus brackets (brand.css .rt-focus): one way Retake points at something, on every page.
+   retakeFocus.html(box, kind) is a bracket at a box given as parts of its picture (x, y, w, h from 0 to 1), for a
+   frame whose picture fills it; retakeFocus.over(img, box, kind) places one over a picture shown any way
+   (contained, cropped, letterboxed), scaled to the size it is drawn at, and again when that size changes. */
+window.retakeFocus = (function () {
+  const corners = '<b></b><b></b><b></b><b></b>';
+  const cls = (kind, small) => 'rt-focus' + (kind === 'broke' ? ' broke' : '') + (small ? ' small' : '');
+  const pct = (v) => (Math.round(v * 100000) / 1000) + '%';
+  const html = (b, kind, small) => `<i class="${cls(kind, small)}" style="left:${pct(b.x)};top:${pct(b.y)};width:${pct(b.w)};height:${pct(b.h)}" aria-hidden="true">${corners}</i>`;
+  // Where the picture is drawn inside its own box, for object-fit fill, contain and cover and its position.
+  function drawn(img) {
+    const W = img.clientWidth, H = img.clientHeight, nw = img.naturalWidth, nh = img.naturalHeight;
+    if (!W || !H || !nw || !nh) return null;
+    const cs = getComputedStyle(img), fit = cs.objectFit;
+    let w = W, h = H;
+    if (fit === 'contain' || fit === 'scale-down') { const k = Math.min(W / nw, H / nh); w = nw * k; h = nh * k; }
+    else if (fit === 'cover') { const k = Math.max(W / nw, H / nh); w = nw * k; h = nh * k; }
+    else if (fit === 'none') { w = nw; h = nh; }
+    const pos = (cs.objectPosition || '50% 50%').split(/\s+/).map((v) => (/%$/.test(v) ? parseFloat(v) / 100 : NaN));
+    const fx = Number.isFinite(pos[0]) ? pos[0] : 0.5, fy = Number.isFinite(pos[1]) ? pos[1] : 0.5;
+    return { x: img.offsetLeft + (W - w) * fx, y: img.offsetTop + (H - h) * fy, w, h };
+  }
+  const placed = new WeakMap();
+  function over(img, boxes, kind) {
+    const list = Array.isArray(boxes) ? boxes : [boxes];
+    const host = img.parentElement;
+    if (!host || !list.length) return;
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    let once = false;
+    const draw = () => {
+      // It locks on once; a resize only moves it.
+      const again = once; once = true;
+      for (const e of placed.get(img) || []) e.remove();
+      const r = drawn(img);
+      if (!r) return;
+      const els = list.map((b) => {
+        const t = document.createElement('template');
+        t.innerHTML = html({ x: 0, y: 0, w: 0, h: 0 }, b.kind || kind, r.w < 260);
+        const e = t.content.firstChild;
+        e.style.left = (r.x + b.x * r.w) + 'px'; e.style.top = (r.y + b.y * r.h) + 'px';
+        e.style.width = (b.w * r.w) + 'px'; e.style.height = (b.h * r.h) + 'px';
+        if (again) e.style.animation = 'none';
+        host.appendChild(e);
+        return e;
+      });
+      placed.set(img, els);
+    };
+    if (img.complete && img.naturalWidth) draw(); else img.addEventListener('load', draw, { once: true });
+    if (window.ResizeObserver) new ResizeObserver(() => draw()).observe(img);
+  }
+  return { html, over, drawn };
+})();

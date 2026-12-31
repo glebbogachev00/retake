@@ -903,6 +903,11 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
 .head .check { display:block; margin-top:8px; }
 .rtop { justify-content:flex-start; gap:40px; }
 @media (max-width: 600px) { .col, .col.wide, .add { padding-top:32px; } .add { margin-top:0; } }
+
+/* Retake points with its focus brackets (brand.css): the region that looks different, on a film frame, a test's
+   picture and its close-up, in amber; what broke in red. */
+.pv .bx.rt-focus, .shot .bx.rt-focus { outline:0; border-radius:0; }
+.crop .mark.rt-focus { border:0; border-radius:0; background:none; }
 </style>
 </head>
 <body>
@@ -1393,13 +1398,13 @@ function pv(pic, cls = '', tileKind = 'night') {
     if (a >= R) { const iw = a / R * 100, off = (iw - 100) / 2; return `left:${(b.x * iw - off).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.width * iw).toFixed(2)}%;height:${(b.height * 100).toFixed(2)}%`; }
     const ih = R / a * 100; return `left:${(b.x * 100).toFixed(2)}%;top:${(b.y * ih).toFixed(2)}%;width:${(b.width * 100).toFixed(2)}%;height:${(b.height * ih).toFixed(2)}%`;
   };
-  return `<span class="pv${pic.mark === 'fail' ? ' fail' : ''}${cls ? ' ' + cls : ''}" aria-hidden="true" data-tile="${tileKind}"><img loading="lazy" decoding="async" src="${esc(pic.src)}" alt="" data-alt="${esc((pic.alts || []).join(' '))}">${(pic.boxes || []).map(b => `<i class="bx" style="${box(b)}"></i>`).join('')}</span>`;
+  return `<span class="pv${pic.mark === 'fail' ? ' fail' : ''}${cls ? ' ' + cls : ''}" aria-hidden="true" data-tile="${tileKind}"><img loading="lazy" decoding="async" src="${esc(pic.src)}" alt="" data-alt="${esc((pic.alts || []).join(' '))}">${(pic.boxes || []).map(b => `<i class="bx rt-focus${pic.mark === 'fail' ? ' broke' : ''}${cls === 'big' ? '' : ' small'}" style="${box(b)}"><b></b><b></b><b></b><b></b></i>`).join('')}</span>`;
 }
 /** The full frame, with its boxes. */
 function bigShot(pic, alt, cls = 'shot') {
   if (!pic || !pic.src) return '';
   const pct = v => (v * 100).toFixed(2) + '%';
-  return `<div class="${cls}"><img src="${esc(pic.src)}" alt="${esc(alt || '')}" data-alt="${esc((pic.alts || []).join(' '))}">${(pic.boxes || []).map(b => `<i class="bx" style="left:${pct(b.x)};top:${pct(b.y)};width:${pct(b.width)};height:${pct(b.height)}"></i>`).join('')}</div>`;
+  return `<div class="${cls}"><img src="${esc(pic.src)}" alt="${esc(alt || '')}" data-alt="${esc((pic.alts || []).join(' '))}">${(pic.boxes || []).map(b => `<i class="bx rt-focus${pic.mark === 'fail' ? ' broke' : ''}" style="left:${pct(b.x)};top:${pct(b.y)};width:${pct(b.width)};height:${pct(b.height)}"><b></b><b></b><b></b><b></b></i>`).join('')}</div>`;
 }
 const ICO = {
   // A run of checks (any run, at night or by Check again): ticked lines, never a moon.
@@ -2262,7 +2267,7 @@ function closeup(C, room = 720) {
     const cw = s.crop.width * s.width, ch = s.crop.height * s.height;
     let k = Math.min(1, W / cw); if (ch * k > 480) k = 480 / ch;
     const img = `<img src="${esc(s.src)}" alt="" style="width:${s.width * k}px;left:${-s.crop.x * s.width * k}px;top:${-s.crop.y * s.height * k}px">`;
-    const boxes = s.boxes.map(b => `<span class="mark" style="left:${(b.x - s.crop.x) * s.width * k - 4}px;top:${(b.y - s.crop.y) * s.height * k - 3}px;width:${b.width * s.width * k + 8}px;height:${b.height * s.height * k + 6}px"></span>`).join('');
+    const boxes = s.boxes.map(b => `<span class="mark rt-focus" style="left:${(b.x - s.crop.x) * s.width * k - 4}px;top:${(b.y - s.crop.y) * s.height * k - 3}px;width:${b.width * s.width * k + 8}px;height:${b.height * s.height * k + 6}px"><b></b><b></b><b></b><b></b></span>`).join('');
     return `<figure class="crop-fig"><figcaption>${word}</figcaption><div class="crop" style="width:${cw * k}px;height:${ch * k}px">${img}${boxes}</div></figure>`;
   };
   return `<div class="crops">${side(C.before, 'Normal')}${side(C.after, 'Now')}</div>`;

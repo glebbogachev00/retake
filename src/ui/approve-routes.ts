@@ -47,7 +47,7 @@ function view(i: Item) {
     id: i.id, title: i.title, short: i.short ?? shortOf(i.title), what: i.what, look: i.look, made: i.made,
     media: i.media.map((m) => ({
       src: fileUrl(i.id, m.file), kind: mediaKind(m.file), caption: m.caption ?? null, file: m.file,
-      still: m.still ? fileUrl(i.id, m.still) : null, poster: m.poster ? fileUrl(i.id, m.poster) : null, url: m.url ?? null, width: m.width ?? null,
+      still: m.still ? fileUrl(i.id, m.still) : null, poster: m.poster ? fileUrl(i.id, m.poster) : null, url: m.url ?? null, width: m.width ?? null, mark: m.mark ?? null,
     })),
     ask: i.ask ?? null, decision: i.decision ? { ...i.decision, pictures: (i.decision.pictures ?? []).map((f) => fileUrl(i.id, f)) } : null, project: i.project ?? null, release: i.release ?? null,
     firstLook: i.firstLook ?? null,

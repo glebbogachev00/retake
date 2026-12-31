@@ -24,7 +24,7 @@ import { VERSION } from "../src/paths.js";
 process.env.RETAKE_MODEL = "none";
 const REPO = path.join(import.meta.dirname, "..");
 const UI = path.join(REPO, "src", "ui");
-const PORT = 4477;
+const PORT = Number(process.env.APPROVE_GATE_TEST_PORT) || 4477;
 
 function workspace() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "retake-gate-test-"));
@@ -51,6 +51,16 @@ function fakeShooter(next: () => Buffer, calls: string[] = []): Shooter {
 }
 
 // ---------- 1. pictures without recording ----------
+
+test("a mark on a still is kept as parts of its picture: from the page's pixels at that width, or given as parts; one outside is refused", async () => {
+  const root = workspace();
+  const shoot: Shooter = async ({ out, width, height }) => { fs.writeFileSync(out, picture(width, height, [240, 240, 240])); return { title: "Rooms" }; };
+  const { item } = await layOut(root, { title: "Rooms: the chips", what: "Rooms has chips for size.", media: [{ url: "localhost:4999/rooms", width: 1440, mark: { x: 360, y: 90, w: 144, h: 45 } }, { url: "localhost:4999/rooms", width: 390, mark: { x: 0.1, y: 0.2, w: 0.3, h: 0.1, kind: "broke" } }] }, { shoot });
+  assert.deepEqual(item.media[0].mark, { x: 0.25, y: 0.1, w: 0.1, h: 0.05 });
+  assert.deepEqual(item.media[1].mark, { x: 0.1, y: 0.2, w: 0.3, h: 0.1, kind: "broke" });
+  assert.deepEqual(getItem(root, item.id)!.media[0].mark, { x: 0.25, y: 0.1, w: 0.1, h: 0.05 }, "kept in the item");
+  await assert.rejects(layOut(root, { title: "Rooms: off", what: "x", media: [{ url: "localhost:4999/rooms", width: 1440, mark: { x: 1500, y: 0, w: 10, h: 10 } }] }, { shoot }), /outside its picture/);
+});
 
 test("a still can be taken with the Mac in dark: the shooter is told, the caption says so, and it is kept apart from the light one", async () => {
   const root = workspace();

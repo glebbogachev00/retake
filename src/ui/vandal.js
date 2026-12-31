@@ -116,7 +116,7 @@
     const shape = c.width && c.height ? ` style="aspect-ratio:${c.width} / ${c.height}"` : '';
     return `<span class="${['vd-frm', f && 'framed'].filter(Boolean).join(' ')}"${shape}><img class="vd-still" alt="" src="${src}"${c.width ? ` width="${Math.round(c.width / 2)}" height="${Math.round(c.height / 2)}"` : ''}${fit}>`
       // The click: corner brackets snap around what was pressed, on the moment (Balanced, the brand board's pick).
-      + made + (wh ? `<i class="vd-where" style="${at(wh)}" aria-hidden="true"></i>` : '') + (p ? `<i class="vd-press" style="${at(p)}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '') + '</span>';
+      + made + (wh ? `<i class="vd-where rt-focus broke" style="${at(wh)}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '') + (p ? `<i class="vd-press rt-focus" style="${at(p)}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '') + '</span>';
   }
   /** A finding's pictures: with the seconds before it kept, "Before" and "When it broke" side by side at one
       height, so the difference shows without playing anything; else its one screenshot. Clicking, or Enter,

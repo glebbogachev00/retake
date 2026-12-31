@@ -926,7 +926,9 @@ function frames(i) {
       if (!fail.hidden) fail.firstChild.textContent = d.status;
       for (const m of d.marks || []) {
         const e = document.createElement('span');
-        e.className = (m.gap ? 'ghost ' : 'bracket ') + (d.tone || 'changed') + (m.main ? ' main' : '');
+        // What changed is pointed at with Retake's focus brackets (brand.css); what is missing keeps its words.
+        e.className = (m.gap ? 'ghost ' : 'bracket rt-focus ') + (d.tone || 'changed') + (m.main ? ' main' : '');
+        if (!m.gap) e.innerHTML = '<b></b><b></b><b></b><b></b>';
         const z = d.spot && d.spot.zoom;
         if (z && m.width) e.style.setProperty('--at', Math.max(1, (z.x - m.x) * 100) + '%');
         if (m.gap) { const t = document.createElement('span'); t.className = 'gaplabel'; t.textContent = 'Missing here'; e.appendChild(t); }
@@ -1244,6 +1246,7 @@ main{margin:0 auto;width:min(var(--wrap),calc(100% - 56px));padding:clamp(18px,3
 .bracket{position:absolute;pointer-events:none;border:2px solid var(--amber);border-radius:7px;z-index:3}.bracket.pass{border-color:var(--pass)}.bracket.fail{border-color:var(--fail)}
 /* Over the app's own (light) picture, so in the light theme's colours whatever the page's theme. */
 .bracket.main.pass{background:rgba(93,111,72,.18)}
+.bracket.rt-focus,.bracket.rt-focus.main.pass{border:0;border-radius:0;background:none}.bracket.rt-focus.fail{--c:var(--fail)}.bracket.rt-focus.pass{--c:var(--pass)}
 .addlabel{position:absolute;left:var(--at,10%);top:0;transform:translateY(-118%);padding:0 5px;border-radius:3px;background:#fffefa;color:#4a5c37;font:650 10px/1.3 var(--sans);letter-spacing:.01em;white-space:nowrap}.addlabel.right,.addlabel.left,.addlabel.inside{top:50%;transform:translateY(-50%)}.addlabel.right{left:calc(100% + 6px)}.addlabel.left{left:auto;right:calc(100% + 6px)}.addlabel.inside{left:auto;right:4px}.bracket.main.fail{background:rgba(181,67,47,.10)}
 .ghost{position:absolute;pointer-events:none;z-index:3;border:1.5px dashed #b5432f;border-radius:6px;background:rgba(181,67,47,.09);display:flex;align-items:center;padding-left:var(--at,10%)}
 .ghost:not(.fail){border-color:#8a601e;background:rgba(221,165,71,.12)}

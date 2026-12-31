@@ -485,7 +485,12 @@ function drawStage(r, id) {
     return;
   }
   const v = r.versions.find((x) => x.id === id) || r.versions[0];
-  st.innerHTML = picOf(r, v, { whole: true }) + `<p class="say">${r.url ? 'This app opens in its own window to switch its layouts: Test live opens it there.' : `Nothing is running at ${esc(hostOf(r.away))}, so only its pictures can be shown.`}</p>`;
+  // Its picture as its own window draws it; where it differs from Current, Retake's focus brackets; when it
+  // doesn't differ at all, that is said plainly instead of showing the same picture as if it were new.
+  const same = v.id !== 'current' && v.differs && v.differs.same;
+  st.innerHTML = picOf(r, v, { whole: true }) + `<p class="say">${same ? `${esc(v.name)} looks the same as Current here: the app doesn’t draw it differently yet. ` : ''}${r.url ? 'This app opens in its own window to switch its layouts: Test live opens it there.' : `Nothing is running at ${esc(hostOf(r.away))}, so only its pictures can be shown.`}</p>`;
+  const im = st.querySelector('.pic img');
+  if (im && v.id !== 'current' && v.differs && v.differs.boxes && v.differs.boxes.length && window.retakeFocus) retakeFocus.over(im, v.differs.boxes);
 }
 addEventListener('message', (e) => { if (e.data && e.data.kind === 'retake:escape' && view.live) stopLive(); });
 

@@ -20,7 +20,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import type { Browser } from "playwright";
-import { addItem, checkWords, getItem, keptStill, mediaKind, patchItem, type FirstLook, type GivenItem, type GivenMedia, type Item, type NewMedia } from "./store.js";
+import { addItem, checkWords, getItem, keptStill, markOf, mediaKind, patchItem, type FirstLook, type GivenItem, type GivenMedia, type GivenMark, type Item, type Mark, type NewMedia } from "./store.js";
 import { decodePng, pictureDiff } from "../watch/compare.js";
 import { hostName, isLocalHost, isTestSpace, originOf } from "../watch/spaces.js";
 
@@ -89,6 +89,18 @@ const slugUrl = (url: string) => {
   try { const u = new URL(url); return (u.pathname.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "home").slice(0, 40); } catch { return "page"; }
 };
 
+/** A mark as parts of its picture: given in the picture's (or the page's) own pixels, or already as parts of it.
+    One that is neither is refused, in a sentence. */
+function toMark(g: GivenMark, width: number, height: number): Mark {
+  const v = [g.x, g.y, g.w, g.h].map(Number);
+  if (v.some((n) => !Number.isFinite(n) || n < 0)) throw new Error("A mark is a box: x, y, w and h, in the picture's own pixels (or as parts of it, from 0 to 1).");
+  const parts = v.every((n) => n <= 1);
+  if (!parts && !(width > 0 && height > 0)) throw new Error("Give that mark as parts of the picture (x, y, w and h from 0 to 1): its size is not known.");
+  const m = markOf(parts ? { x: v[0], y: v[1], w: v[2], h: v[3], kind: g.kind } : { x: v[0] / width, y: v[1] / height, w: v[2] / width, h: v[3] / height, kind: g.kind });
+  if (!m) throw new Error("That mark is outside its picture.");
+  return m;
+}
+
 /** Is the first-time look to be asked for at all? RETAKE_MODEL=none says no; an injected reader always says yes. */
 const looking = (read?: Reader) => !!read || process.env.RETAKE_MODEL !== "none";
 
@@ -130,11 +142,18 @@ export async function layOut(root: string, input: AgentItem, o: { now?: Date; sh
         if (kept) {
           try { differs = pictureDiff(decodePng(fs.readFileSync(kept.path)), decodePng(fs.readFileSync(out))).changed; } catch { differs = true; }
         }
-        media.push({ path: out, caption, url, width, ...(scheme ? { scheme } : {}), ...(kept && differs ? { kept: { path: kept.path, approved: kept.at } } : {}) });
+        const mark = m.mark ? toMark(m.mark, width, height) : null;
+        media.push({ path: out, caption, url, width, ...(scheme ? { scheme } : {}), ...(mark ? { mark } : {}), ...(kept && differs ? { kept: { path: kept.path, approved: kept.at } } : {}) });
         continue;
       }
       const src = path.resolve(m.path!);
       const entry: NewMedia = { path: src, caption: m.caption };
+      if (m.mark) {
+        let size: { width: number; height: number } | null = null;
+        try { if (/\.png$/i.test(src)) size = decodePng(fs.readFileSync(src)); } catch { /* not readable as a PNG */ }
+        const mark = toMark(m.mark, size?.width ?? 0, size?.height ?? 0);
+        if (mark) entry.mark = mark;
+      }
       // A page is shown as a still of it, a video by its first frame: the page stays light and quick.
       const isDir = fs.existsSync(src) && fs.statSync(src).isDirectory();
       const kind = isDir ? "page" : mediaKind(src);

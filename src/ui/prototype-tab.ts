@@ -138,7 +138,7 @@ export function triedOf(p: Prototype, watchDir: string): string | null {
 /** `focus`: where on its picture the version differs from the current one, as a part of the picture (0 to 1,
     `w` its width and height alike, so it keeps the picture's shape); null to show the whole picture. */
 export type Focus = { x: number; y: number; w: number };
-export type Still = { id: string; name: string; idea: string; card: string; still: string | null; focus?: Focus | null; try?: string; spectrum?: string };
+export type Still = { id: string; name: string; idea: string; card: string; still: string | null; focus?: Focus | null; differs?: Differs | null; try?: string; spectrum?: string };
 
 /** What a round kept: a whole version (its frame says so), part of one ("the camera's left side"), or
     something that is no version at all ("the stepper on the right and the bar at the bottom"). */
@@ -304,6 +304,50 @@ export async function whereItDiffers(browser: import("playwright").Browser, a: s
   } finally { await ctx.close().catch(() => {}); }
 }
 
+/** Where a layout's still differs from the current one's, as boxes to bracket (parts of the picture, 0 to 1): the
+    nearby changes merged, the biggest three. `same` when nothing differs at all; no boxes when most of it does. */
+export type Differs = { same: boolean; boxes: { x: number; y: number; w: number; h: number }[] };
+export async function howItDiffers(browser: import("playwright").Browser, a: string, b: string): Promise<Differs> {
+  const ctx = await browser.newContext();
+  try {
+    const page = await ctx.newPage();
+    const src = (f: string) => "data:image/jpeg;base64," + fs.readFileSync(f).toString("base64");
+    return await page.evaluate(`(async ([A, B]) => {
+      const load = (s) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = s; });
+      const [ia, ib] = await Promise.all([load(A), load(B)]);
+      const W = 160, H = 100;
+      const px = (img) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(img, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
+      const da = px(ia), db = px(ib), on = new Uint8Array(W * H);
+      let total = 0;
+      for (let i = 0; i < W * H; i++) { const d = Math.abs(da[i * 4] - db[i * 4]) + Math.abs(da[i * 4 + 1] - db[i * 4 + 1]) + Math.abs(da[i * 4 + 2] - db[i * 4 + 2]); if (d > 40) { on[i] = 1; total++; } }
+      if (total < 8) return { same: true, boxes: [] };
+      // Nearby changes are one: grown by four cells, each region's box, the biggest three by what changed in them.
+      const R = 4, grown = new Uint8Array(W * H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (on[y * W + x]) for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < H) grown[Y * W + X] = 1; }
+      const seen = new Uint8Array(W * H), regions = [];
+      for (let s = 0; s < W * H; s++) {
+        if (!grown[s] || seen[s]) continue;
+        const q = [s]; seen[s] = 1; let n = 0, x0 = W, y0 = H, x1 = -1, y1 = -1;
+        while (q.length) { const i = q.pop(), x = i % W, y = (i - x) / W; if (on[i]) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+          for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1]) if (j >= 0 && grown[j] && !seen[j]) { seen[j] = 1; q.push(j); } }
+        if (n) regions.push({ n, x0, y0, x1: x1 + 1, y1: y1 + 1 });
+      }
+      const area = regions.reduce((a, r) => a + (r.x1 - r.x0) * (r.y1 - r.y0), 0) / (W * H);
+      if (area > 0.5) return { same: false, boxes: [] };
+      const r3 = (v) => Math.round(v * 1000) / 1000;
+      const boxes = regions.sort((a, b) => b.n - a.n).slice(0, 3).map((r) => ({ x: r3(r.x0 / W), y: r3(r.y0 / H), w: r3((r.x1 - r.x0) / W), h: r3((r.y1 - r.y0) / H) }));
+      return { same: false, boxes };
+    })(${JSON.stringify([src(a), src(b)])})`) as Differs;
+  } finally { await ctx.close().catch(() => {}); }
+}
+/** The boxes worked out for a layout, when they are newer than its picture and the current one's. */
+function differsOf(outRoot: string, abs: string, id: string): Differs | undefined {
+  if (id === "current") return undefined;
+  const dir = stillsDir(outRoot, abs), f = path.join(dir, `${id}.differs.json`);
+  if (mtime(f) < Math.max(mtime(path.join(dir, `${id}.jpg`)), mtime(path.join(dir, "current.jpg")))) return undefined;
+  try { return JSON.parse(fs.readFileSync(f, "utf8")) as Differs; } catch { return undefined; }
+}
+
 let shooting: Promise<void> | null = null;
 /** Take what is missing, one screen after another, in one headless browser. The page shows each as it lands.
     Then, for each version, where its picture differs from the current one's. */
@@ -326,6 +370,8 @@ function shoot(outRoot: string, todo: { abs: string; url: string; ids: string[];
             await page.goto(t.url, { waitUntil: "load", timeout: 20_000 });
             // The picture is taken once the version has drawn itself: its own look switched on, and the
             // page gone quiet (nothing added or changed for a second), not after a guessed time.
+            // An app that switches only in its own window hears the switch as that window's switcher says it.
+            await page.evaluate((v) => { try { dispatchEvent(new CustomEvent("retake:version", { detail: v })); } catch { /* no events */ } }, id).catch(() => {});
             if (id !== "current") await page.waitForFunction((v) => document.documentElement.dataset.concept === v, id, { timeout: 10_000 }).catch(() => {});
             // Its pictures loaded, and nothing still fading or moving in.
             await page.waitForFunction(() => [...document.images].every((i) => i.complete) && document.getAnimations().every((a) => a.playState !== "running" || (a.effect?.getTiming().iterations ?? 1) === Infinity), null, { timeout: 12_000 }).catch(() => {});
@@ -348,9 +394,15 @@ function shoot(outRoot: string, todo: { abs: string; url: string; ids: string[];
         const cur = path.join(dir, "current.jpg");
         for (const id of t.all.filter((x) => x !== "current")) {
           const f = path.join(dir, `${id}.jpg`);
-          if (!mtime(cur) || !mtime(f) || focusOf(outRoot, t.abs, id) !== undefined) continue;
-          try { fs.writeFileSync(path.join(dir, `${id}.focus.json`), JSON.stringify({ focus: await whereItDiffers(browser, cur, f) })); }
-          catch { /* its picture shows whole */ }
+          if (!mtime(cur) || !mtime(f)) continue;
+          if (focusOf(outRoot, t.abs, id) === undefined) {
+            try { fs.writeFileSync(path.join(dir, `${id}.focus.json`), JSON.stringify({ focus: await whereItDiffers(browser, cur, f) })); }
+            catch { /* its picture shows whole */ }
+          }
+          if (differsOf(outRoot, t.abs, id) === undefined) {
+            try { fs.writeFileSync(path.join(dir, `${id}.differs.json`), JSON.stringify(await howItDiffers(browser, cur, f))); }
+            catch { /* no brackets */ }
+          }
         }
       }
     } finally { await browser.close().catch(() => {}); }
@@ -383,10 +435,10 @@ export async function listScreens(root: string, outRoot: string, port: number, p
     const card = (id: string) => { const c = rawV[id]?.card; return typeof c === "string" ? c.replace(/\s+/g, " ").trim() : ""; };
     const versions = p.versions.map((v) => {
       const still = stillOf(outRoot, abs, v.id);
-      return { id: v.id, name: v.id === "current" ? "Current" : v.name, idea: idea(v.idea), card: card(v.id), still, focus: still ? focusOf(outRoot, abs, v.id) ?? null : null, try: v.try, ...(v.spectrum ? { spectrum: v.spectrum } : {}) };
+      return { id: v.id, name: v.id === "current" ? "Current" : v.name, idea: idea(v.idea), card: card(v.id), still, focus: still ? focusOf(outRoot, abs, v.id) ?? null : null, differs: still ? differsOf(outRoot, abs, v.id) ?? null : null, try: v.try, ...(v.spectrum ? { spectrum: v.spectrum } : {}) };
     });
     const missing = versions.filter((v) => !v.still).map((v) => v.id);
-    const unfocused = versions.some((v) => v.still && v.id !== "current" && focusOf(outRoot, abs, v.id) === undefined);
+    const unfocused = versions.some((v) => v.still && v.id !== "current" && (focusOf(outRoot, abs, v.id) === undefined || differsOf(outRoot, abs, v.id) === undefined));
     // Decided by a pick: notes alone, left in a review, go to the agent and leave the round waiting.
     const e = taste.find((x) => aboutFile(p, x, made) && (!x.round || x.lines.some((l) => l.startsWith("Kept: "))));
     const round = roundKey(p), verdict = e ? verdictOf(e, p, picks) : null, tried = triedOf(p, path.join(outRoot, "watch"));

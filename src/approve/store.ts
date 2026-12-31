@@ -27,7 +27,9 @@ export type Verdict = "approved" | "change" | "later";
 export type Decision = { verdict: Verdict; choice?: string; comment?: string; pictures?: string[]; at: string };
 /** One piece of media. `url` and `width`: a still Retake took of that address at that width. `still`: a picture
     of an HTML page (shown instead of the live page). `poster`: a video's first frame (the video loads when played). */
-export type Media = { file: string; caption?: string; url?: string; width?: number; scheme?: "light" | "dark"; still?: string; poster?: string };
+/** `mark`: what to look at in a picture, as parts of it (0 to 1), pointed at with Retake's focus brackets; `kind` "broke" in red. */
+export type Mark = { x: number; y: number; w: number; h: number; kind?: "look" | "broke" };
+export type Media = { file: string; caption?: string; url?: string; width?: number; scheme?: "light" | "dark"; still?: string; poster?: string; mark?: Mark };
 export type Ask = { question: string; choices: string[] };
 /** The first-time look (gate.ts): on its way, read, or not done (and why). */
 export type FirstLook = { state: "pending" } | { state: "read"; reading: string; unclear: boolean } | { state: "none"; why: string };
@@ -42,7 +44,7 @@ export type MediaKind = "video" | "image" | "page";
 
 /** What reaches `addItem`: media as paths on this disk, copied in. `still`/`poster` are files Retake made for it;
     `kept` a picture the person kept that this one changes. */
-export type NewMedia = { path: string; caption?: string; url?: string; width?: number; scheme?: "light" | "dark"; still?: string; poster?: string; kept?: { path: string; approved: string } };
+export type NewMedia = { path: string; caption?: string; url?: string; width?: number; scheme?: "light" | "dark"; still?: string; poster?: string; mark?: Mark; kept?: { path: string; approved: string } };
 export type NewItem = { title: string; short?: string; what: string; look?: string[]; media?: NewMedia[]; ask?: Ask; project?: string; release?: string; firstLook?: FirstLook };
 
 export const approveDir = (root: string) => path.join(root, "approve");
@@ -176,7 +178,7 @@ export function addItem(root: string, input: NewItem, now = new Date()): Item {
         const still = extra(m.still, `${stem}-still`), poster = extra(m.poster, `${stem}-poster`);
         const url = m.url ? String(m.url) : "", width = Number(m.width) || 0;
         if (m.kept && fs.existsSync(m.kept.path)) changes.push({ file, kept: extra(m.kept.path, `${stem}-kept`)!, approved: m.kept.approved });
-        return { file, ...(caption ? { caption } : {}), ...(url ? { url } : {}), ...(url && width ? { width } : {}), ...(url && m.scheme ? { scheme: m.scheme } : {}), ...(still ? { still } : {}), ...(poster ? { poster } : {}) };
+        return { file, ...(caption ? { caption } : {}), ...(url ? { url } : {}), ...(url && width ? { width } : {}), ...(url && m.scheme ? { scheme: m.scheme } : {}), ...(still ? { still } : {}), ...(poster ? { poster } : {}), ...(m.mark ? { mark: m.mark } : {}) };
       };
       if (dir) { copyDir(src, path.join(tmp, name)); return at(`${name}/index.html`); }
       fs.copyFileSync(src, path.join(tmp, name));
@@ -219,7 +221,7 @@ function readItem(root: string, id: string): Item | null {
     const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
     const media = Array.isArray(raw.media) ? raw.media.filter((m): m is Media => !!m && typeof m.file === "string" && !!mediaKind(m.file)).map((m) => {
       const url = str(m.url), still = str(m.still), poster = str(m.poster);
-      return { file: m.file, ...(str(m.caption) ? { caption: m.caption } : {}), ...(url ? { url } : {}), ...(url && Number(m.width) > 0 ? { width: Number(m.width) } : {}), ...(url && (m.scheme === "dark" || m.scheme === "light") ? { scheme: m.scheme } : {}), ...(still ? { still } : {}), ...(poster ? { poster } : {}) };
+      return { file: m.file, ...(str(m.caption) ? { caption: m.caption } : {}), ...(url ? { url } : {}), ...(url && Number(m.width) > 0 ? { width: Number(m.width) } : {}), ...(url && (m.scheme === "dark" || m.scheme === "light") ? { scheme: m.scheme } : {}), ...(still ? { still } : {}), ...(poster ? { poster } : {}), ...(markOf(m.mark) ? { mark: markOf(m.mark)! } : {}) };
     }) : [];
     const d = raw.decision;
     const ok = d && (d.verdict === "approved" || d.verdict === "change" || d.verdict === "later") && typeof d.at === "string";
@@ -502,7 +504,18 @@ export function describeDecisions(root: string, o: { all?: boolean; where?: stri
 
 /** What an agent hands over before the gate (src/approve/gate.ts): each piece of media a path on this disk, or an
     address for Retake to take a still of. */
-export type GivenMedia = { path?: string; url?: string; width?: number; height?: number; scheme?: "light" | "dark"; caption?: string };
+/** `mark`: what to look at, as a box in the picture: for an address, in the page's own pixels at that width (x, y, w, h);
+    for a file, in the picture's own pixels; either as parts of it (all from 0 to 1). */
+export type GivenMark = { x: number; y: number; w: number; h: number; kind?: "look" | "broke" };
+export type GivenMedia = { path?: string; url?: string; width?: number; height?: number; scheme?: "light" | "dark"; caption?: string; mark?: GivenMark };
+/** A mark as stored: four parts of the picture, each from 0 to 1, and its kind. */
+export function markOf(m: unknown): Mark | null {
+  const x = m as Record<string, unknown> | null;
+  if (!x || typeof x !== "object") return null;
+  const n = ["x", "y", "w", "h"].map((k) => Number(x[k]));
+  if (n.some((v) => !Number.isFinite(v) || v < 0 || v > 1) || n[2] <= 0 || n[3] <= 0) return null;
+  return { x: n[0], y: n[1], w: Math.min(n[2], 1 - n[0]), h: Math.min(n[3], 1 - n[1]), ...(x.kind === "broke" ? { kind: "broke" as const } : {}) };
+}
 export type GivenItem = Omit<NewItem, "media" | "firstLook"> & { media?: GivenMedia[] };
 
 /** An item written as a file (`retake screening add <item.json>`): media as `path` (or `file`), relative to the
@@ -514,10 +527,11 @@ export function readNewItem(file: string): GivenItem {
   try { raw = JSON.parse(fs.readFileSync(f, "utf8")) as Record<string, unknown>; } catch (e) { throw new Error(`${file} is not JSON: ${(e as Error).message}`); }
   const base = path.dirname(f);
   const media = Array.isArray(raw.media) ? raw.media.map((m): GivenMedia => {
-    const x = (typeof m === "string" ? (/^https?:\/\//i.test(m) ? { url: m } : { path: m }) : m) as { path?: string; file?: string; url?: string; width?: number; height?: number; scheme?: string; caption?: string };
-    if (x.url) return { url: String(x.url), ...(x.width ? { width: Number(x.width) } : {}), ...(x.height ? { height: Number(x.height) } : {}), ...(x.scheme === "dark" || x.scheme === "light" ? { scheme: x.scheme } : {}), caption: x.caption };
+    const x = (typeof m === "string" ? (/^https?:\/\//i.test(m) ? { url: m } : { path: m }) : m) as { path?: string; file?: string; url?: string; width?: number; height?: number; scheme?: string; caption?: string; mark?: GivenMark };
+    const mark = x.mark && typeof x.mark === "object" ? { mark: x.mark } : {};
+    if (x.url) return { url: String(x.url), ...(x.width ? { width: Number(x.width) } : {}), ...(x.height ? { height: Number(x.height) } : {}), ...(x.scheme === "dark" || x.scheme === "light" ? { scheme: x.scheme } : {}), caption: x.caption, ...mark };
     const p = x.path ?? x.file ?? "";
-    return { path: p ? path.resolve(base, p) : "", caption: x.caption };
+    return { path: p ? path.resolve(base, p) : "", caption: x.caption, ...mark };
   }) : [];
   const str = (v: unknown) => (typeof v === "string" ? v : undefined);
   return { title: String(raw.title ?? ""), short: str(raw.short), what: String(raw.what ?? ""), look: Array.isArray(raw.look) ? raw.look.map(String) : [], media, ask: raw.ask as Ask | undefined, project: str(raw.project), release: str(raw.release) };
