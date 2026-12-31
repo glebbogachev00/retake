@@ -139,6 +139,24 @@ test("Send writes each decision into its item, a change needs a comment and neve
   assert.equal(listItems(root).filter(isWaiting).length, 0);
 });
 
+test("a retake can carry screenshots: pictures only, at most four, saved in the item's folder, and the agent is told where", () => {
+  const { root, made } = workspace();
+  const [a, b] = three(root, made);
+  const png = `data:image/png;base64,${PNG.toString("base64")}`;
+  assert.throws(() => sendDecisions(root, [{ id: a.id, verdict: "change", comment: "x", pictures: ["data:text/html;base64,PGgxPg=="] }]), /not a picture/);
+  assert.throws(() => sendDecisions(root, [{ id: a.id, verdict: "change", comment: "x", pictures: [`data:image/png;base64,${Buffer.from("not a png").toString("base64")}`] }]), /not a picture/);
+  assert.throws(() => sendDecisions(root, [{ id: a.id, verdict: "change", comment: "x", pictures: [png, png, png, png, png] }]), /At most 4 pictures/);
+  assert.equal(listItems(root).filter(isWaiting).length, 3, "a refused send changes nothing");
+  sendDecisions(root, [{ id: a.id, verdict: "change", comment: "The chips are too small, see this.", pictures: [png, png] }, { id: b.id, verdict: "approved", choice: "The whole day", pictures: [png] }]);
+  const items = new Map(listItems(root).map((i) => [i.id, i]));
+  assert.deepEqual(items.get(a.id)!.decision!.pictures, ["notes/1.png", "notes/2.png"]);
+  assert.ok(fs.readFileSync(path.join(root, "approve", a.id, "notes", "1.png")).equals(PNG), "the picture as it was sent");
+  assert.equal(items.get(b.id)!.decision!.pictures, undefined, "pictures come only with a retake");
+  const said = describeDecisions(root);
+  assert.ok(said.includes(`Their picture: ${path.join(root, "approve", a.id, "notes", "1.png")}`), "the full path, next to the words");
+  assert.ok(mediaPath(root, a.id, "notes/1.png"), "the page can show it");
+});
+
 // ---------- Watch's project screen ----------
 
 test("Watch's answer counts what waits for this project, and nothing when none do", async () => {
@@ -253,7 +271,7 @@ test("the page: one item at a time, its place always in view, the question first
     assert.equal(await page.locator('.place button[aria-current="true"] .nm').textContent(), "Today opens");
     assert.deepEqual(await dots(page), ["approved", "none", "none"]);
     // The question sits right under the line, before the media, and each answer is its own Approve.
-    assert.ok(await page.evaluate(`!!(document.querySelector(".what").compareDocumentPosition(document.querySelector("#ask")) & 4) && !!(document.querySelector("#ask").compareDocumentPosition(document.querySelector(".media")) & 4)`), "line, question, media");
+    assert.ok(await page.evaluate(`!!(document.querySelector(".what").compareDocumentPosition(document.querySelector("#ask")) & 4) && !!(document.querySelector("#ask").compareDocumentPosition(document.querySelector(".slider")) & 4)`), "line, question, media");
     assert.deepEqual(await txt(page, "#ask button"), ["Keep: The whole day1", "Keep: Tomorrow's first booking2"]);
     assert.deepEqual(await txt(page, ".moves button"), ["Retake itR", "LaterL"], "no Keep-then-pick");
     // Retake it opens below the question and never covers it.
@@ -349,6 +367,61 @@ test("the media route refuses paths outside the item's folder, and an agent's pa
     // The API needs the window's token; the page and its media do not.
     assert.equal((await get("/api/approve")).code, 401);
   } finally { await srv.close(); }
+});
+
+test("the pictures: one at a time in a stage with arrows and where you are; a page taller than a screen shows its top; a retake's note takes a pasted screenshot and sends it", { timeout: 90_000 }, async () => {
+  const { root, made } = workspace();
+  const { encodePng } = await import("../src/watch/compare.js");
+  const pic = (w: number, h: number) => { const d = new Uint8Array(w * h * 4).fill(200); return encodePng({ width: w, height: h, data: d }); };
+  fs.writeFileSync(path.join(made, "wide.png"), pic(1440, 900));
+  fs.writeFileSync(path.join(made, "page-long.png"), pic(780, 6000));
+  const it = addItem(root, { title: "Rooms on both", what: "Rooms reads on a laptop and a phone.", media: [{ path: path.join(made, "wide.png"), caption: "Rooms, on a laptop" }, { path: path.join(made, "page-long.png"), caption: "Screening, the whole page, on a phone" }] });
+  const srv = await serveApprove(root);
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`${srv.url}/watch/screening`);
+    await page.waitForSelector(".slider .stage");
+    await page.waitForFunction(() => [...document.querySelectorAll(".slide img")].every((i) => (i as HTMLImageElement).complete));
+    assert.equal(await page.locator(".slide.on").count(), 1, "one picture at a time");
+    assert.deepEqual(await txt(page, ".slcap .slcount"), ["1 / 2"]);
+    assert.equal(await page.locator(".sl.prev, .sl.next").count(), 2, "arrows, as buttons");
+    const stage = await page.evaluate(() => { const s = document.querySelector(".stage")!.getBoundingClientRect(), c = document.querySelector(".sec")!.getBoundingClientRect(); return [Math.round(s.width), Math.round(c.width)]; });
+    assert.ok(Math.abs(stage[0] - stage[1]) <= 2, `the stage is the column's width (${stage})`);
+    await page.click(".sl.next");
+    assert.deepEqual(await txt(page, ".slcap .slcount"), ["2 / 2"]);
+    assert.match((await txt(page, ".slcap .sltext"))[0], /the whole page, on a phone/, "its own caption under the stage");
+    const tall = await page.evaluate(() => { const f = document.querySelector(".slide.on figure") as HTMLElement, i = f.querySelector("img")!, r = i.getBoundingClientRect(); return { cls: f.classList.contains("tall"), ar: f.style.getPropertyValue("--ar"), fit: getComputedStyle(i).objectFit, pos: getComputedStyle(i).objectPosition, w: r.width, h: r.height }; });
+    assert.deepEqual([tall.cls, tall.ar, tall.fit, tall.pos], [true, "0.46", "cover", "50% 0%"], "laid out as a phone screen, its top part shown");
+    assert.ok(tall.w >= 120, `never a sliver (${tall.w}px wide)`);
+    // Clicking it opens the whole page in the viewer.
+    // Retake it with a pasted screenshot.
+    await page.keyboard.press("r");
+    await page.waitForSelector("#note:focus");
+    assert.equal(await page.textContent(".comment .hint"), "Paste or drop a screenshot");
+    await page.fill("#note", "The chips are too small.");
+    await page.evaluate(async () => {
+      const c = document.createElement("canvas"); c.width = 40; c.height = 30; c.getContext("2d")!.fillRect(0, 0, 40, 30);
+      const blob: Blob = await new Promise((ok) => c.toBlob((b) => ok(b!), "image/png"));
+      const dt = new DataTransfer(); dt.items.add(new File([blob], "shot.png", { type: "image/png" }));
+      document.getElementById("comment")!.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    });
+    await page.waitForSelector(".comment .shots .shot img");
+    assert.equal(await page.inputValue("#note"), "The chips are too small.", "the words stay as typed");
+    await page.click("#saveChange");
+    await page.waitForSelector("#sendBtn");
+    const sent = page.waitForRequest((r) => r.url().endsWith("/api/approve/send"));
+    await page.click("#sendBtn");
+    const body = JSON.parse((await sent).postData() || "{}");
+    assert.equal(body.decisions[0].pictures.length, 1);
+    assert.match(body.decisions[0].pictures[0], /^data:image\/png;base64,/);
+    await page.waitForFunction(() => /Sent/.test(document.body.textContent || ""));
+    const d = listItems(root).find((x) => x.id === it.id)!.decision!;
+    assert.deepEqual([d.verdict, d.comment, d.pictures], ["change", "The chips are too small.", ["notes/1.png"]]);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); await srv.close(); }
 });
 
 test("at 390 and 1440, light and dark, nothing spills sideways and the three choices stay in reach", { timeout: 90_000 }, async () => {

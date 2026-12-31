@@ -23,7 +23,8 @@ import { createHash } from "node:crypto";
 import { appendTaste, screeningTasteEntry } from "../prototype/taste.js";
 
 export type Verdict = "approved" | "change" | "later";
-export type Decision = { verdict: Verdict; choice?: string; comment?: string; at: string };
+/** `pictures`: screenshots the person pasted or dropped into their Retake it note, as files in the item's folder (notes/<n>.<ext>). */
+export type Decision = { verdict: Verdict; choice?: string; comment?: string; pictures?: string[]; at: string };
 /** One piece of media. `url` and `width`: a still Retake took of that address at that width. `still`: a picture
     of an HTML page (shown instead of the live page). `poster`: a video's first frame (the video loads when played). */
 export type Media = { file: string; caption?: string; url?: string; width?: number; scheme?: "light" | "dark"; still?: string; poster?: string };
@@ -221,7 +222,10 @@ function readItem(root: string, id: string): Item | null {
       return { file: m.file, ...(str(m.caption) ? { caption: m.caption } : {}), ...(url ? { url } : {}), ...(url && Number(m.width) > 0 ? { width: Number(m.width) } : {}), ...(url && (m.scheme === "dark" || m.scheme === "light") ? { scheme: m.scheme } : {}), ...(still ? { still } : {}), ...(poster ? { poster } : {}) };
     }) : [];
     const d = raw.decision;
-    const decision = d && (d.verdict === "approved" || d.verdict === "change" || d.verdict === "later") && typeof d.at === "string" ? d : undefined;
+    const ok = d && (d.verdict === "approved" || d.verdict === "change" || d.verdict === "later") && typeof d.at === "string";
+    // Only a note's own screenshots, inside the item's notes folder.
+    const pics = ok && Array.isArray(d.pictures) ? d.pictures.filter((f): f is string => typeof f === "string" && /^notes\/\d+\.(?:png|jpg|webp|gif)$/.test(f)) : [];
+    const decision = ok ? { ...d, ...(pics.length ? { pictures: pics } : { pictures: undefined }) } : undefined;
     const ask = raw.ask && typeof raw.ask.question === "string" && Array.isArray(raw.ask.choices) ? { question: raw.ask.question, choices: raw.ask.choices.map(String) } : undefined;
     const f = raw.firstLook as FirstLook | undefined;
     const firstLook: FirstLook | undefined = !f ? undefined : f.state === "pending" ? { state: "pending" }
@@ -309,7 +313,30 @@ export function mediaPath(root: string, id: string, rel: string): string | null 
   } catch { return null; }
 }
 
-export type Draft = { id: string; verdict: Verdict; choice?: string; comment?: string };
+/** `pictures`: with a retake, up to 4 screenshots as data: URLs (png, jpeg, webp or gif), each at most 4 MB. */
+export type Draft = { id: string; verdict: Verdict; choice?: string; comment?: string; pictures?: string[] };
+
+const NOTE_PICTURES = 4, NOTE_PICTURE_BYTES = 4 * 1024 * 1024;
+const PICTURE_KINDS: Record<string, { ext: string; magic: (b: Buffer) => boolean }> = {
+  "image/png": { ext: "png", magic: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
+  "image/jpeg": { ext: "jpg", magic: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  "image/webp": { ext: "webp", magic: (b) => b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP" },
+  "image/gif": { ext: "gif", magic: (b) => /^GIF8[79]a/.test(b.subarray(0, 6).toString("latin1")) },
+};
+/** The screenshots in a retake's note, checked: pictures only, at most four, none over 4 MB. */
+function notePictures(given: unknown, title: string): { ext: string; data: Buffer }[] {
+  if (given === undefined || given === null) return [];
+  if (!Array.isArray(given)) throw new Error(`The pictures for “${title}” could not be read.`);
+  if (given.length > NOTE_PICTURES) throw new Error(`At most ${NOTE_PICTURES} pictures with a note (“${title}”).`);
+  return given.map((u) => {
+    const m = typeof u === "string" ? /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(u) : null;
+    const kind = m ? PICTURE_KINDS[m[1]] : undefined;
+    const data = m ? Buffer.from(m[2], "base64") : Buffer.alloc(0);
+    if (!m || !kind || !kind.magic(data)) throw new Error(`A picture with the note on “${title}” is not a picture. Paste or drop a screenshot.`);
+    if (data.length > NOTE_PICTURE_BYTES) throw new Error(`A picture with the note on “${title}” is over 4 MB. Use a smaller screenshot.`);
+    return { ext: kind.ext, data };
+  });
+}
 export type Sent = { at: string; ids: string[]; approved: number; change: number; later: number };
 
 /** The person pressed Send: every draft checked, then written into its item, and the send noted. */
@@ -319,6 +346,7 @@ export function sendDecisions(root: string, drafts: Draft[], now = new Date()): 
   const byId = new Map(listItems(root).map((i) => [i.id, i]));
   const seen = new Set<string>();
   const ready: [Item, Decision][] = [];
+  const shots = new Map<string, { ext: string; data: Buffer }[]>();
   for (const d of drafts) {
     const it = d && typeof d.id === "string" ? byId.get(d.id) : undefined;
     if (!it) throw new Error("One of these is no longer here. Reload the page.");
@@ -332,9 +360,19 @@ export function sendDecisions(root: string, drafts: Draft[], now = new Date()): 
     const choice = d.verdict === "approved" && typeof d.choice === "string" && d.choice ? d.choice : undefined;
     if (choice && !it.ask?.choices.includes(choice)) throw new Error(`“${choice}” is not one of the choices for “${it.title}”.`);
     if (d.verdict === "approved" && it.ask && !choice) throw new Error(`Approve one of the choices for “${it.title}”.`);
+    // Screenshots come only with a retake's note.
+    const pics = d.verdict === "change" ? notePictures(d.pictures, it.title) : [];
     ready.push([it, { verdict: d.verdict, ...(choice ? { choice } : {}), ...(comment ? { comment: d.comment!.trim() } : {}), at }]);
+    if (pics.length) shots.set(it.id, pics);
   }
   for (const [it, decision] of ready) {
+    const pics = shots.get(it.id);
+    if (pics) {
+      const dir = path.join(itemDir(root, it.id), "notes");
+      fs.mkdirSync(dir, { recursive: true });
+      const start = fs.readdirSync(dir).length;
+      decision.pictures = pics.map((p, k) => { const name = `${start + k + 1}.${p.ext}`; fs.writeFileSync(path.join(dir, name), p.data); return `notes/${name}`; });
+    }
     const f = path.join(itemDir(root, it.id), "item.json");
     const raw = JSON.parse(fs.readFileSync(f, "utf8")) as Record<string, unknown>;
     raw.decision = decision;
@@ -433,6 +471,8 @@ export function describeDecisions(root: string, o: { all?: boolean; where?: stri
     for (const i of g) {
       lines.push(`- ${i.title} [${i.id}]${i.decision!.choice ? ` — chose: ${i.decision!.choice}` : ""}`);
       if (i.decision!.comment) lines.push(`  Their words: """${i.decision!.comment}"""`);
+      // The screenshots they put with it, where the agent can open them.
+      for (const f of i.decision!.pictures ?? []) lines.push(`  Their picture: ${path.join(itemDir(root, i.id), f)}`);
     }
   };
   if (shown.length) {

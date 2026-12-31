@@ -48,7 +48,7 @@ function view(i: Item) {
       src: fileUrl(i.id, m.file), kind: mediaKind(m.file), caption: m.caption ?? null, file: m.file,
       still: m.still ? fileUrl(i.id, m.still) : null, poster: m.poster ? fileUrl(i.id, m.poster) : null, url: m.url ?? null, width: m.width ?? null,
     })),
-    ask: i.ask ?? null, decision: i.decision ?? null, project: i.project ?? null, release: i.release ?? null,
+    ask: i.ask ?? null, decision: i.decision ? { ...i.decision, pictures: (i.decision.pictures ?? []).map((f) => fileUrl(i.id, f)) } : null, project: i.project ?? null, release: i.release ?? null,
     firstLook: i.firstLook ?? null,
     changes: (i.changes ?? []).map((c) => ({ file: c.file, kept: fileUrl(i.id, c.kept), approved: c.approved })),
   };
