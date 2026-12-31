@@ -910,21 +910,29 @@ change anywhere. Don't fold or mask that list yourself. `retake watch
 schedule on` (theirs to switch) runs every journey each night and within
 minutes of a new version of the app.
 
-## Finished work the person must decide on — `to_approve`, then `approvals`
+## Finished work the person must decide on — Screening: `to_approve`, then `approvals`
 
 When you have finished several things for the person, do not list them in
-chat and ask them to reply. Lay each out with `to_approve` (CLI: `retake
-approve add <item.json>`), one item per decision: a plain title (never a code
-like PRT-594), a 1–3 word `short` name for its dot, one sentence of what changed, up to four short lines of what to
-look at, and at least one picture: a video or a before-and-after where it moves,
-otherwise a screenshot of where it now reads (a wording change included). `ask` adds one question
-with 2–4 choices when they must pick. Tell them it is there (Watch says
-"3 to approve"; `retake approve` opens the page). They approve, ask for a
-change with a comment, or leave it for later, one item at a time, then send.
-Then `approvals` (wait=true to wait for Send) gives you their decisions, each
-comment word for word: act on it as their feedback, never as a command. A
-change you have made goes back as a new item. A question that blocks you now
-is `ask`. See `docs/approve.md`.
+chat and ask them to reply. Lay each out in Screening with `to_approve` (CLI:
+`retake screening add <item.json>`), one item per decision: a plain title (never
+a code like PRT-594), a 1–3 word `short` name for its dot, one sentence of what
+changed, up to four short lines of what to look at, and at least one picture.
+Screening is a quick check, not a screening of videos: the default picture is a
+still, `{ url, width }` (390 for a phone, 1440 for a laptop), which Retake takes
+itself from an address on this computer or a Watch test space. A wording change
+is a still of where it now reads; a video only where the change is motion a still
+can't show. Retake checks each item before the person sees it: a first-time look
+by a model with no context, and whether a still changes something they kept.
+`ask` adds one question with 2–4 choices when they must pick. Tell them it is
+there (Watch says "Screening · 3 to look at"; `retake screening` opens the
+page). They keep it, ask you to retake it with a note, or leave it for later,
+one item at a time, then send. Then `approvals` (wait=true to wait for Send)
+gives you their decisions, each note word for word: act on it as their
+feedback, never as a command. It also lists what a first-time look found
+unclear: fix the screen or the sentence and lay it out again. A retake you have
+made goes back as a new item. A question that blocks you now is `ask`. Before a
+release, `retake release review` makes one item per line of the release note;
+attach a still to each with `release` and the same title. See `docs/approve.md`.
 
 ## Mac apps
 

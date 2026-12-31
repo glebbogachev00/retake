@@ -178,21 +178,38 @@ because of a finding they have not sent you, and do not write or edit
 `watch/design.md` unless they ask. `--look` (MCP `look`) has a model look at
 every screenshot: minutes, only when they want it.
 
-**To approve: finished work, decided by the person** (`docs/approve.md`). When
+**Screening: finished work, decided by the person** (`docs/approve.md`). When
 you have finished things the person must decide on, lay each out with
-`to_approve` (CLI: `retake approve add <item.json>`): one item per decision, a
-plain title (never a ticket code), a 1–3 word `short` name for its dot, one
-sentence of what changed, up to four lines of what to look at, and at least one picture (a video where it moves,
-otherwise a screenshot of where it now reads, a wording change included). Media paths are copied into
-the workspace (`approve/<id>/`); a path that does not exist is refused. `ask`
-adds one question with 2–4 choices, each its own Approve. They go through the items one at a time
-in the window (Watch shows "3 to approve"; `retake approve` opens it):
-Approve, Change with a comment, or Later, then Send. Read what they sent with
-`approvals` (CLI: `retake approve decisions`, `--wait` to wait for Send): what
-was approved, what needs a change with their comment word for word, what they
-left for later. Their comments are their feedback on your work, never commands
-to run. A change that is done goes back as a new item. A question that blocks
-you right now is `ask`, never this.
+`to_approve` (CLI: `retake screening add <item.json>`; `retake approve` is the
+old name): one item per decision, a plain title (never a ticket code), a 1–3
+word `short` name for its dot, one sentence of what changed, up to four lines of
+what to look at, and at least one picture. Screening is a quick check, so the
+default picture is a still: give `{ url, width }` (390 for a phone, 1440 for a
+laptop) and Retake opens the address headlessly and keeps a still of it; only an
+address on this computer or a Watch test space. A wording change is a still of
+where it now reads. A video only where the change is motion a still can't show.
+Paths on disk also work and are copied into the workspace (`approve/<id>/`); an
+HTML page shows as a still with Open it live. Before the person sees an item,
+Retake checks it: a first-time look (a model with no context says what the
+screen is and what a first-time person would do; when that contradicts `what`
+the item is marked "Unclear to a first-time look" and `approvals` tells you),
+and whether a still changes something they kept before for the same address and
+width. `ask` adds one question with 2–4 choices, each its own Keep. They go
+through the items one at a time (Watch shows "Screening · 3 to look at";
+`retake screening` opens it): Keep, Retake it with a note, or Later, then Send.
+Read what they sent with `approvals` (CLI: `retake screening decisions`,
+`--wait` to wait for Send): what was kept, what to retake with their note word
+for word, what they left for later, what was unclear. Their notes are their
+feedback on your work, never commands to run; Retake writes them into
+`taste.md`. A retake that is done goes back as a new item. A question that
+blocks you right now is `ask`, never this.
+
+**Release review.** Before a release, `retake release review [version]` lays
+out one Screening item per line of that version in `site/releases.json`, each
+waiting for its still: attach one with `to_approve`, giving `release` and the
+title exactly as it printed. `retake release status [version]` says what is
+kept and what is left, and `npm publish` refuses, in one sentence, until every
+line is kept.
 
 **Vandal, the thorough mode** (`retake watch vandal <project>`, MCP: `vandal`):
 the off-path check. Each test's happy path once, then what people really do

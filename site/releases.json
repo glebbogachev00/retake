@@ -4,11 +4,13 @@
     {
       "version": "0.24.0",
       "date": "2026-12-31",
-      "headline": "Approve what your agent finished, one thing at a time",
+      "headline": "Screening: check what your agent finished, one thing at a time",
       "notes": [
-        "When your agent finishes things for you, it lays them out in Retake and Watch says how many wait: 3 to approve. Review shows them one at a time, each with what changed, what to look at, and its video or pictures.",
-        "For each one you approve it, ask for a change in your own words, or leave it for later. Nothing is final until you press Send, so you can go back to any of them and change your mind. The dots across the top show how far along you are.",
-        "Your decisions go straight to your agent, your words exactly as you wrote them. No more copying them back into the chat. What you left for later waits for next time, and what you decided stays one click away."
+        "When your agent finishes things for you, it lays them out in Screening, and Watch says how many wait: Screening · 3 to look at. Each one shows what changed, what to look at, and a picture of it that Retake takes itself, so nobody has to record a video to show you a screen.",
+        "Before you see anything, Retake checks it. An AI that has never seen your app says what the screen is and what it would do there, and when that doesn't match what your agent says it made, the item tells you so. When a picture changes something you kept before, the two sit side by side.",
+        "Keep what's right, retake what isn't with a note in your own words, or leave it for later, straight from the keyboard. Nothing is final until you press Send, and the dots across the top show how far along you are.",
+        "Your decisions go straight to your agent, your words exactly as you wrote them, and your notes are remembered with the rest of your taste. When things from more than one app wait, they are grouped by app.",
+        "Before a new version of Retake is released, every line of its notes goes through Screening first, each with a picture, and it isn't released until you have kept them all."
       ]
     },
     {
