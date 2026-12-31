@@ -232,6 +232,10 @@
   /* the review page, its switcher and Test live stay exactly as they were: no ring on its Test live */
   #liveBtn.rt-btn.go { box-shadow:none; }
   @media (max-width: 760px) { .card, .openGrid > .card:only-child, .keptCard { padding:34px 18px; } }
+
+  /* ---------- one column (brand.css): the page starts at the header's left edge ---------- */
+  main { box-sizing:border-box; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); max-width:none; padding-left:0; padding-right:0; }
+  #overview .ohead { flex-direction:column; align-items:flex-start; gap:16px; }
 </style>
 </head>
 <body>

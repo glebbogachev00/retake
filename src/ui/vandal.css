@@ -242,3 +242,6 @@ a.vd-cell:hover { transform: scale(1.08); }
   .vd-card, a.vd-cell, .vd-tip { transition: none; }
   a.vd-cell:hover { transform: none; }
 }
+
+/* one column (brand.css): Vandal starts at the header's left edge */
+.vd { box-sizing: border-box; width: min(var(--col-max), calc(100% - 2 * var(--col-gap))); max-width: none; padding-left: 0; padding-right: 0; }

@@ -555,6 +555,21 @@
   .ob-actions .primary:not(:disabled) { box-shadow:0 0 0 3px var(--card), 0 0 0 5.5px var(--amber); }
   .ob-card h2 { font-weight:700; letter-spacing:-.035em; }
   .ob-progress span { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
+
+  /* ---------- one column (brand.css): Show starts at the header's left edge; the first-run card reads from the left ---------- */
+  .wrap { box-sizing:border-box; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); margin-left:auto; margin-right:auto; padding-left:0; padding-right:0; }
+  .col-main { margin-left:0; margin-right:0; }
+  .wrap.onboarding-only { padding-left:0; padding-right:0; }
+  .ob-progress { justify-content:flex-start; }
+  .ob-icon { margin-left:0; }
+  .ob-step h2, .ob-lead, .ob-success, .empty { text-align:left; }
+  .ob-lead { margin-left:0; }
+  .empty .mark { margin-left:0; }
+  .pin .vwin { margin-left:0; }
+  .pin video { margin-left:0; }
+  .pin .under, .pin .under:has(.vstate.done, .vstate.part) { grid-template-columns:minmax(0,1fr); grid-template-areas:"whole" "state" "title" "meta" "acts"; }
+  .pin .under #vidWhole { justify-self:start; }
+  .pin .under .acts { margin-top:10px; justify-self:start; }
 </style>
 </head>
 <body>

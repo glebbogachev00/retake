@@ -5,6 +5,7 @@
  *   GET  /watch/screening                the page (/watch/approve leads there)
  *   GET  /approve-files/<id>/<file>      an item's media: only files inside approve/<id>/
  *   GET  /api/approve[?project=]         { waiting, decided, sent } for that project's screen
+ *   GET  /api/approve/count              { waiting }: how many wait, every project and release
  *   POST /api/approve/send               { decisions: [{ id, verdict, choice?, comment? }] }: the person's Send
  *
  * The verdicts are drafts in the page until Send, so nothing reaches the agent half-decided.
@@ -104,6 +105,8 @@ export function approveRoutes(deps: ApproveDeps) {
 
   /** /api/approve…, after the window's guard has passed it. */
   async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL, p: string, readBody: () => Promise<string>): Promise<boolean> {
+    // How many wait in Screening, across every project and release: the header's "Screening · N" on every page.
+    if (p === "/api/approve/count" && req.method === "GET") return json(res, 200, { waiting: listItems(deps.root).filter(isWaiting).length });
     if (p === "/api/approve" && req.method === "GET") {
       const { all, chosen } = projectOf(deps.root, url.searchParams.get("project"));
       const mine = forProject(listItems(deps.root), chosen, all);

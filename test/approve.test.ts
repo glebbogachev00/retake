@@ -424,6 +424,40 @@ test("the pictures: one at a time in a stage with arrows and where you are; a pa
   } finally { await browser.close(); await srv.close(); }
 });
 
+test("Screening · N sits at the right of every page's header while anything waits, follows along, and is gone when nothing does", { timeout: 60_000 }, async () => {
+  const { root, made } = workspace();
+  three(root, made);
+  const srv = await serveApprove(root);
+  const count = await fetch(`${srv.url}/api/approve/count`, { headers: { "x-retake-token": "t" } }).then((r) => r.json());
+  assert.deepEqual(count, { waiting: 3 }, "every project and release");
+  await srv.close();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    let n = 2;
+    await page.route("http://h.test/**", (route) => {
+      const u = new URL(route.request().url());
+      if (u.pathname === "/brand.js") return route.fulfill({ contentType: "text/javascript", body: read("brand.js") });
+      if (u.pathname === "/brand.css") return route.fulfill({ contentType: "text/css", body: read("brand.css") });
+      if (u.pathname === "/api/approve/count") return route.fulfill({ contentType: "application/json", body: JSON.stringify({ waiting: n }) });
+      return route.fulfill({ contentType: "text/html", body: `<!doctype html><link rel=stylesheet href=/brand.css><script>window.__retakeToken="t"</script><header class="rt-top"><a class="rt-brand" href="/">Retake</a><span class="rt-sp"></span><a href="/watch/sessions">Sessions</a></header><script src="/brand.js"></script>` });
+    });
+    for (const p of ["/demos", "/prototype", "/watch/activity"]) {
+      await page.goto(`http://h.test${p}`);
+      await page.waitForSelector(".rt-top .rt-screening");
+      assert.equal(await page.textContent(".rt-screening"), "Screening · 2", p);
+      assert.equal(await page.getAttribute(".rt-screening", "href"), "/watch/screening");
+      assert.ok(await page.evaluate(() => document.querySelector(".rt-top")!.lastElementChild!.classList.contains("rt-screening")), "at the header's right end");
+    }
+    n = 5; await page.evaluate(() => dispatchEvent(new Event("focus")));
+    await page.waitForFunction(() => document.querySelector(".rt-screening")?.textContent === "Screening · 5");
+    n = 0; await page.evaluate(() => dispatchEvent(new Event("focus")));
+    await page.waitForFunction(() => !document.querySelector(".rt-screening"));
+    n = 1; await page.goto("http://h.test/watch/screening"); await page.waitForTimeout(500);
+    assert.equal(await page.locator(".rt-screening").count(), 0, "not on Screening itself");
+  } finally { await browser.close(); }
+});
+
 test("at 390 and 1440, light and dark, nothing spills sideways and the three choices stay in reach", { timeout: 90_000 }, async () => {
   const { root, made } = workspace();
   three(root, made);

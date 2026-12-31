@@ -187,3 +187,23 @@ window.retakeProject = {
   };
   fetch('/api/update', { headers: H }).then(r => (r.ok ? r.json() : null)).then(d => { if (d) show(d.notice); }).catch(() => {});
 })();
+
+/* Screening, from every page: when anything waits for the person (any project, any release), a small amber
+   "Screening · N" at the right of the header opens it; when nothing waits there is nothing. It follows along as
+   items arrive or are sent. Not on Screening itself, nor on a page with no window behind it. */
+(function () {
+  const top = document.querySelector('.rt-top');
+  if (!top || !window.__retakeToken || location.pathname.replace(/\/$/, '') === '/watch/screening') return;
+  let a = null;
+  const draw = (n) => {
+    if (!n) { if (a) { a.remove(); a = null; } return; }
+    if (!a) { a = document.createElement('a'); a.className = 'rt-screening'; a.href = '/watch/screening'; top.appendChild(a); }
+    a.textContent = `Screening \u00b7 ${n}`;
+    a.setAttribute('aria-label', `Screening: ${n} to look at`);
+  };
+  const ask = () => fetch('/api/approve/count', { headers: { 'x-retake-token': window.__retakeToken } })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && typeof j.waiting === 'number') draw(j.waiting); }).catch(() => {});
+  ask();
+  setInterval(() => { if (!document.hidden) ask(); }, 4000);
+  addEventListener('focus', ask);
+})();

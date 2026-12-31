@@ -307,3 +307,16 @@ nav.subnav { border-bottom:1.5px solid var(--ink); }
 .rt-k { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
 .rt-k::before { content:"[ "; color:var(--faint); }
 .rt-k::after { content:" ]"; color:var(--faint); }
+
+/* ---------- one column for the whole window ----------
+   Every page's content starts at the header's left edge, in one column: at most 1200px, 24px from the window's edge
+   (16px on a phone). The header's ink rule runs the window's width; its content sits in the column. Headings, text,
+   plates and buttons start at the column's left edge; only a picture is centred, inside its own frame. */
+:root { --col-max:1200px; --col-gap:24px; --col-edge:max(var(--col-gap), calc((100% - var(--col-max)) / 2)); }
+@media (max-width: 600px) { :root { --col-gap:16px; } }
+body .rt-top, body nav.subnav, body .rt-tabs:not([hidden]), body .rt-self { padding-left:max(var(--col-gap), calc((100% - var(--col-max)) / 2)); padding-right:max(var(--col-gap), calc((100% - var(--col-max)) / 2)); }
+
+/* Screening · N: what waits for you, from every page (brand.js) */
+.rt-screening { flex:none; display:inline-flex; align-items:center; height:28px; padding:0 11px; border-radius:4px; background:var(--amber); color:#1a1c1e; font:700 11px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; text-decoration:none; white-space:nowrap; }
+.rt-screening:hover { background:color-mix(in srgb, var(--amber) 86%, #fff); }
+.rt-screening:focus-visible { outline:2px solid var(--amber-ink); outline-offset:3px; }
