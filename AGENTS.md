@@ -376,6 +376,32 @@ Writing the steps, the captions and the story is still entirely your job.
 `demos/style.md` is the taste that needs judgement; the routine is the part
 that only needs to be the same every time.
 
+## North stars — "like my Ovid Library one"
+
+A north star is a demo the person already loves: a video **and** the demo file
+behind it, because what makes it good is the story, not the format. Getting the
+size and loudness right never fixed a demo; one subject followed through, a
+line that gives the reason before each action, and time to see the result did.
+
+```
+retake demo like                                    the person's approved demos, by name (kept per user)
+retake demo like add "<name>" <video> [--manifest <yaml>] [--link <url>]
+retake demo like show "<name>"                      its story: each scene's line, the action, the holds
+retake demo routine reference --like "<name>"       make it this project's own north star
+retake demo routine setup <url> --like "<name>"     a new product, built the way that one is
+```
+
+`retake demo routine` and the `routine` tool give the north star's story; with
+none of its own a project gets Retake's default for its voice, `captioned` or
+`narrated`. When the person says "like my <name> one", resolve it with the
+library (list it if unsure), then read its story before writing a step — over
+MCP, `look_reference` with `like` returns the story and a frame per scene.
+Copy the structure and pacing — one subject, the voice gives the reason before
+the action, time to see the result — never the product, its words or its
+colours. A reference lends rhythm and story; its colours only with `--colours`.
+A reference whose file is missing is said plainly: `routine check` exits 2 and
+a take is "not compared", never passed.
+
 ## How to tell Claude Code / Codex to use it
 
 From the Retake folder:

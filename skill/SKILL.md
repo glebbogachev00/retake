@@ -521,6 +521,32 @@ when they first opened Retake is the routine's voice. If the routine says
 
 If there is no routine, the advice below applies and nothing is locked.
 
+## North stars — "make me one like my Ovid Library one"
+
+A north star is a demo the person already loves, held up as the one to copy.
+What makes it good is never its format — size, length, loudness, a caption
+strip — it is the story: one subject followed through, a line that gives the
+reason to care about the next action *before* the cursor does it, and time to
+see what happened. Copy the structure and pacing — one subject, the voice gives
+the reason before the action, time to see the result — never the product, its
+words or its colours.
+
+- `routine` gives the project's north star as a story, scene by scene: each
+  line, the action it leads into, the lead-in and the hold. A project with none
+  of its own gets Retake's default for its voice — **captioned** (silent: one
+  short caption giving the reason just before each action, gone before the
+  result is held) or **narrated**. A reference whose file is missing is said
+  plainly and is never a pass.
+- When the person says "like my <name> one", resolve it with the library (list
+  it if unsure), then read its story before writing a step: `look_reference`
+  with `like: "<name>"` returns the story and a frame at each scene's start.
+  An unknown name lists what there is; ask, never guess. CLI: `retake demo like`
+  lists them, `retake demo like show "<name>"` prints the story.
+- Adding to the library, or making one a project's own reference, is the
+  person's: `retake demo like add "<name>" <video> [--manifest <yaml>] [--link <url>]`,
+  `retake demo routine reference --like "<name>"`. A reference lends rhythm and
+  story; its colours only with `--colours`, when it is the same product.
+
 ## Style — how the person wants their videos to look
 
 To join separate recordings, use `stitch` or `retake demo stitch` with output
