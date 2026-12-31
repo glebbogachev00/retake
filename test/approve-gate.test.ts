@@ -247,10 +247,14 @@ test("the page: each check is one line under See it, a kept still sits beside th
   next = picture(600, 380, [245, 245, 245], { x: 30, y: 30, size: 80, rgb: [20, 20, 20] });
   const b = (await layOut(root, { title: "Rooms: a banner on top", short: "Banner", what: "Rooms shows a banner.", media: [{ url: "http://localhost:4999/rooms" }], project: "Larkspur" }, { shoot, read: async () => "", now: new Date(t0 + 1000) })).item;
   await firstLook(root, b.id, { read: async () => '{"screen":"a list of rooms","would_do":"pick one","contradicts":false}' });
-  const e = (await layOut(root, { title: "Ember: a calmer sign-up", short: "Sign-up", what: "Sign-up asks for less.", media: [{ url: "http://localhost:4999/signup" }], project: "Ember" }, { shoot, read: async () => "", now: new Date(t0 + 2000) })).item;
+  const e = (await layOut(root, { title: "Fernleaf: a calmer sign-up", short: "Sign-up", what: "Sign-up asks for less.", media: [{ url: "http://localhost:4999/signup" }], project: "Fernleaf" }, { shoot, read: async () => "", now: new Date(t0 + 2000) })).item;
   await firstLook(root, e.id, { read: async () => '{"screen":"a checkout","would_do":"pay","contradicts":true}' });
   const v = (await layOut(root, { title: "Vandal", what: "Vandal ends on a receipt.", media: [{ url: "http://localhost:4999/vandal" }], release: "0.24.0" }, { shoot, now: new Date(t0 + 3000) })).item;
   const c = (await layOut(root, { title: "Bookings: plainer heading", short: "Bookings", what: "Bookings is headed Your bookings.", media: [{ url: "http://localhost:4999/bookings" }] }, { shoot, now: new Date(t0 + 4000) })).item;
+  // A release line still needing its still: never on the page.
+  fs.mkdirSync(path.join(root, "site"), { recursive: true });
+  fs.writeFileSync(path.join(root, "site", "releases.json"), JSON.stringify({ releases: [{ version: "0.24.0", notes: ["Vandal: it ends on a receipt.", "Calendar sync: bookings show in your calendar."] }] }));
+  reviewRelease(root, { file: path.join(root, "site", "releases.json") });
   const srv = await serve(root);
   const browser = await chromium.launch({ headless: true });
   try {
@@ -264,7 +268,7 @@ test("the page: each check is one line under See it, a kept still sits beside th
     // Each app's items next to each other, then the release: the rail is the same pills in that order, and nothing else.
     assert.deepEqual(await page.$$eval(".place button .nm", (x) => x.map((n) => n.textContent)), ["Banner", "Bookings", "Sign-up", "Vandal"]);
     assert.equal(await page.locator(".place .grp, .place p").count(), 0, "the rail stays exactly as it is");
-    assert.equal((await page.textContent(".intro h2"))!, "4 things to check in Larkspur, Ember and 0.24.0");
+    assert.equal((await page.textContent(".intro h2"))!, "4 things to check in Larkspur, Fernleaf and 0.24.0");
     assert.equal(await page.textContent("#grp"), "Larkspur");
     // What was checked, one short line each, under See it: the change from what was kept, then the first-time look.
     assert.deepEqual(await page.$$eval("#checks .check", (x) => x.map((n) => (n.textContent ?? "").trim())), ["Changes something you kept on 30 Dec. What you kept is beside the new one.", "A first-time look: A list of rooms. Pick one."]);
@@ -278,8 +282,8 @@ test("the page: each check is one line under See it, a kept still sits beside th
     assert.equal(await page.textContent("#grp"), "Larkspur", "no project: this project's");
     assert.deepEqual(await page.$$eval("#checks .check", (x) => x.map((n) => (n.textContent ?? "").trim())), ["Not checked by a first-time look"]);
     await page.keyboard.press("l");
-    await page.waitForFunction(() => document.querySelector("h1")?.textContent === "Ember: a calmer sign-up");
-    assert.equal(await page.textContent("#grp"), "Ember");
+    await page.waitForFunction(() => document.querySelector("h1")?.textContent === "Fernleaf: a calmer sign-up");
+    assert.equal(await page.textContent("#grp"), "Fernleaf");
     assert.deepEqual(await page.$$eval("#checks .check.warn b", (x) => x.map((n) => n.textContent)), ["Unclear to a first-time look."]);
     await page.keyboard.press("r");
     await page.waitForSelector("#note:focus");
@@ -290,7 +294,7 @@ test("the page: each check is one line under See it, a kept still sits beside th
     assert.equal(await page.textContent("#grp"), "0.24.0 · Screening before release");
     await page.keyboard.press("k");
     await page.waitForSelector("#sendBtn");
-    assert.deepEqual(await page.$$eval("#send .grp", (x) => x.map((n) => n.textContent)), ["Larkspur", "Ember", "0.24.0 · Screening before release"]);
+    assert.deepEqual(await page.$$eval("#send .grp", (x) => x.map((n) => n.textContent)), ["Larkspur", "Fernleaf", "0.24.0 · Screening before release"]);
     assert.deepEqual(errors, []);
     void c; void v;
   } finally { await browser.close(); await srv.close(); }

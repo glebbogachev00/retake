@@ -158,7 +158,7 @@ queue next time.
   - **grouped**: the queue is ordered group by group, an app's items together and a release's together (in the
     order the groups first came; the rail is the same pills in that order). Above each item, its group: a
     release's always ("0.24.0 · Screening before release"), an app's name when more than one app waits; the
-    heading then names them all ("5 things to check in Larkspur, Ember and 0.24.0"), and the Send list has the same
+    heading then names them all ("5 things to check in Larkspur, Fernleaf and 0.24.0"), and the Send list has the same
     headings;
   - the checks, one short line each: "Changes something you kept on 30 Dec." (with the two pictures),
     "A first-time look: …", "Unclear to a first-time look. It read it as: …", "A first-time look is on its way…"
@@ -197,5 +197,5 @@ The code: `src/approve/store.ts` (the store), `src/approve/gate.ts` (the checks)
 (release review), `src/ui/approve-routes.ts` and `src/ui/approve.html` (the page), the row in `src/ui/watch.html`,
 the tools in `src/operator/tools.ts`, the commands in `src/cli.ts`. Tests: `test/approve.test.ts`,
 `test/approve-gate.test.ts`. A sample to look at: `node scripts/approve-sample.mjs` (made-up items about Larkspur
-and Ember: stills from an address, one changing something kept, a release's lines, a page shown as its still; the
+and Fernleaf: stills from an address, one changing something kept, a release's lines, a page shown as its still; the
 window on port 4473 by default).
