@@ -460,7 +460,7 @@ export function describeDecisions(root: string, o: { all?: boolean; where?: stri
   const unread = unreadSends(root);
   const shown = o.all ? sends : unread.length ? unread : sends.slice(-1);
   const lines: string[] = [];
-  if (!items.length) return `Nothing has been laid out to approve. Add finished work with to_approve (retake approve add).`;
+  if (!items.length) return `Nothing has been laid out to approve. Add finished work with to_approve (retake screening add).`;
   if (!sends.length) lines.push("The person has not sent any decisions yet.");
   else if (!o.all && !unread.length) lines.push(`Nothing new since you last read. The last send, ${day(sends.at(-1)!.at)}:`);
   const ids = new Set(shown.flatMap((s) => s.ids));
@@ -539,7 +539,7 @@ export function readNewItem(file: string): GivenItem {
 
 /** Where the person sees the items: the window's page when one is open for this workspace. */
 export function whereToSee(windowUrl: string | null): string {
-  return windowUrl ? `${windowUrl}/watch/approve` : "the Retake window, on Watch (\"to approve\"), at http://localhost:4310/watch/approve once it is open";
+  return windowUrl ? `${windowUrl}/watch/screening` : "the Retake window, at http://localhost:4310/watch/screening once it is open (`retake ui` starts it)";
 }
 
 /** Wait until the person sends something the agent has not read, or the time runs out. */

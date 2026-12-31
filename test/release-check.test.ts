@@ -113,5 +113,19 @@ test("through the MCP server: edit, routine_apply, watch with the app down, vand
     assert.match(ran, /rooms: not checked — The app wasn’t running at http:\/\/127\.0\.0\.1:9/);
     assert.match(await call("watch", {}), /rooms: Not checked .*: the app wasn’t running/);
     assert.match(await call("vandal", { project: "nope" }), /There is no project called nope — there are: /);
+    assert.match(await call("to_approve", { title: "Gone", what: "x", media: [{ path: "/nope/missing.png" }] }), /No file at \/nope\/missing\.png/);
+    const log = fs.readFileSync(path.join(root, "outputs", "activity", "agent.jsonl"), "utf8");
+    assert.match(log, /"ok":false,"line":"Could not add to Screening: Gone"/);
+    assert.ok(!fs.existsSync(path.join(root, "outputs", "vandal", "nope")), "a wrong project leaves no folder");
   } finally { await client.close(); fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("Activity counts only what was really added to Screening", async () => {
+  const { foldCalls } = await import("../src/activity-log.js");
+  const at = (m: number) => new Date(Date.parse("2026-12-31T11:00:00Z") - m * 60_000).toISOString();
+  const c = (id: string, m: number, ok: boolean, line: string) => ({ id, tool: "to_approve", startedAt: at(m), endedAt: at(m), what: line, line, ok, project: null, ref: {}, fold: "screening", progress: null, running: false, count: 1 });
+  const line = (calls: ReturnType<typeof c>[]) => foldCalls(calls as never).map((x) => x.line);
+  assert.deepEqual(line([c("c", 1, true, "Added to Screening: C"), c("b", 2, false, "Could not add to Screening: B"), c("a", 3, true, "Added to Screening: A")]), ["Added 2 things to Screening; 1 could not be added"]);
+  assert.deepEqual(line([c("b", 1, false, "Could not add to Screening: B"), c("a", 2, true, "Added to Screening: A")]), ["Added to Screening: A; 1 could not be added"]);
+  assert.deepEqual(line([c("b", 1, false, "x"), c("a", 2, false, "y")]), ["2 things could not be added to Screening"]);
 });

@@ -146,7 +146,14 @@ export function wordsFor(tool: string, a: Args, ctx: Ctx): Words | null {
 
 /** The line a run of folded calls leaves: four Screening items are one line. */
 export function foldLine(fold: string, calls: Call[]): string {
-  if (fold === "screening") return calls.length === 1 ? calls[0].line : `Added ${calls.length} things to Screening`;
+  if (fold === "screening") {
+    // Only what was really added is counted as added; what could not be is said beside it.
+    const added = calls.filter((c) => c.ok), not = calls.length - added.length;
+    if (calls.length === 1) return calls[0].line;
+    const head = added.length === 1 ? added[0].line : added.length ? `Added ${added.length} things to Screening` : "";
+    const tail = not ? `${not} could not be added` : "";
+    return head && tail ? `${head}; ${tail}` : head || `${not} things could not be added to Screening`;
+  }
   return calls[calls.length - 1].line;
 }
 
