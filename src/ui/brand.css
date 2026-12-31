@@ -57,13 +57,17 @@
    One header for the whole window, as on a spec sheet: an ink rule under it, the areas and the page's own links in
    monospace capitals, the current area underlined in amber. It holds still while the page under it changes. */
 .rt-top { position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:30px; height:60px; padding:0 24px; background:var(--paper); border-bottom:1.5px solid var(--ink); font-family:var(--sans); }
-.rt-brand { display:inline-flex; align-items:center; gap:10px; font-size:19px; font-weight:700; letter-spacing:-.7px; color:var(--ink); text-decoration:none; flex:none; }
-.rt-mark { display:block; flex:none; border-radius:7px; }
-.rt-mark .tile { fill:#1a1c1e; }
-.rt-mark .take { fill:#eceee9; }
-.rt-mark .keep { fill:#e8b04b; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rt-mark { box-shadow:0 0 0 1px var(--line-dark); } }
-:root[data-theme="dark"] .rt-mark { box-shadow:0 0 0 1px var(--line-dark); }
+.rt-brand { display:inline-flex; align-items:center; gap:10px; color:var(--ink); text-decoration:none; flex:none; }
+/* Retake's logo (31 Dec 2026): Focus point, four ink brackets and an amber point; the name in condensed capitals. */
+.rt-mark { display:block; flex:none; color:var(--ink); }
+.rt-mark .i { fill:currentColor; }
+.rt-mark .a { fill:var(--amber); }
+.rt-word { font:800 19px/1 "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", var(--sans); letter-spacing:.05em; text-transform:uppercase; transform:translateY(1px); }
+/* The bracketed name, where the name stands alone: [ RETAKE ], its closing corner amber. */
+.rt-bracketed { position:relative; display:inline-flex; align-items:center; padding:6px 14px; color:var(--ink); font:800 19px/1 "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", var(--sans); letter-spacing:.05em; text-transform:uppercase; }
+.rt-bracketed .b { position:absolute; width:9px; height:9px; border:0 solid var(--ink); }
+.rt-bracketed .b.l { left:0; top:0; border-width:3px 0 0 3px; }
+.rt-bracketed .b.r { right:0; bottom:0; border-width:0 3px 3px 0; border-color:var(--amber); }
 .rt-areas { display:flex; align-self:stretch; gap:26px; font:500 11.5px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
 .rt-areas a { display:flex; align-items:center; color:var(--muted); text-decoration:none; border-bottom:2px solid transparent; margin-bottom:-1px; padding-top:2px; }
 .rt-areas a:hover { color:var(--ink); }

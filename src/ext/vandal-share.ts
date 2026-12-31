@@ -16,6 +16,9 @@
  * other break of the same test. Nothing is placed where it did not happen.
  */
 
+/** The picture's signature: the bracketed name, then the address. */
+const SIGN = `<span class="wm"><i class="b l"></i>Retake<i class="b r"></i></span>useretake.app`;
+
 export const SHARE_SIZES = { landscape: { width: 1200, height: 675 }, portrait: { width: 1080, height: 1350 } } as const;
 export type ShareShape = keyof typeof SHARE_SIZES;
 export const SHARE_DESIGNS = ["stamped", "evidence", "tally", "dare", "midair"] as const;
@@ -54,6 +57,9 @@ const BASE = (w: number, h: number) => `
   .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
   .cond{font-family:"Avenir Next Condensed","DIN Condensed","Arial Narrow",sans-serif}
   .url{position:absolute;right:30px;bottom:24px;font:500 19px ui-monospace,SFMono-Regular,Menlo,monospace;color:#72736b;background:rgba(251,250,246,.9);padding:6px 12px;border-radius:6px}
+  .url{display:flex;align-items:center;gap:12px}
+  .wm{position:relative;display:inline-flex;align-items:center;padding:4px 10px;color:#252720;font:800 18px/1 "Avenir Next Condensed","DIN Condensed","Arial Narrow",sans-serif;letter-spacing:.05em;text-transform:uppercase}
+  .wm .b{position:absolute;width:7px;height:7px;border:0 solid #252720}.wm .b.l{left:0;top:0;border-width:2.5px 0 0 2.5px}.wm .b.r{right:0;bottom:0;border-width:0 2.5px 2.5px 0;border-color:#e8b04b}
   .stamp{display:inline-flex;flex-direction:column;align-items:center;color:#b5432f;border:5px solid currentColor;border-radius:10px;outline:2px solid currentColor;outline-offset:5px;
     padding:12px 26px 10px;font:800 64px/.9 "Avenir Next Condensed","DIN Condensed","Arial Narrow",sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;-webkit-mask-image:${GRAIN};mask-image:${GRAIN};background:rgba(251,250,246,.55)}
   .stamp small{font:700 15px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.16em;margin-top:8px}
@@ -112,7 +118,7 @@ function stamped(d: ShareData, shape: ShareShape): string {
   </style>${d.pic ? `<img class="bg" src="${d.pic}" alt="">` : ""}${d.pic ? (d.made ?? []).map((b) => { const p = sc.at(b); return `<i class="mk" style="left:${Math.round(p.x)}px;top:${Math.round(p.y)}px;width:${Math.round(p.w)}px;height:${Math.round(p.h)}px"></i>`; }).join("") : ""}<div class="helds">${held}</div>${placed.join("")}
   <div class="slip"><i class="tape"></i><div class="bar">VANDAL · DAMAGE RECEIPT</div><div>${esc(d.name)} · ${esc(d.when)}</div>
   <div class="sc">Tried ${d.tried} · <span class="h">Held ${d.held}</span> · <span class="b">Broke ${d.broke}</span></div><div>${esc(d.damage)}</div></div>
-  <div class="url">useretake.app</div>`;
+  <div class="url">${SIGN}</div>`;
 }
 
 function evidence(d: ShareData, shape: ShareShape): string {
@@ -145,7 +151,7 @@ function evidence(d: ShareData, shape: ShareShape): string {
     .case{position:absolute;left:28px;bottom:${land ? 26 : 40}px;font:600 ${land ? 19 : 22}px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;background:rgba(251,250,246,.92);padding:6px 12px;border-radius:6px}
   </style>${d.pic ? `<img class="bg" src="${d.pic}" alt="">` : ""}${boxes.join("")}<svg width="${width}" height="${height}">${strings.join("")}</svg>${tags.join("")}
   <div class="case">${esc(`CASE FILE · ${d.name.toUpperCase()} · ${d.tried} ${d.tried === 1 ? "TRY" : "TRIES"} · ${exhibits} · ${d.held} HELD`)}</div>
-  <div class="url" style="${land ? "top:24px;bottom:auto" : ""}">useretake.app</div>`;
+  <div class="url" style="${land ? "top:24px;bottom:auto" : ""}">${SIGN}</div>`;
 }
 
 function tally(d: ShareData, shape: ShareShape): string {
@@ -170,7 +176,7 @@ function tally(d: ShareData, shape: ShareShape): string {
     h1{position:absolute;left:40px;right:40px;top:${land ? 460 : 820}px;margin:0;text-align:center;font:700 ${land ? 34 : 46}px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace}
     p{position:absolute;left:40px;right:40px;top:${land ? 520 : (820 + 140)}px;margin:0;text-align:center;font:${land ? 21 : 26}px ui-monospace,SFMono-Regular,Menlo,monospace;color:#72736b}
   </style><svg width="${width}" height="${height}" filter="url(#f)">${strokes}</svg>
-  <h1>${esc(`Vandal tried ${word(d.tried)} way${d.tried === 1 ? "" : "s"} to wreck ${d.name}.`)}</h1><p>${esc(sub)}</p><div class="url">useretake.app</div>`;
+  <h1>${esc(`Vandal tried ${word(d.tried)} way${d.tried === 1 ? "" : "s"} to wreck ${d.name}.`)}</h1><p>${esc(sub)}</p><div class="url">${SIGN}</div>`;
 }
 
 function dare(d: ShareData, shape: ShareShape): string {
@@ -184,7 +190,7 @@ function dare(d: ShareData, shape: ShareShape): string {
     .meta{position:absolute;left:60px;bottom:${land ? 96 : 230}px;font:500 ${land ? 19 : 24}px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;color:#72736b;text-transform:uppercase}
     .line{position:absolute;left:60px;right:60px;bottom:${land ? 50 : 130}px;font:700 ${land ? 28 : 40}px/1.25 ui-monospace,SFMono-Regular,Menlo,monospace}
   </style><div class="big"><span class="stamp"><small>Broke</small>${d.broke}/${d.tried}</span></div>
-  <div class="meta">${esc(`${d.name} · Vandal · ${d.tried} ${d.tried === 1 ? "try" : "tries"} · ${d.when}`)}</div><div class="line">${esc(line)}</div><div class="url">useretake.app</div>`;
+  <div class="meta">${esc(`${d.name} · Vandal · ${d.tried} ${d.tried === 1 ? "try" : "tries"} · ${d.when}`)}</div><div class="line">${esc(line)}</div><div class="url">${SIGN}</div>`;
 }
 
 function midair(d: ShareData, shape: ShareShape): string {
@@ -212,7 +218,7 @@ function midair(d: ShareData, shape: ShareShape): string {
   <div class="app">${esc(d.name)}</div><div class="when">${esc(d.when)}</div><div class="rule"></div>
   <div class="sc">Tried ${d.tried} · <span class="h">Held ${d.held}</span> · <span class="b">Broke ${d.broke}</span></div><div class="rule"></div>
   ${rows ? `<h5>BROKE</h5>${rows}` : ""}${held ? `<h5 class="h">HELD</h5><p class="hl">${esc(held)}</p>` : ""}<div class="rule"></div><div class="tot">${esc(d.damage)}</div></div>
-  ${d.broke ? `<div class="land"><span class="stamp">Broke ${d.broke}<small>Seen in the run</small></span></div>` : ""}<div class="url">useretake.app</div>`;
+  ${d.broke ? `<div class="land"><span class="stamp">Broke ${d.broke}<small>Seen in the run</small></span></div>` : ""}<div class="url">${SIGN}</div>`;
 }
 
 const DESIGNS: Record<ShareDesign, (d: ShareData, shape: ShareShape) => string> = { stamped, evidence, tally, dare, midair };

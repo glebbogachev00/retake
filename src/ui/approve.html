@@ -225,8 +225,13 @@
   /* ---------- the pictures: one at a time, in a stage the width of the column ---------- */
   .slider { margin-top:24px; }
   .stage { position:relative; height:62vh; display:flex; align-items:center; justify-content:center; background:var(--soft); border:1px solid var(--line-dark); border-radius:10px; overflow:hidden; }
-  .slide { display:none; height:100%; max-width:100%; align-items:center; justify-content:center; }
-  .slide.on { display:flex; }
+  /* Each picture fills the whole stage (Gleb: "one full container picture"): the stage takes the shown picture's
+     shape at the column's width, up to 80% of the window; a taller picture shows its top. Click opens it whole. */
+  .stage { height:auto; display:block; }
+  .slide { display:none; width:100%; height:100%; }
+  .slide.on { display:block; }
+  .slide figure, .slide figure a.pic { width:100% !important; height:100% !important; max-width:none !important; display:block !important; }
+  .slide figure img, .slide figure video, .media.n1 .slide figure img, .slide figure.tall img, .media.n1 .slide figure.tall img { width:100% !important; height:100% !important; max-width:none !important; aspect-ratio:auto !important; object-fit:cover !important; object-position:top center !important; }
   .slide:has(figure.page:not(.still)) { width:100%; }
   .slide figure { flex:none; height:100%; max-width:100%; min-width:0; display:flex; align-items:center; justify-content:center; border:0; border-radius:0; box-shadow:none; background:none; overflow:visible; }
   .slide figure.page:not(.still) { width:100%; }
@@ -252,7 +257,7 @@
 </head>
 <body>
 <header class="rt-top">
-  <a class="rt-brand" href="/watch" aria-label="Retake"><svg class="rt-mark" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false"><rect class="tile" width="64" height="64" rx="14"/><rect class="take" x="16" y="12" width="12" height="6" rx="3" opacity=".55"/><rect class="take" x="16" y="21" width="20" height="6" rx="3" opacity=".8"/><rect class="keep" x="16" y="30" width="36" height="6" rx="3"/><rect class="take" x="16" y="39" width="20" height="6" rx="3" opacity=".8"/><rect class="take" x="16" y="48" width="12" height="6" rx="3" opacity=".55"/></svg><span>Retake</span></a>
+  <a class="rt-brand" href="/watch" aria-label="Retake"><svg class="rt-mark" viewBox="0 0 48 48" width="28" height="28" aria-hidden="true" focusable="false"><rect class="i" x="3" y="3" width="15" height="6"/><rect class="i" x="3" y="3" width="6" height="15"/><rect class="i" x="30" y="3" width="15" height="6"/><rect class="i" x="39" y="3" width="6" height="15"/><rect class="i" x="3" y="39" width="15" height="6"/><rect class="i" x="3" y="30" width="6" height="15"/><rect class="i" x="30" y="39" width="15" height="6"/><rect class="i" x="39" y="30" width="6" height="15"/><rect class="a" x="18" y="18" width="12" height="12"/></svg><span class="rt-word">Retake</span></a>
   <span id="proj"></span>
   <nav class="rt-areas" aria-label="Areas"><a href="/watch" aria-current="page">Watch</a><a href="/demos">Show</a><a href="/prototype">Prototype</a></nav>
   <span class="rt-sp"></span>
@@ -370,8 +375,14 @@ function checksHtml(it) {
 /** A still that changes something kept: the kept one beside the new one; the other media as they are. */
 function seeMedia(it) {
   const changed = new Map((it.changes || []).map(c => [c.file, c]));
-  const pairs = (it.media || []).filter(m => changed.has(m.file)).map(m => { const c = changed.get(m.file); return mediaHtml([{ kind: 'image', src: c.kept, caption: `What you kept, ${dayOf(c.approved)}` }, { ...m, caption: `Now${m.caption ? ` · ${m.caption}` : ''}` }], 'kept-pair'); }).join('');
-  return pairs + mediaHtml((it.media || []).filter(m => !changed.has(m.file)));
+  // One big picture at a time, every picture of the item in the same slider: what you kept, then how it is now.
+  const all = [];
+  for (const m of it.media || []) {
+    const c = changed.get(m.file);
+    if (c) all.push({ kind: 'image', src: c.kept, caption: `What you kept, ${dayOf(c.approved)}` }, { ...m, caption: `Now${m.caption ? ` · ${m.caption}` : ''}` });
+    else all.push(m);
+  }
+  return mediaHtml(all);
 }
 
 // ---- groups: by release, and by app when the queue holds more than one ----
@@ -402,7 +413,8 @@ addEventListener('resize', () => compactRail());
 function place() {
   if (!D.waiting.length) return '';
   const dots = D.waiting.map((it, i) => `<button type="button" data-go="${i}"${V.kind === 'item' && V.at === i ? ' aria-current="true"' : ''} title="${esc(it.title)}"><span class="dot ${verdictOf(it)}" aria-hidden="true"></span><span class="nm">${esc(it.short)}</span><span class="rt-sr">${verdictOf(it) ? ` — ${DOTNAME[verdictOf(it)]}` : ' — not decided'}</span></button>`).join('');
-  const send = allDrafted() ? `<button type="button" class="send" data-go="send"${V.kind === 'send' ? ' aria-current="true"' : ''}><span class="nm">Send</span></button>` : '';
+  const send = allDrafted() ? `<button type="button" class="send" data-go="send"${V.kind === 'send' ? ' aria-current="true"' : ''}><span class="nm">Send</span></button>`
+    : '';
   // How far along: the amber line fills from the first stop to the one you are on, as the client's fix page does.
   const n = D.waiting.length + (send ? 1 : 0), at = V.kind === 'send' ? n - 1 : V.at;
   const fill = n > 1 ? Math.max(0, Math.min(1, at / (n - 1))) : 0;
@@ -493,12 +505,10 @@ function fit() {
   // than its widest picture needs at the column's width; on a phone, up to 70% of the screen.
   const st = app.querySelector('#item .sec .slider .stage');
   if (st) {
-    const ars = [...st.querySelectorAll('.slide figure')].map(f => parseFloat(f.style.getPropertyValue('--ar')) || 1.6);
-    const need = Math.max(...ars.map(a => st.clientWidth / a));
-    const bar = document.getElementById('bar'), cap = 34;
-    const top = st.getBoundingClientRect().top + scrollY;
-    const room = innerWidth <= 760 ? innerHeight * 0.7 : Math.max(innerHeight - top - (bar ? bar.offsetHeight : 0) - 18 - cap, innerHeight * 0.4);
-    st.style.height = Math.round(Math.min(room, need)) + 'px';
+    // The shown picture at the full width of the column, up to 80% of the window (its top shows when it is taller).
+    const on = st.querySelector('.slide.on figure') || st.querySelector('.slide figure');
+    const ar = on ? parseFloat(on.style.getPropertyValue('--ar')) || 1.6 : 1.6;
+    st.style.height = Math.round(Math.min(st.clientWidth / ar, innerHeight * 0.8)) + 'px';
   }
   const row = app.querySelector('#item .sec .media');
   if (!row) return;
@@ -731,6 +741,7 @@ function slideTo(sl, at) {
   const t = sl.querySelector('.sltext'); if (t) t.innerHTML = slides[i].dataset.cap || '';
   const c = sl.querySelector('.slcount'); if (c) c.textContent = `${i + 1} / ${n}`;
   for (const v of sl.querySelectorAll('video')) if (!slides[i].contains(v)) v.pause();
+  fit();
 }
 app.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('.sl');

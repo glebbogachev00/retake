@@ -8,7 +8,7 @@
     Every word on it comes from someone's manifest, so it is data: it goes in
     as JSON and onto the page through textContent, never as markup. */
 import type { ShareTake } from "./share.js";
-import { brandCss, markSvg } from "./brand.js";
+import { brandCss, wordmark } from "./brand.js";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const MARK = `<rect width="64" height="64" rx="14" fill="#1a1c1e"/><g fill="#eceee9"><rect x="16" y="12" width="12" height="6" rx="3" opacity=".55"/><rect x="16" y="21" width="20" height="6" rx="3" opacity=".8"/><rect x="16" y="39" width="20" height="6" rx="3" opacity=".8"/><rect x="16" y="48" width="12" height="6" rx="3" opacity=".55"/></g><rect x="16" y="30" width="36" height="6" rx="3" fill="#e8b04b"/>`;
@@ -111,7 +111,7 @@ ${brandCss()}
 </head>
 <body>
 <header class="wrap bar">
-  <a class="brand" href="https://www.useretake.app">${markSvg(26)}Retake</a>
+  <a class="brand" href="https://www.useretake.app" aria-label="Retake">${wordmark()}</a>
   ${o.by ? `<span class="bar-note">Shared with you by ${esc(o.by)}</span>` : ""}
 </header>
 <main class="wrap">
@@ -150,7 +150,7 @@ ${brandCss()}
 </main>
 <div class="sheet-bg" id="sheetbg"></div>
 <footer class="wrap">
-  <span class="brand">${markSvg(20)}Retake</span>
+  <span class="brand">${wordmark()}</span>
   <span>Every take is a real browser run, recorded from a script.</span>
   <a class="site" href="https://www.useretake.app">useretake.app</a>
 </footer>

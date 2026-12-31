@@ -29,7 +29,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { brandCss, markFavicon, markSvg } from "../brand.js";
+import { brandCss, markFavicon, wordmark } from "../brand.js";
 import { shareRoot, tailscaleHint } from "../share.js";
 import { decodePng, describeChange, maskEmails, shownStep, type Snapshot } from "./compare.js";
 import { groupByApp } from "./deploys.js";
@@ -490,7 +490,7 @@ ${brandCss()}
 </style>
 </head>
 <body>
-<header class="rt-top"><a class="rt-brand" href="https://www.useretake.app">${markSvg(26)}<span>Retake</span></a><span class="rt-sp"></span>${o.by ? `<span class="by">Shared with you by ${esc(o.by)}</span>` : ""}</header>
+<header class="rt-top"><a class="rt-brand" href="https://www.useretake.app" aria-label="Retake">${wordmark()}</a><span class="rt-sp"></span>${o.by ? `<span class="by">Shared with you by ${esc(o.by)}</span>` : ""}</header>
 <main class="wrap">
   <section class="intro">
     <p class="owner">${esc(owner)}</p>
@@ -508,7 +508,7 @@ ${brandCss()}
   </div>
 </main>
 <div class="sheet-bg" id="sheetbg"></div>
-<footer class="wrap"><span class="rt-brand">${markSvg(20)}<span>Retake</span></span><a class="site" href="https://www.useretake.app">useretake.app</a></footer>
+<footer class="wrap"><span class="rt-brand">${wordmark()}</span><a class="site" href="https://www.useretake.app">useretake.app</a></footer>
 <script>${pacerSource()}</script>
 <script>
 const V = ${data};

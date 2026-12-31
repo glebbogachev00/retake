@@ -24,7 +24,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { brandCss, markFavicon, markSvg } from "../brand.js";
+import { brandCss, markFavicon, wordmark } from "../brand.js";
 import { shareRoot } from "../share.js";
 import { compareSnapshots, keyOf, maskEmails, normLine, textDiff, type Snapshot, type StepChange } from "./compare.js";
 import { baselineDir, listJourneys, loadPicture, problemOf, readBaseline, readRuns, readSnapshots, type RunRecord } from "./journey-store.js";
@@ -778,7 +778,7 @@ ${PAGE_CSS}
 </style>
 </head>
 <body class="client${v.before ? "" : " alone"}">
-<header class="rt-top"><div class="rt-brand">${markSvg(27)}<span>Retake</span></div><div class="rt-areas"><span class="watch">Watch</span></div><span class="rt-sp"></span><div class="nav"><span class="rt-label">Fix review</span><button class="icon" id="more" type="button" aria-label="More options" aria-expanded="false" aria-controls="menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg></button><div class="menu" id="menu" hidden><button id="method" type="button"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9v5" stroke-linecap="round"/><circle cx="10" cy="6.3" r=".6" fill="currentColor"/></svg>How it works</button><button class="rt-theme" id="theme" type="button" aria-label="Theme"></button></div></div></header>
+<header class="rt-top"><div class="rt-brand" aria-label="Retake">${wordmark()}</div><div class="rt-areas"><span class="watch">Watch</span></div><span class="rt-sp"></span><div class="nav"><span class="rt-label">Fix review</span><button class="icon" id="more" type="button" aria-label="More options" aria-expanded="false" aria-controls="menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg></button><div class="menu" id="menu" hidden><button id="method" type="button"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9v5" stroke-linecap="round"/><circle cx="10" cy="6.3" r=".6" fill="currentColor"/></svg>How it works</button><button class="rt-theme" id="theme" type="button" aria-label="Theme"></button></div></div></header>
 <main>
 <noscript><p class="no-js">Turn on JavaScript to step through the runs.</p></noscript>
 <div class="intro"><h1 id="headline">${esc(v.headline)}</h1>${v.before ? (v.line ? `<p class="sub">${esc(v.line)}</p>` : "") : `<p class="sub">${esc(NO_BEFORE)}${v.line ? ` ${esc(v.line)}` : ""}</p>`}</div>

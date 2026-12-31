@@ -110,7 +110,7 @@
   .keptFoot { margin-top:18px; color:var(--muted); font-size:14px; }
 
   /* ---------- Test live: the layout full size, nothing of the review around it ---------- */
-  .livebar { position:fixed; left:0; right:0; top:0; z-index:50; height:56px; display:flex; align-items:center; gap:16px; padding:0 20px; background:#151512; color:#f2f1e9; border-bottom:1px solid #31312c; }
+  .livebar { position:fixed; left:0; right:0; top:0; z-index:50; height:64px; display:flex; align-items:center; gap:16px; padding:6px 20px 0; background:#151512; color:#f2f1e9; border-bottom:1px solid #31312c; }
   .livebar .brand { font-weight:650; letter-spacing:-.4px; font-size:16px; }
   .livebar .dot { width:8px; height:8px; border-radius:50%; background:#adca94; flex:none; }
   .livebar b { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -129,7 +129,7 @@
   .livebar .layouts:empty { display:none; }
   body.testing { overflow:hidden; }
   body.testing .rt-top, body.testing .rt-tabs, body.testing .crumbs, body.testing .rhead, body.testing #layouts, body.testing .acts, body.testing .notebox, body.testing .rfoot { visibility:hidden; }
-  body.testing .stage { position:fixed; left:0; right:0; top:56px; bottom:0; height:auto; z-index:49; border:0; border-radius:0; }
+  body.testing .stage { position:fixed; left:0; right:0; top:64px; bottom:0; height:auto; z-index:49; border:0; border-radius:0; }
 
   /* Rounds whose files are gone: one card, a line each, behind one link. */
   .earlier { margin-top:40px; }
@@ -179,13 +179,13 @@
     .rfoot { justify-content:flex-start; }
     .keptView { padding:16px; gap:18px; }
     .keptView h2 { font-size:24px; }
-    .livebar { height:64px; padding:0 14px; gap:12px; }
+    .livebar { height:72px; padding:6px 14px 0; gap:12px; }
     .livebar .lh, .livebar .brand, .livebar .dot { display:none; }
     .livebar .layouts button { padding:6px 9px; }
     .livebar .brand, .livebar .dot, .livebar .sp { display:none; }
     .livebar .what { flex:1 1 0; min-width:0; display:grid; gap:2px; }
     .livebar .of { display:none; }
-    body.testing .stage { top:64px; }
+    body.testing .stage { top:72px; }
     .oldr.pictured { grid-template-columns:88px minmax(0,1fr); column-gap:12px; }
     .oldr .pic { width:88px; }
     .oldr .line { flex-wrap:wrap; row-gap:2px; }
@@ -240,7 +240,7 @@
 </head>
 <body>
 <header class="rt-top">
-  <a class="rt-brand" href="/" aria-label="Retake"><svg class="rt-mark" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false"><rect class="tile" width="64" height="64" rx="14"/><rect class="take" x="16" y="12" width="12" height="6" rx="3" opacity=".55"/><rect class="take" x="16" y="21" width="20" height="6" rx="3" opacity=".8"/><rect class="keep" x="16" y="30" width="36" height="6" rx="3"/><rect class="take" x="16" y="39" width="20" height="6" rx="3" opacity=".8"/><rect class="take" x="16" y="48" width="12" height="6" rx="3" opacity=".55"/></svg><span>Retake</span></a>
+  <a class="rt-brand" href="/" aria-label="Retake"><svg class="rt-mark" viewBox="0 0 48 48" width="28" height="28" aria-hidden="true" focusable="false"><rect class="i" x="3" y="3" width="15" height="6"/><rect class="i" x="3" y="3" width="6" height="15"/><rect class="i" x="30" y="3" width="15" height="6"/><rect class="i" x="39" y="3" width="6" height="15"/><rect class="i" x="3" y="39" width="15" height="6"/><rect class="i" x="3" y="30" width="6" height="15"/><rect class="i" x="30" y="39" width="15" height="6"/><rect class="i" x="39" y="30" width="6" height="15"/><rect class="a" x="18" y="18" width="12" height="12"/></svg><span class="rt-word">Retake</span></a>
   <span id="proj"></span>
   <nav class="rt-areas" id="areas" aria-label="Areas"><a href="/watch" id="toWatch" hidden>Watch</a><a href="/demos">Show</a><a href="/prototype" aria-current="page">Prototype</a></nav>
   <span class="rt-sp"></span>
