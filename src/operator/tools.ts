@@ -1119,6 +1119,7 @@ server.registerTool("to_approve", { description: "LAY OUT FINISHED WORK FOR THE 
     url: z.string().optional().describe("an address for Retake to take a still of (on this computer, or a Watch test space): the default"),
     width: z.number().int().optional().describe("with url: the screen width, 390 for a phone, 1440 for a laptop (default)"),
     height: z.number().int().optional().describe("with url: the screen height (default 844 on a phone, 900 on a laptop)"),
+    scheme: z.enum(["light", "dark"]).optional().describe("with url: take the still with the Mac in light or dark (default: as Retake's browser opens, light)"),
     path: z.string().optional().describe("or a picture, a video (only for motion), or an HTML page (or page folder) on this disk"),
     caption: z.string().optional(),
   })).max(8).optional().describe("what shows the change; a still from a url unless it moves"),

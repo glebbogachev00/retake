@@ -52,6 +52,16 @@ function fakeShooter(next: () => Buffer, calls: string[] = []): Shooter {
 
 // ---------- 1. pictures without recording ----------
 
+test("a still can be taken with the Mac in dark: the shooter is told, the caption says so, and it is kept apart from the light one", async () => {
+  const root = workspace();
+  const asked: (string | undefined)[] = [];
+  const shoot: Shooter = async ({ out, scheme }) => { asked.push(scheme); fs.writeFileSync(out, picture(390, 300, scheme === "dark" ? [20, 20, 20] : [240, 240, 240])); return { title: "Rooms · Larkspur" }; };
+  const { item } = await layOut(root, { title: "Rooms in the dark", what: "Rooms reads on a dark Mac.", media: [{ url: "localhost:4999/rooms", width: 390, scheme: "dark" }, { url: "localhost:4999/rooms", width: 390 }] }, { shoot });
+  assert.deepEqual(asked, ["dark", undefined], "dark when asked; as before otherwise");
+  assert.deepEqual(item.media.map((m) => [m.scheme ?? null, m.caption]), [["dark", "Rooms · Larkspur, on a phone, dark"], [null, "Rooms · Larkspur, on a phone"]]);
+  assert.equal(getItem(root, item.id)!.media[0].scheme, "dark", "kept in the item");
+});
+
 test("an address becomes a still kept in the item; an address off this computer is refused unless it is a test space", async () => {
   const root = workspace();
   const calls: string[] = [];

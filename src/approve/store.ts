@@ -26,7 +26,7 @@ export type Verdict = "approved" | "change" | "later";
 export type Decision = { verdict: Verdict; choice?: string; comment?: string; at: string };
 /** One piece of media. `url` and `width`: a still Retake took of that address at that width. `still`: a picture
     of an HTML page (shown instead of the live page). `poster`: a video's first frame (the video loads when played). */
-export type Media = { file: string; caption?: string; url?: string; width?: number; still?: string; poster?: string };
+export type Media = { file: string; caption?: string; url?: string; width?: number; scheme?: "light" | "dark"; still?: string; poster?: string };
 export type Ask = { question: string; choices: string[] };
 /** The first-time look (gate.ts): on its way, read, or not done (and why). */
 export type FirstLook = { state: "pending" } | { state: "read"; reading: string; unclear: boolean } | { state: "none"; why: string };
@@ -41,7 +41,7 @@ export type MediaKind = "video" | "image" | "page";
 
 /** What reaches `addItem`: media as paths on this disk, copied in. `still`/`poster` are files Retake made for it;
     `kept` a picture the person kept that this one changes. */
-export type NewMedia = { path: string; caption?: string; url?: string; width?: number; still?: string; poster?: string; kept?: { path: string; approved: string } };
+export type NewMedia = { path: string; caption?: string; url?: string; width?: number; scheme?: "light" | "dark"; still?: string; poster?: string; kept?: { path: string; approved: string } };
 export type NewItem = { title: string; short?: string; what: string; look?: string[]; media?: NewMedia[]; ask?: Ask; project?: string; release?: string; firstLook?: FirstLook };
 
 export const approveDir = (root: string) => path.join(root, "approve");
@@ -175,7 +175,7 @@ export function addItem(root: string, input: NewItem, now = new Date()): Item {
         const still = extra(m.still, `${stem}-still`), poster = extra(m.poster, `${stem}-poster`);
         const url = m.url ? String(m.url) : "", width = Number(m.width) || 0;
         if (m.kept && fs.existsSync(m.kept.path)) changes.push({ file, kept: extra(m.kept.path, `${stem}-kept`)!, approved: m.kept.approved });
-        return { file, ...(caption ? { caption } : {}), ...(url ? { url } : {}), ...(url && width ? { width } : {}), ...(still ? { still } : {}), ...(poster ? { poster } : {}) };
+        return { file, ...(caption ? { caption } : {}), ...(url ? { url } : {}), ...(url && width ? { width } : {}), ...(url && m.scheme ? { scheme: m.scheme } : {}), ...(still ? { still } : {}), ...(poster ? { poster } : {}) };
       };
       if (dir) { copyDir(src, path.join(tmp, name)); return at(`${name}/index.html`); }
       fs.copyFileSync(src, path.join(tmp, name));
@@ -218,7 +218,7 @@ function readItem(root: string, id: string): Item | null {
     const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
     const media = Array.isArray(raw.media) ? raw.media.filter((m): m is Media => !!m && typeof m.file === "string" && !!mediaKind(m.file)).map((m) => {
       const url = str(m.url), still = str(m.still), poster = str(m.poster);
-      return { file: m.file, ...(str(m.caption) ? { caption: m.caption } : {}), ...(url ? { url } : {}), ...(url && Number(m.width) > 0 ? { width: Number(m.width) } : {}), ...(still ? { still } : {}), ...(poster ? { poster } : {}) };
+      return { file: m.file, ...(str(m.caption) ? { caption: m.caption } : {}), ...(url ? { url } : {}), ...(url && Number(m.width) > 0 ? { width: Number(m.width) } : {}), ...(url && (m.scheme === "dark" || m.scheme === "light") ? { scheme: m.scheme } : {}), ...(still ? { still } : {}), ...(poster ? { poster } : {}) };
     }) : [];
     const d = raw.decision;
     const decision = d && (d.verdict === "approved" || d.verdict === "change" || d.verdict === "later") && typeof d.at === "string" ? d : undefined;
@@ -360,18 +360,18 @@ export function sendDecisions(root: string, drafts: Draft[], now = new Date()): 
 
 type KeptEntry = { file: string; at: string; title: string };
 const keptIndex = (root: string) => path.join(keptDir(root), "index.json");
-/** An address as it is compared: its origin, path and query, never its #part. */
-export function keptKey(url: string, width: number): string {
+/** An address as it is compared: its origin, path and query, never its #part; a dark still is its own. */
+export function keptKey(url: string, width: number, scheme?: "light" | "dark"): string {
   let u = url;
   try { const x = new URL(url); u = `${x.origin}${x.pathname}${x.search}`; } catch { /* as given */ }
-  return `${u}@${width}`;
+  return `${u}@${width}${scheme === "dark" ? "@dark" : ""}`;
 }
 function readKept(root: string): Record<string, KeptEntry> {
   try { return JSON.parse(fs.readFileSync(keptIndex(root), "utf8")) as Record<string, KeptEntry>; } catch { return {}; }
 }
 /** The still the person last kept for this address and width, or null. */
-export function keptStill(root: string, url: string, width: number): { path: string; at: string; title: string } | null {
-  const e = readKept(root)[keptKey(url, width)];
+export function keptStill(root: string, url: string, width: number, scheme?: "light" | "dark"): { path: string; at: string; title: string } | null {
+  const e = readKept(root)[keptKey(url, width, scheme)];
   if (!e || !/^[a-f0-9]{16}\.png$/.test(e.file)) return null;
   const f = path.join(keptDir(root), e.file);
   return fs.existsSync(f) ? { path: f, at: e.at, title: e.title } : null;
@@ -383,7 +383,7 @@ function keepStills(root: string, it: Item, at: string) {
   fs.mkdirSync(keptDir(root), { recursive: true });
   const index = readKept(root);
   for (const m of stills) {
-    const key = keptKey(m.url!, m.width!);
+    const key = keptKey(m.url!, m.width!, m.scheme);
     const file = `${createHash("sha256").update(key).digest("hex").slice(0, 16)}.png`;
     try { fs.copyFileSync(path.join(itemDir(root, it.id), m.file), path.join(keptDir(root), file)); } catch { continue; }
     index[key] = { file, at, title: it.title };
@@ -462,7 +462,7 @@ export function describeDecisions(root: string, o: { all?: boolean; where?: stri
 
 /** What an agent hands over before the gate (src/approve/gate.ts): each piece of media a path on this disk, or an
     address for Retake to take a still of. */
-export type GivenMedia = { path?: string; url?: string; width?: number; height?: number; caption?: string };
+export type GivenMedia = { path?: string; url?: string; width?: number; height?: number; scheme?: "light" | "dark"; caption?: string };
 export type GivenItem = Omit<NewItem, "media" | "firstLook"> & { media?: GivenMedia[] };
 
 /** An item written as a file (`retake screening add <item.json>`): media as `path` (or `file`), relative to the
@@ -474,8 +474,8 @@ export function readNewItem(file: string): GivenItem {
   try { raw = JSON.parse(fs.readFileSync(f, "utf8")) as Record<string, unknown>; } catch (e) { throw new Error(`${file} is not JSON: ${(e as Error).message}`); }
   const base = path.dirname(f);
   const media = Array.isArray(raw.media) ? raw.media.map((m): GivenMedia => {
-    const x = (typeof m === "string" ? (/^https?:\/\//i.test(m) ? { url: m } : { path: m }) : m) as { path?: string; file?: string; url?: string; width?: number; height?: number; caption?: string };
-    if (x.url) return { url: String(x.url), ...(x.width ? { width: Number(x.width) } : {}), ...(x.height ? { height: Number(x.height) } : {}), caption: x.caption };
+    const x = (typeof m === "string" ? (/^https?:\/\//i.test(m) ? { url: m } : { path: m }) : m) as { path?: string; file?: string; url?: string; width?: number; height?: number; scheme?: string; caption?: string };
+    if (x.url) return { url: String(x.url), ...(x.width ? { width: Number(x.width) } : {}), ...(x.height ? { height: Number(x.height) } : {}), ...(x.scheme === "dark" || x.scheme === "light" ? { scheme: x.scheme } : {}), caption: x.caption };
     const p = x.path ?? x.file ?? "";
     return { path: p ? path.resolve(base, p) : "", caption: x.caption };
   }) : [];

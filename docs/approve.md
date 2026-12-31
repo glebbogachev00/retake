@@ -32,7 +32,8 @@ check, under **See it**), and what fails goes back to the agent (`approvals`), n
    the pixels) and 900 (844 on a phone) tall, waits for it to settle, and keeps a still of it in the item. Its
    caption, when the agent gives none, is the page's own title and "on a phone" / "on a laptop". Only an address on
    this computer or network, or one the person said is a Watch test space (`src/watch/spaces.ts`), the same rule as
-   Vandal; anything else is refused before a browser opens, in one sentence. An HTML page the agent made is shown as
+   Vandal; anything else is refused before a browser opens, in one sentence. `scheme: "dark"` takes it with the
+   Mac in dark (its caption says so, and it is kept apart from the light still of the same address). An HTML page the agent made is shown as
    a still of it too, with **Open it live**; a video by its first frame, loaded only when played.
 2. **A stranger gets it (the first-time look).** After an item is added (never holding the agent up), its pictures,
    made small (about 1000 wide, at most four), go to a fresh model with no context, in one call, with one fixed

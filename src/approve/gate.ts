@@ -33,7 +33,7 @@ export type AgentMedia = GivenMedia;
 export type AgentItem = GivenItem;
 
 /** Takes a still of an address into `out` (a PNG); says the page's title. Injected in tests. */
-export type Shooter = (o: { url: string; width: number; height: number; out: string }) => Promise<{ title: string }>;
+export type Shooter = (o: { url: string; width: number; height: number; out: string; scheme?: "light" | "dark" }) => Promise<{ title: string }>;
 /** Asks the model one question about some pictures; its raw answer. Injected in tests. */
 export type Reader = (prompt: string, images: string[]) => Promise<string>;
 
@@ -55,9 +55,9 @@ const fullUrl = (url: string) => { const t = url.trim(); return /^[a-z][a-z0-9+.
 function browserShooter(): { shoot: Shooter; close: () => Promise<void> } {
   let browser: Promise<Browser> | null = null;
   const open = () => (browser ??= import("../browser-home.js").then((m) => m.launchChromium({ headless: true })));
-  const take = async (url: string, width: number, height: number, out: string) => {
+  const take = async (url: string, width: number, height: number, out: string, scheme?: "light" | "dark") => {
     const b = await open();
-    const ctx = await b.newContext({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1, reducedMotion: "reduce" });
+    const ctx = await b.newContext({ viewport: { width, height }, deviceScaleFactor: width < 600 ? 2 : 1, reducedMotion: "reduce", ...(scheme ? { colorScheme: scheme } : {}) });
     try {
       const p = await ctx.newPage();
       await p.goto(url, { waitUntil: "load", timeout: 30_000 });
@@ -68,7 +68,7 @@ function browserShooter(): { shoot: Shooter; close: () => Promise<void> } {
     } finally { await ctx.close(); }
   };
   return {
-    shoot: ({ url, width, height, out }) => take(url, width, height, out),
+    shoot: ({ url, width, height, out, scheme }) => take(url, width, height, out, scheme),
     close: async () => { if (browser) await (await browser).close().catch(() => {}); },
   };
 }
@@ -118,18 +118,19 @@ export async function layOut(root: string, input: AgentItem, o: { now?: Date; sh
     for (const [i, m] of given.entries()) {
       if (m.url) {
         const url = fullUrl(m.url), width = Math.round(m.width ?? LAPTOP), height = Math.round(m.height ?? (width < 600 ? 844 : 900));
-        const out = path.join(tmp, `${slugUrl(url)}-${width}${i ? `-${i}` : ""}.png`);
+        const scheme = m.scheme === "dark" || m.scheme === "light" ? m.scheme : undefined;
+        const out = path.join(tmp, `${slugUrl(url)}-${width}${scheme === "dark" ? "-dark" : ""}${i ? `-${i}` : ""}.png`);
         let title = "";
-        try { title = (await shoot({ url, width, height, out })).title; }
+        try { title = (await shoot({ url, width, height, out, ...(scheme ? { scheme } : {}) })).title; }
         catch (e) { throw new Error(`Retake couldn't open ${url}: ${String((e as Error).message).split("\n")[0].slice(0, 160)}. Is the app running?`); }
         if (!fs.existsSync(out)) throw new Error(`Retake couldn't take a still of ${url}.`);
-        const caption = m.caption?.trim() || `${title || hostName(url)}, on ${width < 600 ? "a phone" : "a laptop"}`;
-        const kept = keptStill(root, url, width);
+        const caption = m.caption?.trim() || `${title || hostName(url)}, on ${width < 600 ? "a phone" : "a laptop"}${scheme === "dark" ? ", dark" : ""}`;
+        const kept = keptStill(root, url, width, scheme);
         let differs = false;
         if (kept) {
           try { differs = pictureDiff(decodePng(fs.readFileSync(kept.path)), decodePng(fs.readFileSync(out))).changed; } catch { differs = true; }
         }
-        media.push({ path: out, caption, url, width, ...(kept && differs ? { kept: { path: kept.path, approved: kept.at } } : {}) });
+        media.push({ path: out, caption, url, width, ...(scheme ? { scheme } : {}), ...(kept && differs ? { kept: { path: kept.path, approved: kept.at } } : {}) });
         continue;
       }
       const src = path.resolve(m.path!);
