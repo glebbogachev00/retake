@@ -336,14 +336,4 @@ body .rt-top, body nav.subnav, body .rt-tabs:not([hidden]), body .rt-self { padd
    Four corner brackets round a box, like a camera's focus frame: amber for what to look at, red for what broke.
    They lock on from a little outside, once (~160ms); with reduced motion they are simply there. Placed over a
    picture by brand.js (retakeFocus), in the picture's own coordinates, scaled to the size it is shown at. */
-.rt-focus { --c:var(--amber); --k:12px; --t:2.5px; position:absolute; box-sizing:content-box; margin:-6px; padding:6px; pointer-events:none; z-index:2; animation:rt-focus-lock .16s cubic-bezier(.3,.7,.2,1) both; }
-.rt-focus.broke { --c:var(--fail); }
-.rt-focus.small { --k:6px; --t:1.5px; margin:-3px; padding:3px; animation-name:rt-focus-lock-s; }
-.rt-focus > b { position:absolute; width:var(--k); height:var(--k); border:0 solid var(--c); filter:drop-shadow(0 0 1.5px rgba(0,0,0,.45)); }
-.rt-focus > b:nth-child(1) { left:0; top:0; border-width:var(--t) 0 0 var(--t); border-top-left-radius:2px; }
-.rt-focus > b:nth-child(2) { right:0; top:0; border-width:var(--t) var(--t) 0 0; border-top-right-radius:2px; }
-.rt-focus > b:nth-child(3) { right:0; bottom:0; border-width:0 var(--t) var(--t) 0; border-bottom-right-radius:2px; }
-.rt-focus > b:nth-child(4) { left:0; bottom:0; border-width:0 0 var(--t) var(--t); border-bottom-left-radius:2px; }
-@keyframes rt-focus-lock { from { margin:-14px; padding:14px; opacity:0; } to { margin:-6px; padding:6px; opacity:1; } }
-@keyframes rt-focus-lock-s { from { margin:-8px; padding:8px; opacity:0; } to { margin:-3px; padding:3px; opacity:1; } }
-@media (prefers-reduced-motion: reduce) { .rt-focus { animation:none; } }
+/* (The brackets themselves are RetakeMotion's .rm-focus, src/ui/motion.js: one look in the window, the shared pages and the videos.) */

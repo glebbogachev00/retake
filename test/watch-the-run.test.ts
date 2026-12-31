@@ -305,7 +305,7 @@ async function runWindow(titles: string[], seconds = 1, steps: unknown[] = []) {
   const r = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", `testsrc=duration=${seconds}:size=160x90:rate=25`, "-c:v", "libvpx", "-b:v", "100k", video]);
   assert.equal(r.status, 0, String(r.stderr));
   const run = titles.map((t, i) => ({ name: `j${i}`, title: t, short: t, status: "unchanged", session: `s${i}`, seconds: 1 }));
-  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
   const page = await browser.newPage();
   await page.route("http://r.test/**", (route: Route) => {
     const u = new URL(route.request().url());
@@ -376,7 +376,7 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   ];
   const J = { project: "p", projects: [], journeys: run.map((x) => ({ name: x.name })), run, status: "Checked today at 03:00 · next check tonight at 03:00", checking: null,
     story: { sentence: "1 broke: Pay, on a phone. Also, 1 looks different.", what: "", broke: ["pay-phone"], different: ["pay"], closeup: null, each: { pay: "“Included” now reads “£40”" } } };
-  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
   const ctx = await browser.newContext();
   await ctx.addInitScript(`localStorage.setItem("retake-watched", JSON.stringify(["s0"]))`);
   const page = await ctx.newPage();

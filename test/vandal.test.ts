@@ -404,7 +404,7 @@ test("the click: brackets around what was pressed last before the moment, on the
   // In the window, on every screenshot of a line.
   const V = vandalPage();
   const M = V.model({ project: "shop", state: s, receipt: receiptView(s) });
-  assert.match(V.view(M), /class="vd-press rt-focus" style="left:60\.00%;top:40\.00%;width:10\.00%;height:5\.00%"/);
+  assert.match(V.view(M), /class="vd-press rm-focus" style="left:60\.00%;top:40\.00%;width:10\.00%;height:5\.00%"/);
 });
 
 test("a duplicate's picture outlines just the rows that one go made, so it counts what the line says", () => {
@@ -457,7 +457,7 @@ test("the live picture is framed on where things happen, with room so no word is
   assert.match(done, /<span class="vd-lab">When it broke<\/span><span class="vd-frm framed" style="aspect-ratio:2560 \/ 1600"><img class="vd-still" alt="" src="\/vandal-files\/shop\/r\/s\.png"/);
   assert.equal((done.match(/<video|data-frames=|vd-chip/g) || []).length, 0, "nothing plays on the card");
   assert.match(done, /class="vd-still"[^>]*style="position:absolute;width:200\.000%;height:200\.000%;left:-40\.000%;top:-20\.000%/);
-  assert.equal((done.match(/class="vd-press rt-focus" style="left:80\.00%;top:20\.00%;width:20\.00%;height:10\.00%"/g) || []).length, 2, "the control bracketed on both");
+  assert.equal((done.match(/class="vd-press rm-focus" style="left:80\.00%;top:20\.00%;width:20\.00%;height:10\.00%"/g) || []).length, 2, "the control bracketed on both");
   assert.match(done, /<span class="vd-cap"><b>Marked:<\/b> what it pressed<\/span>/, "each still says what is marked");
   // Where it broke, when the failing check's element was on screen: outlined in red, said under the picture.
   const st2 = stateOf([attempt(1, "reload-midway", "broke", { words: "Reloading while “Undo” is still thinking", note: "After the reload, step 3 broke. It promised “The slip is back in the box” and showed this: Still on the board.", still: "r/s.png", width: 2560, height: 1600, press: { x: 0.6, y: 0.2, width: 0.1, height: 0.05 }, pressFrom: "control", where: { x: 0.1, y: 0.5, width: 0.4, height: 0.1 }, live: { clip: "r/live.mp4", frames: [{ file: "r/live/001.jpg", t: 0 }], ms: 2600 } })]);
@@ -468,9 +468,9 @@ test("the live picture is framed on where things happen, with room so no word is
   // With the screen just before the try acted kept, Before is that, its control bracketed where it was then.
   const st3 = stateOf([{ ...st2.attempts[0], beforeStill: "r/before@2x.png", beforePress: { x: 0.5, y: 0.5, width: 0.1, height: 0.05 } }]);
   const d3 = V.view(V.model({ project: "shop", state: st3, receipt: receiptView(st3) }));
-  assert.match(d3, /<span class="vd-lab">Before<\/span><span class="vd-frm" style="aspect-ratio:2560 \/ 1600"><img class="vd-still" alt="" src="\/vandal-files\/shop\/r\/before%402x\.png"[^>]*><i class="vd-press rt-focus" style="left:50\.00%;top:50\.00%;width:10\.00%;height:5\.00%"/);
+  assert.match(d3, /<span class="vd-lab">Before<\/span><span class="vd-frm" style="aspect-ratio:2560 \/ 1600"><img class="vd-still" alt="" src="\/vandal-files\/shop\/r\/before%402x\.png"[^>]*><i class="vd-press rm-focus" style="left:50\.00%;top:50\.00%;width:10\.00%;height:5\.00%"/);
   assert.match(d3, /<b>Marked:<\/b> “Undo” pressed, just before/);
-  assert.match(d2, /class="vd-where rt-focus broke" style="left:10\.00%;top:50\.00%;width:40\.00%;height:10\.00%"/);
+  assert.match(d2, /class="vd-where rm-focus broke" style="left:10\.00%;top:50\.00%;width:40\.00%;height:10\.00%"/);
   assert.match(d2, /<span class="vd-lab">Before<\/span>[^]*?<span class="vd-cap"><b>Marked:<\/b> “Undo” pressed<\/span>/);
   assert.match(d2, /<span class="vd-lab">When it broke<\/span>[^]*?<span class="vd-cap"><b>In red:<\/b> it should show “The slip is back in the box”<\/span>/);
 });

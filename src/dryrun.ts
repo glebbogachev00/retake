@@ -219,6 +219,7 @@ export async function dryRun(m: Manifest, manifestDir: string, log: (l: string) 
       }
       else switch (step.action) {
         case "navigate": await page.goto(expandEnv(step.url), { waitUntil: "domcontentloaded", timeout: 60000 }); await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {}); break;
+        case "reload": await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 }); break;
         // The same wait the recorder performs, capped so a dry run stays
         // cheap. It used to check only that the selector appeared, ignoring
         // `minChars` and `stableMs` entirely — so a manifest waiting for a

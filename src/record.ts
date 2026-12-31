@@ -7,6 +7,7 @@
  * guessed: for AI-driven apps the next screen arrives whenever the model
  * answers, so no one can script timings up front.
  */
+import { SAY_SCRIPT, holdLastWords } from "./watch/page-scripts.js";
 import { isRawTake } from "./paths.js";
 import { markBusy } from "./busy.js";
 import { siteOf } from "./logins.js";
@@ -277,6 +278,9 @@ export async function applyPageSetup(context: BrowserContext, m: Manifest, q: Re
     // Dev servers decorate themselves — Next's issues badge, Vite's error
   // overlay, webpack's. None of that belongs in a product video, and no
   // manifest should have to know about it.
+  // What a page does that is not a press, said on the page (a reload, a new page, Back): silent until the
+  // recorder turns it on, so dry runs the very same page.
+  await context.addInitScript(SAY_SCRIPT);
   await context.addInitScript(`document.addEventListener("DOMContentLoaded",()=>{const st=document.createElement("style");st.textContent="nextjs-portal,#__next-build-watcher,vite-error-overlay,#webpack-dev-server-client-overlay,#react-refresh-overlay{display:none!important}";document.head.appendChild(st)})`);
 }
 
@@ -771,6 +775,10 @@ export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
     }
     await gateOnApp(page, m, opts.outDir);
     await untilPainted(page);
+    // From here on the video shows what a page does that is not a press: a reload dips and says "Refreshed",
+    // a new page or Back says where it went (SAY_SCRIPT, from applyPageSetup). Turned on after setup, so a
+    // seed's reload says nothing.
+    await context.exposeBinding("__retakeSaying", () => true).catch(() => {});
 
     // Playwright's video begins at the first *painted* frame, not at newPage().
     // On a dev server that can be seconds later; if testreel's cursor overlay is
@@ -994,6 +1002,8 @@ export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
         break;
       }
     }
+    // The last thing said on the page ("Refreshed", where a page went) stays long enough to read before the video ends.
+    if (!fastForward) await holdLastWords(page).catch(() => 0);
     endMs = Date.now();
     // Every step is done: what follows is the video being put together, not a step that is stuck.
     if (watchdog) { clearInterval(watchdog); watchdog = undefined; }
@@ -1609,6 +1619,17 @@ export async function runStep(rec: PageRecorder, page: Page, step: Step, m: Mani
     case "navigate":
       await rec.navigate(expandEnv(step.url));
       break;
+    case "reload":
+      // Shown as one: the arrow presses Retake's small "Refresh" pill at the top centre (it takes the press and does
+      // nothing with it), then the page reloads, and dips and says "Refreshed" as it comes back (SAY_SCRIPT).
+      try {
+        if (await page.evaluate("window.__retakeReloadCue ? window.__retakeReloadCue() : false").catch(() => false)) {
+          await rec.click("[data-retake-reload]", { timeout: 2000 });
+          if (!ctx.fast) await page.waitForTimeout(340);
+        }
+      } catch { /* the reload goes ahead without its press */ }
+      await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
+      break;
     case "screenshot":
       await rec.screenshot(step.name);
       break;
@@ -1688,6 +1709,8 @@ export function describe(step: Step): string {
       return step.holdMs ? `hold ${step.key} ${step.holdMs}ms` : `key ${step.key}`;
     case "navigate":
       return `go ${step.url}`;
+    case "reload":
+      return "reload";
     case "screenshot":
       return `screenshot ${step.name ?? ""}`.trim();
     case "upload":

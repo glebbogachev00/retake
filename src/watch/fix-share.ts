@@ -75,7 +75,10 @@ export type FixSide =
       /** What the step touched on the screen before it (the previous step's picture), as Watch
          recorded it: where it was pressed, or the list chosen from. Empty when nothing was
          recorded or it happened on a screen that is not pictured. Never made up. */
-      acts: { x: number; y: number; click: boolean; box?: Box; stays?: boolean }[];
+      acts: { x: number; y: number; click: boolean; box?: Box; stays?: boolean; typed?: { text: string; secret?: true } }[];
+      /** The page arriving during the step, as Watch recorded it (a reload, a new page, back, a new tab), with the
+         words that say it: Play shows each one so the result never just appears. Never made up. */
+      went?: { kind: "reload" | "nav" | "back" | "tab"; words: string }[];
       /** A step that did its work on pages of its own (one step that fills a form and sends it): each
          press it made there, on the screen as it was at that press (the run's own still), for Play to
          show before the result. Presses on a sign-in page are left out. Never made up. */
@@ -216,6 +219,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
       notes: flagsOf(run).filter((f) => f.step === s.n).map((f) => maskEmails(f.note.trim())),
       marks, spot,
       acts: actsOn(s, all, snaps, run.dir),
+      went: wentOf(s, all),
       walk: actsOn(s, all, snaps, run.dir).length ? [] : walkOf(s, run.dir, (from, as) => o.copy(from, as), label),
     };
   };
@@ -376,7 +380,7 @@ export function amountCaption(b: string | null | undefined, a: string | null | u
 /** What a step's run recorded it touched, as shares of the viewport, when the session has it:
     where it was pressed (`click`), or a list chosen from (`choose`), and the page it was on. Watch
     sessions say so in steps.json (`acts`) once Watch records them; older ones have none. */
-export type StepAct = { kind: "click" | "choose"; x: number; y: number; box?: Box; url: string; scroll?: { x: number; y: number } };
+export type StepAct = { kind: "click" | "choose" | "type"; x: number; y: number; box?: Box; url: string; scroll?: { x: number; y: number }; text?: string; secret?: true };
 
 /** Watch's own drawn pointer was in a still. Watch leaves the pointer out of the comparison as one
     of the still's masks (its box with 6px of room each side, journeys.ts), whether or not it is in
@@ -420,7 +424,7 @@ export function walkOf(s: StepRecord & { acts?: (StepAct & { still?: string })[]
   });
 }
 
-export function actsOn(s: StepRecord & { acts?: StepAct[] }, all: StepRecord[], snaps: Snapshot[], dir?: string): { x: number; y: number; click: boolean; box?: Box; stays?: boolean }[] {
+export function actsOn(s: StepRecord & { acts?: StepAct[] }, all: StepRecord[], snaps: Snapshot[], dir?: string): { x: number; y: number; click: boolean; box?: Box; stays?: boolean; typed?: { text: string; secret?: true } }[] {
   const prev = all[all.indexOf(s) - 1];
   if (!prev || !Array.isArray(s.acts) || !s.acts.length) return [];
   const snap = snaps.find((x) => x.n === prev.n && x.shot) ?? null;
@@ -439,16 +443,47 @@ export function actsOn(s: StepRecord & { acts?: StepAct[] }, all: StepRecord[], 
     if (a.scroll && prevScroll) return { x: a.x + (a.scroll.x - prevScroll.x), y: a.y + (a.scroll.y - prevScroll.y) };
     return wholePage ? { x: a.x, y: a.y } : null;
   };
-  return s.acts.filter((a) => a && (a.kind === "click" || a.kind === "choose") && typeof a.url === "string" && typeof a.x === "number" && typeof a.y === "number" && page(a.url) === page(prev.url))
+  return s.acts.filter((a) => a && (a.kind === "click" || a.kind === "choose" || (a.kind === "type" && !!a.box)) && typeof a.url === "string" && typeof a.x === "number" && typeof a.y === "number" && page(a.url) === page(prev.url))
     .flatMap((a) => {
       const at = placed(a);
       if (!at || at.x < 0 || at.x > 1 || at.y < 0 || at.y > 1) return [];
       const box = a.box ? { x: a.box.x + (at.x - a.x), y: a.box.y + (at.y - a.y), width: a.box.width, height: a.box.height } : undefined;
       // The step ended on the page it pressed on (it typed, or chose): its result is pictured there too.
       const stays = !!s.url && page(s.url) === page(a.url);
-      return [{ x: at.x, y: at.y, click: a.kind === "click", ...(box ? { box } : {}), ...(stays ? { stays } : {}) }];
+      const typed = a.kind === "type" ? (a.secret ? { text: "", secret: true as const } : { text: String(a.text ?? "").slice(0, 120) }) : null;
+      return [{ x: at.x, y: at.y, click: a.kind === "click", ...(box ? { box } : {}), ...(stays ? { stays } : {}), ...(typed ? { typed } : {}) }];
     })
-    .slice(0, 6);
+    .slice(0, 8);
+}
+
+/** Where a page went, said short: its path (with the site, when it left the one before), never a whole address. */
+export function placeWords(url: string, from?: string): string {
+  try {
+    const u = new URL(url);
+    let p = decodeURIComponent(u.pathname + u.search) || "/";
+    if (from) { try { if (new URL(from).host !== u.host) p = u.host + (p === "/" ? "" : p); } catch { /* the path alone */ } }
+    return p.length > 44 ? `${p.slice(0, 43)}…` : p;
+  } catch { return "the next page"; }
+}
+
+/** The page arriving during a step, as Watch recorded it, in words: "Refreshed", "Opened /cart", "Back to /cart",
+    "New tab · /help". A new page that is where the step already was (the first page of the run, or the same
+    address again) says nothing: only a real move is said. */
+export function wentOf(s: StepRecord, all: StepRecord[]): { kind: "reload" | "nav" | "back" | "tab"; words: string }[] {
+  const prev = all[all.indexOf(s) - 1];
+  let from = prev?.url ?? "";
+  const out: { kind: "reload" | "nav" | "back" | "tab"; words: string }[] = [];
+  for (const a of Array.isArray(s.pages) ? s.pages : []) {
+    if (!a || typeof a.url !== "string") continue;
+    const page = (u: string) => u.replace(/#.*$/, "");
+    if (a.kind === "reload") out.push({ kind: "reload", words: "Refreshed" });
+    else if (a.kind === "tab") out.push({ kind: "tab", words: `New tab · ${placeWords(a.url, from)}` });
+    else if (a.kind === "nav" && (a.how === "back" || a.how === "forward")) { out.push({ kind: "back", words: `${a.how === "forward" ? "Forward" : "Back"} to ${placeWords(a.url, from)}` }); from = a.url; }
+    else if (a.kind === "nav" && from && page(a.url) !== page(from)) { out.push({ kind: "nav", words: `Opened ${placeWords(a.url, from)}` }); from = a.url; }
+  }
+  // Passing through pages on the way (a link that redirects, two screens in one step): only where it ended is said.
+  const lastMove = out.map((x) => x.kind === "nav" || x.kind === "back").lastIndexOf(true);
+  return out.filter((x, i) => (x.kind !== "nav" && x.kind !== "back") || i === lastMove).slice(0, 4);
 }
 
 const capFirst = (t: string) => t ? t[0].toUpperCase() + t.slice(1) : t;
@@ -712,6 +747,11 @@ function cursorArrow(): string {
   return `data:image/png;base64,${fs.readFileSync(path.join(HERE, "..", "..", "assets", "cursor-arrow.png")).toString("base64")}`;
 }
 
+/** Retake's motion (src/ui/motion.js), the same file the window loads, inlined so the folder plays offline. */
+export function motionSource(): string {
+  return fs.readFileSync(path.join(HERE, "..", "ui", "motion.js"), "utf8").replace(/<\/script/gi, "<\\/script");
+}
+
 /** The header's theme button, as the window has it (src/ui/brand.js), remembered apart from the window's own. */
 function themeSource(): string {
   const js = fs.readFileSync(path.join(HERE, "..", "ui", "brand.js"), "utf8");
@@ -800,12 +840,16 @@ ${o.by ? `<p>Shared with you by ${esc(o.by)}.</p>` : ""}<p>${esc(checked)}</p>
 <p class="caption">Retake is open source. <a href="https://www.useretake.app" rel="noreferrer">useretake.app</a></p>
 </div></dialog>
 <script>${themeSource()}</script>
+<script>${motionSource()}</script>
 <script>
 'use strict';
 const V = ${data};
 const $ = (id) => document.getElementById(id);
 const slots = V.before ? ['before', 'after'] : ['after'];
 const last = V.steps.length - 1;
+// The arrows and the clock they move on (RetakeMotion, inlined above): one comes in, splits into one per window.
+const MT = RetakeMotion.T;
+const MO = RetakeMotion.stage($('stage'), { single: $('splitCursor'), sides: slots.map((k) => $(k + 'Cursor')) });
 const ICON = {
   play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M5.5 3a.7.7 0 0 1 1.05-.61l11 7a.72.72 0 0 1 0 1.22l-11 7a.7.7 0 0 1-1.05-.61z"/></svg>',
   pause: '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M4.5 3h4v14h-4zM11.5 3h4v14h-4z"/></svg>',
@@ -836,7 +880,7 @@ function fit() {
 }
 
 function playLabel() {
-  const playing = timer !== null, label = playing ? 'Pause' : finished && step === last ? 'Replay' : 'Play';
+  const playing = timer !== null && !MO.held(), label = playing ? 'Pause' : finished && step === last && timer === null ? 'Replay' : 'Play';
   $('play').innerHTML = '<span class="symbol">' + ICON[playing ? 'pause' : 'play'] + '</span><span></span>';
   $('play').lastChild.textContent = label;
   $('play').title = label + (V.before ? ' both runs together' : ' the run');
@@ -865,7 +909,17 @@ function captionOf(i) {
 // How long Play takes, step by step, at the pace it plays: the clock under the windows counts it.
 function stepMs(i) {
   const s = V.steps[i], n = Math.max(0, ...slots.map((k) => (s[k] && !s[k].absent ? (s[k].walk || []).length + (s[k].acts || []).length : 0)));
-  return n * PRESS + (i === V.diffAt ? DIFF : HOLD);
+  // The first press of Play also brings the arrow in (and splits it, with two windows).
+  const first = n && !V.steps.slice(0, i).some((x) => slots.some((k) => x[k] && !x[k].absent && ((x[k].walk || []).length + (x[k].acts || []).length)));
+  // Typing takes its keys, a reload its press, dip and words, a new page its words.
+  const extra = Math.max(0, ...slots.map((k) => {
+    const d = s[k];
+    if (!d || d.absent) return 0;
+    const typed = (d.acts || []).filter((a) => a.typed).reduce((t, a) => t + Math.min(MT.keyMax, (a.typed.secret ? 8 : a.typed.text.length) * MT.key) - MT.outlineAfter, 0);
+    const went = (d.went || []).reduce((t, w) => t + MT.say.in + MT.readHold + (w.kind === 'reload' ? PRESS + MT.dip : 0), 0);
+    return typed + went;
+  }));
+  return n * PRESS + extra + (first ? ENTRY : 0) + (i === V.diffAt ? DIFF : HOLD);
 }
 const startOf = (i) => { let t = 0; for (let k = 0; k < i; k++) t += stepMs(k); return t; };
 const fmt = (ms) => { const t = Math.round(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
@@ -877,23 +931,15 @@ function clock(ms, running) {
   draw();
   if (running) clockTimer = setInterval(draw, 250);
 }
-// A window's picture, at once, or (soft) through a crossfade.
-function picture(k, d, soft) {
+// Where the clock is now: it stands still while Play is paused.
+const clockNow = () => Math.min(total, clockAt + (clockTimer ? Date.now() - clockFrom : 0));
+// A window's picture, at once, or (soft) the way a screen changes in Retake: the new picture ready
+// underneath, the old one fading out over it, nothing around it moving (RetakeMotion.swap).
+function picture(k, d, soft, tok) {
   const pic = $(k + 'Pic'), next = $(k + 'Next');
   if (!d || d.absent || !d.pic) return Promise.resolve();
-  if (!soft || pic.getAttribute('src') === d.pic) { pic.src = d.pic; next.classList.remove('in'); return Promise.resolve(); }
-  return new Promise((done) => {
-    const go = () => {
-      next.classList.add('in');
-      setTimeout(async () => {
-        pic.src = d.pic;
-        try { await pic.decode(); } catch (e) {}
-        next.classList.remove('in'); done();
-      }, FADE);
-    };
-    next.onload = go; next.onerror = go; next.src = d.pic;
-    if (next.complete && next.naturalWidth) { next.onload = null; go(); }
-  });
+  if (!soft || pic.getAttribute('src') === d.pic) { pic.src = d.pic; next.getAnimations().forEach((a) => a.cancel()); next.style.opacity = '0'; return Promise.resolve(); }
+  return RetakeMotion.swap(pic, d.pic, { over: next, duration: MT.fade.frames, easing: MT.framesEase, stage: MO, t: tok });
 }
 // The rest of a window for a step: its words, its marks, or why there is nothing.
 function frames(i) {
@@ -926,9 +972,8 @@ function frames(i) {
       if (!fail.hidden) fail.firstChild.textContent = d.status;
       for (const m of d.marks || []) {
         const e = document.createElement('span');
-        // What changed is pointed at with Retake's focus brackets (brand.css); what is missing keeps its words.
-        e.className = (m.gap ? 'ghost ' : 'bracket rt-focus ') + (d.tone || 'changed') + (m.main ? ' main' : '');
-        if (!m.gap) e.innerHTML = '<b></b><b></b><b></b><b></b>';
+        // What changed: Retake's focus brackets (RetakeMotion's .rm-focus), amber, green where it now passes, red where it broke.
+        e.className = (m.gap ? 'ghost ' : 'bracket rm-focus ') + (d.tone || 'changed') + (m.main ? ' main' : '') + (!m.gap && d.tone === 'fail' ? ' broke' : '');
         const z = d.spot && d.spot.zoom;
         if (z && m.width) e.style.setProperty('--at', Math.max(1, (z.x - m.x) * 100) + '%');
         if (m.gap) { const t = document.createElement('span'); t.className = 'gaplabel'; t.textContent = 'Missing here'; e.appendChild(t); }
@@ -980,6 +1025,7 @@ function camera() {
   CAMF = box && f > 1.001 ? { f, tx: Math.max(1 - f, Math.min(0, 0.5 - f * (box.x + box.width / 2))) } : { f: 1, tx: 0 };
   for (const k of slots) { const z = $(k + 'Zoom'); z.classList.add('instant'); z.style.transform = t; }
   if (RATIO) frames(step);
+  if (timer === null) restNext();
 }
 let CAMF = { f: 1, tx: 0 };
 const union = (bs) => { bs = bs.filter(Boolean); if (!bs.length) return null; const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y)); return { x, y, width: Math.max(...bs.map((b) => b.x + b.width)) - x, height: Math.max(...bs.map((b) => b.y + b.height)) - y }; };
@@ -1021,128 +1067,170 @@ let spotTimer = null;
 function show(i) {
   clearTimeout(spotTimer);
   step = i;
-  hideCursors();
+  MO.hide();
   rail(i);
   for (const k of slots) picture(k, V.steps[i][k], false);
   frames(i);
   spot(i, false, true);
   if (i === V.diffAt) spot(i, true, true);
   playLabel();
+  requestAnimationFrame(restNext);
 }
 
-// The cursors: Retake's amber arrow over both windows. One comes in toward what the step presses,
-// splits into one per window, and both press it at once with a small ring; then the control pressed
-// is outlined in gold. Positions are the pictures' own, read off the windows as they are drawn.
-const SIDES = slots.map((k) => k + 'Cursor');
-let lastPoint = null;
-function hideCursors() { for (const id of ['splitCursor', ...SIDES]) { const c = $(id); if (c) c.classList.remove('on', 'click'); } }
+// Positions are the pictures' own, read off the windows as they are drawn now (scaled frames, stacked windows).
 function pointOn(k, x, y) {
-  const z = $(k + 'Zoom').getBoundingClientRect(), st = $('stage').getBoundingClientRect();
-  return { left: z.left - st.left + x * z.width, top: z.top - st.top + y * z.height };
+  const z = RetakeMotion.rectIn($('stage'), $(k + 'Zoom'));
+  return { left: z.left + x * z.width, top: z.top + y * z.height };
 }
-function put(c, p, instant) { if (instant) c.classList.add('instant'); Object.assign(c.style, { left: p.left + 'px', top: p.top + 'px' }); if (instant) { void c.offsetWidth; c.classList.remove('instant'); } }
+// A box on a picture (shares of it), in the stage's pixels, kept to the part of the window that shows.
+function boxOn(k, b) {
+  const a = pointOn(k, b.x, b.y), c = pointOn(k, b.x + b.width, b.y + b.height);
+  const v = RetakeMotion.rectIn($('stage'), $(k + 'Shell').querySelector('.appbody'));
+  const left = Math.max(v.left, Math.min(a.left, v.left + v.width)), top = Math.max(v.top, Math.min(a.top, v.top + v.height));
+  return { left, top, width: Math.max(0, Math.min(c.left, v.left + v.width) - left), height: Math.max(0, Math.min(c.top, v.top + v.height) - top) };
+}
+// Gold: where to look, on the control the step pressed (drawn a beat after the press begins).
 function acted(k, a) {
   if (!a || !a.box) return;
   const e = document.createElement('span');
   e.className = 'acted';
-  Object.assign(e.style, { left: a.box.x * 100 + '%', top: a.box.y * 100 + '%', width: a.box.width * 100 + '%', height: a.box.height * 100 + '%' });
+  // Just outside the control, 2 px each side, as the exercises draw it.
+  Object.assign(e.style, { left: 'calc(' + a.box.x * 100 + '% - 2px)', top: 'calc(' + a.box.y * 100 + '% - 2px)', width: 'calc(' + a.box.width * 100 + '% + 4px)', height: 'calc(' + a.box.height * 100 + '% + 4px)' });
   $(k + 'Marks').appendChild(e);
 }
-// One press, in both windows: the cursor comes in, splits, both press, the control is outlined.
+// One press, in each window that made it: the arrow comes in (one, splitting at the seam between the two
+// windows), presses, and the control is outlined. A window with no matching press is left as it is.
 async function press(by, tok) {
   const ks = slots.filter((k) => by[k]);
   if (!ks.length) return;
-  const pts = ks.map((k) => pointOn(k, by[k].x, by[k].y));
-  const mid = { left: pts.reduce((a, p) => a + p.left, 0) / pts.length, top: pts.reduce((a, p) => a + p.top, 0) / pts.length };
-  // Where the one cursor splits: in the gap between the two windows, level with what it will press
-  // (side by side), or between them above and below (stacked, on a phone).
-  if (ks.length > 1) {
-    const st = $('stage').getBoundingClientRect(), b = $('beforeShell').getBoundingClientRect(), a = $('afterShell').getBoundingClientRect();
-    if (a.left >= b.right - 1) mid.left = (b.right + a.left) / 2 - st.left; else mid.top = (b.bottom + a.top) / 2 - st.top;
+  // Only matching actions move together: the presses first, then the typing, each where it happened.
+  const pressing = ks.filter((k) => !by[k].typed), typing = ks.filter((k) => by[k].typed);
+  if (pressing.length) {
+    const targets = pressing.map((k) => ({ side: slots.indexOf(k), at: pointOn(k, by[k].x, by[k].y), click: !!by[k].click }));
+    const seam = pressing.length > 1 ? MO.seam($('beforeShell'), $('afterShell'), targets.map((x) => x.at)) : null;
+    await MO.press(targets, tok, { seam, outline: () => { for (const k of pressing) acted(k, by[k]); } });
   }
-  const one = $('splitCursor');
-  const split = ks.every((k) => $(k + 'Cursor').classList.contains('on'));
-  if (split) { /* already split: the two go on together */ }
-  else if (ks.length > 1) {
-    // One cursor comes in to between the two windows, at the height of what it will press, then splits.
-    put(one, lastPoint || { left: mid.left, top: mid.top - 46 }, true); one.classList.add('on');
-    await wait(60, tok); put(one, mid, false); await wait(MOVE, tok);
-    for (const k of ks) { const c = $(k + 'Cursor'); put(c, mid, true); c.classList.add('on'); }
-    one.classList.remove('on');
-    await wait(40, tok);
-  } else {
-    const c = $(ks[0] + 'Cursor'); if (!c.classList.contains('on')) { put(c, lastPoint || { left: pts[0].left, top: pts[0].top - 46 }, true); c.classList.add('on'); await wait(60, tok); }
-  }
-  ks.forEach((k, j) => put($(k + 'Cursor'), pts[j], false));
-  await wait(MOVE, tok);
-  if (ks.some((k) => by[k].click)) for (const k of ks) { const c = $(k + 'Cursor'); c.classList.remove('click'); void c.offsetWidth; c.classList.add('click'); }
-  await wait(CLICK, tok);
-  for (const k of ks) acted(k, by[k]);
-  lastPoint = mid;
+  // Typing: the arrow parks beside the field and the text appears in it as it was typed.
+  if (typing.length) await MO.type(typing.map((k) => ({ side: slots.indexOf(k), box: boxOn(k, by[k].box), text: by[k].typed.text, secret: !!by[k].typed.secret })), tok, { outline: () => { for (const k of typing) acted(k, by[k]); } });
 }
-const FADE = 260, MOVE = 650, CLICK = 420, HOLD = 3800, DIFF = 6000, ZOOM = 3.2, WALK = 600, PRESS = MOVE * 2 + CLICK + WALK + 100;
-let run = 0;
-const wait = (ms, tok) => new Promise((ok, no) => setTimeout(() => (tok === run ? ok() : no(new Error('stopped'))), ms));
-// One step, played: the cursor does what the step did on the screen before it, the result fades in,
-// and it holds long enough to read; the step where the runs differ holds longest and comes forward.
+// A window's picture, where it shows, in the stage's pixels: where its words and its reload control go.
+const winBox = (k) => RetakeMotion.rectIn($('stage'), $(k + 'Shell').querySelector('.appbody'));
+// The page arriving, as the run recorded it: a reload is pressed, dips and says so as the new picture comes
+// in; a new page, back or a new tab says where it went. Both windows together where both did it.
+async function arrive(s, tok, landed) {
+  const went = (k) => (s[k] && !s[k].absent && s[k].went) || [];
+  const reloads = slots.filter((k) => went(k).some((w) => w.kind === 'reload'));
+  // The new pictures in, and their words and marks with them (\`landed\`), before anything is said over them.
+  const swap = async () => { MO.clear({ fade: true }); await Promise.all(slots.map((k) => picture(k, s[k], true, tok))); if (!MO.alive(tok)) throw RetakeMotion.CANCEL; landed(); };
+  if (reloads.length) {
+    const wins = reloads.map((k) => ({ side: slots.indexOf(k), box: winBox(k) }));
+    const seam = reloads.length > 1 ? MO.seam($('beforeShell'), $('afterShell'), wins.map((w) => ({ left: w.box.left + w.box.width / 2, top: w.box.top + MT.sayTop + 14 }))) : null;
+    await MO.reload(wins, tok, { seam, swap });
+  } else await swap();
+  const most = Math.max(0, ...slots.map((k) => went(k).filter((w) => w.kind !== 'reload').length));
+  for (let p = 0; p < most; p++) await MO.say(slots.map((k) => { const w = went(k).filter((x) => x.kind !== 'reload')[p]; return w ? { box: winBox(k), kind: w.kind, words: w.words } : null; }).filter(Boolean), tok);
+}
+// What each arrow moves beside once the result shows, so it can be read: what changed in its window, else
+// the control it pressed. Never over it: just below its right end.
+function readTargets(i, pressed) {
+  const s = V.steps[i];
+  return slots.map((k, side) => {
+    const d = s[k];
+    if (!d || d.absent) return null;
+    const m = (d.marks || []).find((x) => x.main) || (d.marks || [])[0];
+    const b = m || (d.spot && d.spot.bright) || (pressed[k] && pressed[k].box) || null;
+    if (b) return { side, box: boxOn(k, b) };
+    if (pressed[k]) { const p = pointOn(k, pressed[k].x, pressed[k].y); return { side, box: { left: p.left - 6, top: p.top - 6, width: 12, height: 12 } }; }
+    return null;
+  }).filter((x) => x && x.box.width > 0 && x.box.height > 0);
+}
+// Before Play: the arrow rests by the first thing Play will press, when that is on the picture showing now.
+function firstPress(from) {
+  for (let i = from; i <= Math.min(last, from + 1); i++) {
+    const s = V.steps[i];
+    for (const k of slots) { const d = s[k]; if (d && !d.absent && d.walk && d.walk.length) return { k, a: d.walk[0], pic: d.walk[0].pic }; }
+    for (const k of slots) { const d = s[k], p = i > 0 ? V.steps[i - 1][k] : null; if (d && !d.absent && d.acts && d.acts.length && p && !p.absent && p.pic) return { k, a: d.acts[0], pic: p.pic }; }
+  }
+  return null;
+}
+function restNext() {
+  if (timer !== null) return;
+  const f = firstPress(poster || step === last || !begun ? 0 : step + 1);
+  if (!f || $(f.k + 'Pic').getAttribute('src') !== f.pic || !$(f.k + 'Zoom').getBoundingClientRect().height) return;
+  const p = pointOn(f.k, f.a.x, f.a.y);
+  MO.rest(MO.restBy(f.a.box ? boxOn(f.k, f.a.box) : { left: p.left - 6, top: p.top - 6, width: 12, height: 12 }));
+}
+const FADE = MT.fade.frames, HOLD = 3800, DIFF = 6000, ZOOM = 3.2;
+// What a press takes as it plays (glide, settle, press, outline, the next screen), and bringing the arrow in.
+const PRESS = MT.glide + MT.settle + MT.outlineAfter + MT.nextAfter + FADE;
+const ENTRY = V.before ? MT.splitHold + MT.splitGlide + MT.splitAfter : MT.enterHold;
+// A reading hold on the motion's clock: it stands still while Play is paused, and ends if a step is chosen.
+const wait = (ms, tok) => MO.wait(ms, tok, { hold: true });
+// One step, played: the arrows do what the step did on the screen before it, the result fades in under
+// them, they move beside what changed, and it holds long enough to read; the step where the runs differ
+// holds longest and comes forward.
 async function playStep(i, tok) {
-  const t0 = Date.now();
   spot(step, false);
   rail(i);
-  const s = V.steps[i];
+  const s = V.steps[i], pressed = {};
   // A step that worked on pages of its own: each of its presses, on the screen as it was, in both windows together.
   const walks = slots.map((k) => (s[k] && !s[k].absent && s[k].walk) || []);
   const most = Math.max(0, ...walks.map((w) => w.length));
   for (let p = 0; p < most; p++) {
-    slots.forEach((k, j) => { const w = walks[j][p]; if (w) { $(k + 'Pic').src = w.pic; $(k + 'Marks').innerHTML = ''; } });
-    const by = {}; slots.forEach((k, j) => { if (walks[j][p]) by[k] = walks[j][p]; });
+    await Promise.all(slots.map((k, j) => { const w = walks[j][p]; if (!w) return null; $(k + 'Marks').innerHTML = ''; return picture(k, { pic: w.pic }, true, tok); }));
+    const by = {}; slots.forEach((k, j) => { if (walks[j][p]) by[k] = pressed[k] = walks[j][p]; });
     await press(by, tok);
-    await wait(WALK, tok);
   }
   // What the step pressed on the screen before it: the same Split Click, on the picture still showing.
   const acts = slots.map((k) => (s[k] && !s[k].absent && s[k].acts) || []);
   const n = Math.max(0, ...acts.map((a) => a.length));
-  for (let p = 0; p < n; p++) { const by = {}; slots.forEach((k, j) => { if (acts[j][p]) by[k] = acts[j][p]; }); await press(by, tok); await wait(WALK, tok); }
+  for (let p = 0; p < n; p++) { const by = {}; slots.forEach((k, j) => { if (acts[j][p]) by[k] = pressed[k] = acts[j][p]; }); await press(by, tok); }
   step = i;
-  // The results: the cursors fade as the two windows diverge, then what changed is outlined, red before and green after.
-  hideCursors();
-  await Promise.all(slots.map((k) => picture(k, s[k], true)));
-  frames(i);
-  if (tok !== run) throw new Error('stopped');
-  stops[i].classList.add('past');
+  // The result: the new pictures ready under the old ones, which fade out over them (a reload pressed and shown
+  // as one, a new page said by where it went); then what changed is marked.
+  await arrive(s, tok, () => { frames(i); stops[i].classList.add('past'); });
+  if (!MO.alive(tok)) throw RetakeMotion.CANCEL;
+  const reading = MO.read(readTargets(i, pressed), tok);
   if (i === V.diffAt) { await wait(300, tok); spot(i, true); await wait(DIFF - 300, tok); }
-  else await wait(Math.max(2100, HOLD - (Date.now() - t0 - n * PRESS - most * PRESS)), tok);
+  else await wait(HOLD, tok);
+  await reading;
 }
-function stop() { run++; timer = null; hideCursors(); clock(startOf(step), false); playLabel(); }
-// Play, Pause while playing, Play again when paused. Only a run played to its end earns Replay.
+// Stop for good: a step chosen, or the page left for a reply. Nothing stale goes on moving.
+function stop() { MO.cancel(); timer = null; clock(startOf(step), false); playLabel(); }
+// Pause where it is: the arrows, the fades and the clock stand still, and Play goes on from the same place.
+function hold() { if (timer === null || MO.held()) return; MO.pause(); clock(clockNow(), false); playLabel(); }
+function resume() { if (timer === null || !MO.held()) return; MO.resume(); clock(clockNow(), true); playLabel(); }
+// Play, Pause while playing, Play again when paused (from exactly where it paused). Only a run played to its end earns Replay.
 async function play() {
-  if (timer !== null) { stop(); return; }
-  const tok = ++run;
+  if (timer !== null) { if (MO.held()) resume(); else hold(); return; }
   let from = poster || step === last || !begun ? 0 : step + 1;
   if (from === 0) { fromStart = true; finished = false; }
   // From the opening frame (or the end), step 1 is drawn at once in both windows, its pictures,
   // words and camera together: nothing of the step it was on lingers or fades over it.
-  if (from === 0) { step = 0; hideCursors(); stops.forEach((b) => b.classList.remove('past')); rail(0); for (const k of slots) picture(k, V.steps[0][k], false); frames(0); spot(0, false, true);
+  if (from === 0) { step = 0; stops.forEach((b) => b.classList.remove('past')); rail(0); for (const k of slots) picture(k, V.steps[0][k], false); frames(0); spot(0, false, true);
     // A step that plays its own presses opens on the first of them, never on its result before the action.
     for (const k of slots) { const w = V.steps[0][k] && !V.steps[0][k].absent && V.steps[0][k].walk; if (w && w.length) { $(k + 'Pic').src = w[0].pic; $(k + 'Marks').innerHTML = ''; } } }
-  poster = false; begun = true; timer = tok; playLabel(); lastPoint = null;
+  // A new run of Play: anything still moving from the last one stops; an arrow resting by the first press stays.
+  const tok = MO.begin();
+  poster = false; begun = true; timer = tok; playLabel();
   clock(startOf(from), true);
   try {
     for (let i = from; i <= last; i++) await playStep(i, tok);
-    if (tok !== run) return;
+    if (!MO.alive(tok)) return;
     timer = null; begun = false; if (fromStart) finished = true; clock(total, false); playLabel();
-  } catch (e) { /* paused, or a step was chosen */ }
+    MO.hideLater(tok);
+  } catch (e) { if (e !== RetakeMotion.CANCEL) throw e; /* a step was chosen, or Play started again */ }
 }
 function select(i) { stop(); fromStart = false; poster = false; begun = false; show(Math.max(0, Math.min(last, i))); }
 $('play').onclick = play;
-document.addEventListener('visibilitychange', () => { if (document.hidden && timer !== null) stop(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) hold(); });
 addEventListener('hashchange', () => { const m = /^#step-(\\d+)$/.exec(location.hash); if (m && Number(m[1]) - 1 !== step) select(Number(m[1]) - 1); });
 
 // The two replies: the step is written in, the note is the client's, and it is copied, never sent.
 const drafts = {};
 let replyKey = '';
 function answer(which) {
-  stop();
+  hold();
   replyKey = which + step;
   const s = V.steps[step], n = (s.after && s.after.n) || step + 1;
   const where = '“' + V.title + '” · Step ' + n + ' · ' + s.name;
@@ -1166,7 +1254,7 @@ $('copy').onclick = async () => {
 
 // A picture, larger.
 for (const k of slots) $(k + 'View').onclick = () => {
-  stop();
+  hold();
   $('large').src = $(k + 'Pic').src; $('large').alt = $(k + 'Pic').alt;
   $('modalTitle').textContent = (k === 'before' ? 'Before the fix · ' : V.before ? 'After the fix · ' : '') + V.steps[step].name;
   $('largeModal').showModal();
@@ -1175,7 +1263,7 @@ for (const b of document.querySelectorAll('[data-dismiss]')) b.onclick = () => b
 for (const d of document.querySelectorAll('dialog')) d.onclick = (e) => { const r = d.getBoundingClientRect(); if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close(); };
 
 // ⋯: How it works, and the theme.
-function menu(open) { $('menu').hidden = !open; $('more').setAttribute('aria-expanded', String(open)); if (open) { stop(); $('method').focus({ preventScroll: true }); } }
+function menu(open) { $('menu').hidden = !open; $('more').setAttribute('aria-expanded', String(open)); if (open) { hold(); $('method').focus({ preventScroll: true }); } }
 $('more').onclick = () => menu($('menu').hidden);
 $('method').onclick = () => { menu(false); $('more').focus({ preventScroll: true }); $('about').showModal(); };
 document.addEventListener('click', (e) => { if (!e.target.closest('.nav')) menu(false); });
@@ -1232,22 +1320,17 @@ main{margin:0 auto;width:min(var(--wrap),calc(100% - 56px));padding:clamp(18px,3
 .appbody{position:relative;background:var(--soft);overflow:hidden;width:100%;aspect-ratio:var(--frame,auto);max-height:max(280px,calc(100vh - 400px))}
 .failframe{position:absolute;inset:6px;border:2px solid #b5432f;border-radius:8px;pointer-events:none;z-index:3}
 .failwhy{position:absolute;left:10px;bottom:10px;padding:2px 8px;border-radius:4px;background:#fffefa;color:#b5432f;font:650 12px/1.35 var(--sans);box-shadow:0 1px 4px rgba(0,0,0,.12)}
-.shot{cursor:zoom-in;position:relative;display:block;width:100%}.shot:focus-visible{outline-offset:-3px}.capture{display:block;width:100%;height:auto;pointer-events:none}
+.shot{cursor:zoom-in;position:relative;display:block;width:100%}.shot:focus-visible{outline-offset:-3px}.capture{display:block;width:100%;height:auto;pointer-events:none}.capture.next{position:absolute;inset:0;opacity:0}
+/* The arrows, their press and the outline are RetakeMotion's (src/ui/motion.js), inlined with the page. */
 /* Each picture sits in a layer that can ease in onto the change; the next picture fades in over it. */
 .zoomer{position:relative;display:block;transform-origin:0 0;transition:transform 1s cubic-bezier(.45,.05,.25,1)}.zoomer.instant{transition:none}
-.capture.next{position:absolute;inset:0;opacity:0}.capture.next.in{opacity:1;transition:opacity .26s cubic-bezier(.75,0,.25,1)}
 .spot{position:absolute;border-radius:7px;pointer-events:none;opacity:0;z-index:2;box-shadow:0 0 0 4000px rgba(251,250,247,.2);transition:opacity .5s ease}.spot.on{opacity:1}.spot.instant{transition:none}
 .spotlit .bracket:not(.main){opacity:.55}
-.cursor{position:absolute;width:4%;min-width:13px;z-index:6;pointer-events:none;opacity:0;transform:translate(-14%,-8%);transition:left .65s cubic-bezier(.3,.7,.2,1),top .65s cubic-bezier(.3,.7,.2,1),opacity .25s}
-.cursor.instant{transition:none}.cursor.on{opacity:1}.cursor img{display:block;width:100%;height:auto;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.25))}
-.cursor .ripple{position:absolute;left:14%;top:8%;width:300%;aspect-ratio:1;border-radius:50%;border:3px solid #dda547;background:rgba(221,165,71,.32);box-shadow:0 0 0 1px rgba(138,96,30,.25);transform:translate(-50%,-50%) scale(.25);opacity:0;z-index:-1}
-.cursor.click .ripple{animation:ripple .5s ease-out}@keyframes ripple{0%{opacity:1;transform:translate(-50%,-50%) scale(.25)}55%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
 .marks{position:absolute;inset:0;pointer-events:none}
-.bracket{position:absolute;pointer-events:none;border:2px solid var(--amber);border-radius:7px;z-index:3}.bracket.pass{border-color:var(--pass)}.bracket.fail{border-color:var(--fail)}
+.bracket{position:absolute;pointer-events:none;z-index:3;--rm-c:var(--amber)}.bracket.pass{--rm-c:var(--pass)}.bracket.fail{--rm-c:var(--fail)}
 /* Over the app's own (light) picture, so in the light theme's colours whatever the page's theme. */
-.bracket.main.pass{background:rgba(93,111,72,.18)}
-.bracket.rt-focus,.bracket.rt-focus.main.pass{border:0;border-radius:0;background:none}.bracket.rt-focus.fail{--c:var(--fail)}.bracket.rt-focus.pass{--c:var(--pass)}
-.addlabel{position:absolute;left:var(--at,10%);top:0;transform:translateY(-118%);padding:0 5px;border-radius:3px;background:#fffefa;color:#4a5c37;font:650 10px/1.3 var(--sans);letter-spacing:.01em;white-space:nowrap}.addlabel.right,.addlabel.left,.addlabel.inside{top:50%;transform:translateY(-50%)}.addlabel.right{left:calc(100% + 6px)}.addlabel.left{left:auto;right:calc(100% + 6px)}.addlabel.inside{left:auto;right:4px}.bracket.main.fail{background:rgba(181,67,47,.10)}
+.bracket.main.pass{background-color:rgba(93,111,72,.18)}
+.addlabel{position:absolute;left:var(--at,10%);top:0;transform:translateY(-118%);padding:0 5px;border-radius:3px;background:#fffefa;color:#4a5c37;font:650 10px/1.3 var(--sans);letter-spacing:.01em;white-space:nowrap}.addlabel.right,.addlabel.left,.addlabel.inside{top:50%;transform:translateY(-50%)}.addlabel.right{left:calc(100% + 6px)}.addlabel.left{left:auto;right:calc(100% + 6px)}.addlabel.inside{left:auto;right:4px}.bracket.main.fail{background-color:rgba(181,67,47,.10)}
 .ghost{position:absolute;pointer-events:none;z-index:3;border:1.5px dashed #b5432f;border-radius:6px;background:rgba(181,67,47,.09);display:flex;align-items:center;padding-left:var(--at,10%)}
 .ghost:not(.fail){border-color:#8a601e;background:rgba(221,165,71,.12)}
 .gaplabel{color:#b5432f;font:650 10px/1.1 var(--sans);letter-spacing:.01em;white-space:nowrap}
@@ -1305,13 +1388,6 @@ dialog::backdrop{background:rgba(22,24,19,.36)}.dialoghead{display:flex;align-it
 .clock{font:500 11.5px/1 var(--mono,ui-monospace,monospace);letter-spacing:.04em;color:var(--muted);white-space:nowrap}
 .playbar .full{width:36px;height:36px;min-height:36px}
 .stage:fullscreen{border-radius:0;display:flex;flex-direction:column;justify-content:center}.stage:fullscreen .appbody{max-height:calc(100vh - 170px)}
-/* The amber cursors: over both windows, never clipped by one. A small ring for a click, not a flash. */
-.scursor{position:absolute;left:0;top:0;width:22px;z-index:8;pointer-events:none;opacity:0;transform:translate(-3px,-2px);transition:left .65s cubic-bezier(.3,.7,.2,1),top .65s cubic-bezier(.3,.7,.2,1),opacity .3s}
-.scursor.instant{transition:none}.scursor.on{opacity:1}.scursor img{display:block;width:100%;height:auto;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.25))}
-.scursor .ripple{position:absolute;left:3px;top:2px;width:30px;height:30px;border-radius:50%;border:2px solid #dda547;transform:translate(-50%,-50%) scale(.3);opacity:0;z-index:-1}
-.scursor.click .ripple{animation:ring .55s ease-out}@keyframes ring{0%{opacity:.9;transform:translate(-50%,-50%) scale(.3)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.15)}}
-/* Gold: where to look, on the control the step pressed. */
-.acted{position:absolute;pointer-events:none;border:2px solid #dda547;border-radius:6px;z-index:4;box-shadow:0 0 0 3px rgba(221,165,71,.18)}
 .stop .pip{display:grid;place-items:center;color:#fff}.stop .pip svg{width:9px;height:9px;display:none}
 .stop.past .pip{width:17px;height:17px;background:var(--pass);border-color:var(--pass)}.stop.past .pip svg{display:block}
 @media(max-width:950px){.pair{gap:14px}.intro h1{font-size:clamp(34px,4.55vw,42px)}.intro{margin-bottom:22px}.rt-win-top{height:37px;padding:0 13px}.rt-win-top .rt-label{font-size:10px}.status{font-size:12px}.rail{gap:12px}#player{gap:22px}.rt-dots{gap:4px}.rt-dots i{height:6px;width:6px}}
@@ -1321,9 +1397,9 @@ dialog::backdrop{background:rgba(22,24,19,.36)}.dialoghead{display:flex;align-it
  #player{gap:15px;margin-bottom:14px}.rail{gap:6px}.stop{font-size:12.5px;gap:6px}.stop .pip{width:7px;height:7px}.stop[aria-current=step] .pip{box-shadow:0 0 0 2.5px var(--amber-soft)}
  #play{width:88px;padding:0 9px;font-size:13px;height:41px;min-height:41px;gap:4px}#play svg{width:15px;height:15px}
  .actions{margin-top:14px;gap:9px}.actions>.rt-btn.go,.actions>.quiet{padding:0 12px;font-size:14px;min-height:44px;min-width:0}
- .dialoghead{padding:12px 15px 7px 19px}.dialogbody{padding:1px 19px 19px}.rt-btn{padding:0 15px}.replyrow{flex-direction:column;align-items:stretch;gap:13px}.replyrow .rt-btn{width:100%}.bracket{border-width:1.6px;border-radius:5px}.gaplabel{font-size:8.5px}.status .long{display:none}.status .short{display:inline}.absent{min-height:110px;font-size:13px}
+ .dialoghead{padding:12px 15px 7px 19px}.dialogbody{padding:1px 19px 19px}.rt-btn{padding:0 15px}.replyrow{flex-direction:column;align-items:stretch;gap:13px}.replyrow .rt-btn{width:100%}.bracket{--rm-k:min(10px,34%)}.gaplabel{font-size:8.5px}.status .long{display:none}.status .short{display:inline}.absent{min-height:110px;font-size:13px}
  .stage .pair{padding:0 10px 10px}.stagebar{height:34px;padding:0 11px}.stagebar .rt-label{font-size:9.5px}.tally{font-size:11.5px}.fl{font-size:15px}.stage .rt-win-top{padding:9px 2px 7px}.stage .status{font-size:12.5px}
- .playbar{min-height:44px;padding:5px 6px 5px 12px;gap:8px}.pcap{font-size:12.5px;white-space:normal;line-height:1.3}.clock{font-size:10.5px}.scursor{width:16px}.stop.past .pip{width:13px;height:13px}}
+ .playbar{min-height:44px;padding:5px 6px 5px 12px;gap:8px}.pcap{font-size:12.5px;white-space:normal;line-height:1.3}.clock{font-size:10.5px}.stop.past .pip{width:13px;height:13px}}
 @media(max-width:370px){.rt-top{padding-inline:12px;gap:12px;height:44px}.nav .rt-label{font-size:8.5px}.rt-brand{font-size:16px}main{width:calc(100% - 24px);padding:11px 0}.intro h1{font-size:24px}.pair{gap:8px}.actions{gap:5px;margin-top:9px}.rt-win-top{height:28px}.rt-dots{display:none}#player{gap:11px;margin-bottom:8px}#play{width:76px;height:39px;min-height:39px;font-size:12.5px;padding:0 5px;gap:2px}.rail{gap:4px}.stop{font-size:12px;gap:4px;min-height:40px}.status{font-size:11.5px}}
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important}}
 `;

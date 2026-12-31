@@ -38,7 +38,8 @@ test.after(() => browser.close());
 
 /** The window on a made-up answer: J for the project, `sessions` by id, `activity` for Activity. */
 async function windowOn(J: unknown, o: { sessions?: Record<string, unknown>; activity?: unknown; width?: number } = {}) {
-  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+  const files: Record<string, [string, string | Buffer]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")],
+    "/cursor-arrow.png": ["image/png", fs.readFileSync(path.join(import.meta.dirname, "..", "assets", "cursor-arrow.png"))] };
   const ctx = await browser.newContext({ viewport: { width: o.width ?? 1440, height: o.width && o.width < 600 ? 844 : 900 } });
   await ctx.clock.install({ time: NOON });
   // The stand-in video is served whole, without ranges, so a seek may not land: the seeks asked for are kept.
@@ -148,11 +149,15 @@ test("a run kept as pictures: about four seconds each, the press each step made,
   await w.pg.click("#rsteps [data-n='1']");
   assert.equal(await w.pg.locator(".mk-layer.on").count(), 0);
   await w.pg.click("#stillpp");
-  await w.pg.waitForSelector(".mk-cur.on", { timeout: 3000 });
-  const left = await w.pg.$eval(".mk-cur", (e) => parseFloat((e as HTMLElement).style.left));
+  const t0 = Date.now();
+  // Retake's motion: the arrow comes in, glides to the control and presses it there.
+  await w.pg.waitForSelector(".mk-layer .scursor.on", { timeout: 3000 });
+  await w.pg.waitForSelector(".mk-layer .scursor.click", { timeout: 3000 });
+  const left = await w.pg.$eval(".mk-layer .scursor", (e) => parseFloat((e as HTMLElement).style.left));
   const W = await w.pg.$eval("#stage", (e) => e.clientWidth);
   assert.ok(Math.abs(left / W - 0.4) < 0.05, `the press is where it was recorded (${left}/${W})`);
-  await w.pg.waitForTimeout(2500);
+  await w.pg.waitForSelector(".mk-layer .acted", { timeout: 1000 });
+  await w.pg.waitForTimeout(Math.max(0, 3700 - (Date.now() - t0)));
   assert.equal(await w.pg.textContent("#stillcap"), "Step 1 of 3: Open Rooms", "still on it after 3.7 s");
   await w.pg.waitForFunction(`document.getElementById("stillcap").textContent.startsWith("Step 2 of 3")`, null, { timeout: 3000 });
   await w.close();
@@ -224,16 +229,17 @@ test("Activity: what is fixed is history, once per test; nothing says what a row
 
 // ---------- the recording itself ----------
 
-test("the recorded cursor is a clear arrow, and every press rings", { timeout: 60_000 }, async () => {
+test("the recorded cursor is the drawn arrow, and every press dips it and rings thin and amber", { timeout: 60_000 }, async () => {
   const pg = await browser.newPage();
   await pg.setContent(`<button id="go" style="margin:80px">Go</button>`);
   await pg.evaluate(CURSOR_SCRIPT);
   await pg.mouse.move(100, 100);
+  await pg.waitForFunction(() => { const i = document.querySelector('[data-retake="cursor"] img') as HTMLImageElement | null; return !!i && i.complete && i.naturalWidth > 0; });
+  const arrow = await pg.$eval('[data-retake="cursor"] img', (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), (e as HTMLImageElement).src.slice(0, 22)]; });
+  assert.deepEqual(arrow, [26, 30, "data:image/png;base64,"], "assets/cursor-arrow.png, 26 px wide");
   await pg.mouse.down();
-  const arrow = await pg.$eval('[data-retake="cursor"] svg', (e) => { const r = e.getBoundingClientRect(); return [r.width, r.height]; });
-  assert.ok(arrow[0] >= 24 && arrow[1] >= 28, `large enough to follow: ${arrow}`);
-  const ring = await pg.$$eval('[data-retake="cursor"]', (els) => els.map((e) => getComputedStyle(e).borderTopColor).find((c) => c.includes("232, 163, 61")));
-  assert.ok(ring, "an amber ring at the press");
+  const ring = await pg.$$eval('[data-retake="cursor"]', (els) => els.map((e) => { const s = getComputedStyle(e); return [s.borderTopColor, s.borderTopWidth, s.width]; }).find((c) => c[0].includes("221, 165, 71")));
+  assert.deepEqual(ring, ["rgb(221, 165, 71)", "2px", "32px"], "a thin amber ring at the press");
   await pg.mouse.up();
   await pg.close();
 });
@@ -383,7 +389,10 @@ test("on a phone: the camera follows the action a little in, and the problem's b
   assert.equal(await w.pg.locator(".mk-box").count(), 0, "no box while the camera moves");
   await w.pg.waitForSelector(".mk-box", { timeout: 2000 });
   assert.match(await w.pg.$eval("#vid", (e) => (e as HTMLElement).style.transform), /scale\((?!1\.35\))[\d.]+\)/, "zoomed further on the problem");
-  assert.equal(await w.pg.$eval(".mk-box", (e) => getComputedStyle(e).borderTopWidth), "2px", "a thin line, whatever the zoom");
+  // Retake's focus brackets, thin whatever the zoom; measured once they have locked on.
+  await w.pg.waitForTimeout(200);
+  assert.match(await w.pg.$eval(".mk-box", (e) => getComputedStyle(e).backgroundSize), /^min\(12px, 34%\) 2px, 2px min\(12px, 34%\)|2px/, "thin corner brackets, whatever the zoom");
+  assert.equal(await w.pg.$eval(".mk-box", (e) => e.classList.contains("rm-focus")), true);
   // The heading's bottom, on the screen through the same camera, is above the ring.
   const ringTop = await w.pg.$eval(".mk-box", (e) => e.getBoundingClientRect().top);
   const headBottom = await w.pg.evaluate(`(() => { const v = document.getElementById("vid"), s = document.getElementById("stage"), r = s.getBoundingClientRect();
@@ -432,12 +441,15 @@ test("a press plays on the screen it was made on, the recording's own still of i
   // Covered with the still from the press…
   await w.pg.waitForFunction(`(() => { const c = document.querySelector(".mk-cover"); return c && !c.hidden; })()`, null, { timeout: 15_000 });
   assert.equal(await w.pg.getAttribute(".mk-cover", "src"), "/watch-files/s1/shots/press-001.jpg");
-  await w.pg.waitForSelector(".mk-cur.on", { timeout: 6000 });
+  // The recording has its own pointer: Retake's arrow takes over only on the still, never a second one on the video.
+  await w.pg.waitForSelector(".mk-layer .scursor.on", { timeout: 6000 });
   assert.equal(await w.pg.evaluate(`!document.querySelector(".mk-cover").hidden`), true, "the press shows on the screen it was made on");
   // …all through the blank part of the video…
-  const seen: [number, boolean][] = [];
+  const seen: [number, boolean][] = [], doubled: number[] = [];
   for (let k = 0; k < 40; k++) {
-    seen.push(await w.pg.evaluate(`[document.getElementById("vid").currentTime, !document.querySelector(".mk-cover").hidden]`) as [number, boolean]);
+    const [t, on, arrow] = await w.pg.evaluate(`[document.getElementById("vid").currentTime, !document.querySelector(".mk-cover").hidden, !!document.querySelector(".mk-layer .scursor.on")]`) as [number, boolean, boolean];
+    seen.push([t, on]);
+    if (arrow && !on) doubled.push(t);
     if (seen.at(-1)![0] > 5.2) break;
     await w.pg.waitForTimeout(100);
   }
@@ -446,6 +458,7 @@ test("a press plays on the screen it was made on, the recording's own still of i
   // …then the video again, once its own frame has the app drawn.
   assert.ok(seen.some(([t, on]) => t > 4.75 && !on), `the video again after the blank: ${JSON.stringify(seen)}`);
   assert.equal(await w.pg.evaluate(`window.__seeks.length`), seeks0, "nothing was sought to skip the gap");
+  assert.deepEqual(doubled, [], "Retake's arrow is never over the video, which has its own pointer");
   await w.close();
 });
 

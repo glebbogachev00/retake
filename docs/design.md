@@ -103,6 +103,11 @@ Retake's look is its own: warm paper, ink and amber, as on the landing page (`sr
   by too fast”)*
 - **Show the action.** A cursor moves to what each step touched and clicks it, so the
   client sees what happened and doesn't have to work it out. *(28 Dec 2026: “the cursor, there is no…”)*
+- **Every action is shown, never a silent jump.** A refresh is pressed on Retake's own small "Refresh" pill at
+  the top centre, the page dips and the pill says "Refreshed"; a new page, Back or a new tab says where it went; typing appears as
+  typed, with the arrow parked beside the field. Only what the run recorded. *(31 Dec 2026: “we don't
+  have any visual way to show a refresh… There needs to be a proper way of showing that there was a
+  refresh.”)*
 - **Make the difference obvious.** A thin outline isn't enough. Where the versions differ, it
   has to stand out at a glance: bring that part forward and let the rest recede. *(28 Dec 2026:
   “You don't highlight what changed. So it's very hard to see what's going on”)*

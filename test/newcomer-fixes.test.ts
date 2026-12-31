@@ -181,7 +181,7 @@ test.after(() => browser.close());
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
 /** The window on a made-up answer: /api/watch/journeys is J; every POST is recorded. */
 async function windowOn(J: unknown, o: { activity?: unknown; session?: unknown; watched?: string[]; extra?: (p: string) => unknown } = {}) {
-  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
   const ctx = await browser.newContext();
   await ctx.clock.install({ time: NOON });
   clockFrom = Date.now();

@@ -116,7 +116,7 @@
     const shape = c.width && c.height ? ` style="aspect-ratio:${c.width} / ${c.height}"` : '';
     return `<span class="${['vd-frm', f && 'framed'].filter(Boolean).join(' ')}"${shape}><img class="vd-still" alt="" src="${src}"${c.width ? ` width="${Math.round(c.width / 2)}" height="${Math.round(c.height / 2)}"` : ''}${fit}>`
       // The click: corner brackets snap around what was pressed, on the moment (Balanced, the brand board's pick).
-      + made + (wh ? `<i class="vd-where rt-focus broke" style="${at(wh)}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '') + (p ? `<i class="vd-press rt-focus" style="${at(p)}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '') + '</span>';
+      + made + (wh ? `<i class="vd-where rm-focus broke" style="${at(wh)}" aria-hidden="true"></i>` : '') + (p ? `<i class="vd-press rm-focus" style="${at(p)}" aria-hidden="true"></i>` : '') + '</span>';
   }
   /** A finding's pictures: with the seconds before it kept, "Before" and "When it broke" side by side at one
       height, so the difference shows without playing anything; else its one screenshot. Clicking, or Enter,
@@ -254,6 +254,10 @@
   // Two tops to choose between, in Screening (31 Dec): left like every page (as it is), or centred (?top=centred).
   // Only one stays once he picks.
   try { if (new URLSearchParams(location.search).get('top') === 'centred') document.documentElement.dataset.vdTop = 'centred'; } catch (e) { /* not a page */ }
+
+  /** Retake's motion (/motion.js, loaded by the window): the timings every replay shares. */
+  const motion = () => (typeof window !== 'undefined' && window.RetakeMotion) || null;
+
   function mount(root, ctx) {
     let A = null, drawnKey = null, timer = null, pressed = false, shownPhase = null;
     const projectId = () => ctx.project() || '';
@@ -273,7 +277,11 @@
       const key = [M.phase, M.run || '', JSON.stringify(M.receipt || null), M.move && M.move.kind].join('|');
       const html = view(M, ctx.T);
       if (key !== drawnKey || !root.querySelector('.vd')) {
-        root.innerHTML = html; drawnKey = key; wire();
+        // Into the ledger: the run's last screen fades out over the receipt, already drawn under it.
+        const Mo = motion(), into = Mo && (shownPhase === 'running' || shownPhase === 'starting') && M.phase !== shownPhase;
+        if (into) Mo.ghost(root, () => { root.innerHTML = html; }, Mo.T.fade.ledger, { height: false, freeze: 'img.vd-app' });
+        else root.innerHTML = html;
+        drawnKey = key; wire();
         // A new phase is a new screen: it starts at its top, wherever the press that started it was.
         if (M.phase !== shownPhase) { if (shownPhase !== null) scrollTo(0, 0); shownPhase = M.phase; }
       }
@@ -301,7 +309,18 @@
             if (here.querySelector(`img.next[data-session="${a.dataset.session}"]`)) continue;
             here.querySelectorAll('img.next').forEach((x) => x.remove());
             const n = a.cloneNode(true); n.classList.add('next');
-            const show = () => { if (!n.isConnected) return; here.querySelectorAll('img.vd-app').forEach((x) => { if (x !== n) x.remove(); }); n.classList.remove('next'); };
+            // Once the next one has painted, it is shown under the last, which fades out over it (Retake's frame change).
+            const show = () => {
+              if (!n.isConnected || !n.classList.contains('next')) return;
+              const old = Array.from(here.querySelectorAll('img.vd-app')).filter((x) => x !== n), Mo = motion();
+              n.classList.remove('next');
+              if (!Mo || Mo.reduced() || !old.length) { old.forEach((x) => x.remove()); return; }
+              here.insertBefore(n, here.firstChild);
+              for (const x of old) {
+                if (!x.getAttribute('style')) Object.assign(x.style, { position: 'absolute', inset: '0' });
+                x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Mo.T.fade.frames, easing: Mo.T.framesEase, fill: 'forwards' }).addEventListener('finish', () => x.remove());
+              }
+            };
             n.addEventListener('load', show, { once: true });
             setTimeout(show, 2500);
             here.appendChild(n);
@@ -501,10 +520,10 @@
   function openViewer(M, c, from) {
     if (document.querySelector('.vd-view')) return;
     const frames = c.live && c.live.frames ? c.live.frames.map((f) => [file(M, f.file), f.t]) : [];
-    const bracket = (x) => x ? `<i class="vd-press" style="${at(x)}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '';
+    const bracket = (x) => x ? `<i class="vd-press rm-focus" style="${at(x)}" aria-hidden="true"></i>` : '';
     const brackets = bracket(c.press), beforeSrc = c.status === 'broke' ? beforeOf(M, c) : null;
     const marks = (c.made || []).map((b) => `<i class="vd-made" style="${at(b)}" aria-hidden="true"></i>`).join('')
-      + (c.where ? `<i class="vd-where" style="${at(c.where)}" aria-hidden="true"></i>` : brackets);
+      + (c.where ? `<i class="vd-where rm-focus broke" style="${at(c.where)}" aria-hidden="true"></i>` : brackets);
     const cap = captions(c), capLine = (x) => x ? `<p class="vd-cap">${x}</p>` : '';
     const ar = c.width && c.height ? c.width / c.height : 1.6;
     const pic = (src, alt, extra) => `<div class="vd-view-pic" style="aspect-ratio:${ar.toFixed(4)}"><img class="vd-still" alt="${escH(alt)}" src="${src}">${extra || ''}</div>`;

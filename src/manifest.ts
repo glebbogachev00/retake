@@ -142,6 +142,9 @@ export const Step = z.discriminatedUnion("action", [
       Movement in a game is a key held down; a tap moves nothing. */
   Base.extend({ action: z.literal("keyboard"), key: z.string().min(1), holdMs: z.number().int().min(1).max(10_000).optional() }).strict(),
   Base.extend({ action: z.literal("navigate"), url: z.string().min(1) }).strict(),
+  /** Reload the page, shown as one: the arrow presses a small "Refresh" pill at the top centre, the page dips
+      and says "Refreshed" as it comes back. For a demo of what survives a refresh. */
+  Base.extend({ action: z.literal("reload") }).strict(),
   Base.extend({ action: z.literal("screenshot"), name: z.string().optional() }).strict(),
   /** Attach local files to a file input (no OS dialog is involved). */
   Base.extend({ action: z.literal("upload"), selector: Selector, files: z.union([z.string(), z.array(z.string())]) }).strict(),
@@ -532,7 +535,7 @@ export const Manifest = ManifestShape.superRefine((m, ctx) => {
       const narrated = m.steps
         .map((step, index) => ({ step, index }))
         .filter(({ step }) => step.action === "scene" && !!step.caption?.trim());
-      const visibleActions = new Set(["click", "type", "fill", "select", "drag", "scroll", "keyboard", "navigate", "upload", "download"]);
+      const visibleActions = new Set(["click", "type", "fill", "select", "drag", "scroll", "keyboard", "navigate", "reload", "upload", "download"]);
 
       const opening = narrated[0];
       if (opening?.step.action === "scene" && (opening.step.pauseAfter ?? 0) > 4000) {
@@ -747,7 +750,7 @@ export function warnings(m: Manifest): string[] {
   // means the voice says "turn it on" once the switch is already on — and
   // everything before the first line plays in silence.
   if (m.voiceover && m.voiceover !== true && m.voiceover.script) {
-    const visible = new Set(["click", "type", "fill", "select", "drag", "scroll", "keyboard", "navigate", "upload"]);
+    const visible = new Set(["click", "type", "fill", "select", "drag", "scroll", "keyboard", "navigate", "reload", "upload"]);
     const firstLine = m.steps.findIndex((st) => st.action === "scene" && !!st.caption?.trim());
     const before = firstLine < 0 ? 0 : m.steps.slice(0, firstLine).filter((st) => visible.has(st.action)).length;
     if (before > 0) w.push(`${before} action${before === 1 ? "" : "s"} happen on screen before the first line is spoken — they play in silence, and every line lands after what it describes. Put each scene marker BEFORE the actions it narrates, so the voice leads the cursor.`);

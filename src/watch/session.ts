@@ -47,6 +47,10 @@ export type StepRecord = {
       (`choose`), as shares of the viewport, the box of the control, and when, on the video's
       clock. Recorded since 28 Dec 2026; older steps have none, and nothing is ever made up. */
   acts?: StepAct[];
+  /** The page arriving during the step, in order: a reload, a new page (a link, an address, the app moving to
+      another screen), back or forward, a new tab. Recorded since 31 Dec 2026, from what the browser itself says,
+      so a replay shows each one instead of jumping in silence; older steps have none. */
+  pages?: PageAct[];
   /** When the step's picture was taken, on the video's clock: by then the page it shows had drawn. */
   shotAt?: number;
   /** How far the page was scrolled when the step's picture was taken, as shares of the viewport. */
@@ -54,13 +58,20 @@ export type StepRecord = {
 };
 
 /** x, y and box are in the viewport at the moment of the press; scroll is how far the page was scrolled then. */
-export type StepAct = { kind: "click" | "choose"; x: number; y: number; box?: { x: number; y: number; width: number; height: number }; scroll?: { x: number; y: number }; url: string; t: number;
+/** `type`: text typed into a field (its box is the field's), with what the field then showed; a secret field
+    (a password, a sign-in field, a masked one) keeps only that something was typed. */
+export type StepAct = { kind: "click" | "choose" | "type"; x: number; y: number; box?: { x: number; y: number; width: number; height: number }; scroll?: { x: number; y: number }; url: string; t: number;
   /** When the press opened a new page: the moment that page first drew, on the video's clock. Until then the
       video shows a blank page. */
   painted?: number;
   /** A still of the screen just before the press, taken by the recording (no cursor in it): the screen the press
       was made on, which the replay shows while the video's own frames are blank. */
-  still?: string };
+  still?: string;
+  text?: string; secret?: true };
+
+/** The page arriving, on the video's clock. `how` for a new page: `page` (a link, an address or the app's own
+    move), `back` or `forward`. `still`: when Retake made the reload, the screen just before it. */
+export type PageAct = { kind: "reload" | "nav" | "tab"; how?: "page" | "back" | "forward"; url: string; t: number; still?: string };
 
 export type FlagRecord = {
   n: number;

@@ -181,11 +181,6 @@ a.vd-cell:hover { transform: scale(1.08); }
 
 /* ---------- the click: corner brackets snap around what was pressed ---------- */
 .vd-press { position: absolute; margin: -5px; padding: 5px; box-sizing: content-box; pointer-events: none; animation: vd-snap .22s cubic-bezier(.2,.8,.2,1) both; }
-.vd-press b { position: absolute; width: 10px; height: 10px; border: 0 solid var(--amber-ink); }
-.vd-press b:nth-child(1) { left: 0; top: 0; border-width: 2px 0 0 2px; }
-.vd-press b:nth-child(2) { right: 0; top: 0; border-width: 2px 2px 0 0; }
-.vd-press b:nth-child(3) { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
-.vd-press b:nth-child(4) { left: 0; bottom: 0; border-width: 0 0 2px 2px; }
 .vd-shot.playing .vd-press, .vd-shot.playing .vd-made { opacity: 0; }
 .vd-made { position: absolute; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--fail) 55%, transparent); border-radius: 3px; pointer-events: none; }
 @keyframes vd-snap { from { transform: scale(1.35); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -254,7 +249,6 @@ html[data-vd-top="centred"] .vd-head .vd-moves { justify-content: center; }
 html[data-vd-top="centred"] .vd-idle { text-align: center; display: flex; flex-direction: column; align-items: center; }
 html[data-vd-top="centred"] .vd-idle .vd-moves { justify-content: center; }
 
-/* Where it broke and what was pressed: Retake's focus brackets (brand.css), red and amber, in the same places. */
-.vd-where.rt-focus { border: 0; border-radius: 0; box-shadow: none; background: none; }
-.vd-press.rt-focus { animation: rt-focus-lock .16s cubic-bezier(.3,.7,.2,1) both; }
-.vd-press.rt-focus > b { border-color: var(--c); }
+/* Where it broke and what was pressed: Retake's focus brackets (RetakeMotion's .rm-focus), red and amber, in the same places. */
+.vd-where.rm-focus, .vd-press.rm-focus { margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background-color: transparent; }
+.vd-press.rm-focus { animation: rm-focus .16s cubic-bezier(.3,.7,.2,1) backwards; }

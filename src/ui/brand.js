@@ -208,15 +208,17 @@ window.retakeProject = {
   addEventListener('focus', ask);
 })();
 
-/* The focus brackets (brand.css .rt-focus): one way Retake points at something, on every page.
+/* The focus brackets (RetakeMotion's .rm-focus, /motion.js): one way Retake points at something, on every page.
    retakeFocus.html(box, kind) is a bracket at a box given as parts of its picture (x, y, w, h from 0 to 1), for a
    frame whose picture fills it; retakeFocus.over(img, box, kind) places one over a picture shown any way
    (contained, cropped, letterboxed), scaled to the size it is drawn at, and again when that size changes. */
 window.retakeFocus = (function () {
-  const corners = '<b></b><b></b><b></b><b></b>';
-  const cls = (kind, small) => 'rt-focus' + (kind === 'broke' ? ' broke' : '') + (small ? ' small' : '');
+  const look = () => { if (window.RetakeMotion) window.RetakeMotion.install(document); };
+  // Brackets written straight into a page need the look too, once /motion.js has loaded.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', look); else setTimeout(look);
+  const cls = (kind, small) => 'rm-focus' + (kind === 'broke' ? ' broke' : '') + (small ? ' small' : '');
   const pct = (v) => (Math.round(v * 100000) / 1000) + '%';
-  const html = (b, kind, small) => `<i class="${cls(kind, small)}" style="left:${pct(b.x)};top:${pct(b.y)};width:${pct(b.w)};height:${pct(b.h)}" aria-hidden="true">${corners}</i>`;
+  const html = (b, kind, small) => `<i class="${cls(kind, small)}" style="position:absolute;left:${pct(b.x)};top:${pct(b.y)};width:${pct(b.w)};height:${pct(b.h)}" aria-hidden="true"></i>`;
   // Where the picture is drawn inside its own box, for object-fit fill, contain and cover and its position.
   function drawn(img) {
     const W = img.clientWidth, H = img.clientHeight, nw = img.naturalWidth, nh = img.naturalHeight;
@@ -235,6 +237,7 @@ window.retakeFocus = (function () {
     const list = Array.isArray(boxes) ? boxes : [boxes];
     const host = img.parentElement;
     if (!host || !list.length) return;
+    look();
     if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
     let once = false;
     const draw = () => {
