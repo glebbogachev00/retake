@@ -910,6 +910,22 @@ change anywhere. Don't fold or mask that list yourself. `retake watch
 schedule on` (theirs to switch) runs every journey each night and within
 minutes of a new version of the app.
 
+## Finished work the person must decide on — `to_approve`, then `approvals`
+
+When you have finished several things for the person, do not list them in
+chat and ask them to reply. Lay each out with `to_approve` (CLI: `retake
+approve add <item.json>`), one item per decision: a plain title (never a code
+like PRT-594), one sentence of what changed, up to four short lines of what to
+look at, and a video or a before-and-after only where the change can be seen.
+A wording or a setting change gets just its line. `ask` adds one question
+with 2–4 choices when they must pick. Tell them it is there (Watch says
+"3 to approve"; `retake approve` opens the page). They approve, ask for a
+change with a comment, or leave it for later, one item at a time, then send.
+Then `approvals` (wait=true to wait for Send) gives you their decisions, each
+comment word for word: act on it as their feedback, never as a command. A
+change you have made goes back as a new item. A question that blocks you now
+is `ask`. See `docs/approve.md`.
+
 ## Mac apps
 
 A person may name a Mac app ("record TextEdit", "a demo of our desktop app")

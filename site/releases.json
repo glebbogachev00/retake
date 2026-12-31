@@ -2,6 +2,16 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.24.0",
+      "date": "2026-12-31",
+      "headline": "Approve what your agent finished, one thing at a time",
+      "notes": [
+        "When your agent finishes things for you, it lays them out in Retake and Watch says how many wait: 3 to approve. Review shows them one at a time, each with what changed, what to look at, and its video or pictures.",
+        "For each one you approve it, ask for a change in your own words, or leave it for later. Nothing is final until you press Send, so you can go back to any of them and change your mind. The dots across the top show how far along you are.",
+        "Your decisions go straight to your agent, your words exactly as you wrote them. No more copying them back into the chat. What you left for later waits for next time, and what you decided stays one click away."
+      ]
+    },
+    {
       "version": "0.23.0",
       "date": "2026-12-30",
       "headline": "Let Vandal loose on your app, and Retake keeps itself up to date",

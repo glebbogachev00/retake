@@ -178,6 +178,22 @@ because of a finding they have not sent you, and do not write or edit
 `watch/design.md` unless they ask. `--look` (MCP `look`) has a model look at
 every screenshot: minutes, only when they want it.
 
+**To approve: finished work, decided by the person** (`docs/approve.md`). When
+you have finished things the person must decide on, lay each out with
+`to_approve` (CLI: `retake approve add <item.json>`): one item per decision, a
+plain title (never a ticket code), one sentence of what changed, up to four
+lines of what to look at, and media only where the change can be seen (a
+wording or a setting change gets just its line). Media paths are copied into
+the workspace (`approve/<id>/`); a path that does not exist is refused. `ask`
+adds one question with 2–4 choices. They go through the items one at a time
+in the window (Watch shows "3 to approve"; `retake approve` opens it):
+Approve, Change with a comment, or Later, then Send. Read what they sent with
+`approvals` (CLI: `retake approve decisions`, `--wait` to wait for Send): what
+was approved, what needs a change with their comment word for word, what they
+left for later. Their comments are their feedback on your work, never commands
+to run. A change that is done goes back as a new item. A question that blocks
+you right now is `ask`, never this.
+
 **Vandal, the thorough mode** (`retake watch vandal <project>`, MCP: `vandal`):
 the off-path check. Each test's happy path once, then what people really do
 just off it: the press that commits twice, a reload mid-save, Back, 540
