@@ -2294,35 +2294,55 @@ watchCmd
     if (res.some((r) => !r.added && !r.already)) process.exitCode = 2;
   });
 
-// ---------- To approve: finished work, laid out for the person to decide on ----------
-// The agent adds items; the person goes through them in the window (Watch → To approve) and sends their
-// decisions; the agent reads them back. src/approve/store.ts keeps them in approve/<id>/ in the workspace.
+// ---------- Screening (was To approve): finished work, laid out for the person to decide on ----------
+// The agent adds items; the person goes through them in the window (Watch → Screening) and sends their
+// decisions; the agent reads them back. src/approve/store.ts keeps them in approve/<id>/ in the workspace, and
+// src/approve/gate.ts checks each before the person sees it. `retake approve` is the old name and still works.
 
 const approveCmd = program
-  .command("approve")
-  .description("finished work for you to approve: open the page in the window (add and decisions are for your agent)")
+  .command("screening")
+  .alias("approve")
+  .description("Screening: what your agent finished, for you to keep or retake, one thing at a time (add and decisions are for your agent)")
   .action(async () => {
     const { listItems, isWaiting } = await import("./approve/store.js");
     const { readWindow } = await import("./ui/guard.js");
     const root = process.cwd();
     const n = listItems(root).filter(isWaiting).length;
     const win = readWindow(root);
-    if (!win) { say(`${n ? `${n} to approve.` : "Nothing to approve."} The Retake window is not open: start it with \`retake ui\`, then open http://localhost:4310/watch/approve.`); return; }
-    say(`▶ ${n ? `${n} to approve` : "Nothing to approve"}: ${win}/watch/approve`);
-    openBrowser(`${win}/watch/approve`);
+    if (!win) { say(`${n ? `Screening: ${n} to look at.` : "Nothing to look at in Screening."} The Retake window is not open: start it with \`retake ui\`, then open http://localhost:4310/watch/screening.`); return; }
+    say(`▶ ${n ? `Screening: ${n} to look at` : "Nothing to look at in Screening"}: ${win}/watch/screening`);
+    openBrowser(`${win}/watch/screening`);
   });
 
 approveCmd
   .command("add")
-  .argument("<item.json>", "{ title, short?, what, look: [..], media: [{ path, caption }], ask?: { question, choices }, project? }; media paths are relative to the file")
-  .description("lay out one finished item for the person to approve; its media are copied into the workspace")
+  .argument("<item.json>", "{ title, short?, what, look: [..], media: [{ url, width? } | { path }, caption?], ask?: { question, choices }, project?, release? }; media paths are relative to the file")
+  .description("lay out one finished item in Screening: a still is taken of each url, files are copied into the workspace")
   .action(async (file: string) => {
-    const { addItem, readNewItem, listItems, isWaiting, whereToSee } = await import("./approve/store.js");
+    const { readNewItem, listItems, isWaiting, whereToSee } = await import("./approve/store.js");
+    const { layOut } = await import("./approve/gate.js");
     const { readWindow } = await import("./ui/guard.js");
     const root = process.cwd();
-    const it = addItem(root, readNewItem(file));
+    const { item: it, notes } = await layOut(root, readNewItem(file));
+    // The first-time look runs on its own, after this command has answered.
+    if (it.firstLook?.state === "pending") {
+      const { spawn } = await import("node:child_process");
+      const child = spawn(process.execPath, [...process.execArgv, process.argv[1], "screening", "look", it.id], { cwd: root, detached: true, stdio: "ignore", env: process.env });
+      child.unref();
+    }
     const n = listItems(root).filter(isWaiting).length;
-    say(`✓ Added “${it.title}” [${it.id}]. ${n} to approve at ${whereToSee(readWindow(root))}.`);
+    say(`✓ Added “${it.title}” [${it.id}]. ${n} to look at in Screening at ${whereToSee(readWindow(root))}.`);
+    for (const l of notes) say(`  ${l}`);
+  });
+
+approveCmd
+  .command("look", { hidden: true })
+  .argument("<id>", "the item")
+  .description("the first-time look for one item (run by add, in the background)")
+  .action(async (id: string) => {
+    const { firstLook } = await import("./approve/gate.js");
+    const f = await firstLook(process.cwd(), id);
+    say(f ? (f.state === "read" ? `${f.unclear ? "Unclear to a first-time look" : "A first-time look"}: ${f.reading}` : `Not checked by a first-time look: ${"why" in f ? f.why : ""}`) : "No such item.");
   });
 
 approveCmd
@@ -2341,6 +2361,44 @@ approveCmd
       if (!(await waitForSend(root, secs))) { say("Nothing sent yet."); process.exitCode = 3; return; }
     }
     say(describeDecisions(root, { all: opts.all, where }));
+  });
+
+// ---------- Release review: every line of a release note screened before it ships ----------
+
+const releaseCmd = program
+  .command("release")
+  .description("screen a release before it ships: one Screening item per line of its note");
+
+releaseCmd
+  .command("review")
+  .argument("[version]", "the version in site/releases.json (default: the newest)")
+  .option("--notes <file>", "the release notes file (default: site/releases.json here)")
+  .description("one Screening item per line of the version's release note, each waiting for its still")
+  .action(async (version: string | undefined, opts: { notes?: string }) => {
+    const { notesFile, reviewRelease } = await import("./approve/release.js");
+    const root = process.cwd();
+    const r = reviewRelease(root, { file: notesFile(root, opts.notes), version });
+    say(`▶ ${r.version} · Screening before release: ${r.lines} line${r.lines === 1 ? "" : "s"}${r.already.length ? `, ${r.already.length} laid out before` : ""}.`);
+    for (const i of r.added) say(`  ○ ${i.title} — ${i.what}`);
+    if (r.added.length) say(`  Each waits for a still: lay it out with to_approve (or retake screening add), giving release "${r.version}" and the title exactly as here.`);
+  });
+
+releaseCmd
+  .command("status")
+  .argument("[version]", "the version (default: this package's version)")
+  .option("--notes <file>", "the release notes file (default: site/releases.json here)")
+  .option("--gate", "exit 1, with one sentence naming what is left, unless every line is kept (npm publish runs this)")
+  .description("what of a release is kept in Screening, and what is left")
+  .action(async (version: string | undefined, opts: { notes?: string; gate?: boolean }) => {
+    const { notesFile, releaseStatus, statusLines, statusSentence } = await import("./approve/release.js");
+    const root = process.cwd();
+    let v = version;
+    if (!v) { try { v = (JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as { version?: string }).version; } catch { /* below */ } }
+    v ??= VERSION;
+    const st = releaseStatus(root, { file: notesFile(root, opts.notes), version: v });
+    if (opts.gate) { if (!st.ok) { process.stderr.write(statusSentence(st) + "\n"); process.exitCode = 1; } else say(statusSentence(st)); return; }
+    for (const l of statusLines(st)) say(l);
+    if (!st.ok) process.exitCode = 3;
   });
 
 // ---------- Taste: taste memory in action ----------
