@@ -4,7 +4,7 @@
  * Each item is a folder in the workspace, `approve/<id>/`: its `item.json` and its media, COPIED in when it
  * is added, so the window serves only what is inside that folder and never a path from elsewhere on disk.
  *
- *   item.json  { title, what, look: [..], media: [{ file, caption }], ask?: { question, choices },
+ *   item.json  { title, short?, what, look: [..], media: [{ file, caption }], ask?: { question, choices },
  *                project?, made, decision?: { verdict, choice?, comment?, at } }
  *
  * The person's verdicts are drafts in the page until they press Send; Send writes each one into its
@@ -19,11 +19,11 @@ export type Verdict = "approved" | "change" | "later";
 export type Decision = { verdict: Verdict; choice?: string; comment?: string; at: string };
 export type Media = { file: string; caption?: string };
 export type Ask = { question: string; choices: string[] };
-export type Item = { id: string; title: string; what: string; look: string[]; media: Media[]; ask?: Ask; project?: string; made: string; decision?: Decision };
+export type Item = { id: string; title: string; short?: string; what: string; look: string[]; media: Media[]; ask?: Ask; project?: string; made: string; decision?: Decision };
 export type MediaKind = "video" | "image" | "page";
 
 /** What an agent hands over: media as paths on its disk, copied in by `addItem`. */
-export type NewItem = { title: string; what: string; look?: string[]; media?: { path: string; caption?: string }[]; ask?: Ask; project?: string };
+export type NewItem = { title: string; short?: string; what: string; look?: string[]; media?: { path: string; caption?: string }[]; ask?: Ask; project?: string };
 
 export const approveDir = (root: string) => path.join(root, "approve");
 const itemDir = (root: string, id: string) => path.join(approveDir(root), id);
@@ -48,13 +48,17 @@ export function slugOf(title: string): string {
   return out || "item";
 }
 
-/** The name on the item's dot in the page: the part before a colon or dash, a few words at most. */
+const SMALL = /^(a|an|the|of|on|in|at|to|for|and|or|but|with|by|from|is|are|was|be|what|that|this|it|its|now|so)$/i;
+/** The name on the item's dot in the page, when the agent gave none: the part before a colon when that is a few
+    words, else the title's first words (two or three, never ending on a small word). Whole words, never cut. */
 export function shortOf(title: string): string {
-  const head = title.split(/\s*[:—–]\s+|\s+-\s+/)[0].trim() || title.trim();
-  if (head.length <= 24) return head;
-  let out = "";
-  for (const w of head.split(/\s+/)) { if ((out + " " + w).trim().length > 22) break; out = (out + " " + w).trim(); }
-  return (out || head.slice(0, 22)) + "…";
+  const t = title.replace(/\s+/g, " ").trim();
+  const head = t.split(/\s*[:—–]\s+|\s+-\s+/)[0].trim();
+  if (head && head !== t && head.split(" ").length <= 3 && head.length <= 24) return head;
+  const words = (head || t).split(" ").slice(0, 3);
+  while (words.length > 1 && SMALL.test(words.at(-1)!)) words.pop();
+  while (words.length > 1 && words.join(" ").length > 24) words.pop();
+  return words.join(" ").replace(/[,.;:!?]+$/, "");
 }
 
 /** A code where a name should be: PRT-594, ABC-12, #123. */
@@ -68,6 +72,9 @@ export function addItem(root: string, input: NewItem, now = new Date()): Item {
   if (CODE.test(title)) throw new Error(`"${title}" starts with a code. Name it in words a person reads (what was done), not a ticket number.`);
   if (title.length > 90) throw new Error("The title is too long: a plain name of a few words, under 90 characters.");
   if (!what) throw new Error("An item needs `what`: one sentence saying what changed.");
+  const short = String(input.short ?? "").replace(/\s+/g, " ").trim();
+  if (short && (short.split(" ").length > 3 || short.length > 24)) throw new Error("`short` is the name on the item's dot: 1 to 3 words, under 24 characters.");
+  if (short && CODE.test(short)) throw new Error(`"${short}" is a code. Give the dot a name in words.`);
   const look = (input.look ?? []).map((l) => String(l).replace(/\s+/g, " ").trim()).filter(Boolean);
   if (look.length > 4) throw new Error("`look` is at most 4 short lines of what to look at.");
   let ask: Ask | undefined;
@@ -118,7 +125,7 @@ export function addItem(root: string, input: NewItem, now = new Date()): Item {
       return { file: name, ...(m.caption ? { caption: m.caption } : {}) };
     });
     const project = input.project ? String(input.project).trim() : "";
-    const item: Item = { id, title, what, look, media: copied, ...(ask ? { ask } : {}), ...(project ? { project } : {}), made: now.toISOString() };
+    const item: Item = { id, title, ...(short ? { short } : {}), what, look, media: copied, ...(ask ? { ask } : {}), ...(project ? { project } : {}), made: now.toISOString() };
     const { id: _id, ...stored } = item;
     fs.writeFileSync(path.join(tmp, "item.json"), JSON.stringify(stored, null, 2) + "\n");
     fs.renameSync(tmp, itemDir(root, id));
@@ -151,7 +158,7 @@ function readItem(root: string, id: string): Item | null {
     const decision = d && (d.verdict === "approved" || d.verdict === "change" || d.verdict === "later") && typeof d.at === "string" ? d : undefined;
     const ask = raw.ask && typeof raw.ask.question === "string" && Array.isArray(raw.ask.choices) ? { question: raw.ask.question, choices: raw.ask.choices.map(String) } : undefined;
     return {
-      id, title: raw.title, what: raw.what, look: Array.isArray(raw.look) ? raw.look.map(String) : [], media,
+      id, title: raw.title, ...(typeof raw.short === "string" && raw.short.trim() ? { short: raw.short.trim() } : {}), what: raw.what, look: Array.isArray(raw.look) ? raw.look.map(String) : [], media,
       ...(ask ? { ask } : {}), ...(typeof raw.project === "string" && raw.project ? { project: raw.project } : {}),
       made: typeof raw.made === "string" ? raw.made : new Date(0).toISOString(), ...(decision ? { decision } : {}),
     };
@@ -214,8 +221,10 @@ export function sendDecisions(root: string, drafts: Draft[], now = new Date()): 
     if (d.verdict !== "approved" && d.verdict !== "change" && d.verdict !== "later") throw new Error(`Choose Approve, Change or Later for “${it.title}”.`);
     const comment = typeof d.comment === "string" ? d.comment.trim() : "";
     if (d.verdict === "change" && !comment) throw new Error(`Say what to change in “${it.title}”.`);
-    const choice = typeof d.choice === "string" && d.choice ? d.choice : undefined;
+    // A pick is what was approved: a change or a later never carries one.
+    const choice = d.verdict === "approved" && typeof d.choice === "string" && d.choice ? d.choice : undefined;
     if (choice && !it.ask?.choices.includes(choice)) throw new Error(`“${choice}” is not one of the choices for “${it.title}”.`);
+    if (d.verdict === "approved" && it.ask && !choice) throw new Error(`Approve one of the choices for “${it.title}”.`);
     ready.push([it, { verdict: d.verdict, ...(choice ? { choice } : {}), ...(comment ? { comment: d.comment!.trim() } : {}), at }]);
   }
   for (const [it, decision] of ready) {
@@ -303,7 +312,7 @@ export function readNewItem(file: string): NewItem {
     const p = x.path ?? x.file ?? "";
     return { path: p ? path.resolve(base, p) : "", caption: x.caption };
   }) : [];
-  return { title: String(raw.title ?? ""), what: String(raw.what ?? ""), look: Array.isArray(raw.look) ? raw.look.map(String) : [], media, ask: raw.ask as Ask | undefined, project: typeof raw.project === "string" ? raw.project : undefined };
+  return { title: String(raw.title ?? ""), short: typeof raw.short === "string" ? raw.short : undefined, what: String(raw.what ?? ""), look: Array.isArray(raw.look) ? raw.look.map(String) : [], media, ask: raw.ask as Ask | undefined, project: typeof raw.project === "string" ? raw.project : undefined };
 }
 
 /** Where the person sees the items: the window's page when one is open for this workspace. */

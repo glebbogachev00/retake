@@ -1110,18 +1110,19 @@ server.registerTool("taste_shape", { description: "SHAPE A SCREEN TO THE PERSON'
   }
 });
 
-server.registerTool("to_approve", { description: "LAY OUT FINISHED WORK FOR THE PERSON TO APPROVE. Use it for work you have finished that the person must decide on: one item per decision, each with a plain title (a name a person reads, never a ticket code like PRT-594), one sentence of what changed, up to four short lines of what to look at, and the media that shows it. Attach a video or a before-and-after only where the change is something you can see; a wording or a setting change gets just its line, no media. Media are paths on this disk (a video, a picture, or an HTML page or page folder); they are copied into the workspace, and a path that does not exist is refused. `ask` adds one question with 2–4 choices when the person must pick between options. In the Retake window the person goes through the items one at a time and, for each, approves, asks for a change with a comment, or leaves it for later; then sends all of them together. Read what they sent with `approvals`. Never use this for a question that blocks you right now: that is `ask`. Returns where the person will see it.", inputSchema: {
+server.registerTool("to_approve", { description: "LAY OUT FINISHED WORK FOR THE PERSON TO APPROVE. Use it for work you have finished that the person must decide on: one item per decision, each with a plain title (a name a person reads, never a ticket code like PRT-594), a short name of 1–3 words for its dot (give it), one sentence of what changed, up to four short lines of what to look at, and the media that shows it. Attach a video or a before-and-after only where the change is something you can see; a wording or a setting change gets just its line, no media. Media are paths on this disk (a video, a picture, or an HTML page or page folder); they are copied into the workspace, and a path that does not exist is refused. `ask` adds one question with 2–4 choices when the person must pick between options: each choice becomes its own Approve. In the Retake window the person goes through the items one at a time and, for each, approves, asks for a change with a comment, or leaves it for later; then sends all of them together. Read what they sent with `approvals`. Never use this for a question that blocks you right now: that is `ask`. Returns where the person will see it.", inputSchema: {
   title: z.string().describe("a plain name for what was done, in words a person reads"),
+  short: z.string().optional().describe("give it: 1–3 words naming the item on its dot in the page's row (\"Room filter\", \"Today\"); without it Retake takes the title's first words"),
   what: z.string().describe("one sentence: what changed"),
   look: z.array(z.string()).max(4).optional().describe("0–4 short lines: what to look at"),
   media: z.array(z.object({ path: z.string().describe("a video, picture or HTML page (or page folder) on this disk"), caption: z.string().optional() })).max(8).optional().describe("only where the change can be seen"),
   ask: z.object({ question: z.string(), choices: z.array(z.string()).min(2).max(4) }).optional().describe("one question with 2–4 choices, when the person must pick"),
   project: z.string().optional().describe("the Watch project it belongs to, when there is one"),
-}, annotations: RETAKE_WRITE }, async ({ title, what, look, media, ask, project }) => {
+}, annotations: RETAKE_WRITE }, async ({ title, short, what, look, media, ask, project }) => {
   try {
     const { addItem, listItems, isWaiting, whereToSee } = await import("../approve/store.js");
     const { readWindow } = await import("../ui/guard.js");
-    const it = addItem(ROOT, { title, what, look, media: media?.map((m) => ({ path: path.resolve(ROOT, m.path), caption: m.caption })), ask, project });
+    const it = addItem(ROOT, { title, short, what, look, media: media?.map((m) => ({ path: path.resolve(ROOT, m.path), caption: m.caption })), ask, project });
     const n = listItems(ROOT).filter(isWaiting).length;
     await tell(`Laid out to approve: ${it.title}`);
     return text(`Added “${it.title}” [${it.id}]${it.media.length ? ` with ${it.media.length} media file${it.media.length === 1 ? "" : "s"} copied in` : ""}. ${n} item${n === 1 ? "" : "s"} now wait for the person at ${whereToSee(process.env.RETAKE_UI || readWindow(ROOT))}. Add the rest of what you finished the same way, tell the person they are there, then read their decisions with approvals (wait=true to wait for them).`);

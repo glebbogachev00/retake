@@ -41,7 +41,7 @@ export function waitingCount(root: string, project: string | null): number {
 
 function view(i: Item) {
   return {
-    id: i.id, title: i.title, short: shortOf(i.title), what: i.what, look: i.look, made: i.made,
+    id: i.id, title: i.title, short: i.short ?? shortOf(i.title), what: i.what, look: i.look, made: i.made,
     media: i.media.map((m) => ({ src: `/approve-files/${i.id}/${m.file.split("/").map(encodeURIComponent).join("/")}`, kind: mediaKind(m.file), caption: m.caption ?? null })),
     ask: i.ask ?? null, decision: i.decision ?? null,
   };

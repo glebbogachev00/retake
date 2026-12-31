@@ -2314,7 +2314,7 @@ const approveCmd = program
 
 approveCmd
   .command("add")
-  .argument("<item.json>", "{ title, what, look: [..], media: [{ path, caption }], ask?: { question, choices }, project? }; media paths are relative to the file")
+  .argument("<item.json>", "{ title, short?, what, look: [..], media: [{ path, caption }], ask?: { question, choices }, project? }; media paths are relative to the file")
   .description("lay out one finished item for the person to approve; its media are copied into the workspace")
   .action(async (file: string) => {
     const { addItem, readNewItem, listItems, isWaiting, whereToSee } = await import("./approve/store.js");
