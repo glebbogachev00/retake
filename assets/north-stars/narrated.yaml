@@ -1,0 +1,125 @@
+# Retake's default north star for a narrated demo.
+#
+# One subject followed through: booking one room for one meeting. Each scene's
+# paragraph gives the REASON to care about the next action before the cursor
+# does it (first person, why, never how), then a hold to see what happened.
+name: narrated
+title: Booking a room for the design review
+url: http://larkspur.localhost:4471/today   # Larkspur, Retake's made-up booking app (test/fixtures/larkspur)
+waitForSelector: '.stats'
+preset: post-landscape
+layout: card
+scale: 1.7
+captions: false
+mode: demo
+typing: natural
+compressIdle: false
+camera: static
+colorScheme: light
+cursor:
+  style: default
+  size: 28
+  idleHide: false
+reducedMotion: true
+voiceover:
+  voice: kokoro:af_heart
+  align: scenes
+  approved: true
+  script: |
+    Our design review just moved to this afternoon, so I need a room.
+
+    Six of us are coming.
+
+    I want one on our floor, with a screen for the slides.
+
+    Juniper's free when we need it.
+
+    I say what it's for, so nobody else takes it.
+
+    An hour is plenty.
+
+    And once it's saved, the room is ours.
+steps:
+  - action: wait
+    ms: 900
+  - action: scene
+    label: moved
+    caption: The design review just moved to this afternoon.
+  - action: wait
+    ms: 1600
+  - action: click
+    selector: '.head a.btn.primary'
+  - action: waitFor
+    selector: '#list .room'
+  - action: wait
+    ms: 1800
+
+  - action: scene
+    label: six
+    caption: Six of us are coming.
+  - action: wait
+    ms: 1300
+  - action: click
+    selector: '.chip[data-min="6"]'
+  - action: wait
+    ms: 2200
+
+  - action: scene
+    label: screen
+    caption: One on our floor, with a screen for the slides.
+  - action: wait
+    ms: 1500
+  - action: click
+    selector: '[data-room=juniper]'
+  - action: waitFor
+    selector: '#book'
+  - action: wait
+    ms: 2600
+
+  - action: scene
+    label: book
+    caption: Free when we need it, so book it.
+  - action: wait
+    ms: 1200
+  - action: click
+    selector: '#book'
+  - action: waitFor
+    selector: '#form'
+  - action: wait
+    ms: 1400
+
+  - action: scene
+    label: name
+    caption: Say what it's for, so nobody takes it.
+  - action: wait
+    ms: 1300
+  - action: click
+    selector: '#title'
+  - action: type
+    selector: '#title'
+    text: Design review
+  - action: wait
+    ms: 1800
+
+  - action: scene
+    label: hour
+    caption: An hour is plenty.
+  - action: wait
+    ms: 1100
+  - action: select
+    selector: '#end'
+    value: '15:00'
+  - action: wait
+    ms: 2000
+
+  - action: scene
+    label: save
+    caption: Save it, and the room is ours.
+  - action: wait
+    ms: 1200
+  - action: click
+    selector: '#save'
+  - action: waitFor
+    selector: '.booking.is-new'
+  - action: wait
+    ms: 3400

@@ -1,0 +1,34 @@
+{
+ "about": "Where each scene starts in narrated.mp4, seconds \u2014 read from its render.",
+ "seconds": 36.53,
+ "scenes": [
+  {
+   "label": "moved",
+   "at": 0.94
+  },
+  {
+   "label": "six",
+   "at": 6.07
+  },
+  {
+   "label": "screen",
+   "at": 10.86
+  },
+  {
+   "label": "book",
+   "at": 15.98
+  },
+  {
+   "label": "name",
+   "at": 19.92
+  },
+  {
+   "label": "hour",
+   "at": 26.03
+  },
+  {
+   "label": "save",
+   "at": 30.16
+  }
+ ]
+}
