@@ -10,11 +10,18 @@
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function clear(root) {
     root.querySelectorAll('.sh-stamp, .sh-row, .sh-checking, .dna-h, .sh-sub').forEach((e) => e.remove());
-    root.querySelectorAll('.sh-n0, .sh-broke, .sh-diff, .sh-quiet, .dna-gone, .dna-sub, .dna-fixed').forEach((e) => e.classList.remove('sh-n0', 'sh-broke', 'sh-diff', 'sh-quiet', 'dna-gone', 'dna-sub', 'dna-fixed'));
+    root.querySelectorAll('.sh-n0, .sh-broke, .sh-diff, .sh-quiet, .sh-fixed, .sh-said, .dna-gone, .dna-sub, .dna-fixed').forEach((e) => e.classList.remove('sh-n0', 'sh-broke', 'sh-diff', 'sh-quiet', 'sh-fixed', 'sh-said', 'dna-gone', 'dna-sub', 'dna-fixed'));
   }
   retakeConcept(ID, {
     paint(screen, s) {
       clear(screen);
+      // The frames' captions: a fix in its own green, and "of 6" already says how many steps there are.
+      for (const c of screen.querySelectorAll('.tcard')) {
+        const st = c.querySelector('.tmeta .s');
+        if (!st) continue;
+        if (/^Fixed\b/.test(st.textContent || '')) c.classList.add('sh-fixed');
+        if (/\bof \d+\b/.test(st.textContent || '')) for (const sp of c.querySelectorAll('.tmeta .sp')) if (/\bsteps?$/.test(sp.textContent || '')) sp.classList.add('sh-said');
+      }
       const side = screen.querySelector('[data-part="side"]');
       if (!side) return;
       const card = side.querySelector('.card');

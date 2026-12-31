@@ -49,7 +49,7 @@ html[data-concept="sheet"] .home .card .ct, html[data-concept="sheet"] .home .in
 html[data-concept="sheet"] .home .card .ct .mk { display:none; }
 html[data-concept="sheet"] .home .dna-h { order:-1; margin:0; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; text-wrap:balance; }
 html[data-concept="sheet"] .home .card.dna-fixed .ct { display:none; }
-html[data-concept="sheet"] .home .card.dna-sub:not(.loud) .ct { margin:14px 0 0; font-size:17px; font-weight:400; line-height:1.45; letter-spacing:0; color:var(--ink); }
+html[data-concept="sheet"] .home .card.dna-sub:not(.loud) .ct { text-wrap:pretty; max-width:none; margin:14px 0 0; font-size:17px; font-weight:400; line-height:1.45; letter-spacing:0; color:var(--ink); }
 html[data-concept="sheet"] .home .card:not(.loud) .ct { font-size:32px; letter-spacing:-.035em; line-height:1.08; }
 html[data-concept="sheet"] .home .card .cw, html[data-concept="sheet"] .home .ins.has-problem .card .cw, html[data-concept="sheet"] .home .ins.has-problem .card:has(.mk) .cw { margin:14px 0 0; padding:0; font-size:17px; line-height:1.45; color:var(--ink); }
 html[data-concept="sheet"] .home .card .btns, html[data-concept="sheet"] .home .ins.has-problem .card:has(.mk) .btns, html[data-concept="sheet"] .home .card:has(.mk) .btns { display:flex; flex-wrap:wrap; align-items:center; gap:12px 22px; margin:26px 0 0; padding:0; }
@@ -98,7 +98,7 @@ html[data-concept="sheet"] .home .check { display:block; margin:0; padding:0 0 1
 html[data-concept="sheet"] .home .check .ins-reads { display:block; margin:0; padding:0; border:0; }
 html[data-concept="sheet"] .home .check .ins-reads > div:first-child { border-top:0; }
 html[data-concept="sheet"] .home .ins-again { margin:4px 14px 0; }
-html[data-concept="sheet"] .home .ins-again .rt-btn { min-height:34px; width:100%; font:600 11.5px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; border-color:var(--ink); border-radius:4px; }
+html[data-concept="sheet"] .home .ins-again .rt-btn { min-height:34px; width:auto; padding:0 16px; font:600 11.5px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; border-color:var(--ink); border-radius:4px; }
 html[data-concept="sheet"] .home .check .said { margin:8px 14px 0; font-size:13px; }
 html[data-concept="sheet"] .home .check .said:empty { display:none; }
 /* a run going: CHECKING, then "Book a room…" as the verdict, "1 of 4 · about 1 min left" and the bar under it,
@@ -134,10 +134,10 @@ html[data-concept="sheet"] .home .day::after { content:" ]"; color:var(--faint);
    colour. On a dark page the film is lifted off the ground and edged, so it reads as film, never as a slab. */
 html[data-concept="sheet"] .home {
   --film:#1e1f1b; --film-frame:#2a2b26; --film-ink:#f3f2ea; --film-muted:#a6a59a; --film-faint:#64635a;
-  --film-rule:rgba(255,255,255,.16); --film-fail:#f0735a; --film-chg:#e8b04b; --hole:var(--paper); --plate-edge:var(--ink); }
+  --film-rule:rgba(255,255,255,.16); --film-fail:#f0735a; --film-chg:#e8b04b; --film-pass:#a3ba89; --hole:var(--paper); --plate-edge:var(--ink); }
 /* dark: the stock darker than the page, and the light coming through its holes */
-@media (prefers-color-scheme: dark) { html[data-concept="sheet"]:not([data-theme="light"]) .home { --film:#0c0c0a; --film-frame:#1a1a17; --film-ink:#ecebe3; --film-muted:#a19f94; --film-faint:#5a5950; --film-rule:rgba(255,255,255,.12); --hole:#4a4840; --plate-edge:#3e3d36; } }
-html[data-concept="sheet"][data-theme="dark"] .home { --film:#0c0c0a; --film-frame:#1a1a17; --film-ink:#ecebe3; --film-muted:#a19f94; --film-faint:#5a5950; --film-rule:rgba(255,255,255,.12); --hole:#4a4840; --plate-edge:#3e3d36; }
+@media (prefers-color-scheme: dark) { html[data-concept="sheet"]:not([data-theme="light"]) .home { --film:#0c0c0a; --film-frame:#1a1a17; --film-ink:#ecebe3; --film-muted:#a19f94; --film-faint:#5a5950; --film-rule:rgba(255,255,255,.12); --hole:#64625a; --plate-edge:#3e3d36; } }
+html[data-concept="sheet"][data-theme="dark"] .home { --film:#0c0c0a; --film-frame:#1a1a17; --film-ink:#ecebe3; --film-muted:#a19f94; --film-faint:#5a5950; --film-rule:rgba(255,255,255,.12); --hole:#64625a; --plate-edge:#3e3d36; }
 html[data-concept="sheet"] .home .cards { column-gap:0; row-gap:20px; padding-top:16px; }
 html[data-concept="sheet"] .home .tcard { --pad:0px; padding:30px 12px 30px; gap:12px; border-radius:0; background:var(--film); color:var(--film-ink); box-shadow:none; transform:none; }
 html[data-concept="sheet"] .home .tcard::before, html[data-concept="sheet"] .home .tcard::after {
@@ -151,10 +151,16 @@ html[data-concept="sheet"] .home .tcard .tframe { border-radius:3px; background:
 html[data-concept="sheet"] .home .tcard .pv { border-radius:3px; }
 html[data-concept="sheet"] .home .tcard.fail, html[data-concept="sheet"] .home .tcard.chg, html[data-concept="sheet"] .home .tcard.playing, html[data-concept="sheet"] .home .tcard.playing.fail, html[data-concept="sheet"] .home .tcard.playing.chg { background:var(--film); box-shadow:none; transform:none; }
 html[data-concept="sheet"] .home .tcard.fail .tframe { box-shadow:0 0 0 2px var(--film-fail); }
-html[data-concept="sheet"] .home .tcard.chg .tframe { box-shadow:0 0 0 2px var(--film-chg); }
+html[data-concept="sheet"] .home .tcard.chg .tframe { box-shadow:none; outline:1.5px dashed var(--film-chg); outline-offset:3px; }
+html[data-concept="sheet"] .home .tcard.sh-fixed .tframe { box-shadow:0 0 0 2px var(--film-pass); }
 html[data-concept="sheet"] .home .tcard.playing .tframe { box-shadow:0 0 0 2px var(--film-ink); }
 html[data-concept="sheet"] .home .tcard.playing.fail .tframe { box-shadow:0 0 0 2px var(--film-fail); }
-html[data-concept="sheet"] .home .tcard.playing.chg .tframe { box-shadow:0 0 0 2px var(--film-chg); }
+html[data-concept="sheet"] .home .tcard.playing.chg .tframe { box-shadow:none; }
+html[data-concept="sheet"] .home .tcard.playing.sh-fixed .tframe { box-shadow:0 0 0 2px var(--film-pass); }
+/* a frame previews itself: the picture grows a little inside the film, and the strip holds still */
+html[data-concept="sheet"] .home .tcard .tframe { transition:transform .2s ease; }
+html[data-concept="sheet"] .home .tcard.playing .tframe { transform:scale(1.05); z-index:1; }
+@media (prefers-reduced-motion: reduce) { html[data-concept="sheet"] .home .tcard.playing .tframe { transform:none; transition:none; } }
 html[data-concept="sheet"] .home .tcard.waiting { opacity:1; }
 html[data-concept="sheet"] .home .tcard.waiting > * { opacity:.5; }
 html[data-concept="sheet"] .home .tcard.waiting:hover > *, html[data-concept="sheet"] .home .tcard.waiting:focus-visible > * { opacity:1; }
@@ -170,6 +176,10 @@ html[data-concept="sheet"] .home .tcard .tmeta .s { color:var(--film-ink); }
 html[data-concept="sheet"] .home .tcard .tmeta .s.fail, html[data-concept="sheet"] .home .tcard .tmeta .m.fail { color:var(--film-fail); font-weight:700; }
 html[data-concept="sheet"] .home .tcard .tmeta .m.chg, html[data-concept="sheet"] .home .tcard .tmeta .s.now { color:var(--film-chg); }
 html[data-concept="sheet"] .home .tcard .tmeta .sp::before { color:var(--film-faint); }
+html[data-concept="sheet"] .home .tcard .tmeta .sp { text-transform:none; letter-spacing:.02em; }
+html[data-concept="sheet"] .home .tcard .tmeta .sp.sh-said { display:none; }
+html[data-concept="sheet"] .home .tcard.chg .tmeta .s { color:var(--film-chg); }
+html[data-concept="sheet"] .home .tcard.sh-fixed .tmeta .s, html[data-concept="sheet"] .home .tcard.sh-fixed .tmeta .m { color:var(--film-pass); }
 
 /* ---------- narrower: the sheet over the run ---------- */
 @container (max-width: 960px) {
@@ -181,9 +191,6 @@ html[data-concept="sheet"] .home .tcard .tmeta .sp::before { color:var(--film-fa
   html[data-concept="sheet"] .home .card:not(.loud) .ct { font-size:26px; }
   html[data-concept="sheet"] .home .card .cw, html[data-concept="sheet"] .home .ins.has-problem .card .cw, html[data-concept="sheet"] .home .card.dna-sub:not(.loud) .ct { font-size:16px; }
   html[data-concept="sheet"] .home .dna-h, html[data-concept="sheet"] .home .ins-run .ins-what-now { font-size:34px; }
-  /* before the run, only the three counts and Check again */
-  html[data-concept="sheet"] .home .check .ins-reads, html[data-concept="sheet"] .home [data-part="marks"] > .sh-row { display:none; }
-  html[data-concept="sheet"] .home .check { padding-top:14px; }
   html[data-concept="sheet"] .home .card .btns, html[data-concept="sheet"] .home .ins.has-problem .card:has(.mk) .btns, html[data-concept="sheet"] .home .card:has(.mk) .btns { display:flex; flex-wrap:wrap; align-items:center; gap:14px 22px; }
   /* the strip runs down the phone, one frame under the other, its holes along the sides */
   html[data-concept="sheet"] .home .cards { row-gap:0; }
