@@ -6,7 +6,9 @@
 <title>Retake · Prototype</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="/brand.css" />
-<script>try { const t = localStorage.getItem('retake-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<script>try { const t = localStorage.getItem('retake-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+// Prototype's motif, an open question in Screening (?motif=cards|slate|tags); film when none. Goes once he picks.
+try { const m = new URLSearchParams(location.search).get('motif'); if (m && /^(cards|slate|tags)$/.test(m)) document.documentElement.dataset.ptMotif = m; } catch (e) {}</script>
 <style>
   /* Prototype, the window's third area, as Gleb picked it on 29 Dec 2026 (docs/design.md, "Picks so far"):
      an overview of the prototypes (rounds of versions) to try, each with its real screen, its task and Test
@@ -236,6 +238,38 @@
   /* ---------- one column (brand.css): the page starts at the header's left edge ---------- */
   main { box-sizing:border-box; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); max-width:none; padding-left:0; padding-right:0; }
   #overview .ohead { flex-direction:column; align-items:flex-start; gap:16px; }
+
+  /* ---------- Prototype's motif, three to choose from (?motif=…); the switcher, stepper and Test live untouched ----------
+     cards: a plain card per prototype, no film. slate: a clapperboard, its striped clapper along the top and the take
+     chalked on. tags: a paper hang tag, its corners cut, a punched hole at the top. */
+  html[data-pt-motif] .card::before, html[data-pt-motif] .card::after, html[data-pt-motif] .keptCard::before, html[data-pt-motif] .keptCard::after { -webkit-mask:none; mask:none; }
+  html[data-pt-motif="cards"] .card, html[data-pt-motif="cards"] .keptCard { background:var(--panel); color:var(--ink); border:1px solid var(--line-dark); border-radius:14px; padding:14px; }
+  html[data-pt-motif="cards"] .card::before, html[data-pt-motif="cards"] .card::after, html[data-pt-motif="cards"] .keptCard::before, html[data-pt-motif="cards"] .keptCard::after { display:none; }
+  html[data-pt-motif="cards"] #overview .pic { border:1px solid var(--line); border-radius:9px; background:var(--soft); }
+  html[data-pt-motif="cards"] .card .name, html[data-pt-motif="cards"] .keptCard .name { color:var(--ink); }
+  html[data-pt-motif="cards"] .card .task, html[data-pt-motif="cards"] .keptCard .words, html[data-pt-motif="cards"] .card .why { color:var(--muted); }
+  html[data-pt-motif="cards"] .card .link, html[data-pt-motif="cards"] .keptCard .link { color:var(--muted); text-decoration-color:var(--line-dark); }
+  html[data-pt-motif="cards"] .card .rt-btn, html[data-pt-motif="cards"] .keptCard .rt-btn { background:var(--panel); color:var(--ink); border-color:var(--line-dark); }
+  html[data-pt-motif="cards"] .card .rt-btn.go { background:var(--ink); color:var(--paper); border-color:var(--ink); box-shadow:0 0 0 3px var(--panel), 0 0 0 5.5px var(--amber); }
+  html[data-pt-motif="slate"] .card, html[data-pt-motif="slate"] .keptCard { background:#1b1c19; color:#f1efe6; border-radius:8px; padding:52px 16px 18px; overflow:hidden; }
+  html[data-pt-motif="slate"] .card::before, html[data-pt-motif="slate"] .keptCard::before { top:0; height:30px; background:repeating-linear-gradient(-55deg, #f1efe6 0 18px, #1b1c19 18px 36px); }
+  html[data-pt-motif="slate"] .card::after, html[data-pt-motif="slate"] .keptCard::after { top:30px; bottom:auto; height:3px; background:#f1efe6; opacity:.85; }
+  html[data-pt-motif="slate"] #overview .pic { border:1.5px solid rgba(241,239,230,.55); border-radius:4px; }
+  html[data-pt-motif="slate"] .card .text::before, html[data-pt-motif="slate"] .keptCard .text::before { content:"Prototype · take 1"; font:500 11px/1.4 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:#b9b6a8; }
+  html[data-pt-motif="slate"] .card .name, html[data-pt-motif="slate"] .keptCard .name { font-family:var(--mono); text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
+  html[data-pt-motif="tags"] .card, html[data-pt-motif="tags"] .keptCard { background:#f2e9d6; color:#2b2721; border-radius:6px; padding:46px 16px 18px;
+    clip-path:polygon(22px 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%, 0 22px); }
+  html[data-pt-motif="tags"] .card::before, html[data-pt-motif="tags"] .keptCard::before { top:14px; left:50%; right:auto; width:16px; height:16px; margin-left:-8px; border-radius:50%; background:var(--paper); box-shadow:inset 0 0 0 2.5px #c8b68c; }
+  html[data-pt-motif="tags"] .card::after, html[data-pt-motif="tags"] .keptCard::after { display:none; }
+  html[data-pt-motif="tags"] #overview .pic { border:1px solid #d9cdb2; border-radius:4px; background:#e9dfc9; }
+  html[data-pt-motif="tags"] .card .text::before, html[data-pt-motif="tags"] .keptCard .text::before { content:"Prototype"; font:500 11px/1.4 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:#8a7a57; }
+  html[data-pt-motif="tags"] .card .name, html[data-pt-motif="tags"] .keptCard .name { color:#2b2721; }
+  html[data-pt-motif="tags"] .keptCard .kept { color:#4f6339; }
+  html[data-pt-motif="cards"] .keptCard .kept { color:var(--pass); }
+  html[data-pt-motif="tags"] .card .task, html[data-pt-motif="tags"] .keptCard .words, html[data-pt-motif="tags"] .card .why { color:#6d6352; }
+  html[data-pt-motif="tags"] .card .link, html[data-pt-motif="tags"] .keptCard .link { color:#6d6352; text-decoration-color:#c8b68c; }
+  html[data-pt-motif="tags"] .card .rt-btn, html[data-pt-motif="tags"] .keptCard .rt-btn { background:transparent; color:#2b2721; border-color:#c8b68c; }
+  html[data-pt-motif="tags"] .card .rt-btn.go { background:#2b2721; color:#f2e9d6; border-color:#2b2721; box-shadow:0 0 0 3px #f2e9d6, 0 0 0 5.5px var(--amber); }
 </style>
 </head>
 <body>
