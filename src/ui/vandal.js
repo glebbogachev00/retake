@@ -78,7 +78,7 @@
         clip: (R.lines.find((l) => l.status === 'broke' && l.live && l.live.clip) || {}).n || null } : null };
   }
   function line(l) {
-    return { n: l.n, status: l.status, again: !!l.again, headline: l.headline || l.note, before: l.before || '', after: l.after || '', label: l.label || l.shape, press: l.press || null, pressFrom: l.pressFrom || null, where: l.where || null, expected: l.expected || null, made: l.made || null, frame: l.frame || null, title: l.title, words: l.words, note: l.note, was: l.was, shape: l.shape, still: l.still || null, width: l.width || 0, height: l.height || 0,
+    return { n: l.n, status: l.status, again: !!l.again, headline: l.headline || l.note, before: l.before || '', after: l.after || '', label: l.label || l.shape, press: l.press || null, pressFrom: l.pressFrom || null, where: l.where || null, beforeStill: l.beforeStill || null, beforePress: l.beforePress || null, expected: l.expected || null, made: l.made || null, frame: l.frame || null, title: l.title, words: l.words, note: l.note, was: l.was, shape: l.shape, still: l.still || null, width: l.width || 0, height: l.height || 0,
       live: l.live && l.live.frames && l.live.frames.length ? l.live : null, sent: !!l.sent };
   }
 
@@ -99,7 +99,8 @@
     const f = c.frame && c.frame.width > 0 && c.frame.width < 1 ? c.frame : null;
     const fit = framing(f);
     const inFrame = (b) => (f ? { x: (b.x - f.x) / f.width, y: (b.y - f.y) / f.width, width: b.width / f.width, height: b.height / f.width } : b);
-    const p = o.press && c.press ? inFrame(c.press) : null;
+    const box = o.box !== undefined ? o.box : c.press;
+    const p = o.press && box ? inFrame(box) : null;
     const wh = o.marks && c.where ? inFrame(c.where) : null;
     // A duplicate: a faint outline on just the rows that one go made, so the picture counts what the line says.
     const made = o.marks ? (c.made || []).map((b) => `<i class="vd-made" style="${at(inFrame(b))}" aria-hidden="true"></i>`).join('') : '';
@@ -113,23 +114,28 @@
       opens them large (openViewer). */
   function liveShot(M, c, cls) {
     if (!c.still) return '';
-    const before = c.live && c.live.frames && c.live.frames.length ? file(M, c.live.frames[0].file) : null;
+    // Before and When it broke for what broke; Worth a look keeps its one screenshot.
+    const before = c.status === 'broke' ? beforeOf(M, c) : null;
     const cap = captions(c);
     const one = (w, pic, line) => `<span class="vd-one"><span class="vd-lab">${w}</span>${pic}${line ? `<span class="vd-cap">${line}</span>` : ''}</span>`;
     const body = before
-      ? `<span class="vd-two">${one('Before', still(M, c, before, { press: true }), cap.before)}${one('When it broke', still(M, c, file(M, c.still), { marks: true, press: !c.where }), cap.broke)}</span>`
+      ? `<span class="vd-two">${one('Before', still(M, c, before, { press: true, box: c.beforeStill ? c.beforePress : c.press }), cap.before)}${one('When it broke', still(M, c, file(M, c.still), { marks: true, press: !c.where }), cap.broke)}</span>`
       : `<span class="vd-one">${still(M, c, file(M, c.still), { marks: true, press: true })}${cap.single ? `<span class="vd-cap">${cap.single}</span>` : ''}</span>`;
     return `<figure class="${['vd-shot', cls, before && 'pair'].filter(Boolean).join(' ')}" tabindex="0" role="button" data-shot="${c.n}" aria-label="${before ? 'See before and when it broke, large' : 'See the picture large'}">${body}</figure>`;
   }
+  /** The Before picture: the screen just before the try acted; for receipts made before that was kept, the
+      first frame of the seconds before it broke. */
+  const beforeOf = (M, c) => c.beforeStill ? file(M, c.beforeStill) : c.live && c.live.frames && c.live.frames.length ? file(M, c.live.frames[0].file) : null;
   /** One line under each still naming what is marked on it: the control in amber brackets, where it broke in red. */
   function captions(c) {
     const q = /“[^”]+”/.exec(c.words || '');
     const typing = c.shape === 'long-input' || c.shape === 'awkward-input';
     const control = q ? (typing ? `typed into ${escH(q[0])}` : `${escH(q[0])} pressed`) : (typing ? 'the field it typed into' : 'what it pressed');
     const pressed = c.press ? (c.pressFrom === 'last' ? `<b>Marked:</b> the last press` : `<b>Marked:</b> ${control}`) : '';
+    const beforeMarked = c.beforeStill ? (c.beforePress ? `<b>Marked:</b> ${control}, just before` : 'Just before Vandal acted') : '';
     const where = c.where ? `<b>In red:</b> ${c.expected ? `it should show “${escH(c.expected.replace(/[.\s]+$/, ''))}”` : 'what its check looked at'}` : '';
     const earlier = c.live && c.live.ms ? `${(c.live.ms / 1000).toFixed(1)} s earlier` : '';
-    return { before: pressed || earlier, broke: where || pressed, single: where || pressed };
+    return { before: c.beforeStill ? beforeMarked : (pressed || earlier), broke: where || pressed, single: where || pressed };
   }
   const at = (b) => `left:${(b.x * 100).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.width * 100).toFixed(2)}%;height:${(b.height * 100).toFixed(2)}%`;
   const moveBtn = (M, cls) => {
@@ -483,26 +489,27 @@
   function openViewer(M, c, from) {
     if (document.querySelector('.vd-view')) return;
     const frames = c.live && c.live.frames ? c.live.frames.map((f) => [file(M, f.file), f.t]) : [];
-    const brackets = c.press ? `<i class="vd-press" style="${at(c.press)}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '';
+    const bracket = (x) => x ? `<i class="vd-press" style="${at(x)}" aria-hidden="true"><b></b><b></b><b></b><b></b></i>` : '';
+    const brackets = bracket(c.press), beforeSrc = c.status === 'broke' ? beforeOf(M, c) : null;
     const marks = (c.made || []).map((b) => `<i class="vd-made" style="${at(b)}" aria-hidden="true"></i>`).join('')
       + (c.where ? `<i class="vd-where" style="${at(c.where)}" aria-hidden="true"></i>` : brackets);
     const cap = captions(c), capLine = (x) => x ? `<p class="vd-cap">${x}</p>` : '';
     const ar = c.width && c.height ? c.width / c.height : 1.6;
     const pic = (src, alt, extra) => `<div class="vd-view-pic" style="aspect-ratio:${ar.toFixed(4)}"><img class="vd-still" alt="${escH(alt)}" src="${src}">${extra || ''}</div>`;
-    const pair = frames.length > 0;
+    const pair = !!beforeSrc;
     const box = document.createElement('div');
     box.className = 'vd-view' + (pair ? ' pair' : '');
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
     box.setAttribute('aria-label', c.headline);
     box.innerHTML = `<div class="vd-view-in" style="--ar:${(pair ? ar * 2 : ar).toFixed(4)}"><div class="vd-view-top">${stamp(c.again ? 'still' : c.status)}<p class="vd-view-h">${escH(c.headline)}</p><button class="rt-btn" type="button" data-view="close">Close</button></div>`
-      + (pair ? `<div class="vd-view-two"><div><p class="vd-lab">Before</p>${pic(frames[0][0], 'Before', brackets)}${capLine(cap.before)}</div><div><p class="vd-lab">When it broke</p>${pic(file(M, c.still), 'When it broke', `${marks}<img class="vd-play" alt="" hidden>${c.live.clip ? '<video class="vd-clip" muted playsinline preload="auto" hidden></video>' : ''}`)}${capLine(cap.broke)}</div></div>`
+      + (pair ? `<div class="vd-view-two"><div><p class="vd-lab">Before</p>${pic(beforeSrc, 'Before', bracket(c.beforeStill ? c.beforePress : c.press))}${capLine(cap.before)}</div><div><p class="vd-lab">When it broke</p>${pic(file(M, c.still), 'When it broke', `${marks}<img class="vd-play" alt="" hidden>${c.live && c.live.clip ? '<video class="vd-clip" muted playsinline preload="auto" hidden></video>' : ''}`)}${capLine(cap.broke)}</div></div>`
         : pic(file(M, c.still), c.headline, marks) + capLine(cap.single))
-      + (pair ? '<p class="vd-view-cap"><button class="rt-quiet" type="button" data-view="play">Play the moment, slowed</button></p>' : '')
+      + (frames.length ? '<p class="vd-view-cap"><button class="rt-quiet" type="button" data-view="play">Play the moment, slowed</button></p>' : '')
       + '</div>';
     document.body.appendChild(box);
     let stopPlay = () => {};
-    if (pair) {
+    if (frames.length) {
       const btn = box.querySelector('[data-view="play"]'), right = box.querySelectorAll('.vd-view-pic')[1];
       const still = right.querySelector('.vd-still'), video = right.querySelector('.vd-clip'), play = right.querySelector('.vd-play');
       const done = () => { box.classList.remove('playing'); btn.textContent = 'Play the moment, slowed'; btn.disabled = false; };

@@ -162,7 +162,8 @@ export function deriveAbuses(t: Trace, meta: { changesData: boolean }): { tries:
 
 export type Verdict = "broke" | "look" | "held";
 /** Which moment shows it: the error, the screen after the press, the first failed check, after Back, the end. */
-export type Moment = "threw" | "after" | "fail" | "back" | "end";
+/** "before" is the screen just before the try acts (its first changed press or typing), for the receipt's Before. */
+export type Moment = "threw" | "after" | "fail" | "back" | "end" | "before";
 
 /** What happened in one attempt, measured. */
 export type Outcome = {
@@ -316,6 +317,9 @@ export type Kept = { still?: string; width?: number; height?: number; live?: { c
   where?: Box;
   /** Whose box `press` is: the control this try used, or (that control gone by the moment) the last press before it. */
   pressFrom?: "control" | "last";
+  /** The screen just before the try acted, at 2×, and where its control was on it: the receipt's Before. */
+  beforeStill?: string;
+  beforePress?: Box;
   /** The live view's framing for the journey: the finished picture is shown framed the same way. */
   frame?: Box };
 /** A broken line tried again after a fix: held means fixed. */
@@ -380,6 +384,8 @@ export function tallyLine(t: { held: number; broke: number; look: number }): str
 export async function keepWhatBroke(o: {
   verdict: Verdict; sessionDir: string; dest: string; rel: string;
   still: { file: string; t: number } | null; frames: Frame0[];
+  /** The screen just before the try acted. */
+  before?: { file: string } | null;
   encode?: (dir: string, frames: Frame0[], endMs: number, out: string) => Promise<void>;
 }): Promise<Kept> {
   const kept: Kept = {};
@@ -390,6 +396,10 @@ export async function keepWhatBroke(o: {
     kept.still = `${o.rel}/still@2x.png`;
     const png = fs.readFileSync(path.join(o.dest, "still@2x.png"));
     if (png.length > 24) { kept.width = png.readUInt32BE(16); kept.height = png.readUInt32BE(20); }
+    if (o.before && fs.existsSync(o.before.file)) {
+      fs.copyFileSync(o.before.file, path.join(o.dest, "before@2x.png"));
+      kept.beforeStill = `${o.rel}/before@2x.png`;
+    }
     if (o.verdict !== "broke") return kept;
     const w = liveWindow(o.frames, o.still.t);
     if (!w.frames.length) return kept;
@@ -442,6 +452,9 @@ type Hooks = {
   committed: boolean;
   /** The last thing the journey looked at (a check reads it): where a failing check points. */
   look?: string;
+  /** Just before the try first does something the normal way does not (the press that commits, typing the
+      swapped text, the first press made without waiting): the Before picture is taken. */
+  beforeAct?: () => Promise<void>;
 };
 const HOOKS = new WeakMap<Page, Hooks>();
 let installed = false;
@@ -506,6 +519,7 @@ function install(page: Page): void {
     try { url = this.page().url(); } catch { /* a page going away */ }
     h.acts.push({ kind: "click", selector: sel, label: label || labelFromSelector(sel), url });
     const isCommit = h.commit === i;
+    if (isCommit || h.force) await h.beforeAct?.();
     await h.beforeEach?.(i);
     if (isCommit) await h.beforeCommit?.(this, sel);
     const out = await click.call(this, sel, h.force ? { ...o, force: true } : o);
@@ -533,6 +547,7 @@ function install(page: Page): void {
     } catch { /* not there yet: Playwright says so */ }
     h.acts.push({ kind: "fill", selector: sel, label: info.label, text: info.text, value });
     const swapped = info.text ? h.swap.find(([from]) => from === value)?.[1] : undefined;
+    if (swapped !== undefined) await h.beforeAct?.();
     return real.call(this, sel, swapped ?? value, o);
   };
   F.fill = fillLike(F.fill);
@@ -737,6 +752,7 @@ async function attempt(o: {
       stills[m] = { file, t, ...(press ? { press } : {}), ...(made ? { made } : {}), ...(before !== undefined ? { before } : {}), ...(where ? { where } : {}) };
     } catch { /* no picture of that moment */ }
   };
+  if (o.plan) h.beforeAct = () => shoot("before");
   let threw: string | null = null;
   page.on("pageerror", (e) => { if (!threw) { threw = e.message.split("\n")[0]; void shoot("threw"); } });
 
@@ -1012,7 +1028,8 @@ async function oneTry(a: { browser: Browser; o: LooseOptions; j: J; t: Try; happ
   const dup = r.outcome.made !== null && expected !== null && expected >= 1 && r.outcome.made > expected;
   const marks = dup && still?.made && still.made.length === r.outcome.made ? still.made : null;
   if (dup && !marks && still?.before) reading.note = reading.note.replace(/\.$/, `; ${still.before} ${still.before === 1 ? "was" : "were"} there before.`);
-  const kept = await keepWhatBroke({ verdict: reading.verdict, sessionDir: r.sessionDir, dest: path.join(vandalRoot(a.o.outRoot, a.o.project), a.rel), rel: a.rel, still, frames: r.frames });
+  const kept = await keepWhatBroke({ verdict: reading.verdict, sessionDir: r.sessionDir, dest: path.join(vandalRoot(a.o.outRoot, a.o.project), a.rel), rel: a.rel, still, frames: r.frames, before: r.stills.before ?? null });
+  if (kept.beforeStill && r.stills.before?.press) kept.beforePress = r.stills.before.press;
   if (press && kept.still) { kept.press = press; kept.pressFrom = pressFrom; }
   if (still?.where && kept.still) kept.where = still.where;
   if (marks && kept.still) kept.made = marks;
@@ -1069,7 +1086,7 @@ export async function retryBroke(o: LooseOptions): Promise<VandalState> {
         // Broke again: the new pictures stand for it now, the old ones go.
         const old = a.still ? path.dirname(path.join(vroot, a.still)) : null;
         if (old && old !== path.join(vroot, rel)) fs.rmSync(old, { recursive: true, force: true });
-        Object.assign(a, { still: got.kept.still, width: got.kept.width, height: got.kept.height, live: got.kept.live, press: got.kept.press, pressFrom: got.kept.pressFrom, where: got.kept.where, made: got.kept.made, frame: got.kept.frame, moment: got.moment });
+        Object.assign(a, { still: got.kept.still, width: got.kept.width, height: got.kept.height, live: got.kept.live, press: got.kept.press, pressFrom: got.kept.pressFrom, where: got.kept.where, beforeStill: got.kept.beforeStill, beforePress: got.kept.beforePress, made: got.kept.made, frame: got.kept.frame, moment: got.moment });
       }
       mark({ verdict: got.verdict, note: got.note });
     }
@@ -1206,7 +1223,7 @@ export function receiptView(s: VandalState) {
   const order = ["broke", "look", "fixed"];
   const lines = s.attempts.filter((a) => statusOf(a) !== "held").map((a) => ({
     n: a.n, status: statusOf(a), again: !!a.retry && statusOf(a) !== "fixed", title: a.title, shape: a.shape, label: LABEL[a.shape], words: a.words, press: a.press ?? null, made: a.made ?? null, frame: a.frame ?? null,
-    pressFrom: a.pressFrom ?? null, where: a.where ?? null, expected: promisedOf(a.retry ? a.retry.note : a.note),
+    pressFrom: a.pressFrom ?? null, where: a.where ?? null, beforeStill: a.beforeStill ?? null, beforePress: a.beforePress ?? null, expected: promisedOf(a.retry ? a.retry.note : a.note),
     ...lineWords(a), headline: headlineOf(a), ...(beforeAfter(a) ?? {}),
     still: a.still ?? null, width: a.width ?? 0, height: a.height ?? 0, live: a.live ?? null, sent: !!a.sent,
   })).sort((x, y) => order.indexOf(x.status) - order.indexOf(y.status) || x.n - y.n);

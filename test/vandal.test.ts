@@ -169,6 +169,12 @@ test("keep only what broke: broke keeps 2× still and live screenshot, look one 
     assert.deepEqual(fs.readdirSync(dest).sort(), ["live", "live.mp4", "still@2x.png"]);
   }
   assert.equal(encoded.length, 1, "only the broke one is cut into a clip");
+  // The screen just before the try acted is kept as the receipt's Before.
+  const s = fakeSession(root);
+  fs.writeFileSync(path.join(s.dir, "vandal-before.png"), "png");
+  const k = await keepWhatBroke({ verdict: "broke", sessionDir: s.dir, dest: path.join(root, "kept", "b2"), rel: "run/b2", still: s.still, frames: s.frames, encode, before: { file: path.join(s.dir, "vandal-before.png") } });
+  assert.equal(k.beforeStill, "run/b2/before@2x.png");
+  assert.ok(fs.existsSync(path.join(root, "kept", "b2", "before@2x.png")));
 });
 
 test("tidying after a run leaves only this run's kept files", () => {
@@ -456,6 +462,11 @@ test("the live picture is framed on where things happen, with room so no word is
   // Where it broke, when the failing check's element was on screen: outlined in red, said under the picture.
   const st2 = stateOf([attempt(1, "reload-midway", "broke", { words: "Reloading while “Undo” is still thinking", note: "After the reload, step 3 broke. It promised “The slip is back in the box” and showed this: Still on the board.", still: "r/s.png", width: 2560, height: 1600, press: { x: 0.6, y: 0.2, width: 0.1, height: 0.05 }, pressFrom: "control", where: { x: 0.1, y: 0.5, width: 0.4, height: 0.1 }, live: { clip: "r/live.mp4", frames: [{ file: "r/live/001.jpg", t: 0 }], ms: 2600 } })]);
   const d2 = V.view(V.model({ project: "shop", state: st2, receipt: receiptView(st2) }));
+  // With the screen just before the try acted kept, Before is that, its control bracketed where it was then.
+  const st3 = stateOf([{ ...st2.attempts[0], beforeStill: "r/before@2x.png", beforePress: { x: 0.5, y: 0.5, width: 0.1, height: 0.05 } }]);
+  const d3 = V.view(V.model({ project: "shop", state: st3, receipt: receiptView(st3) }));
+  assert.match(d3, /<span class="vd-lab">Before<\/span><span class="vd-frm" style="aspect-ratio:2560 \/ 1600"><img class="vd-still" alt="" src="\/vandal-files\/shop\/r\/before%402x\.png"[^>]*><i class="vd-press" style="left:50\.00%;top:50\.00%;width:10\.00%;height:5\.00%"/);
+  assert.match(d3, /<b>Marked:<\/b> “Undo” pressed, just before/);
   assert.match(d2, /class="vd-where" style="left:10\.00%;top:50\.00%;width:40\.00%;height:10\.00%"/);
   assert.match(d2, /<span class="vd-lab">Before<\/span>[^]*?<span class="vd-cap"><b>Marked:<\/b> “Undo” pressed<\/span>/);
   assert.match(d2, /<span class="vd-lab">When it broke<\/span>[^]*?<span class="vd-cap"><b>In red:<\/b> it should show “The slip is back in the box”<\/span>/);
