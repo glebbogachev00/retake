@@ -182,8 +182,8 @@ every screenshot: minutes, only when they want it.
 you have finished things the person must decide on, lay each out with
 `to_approve` (CLI: `retake approve add <item.json>`): one item per decision, a
 plain title (never a ticket code), a 1–3 word `short` name for its dot, one
-sentence of what changed, up to four lines of what to look at, and media only where the change can be seen (a
-wording or a setting change gets just its line). Media paths are copied into
+sentence of what changed, up to four lines of what to look at, and at least one picture (a video where it moves,
+otherwise a screenshot of where it now reads, a wording change included). Media paths are copied into
 the workspace (`approve/<id>/`); a path that does not exist is refused. `ask`
 adds one question with 2–4 choices, each its own Approve. They go through the items one at a time
 in the window (Watch shows "3 to approve"; `retake approve` opens it):

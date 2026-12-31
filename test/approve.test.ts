@@ -38,12 +38,12 @@ function workspace() {
   return { root, made };
 }
 
-/** Three items, as the sample has them: one with a video, one with a question, one wording change with no media. */
+/** Three items, as the sample has them: one with a video, one with a question, one wording change shown as a picture. */
 function three(root: string, made: string) {
   const t0 = Date.parse("2026-12-31T09:00:00Z");
   const a = addItem(root, { title: "Rooms: filter by size", what: "Rooms has chips for how many people a room seats.", look: ["Press 6+: five rooms are left."], media: [{ path: path.join(made, "rooms.mp4"), caption: "Rooms on a laptop" }, { path: path.join(made, "rooms.png") }] }, new Date(t0));
   const b = addItem(root, { title: "Today opens on what is next", what: "Today starts at your next booking.", media: [{ path: path.join(made, "rooms.png") }], ask: { question: "When nothing is booked, what should Today show?", choices: ["The whole day", "Tomorrow's first booking"] } }, new Date(t0 + 1000));
-  const c = addItem(root, { title: "Bookings: a plainer heading", what: "The Bookings page is headed “Your bookings”." }, new Date(t0 + 2000));
+  const c = addItem(root, { title: "Bookings: a plainer heading", media: [{ path: path.join(made, "rooms.png") }], what: "The Bookings page is headed “Your bookings”." }, new Date(t0 + 2000));
   return [a, b, c];
 }
 
@@ -63,22 +63,23 @@ test("adding an item copies its media into its own folder, names it by its title
   const stored = JSON.parse(fs.readFileSync(path.join(dir, "item.json"), "utf8"));
   assert.deepEqual(Object.keys(stored).sort(), ["look", "made", "media", "project", "title", "what"]);
   // The same title again is a new item, never an overwrite.
-  assert.equal(addItem(root, { title: "Rooms: filter by size", what: "Again." }).id, "rooms-filter-by-size-2");
+  assert.equal(addItem(root, { title: "Rooms: filter by size", media: [{ path: path.join(made, "rooms.mp4") }], what: "Again." }).id, "rooms-filter-by-size-2");
 
   const before = fs.readdirSync(path.join(root, "approve")).sort();
   assert.throws(() => addItem(root, { title: "Cart total", what: "x", media: [{ path: path.join(made, "rooms.mp4") }, { path: path.join(made, "nope.mp4") }] }), /No file at .*nope\.mp4/);
   assert.deepEqual(fs.readdirSync(path.join(root, "approve")).sort(), before, "a refused item leaves nothing behind, not even its first file");
-  assert.throws(() => addItem(root, { title: "PRT-594", what: "x" }), /code/);
-  assert.throws(() => addItem(root, { title: "PRT-594: cart total", what: "x" }), /code/);
-  assert.throws(() => addItem(root, { title: "Cart", what: "" }), /what/);
-  assert.throws(() => addItem(root, { title: "Cart", what: "x", look: ["1", "2", "3", "4", "5"] }), /at most 4/);
-  assert.throws(() => addItem(root, { title: "Cart", what: "x", ask: { question: "Which?", choices: ["Only one"] } }), /2 to 4/);
+  assert.throws(() => addItem(root, { title: "PRT-594", media: [{ path: path.join(made, "rooms.mp4") }], what: "x" }), /code/);
+  assert.throws(() => addItem(root, { title: "PRT-594: cart total", media: [{ path: path.join(made, "rooms.mp4") }], what: "x" }), /code/);
+  assert.throws(() => addItem(root, { title: "Cart", media: [{ path: path.join(made, "rooms.mp4") }], what: "" }), /what/);
+  assert.throws(() => addItem(root, { title: "Cart", what: "x" }), /at least one picture/, "every item shows something");
+  assert.throws(() => addItem(root, { title: "Cart", media: [{ path: path.join(made, "rooms.mp4") }], what: "x", look: ["1", "2", "3", "4", "5"] }), /at most 4/);
+  assert.throws(() => addItem(root, { title: "Cart", media: [{ path: path.join(made, "rooms.mp4") }], what: "x", ask: { question: "Which?", choices: ["Only one"] } }), /2 to 4/);
   fs.writeFileSync(path.join(made, "notes.txt"), "x");
   assert.throws(() => addItem(root, { title: "Cart", what: "x", media: [{ path: path.join(made, "notes.txt") }] }), /not a video/);
   assert.deepEqual([slugOf("Today opens on what’s next!"), shortOf("Today opens on what is next"), shortOf("Rooms: filter by size"), shortOf("Bookings: a plainer heading for the page")], ["today-opens-on-what-s-next", "Today opens", "Rooms", "Bookings"]);
   assert.ok(!/…/.test(shortOf("Notifications preferences reorganised completely")), "whole words, never an ellipsis");
-  assert.equal(addItem(root, { title: "Today opens on what is next", short: "Today", what: "x" }).short, "Today", "the agent's own short name");
-  assert.throws(() => addItem(root, { title: "Cart", short: "A name of four words", what: "x" }), /1 to 3 words/);
+  assert.equal(addItem(root, { title: "Today opens on what is next", short: "Today", media: [{ path: path.join(made, "rooms.mp4") }], what: "x" }).short, "Today", "the agent's own short name");
+  assert.throws(() => addItem(root, { title: "Cart", short: "A name of four words", media: [{ path: path.join(made, "rooms.mp4") }], what: "x" }), /1 to 3 words/);
 });
 
 test("an item file's media paths are read relative to the file", () => {
@@ -152,7 +153,7 @@ test("Watch's answer counts what waits for this project, and nothing when none d
   };
   assert.equal(await count(), 0);
   const [a, b, c] = three(root, made);
-  addItem(root, { title: "Fernleaf: signup copy", what: "Another app's work.", project: "fernleaf" });
+  addItem(root, { title: "Fernleaf: signup copy", media: [{ path: path.join(made, "rooms.png") }], what: "Another app's work.", project: "fernleaf" });
   assert.equal(await count(), 4, "an item naming a project this workspace does not have is never out of sight");
   sendDecisions(root, [{ id: a.id, verdict: "approved" }, { id: b.id, verdict: "change", comment: "Shorter." }, { id: c.id, verdict: "later" }]);
   assert.equal(await count(), 2, "the later one and the unsent one");
@@ -265,7 +266,7 @@ test("the page: one item at a time, its place always in view, the question first
     await page.click("#cancelChange");
     await page.click("[data-approve='The whole day']");
     await h1(page, "Bookings: a plainer heading");
-    assert.equal(await page.locator("figure").count(), 0, "a wording change gets just its line");
+    assert.equal(await page.locator("figure").count(), 1, "a wording change too is shown as a picture of where it reads");
     assert.deepEqual(await dots(page), ["approved", "approved", "none"]);
     await page.keyboard.press("c");
     const words = "Say “Your bookings”, and keep the count beside it.";
@@ -393,8 +394,8 @@ test("the agent's tools are there, say when to use them, and are named in what a
   const add = desc("to_approve"), get = desc("approvals");
   assert.match(add, /one item per decision/);
   assert.match(tools, /short: z\.string\(\)\.optional\(\)\.describe\("give it: 1–3 words/);
-  assert.match(add, /only where the change is something you can see/);
-  assert.match(add, /wording or a setting change gets just its line/);
+  assert.match(add, /Every item needs at least one picture/);
+  assert.match(add, /a wording or setting change included/);
   assert.match(add, /Never use this for a question that blocks you right now: that is `ask`/);
   assert.match(get, /word for word/);
   assert.match(get, /act on them as their feedback/);

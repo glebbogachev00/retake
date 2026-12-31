@@ -132,7 +132,9 @@ window.retakeProject = {
   const bar = document.createElement('div');
   bar.className = 'rt-self'; bar.id = 'rtNote'; bar.hidden = true; bar.setAttribute('role', 'status');
   (document.querySelector('nav.subnav') || document.querySelector('nav.rt-tabs') || top).after(bar);
+  const closed = (n) => { try { return !!n && !!n.closable && localStorage.getItem('retake.closed.' + n.id) === (n.line || ''); } catch (e) { return false; } };
   const show = (n, said) => {
+    if (!said && closed(n)) n = null;
     if (!n && !said) { bar.hidden = true; bar.innerHTML = ''; return; }
     const text = said ? `<span class="rt-self-said">${esc(said)}</span>${n && n.id !== 'updated' ? ' ' + esc(n.line) : ''}` : esc(n.line);
     let html = `<span class="rt-self-text">${text}</span>`;
@@ -144,7 +146,8 @@ window.retakeProject = {
     const b = bar.querySelector('[data-act]');
     if (b) b.onclick = () => (n.confirm ? confirmFirst(n, b) : act(n.button.action, b));
     const c = bar.querySelector('[data-close]');
-    if (c) c.onclick = () => show(null);
+    // Closed stays closed: the same message never comes back in this browser; a different one does.
+    if (c) c.onclick = () => { if (n && n.id) { try { localStorage.setItem('retake.closed.' + n.id, n.line || ''); } catch (e) { /* private mode */ } } show(null); };
   };
   // The rename is the one action that edits a person's own file: say exactly what changes, then wait for the press.
   const confirmFirst = (n, b) => {

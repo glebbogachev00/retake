@@ -53,8 +53,8 @@ place, so a refused item leaves nothing behind. A **later** item stays waiting: 
 ## The agent's tools
 
 - **`to_approve`** (MCP) / `retake approve add <item.json>` (CLI): add one item. Media are paths on disk
-  (in the file, relative to it). One item per decision; a video or a before-and-after only where the change is
-  something you can see; a wording or a setting change gets just its line. Never for a question that blocks
+  (in the file, relative to it). One item per decision, each with at least one picture (Gleb, 31 Dec: "I'd prefer the visual
+  for all of them"): a video or a before-and-after where it moves, otherwise a screenshot of where it now reads. Never for a question that blocks
   the agent right now: that is `ask`. Returns where the person will see it.
 - **`approvals`** (MCP) / `retake approve decisions` (CLI): what the person sent since the agent last read
   (else their last send): approved, needs a change with their comment word for word and the choice they

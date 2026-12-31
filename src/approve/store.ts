@@ -99,6 +99,9 @@ export function addItem(root: string, input: NewItem, now = new Date()): Item {
     return { src, dir: false, caption: m.caption?.trim() || undefined };
   });
   if (media.length > 8) throw new Error("At most 8 media files per item. Split it into more items, one per decision.");
+  // Every item shows something (Gleb, 31 Dec: "I'd prefer the visual for all of them"): a wording change too,
+  // as a picture of where the words now read.
+  if (!media.length) throw new Error("Add at least one picture: a screenshot of where it changed, a video of it working, or a page. A wording change is shown as a picture of where the new words read.");
 
   fs.mkdirSync(approveDir(root), { recursive: true });
   const base = slugOf(title);

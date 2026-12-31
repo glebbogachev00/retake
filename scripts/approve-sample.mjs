@@ -65,6 +65,7 @@ try {
   };
   await shot("/rooms", 390, 844, "rooms-phone.png");
   await shot("/today", 1440, 900, "today-laptop.png");
+  await shot("/bookings", 1440, 900, "bookings-laptop.png");
 } finally {
   await browser.close();
   lark.server.close();
@@ -114,7 +115,8 @@ const items = [
     title: "Bookings: a plainer heading",
     short: "Bookings heading",
     what: "The Bookings page is headed “Your bookings” instead of “Reservations overview”.",
-    look: [],
+    look: ["The heading at the top of the page."],
+    media: [{ path: "made/bookings-laptop.png", caption: "Bookings on a laptop" }],
   },
 ];
 for (const [i, it] of items.entries()) {

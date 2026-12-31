@@ -916,8 +916,8 @@ When you have finished several things for the person, do not list them in
 chat and ask them to reply. Lay each out with `to_approve` (CLI: `retake
 approve add <item.json>`), one item per decision: a plain title (never a code
 like PRT-594), a 1–3 word `short` name for its dot, one sentence of what changed, up to four short lines of what to
-look at, and a video or a before-and-after only where the change can be seen.
-A wording or a setting change gets just its line. `ask` adds one question
+look at, and at least one picture: a video or a before-and-after where it moves,
+otherwise a screenshot of where it now reads (a wording change included). `ask` adds one question
 with 2–4 choices when they must pick. Tell them it is there (Watch says
 "3 to approve"; `retake approve` opens the page). They approve, ask for a
 change with a comment, or leave it for later, one item at a time, then send.
