@@ -32,13 +32,13 @@
   .dot.later { background:var(--faint); border-color:var(--faint); }
 
   /* ---------- one item ---------- */
-  h1 { font-size:clamp(26px, 3.4vw, 36px); font-weight:650; letter-spacing:-.04em; line-height:1.15; }
+  h1 { font-size:clamp(26px, 3.4vw, 36px); font-weight:700; letter-spacing:-.04em; line-height:1.15; }
   .what { margin-top:10px; max-width:760px; color:var(--muted); font-size:17px; line-height:1.5; }
   .note-later { margin-top:8px; font-size:13.5px; color:var(--muted); }
   /* The page says what it is before anything else, once: what these are and what to do with them. */
   .intro { margin:0 0 22px; }
   .intro .k { display:block; margin-bottom:8px; }
-  .intro h2 { font-size:clamp(22px, 2.6vw, 28px); font-weight:650; letter-spacing:-.035em; line-height:1.15; }
+  .intro h2 { font-size:clamp(22px, 2.6vw, 28px); font-weight:700; letter-spacing:-.035em; line-height:1.15; }
   .intro p { margin-top:6px; max-width:880px; color:var(--muted); font-size:15.5px; line-height:1.5; }
   /* Each item reads in three parts, top to bottom, each with its label: what changed, see it, your call. */
   .part { display:block; margin:0 0 10px; font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
@@ -169,13 +169,16 @@
   }
   @media (hover: none) { .moves kbd, .choices kbd { display:none; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+  /* The window's look (brand.css) for the header and type; this page's own layout, moves and colours stay as approved:
+     no amber ring on its buttons. */
+  .rt-btn.go { box-shadow:none; }
 </style>
 </head>
 <body>
 <header class="rt-top">
   <a class="rt-brand" href="/watch" aria-label="Retake"><svg class="rt-mark" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false"><rect class="tile" width="64" height="64" rx="14"/><rect class="take" x="16" y="12" width="12" height="6" rx="3" opacity=".55"/><rect class="take" x="16" y="21" width="20" height="6" rx="3" opacity=".8"/><rect class="keep" x="16" y="30" width="36" height="6" rx="3"/><rect class="take" x="16" y="39" width="20" height="6" rx="3" opacity=".8"/><rect class="take" x="16" y="48" width="12" height="6" rx="3" opacity=".55"/></svg><span>Retake</span></a>
   <span id="proj"></span>
-  <nav class="rt-areas" aria-label="Areas"><a href="/watch" aria-current="page">Watch</a><a href="/demos">Demos</a><a href="/prototype">Prototype</a></nav>
+  <nav class="rt-areas" aria-label="Areas"><a href="/watch" aria-current="page">Watch</a><a href="/demos">Show</a><a href="/prototype">Prototype</a></nav>
   <span class="rt-sp"></span>
 </header>
 <main id="app"></main>

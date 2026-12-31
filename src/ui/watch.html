@@ -872,6 +872,19 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
 .rt-pic .pv.ico { background:var(--film-frame); color:var(--film-muted); }
 .rt-pic .pv.ico svg { width:26px; height:26px; }
 .row.step .tl { font-family:var(--mono); font-size:12px; }
+/* Screening on the project screen, in the sheet's look. Items waiting and nothing broken: "Screening · N to look at" is
+   the headline and Open Screening the one move ringed in amber; the run's own move steps back. Otherwise one quiet row. */
+.home .side > .ins > [data-part="approve"], .home .ins > [data-part="approve"] { display:contents; }
+.home [data-part="approve"]:not(.ins-row) .ins-none { order:2; margin:0 0 4px; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; color:var(--ink); }
+.home [data-part="approve"]:not(.ins-row) .ins-again { order:2; margin:22px 0 30px; }
+.home [data-part="approve"] .ins-again .rt-btn.go { min-height:46px; padding:11px 20px; font:600 14px/1.2 var(--sans); letter-spacing:0; text-transform:none; border-radius:8px; border-color:var(--ink); }
+.home .side:has([data-part="approve"]:not(.ins-row)) .card .btns { margin-top:0; }
+.home .side:has([data-part="approve"]:not(.ins-row)) .card .ct { font-size:22px; letter-spacing:-.02em; line-height:1.2; }
+.home .side:has([data-part="approve"]:not(.ins-row)) .card .cw { margin-top:6px; font-size:15px; color:var(--muted); }
+.home .side:has([data-part="approve"]:not(.ins-row)) .card .btns { margin-top:14px; }
+/* no plate before anything has run: Check again's foot has no plate to close */
+.home .side:not(:has(.rt-plate)) .check { border:0; padding:0; background:none; }
+@media (max-width: 600px) { .home [data-part="approve"]:not(.ins-row) .ins-none { font-size:34px; } }
 </style>
 </head>
 <body>
@@ -1887,7 +1900,8 @@ function dressHome(P) {
   // the run as a bar with one segment per test, and a line from each test that needs you to its name and what
   // happened to it, in Watch's own words. It stands in for the screen's counts, which say the same less plainly.
   const marks = side.querySelector('[data-part="marks"]');
-  if (marks && s.tests.length) {
+  // Nothing run yet, and no run going: no numbers to put on a plate.
+  if (marks && s.tests.length && (s.ran || (P.J.checking && Array.isArray(P.J.checking.names)))) {
     const cardOf = (t) => screen.querySelector(`.tcard[data-journey="${CSS.escape(t.name)}"]`);
     const said = (t) => ((cardOf(t) || document).querySelector('.tmeta .s') || {}).textContent || '';
     // (a test being checked is 'going': the session page's own .now line has a margin of its own)
