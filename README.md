@@ -16,7 +16,7 @@
 Retake has two areas. Every command lives in one of them.
 
 - **Retake Watch** (`retake watch`), testing you can watch: your agent runs your app's key flows while you watch live or replay them, you flag what looks unclear, and each run says only what changed or broke. When a fix holds, one page shows your client the run before it beside the run after. See [docs/watch.md](docs/watch.md).
-- **Retake Demos** (`retake demo`), videos: everything below. A short manifest in, a product walkthrough out.
+- **Retake Show** (`retake demo`), videos: everything below. A short manifest in, a product walkthrough out.
 
 Works with websites, web apps and Mac apps. `retake install`, `retake ui`, `retake login`, `retake doctor` and `retake tidy` are shared and stay top-level. `retake --help` shows the two areas; `retake watch --help` and `retake demo --help` show what you type, and `--help --all` shows every command. The old top-level names (`retake run`, `retake verify`, …) still work.
 

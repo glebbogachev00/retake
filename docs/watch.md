@@ -376,7 +376,7 @@ marked noindex. Putting it online is the person's call; Retake never does.
 
 ### In the window
 
-The Watch area (`/watch`, next to Demos) shows one project, picked from the
+The Watch area (`/watch`, next to Show) shows one project, picked from the
 list at the top (a dot marks a project that needs a look; **Add an app…** is
 at the bottom of that list). Light and dark follow the Mac. The page opens on
 one line about the last run, "Last night: 1 broke, 2 look different" or

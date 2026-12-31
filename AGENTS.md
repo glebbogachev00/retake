@@ -6,7 +6,7 @@ you can watch. It has two areas, and every command lives in one of them:
 - **Watch** (`retake watch …`), testing: a test runs your app's key flows
   while a person watches live or replays it, flags what looks unclear, and
   the nightly run says only when something changed or broke.
-- **Demos** (`retake demo …`), videos: a short YAML manifest in, a product
+- **Show** (`retake demo …`), videos: a short YAML manifest in, a product
   walkthrough video out, rerun instead of re-recorded when the app changes.
   A demo records a website, a web app or a Mac app.
 
@@ -43,7 +43,7 @@ It makes a workspace at `~/Retake` (or uses the folder it is run in, when
 that already has `demos/` or `watch/`), opens the window at Watch's "Add an
 app" with the address filled in, and starts looking around the app. No YAML,
 no account. `npx retake-demos@latest` alone opens "Add an app" and asks for the
-address. For the agent tools and the Demos area, install as below.
+address. For the agent tools and the Show area, install as below.
 
 ```
 npm install -g retake-demos
@@ -238,9 +238,9 @@ passing run is added, and it becomes the normal.
   version is nightly only. Never switch it on without asking. See
   `docs/watch.md`, "Watch with nothing to set up".
 
-# Demos: videos of your app — `retake demo`
+# Show: videos of your app — `retake demo`
 
-Everything from here on is the Demos area: recording, rendering, and the
+Everything from here on is the Show area: recording, rendering, and the
 checks that judge a take.
 
 ## What a change costs

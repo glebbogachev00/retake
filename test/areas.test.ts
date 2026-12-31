@@ -51,9 +51,9 @@ test("`retake` and `retake --help` say the sentence, the areas, and where the re
     const demo = lines.filter((l) => l.startsWith("  retake demo "));
     assert.equal(watch.length, 3, r.stdout);
     assert.equal(demo.length, 3, r.stdout);
-    assert.ok(lines.indexOf("Watch: test your app") < lines.indexOf("Demos: videos of your app"), "Watch comes first");
+    assert.ok(lines.indexOf("Watch: test your app") < lines.indexOf("Show: videos of your app (retake demo)"), "Watch comes first");
     // Prototype, the window's third area: its one command, by its own name.
-    assert.ok(lines.indexOf("Demos: videos of your app") < lines.indexOf("Prototype: versions of a screen"), "Prototype comes third");
+    assert.ok(lines.indexOf("Show: videos of your app (retake demo)") < lines.indexOf("Prototype: versions of a screen"), "Prototype comes third");
     assert.equal(lines.filter((l) => l.startsWith("  retake prototype ")).length, 1, r.stdout);
     // Sentence, blank, two headed blocks of three and Prototype's of one, blank lines between, the pointer.
     assert.equal(lines.length, 1 + 1 + 4 + 1 + 4 + 1 + 2 + 1 + 1, r.stdout);

@@ -82,7 +82,7 @@ export function topHelp(program: Command): string {
   return [
     SENTENCE, "",
     "Watch: test your app", block(watch), "",
-    "Demos: videos of your app", block(demo), "",
+    "Show: videos of your app (retake demo)", block(demo), "",
     "Prototype: versions of a screen", block([["retake prototype <file>", "try them in place, keep one"]]), "",
     "retake watch --help / retake demo --help for the rest.",
   ].join("\n") + "\n";
@@ -94,7 +94,7 @@ const SHARED_LINE = `\nShared: ${SHARED.map((s) => `retake ${s}`).join(" · ")}\
 export function organise(program: Command): void {
   const top = program.commands as Command[];
   const demo = program.command("demo")
-    .description("Demos: videos of your app, from websites, web apps and Mac apps. A short manifest in, a product walkthrough out")
+    .description("Show: videos of your app, from websites, web apps and Mac apps. A short manifest in, a product walkthrough out")
     .action(() => { demo.outputHelp(); });
   for (const [heading, names] of DEMO_GROUPS) {
     for (const name of names) {

@@ -60,7 +60,7 @@ window.retakeProject = {
 
 /* The window's third area, Prototype: versions of a screen, tried and kept here.
    Every page's areas (the header's, and Watch's own row on a phone) get it after
-   Demos, so it is one click from anywhere; it is the current one on its own page. */
+   Show, so it is one click from anywhere; it is the current one on its own page. */
 (function () {
   const here = location.pathname === '/prototype' || location.pathname.startsWith('/prototype/');
   for (const nav of document.querySelectorAll('nav[aria-label="Areas"]')) {
@@ -77,7 +77,7 @@ window.retakeProject = {
 /* On a phone the areas go to a second row under the header, the same on every page: Watch draws its own
    (with Share and Sessions); any other page gets this one, kept in step with the header's areas (a page
    may show or hide one later). The header itself then holds the mark and the project only. A page's own
-   header buttons marked `data-rt-row` (Demos: Guide, Routine, What's new, Bug?) come along at the row's
+   header buttons marked `data-rt-row` (Show: Guide, Routine, What's new, Bug?) come along at the row's
    right end behind one More, in the project menu's look: four words do not fit beside the areas at a
    phone's width, and a row that wraps one word onto a line of its own reads as broken. */
 (function () {
