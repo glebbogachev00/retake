@@ -794,7 +794,8 @@ export function serve(port: number) {
         return res.end(fs.existsSync(f) ? fs.readFileSync(f) : "");
       }
       if (p === "/favicon.svg") {
-        const f = path.join(PKG_ROOT, "assets", "logo.svg");
+        // The tab icon, not the app icon: no tile, following the browser's theme (brand.ts FAVICON_SVG).
+        const f = path.join(PKG_ROOT, "assets", "favicon.svg");
         res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "max-age=86400" });
         return res.end(fs.readFileSync(f));
       }
