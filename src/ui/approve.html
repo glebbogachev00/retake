@@ -658,11 +658,15 @@ function fit() {
     if (wide) {
       const top = document.querySelector('.rt-top'), bar = document.getElementById('bar');
       const sec = st.closest('.sec'), look = sec && sec.querySelector('.look'), label = sec && sec.querySelector('.part');
-      const slider = st.closest('.slider'), under = slider ? slider.offsetHeight - st.offsetHeight : 0;   // its caption row
+      // its caption's words, not the arrows' row: the stage's size never depends on where the arrows went, or the two
+      // would push each other back and forth from one picture to the next (2 Jan)
+      const under = cap ? ((cap.querySelector('.sltext') || cap).offsetHeight + 10) : 0;
       const above = label ? st.getBoundingClientRect().top - label.getBoundingClientRect().top + 10 : 56;   // "See it"
       const room = innerHeight - (top ? top.offsetHeight : 0) - (bar ? bar.offsetHeight : 0) - (look ? look.offsetHeight + 12 : 0) - under - above - 8;
       const full = st.clientWidth / wide + edge;
-      const h = innerWidth <= 760 ? full : Math.min(full, Math.max(room, innerHeight * 0.4));
+      // On a laptop the stage leaves the arrows their place beside it, on every picture (placeArrows).
+      const clear = (st.clientWidth - 2 * (44 + 12)) / wide + edge;
+      const h = innerWidth <= 760 ? full : Math.min(full, clear, Math.max(room, innerHeight * 0.4));
       st.style.height = Math.round(h) + 'px';
       if (h < full - 0.5) {
         st.style.width = Math.round((h - edge) * wide + edge) + 'px'; st.style.marginInline = 'auto';
