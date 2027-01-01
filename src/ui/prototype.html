@@ -163,14 +163,15 @@
     .sub { font-size:15.5px; }
     .ohead { gap:14px; margin-bottom:24px; }
     .openGrid { grid-template-columns:minmax(0,1fr); gap:16px; }
-    .card, .openGrid > .card:only-child { display:grid; grid-template-columns:40% minmax(0,1fr); align-items:center; gap:14px; padding:14px; }
+    /* a phone: the take's picture over its words, each the width of the card, never two cramped columns (2 Jan review) */
+    .card, .openGrid > .card:only-child { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:18px; padding:14px; }
     .openGrid > .card:only-child .name { font-size:19px; }
     .openGrid > .card:only-child .task { font-size:15px; }
     .openGrid > .card:only-child .body { gap:12px; padding:0; }
     .card .body { flex-direction:column; align-items:flex-start; padding:0; gap:12px; }
     .card .name { font-size:19px; }
-    .keptCard { grid-template-columns:40% minmax(0,1fr); gap:14px; }
-    .keptCard > .rt-btn { grid-column:2; }
+    .keptCard { grid-template-columns:minmax(0,1fr); gap:16px; }
+    .keptCard > .rt-btn { grid-column:1; justify-self:start; }
     .crumbs { flex-wrap:wrap; row-gap:8px; }
     .left { flex-basis:100%; }
     .rhead { gap:14px; }
@@ -232,6 +233,11 @@
   .card .rt-btn:hover, .keptCard .rt-btn:hover { background:rgba(255,255,255,.06); border-color:var(--film-muted); }
   .card .rt-btn.go { background:var(--film-ink); color:var(--film); border-color:var(--film-ink); box-shadow:0 0 0 3px var(--film), 0 0 0 5.5px var(--amber); }
   .card .rt-btn.go:hover { background:#fff; }
+  /* the take's one move at the window's one size (Watch's main buttons: 46px, 14px words) */
+  .card .rt-btn.go { min-height:46px; padding:11px 20px; font-size:14px; border-radius:8px; }
+  /* waiting on the download (or a window already open): no ring, greyed, as Watch's Try it yourself */
+  .card .rt-btn.go:disabled { box-shadow:none; }
+  .card .rt-btn.go:disabled:hover { background:var(--film-ink); }
   .openGrid > .card ~ .card .rt-btn.go { box-shadow:none; }
   .card.bad { padding:30px 20px; }
   .old { background:none; border-top:1px solid var(--ink); border-radius:0; padding:8px 0; }
@@ -252,6 +258,9 @@
   html .card::after, html .keptCard::after { top:30px; bottom:auto; height:3px; background:#f1efe6; opacity:.85; }
   html #overview .pic { border:1.5px solid rgba(241,239,230,.55); border-radius:4px; }
   html .card .text::before, html .keptCard .text::before { content:"Prototype · take 1"; font:500 11px/1.4 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:#b9b6a8; }
+  /* what comes first under the clapper (the picture, or TAKE 1) stands clear of it, at every width (2 Jan review) */
+  html .card:not(.bad), html .openGrid > .card:only-child, html .keptCard { padding-top:56px; }
+  @media (max-width: 760px) { html .card:not(.bad), html .openGrid > .card:only-child, html .keptCard { padding:56px 16px 20px; } }
   html .card .name, html .keptCard .name { font-family:var(--mono); text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
 
   /* a centred top, as on every page with one (1 Jan): the count, its line and New prototype; the cards stay as they are */
@@ -397,7 +406,8 @@ function drawOverview() {
     : sample ? 'Test a screen with sample data or compare its layouts.' : 'Test a screen live or compare its layouts.';
   const status = (r) => data.open === r.file ? (data.fetching ? '' : '<span class="why">Open in its own window. Press Done there when you have tried them.</span>')
     : !r.url && !isSample(r) ? `<span class="why">Nothing is running at ${esc(hostOf(r.away))}.</span>` : '';
-  const canLive = (r) => isSample(r) || (!!r.url && !data.open);
+  // A move that can't be taken now (its own window is open, or waits on its download) is never offered as one.
+  const canLive = (r) => data.open !== r.file && (isSample(r) || (!!r.url && !data.open));
   $('waiting').hidden = !all.some((r) => r.problem || !decided(r));
   $('waiting').innerHTML = all.filter((r) => r.problem || !decided(r)).map((r) => r.problem
     ? `<article class="card bad" data-file="${esc(r.file)}"><b class="name">${esc(r.screen)}</b><p class="why">${esc(r.problem)}</p></article>`
