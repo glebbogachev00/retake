@@ -364,7 +364,7 @@ test("Watch the run plays one test after another: at the end Next names the next
   // One way back, at the top as on every Watch page: the last card is not a second one (2 Jan review).
   assert.equal(await page.locator('#runbody a[href="/watch"]').count(), 0, "no second link back under the video");
   assert.equal(await page.isVisible("#rback"), true);
-  assert.equal(await page.textContent(".upcard .ut"), "The run ends after this one");
+  assert.equal(await page.textContent(".upcard .ut"), "Then the run ends");
   await page.waitForSelector(".theend", { timeout: 10_000 });
   assert.equal((await page.textContent(".theend h1"))!.trim(), "That’s the run.");
   assert.equal(await page.getAttribute("#rback", "href"), "/watch", "a way home: the link at the top, as on every Watch page");

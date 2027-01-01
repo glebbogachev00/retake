@@ -2643,7 +2643,7 @@ async function runPage() {
     const n = R[i + 1];
     return n ? `<div class="upcard"><button class="uc" id="upnext" type="button">${pv(n.pic) || tile('night')}<span class="ux"><span class="uk">Up next · ${i + 2} of ${R.length}</span><span class="ut">${esc(n.short || n.title)}</span></span></button><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`
       // The last one says so and goes nowhere: the way back is the link at the top, as on every Watch page, never twice.
-      : `<div class="upcard"><div class="uc last">${tile('night')}<span class="ux"><span class="uk">The last test</span><span class="ut">The run ends after this one</span></span></div><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`;
+      : `<div class="upcard"><div class="uc last">${tile('night')}<span class="ux"><span class="uk">The last test</span><span class="ut">Then the run ends</span></span></div><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`;
   };
   const resultOf = (x, steps) => {
     if (isDown(J, x)) return ['down', `Not checked: ${downWhy(J)}`];
