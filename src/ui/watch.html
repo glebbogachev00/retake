@@ -885,6 +885,7 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
 .chapter .gh .rt-stamp { display:flex; width:max-content; margin:0 0 14px 2px; font-size:17px; padding:6px 11px 5px; }
 .chapter .gh .nm { font-size:26px; font-weight:700; letter-spacing:-.03em; line-height:1.1; }
 .chapter .gh .res, .chapter .gh .res.fail, .chapter .gh .res.chg { margin-top:8px; color:var(--ink); }
+.chapter .gh .when { display:block; margin-top:8px; font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
 .chapter .gh .res:empty { display:none; }
 .rtop .trybtn { font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
 /* the next test under the video: the next frame of the strip */
@@ -1433,6 +1434,8 @@ const weekday = (iso, len = 'long') => new Date(iso).toLocaleDateString('en-US',
 const dateWord = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 /** A day as a heading: Today, Yesterday, Tuesday, Dec 1. */
 const dayWord = iso => { const k = daysAgo(iso); return k === 0 ? 'Today' : k === 1 ? 'Yesterday' : k < 7 ? weekday(iso) : dateWord(iso); };
+/** When one test ran, as a sentence: "Ran last night at 00:20", "Ran on Tuesday at 21:04". */
+const ranWhen = iso => { const w = runWord(iso); return `Ran ${/^(Last night|Today|Yesterday)$/.test(w) ? w.toLowerCase() : 'on ' + w} at ${hm(iso)}`; };
 /** When a run was, the way a person says it: Last night, Today, Yesterday, Tuesday. */
 const runWord = iso => { if (!iso) return 'The last run'; const k = daysAgo(iso), h = new Date(iso).getHours(); if (k === 0) return h < 6 ? 'Last night' : 'Today'; if (k === 1) return h >= 20 ? 'Last night' : 'Yesterday'; return dayWord(iso); };
 const possessive = w => w === 'The last run' ? 'The last run’s' : /^[A-Z][a-z]{2} \d/.test(w) ? `${w}’s` : `${w}’s`;
@@ -2813,12 +2816,14 @@ async function runPage() {
     history.replaceState(null, '', '#' + (i + 1));
     const x = R[i];
     $('trybtns').hidden = false;
-    $('rback').textContent = `‹ ${word}${x.at ? ' · ' + hm(x.at) : ''}`;
+    // Back names where it goes; when the test ran is said in words under its name ("Ran last night at 00:20"),
+    // never as a bare time beside the player's own clock (0:08), where the two read as two lengths (2 Jan review).
+    $('rback').textContent = `‹ ${word}`;
     const tn = x.tryNext ? R.findIndex(y => y.name === x.tryNext) : -1;
     const tnb = $('trynext'); tnb.hidden = true; tnb.title = tn >= 0 ? `Next test: ${R[tn].title}` : '';
     $('trysent').textContent = '';
     $('runbody').innerHTML = `<div class="watch"><div><div id="player"><div class="screen starting" id="stage"><img class="still poster" id="poster" alt=""${x.open && x.open.still ? ` src="${esc(x.open.still)}"` : ' hidden'}>${pill()}</div><p class="runcap" id="runcap" aria-live="polite"></p></div>${upcard(i)}</div>
-      <section class="grp chapter" id="steps"><h2 class="gh"><span class="rt-stamp" id="rstamp" hidden></span><span class="nm">${esc(x.short || x.title)}</span><span class="res" id="rres"></span></h2><div id="rsteps"></div></section></div>`;
+      <section class="grp chapter" id="steps"><h2 class="gh"><span class="rt-stamp" id="rstamp" hidden></span><span class="nm">${esc(x.short || x.title)}</span><span class="res" id="rres"></span>${x.at ? `<span class="when" id="rwhen">${esc(ranWhen(x.at))}</span>` : ''}</h2><div id="rsteps"></div></section></div>`;
     $('nextv').onclick = skip;
     if ($('upnext')) $('upnext').onclick = skip;
     // Trying it: the video stops, and Next appears beside Try it yourself, where the person looks to go on.
