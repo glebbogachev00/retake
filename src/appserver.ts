@@ -32,6 +32,92 @@ export function listeningPorts(): number[] {
   } catch { return []; }
 }
 
+/** One program listening on a local port: what it is and the folder it runs in, so an agent can tell the person's
+    app from everyone else's without opening any of them. Never its full command line (that can hold a secret). */
+export type Listener = { port: number; pid: number | null; program: string; folder: string | null };
+
+const RUNNERS = /^(node|nodejs|bun|deno|python\d*(\.\d+)?|ruby|php|java|dotnet|tsx|ts-node)$/i;
+/** A program, as a person would name it: its own name, and for a runtime the script it runs ("node server.js").
+    `exe` is the program's own path (it may hold spaces), `args` its command line. */
+export function programOf(exe: string, args = ""): string {
+  const name = path.basename(exe.trim());
+  if (!RUNNERS.test(name)) return name || "a program";
+  const rest = (args.startsWith(exe) ? args.slice(exe.length) : args.trim().split(/\s+/).slice(1).join(" ")).trim().split(/\s+/).filter(Boolean);
+  const m = rest.indexOf("-m");
+  if (m >= 0 && rest[m + 1]) return `${name} -m ${rest[m + 1]}`;
+  const script = rest.find((a) => !a.startsWith("-") && !/^[A-Z_]+=/.test(a));
+  return script ? `${name} ${path.basename(script)}` : name;
+}
+
+export function listeners(): Listener[] {
+  const out: Listener[] = [];
+  try {
+    const raw = execFileSync("lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pn"], { encoding: "utf8", timeout: 3000 });
+    let pid: number | null = null;
+    const seen = new Set<number>();
+    for (const line of raw.split("\n")) {
+      if (line.startsWith("p")) pid = Number(line.slice(1)) || null;
+      const m = line.startsWith("n") ? /:(\d{4,5})$/.exec(line) : null;
+      if (m) { const port = Number(m[1]); if (port >= 1024 && port < 65535 && !seen.has(port)) { seen.add(port); out.push({ port, pid, program: "", folder: null }); } }
+    }
+  } catch { return listeningPorts().map((port) => ({ port, pid: null, program: "", folder: null })); }
+  const pids = [...new Set(out.map((l) => l.pid).filter((p): p is number => !!p))];
+  const args = new Map<number, string>(), exes = new Map<number, string>(), cwd = new Map<number, string>();
+  if (pids.length) {
+    const ps = (field: string, into: Map<number, string>) => { try {
+      for (const line of execFileSync("ps", ["-o", `pid=,${field}=`, "-p", pids.join(",")], { encoding: "utf8", timeout: 3000 }).split("\n")) {
+        const m = /^\s*(\d+)\s+(.*)$/.exec(line); if (m) into.set(Number(m[1]), m[2]);
+      }
+    } catch { /* names unknown */ } };
+    ps("comm", exes); ps("args", args);
+    try {
+      let pid = 0;
+      for (const line of execFileSync("lsof", ["-a", "-d", "cwd", "-F", "pn", "-p", pids.join(",")], { encoding: "utf8", timeout: 3000 }).split("\n")) {
+        if (line.startsWith("p")) pid = Number(line.slice(1));
+        else if (line.startsWith("n") && pid) cwd.set(pid, line.slice(1));
+      }
+    } catch { /* another user's process, or no lsof: no folder */ }
+  }
+  for (const l of out) {
+    if (!l.pid) continue;
+    l.program = programOf(exes.get(l.pid) ?? (args.get(l.pid) ?? "").split(/\s+/)[0] ?? "", args.get(l.pid) ?? "");
+    const f = cwd.get(l.pid) ?? (() => { try { return fs.readlinkSync(`/proc/${l.pid}/cwd`); } catch { return null; } })();
+    l.folder = f && f !== "/" ? f : null;
+  }
+  return out.sort((a, b) => a.port - b.port);
+}
+
+/** A folder that holds a project, not just other folders: what makes "in this project" mean something. */
+const isProject = (d: string) => ["package.json", ".git", "watch", "demos", "pyproject.toml", "Gemfile", "go.mod", "Cargo.toml", "composer.json", "index.html", "server.js"].some((f) => fs.existsSync(path.join(d, f)));
+/** Is this listener the project in `here`? It runs in the project's folder, in a folder inside it, or in the project
+    a subfolder of which `here` is. Never by a home folder or the disk's root, which hold everything. */
+export const inProject = (l: Listener, here: string) => {
+  if (!l.folder) return false;
+  const f = path.resolve(l.folder), h = path.resolve(here), home = os.homedir();
+  if (f === h) return true;
+  if (f.startsWith(h + path.sep)) return h !== home && h !== path.parse(h).root && isProject(h);
+  if (h.startsWith(f + path.sep)) return f !== home && f !== path.parse(f).root && isProject(f);
+  return false;
+};
+
+/** `retake ports` and the `ports` tool: each listener with its program and folder, the project's own marked, and
+    the one rule that goes with the list: open only the person's app. */
+export function describePorts(here: string, ls: Listener[] = listeners()): string {
+  if (!ls.length) return "Nothing is listening on any local port.";
+  const home = os.homedir();
+  const tilde = (f: string) => (f === home ? "~" : f.startsWith(home + path.sep) ? "~" + f.slice(home.length) : f);
+  const mine = ls.filter((l) => inProject(l, here));
+  const rows = ls.map((l) => `  :${l.port}  ${l.program || "a program"}${l.folder ? `  in ${tilde(l.folder)}` : ""}${mine.includes(l) ? `  ← this project (http://localhost:${l.port})` : ""}`);
+  return [
+    "Listening on this computer:",
+    ...rows,
+    "",
+    mine.length
+      ? `Open only the person's app: the one marked "this project", or the address they gave you. The others belong to other work on this computer: don't open their pages.`
+      : `None of these runs in this project (${tilde(path.resolve(here))}). Open only the address the person gave you, or start their app; don't open the others' pages to find out what they are.`,
+  ].join("\n");
+}
+
 export async function answers(url: string, ms = 2500): Promise<boolean> {
   try { const r = await fetch(url, { signal: AbortSignal.timeout(ms) }); return r.status < 500; } catch { return false; }
 }

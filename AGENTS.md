@@ -66,7 +66,7 @@ its commands here without asking each time", so approving that one prompt is
 the person's yes (`--allow-agent off` takes exactly those out). Always give
 the person the window's address as `retake ui` printed it — Watch at `/watch`,
 Show at `/demos`, Screening at `/watch/screening`, Prototype at `/prototype` —
-and the file with it. `retake doctor` says what, if anything, is missing; `retake ports` lists the local ports something listens on, so you can see the app is already running before you start it.
+and the file with it. `retake doctor` says what, if anything, is missing; `retake ports` lists the local ports something listens on, each with its program and folder and the one in this project marked, so you can see the app is already running before you start it. Open only the person's app (the marked one, or the address they gave); never the pages of the other servers it lists.
 
 The first run downloads one browser, once: about 100 MB (220 MB on disk). A
 window the person uses (signing in by hand, Try it yourself, Prototype's own

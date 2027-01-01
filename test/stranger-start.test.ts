@@ -146,3 +146,27 @@ test("a second app: its tests land in its own project, the question names it, an
   assert.match(spaceQuestion("http://larkspur.localhost:4442/", "Larkspur"), /^Is Larkspur a test space/);
   assert.match(spaceQuestion("https://app.example.com/x"), /^Is app\.example\.com a test space/, "the address only when there is no name");
 });
+
+test("`retake ports` says each listener's program and folder and marks the one in this project, so the agent opens only the person's app", async () => {
+  const { describePorts, programOf } = await import("../src/appserver.js");
+  const os = await import("node:os");
+  const here = fs.mkdtempSync(path.join(os.tmpdir(), "retake-ports-"));
+  fs.writeFileSync(path.join(here, "package.json"), "{}");
+  try {
+    assert.equal(programOf("/usr/local/bin/node", "/usr/local/bin/node --inspect server.js --port 4988"), "node server.js");
+    assert.equal(programOf("/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python", "/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python -m http.server 4563"), "Python -m http.server");
+    assert.equal(programOf("/Applications/Some App.app/Contents/MacOS/Some App", "/Applications/Some App.app/Contents/MacOS/Some App --token=abc"), "Some App", "never its arguments");
+    const out = describePorts(here, [
+      { port: 3000, pid: 11, program: "node server.js", folder: here },
+      { port: 4747, pid: 12, program: "node server.mjs", folder: path.join(os.homedir(), "Documents", "Writing", "someone-else") },
+      { port: 5000, pid: 13, program: "ControlCenter", folder: null },
+    ]);
+    assert.match(out, /:3000 {2}node server\.js {2}in .*← this project \(http:\/\/localhost:3000\)/);
+    assert.match(out, /:4747 {2}node server\.mjs {2}in ~\/Documents\/Writing\/someone-else$/m, "another folder: named, never marked");
+    assert.match(out, /Open only the person's app/);
+    assert.match(out, /don't open their pages/);
+    const none = describePorts(here, [{ port: 4747, pid: 12, program: "node server.mjs", folder: "/elsewhere" }]);
+    assert.match(none, /None of these runs in this project/);
+    assert.match(describePorts(os.homedir(), [{ port: 4747, pid: 12, program: "node server.mjs", folder: path.join(os.homedir(), "x") }]), /None of these runs in this project/, "a home folder holds everything: nothing is marked by it");
+  } finally { fs.rmSync(here, { recursive: true, force: true }); }
+});

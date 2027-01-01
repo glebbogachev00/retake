@@ -1119,12 +1119,10 @@ program
 
 program
   .command("ports")
-  .description("the local ports something is listening on, and what answers there: is the app already running, and where")
+  .description("the local ports something is listening on: each one's program and folder, the one in this project marked")
   .action(async () => {
-    const { listeningPorts } = await import("./appserver.js");
-    const ps = listeningPorts();
-    if (!ps.length) { say("Nothing is listening on any local port."); return; }
-    say(`Listening: ${ps.map((p) => ":" + p).join(", ")}`);
+    const { describePorts } = await import("./appserver.js");
+    say(describePorts(process.cwd()));
   });
 
 program
