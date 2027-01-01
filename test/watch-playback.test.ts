@@ -606,12 +606,13 @@ test("on a phone the zoom on a press keeps the whole press in view: a tall recor
     assert.ok(e.k < 1.01, `no zoom on a press at the edge (${JSON.stringify(e)})`);
     await w.close();
   }
-  {
-    // A card in the middle of the picture, under the page's heading (2 Jan review): zoomed on alone, 1.35× cut the
-    // heading off while the empty foot of the page stayed in view. The heading the recording named stays in frame.
-    const box = { x: 0.4, y: 0.5, width: 0.2, height: 0.2 }, near = { x: 0.06, y: 0.16, width: 0.3, height: 0.07 };
+  // A card in the middle of the picture, under the page's heading (2 Jan review): zoomed on alone, 1.35× cut the
+  // heading off while the empty foot of the page stayed in view. The heading the recording named stays in frame, and
+  // a recording from before presses said what names them keeps a page's heading in view too.
+  for (const said of [true, false]) {
+    const box = { x: 0.4, y: 0.5, width: 0.2, height: 0.2 }, near = said ? { x: 0.06, y: 0.16, width: 0.3, height: 0.07 } : { x: 0.03, y: 0.12, width: 0.1, height: 0.045 };
     const steps = [{ n: 1, intent: "Open", result: "pass", note: "", t: 0, tEnd: 800 },
-      { n: 2, intent: "Open the card", result: "pass", note: "", t: 1000, tEnd: 5500, acts: [{ kind: "click", x: 0.5, y: 0.6, url: "http://x/", t: 1200, box, near }] }];
+      { n: 2, intent: "Open the card", result: "pass", note: "", t: 1000, tEnd: 5500, acts: [{ kind: "click", x: 0.5, y: 0.6, url: "http://x/", t: 1200, box, ...(said ? { near } : {}) }] }];
     const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps } } });
     await w.pg.goto("http://p.test/watch/run#1");
     await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1`);

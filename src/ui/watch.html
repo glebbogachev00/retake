@@ -2385,11 +2385,12 @@ function markLayer(stage, media) {
     stage.classList.toggle('mk-zoomed', k > 1);
   };
   /** What a press keeps in view on a phone: the thing pressed and what names it (its label, or the heading of its part
-      of the page, as the recording saw it: `near`); a recording that did not say keeps the line just above it. */
+      of the page, as the recording saw it: `near`). A recording from before Retake said keeps what is above and to the
+      left of the control, up to a third of the picture up, where a page's heading and search field start. */
   const seenOf = (a) => {
     const b = a && a.box && a.box.width > 0 && a.box.height > 0 ? a.box : null;
     if (!b) return null;
-    const n = a.near && a.near.width > 0 && a.near.height > 0 ? a.near : { x: b.x, y: Math.max(0, b.y - 0.1), width: b.width, height: 0 };
+    const n = a.near && a.near.width > 0 && a.near.height > 0 ? a.near : { x: 0, y: Math.max(0, b.y - 0.35), width: 0, height: 0 };
     const x0 = Math.min(b.x, n.x), y0 = Math.min(b.y, n.y), x1 = Math.max(b.x + b.width, n.x + n.width), y1 = Math.max(b.y + b.height, n.y + n.height);
     return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
   };
