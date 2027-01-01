@@ -139,7 +139,7 @@ test("every page keeps to one column, no text is squeezed, no dead gaps, the rai
     const pages: [string, string, "wide" | "narrow"][] = [
       ["the run's tests", `${U}/watch/tests?project=shop`, "wide"], ["Sessions", `${U}/watch/sessions?project=shop`, "wide"],
       ["Screening", `${U}/watch/screening`, "wide"], ["Prototype", `${U}/prototype`, "wide"],
-      ["Activity", `${U}/watch/activity?project=shop`, "narrow"], ["Add an app", `${U}/watch/add`, "narrow"], ["Paste a link", `${U}/watch/loose`, "narrow"],
+      ["Activity", `${U}/watch/activity?project=shop`, "narrow"], ["Add an app", `${U}/watch/add`, "narrow"], ["Show's first demo", `${U}/demos`, "narrow"], ["Paste a link", `${U}/watch/loose`, "narrow"],
       ["Vandal before a go", `${U}/watch/vandal?project=shop`, "narrow"],
       ["a fix page", "file://" + path.join(fix.dir, "index.html"), "wide"], ["a run you send", "file://" + share, "wide"],
     ];

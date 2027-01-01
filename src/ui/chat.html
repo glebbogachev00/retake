@@ -559,9 +559,12 @@
   .ob-card h2 { font-weight:700; letter-spacing:-.035em; }
   .ob-progress span { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
 
-  /* ---------- one column (brand.css): Show starts at the header's left edge; the first-run card reads from the left ---------- */
+  /* ---------- one column (brand.css): Show starts at the header's left edge. The first-run card is narrower than
+     the page, so it is centred on it (1 Jan: "a column narrower than the page is centred"); its words, plates and
+     buttons still read from the left inside it. ---------- */
   .wrap { box-sizing:border-box; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); margin-left:auto; margin-right:auto; padding-left:0; padding-right:0; }
   .col-main { margin-left:0; margin-right:0; }
+  .wrap.onboarding-only .col-main { margin-left:auto; margin-right:auto; }
   .wrap.onboarding-only { padding-left:0; padding-right:0; }
   .ob-progress { justify-content:flex-start; }
   .ob-icon { margin-left:0; }
@@ -2074,7 +2077,7 @@ function askSecrets(r) {
   veil.className = 'veil';
   veil.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="width:min(92vw,460px)">
     <h3>Your agent needs a sign-in</h3>
-    <p>${esc(r.why || 'The demo starts behind a login.')}</p>
+    <p>${esc(r.why || 'The demo needs these values before it can record.')}</p>
     <p style="font-size:13px;color:var(--muted)"><b>This stays on your computer.</b> What you type is written to one local file — <code>${esc(settings?.envPath || '.env')}</code>, readable by you only — so Retake can sign in during recording. It is not sent to the agent, to any server, or to us; the agent only learns that the names are set. Use a <b>demo account</b>: the result is a video.</p>
     <form id="secForm" autocomplete="off">
       ${r.names.map((n) => `<label style="display:block;margin:10px 0 4px;font-size:12.5px;letter-spacing:.04em;color:var(--muted)">${esc(n)}</label>
@@ -2107,11 +2110,15 @@ function askLogin(r) {
   const field = 'width:100%;border:1px solid var(--rule2);border-radius:10px;padding:10px 12px;font:inherit';
   const label = 'display:block;margin:10px 0 4px;font-size:12.5px;letter-spacing:.04em;color:var(--muted)';
   const primary = 'background:var(--ink);border-color:var(--ink);color:var(--on-ink)';
+  // What is happening and what to do next, whatever the agent said: the page is behind a sign-in; a test account, once.
+  const whyLine = `${(r.why || `The page this demo records is behind a sign-in.`).trim().replace(/([^.!?])$/, '$1.')} Give Retake a test account for it once, and it signs in by itself every time it records.`;
+  // Where it is kept, in words: the Keychain by its name, a file never by its path.
+  const kept = !r.store ? 'this computer' : /[\/\\]/.test(r.store) ? 'a file on this Mac that only you can read' : r.store;
   const veil = document.createElement('div');
   veil.className = 'veil';
   veil.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle" style="width:min(92vw,440px)">
     <h3 id="loginTitle">Sign in to ${esc(r.site)}</h3>
-    <p>${esc(r.why || 'The demo starts behind a login.')}</p>
+    <p data-why>${esc(whyLine)}</p>
     <form id="loginForm" data-step="save">
       <label style="${label}" for="loginUser">Username or email</label>
       <input id="loginUser" name="username" autocomplete="username" style="${field}" />
@@ -2121,7 +2128,7 @@ function askLogin(r) {
         <label style="${label}" for="loginTotp">Authenticator key (the setup key, not a six-digit code)</label>
         <input id="loginTotp" type="password" autocomplete="off" style="${field}" />
       </div>
-      <p style="font-size:12.5px;color:var(--muted);margin:12px 0 0">Saved in ${esc(r.store || 'this computer')}, for every demo of this site. Never sent to the agent or anywhere else. Use a demo account: the result is a video.</p>
+      <p style="font-size:12.5px;color:var(--muted);margin:12px 0 0">Saved in ${esc(kept)}, for every demo of this site. Never sent to the agent or anywhere else. Use a demo account: the result is a video.</p>
       <div class="row" style="margin-top:16px">
         <button class="btn" type="button" data-no>Not now</button>
         <button class="btn" type="submit" style="${primary}">Save login</button>
@@ -2146,16 +2153,17 @@ function askLogin(r) {
     say('Opening a browser…');
     // The first window waits on its one download: said while it comes, in place of the form.
     const b = await api('/api/browser').catch(() => null);
-    if (b && b.note) { say('Getting the browser ready…'); $q('#loginForm').hidden = true; $q('#loginFetch').hidden = false; $q('#loginFetch').textContent = b.note; }
+    // What happens next, said while it waits: a window opens at the site, and the person signs in there.
+    if (b && b.note) { say('Getting the browser ready…'); $q('[data-why]').textContent = `Next, a browser window opens at ${r.site} for you to sign in.`; $q('#loginForm').hidden = true; $q('#loginFetch').hidden = false; $q('#loginFetch').textContent = b.note; }
     try {
       await api(`/api/logins/${r.id}/by-hand`, { method: 'POST', body: '{}' });
-      $q('#loginFetch').hidden = true; $q('#loginForm').hidden = true; $q('#loginHand').hidden = false; say(`Sign in to ${r.site}`);
+      $q('#loginFetch').hidden = true; $q('#loginForm').hidden = true; $q('[data-why]').hidden = true; $q('#loginHand').hidden = false; say(`Sign in to ${r.site}`);
       $q('[data-keep]').focus();
-    } catch (err) { $q('#loginFetch').hidden = true; $q('#loginForm').hidden = false; say('Could not open a browser: ' + err.message); }
+    } catch (err) { $q('#loginFetch').hidden = true; $q('#loginForm').hidden = false; $q('[data-why]').textContent = whyLine; say('Could not open a browser: ' + err.message); }
   };
   $q('[data-hand-cancel]').onclick = async () => {
     await api(`/api/logins/${r.id}/cancel`, { method: 'POST', body: '{}' }).catch(() => {});
-    $q('#loginHand').hidden = true; $q('#loginForm').hidden = false; say(`Sign in to ${r.site}`);
+    $q('#loginHand').hidden = true; $q('#loginForm').hidden = false; $q('[data-why]').hidden = false; $q('[data-why]').textContent = whyLine; say(`Sign in to ${r.site}`);
   };
   $q('[data-keep]').onclick = async () => {
     try { await api(`/api/logins/${r.id}/keep`, { method: 'POST', body: '{}' }); close(); }

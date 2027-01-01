@@ -46,6 +46,15 @@ test("no terminal step is shown in the Demos window when Retake has stopped", ()
   assert.doesNotMatch(chat, /its sign-in has expired/, "someone who never signed in is not told it expired");
 });
 
+test("the Show sign-in dialog says what is happening and what to do next, and while the browser downloads, what comes after", () => {
+  const chat = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "ui", "chat.html"), "utf8");
+  assert.doesNotMatch(chat, /The demo starts behind a login\./, "never only that it is behind a login");
+  const src = /function askLogin\(r\) \{[\s\S]*?\n\}/.exec(chat)![0];
+  assert.match(src, /Give Retake a test account for it once, and it signs in by itself every time it records\./, "the next move, whatever the agent said");
+  assert.match(src, /Next, a browser window opens at \$\{r\.site\} for you to sign in\./, "the wait says what comes after it");
+  assert.match(src, /a file on this Mac that only you can read/, "a file is never named by its path");
+});
+
 test("a Keychain that refuses a sign-in is not a dead end: it is kept in the private file, and found again", async () => {
   const { withFallback } = await import("../src/logins.js");
   const kept = new Map<string, string>();
