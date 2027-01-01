@@ -2496,7 +2496,8 @@ approveCmd
       child.unref();
     }
     const n = listItems(root).filter(isWaiting).length;
-    say(`✓ Added “${it.title}” [${it.id}]. ${n} to look at in Screening at ${whereToSee(readWindow(root))}.`);
+    if (it.looksOff?.length) say(`✗ Laid out “${it.title}” [${it.id}], but it looks off, so the person won't see it yet.`);
+    else say(`✓ Added “${it.title}” [${it.id}]. ${n} to look at in Screening at ${whereToSee(readWindow(root))}.`);
     for (const l of notes) say(`  ${l}`);
   });
 

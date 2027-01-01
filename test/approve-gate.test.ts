@@ -115,6 +115,43 @@ test("a real still: Retake opens a page on this computer headlessly, at a phone'
   } finally { server.close(); }
 });
 
+// ---------- 3. it doesn't look off ----------
+
+test("a still whose layout looks off holds the item back, tells the agent, and the same item laid out again takes its place", async () => {
+  const root = workspace();
+  let off = ["the page scrolls sideways: 620px wide in a 390px window"];
+  const shoot: Shooter = async ({ out, width, height }) => { fs.writeFileSync(out, picture(width, height, [240, 240, 240])); return { title: "Rooms", faults: off }; };
+  const first = await layOut(root, { title: "Rooms on a phone", what: "Rooms reads on a phone.", media: [{ url: "localhost:4999/rooms", width: 390 }] }, { shoot });
+  assert.deepEqual(first.item.looksOff, ["Rooms, on a phone: the page scrolls sideways: 620px wide in a 390px window"]);
+  assert.equal(isWaiting(getItem(root, first.item.id)!), false, "held back: the person does not see it");
+  assert.ok(first.notes.some((n) => /^Held back: the person won't see it until it is laid out again\. Looks off: Rooms, on a phone: the page scrolls sideways/.test(n)), first.notes.join("\n"));
+  assert.match(describeDecisions(root), /Looks off \(1\), held back from the person until it is laid out again[^]*- Rooms on a phone \[rooms-on-a-phone\]: Rooms, on a phone: the page scrolls sideways/);
+  // fixed, and laid out again under the same title: it takes the held item's place, and now waits for the person
+  off = [];
+  const again = await layOut(root, { title: "Rooms on a phone", what: "Rooms reads on a phone.", media: [{ url: "localhost:4999/rooms", width: 390 }] }, { shoot });
+  assert.equal(again.item.id, first.item.id);
+  assert.equal(again.item.looksOff, undefined);
+  assert.equal(listItems(root).length, 1);
+  assert.equal(isWaiting(getItem(root, again.item.id)!), true);
+  assert.doesNotMatch(describeDecisions(root), /Looks off/);
+});
+
+test("a real still is checked in the page as it is taken: a page wider than the phone, text squeezed to one side", { timeout: 60_000 }, async () => {
+  const root = workspace();
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.end(req.url === "/wide" ? `<!doctype html><title>Wide</title><body style="margin:0"><div style="width:620px;height:40px;background:#ddd"></div>`
+      : `<!doctype html><title>Fine</title><body style="margin:0;padding:16px"><h1 style="font:24px sans-serif">Rooms</h1><p style="font:16px sans-serif">Every room in the building, with what it has and when it is free.</p>`);
+  });
+  await new Promise<void>((ok) => server.listen(PORT, "127.0.0.1", ok));
+  try {
+    const wide = await layOut(root, { title: "Wide", what: "x", media: [{ url: `http://127.0.0.1:${PORT}/wide`, width: 390 }] });
+    assert.ok(wide.item.looksOff?.some((l) => /the page scrolls sideways: 620px wide in a 390px window/.test(l)), JSON.stringify(wide.item.looksOff));
+    const fine = await layOut(root, { title: "Fine", what: "x", media: [{ url: `http://127.0.0.1:${PORT}/fine`, width: 390 }] });
+    assert.equal(fine.item.looksOff, undefined, JSON.stringify(fine.item.looksOff));
+  } finally { server.close(); }
+});
+
 // ---------- 2. a stranger gets it ----------
 
 test("the first-time look: one fixed question with the pictures, the reading kept, a contradiction marked and told to the agent", async () => {

@@ -1306,7 +1306,8 @@ server.registerTool("to_approve", { description: "LAY OUT FINISHED WORK FOR THE 
     if (it.firstLook?.state === "pending") void firstLook(ROOT, it.id).catch(() => {});
     const n = listItems(ROOT).filter(isWaiting).length;
     await tell(`Laid out in Screening: ${it.title}`);
-    said(`Added to Screening: ${it.title}`, { ref: { screening: [it.id] }, ...(project ? { project } : {}) });
+    said(it.looksOff?.length ? `Held back from Screening, it looks off: ${it.title}` : `Added to Screening: ${it.title}`, { ref: { screening: [it.id] }, ...(project ? { project } : {}) });
+    if (it.looksOff?.length) return text([`Laid out “${it.title}” [${it.id}], but it looks off, so it is held back: the person won't see it yet.`, ...notes, "Fix what looks off, then call to_approve again with the same title: it takes this item's place."].join("\n"));
     return text([`Added “${it.title}” [${it.id}]${it.media.length ? ` with ${it.media.length} picture${it.media.length === 1 ? "" : "s"}` : ""}. ${n} item${n === 1 ? " now waits" : "s now wait"} for the person in Screening at ${whereToSee(process.env.RETAKE_UI || readWindow(ROOT))}.`, ...notes, "Add the rest of what you finished the same way, tell the person they are there, then read their decisions with approvals (wait=true to wait for them)."].join("\n"));
   } catch (e) { said(`Could not add to Screening: ${title}`, { ok: false }); return errorText(`✗ ${(e as Error).message}`); }
 });

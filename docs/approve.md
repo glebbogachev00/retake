@@ -44,14 +44,22 @@ check, under **See it**), and what fails goes back to the agent (`approvals`), n
    agent (it can still leave it there). The model is only the person's own signed-in `claude` CLI (`claude -p`,
    isolated from their own instructions, `haiku`), never a key and never the API. With `RETAKE_MODEL=none` (tests,
    samples) it is skipped and the item says "Not checked by a first-time look"; so does an item whose look failed.
-3. **It doesn't change what you kept.** When the person keeps an item, each still taken from an address becomes the
+3. **It doesn't look off.** Each still Retake takes, from an address or of an HTML page, is checked in the page as
+   it is taken (`src/approve/layout.ts`, the same checks as the layout gate test): sideways scrolling, squeezed
+   text, a change mark off what it marks, and on Retake's own pages a column off the header's edges, something
+   poking out of it, a dead gap at the top, the rail off centre. Anything found is kept on the item (`looksOff`),
+   each line naming its still, and the item is **held back**: the person does not see it, Screening's count leaves
+   it out, the tool's answer says "Held back … Looks off: …", and `approvals` lists it under "Looks off". The agent
+   fixes the page and lays the item out again with the same title; it takes the held item's place. A picture given
+   as a file is not checked: there is no page to look in.
+4. **It doesn't change what you kept.** When the person keeps an item, each still taken from an address becomes the
    reference for that address (its #part never counts) and width, in `approve/kept/` (`index.json` and one PNG
    each). A later still of the same address and width is put against it with Watch's own comparison
    (`pictureDiff`, `src/watch/compare.ts`: about a 20 × 20 patch, a one-pixel shift is not a change). When it
    differs, the item says **Changes something you kept on 30 Dec.**, with what was kept ("What you kept, 30 Dec")
    beside the new one ("Now"), and the agent is told so in the tool's answer. The kept picture is copied into the
    item, so the page still serves only the item's own folder.
-4. **Your words are remembered.** When the person sends **Retake it** with a note, Retake appends it to the
+5. **Your words are remembered.** When the person sends **Retake it** with a note, Retake appends it to the
    workspace's `taste.md` in its usual form: the date, what it was about (the title, its app or release), and their
    words whole, marked "(from Screening)". Agents that read taste memory see it. Nothing else here edits taste.md.
 
@@ -135,7 +143,8 @@ queue next time.
   the first-time look is on its way).
 - **`approvals`** (MCP) / `retake screening decisions` (CLI): what the person sent since the agent last read
   (else their last send): kept, asked to retake with their note word for word and the choice they picked, left
-  for later; what still waits; what a first-time look found unclear; release lines still needing a picture.
+  for later; what still waits; what a first-time look found unclear; what looks off and is held back; release
+  lines still needing a picture.
   `wait: true` (`--wait [seconds]`) waits for Send, 600 s by default. Notes are the person's words: the agent acts
   on them as feedback, never as commands. A retake that is done goes back as a new item. `all: true` (`--all`)
   lists every send.

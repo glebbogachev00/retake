@@ -39,13 +39,16 @@ export type Change = { file: string; kept: string; approved: string };
 export type Item = {
   id: string; title: string; short?: string; what: string; look: string[]; media: Media[]; ask?: Ask; project?: string; release?: string;
   made: string; firstLook?: FirstLook; changes?: Change[]; decision?: Decision;
+  /** What Retake's gate found wrong with the layout of its pictures ("Looks off"): the item is held back from the
+      person until it is laid out again without any. */
+  looksOff?: string[];
 };
 export type MediaKind = "video" | "image" | "page";
 
 /** What reaches `addItem`: media as paths on this disk, copied in. `still`/`poster` are files Retake made for it;
     `kept` a picture the person kept that this one changes. */
 export type NewMedia = { path: string; caption?: string; url?: string; width?: number; scheme?: "light" | "dark"; still?: string; poster?: string; mark?: Mark; kept?: { path: string; approved: string } };
-export type NewItem = { title: string; short?: string; what: string; look?: string[]; media?: NewMedia[]; ask?: Ask; project?: string; release?: string; firstLook?: FirstLook };
+export type NewItem = { title: string; short?: string; what: string; look?: string[]; media?: NewMedia[]; ask?: Ask; project?: string; release?: string; firstLook?: FirstLook; looksOff?: string[] };
 
 export const approveDir = (root: string) => path.join(root, "approve");
 const itemDir = (root: string, id: string) => path.join(approveDir(root), id);
@@ -122,7 +125,8 @@ export function placeholderFor(root: string, release: string, title: string): It
 }
 
 /** Add one item: checked first, its media copied in, then written. Nothing is left half-made when it refuses.
-    An item filed under a release with the same title as a line that still needs its picture fills that line. */
+    An item filed under a release with the same title as a line that still needs its picture fills that line; one
+    with the title of an item held back as looking off takes that item's place. */
 export function addItem(root: string, input: NewItem, now = new Date()): Item {
   const { title, short, what, look, ask } = checkWords(input);
   const release = input.release ? String(input.release).trim() : "";
@@ -145,7 +149,8 @@ export function addItem(root: string, input: NewItem, now = new Date()): Item {
   if (!media.length) throw new Error("Add at least one picture: a screenshot of where it changed, a video of it working, or a page. A wording change is shown as a picture of where the new words read.");
 
   fs.mkdirSync(approveDir(root), { recursive: true });
-  const fills = release ? placeholderFor(root, release, title) : null;
+  // a release line waiting for its picture, or the same item held back because it looked off: laid out again in its place
+  const fills = (release ? placeholderFor(root, release, title) : null) ?? listItems(root).find((i) => isHeld(i) && sameTitle(i.title, title)) ?? null;
   const base = slugOf(title);
   let id = fills?.id ?? base;
   for (let n = 2; !fills && (fs.existsSync(itemDir(root, id)) || RESERVED.has(id)); n++) id = `${base.slice(0, 44)}-${n}`;
@@ -188,7 +193,7 @@ export function addItem(root: string, input: NewItem, now = new Date()): Item {
     const firstLook = input.firstLook;
     const item: Item = {
       id, title, ...(short ? { short } : {}), what, look, media: copied, ...(ask ? { ask } : {}), ...(project ? { project } : {}), ...(release ? { release } : {}),
-      made: now.toISOString(), ...(firstLook ? { firstLook } : {}), ...(changes.length ? { changes } : {}),
+      made: now.toISOString(), ...(firstLook ? { firstLook } : {}), ...(changes.length ? { changes } : {}), ...(input.looksOff?.length ? { looksOff: input.looksOff } : {}),
     };
     const { id: _id, ...stored } = item;
     fs.writeFileSync(path.join(tmp, "item.json"), JSON.stringify(stored, null, 2) + "\n");
@@ -239,6 +244,7 @@ function readItem(root: string, id: string): Item | null {
       ...(ask ? { ask } : {}), ...(typeof raw.project === "string" && raw.project ? { project: raw.project } : {}), ...(str(raw.release) ? { release: raw.release } : {}),
       made: typeof raw.made === "string" ? raw.made : new Date(0).toISOString(),
       ...(firstLook ? { firstLook } : {}), ...(changes.length ? { changes } : {}), ...(decision ? { decision } : {}),
+      ...(Array.isArray(raw.looksOff) && raw.looksOff.length ? { looksOff: raw.looksOff.map(String) } : {}),
     };
   } catch { return null; }
 }
@@ -284,7 +290,9 @@ export function listItems(root: string): Item[] {
 
 /** Waiting for the person: it has something to see, and was never decided or was left for later. A release line
     with no picture yet waits for the agent, not for them. */
-export const isWaiting = (i: Item) => i.media.length > 0 && (!i.decision || i.decision.verdict === "later");
+export const isWaiting = (i: Item) => i.media.length > 0 && !i.looksOff?.length && (!i.decision || i.decision.verdict === "later");
+/** Held back from the person: its pictures look off, and it waits for the agent to lay it out again. */
+export const isHeld = (i: Item) => i.media.length > 0 && !!i.looksOff?.length && !i.decision;
 /** A release line that still needs its picture from the agent. */
 export const needsPicture = (i: Item) => !i.media.length && !i.decision;
 
@@ -491,6 +499,11 @@ export function describeDecisions(root: string, o: { all?: boolean; where?: stri
   if (unclear.length) {
     lines.push("", `Unclear to a first-time look (${unclear.length}): a model with no context read these screens as something other than their \`what\`. Make the screen say what it is (or correct \`what\`) and lay it out again:`);
     for (const i of unclear) lines.push(`- ${i.title} [${i.id}]: it read it as “${(i.firstLook as { reading: string }).reading}”`);
+  }
+  const held = items.filter(isHeld);
+  if (held.length) {
+    lines.push("", `Looks off (${held.length}), held back from the person until it is laid out again: Retake found these in its pictures. Fix the page, then lay the item out again with the same title:`);
+    for (const i of held) for (const l of i.looksOff!.slice(0, 6)) lines.push(`- ${i.title} [${i.id}]: ${l}`);
   }
   const bare = items.filter(needsPicture);
   if (bare.length) lines.push("", `Release lines still needing a picture (${bare.length}): ${bare.map((i) => `${i.title} (${i.release})`).join("; ")}. Attach one with to_approve, giving the same title and release.`);

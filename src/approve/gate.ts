@@ -10,7 +10,10 @@
  *      item is added, never slowing the agent down; when the reading contradicts the item's own `what`, the item is
  *      marked "Unclear to a first-time look" and `approvals` tells the agent. The model is the person's own signed-in
  *      `claude` CLI (src/ext/judge.ts), never a key; RETAKE_MODEL=none skips it and the item says so.
- *   3. It doesn't change what you kept. A still from an address is put against the one the person last kept for the
+ *   3. It doesn't look off. Each still Retake takes is checked in the page as it is taken (layout.ts): a column
+ *      off the header's edges, something poking out, squeezed text, a dead gap, a mark off its mark. Anything found
+ *      is kept on the item as "Looks off: …" and the item is held back from the person until it is laid out again.
+ *   4. It doesn't change what you kept. A still from an address is put against the one the person last kept for the
  *      same address and width, with Watch's own comparison (src/watch/compare.ts); when it differs, the item carries
  *      the kept picture beside the new one.
  */
@@ -22,6 +25,7 @@ import { pathToFileURL } from "node:url";
 import type { Browser } from "playwright";
 import { addItem, checkWords, getItem, keptStill, markOf, mediaKind, patchItem, type FirstLook, type GivenItem, type GivenMedia, type GivenMark, type Item, type Mark, type NewMedia } from "./store.js";
 import { decodePng, pictureDiff } from "../watch/compare.js";
+import { LAYOUT_FAULTS, MARK_FAULTS } from "./layout.js";
 import { hostName, isLocalHost, isTestSpace, originOf } from "../watch/spaces.js";
 
 /** The width a still is taken at on a phone. */
@@ -32,8 +36,8 @@ export const LAPTOP = 1440;
 export type AgentMedia = GivenMedia;
 export type AgentItem = GivenItem;
 
-/** Takes a still of an address into `out` (a PNG); says the page's title. Injected in tests. */
-export type Shooter = (o: { url: string; width: number; height: number; out: string; scheme?: "light" | "dark" }) => Promise<{ title: string }>;
+/** Takes a still of an address into `out` (a PNG); says the page's title, and what looks off in its layout. Injected in tests. */
+export type Shooter = (o: { url: string; width: number; height: number; out: string; scheme?: "light" | "dark" }) => Promise<{ title: string; faults?: string[] }>;
 /** Asks the model one question about some pictures; its raw answer. Injected in tests. */
 export type Reader = (prompt: string, images: string[]) => Promise<string>;
 
@@ -64,7 +68,12 @@ function browserShooter(): { shoot: Shooter; close: () => Promise<void> } {
       await p.waitForLoadState("networkidle", { timeout: 3000 }).catch(() => {});
       await p.evaluate("document.fonts && document.fonts.ready").catch(() => {});
       await p.screenshot({ path: out, animations: "disabled", caret: "hide" });
-      return { title: (await p.title().catch(() => "")).trim() };
+      // what looks off, read in the page as it was pictured
+      const faults = [
+        ...((await p.evaluate(`(${LAYOUT_FAULTS})("auto")`).catch(() => [])) as string[]),
+        ...((await p.evaluate(`(${MARK_FAULTS})()`).catch(() => [])) as string[]),
+      ];
+      return { title: (await p.title().catch(() => "")).trim(), faults: [...new Set(faults)] };
     } finally { await ctx.close(); }
   };
   return {
@@ -127,16 +136,18 @@ export async function layOut(root: string, input: AgentItem, o: { now?: Date; sh
   await loadMedia();
   try {
     const media: NewMedia[] = [];
+    const off: string[] = [];
     for (const [i, m] of given.entries()) {
       if (m.url) {
         const url = fullUrl(m.url), width = Math.round(m.width ?? LAPTOP), height = Math.round(m.height ?? (width < 600 ? 844 : 900));
         const scheme = m.scheme === "dark" || m.scheme === "light" ? m.scheme : undefined;
         const out = path.join(tmp, `${slugUrl(url)}-${width}${scheme === "dark" ? "-dark" : ""}${i ? `-${i}` : ""}.png`);
-        let title = "";
-        try { title = (await shoot({ url, width, height, out, ...(scheme ? { scheme } : {}) })).title; }
+        let title = "", faults: string[] = [];
+        try { const r = await shoot({ url, width, height, out, ...(scheme ? { scheme } : {}) }); title = r.title; faults = r.faults ?? []; }
         catch (e) { throw new Error(`Retake couldn't open ${url}: ${String((e as Error).message).split("\n")[0].slice(0, 160)}. Is the app running?`); }
         if (!fs.existsSync(out)) throw new Error(`Retake couldn't take a still of ${url}.`);
         const caption = m.caption?.trim() || `${title || hostName(url)}, on ${width < 600 ? "a phone" : "a laptop"}${scheme === "dark" ? ", dark" : ""}`;
+        off.push(...faults.map((f) => `${caption}: ${f}`));
         const kept = keptStill(root, url, width, scheme);
         let differs = false;
         if (kept) {
@@ -159,7 +170,11 @@ export async function layOut(root: string, input: AgentItem, o: { now?: Date; sh
       const kind = isDir ? "page" : mediaKind(src);
       if (kind === "page" && fs.existsSync(src)) {
         const out = path.join(tmp, `page-${i}.png`);
-        try { await shoot({ url: pathToFileURL(isDir ? path.join(src, "index.html") : src).href, width: LAPTOP, height: 900, out }); if (fs.existsSync(out)) entry.still = out; } catch { /* shown live instead */ }
+        try {
+          const r = await shoot({ url: pathToFileURL(isDir ? path.join(src, "index.html") : src).href, width: LAPTOP, height: 900, out });
+          if (fs.existsSync(out)) entry.still = out;
+          off.push(...(r.faults ?? []).map((f) => `${m.caption?.trim() || "the page"}: ${f}`));
+        } catch { /* shown live instead */ }
       } else if (kind === "video" && fs.existsSync(src)) {
         const p = posterOf(src, path.join(tmp, `poster-${i}.jpg`));
         if (p) entry.poster = p;
@@ -167,8 +182,10 @@ export async function layOut(root: string, input: AgentItem, o: { now?: Date; sh
       media.push(entry);
     }
     const firstLook: FirstLook = looking(o.read) ? { state: "pending" } : { state: "none", why: "first-time looks are off here (RETAKE_MODEL=none)" };
-    const item = addItem(root, { ...input, media, firstLook }, o.now);
+    const looksOff = [...new Set(off)];
+    const item = addItem(root, { ...input, media, firstLook, ...(looksOff.length ? { looksOff } : {}) }, o.now);
     const notes: string[] = [];
+    if (looksOff.length) notes.push(`Held back: the person won't see it until it is laid out again. Looks off: ${looksOff.slice(0, 6).join("; ")}${looksOff.length > 6 ? `; and ${looksOff.length - 6} more` : ""}. Fix the page, then lay it out again with the same title.`);
     for (const c of item.changes ?? []) {
       const m = item.media.find((x) => x.file === c.file);
       notes.push(`It changes something the person kept on ${day(c.approved)}: ${m?.url ?? c.file} at ${m?.width ?? "?"} looks different now. If that is meant, say so in \`what\` or \`look\`; if not, fix it and lay it out again.`);
