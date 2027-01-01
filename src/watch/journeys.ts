@@ -24,7 +24,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Locator, Page } from "playwright";
-import { TRY_WINDOWS, launchChromium } from "../browser-home.js";
+import { launchChromium } from "../browser-home.js";
 import { loginKey, readLogin, siteOf } from "../logins.js";
 import { totp } from "../manifest.js";
 import { NO_CURSOR, startWatch, type Watch, type WatchInternal } from "../watch.js";
@@ -669,7 +669,7 @@ export async function tryJourneys(o: TryOptions): Promise<TryRecord[]> {
   /** A page for this test: the same window, with nothing kept from the test before. */
   const pageFor = async (viewport: { width: number; height: number }, phone: boolean): Promise<Page> => {
     const want = `${viewport.width}x${viewport.height}${phone ? ":phone" : ""}`;
-    if (!browser) browser = await launchChromium({ headless: autopilot, args: [`--window-size=${viewport.width},${viewport.height + 140}`] }, { what: TRY_WINDOWS.try });
+    if (!browser) browser = await launchChromium({ headless: autopilot, args: [`--window-size=${viewport.width},${viewport.height + 140}`] });
     const old = page;
     if (!context || shape !== want) {
       // A phone test and a laptop test cannot share a context: a new one, and the old window goes once it is up.

@@ -40,6 +40,8 @@
   .card .name { font-size:21px; line-height:1.2; font-weight:640; letter-spacing:-.025em; }
   .card .task { font-size:15px; color:var(--muted); overflow-wrap:anywhere; }
   .card .compare { justify-self:start; margin-top:2px; }
+  .card .body:has(.fetch) { flex-wrap:wrap; }
+  .card .fetch { width:100%; max-width:46ch; margin:8px 0 0; font-size:14px; line-height:1.55; text-wrap:pretty; }
   .card.bad { padding:20px; }
   /* One prototype alone takes the whole width: its picture large, its words beside it. */
   .openGrid > .card:only-child { grid-column:1 / -1; display:grid; grid-template-columns:minmax(0, 1.55fr) minmax(0, 1fr); align-items:center; gap:32px; padding:18px; }
@@ -386,7 +388,7 @@ function drawOverview() {
   $('say').innerHTML = keep(open.length === 0 ? 'No prototypes to try.' : open.length === 1 ? '1 prototype to try.' : `${open.length} prototypes to try.`);
   $('sub').textContent = open.length === 0 ? 'Ask your agent for versions of a screen; they open here.'
     : sample ? 'Test a screen with sample data or compare its layouts.' : 'Test a screen live or compare its layouts.';
-  const status = (r) => data.open === r.file ? `<span class="why">${data.fetching ? esc(data.fetching) : 'Open in its own window. Press Done there when you have tried them.'}</span>`
+  const status = (r) => data.open === r.file ? (data.fetching ? '' : '<span class="why">Open in its own window. Press Done there when you have tried them.</span>')
     : !r.url && !isSample(r) ? `<span class="why">Nothing is running at ${esc(hostOf(r.away))}.</span>` : '';
   const canLive = (r) => isSample(r) || (!!r.url && !data.open);
   $('waiting').hidden = !all.some((r) => r.problem || !decided(r));
@@ -395,7 +397,9 @@ function drawOverview() {
     : `<article class="card" data-file="${esc(r.file)}">${picOf(r, r.versions[0], { whole: true })}<div class="body"><div class="text">`
       + `<b class="name">${esc(nameOf(r))}</b>${r.task ? `<span class="task">${esc(r.task)}</span>` : ''}${status(r)}`
       + `<button class="link compare" type="button" data-compare>Compare ${r.versions.length} layouts</button></div>`
-      + `<button class="rt-btn go" type="button" data-live${canLive(r) ? '' : ' disabled'}>Test live${LIVE}</button></div></article>`).join('');
+      + `<button class="rt-btn go" type="button" data-live${canLive(r) ? '' : ' disabled'}>Test live${LIVE}</button>`
+      // The first time, the window Test live opens waits on its one download: said under the button.
+      + (data.open === r.file && data.fetching ? `<p class="why fetch">${esc(data.fetching)}</p>` : '') + `</div></article>`).join('');
   $('keptSec').hidden = !done.length;
   $('keptN').textContent = done.length || '';
   $('kept').innerHTML = done.map((r) => {

@@ -378,7 +378,7 @@
   .voice-demo small { display:block; margin:7px 2px 0; color:var(--muted); font-size:12px; }
   .voice-demo-off { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; aspect-ratio:16/9; padding:24px; border-radius:10px; background:var(--paper); text-align:center; }
   .voice-demo-off[hidden] { display:none; }
-  .voice-demo-off p { margin:0; max-width:34ch; line-height:1.5; }
+  .voice-demo-off p { margin:0; max-width:42ch; line-height:1.5; text-wrap:balance; }
   .voice-consent { display:none; margin-top:12px; padding:12px 14px; border:1px solid var(--rule); border-radius:12px; background:var(--paper); color:var(--muted); font-size:12.5px; text-align:left; }
   .voice-consent.show { display:flex; gap:9px; align-items:flex-start; }
   .voice-consent input { margin-top:3px; accent-color:var(--ink); }
@@ -690,7 +690,7 @@
               <span class="vicon" aria-hidden="true">K</span><b>Kokoro</b><small>Local and light: about 0.9 GB once, many voices. Runs on your Mac, so your script never leaves it.</small><span class="tag">Tap to hear</span>
             </button>
           </div>
-          <div class="voice-demo" id="voice-demo"><video id="voice-demo-video" controls playsinline preload="metadata"></video><div class="voice-demo-off" id="voice-demo-off" hidden><p></p><button class="btn" type="button" id="voice-demo-retry">Try again</button></div><small id="voice-demo-label"></small></div>
+          <div class="voice-demo" id="voice-demo"><video id="voice-demo-video" controls playsinline preload="metadata"></video><div class="voice-demo-off" id="voice-demo-off" hidden><p></p><button class="rt-btn" type="button" id="voice-demo-retry">Try again</button></div><small id="voice-demo-label"></small></div>
           <label class="voice-consent" id="voice-consent"><input type="checkbox" /><span id="voice-consent-copy"></span></label>
         </div>
 
@@ -905,12 +905,13 @@ function showOnboarding() {
 // box says so in its place, with Try again; the voice is chosen either way.
 let sampleTries = 0;
 function playSample(sample, voice, again) {
+  const name = (document.querySelector(`[data-voice="${voice}"] b`) || {}).textContent || VOICE_NAMES[voice];
   const video = $('voice-demo-video'), off = $('voice-demo-off');
   off.hidden = true; video.style.display = '';
   video.onerror = () => {
     if (!video.getAttribute('src')) return;
     video.pause(); video.style.display = 'none';
-    off.querySelector('p').textContent = VOICE_SAMPLE_OFFLINE;
+    off.querySelector('p').textContent = sampleOffline(name);
     off.hidden = false;
   };
   video.src = `/voice-samples/${sample}.mp4` + (again ? `?try=${++sampleTries}` : '');
@@ -918,7 +919,8 @@ function playSample(sample, voice, again) {
   $('voice-demo').classList.add('show');
   video.play().catch(() => {});
 }
-const VOICE_SAMPLE_OFFLINE = 'This sample couldn’t load. Check the internet connection, then try again. You can still choose this voice.';
+/** The same words as the server's (src/voice-samples.ts), naming the voice on its card. */
+const sampleOffline = (v) => `The ${v} sample couldn’t load. Check the internet connection, then try again. You can still choose ${v}.`;
 // The wizard's own controls, wired again whenever its card is put back for another demo.
 function wireOnboarding() {
 for (const card of document.querySelectorAll('[data-voice]')) card.onclick = () => {
@@ -2126,7 +2128,7 @@ function askLogin(r) {
       </div>
       <p style="margin:14px 0 0;font-size:13px"><span data-code-wrap><button type="button" class="linkish" data-code>It asks for a code</button> · </span><button type="button" class="linkish" data-hand>Sign in by hand instead</button></p>
     </form>
-    <p id="loginFetch" hidden></p>
+    <p id="loginFetch" style="margin-bottom:0" hidden></p>
     <div id="loginHand" hidden>
       <p>A browser window opened at <b>${esc(r.site)}</b>. Sign in there — codes, SSO, anything it asks. When you can see the signed-in app, press Done.</p>
       <div class="row" style="margin-top:16px">
@@ -2143,8 +2145,8 @@ function askLogin(r) {
   $q('[data-hand]').onclick = async () => {
     say('Opening a browser…');
     // The first window waits on its one download: said while it comes, in place of the form.
-    const b = await api('/api/browser?for=signin').catch(() => null);
-    if (b && b.note) { $q('#loginForm').hidden = true; $q('#loginFetch').hidden = false; $q('#loginFetch').textContent = b.note; }
+    const b = await api('/api/browser').catch(() => null);
+    if (b && b.note) { say('Getting the browser ready…'); $q('#loginForm').hidden = true; $q('#loginFetch').hidden = false; $q('#loginFetch').textContent = b.note; }
     try {
       await api(`/api/logins/${r.id}/by-hand`, { method: 'POST', body: '{}' });
       $q('#loginFetch').hidden = true; $q('#loginForm').hidden = true; $q('#loginHand').hidden = false; say(`Sign in to ${r.site}`);

@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "playwright";
-import { TRY_WINDOWS, launchChromium } from "../browser-home.js";
+import { launchChromium } from "../browser-home.js";
 import { appendFlag, readFlagsIn, safeId, sessionId, writeFixRequest, writeMeta, writeSteps, type StepRecord } from "../watch/session.js";
 import { switcherScript } from "./switcher.js";
 import { appendTaste, tasteEntry } from "./taste.js";
@@ -74,7 +74,7 @@ export async function openPrototype(o: { root: string; out: string; prototype: P
 
   // A window the person uses: it follows the size they give it.
   // Ctrl-C is ours, not Playwright's: the notes already written still go to the agent before it exits.
-  const browser = await launchChromium({ headless: process.env.RETAKE_PROTOTYPE_HEADLESS === "1", args: ["--window-size=1440,960"], handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false }, { what: TRY_WINDOWS.versions });
+  const browser = await launchChromium({ headless: process.env.RETAKE_PROTOTYPE_HEADLESS === "1", args: ["--window-size=1440,960"], handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
   const context = await browser.newContext({ viewport: process.env.RETAKE_PROTOTYPE_HEADLESS === "1" ? { width: 1440, height: 900 } : null });
   const page: Page = await context.newPage();
   const t0 = Date.now();

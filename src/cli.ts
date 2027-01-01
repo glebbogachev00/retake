@@ -25,7 +25,7 @@
  * Run from a clone, the `.ts` source goes through tsx (`npm run retake -- …`);
  * installed from npm, dist/cli.js is the `retake` binary. Same file.
  */
-import { BROWSERS, BROWSER_SIZES, PART_NAMES, TRY_WINDOWS, browserPart, installChromium, launchChromium } from "./browser-home.js";
+import { BROWSERS, BROWSER_SIZES, PART_NAMES, browserPart, installChromium, launchChromium } from "./browser-home.js";
 import { bundledFfmpeg, recorderPatched } from "./self-repair.js";
 import { buildShare, describeComments, serveShares, shareReport, shareRoot, shareServerUp, shareUrl, SHARE_PORT } from "./share.js";
 import fs from "node:fs";
@@ -909,7 +909,7 @@ program
     // 2. the browser
     if (bundledFfmpeg()) say("✓ ffmpeg present");
     else say("✗ could not get ffmpeg — install it once (brew install ffmpeg) and try again");
-    // Only the part recording needs; the browser you sign in with comes the first time a window opens.
+    // Only the part recording needs; the browser that opens for you comes the first time a window opens.
     if (browserPart("shell")) say(`✓ ${PART_NAMES.shell} present`);
     else if (installChromium(say, "shell")) say(`✓ ${PART_NAMES.shell} downloaded`);
     else say("✗ could not download the browser. Check the internet connection, then run retake install again");
@@ -1085,7 +1085,7 @@ program
     const { resolve, expandEnv } = await import("./manifest.js");
     const q = resolve(manifest);
     const statePath = path.resolve(dir, expandEnv(manifest.auth.storageState));
-    const browser = await launchChromium({ headless: false }, { what: TRY_WINDOWS.signin });
+    const browser = await launchChromium({ headless: false });
     const context = await browser.newContext({ viewport: q.viewport });
     const page = await context.newPage();
     await page.goto(manifest.url, { waitUntil: "domcontentloaded" }).catch(() => {});

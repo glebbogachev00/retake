@@ -88,7 +88,7 @@ export async function firstRun(address: string | null, deps: FirstRunDeps, cwd =
   }
   // Looking around an app needs a browser; better now, once, than as a silent
   // minute inside the window's first wait.
-  // Only the part recording needs: the browser you sign in with comes the
+  // Only the part recording needs: the browser that opens for you comes the
   // first time a window opens for you, and says so then.
   if (!deps.browser.present()) {
     deps.say(`${FIRST_DOWNLOAD} The window opens when it is done.`);

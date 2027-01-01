@@ -21,7 +21,7 @@
  *   GET  /api/take/:name            outputs/<name>/take.json (+ proof-log text)
  *   GET  /out/:name/<file>          artifacts (mp4/gif/png/md)
  */
-import { TRY_WINDOWS, browserPart, oneMoreDownload } from "../browser-home.js";
+import { ONE_MORE_DOWNLOAD, browserPart } from "../browser-home.js";
 import "../self-repair.js";
 import { hasLogin, loginStoreName, saveLogin, siteOf } from "../logins.js";
 import { openHandSignIn, sessionAgeHours, sessionPathFor, type HandSignIn } from "../signin.js";
@@ -59,7 +59,7 @@ import { STYLES, VOICES, RoutineSchema, environmentFor, readRoutines, rememberNa
 import { loadEnvSpec } from "../recording-env.js";
 import { describeSchedule, readSchedule, scheduleLoaded } from "../schedule.js";
 import { synthesize, voiceCachePath, LOCAL_VOICE, localModelReady } from "../voice.js";
-import { SAMPLE_OFFLINE, SampleError, voiceSample as fetchSample, type SampleName } from "../voice-samples.js";
+import { SAMPLE_NAMES, SampleError, sampleOffline, voiceSample as fetchSample, type SampleName } from "../voice-samples.js";
 import type { watchRoutes } from "./watch-routes.js";
 import { prototypeRoutes } from "./prototype-tab.js";
 import { approveRoutes } from "./approve-routes.js";
@@ -737,7 +737,7 @@ export function serve(port: number) {
         // Not in the package: the first press fetches it from the website, checked, and keeps it.
         let f: string;
         try { f = await fetchSample(voiceSample[1] as SampleName); }
-        catch (e) { return json(res, 503, { error: e instanceof SampleError ? e.message : SAMPLE_OFFLINE }); }
+        catch (e) { return json(res, 503, { error: e instanceof SampleError ? e.message : sampleOffline(SAMPLE_NAMES[voiceSample[1] as SampleName]) }); }
         res.writeHead(200, { "content-type": "video/mp4", "content-length": fs.statSync(f).size, "cache-control": "public, max-age=86400" });
         if (req.method === "HEAD") return res.end();
         return stream(f, res);
@@ -908,8 +908,9 @@ export function serve(port: number) {
         // up): play its recorded sample instead, fetched from the website the first time.
         if (LOCAL_VOICE.test(id) && (id.startsWith("qwen:") || !localModelReady(id))) {
           let f: string;
-          try { f = await fetchSample(id.startsWith("qwen:") ? "aiden" : "kokoro"); }
-          catch (e) { return json(res, 503, { error: e instanceof SampleError ? e.message : SAMPLE_OFFLINE }); }
+          const which: SampleName = id.startsWith("qwen:") ? "aiden" : "kokoro";
+          try { f = await fetchSample(which); }
+          catch (e) { return json(res, 503, { error: e instanceof SampleError ? e.message : sampleOffline(SAMPLE_NAMES[which]) }); }
           res.writeHead(200, { "content-type": "video/mp4", "content-length": fs.statSync(f).size, "cache-control": "no-store" });
           return stream(f, res);
         }
@@ -1136,10 +1137,8 @@ export function serve(port: number) {
       // A window the person uses needs the full browser, which is fetched the first time one opens:
       // the window asks first, so it can say so while it waits instead of sitting on "Opening a browser".
       if (p === "/api/browser" && req.method === "GET") {
-        const use = url.searchParams.get("for") ?? "";
-        const what = use in TRY_WINDOWS ? TRY_WINDOWS[use as keyof typeof TRY_WINDOWS] : undefined;
         const ready = !!browserPart("full");
-        return json(res, 200, { ready, note: ready ? null : oneMoreDownload(what) });
+        return json(res, 200, { ready, note: ready ? null : ONE_MORE_DOWNLOAD });
       }
       const mlog = /^\/api\/logins\/(l[a-z0-9]+)(?:\/(save|by-hand|keep|cancel))?$/.exec(p);
       if (mlog) {

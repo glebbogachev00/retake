@@ -26,11 +26,14 @@ export const isSampleName = (s: string): s is SampleName => Object.hasOwn(VOICE_
 export const SAMPLES_URL = "https://www.useretake.app/voice-samples/";
 export const sampleFile = (name: SampleName) => `${name}-${VOICE_SAMPLES[name].slice(0, 12)}.mp4`;
 
-/** What the person reads when a sample cannot come. Plain words; the window adds Try again. */
-export const SAMPLE_OFFLINE = "This sample couldn’t load. Check the internet connection, then try again. You can still choose this voice.";
+/** Each sample by the name on its card. */
+export const SAMPLE_NAMES: Record<SampleName, string> = { edge: "Edge", aiden: "Aiden", kokoro: "Kokoro" };
+
+/** What the person reads when a sample cannot come, naming the voice. Plain words; the window adds Try again. */
+export const sampleOffline = (voice: string) => `The ${voice} sample couldn’t load. Check the internet connection, then try again. You can still choose ${voice}.`;
 
 /** A file that arrived but is not the one pinned here. */
-export const SAMPLE_BAD = "This sample didn’t arrive as it should, so it wasn’t kept. Try again. You can still choose this voice.";
+export const sampleBad = (voice: string) => `The ${voice} sample didn’t arrive as it should, so it wasn’t kept. Try again. You can still choose ${voice}.`;
 
 export class SampleError extends Error {}
 
@@ -65,7 +68,7 @@ const fetching = new Map<string, Promise<string>>();
 const checkedBundled = new Map<string, boolean>();
 
 /** The path of a sample on this computer: kept from before, the repo's copy, or fetched now
-    and checked. Throws SampleError (with SAMPLE_OFFLINE) when it cannot come. */
+    and checked. Throws SampleError (with sampleOffline's words) when it cannot come. */
 export function voiceSample(name: SampleName, options: SampleOptions = {}): Promise<string> {
   const o = { ...defaults(), ...options };
   const want = VOICE_SAMPLES[name];
@@ -86,10 +89,10 @@ export function voiceSample(name: SampleName, options: SampleOptions = {}): Prom
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         body = Buffer.from(await r.arrayBuffer());
       } catch {
-        throw new SampleError(SAMPLE_OFFLINE);
+        throw new SampleError(sampleOffline(SAMPLE_NAMES[name]));
       }
       // Anything but the exact file is refused: never kept, never played.
-      if (sha256(body) !== want) throw new SampleError(SAMPLE_BAD);
+      if (sha256(body) !== want) throw new SampleError(sampleBad(SAMPLE_NAMES[name]));
       fs.mkdirSync(o.dir, { recursive: true });
       const tmp = `${kept}.${process.pid}.part`;
       fs.writeFileSync(tmp, body);

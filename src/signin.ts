@@ -6,7 +6,7 @@
     demo of that site starts signed in from it. Nothing is recorded. */
 import fs from "node:fs";
 import path from "node:path";
-import { TRY_WINDOWS, launchChromium } from "./browser-home.js";
+import { launchChromium } from "./browser-home.js";
 import { siteOf, siteSlug } from "./logins.js";
 
 /** Where a site's hand-made session lives in a workspace. */
@@ -24,7 +24,7 @@ export interface HandSignIn {
 }
 
 export async function openHandSignIn(url: string, statePath: string, viewport = { width: 1280, height: 800 }): Promise<HandSignIn> {
-  const browser = await launchChromium({ headless: false }, { what: TRY_WINDOWS.signin });
+  const browser = await launchChromium({ headless: false });
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
   await page.goto(url, { waitUntil: "domcontentloaded" }).catch(() => {});

@@ -11,7 +11,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import type { Browser } from "playwright";
-import { BROWSER_SIZES, FIRST_DOWNLOAD, installArgs, launchChromium, oneMoreDownload, partFor, TRY_WINDOWS, type BrowserPart } from "../src/browser-home.js";
+import { BROWSER_SIZES, FIRST_DOWNLOAD, installArgs, launchChromium, ONE_MORE_DOWNLOAD, PART_NAMES, partFor, type BrowserPart } from "../src/browser-home.js";
 
 const require = createRequire(import.meta.url);
 
@@ -46,11 +46,11 @@ function fake(onDisk: BrowserPart[], installWorks = true) {
 
 test("a headed launch fetches the full browser once, only when it is missing", async () => {
   const f = fake(["shell"]);
-  await launchChromium({ headless: false }, { what: TRY_WINDOWS.signin, deps: f.deps });
+  await launchChromium({ headless: false }, { deps: f.deps });
   assert.deepEqual(f.installed, ["full"]);
-  assert.deepEqual(f.said, [`One more download, once: the browser you sign in with, about ${BROWSER_SIZES.full.download} MB. It opens by itself when that is done.`]);
+  assert.deepEqual(f.said, [`One more download, once: the browser that opens for you, about\u00a0${BROWSER_SIZES.full.download}\u00a0MB. It takes a minute or so, then the window opens by itself.`]);
   // The second window finds it there.
-  await launchChromium({ headless: false }, { what: TRY_WINDOWS.signin, deps: f.deps });
+  await launchChromium({ headless: false }, { deps: f.deps });
   assert.deepEqual(f.installed, ["full"]);
   assert.equal(f.said.length, 1, "said once");
   assert.equal(f.launched.length, 2);
@@ -78,8 +78,8 @@ test("a headless launch never fetches the full browser", async () => {
 
 test("a download that fails says so in plain words, with no command to type", async () => {
   const f = fake(["shell"], false);
-  await assert.rejects(launchChromium({ headless: false }, { what: TRY_WINDOWS.try, deps: f.deps }), (e: Error) => {
-    assert.equal(e.message, "Retake could not download the browser you sign in with. Check the internet connection and try again.");
+  await assert.rejects(launchChromium({ headless: false }, { deps: f.deps }), (e: Error) => {
+    assert.equal(e.message, "Retake could not download the browser that opens for you. Check the internet connection and try again.");
     return true;
   });
   assert.equal(f.launched.length, 0);
@@ -87,7 +87,9 @@ test("a download that fails says so in plain words, with no command to type", as
 
 test("every line about the download quotes the same measured sizes", () => {
   assert.equal(FIRST_DOWNLOAD, `Getting a browser ready: a one-time download of about 100 MB (220 MB on disk). It takes a minute or so.`);
-  assert.match(oneMoreDownload(), /about 190 MB\./);
+  assert.match(ONE_MORE_DOWNLOAD, /about\u00a0190\u00a0MB\./, "about 190 MB, kept on one line");
+  // One name for the full browser, wherever it is said.
+  assert.ok(ONE_MORE_DOWNLOAD.includes(PART_NAMES.full));
   // The old numbers are gone from everything a person or an agent reads.
   const root = path.resolve(import.meta.dirname, "..");
   const files = ["src/first-run.ts", "src/browser-home.ts", "src/cli.ts", "README.md", "AGENTS.md", "llms.txt", "skill/SKILL.md", "CONTRIBUTING.md", "docs/watch.md"];

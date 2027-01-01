@@ -3774,7 +3774,13 @@ function followTry(out, btn) {
     const s = await api('/api/watch/try').catch(() => null);
     if (s && s.open) {
       // The first time, the browser it opens is still downloading: that line, instead of the typing.
-      if (s.fetching && waiting) { clearTimeout(waitTimer); out.classList.remove('wait'); out.textContent = s.fetching; fetched = Date.now(); setTimeout(tick, 1000); return; }
+      if (s.fetching && waiting) {
+        clearTimeout(waitTimer); out.classList.remove('wait'); out.textContent = s.fetching; fetched = Date.now();
+        // No wider than the sentence it sits under.
+        out.style.maxWidth = '560px'; out.style.textWrap = 'balance';
+        if (getComputedStyle(out).textAlign === 'center') out.style.marginInline = 'auto';
+        setTimeout(tick, 1000); return;
+      }
       if (s.now && (s.now.step || !waiting)) plain(`You’re trying ${quote(s.now.title)} in the browser window Retake opened on this Mac.`);
       // Still nothing on screen a minute after it could be: say so plainly, with what to look for.
       else if (waiting && Date.now() - Math.max(t0, fetched) > 60_000) plain('The browser hasn’t shown the test yet. It may be behind this window.');

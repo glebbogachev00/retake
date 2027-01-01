@@ -13,7 +13,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
-import { SAMPLE_BAD, SAMPLE_OFFLINE, SampleError, VOICE_SAMPLES, sampleFile, voiceSample } from "../src/voice-samples.js";
+import { SampleError, VOICE_SAMPLES, sampleBad, sampleFile, sampleOffline, voiceSample } from "../src/voice-samples.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SITE = path.join(ROOT, "site", "voice-samples");
@@ -73,7 +73,7 @@ test("a file that does not match its sha256 is refused and never kept", async ()
   fs.writeFileSync(path.join(wrong, sampleFile("kokoro")), "not the sample");
   const s = await site(wrong);
   try {
-    await assert.rejects(voiceSample("kokoro", { dir, base: s.base, bundled: null }), (e: Error) => e instanceof SampleError && e.message === SAMPLE_BAD);
+    await assert.rejects(voiceSample("kokoro", { dir, base: s.base, bundled: null }), (e: Error) => e instanceof SampleError && e.message === sampleBad("Kokoro"));
     assert.deepEqual(fs.readdirSync(dir), [], "nothing kept");
   } finally { await s.close(); fs.rmSync(wrong, { recursive: true, force: true }); fs.rmSync(dir, { recursive: true, force: true }); }
 });
@@ -84,12 +84,12 @@ test("offline: plain words, no command, and the voice can still be chosen", asyn
   await s.close();   // nothing answers there now
   const dir = tmp();
   try {
-    await assert.rejects(voiceSample("edge", { dir, base, bundled: null, timeoutMs: 3000 }), (e: Error) => e instanceof SampleError && e.message === SAMPLE_OFFLINE);
-    assert.equal(SAMPLE_OFFLINE, "This sample couldn’t load. Check the internet connection, then try again. You can still choose this voice.");
-    assert.doesNotMatch(SAMPLE_OFFLINE + SAMPLE_BAD, /npm|npx|retake |run /);
+    await assert.rejects(voiceSample("edge", { dir, base, bundled: null, timeoutMs: 3000 }), (e: Error) => e instanceof SampleError && e.message === sampleOffline("Edge"));
+    assert.equal(sampleOffline("Edge"), "The Edge sample couldn’t load. Check the internet connection, then try again. You can still choose Edge.");
+    assert.doesNotMatch(sampleOffline("Edge") + sampleBad("Edge"), /npm|npx|retake |run /);
     // The window says the same words, with its Try again button beside them.
     const html = fs.readFileSync(path.join(ROOT, "src", "ui", "chat.html"), "utf8");
-    assert.ok(html.includes(`'${SAMPLE_OFFLINE}'`), "the window's line is the module's");
+    assert.ok(html.includes("`The ${v} sample couldn’t load. Check the internet connection, then try again. You can still choose ${v}.`"), "the window's line is the module's");
     assert.match(html, /id="voice-demo-retry">Try again</);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

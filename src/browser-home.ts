@@ -50,15 +50,13 @@ export const BROWSER_SIZES = { shell: { download: 100, disk: 220 }, full: { down
 /** Said once, before the first download. */
 export const FIRST_DOWNLOAD = `Getting a browser ready: a one-time download of about ${BROWSER_SIZES.shell.download} MB (${BROWSER_SIZES.shell.disk} MB on disk). It takes a minute or so.`;
 
-/** Said once, the first time a window the person uses opens. */
-export const oneMoreDownload = (what = "the browser that opens in a window") =>
-  `One more download, once: ${what}, about ${BROWSER_SIZES.full.download} MB. It opens by itself when that is done.`;
-
-/** The windows a person uses, as the one-more-download line names them. */
-export const TRY_WINDOWS = { signin: "the browser you sign in with", try: "the browser you try tests in", versions: "the browser you try versions in" } as const;
+/** Said once, the first time a window the person uses opens (signing in by hand, Try it
+    yourself, Prototype's own window): one name for it everywhere, and the size never breaks
+    across two lines. */
+export const ONE_MORE_DOWNLOAD = `One more download, once: the browser that opens for you, about\u00a0${BROWSER_SIZES.full.download}\u00a0MB. It takes a minute or so, then the window opens by itself.`;
 
 /** What each part is called by the person reading doctor. */
-export const PART_NAMES: Record<BrowserPart, string> = { shell: "the browser Retake records with", full: TRY_WINDOWS.signin };
+export const PART_NAMES: Record<BrowserPart, string> = { shell: "the browser Retake records with", full: "the browser that opens for you" };
 
 /** Playwright's install, for one part only. */
 export const installArgs = (part: BrowserPart) => ["install", part === "shell" ? "--only-shell" : "--no-shell", "chromium"];
@@ -93,7 +91,7 @@ export function browserPart(part: BrowserPart): string | null {
 export function installChromium(say: (l: string) => void = (l) => process.stderr.write(l + "\n"), part: BrowserPart = "shell"): boolean {
   const cli = playwrightCli();
   if (!cli) return false;
-  say(part === "shell" ? FIRST_DOWNLOAD : oneMoreDownload());
+  say(part === "shell" ? FIRST_DOWNLOAD : ONE_MORE_DOWNLOAD);
   const r = spawnSync(process.execPath, [cli, ...installArgs(part)], { stdio: ["ignore", "ignore", "inherit"], env: process.env });
   return r.status === 0;
 }
@@ -130,9 +128,8 @@ export type LaunchDeps = {
 const couldNotFetch = (part: BrowserPart) => new Error(`Retake could not download ${part === "shell" ? "its browser" : PART_NAMES.full}. Check the internet connection and try again.`);
 
 /** chromium.launch, but the part it needs is fetched first when it is missing, once,
-    instead of stopping the take. `what` names the window in the one line said before
-    the full browser downloads ("the browser you sign in with"). */
-export async function launchChromium(options?: LaunchOptions, how: { what?: string; deps?: Partial<LaunchDeps> } = {}): Promise<Browser> {
+    instead of stopping the take. */
+export async function launchChromium(options?: LaunchOptions, how: { deps?: Partial<LaunchDeps> } = {}): Promise<Browser> {
   const d: LaunchDeps = {
     launch: async (o) => (await import("playwright")).chromium.launch(o),
     present: (part) => !!browserPart(part),
@@ -143,7 +140,7 @@ export async function launchChromium(options?: LaunchOptions, how: { what?: stri
   const part = partFor(options);
   // A browser channel (Chrome itself) is not Retake's to fetch.
   if (!options?.channel && !d.present(part)) {
-    d.say(part === "shell" ? FIRST_DOWNLOAD : oneMoreDownload(how.what));
+    d.say(part === "shell" ? FIRST_DOWNLOAD : ONE_MORE_DOWNLOAD);
     if (!(await d.install(part))) throw couldNotFetch(part);
   }
   try {

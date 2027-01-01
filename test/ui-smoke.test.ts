@@ -453,7 +453,7 @@ test("a first-time user can describe one demo and make an honest narration choic
   // The browser's own note of the failed request we made fail: expected here, and only here.
   const offline = errs.findIndex((e) => /status of 503/.test(e));
   if (offline >= 0) errs.splice(offline, 1);
-  assert.equal(await p.locator("#voice-demo-off p").innerText(), "This sample couldn’t load. Check the internet connection, then try again. You can still choose this voice.");
+  assert.equal(await p.locator("#voice-demo-off p").innerText(), "The Edge sample couldn’t load. Check the internet connection, then try again. You can still choose Edge.");
   assert.ok(await p.locator("[data-voice=edge]").evaluate((e) => e.classList.contains("selected")), "the voice is chosen even when its sample cannot load");
   assert.equal(await p.locator("#voice-demo-video").isVisible(), false);
   await p.unroute("**/voice-samples/edge.mp4*");

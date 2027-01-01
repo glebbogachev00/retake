@@ -49,7 +49,7 @@ No setup first. Retake makes a workspace at `~/Retake`, opens its window at Watc
 
 ## Install
 
-Needs Node 20+, and for the window's first draft, Claude Code or Codex installed and signed in. ffmpeg ships with the package. The browser is downloaded once, the first time it is needed: about 100 MB (220 MB on disk). Signing in by hand adds the browser you sign in with, about 190 MB, the first time a window opens for you.
+Needs Node 20+, and for the window's first draft, Claude Code or Codex installed and signed in. ffmpeg ships with the package. The browser is downloaded once, the first time it is needed: about 100 MB (220 MB on disk). A window that opens for you (signing in by hand, Try it yourself) adds one more download, the browser that opens for you: about 190 MB, the first time.
 
 ```bash
 npm install -g retake-demos
