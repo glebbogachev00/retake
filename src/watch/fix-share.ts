@@ -899,7 +899,7 @@ function rail(i) {
   lines.forEach((l, k) => l.style.setProperty('--fill', !poster && k < i ? '1' : '0'));
   $('stepName').textContent = 'Step ' + (i + 1) + ' · ' + V.steps[i].name;
   // A numbered mark (the callout) has its line here: "1 · …".
-  $('caption').textContent = (MARK === 'callout' && ['before', 'after'].some((k) => { const x = (V.steps[i] || {})[k]; return x && x.marks && x.marks.length; }) ? '1 · ' : '') + captionOf(i);
+  $('caption').textContent = captionOf(i);
   if (timer === null) clock(startOf(i), false);
 }
 // The one line under both windows: what this step showed, before the fix and after it, in the runs' own words.
@@ -980,7 +980,24 @@ function frames(i) {
       // An app that wasn't running is no failure of the step: never framed red.
       fail.hidden = !(!V.before && d.result === 'fail' && !(V.down === 'after' && k === 'after') && !(d.marks && d.marks.length));
       if (!fail.hidden) fail.firstChild.textContent = d.status;
-      for (const m of d.marks || []) {
+      // A missing row (marked anything but the brackets): the rows under its place pushed down by a row's height, as
+      // they would have been, so the dashed place it leaves is a row tall. The row the other run shows gives the height.
+      const pic = $(k + 'Pic');
+      let lower = $(k + 'Lower');
+      const gapM = MARK !== 'brackets' ? (d.marks || []).find((m) => m.gap && m.main) : null;
+      const other = gapM && slots.map((x) => s[x]).find((x) => x && x !== d && x.marks && x.marks.some((m) => m.main && !m.gap));
+      const rowH = gapM ? (other ? other.marks.find((m) => m.main && !m.gap).height * (other.ratio && d.ratio ? d.ratio / other.ratio : 1) : 0.05) : 0;
+      if (gapM) {
+        const cut = gapM.y + gapM.height / 2;
+        if (!lower) { lower = document.createElement('img'); lower.id = k + 'Lower'; lower.className = 'capture lower'; lower.alt = ''; lower.setAttribute('aria-hidden', 'true'); pic.after(lower); }
+        lower.src = pic.src; lower.hidden = false;
+        lower.style.cssText = 'position:absolute;left:0;top:' + (rowH * 100).toFixed(3) + '%;clip-path:inset(' + (cut * 100).toFixed(3) + '% 0 0 0)';
+        pic.style.clipPath = 'inset(0 0 ' + ((1 - cut) * 100).toFixed(3) + '% 0)';
+        pic.dataset.cut = String(cut); pic.dataset.push = String(rowH);
+      } else { if (lower) lower.hidden = true; pic.style.clipPath = ''; delete pic.dataset.cut; delete pic.dataset.push; }
+      for (const m0 of d.marks || []) {
+        // Under a missing row's place, everything is a row lower; the place itself is a row tall.
+        const m = !gapM ? m0 : m0 === gapM ? { ...m0, y: gapM.y + gapM.height / 2, height: rowH } : m0.y >= gapM.y + gapM.height / 2 ? { ...m0, y: m0.y + rowH } : m0;
         const e = document.createElement('span');
         // What changed: Retake's focus brackets (RetakeMotion's .rm-focus), amber, green where it now passes, red where it broke.
         // The one change mark (RetakeMotion's .rm-mark); with the brackets, a missing row keeps its dashed ghost.
@@ -998,7 +1015,12 @@ function frames(i) {
         Object.assign(e.style, { left: m.x * 100 + '%', top: m.y * 100 + '%', width: m.width * 100 + '%', height: m.height * 100 + '%' });
         marks.appendChild(e);
         // Its room, word and number keep clear of the picture's other text; a word with no room goes in the caption.
-        if (!ghostly && RetakeMotion.placeMark) { const w = RetakeMotion.placeMark(e, { texts: d.texts || [] }); if (w) lost.add(w); }
+        // Its room and its word read the picture itself: nothing of it is put where the picture has text.
+        const sayLost = (w) => { const c = $('caption'); if (!new RegExp('(^|· )' + w + '( ·| —)').test(c.textContent)) c.textContent = w + (c.textContent.includes(' — ') ? ' · ' : ' — ') + c.textContent; };
+        // The part of the picture the camera shows, in the picture's own layout: a word put outside it would not be seen.
+        const zw = marks.clientWidth, zh = marks.clientHeight, ab = marks.closest('.appbody');
+        const visible = ab && zw && zh ? { x: -CAMF.tx * zw / CAMF.f, y: -(CAMF.ty || 0) * zh / CAMF.f, w: ab.clientWidth / CAMF.f, h: ab.clientHeight / CAMF.f } : null;
+        if (!ghostly && RetakeMotion.placeMark) { const w = RetakeMotion.placeMark(e, { texts: gapM ? [] : d.texts || [], img: gapM ? null : pic, scale: CAMF.f, onLost: sayLost, ...(visible ? { visible } : {}) }); if (w) lost.add(w); }
       }
     } else {
       absent.textContent = d && d.absent ? d.absent : 'No picture was kept of this step.';
@@ -1010,7 +1032,7 @@ function frames(i) {
     said.push((k === 'before' ? 'Before the fix: ' : V.before ? 'After the fix: ' : '') + (d ? (d.absent || d.line) : ''));
   }
   // A mark's word with no room on its picture is said in the caption, before the line.
-  if (lost.size && MARK !== 'callout') $('caption').textContent = [...lost].join(' · ') + ' — ' + $('caption').textContent.replace(/^[^—]* — /, '');
+  if (lost.size) $('caption').textContent = [...lost].join(' · ') + ' — ' + $('caption').textContent.replace(/^[^—]* — /, '');
   $('announce').textContent = 'Step ' + (i + 1) + ', ' + s.name + '. ' + said.join(' ');
   // The address keeps the step, so a link can point at one; it never adds to Back.
   try { const h = '#step-' + (i + 1); if (location.hash !== h) history.replaceState(null, '', h); } catch (e) {}
@@ -1021,10 +1043,14 @@ function frames(i) {
 let FIXED = null, RATIO = null;
 function camera() {
   const ab = $('afterShell').querySelector('.appbody');
-  const ratio = RATIO || 1.6, box = FIXED;
+  // On a phone the camera frames what changed (the main changes of every step), close: the rest would be too small to read.
+  const phone = innerWidth < 600;
+  const ratio = RATIO || 1.6, box = phone ? PHONEBOX || FIXED : FIXED;
   // As close as reads well across the width of what matters, then the frame made as tall as that needs
   // (within the screen): one shape and one scale for the whole page, decided here and never again.
   let f = box ? Math.max(1, Math.min(ZOOM, 0.94 / box.width)) : 1;
+  // On a phone, close enough for the app's words to read (about 9px): what changed, from its left edge.
+  if (phone && box && ab) { const nat = $('afterPic').naturalWidth || $('beforePic').naturalWidth || 0; const vw = nat > 1600 ? nat / 2 : nat || 1280; f = Math.max(f, Math.min(3, 9 / (12.5 * ab.clientWidth / vw))); }
   const tall = box ? Math.min(1, Math.max(V.extent || 1, (box.height + 0.02) * f)) : (V.extent || 1);
   for (const k of slots) $(k + 'Shell').querySelector('.appbody').style.setProperty('--frame', String(ratio / Math.min(1, box ? (box.height + 0.02) * f : tall)));
   // The screen may cap the frame's height: the scale gives way rather than cut what matters off.
@@ -1033,19 +1059,19 @@ function camera() {
   const E = W && H ? Math.min(1, (H * ratio) / W) : 1;
   let t = '';
   if (box && f > 1.001) {
-    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+    const cx = phone ? box.x + Math.min(box.width, 0.96 / f) / 2 - 0.02 / f : box.x + box.width / 2, cy = box.y + box.height / 2;
     const tx = Math.max(1 - f, Math.min(0, 0.5 - f * cx)), ty = Math.max(E - f, Math.min(0, E / 2 - f * cy));
     t = 'translate(' + tx * 100 + '%,' + ty * 100 + '%) scale(' + f + ')';
   } else if (box) {
     const ty = Math.max(E - 1, Math.min(0, E / 2 - (box.y + box.height / 2)));
     if (ty < -0.001) t = 'translate(0,' + ty * 100 + '%)';
   }
-  CAMF = box && f > 1.001 ? { f, tx: Math.max(1 - f, Math.min(0, 0.5 - f * (box.x + box.width / 2))) } : { f: 1, tx: 0 };
+  CAMF = box && f > 1.001 ? { f, tx: Math.max(1 - f, Math.min(0, 0.5 - f * (phone ? box.x + Math.min(box.width, 0.96 / f) / 2 - 0.02 / f : box.x + box.width / 2))), ty: Math.max(E - f, Math.min(0, E / 2 - f * (box.y + box.height / 2))) } : { f: 1, tx: 0, ty: box ? Math.max(E - 1, Math.min(0, E / 2 - (box.y + box.height / 2))) : 0 };
   for (const k of slots) { const z = $(k + 'Zoom'); z.classList.add('instant'); z.style.transform = t; }
   if (RATIO) frames(step);
   if (timer === null) restNext();
 }
-let CAMF = { f: 1, tx: 0 };
+let CAMF = { f: 1, tx: 0, ty: 0 };
 const union = (bs) => { bs = bs.filter(Boolean); if (!bs.length) return null; const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y)); return { x, y, width: Math.max(...bs.map((b) => b.x + b.width)) - x, height: Math.max(...bs.map((b) => b.y + b.height)) - y }; };
 // The camera on a picture: eased a little closer toward where the next press happens on it (the
 // press of step i is made on the picture of step i - 1), so the app can be read and the cursor has
@@ -1063,6 +1089,10 @@ function pressArea(i, stayed) {
     a.box ? { x: Math.max(0, a.box.x - 0.02), y: a.box.y, width: Math.max(0.01, a.x - a.box.x + 0.02), height: a.box.height } : null]));
 }
 FIXED = V.camera || null;
+// What changed, over every step: the phone's close-up.
+const PHONEBOX = (() => { const bs = []; for (const st of V.steps) for (const k of ['before', 'after']) { const d = st[k]; if (d && d.marks) for (const m of d.marks) if (m.main) bs.push(m); }
+  if (!bs.length) return null; const x0 = Math.min(...bs.map((b) => b.x)), y0 = Math.min(...bs.map((b) => b.y)), x1 = Math.max(...bs.map((b) => b.x + b.width)), y1 = Math.max(...bs.map((b) => b.y + b.height));
+  return { x: Math.max(0, x0 - 0.02), y: Math.max(0, y0 - 0.06), width: Math.min(1, x1 + 0.02) - Math.max(0, x0 - 0.02), height: Math.min(1, y1 + 0.06) - Math.max(0, y0 - 0.06) }; })();
 // The moment of difference: the rest of each picture recedes, the change stays bright, and both
 // windows come in onto the changed row's start. Any other step: no dimming.
 function spot(i, on, instant) {
@@ -1412,6 +1442,8 @@ dialog::backdrop{background:rgba(22,24,19,.36)}.dialoghead{display:flex;align-it
 .stop .pip{display:grid;place-items:center;color:#fff}.stop .pip svg{width:9px;height:9px;display:none}
 .stop.past .pip{width:17px;height:17px;background:var(--pass);border-color:var(--pass)}.stop.past .pip svg{display:block}
 @media(max-width:950px){.pair{gap:14px}.intro h1{font-size:clamp(34px,4.55vw,42px)}.intro{margin-bottom:22px}.rt-win-top{height:37px;padding:0 13px}.rt-win-top .rt-label{font-size:10px}.status{font-size:12px}.rail{gap:12px}#player{gap:22px}.rt-dots{gap:4px}.rt-dots i{height:6px;width:6px}}
+/* On a phone, the screenshot sits in one frame: not in a card, in a panel, in a frame (1 Jan). */
+@media(max-width:740px){.stage{border:0;border-radius:0;background:none;overflow:visible}.stage .stagebar{padding:0 2px;border-bottom:0}.stage .pair{padding:0}.stage .rt-win-top{padding:10px 2px 8px}.stage .appbody{border:1px solid var(--line-dark);border-radius:8px}.playbar{border-top:0}}
 @media(max-width:740px){body{--wrap:470px}.rt-top{padding-inline:max(16px,calc((100% - var(--wrap))/2));gap:17px;height:52px}.rt-brand{font-size:18px;gap:8px}.rt-mark{width:25px;height:25px}.watch{font-size:13px}.nav{gap:4px}.nav .rt-label{font-size:9.5px}.nav .icon{margin-right:-7px}
  main{width:min(var(--wrap),calc(100% - 32px));padding:clamp(15px,2.7vh,30px) 0 20px}.intro{margin-bottom:12px}.intro h1{font-size:clamp(26px,7.05vw,34px);line-height:1.08;letter-spacing:-.044em}.sub{font-size:14px;margin-top:8px}
  .rt-win-top{height:auto;min-height:32px;padding:7px 11px;gap:9px}.rt-win-top .rt-label{font-size:10px}.status{white-space:normal;text-align:right;line-height:1.25}.compact2 .stepname{margin:-6px 0 11px;font-size:13px}.pair,.alone .pair{grid-template-columns:minmax(0,1fr);gap:11px}.appbody{max-height:max(150px,calc((100dvh - 330px) / 2))}.failwhy{font-size:10px;left:6px;bottom:6px}.failframe{inset:3px}.status{font-size:12px;gap:4px}.status svg{width:14px;height:14px}

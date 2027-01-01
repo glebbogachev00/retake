@@ -77,7 +77,7 @@
   const px = (n) => `${n}px`;
 
   /** The change mark in use: ?mark= or localStorage["retake.mark"] to try one, else T.mark. */
-  const MARKS = ['brackets', 'spotlight', 'outline', 'wash', 'callout'];
+  const MARKS = ['brackets', 'outline', 'outline-tag', 'spotlight'];
   function markStyle() {
     try {
       const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mark') : null;
@@ -87,29 +87,22 @@
     } catch (e) { /* no page */ }
     return T.mark;
   }
-  /** A change mark's look. Every one wraps the whole changed thing with a little room; green where it is new or fixed,
-      red where it broke or is missing, amber for look here. A word (data-word) rides on it where the look has one. */
+  /** A change mark's look, minimal to maximal: an outline (its word in the caption), the outline with its word on a
+      tag, or a spotlight (the rest of the screenshot under a 55% veil, the change lit). Green where it is new or
+      fixed, red where it broke or is missing, amber for look here. Its room, corners and tag are set by placeMark. */
   function markCss(m) {
     if (m === 'brackets') return '';
-    const base = '.rm-focus.rm-mark{background-image:none!important;animation:none!important;margin:-6px;padding:6px;border-radius:8px;--rm-tag-ink:#151512}'
+    const tag = 'content:attr(data-word);left:var(--tx,0);top:var(--ty,-22px);padding:2px 8px;border-radius:5px;background:var(--rm-c);color:var(--rm-tag-ink);font:650 11px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.25);transform:scale(var(--rm-s,1));transform-origin:0 0';
+    return '.rm-focus.rm-mark{background-image:none!important;animation:none!important;margin:-6px;padding:6px;border-radius:var(--rm-r,8px);--rm-tag-ink:#151512;box-shadow:inset 0 0 0 var(--rm-w,2px) var(--rm-c)}'
       + '.rm-focus.rm-mark.broke,.rm-focus.rm-mark.pass,.rm-focus.rm-mark.fail{--rm-tag-ink:#fff}'
-      + '.rm-mark::after{position:absolute;white-space:nowrap;pointer-events:none;font:650 11px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em}'
-      + '.rm-mark:not([data-word])::after,.rm-mark[data-word=""]::after,.rm-mark[data-tag="off"]::after{display:none}'
-      // the fix page's own tint under its main bracket belongs to the brackets' look
       + '.bracket.rm-mark.main{background-color:transparent}'
-      // a row that is missing has no box of its own: the mark is the slot where it would be, with no room added
-      + '.rm-focus.rm-mark.gap{margin:0;padding:0}';
-    const tag = 'content:attr(data-word);left:var(--tx,10px);top:var(--ty,-24px);padding:1px 7px;border-radius:4px;background:var(--rm-c);color:var(--rm-tag-ink)';
-    // the main change lit, the rest of the picture under a 35% veil; a quiet mark beside it outlined, no veil of its own
-    if (m === 'spotlight') return base + `.rm-focus.rm-mark{border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--rm-c)}.rm-focus.rm-mark:not(.rm-quiet){box-shadow:inset 0 0 0 1.5px var(--rm-c),0 0 0 9999px rgba(10,10,8,.35)}.rm-mark::after{${tag}}`;
-    // (every stroke drawn inside the mark's room, so the room is all it takes up)
-    if (m === 'outline') return base + `.rm-focus.rm-mark{box-shadow:inset 0 0 0 2px var(--rm-c)}.rm-mark::after{${tag}}`;
-    if (m === 'wash') return base + '.rm-focus.rm-mark{border-radius:4px;background-color:color-mix(in srgb,var(--rm-c) 17%,transparent)!important;box-shadow:inset 3px 0 0 var(--rm-c)}.rm-mark::after{display:none}';
-    // callout: a numbered dot just outside the top left corner, its line in the caption
-    // (numbered only where there is a word: the quiet marks round the main change carry no number)
-    return base + ':has(> .rm-mark){counter-reset:rm-n}.rm-focus.rm-mark{box-shadow:none}.rm-focus.rm-mark:not(.rm-quiet){counter-increment:rm-n}'
-      + '.rm-mark::after,.rm-mark:not([data-word])::after,.rm-mark[data-word=""]::after{display:grid;place-items:center;content:counter(rm-n);left:var(--tx,-24px);top:var(--ty,2px);width:18px;height:18px;border-radius:50%;background:var(--rm-c);color:var(--rm-tag-ink);font-size:11px;box-shadow:0 0 0 1.5px rgba(255,255,255,.9)}'
-      + '.rm-mark.rm-quiet::after,.rm-mark[data-tag="off"]::after{display:none}';
+      // a row that is missing: a dashed place at a row's height, the rows pushed apart round it, its word in the middle
+      + '.rm-focus.rm-mark.gap{margin:0;padding:0;box-shadow:none;border:calc(1.5px * var(--rm-s,1)) dashed var(--rm-c)!important;background-color:color-mix(in srgb,var(--rm-c) 7%,transparent)!important}'
+      + '.rm-mark::after{position:absolute;pointer-events:none}'
+      + (m === 'outline' ? '.rm-mark::after{display:none}' : `.rm-mark::after{${tag}}.rm-mark:not([data-word])::after,.rm-mark[data-word=""]::after,.rm-mark[data-tag="off"]::after,.rm-mark.rm-quiet::after{display:none}`)
+      // (its word at the left of the place, where a phone's close-up begins)
+      + '.rm-mark.gap::after{left:12px!important;top:50%!important;transform:translateY(-50%) scale(var(--rm-s,1));transform-origin:0 50%}'
+      + (m === 'spotlight' ? '.rm-focus.rm-mark:not(.rm-quiet):not(.gap){box-shadow:inset 0 0 0 1.5px var(--rm-c),0 0 0 9999px rgba(10,10,8,.55)}.rm-focus.rm-mark.gap{box-shadow:0 0 0 9999px rgba(10,10,8,.55)}' : '');
   }
 
   /** The look of the arrows, the ring, the outline and a fading part, from T. */
@@ -182,10 +175,11 @@
   }
 
   /** An element's box in a layer's own coordinates, through any frame it sits in. */
-  /** Places a change mark so nothing of it covers text (1 Jan): its room shrinks, side by side, to stay clear of the
-      picture's other text (down to 2px); its word sits outside it, in a gutter with a gap, where there is room, else
-      it is handed back for the caption; a number sits in the margin beside it. `texts` are the picture's text boxes as
-      shares of it ([x, y, w, h]); without them nothing can be checked, so no word is drawn on the picture. */
+  /** Places a change mark on its picture (1 Jan): even room round its target (6px on a laptop, 4 on a phone), less on
+      any side within reach of other content, never under 2px, never across its picture's edge; corners rounded to
+      suit; its word on a tag centred on its top edge, lifted into the gap above, else at an outside top corner, else
+      handed back for the caption. Nothing is put where the picture has text: `texts` (its text boxes, as shares) where
+      they are known, and always the picture itself (`img`): a place is free only where its pixels are plain. */
   function placeMark(el, o) {
     o = o || {};
     const style = markStyle();
@@ -193,50 +187,67 @@
     if (style === 'brackets') return '';
     const box = el.offsetParent || el.parentElement;
     const W = box ? box.clientWidth : 0, H = box ? box.clientHeight : 0;
-    if (!W || !H) { if ((o.tries || 0) < 20) requestAnimationFrame(() => placeMark(el, { ...o, tries: (o.tries || 0) + 1 })); return ''; }
+    // Drawn inside a zoomed layer (the fix page's camera): sizes are given as they should look on the screen.
+    const S = o.scale && o.scale > 0 ? o.scale : 1;
+    if (!W || !H || (o.img && !(o.img.complete && o.img.naturalWidth))) {
+      // Not drawn yet: placed once it is, and a word with no room then told (onLost) for the caption.
+      if ((o.tries || 0) < 40) setTimeout(() => { const w = placeMark(el, { ...o, tries: (o.tries || 0) + 1 }); if (w && o.onLost) o.onLost(w); }, 100);
+      return '';
+    }
     const pc = (v) => (parseFloat(v) || 0) / 100;
     const T = { x: pc(el.style.left) * W, y: pc(el.style.top) * H, w: pc(el.style.width) * W, h: pc(el.style.height) * H };
-    const known = Array.isArray(o.texts);
     const meets = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
     const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-    // The picture's text that is not the mark's own (a line mostly inside the marked thing is its own).
-    const others = (known ? o.texts : []).map((t) => ({ x: t[0] * W, y: t[1] * H, w: t[2] * W, h: t[3] * H }))
+    const texts = (o.texts || []).map((t) => ({ x: t[0] * W, y: t[1] * H, w: t[2] * W, h: t[3] * H }))
       .filter((t) => t.w > 0 && t.h > 0 && over(t, T) < 0.5 * t.w * t.h);
-    const hits = (r) => others.some((t) => meets(r, t));
-    // Room on each side: 6px, less where it would reach another line, never under 2px (none for a missing row's slot).
+    // The picture's own pixels, at the size it is shown: a place is plain when its brightness barely varies.
+    let px = null;
+    if (o.img) {
+      try {
+        const c = document.createElement('canvas'); c.width = Math.round(W); c.height = Math.round(H);
+        const g = c.getContext('2d', { willReadFrequently: true });
+        // A picture shown zoomed in its frame (a phone's close-up): read it as it is shown.
+        if (o.view) g.setTransform(o.view.f, 0, 0, o.view.f, o.view.tx * c.width, o.view.ty * c.height);
+        g.drawImage(o.img, 0, 0, c.width, c.height);
+        px = g.getImageData(0, 0, c.width, c.height).data;
+      } catch (e) { px = null; }
+    }
+    const plain = (r) => {
+      if (!px) return true;
+      const x0 = Math.max(0, Math.floor(r.x)), y0 = Math.max(0, Math.floor(r.y)), x1 = Math.min(Math.round(W) - 1, Math.ceil(r.x + r.w)), y1 = Math.min(Math.round(H) - 1, Math.ceil(r.y + r.h));
+      let lo = 255, hi = 0;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = (y * Math.round(W) + x) * 4; const l = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]; if (l < lo) lo = l; if (l > hi) hi = l; }
+      return hi - lo < 22;
+    };
+    // Within the picture, and within the part of it that shows (a close-up shows only some of it).
+    const V0 = o.visible || { x: 0, y: 0, w: W, h: H };
+    const inside = (r) => r.x >= Math.max(0, V0.x) && r.y >= Math.max(0, V0.y) && r.x + r.w <= Math.min(W, V0.x + V0.w) && r.y + r.h <= Math.min(H, V0.y + V0.h);
+    const free = (r) => inside(r) && !texts.some((t) => meets(r, t)) && plain(r);
     const gap = el.classList.contains('gap');
-    const room = { t: 6, r: 6, b: 6, l: 6 };
+    const want = (innerWidth < 600 ? 4 : 6) / S, least = 2 / S;
+    const room = { t: want, r: want, b: want, l: want };
     if (gap) room.t = room.r = room.b = room.l = 0;
-    else for (const t of others) {
-      const xs = t.x < T.x + T.w && t.x + t.w > T.x, ys = t.y < T.y + T.h && t.y + t.h > T.y;
-      if (xs && t.y + t.h <= T.y + 1) room.t = Math.max(2, Math.min(room.t, T.y - (t.y + t.h) - 1));
-      if (xs && t.y >= T.y + T.h - 1) room.b = Math.max(2, Math.min(room.b, t.y - (T.y + T.h) - 1));
-      if (ys && t.x + t.w <= T.x + 1) room.l = Math.max(2, Math.min(room.l, T.x - (t.x + t.w) - 1));
-      if (ys && t.x >= T.x + T.w - 1) room.r = Math.max(2, Math.min(room.r, t.x - (T.x + T.w) - 1));
+    else {
+      // Each side: the strip it would add must be plain and in the picture; else less, down to 2px.
+      const strip = { t: (d) => ({ x: T.x - d, y: T.y - d, w: T.w + 2 * d, h: d }), b: (d) => ({ x: T.x - d, y: T.y + T.h, w: T.w + 2 * d, h: d }),
+        l: (d) => ({ x: T.x - d, y: T.y, w: d, h: T.h }), r: (d) => ({ x: T.x + T.w, y: T.y, w: d, h: T.h }) };
+      // At its container's edge (a row as wide as its card) a side gets no room, so the outline stays inside the card.
+      for (const k of ['t', 'r', 'b', 'l']) { let d = want; while (d > least && !free(strip[k](d))) d -= 1 / S; room[k] = Math.max(least, d); if ((k === 'l' || k === 'r') && room[k] <= least && !free(strip[k](least))) room[k] = 0; }
     }
     el.style.margin = `-${room.t}px -${room.r}px -${room.b}px -${room.l}px`;
     el.style.padding = `${room.t}px ${room.r}px ${room.b}px ${room.l}px`;
-    const P = { x: T.x - room.l, y: T.y - room.t, w: T.w + room.l + room.r, h: T.h + room.t + room.b };
-    const inside = (r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H;
-    const put = (cands) => cands.find((r) => inside(r) && !hits(r) && !meets(r, P));
+    el.style.setProperty('--rm-r', `${Math.max(3 / S, Math.min(10 / S, Math.min(room.t, room.l) + 4 / S, T.h / 2))}px`);
+    el.style.setProperty('--rm-w', `${(innerWidth < 600 ? 1.5 : 2) / S}px`);
+    el.style.setProperty('--rm-s', String(1 / S));
     el.dataset.tag = '';
-    if (style === 'callout') {
-      if (el.classList.contains('rm-quiet')) return '';
-      // the number in the margin beside the thing, as far left as the picture allows; never on a line of text
-      const d = 18, y = P.y + Math.max(0, Math.min(P.h / 2 - d / 2, 6));
-      // with no text to check against, the picture's own left edge, beside the thing (an app's margin is bare there)
-      const spots = known ? [{ x: Math.max(1, P.x - d - 4), y, w: d, h: d }, { x: Math.min(W - d - 1, P.x + P.w + 4), y, w: d, h: d }] : [{ x: 4, y, w: d, h: d }];
-      const at = spots.find((r) => inside(r) && !hits(r));
-      if (at) { el.style.setProperty('--tx', `${at.x - P.x}px`); el.style.setProperty('--ty', `${at.y - P.y}px`); return ''; }
-      el.dataset.tag = 'off'; return word;
-    }
-    if (style === 'wash') return word;   // its word is always the caption's
-    if (!word) return '';
-    if (el.classList.contains('rm-quiet')) return '';
-    if (!known) { el.dataset.tag = 'off'; return word; }
-    const tw = Math.round(word.length * 6.6 + 16), th = 18, g = 4;
-    const at = put([{ x: P.x, y: P.y - th - g, w: tw, h: th }, { x: P.x + P.w - tw, y: P.y - th - g, w: tw, h: th }, { x: P.x + P.w + g, y: P.y + P.h / 2 - th / 2, w: tw, h: th },
-      { x: P.x - tw - g, y: P.y + P.h / 2 - th / 2, w: tw, h: th }, { x: P.x, y: P.y + P.h + g, w: tw, h: th }]);
+    if (!word || el.classList.contains('rm-quiet')) return '';
+    if (style === 'outline') return word;
+    if (gap) return '';
+    const P = { x: T.x - room.l, y: T.y - room.t, w: T.w + room.l + room.r, h: T.h + room.t + room.b };
+    const tw = Math.round(word.length * 6.8 + 18) / S, th = 19 / S, g = 3 / S;
+    const spots = [{ x: P.x + P.w / 2 - tw / 2, y: P.y - th - g, w: tw, h: th }, { x: P.x + P.w + g, y: P.y - th / 2, w: tw, h: th }, { x: P.x - tw - g, y: P.y - th / 2, w: tw, h: th },
+      { x: P.x + P.w - tw, y: P.y - th - g, w: tw, h: th }, { x: P.x, y: P.y - th - g, w: tw, h: th }];
+    const at = spots.find((r) => free(r));
     if (at) { el.style.setProperty('--tx', `${at.x - P.x}px`); el.style.setProperty('--ty', `${at.y - P.y}px`); return ''; }
     el.dataset.tag = 'off'; return word;
   }

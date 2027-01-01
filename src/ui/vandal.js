@@ -126,9 +126,7 @@
     // Before and When it broke for what broke; Worth a look keeps its one screenshot.
     const before = c.status === 'broke' ? beforeOf(M, c) : null;
     const cap = captions(c);
-    // A numbered mark (the callout) has its line under its picture: "1 · …".
-    const n1 = (line) => (line && motion() && motion().markStyle && motion().markStyle() === 'callout' ? '1 · ' : '') + (line || '');
-    const one = (w, pic, line) => `<span class="vd-one"><span class="vd-lab">${w}</span>${pic}${line ? `<span class="vd-cap">${n1(line)}</span>` : ''}</span>`;
+    const one = (w, pic, line) => `<span class="vd-one"><span class="vd-lab">${w}</span>${pic}${line ? `<span class="vd-cap">${line}</span>` : ''}</span>`;
     const body = before
       ? `<span class="vd-two">${one('Before', still(M, c, before, { press: true, box: c.beforeStill ? c.beforePress : c.press }), cap.before)}${one('When it broke', still(M, c, file(M, c.still), { marks: true, press: !c.where }), cap.broke)}</span>`
       : `<span class="vd-one">${still(M, c, file(M, c.still), { marks: true, press: true })}${cap.single ? `<span class="vd-cap">${cap.single}</span>` : ''}</span>`;
@@ -354,7 +352,28 @@
       load();
     };
     /** Each change mark's room, word and number kept clear of what it sits over (RetakeMotion.placeMark). */
-    function placeMarks() { const Mo = motion(); if (Mo && Mo.placeMark) root.querySelectorAll('.rm-mark').forEach((e) => Mo.placeMark(e, {})); }
+    /** On a phone each marked picture is shown close, on what it marks, so the app's words read (about 9px). */
+    function closeUp(frm, img) {
+      const marks = [...frm.querySelectorAll('.rm-mark')];
+      if (innerWidth >= 600 || !marks.length || !img.naturalWidth) return null;
+      const pc = (v) => (parseFloat(v) || 0) / 100;
+      const bs = marks.map((e) => { const o = e.dataset.at ? JSON.parse(e.dataset.at) : { x: pc(e.style.left), y: pc(e.style.top), w: pc(e.style.width), h: pc(e.style.height) }; e.dataset.at = JSON.stringify(o); return o; });
+      const x0 = Math.min(...bs.map((b) => b.x)), y0 = Math.min(...bs.map((b) => b.y)), x1 = Math.max(...bs.map((b) => b.x + b.w)), y1 = Math.max(...bs.map((b) => b.y + b.h));
+      const f = Math.max(1, Math.min(3, 9 / (13 * frm.clientWidth / (img.naturalWidth / 2)), 0.9 / (x1 - x0), 0.9 / (y1 - y0)));
+      const cl = (v, lo) => Math.max(lo, Math.min(0, v));
+      const tx = cl(0.5 - f * (x0 + x1) / 2, 1 - f), ty = cl(0.5 - f * (y0 + y1) / 2, 1 - f);
+      img.style.transformOrigin = '0 0'; img.style.transform = `translate(${tx * 100}%, ${ty * 100}%) scale(${f})`;
+      marks.forEach((e, i) => { const b = bs[i]; Object.assign(e.style, { left: (tx + f * b.x) * 100 + '%', top: (ty + f * b.y) * 100 + '%', width: f * b.w * 100 + '%', height: f * b.h * 100 + '%' }); });
+      return { f, tx, ty };
+    }
+    function placeMarks() {
+      const Mo = motion(); if (!Mo || !Mo.placeMark) return;
+      root.querySelectorAll('.vd-frm').forEach((frm) => {
+        const img = frm.querySelector('img'); if (!img || !frm.querySelector('.rm-mark')) return;
+        const go = () => { const view = closeUp(frm, img); frm.querySelectorAll('.rm-mark').forEach((e) => Mo.placeMark(e, { img, ...(view ? { view } : {}) })); };
+        if (img.complete && img.naturalWidth) go(); else img.addEventListener('load', go, { once: true });
+      });
+    }
     function wire() {
       placeMarks();
       root.querySelectorAll('[data-move]').forEach((b) => b.onclick = async () => {
