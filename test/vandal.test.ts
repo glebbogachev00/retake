@@ -472,7 +472,7 @@ test("the live picture is framed on where things happen, with room so no word is
   assert.match(d3, /<b>Marked:<\/b> “Undo” pressed, just before/);
   assert.match(d2, /class="vd-where rm-focus rm-mark broke" data-word="Broke" style="left:10\.00%;top:50\.00%;width:40\.00%;height:10\.00%"/);
   assert.match(d2, /<span class="vd-lab">Before<\/span>[^]*?<span class="vd-cap"><b>Marked:<\/b> “Undo” pressed<\/span>/);
-  assert.match(d2, /<span class="vd-lab">When it broke<\/span>[^]*?<span class="vd-cap"><b>In red:<\/b> it should show “The slip is back in the box”<\/span>/);
+  assert.match(d2, /<span class="vd-lab">When it broke<\/span>[^]*?<span class="vd-cap"><b>In red:<\/b> still on the board\.<\/span>/, "the run's own words for what the red outline shows");
 });
 
 test("the receipt says once when Vandal's rows are left in the test copy, and the skipped tests in plain words", () => {

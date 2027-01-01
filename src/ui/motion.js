@@ -100,9 +100,8 @@
       + '.rm-focus.rm-mark.gap{margin:0;padding:0;box-shadow:none;border:calc(1.5px * var(--rm-s,1)) dashed var(--rm-c)!important;background-color:color-mix(in srgb,var(--rm-c) 7%,transparent)!important}'
       + '.rm-mark::after{position:absolute;pointer-events:none}'
       + (m === 'outline' ? '.rm-mark::after{display:none}' : `.rm-mark::after{${tag}}.rm-mark:not([data-word])::after,.rm-mark[data-word=""]::after,.rm-mark[data-tag="off"]::after,.rm-mark.rm-quiet::after{display:none}`)
-      // (its word at the left of the place, where a phone's close-up begins)
-      + '.rm-mark.gap::after{left:12px!important;top:50%!important;transform:translateY(-50%) scale(var(--rm-s,1));transform-origin:0 50%}'
-      + (m === 'spotlight' ? '.rm-focus.rm-mark:not(.rm-quiet):not(.gap){box-shadow:inset 0 0 0 1.5px var(--rm-c),0 0 0 9999px rgba(10,10,8,.55)}.rm-focus.rm-mark.gap{box-shadow:0 0 0 9999px rgba(10,10,8,.55)}' : '');
+
+      + (m === 'spotlight' ? '.rm-focus.rm-mark:not(.rm-quiet):not(.gap){box-shadow:inset 0 0 0 1.5px var(--rm-c),0 0 0 9999px rgba(10,10,8,.4)}.rm-focus.rm-mark.gap{box-shadow:0 0 0 9999px rgba(10,10,8,.4)}' : '');
   }
 
   /** The look of the arrows, the ring, the outline and a fading part, from T. */
@@ -231,11 +230,15 @@
     // Within the picture, and within the part of it that shows (a close-up shows only some of it).
     const V0 = o.visible || { x: 0, y: 0, w: W, h: H };
     const inside = (r) => r.x >= Math.max(0, V0.x) && r.y >= Math.max(0, V0.y) && r.x + r.w <= Math.min(W, V0.x + V0.w) && r.y + r.h <= Math.min(H, V0.y + V0.h);
-    const free = (r) => inside(r) && !texts.some((t) => meets(r, t)) && plain(r);
+    // free: in the picture, 4px clear of any line of text, and plain underneath
+    const near = (r) => ({ x: r.x - clear, y: r.y - clear, w: r.w + 2 * clear, h: r.h + 2 * clear });
+    const free = (r) => inside(r) && !texts.some((t) => meets(near(r), t)) && plain(r);
     const gap = el.classList.contains('gap');
     const want = 4 / S, least = 2 / S, clear = 4 / S;
     const room = { t: want, r: want, b: want, l: want };
     if (gap) room.t = room.r = room.b = room.l = 0;
+    // even: the same room on every side, outward, whatever is next to it (clipped only by the picture)
+    else if (o.even) room.t = room.r = room.b = room.l = want;
     else {
       // Each side: the strip it would add, and 4px beyond it, must be plain and in the picture; else less, down to 2px.
       const strip = { t: (d) => ({ x: T.x - d, y: T.y - d - clear, w: T.w + 2 * d, h: d + clear }), b: (d) => ({ x: T.x - d, y: T.y + T.h, w: T.w + 2 * d, h: d + clear }),
@@ -255,7 +258,8 @@
     el.dataset.tag = '';
     if (!word || el.classList.contains('rm-quiet')) return '';
     if (style === 'outline') return word;
-    if (gap) return '';
+    // the app already says it (its own "New" on the row): the outline, no tag
+    if (el.dataset.says === '1') { el.dataset.tag = 'off'; return ''; }
     const P = { x: T.x - room.l, y: T.y - room.t, w: T.w + room.l + room.r, h: T.h + room.t + room.b };
     // The tag on the outline's top edge, straddling the line, 12px in from its left corner; where that would cover
     // text, lifted above the edge, still touching the line; where that would too, the word goes in the caption.

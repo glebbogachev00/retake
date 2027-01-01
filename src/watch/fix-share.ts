@@ -54,6 +54,8 @@ export type Mark = Box & {
   /** The mark is the row's own box, recorded with the page (its colour bar and all): no room added here. Its corner
       radius in CSS pixels, and the card it sits in, so the mark drawn on it stays inside the card. */
   exact?: true; r?: number; card?: Box & { r?: number };
+  /** The row already says "New" itself (the app's own pill): a tag would say it twice. */
+  says?: true;
 };
 /** What the moment of difference brings forward: the part kept bright while the rest dims, and
     the part both windows zoom onto. */
@@ -592,6 +594,8 @@ export function changeMarks(b: Snapshot, a: Snapshot, change: StepChange): { bef
   const rowsA = rows(a, gotA), rowsB = rows(b, gotB);
   const others = (s: Snapshot, got: Set<number>) => s.items!.map((it, i) => (got.has(i) ? null : it.box)).filter((x): x is Box => !!x);
   const after: Mark[] = rowsA.map((r) => (r.exact ? r : pad(r, a, others(a, gotA))));
+  // A row whose own lines already say "New" (the app's pill) needs no tag saying it again.
+  for (const m of after) if (a.items!.some((it, i) => it.box && it.box.x >= m.x - 0.002 && it.box.y >= m.y - 0.002 && it.box.x + it.box.width <= m.x + m.width + 0.002 && it.box.y + it.box.height <= m.y + m.height + 0.002 && /(^|\s)new(\s|$)/i.test(a.text[i]))) m.says = true;
   const before: Mark[] = rowsB.map((r) => (r.exact ? r : pad(r, b, others(b, gotB))));
   const area = (x: Box) => x.width * x.height;
   // The change the step is about: the biggest that is new after the fix, else the biggest gone from before.
@@ -961,6 +965,17 @@ function picture(k, d, soft, tok) {
   return RetakeMotion.swap(pic, d.pic, { over: next, duration: MT.fade.frames, easing: MT.framesEase, stage: MO, t: tok });
 }
 // The rest of a window for a step: its words, its marks, or why there is nothing.
+/** What the marks on a step's pictures are, said plainly, for the caption when they carry no tag. */
+function marksSaid(words, name) {
+  const thing = (name.replace(/^\\s*\\S+\\s+/, '') || 'it').replace(/[.]$/, '');
+  const said = [];
+  if (words.includes('Missing')) said.push('Before: ' + thing + ' is missing from the list.');
+  if (words.includes('New')) said.push(words.includes('Missing') ? 'After: it\u2019s there, new.' : 'After: ' + thing + ' is there, new.');
+  if (words.includes('Fixed')) said.push('After: it works.');
+  if (words.includes('Broke')) said.push('In red: what broke.');
+  if (words.includes('Changed')) said.push('Outlined: what changed.');
+  return said.join(' ');
+}
 function frames(i) {
   const s = V.steps[i], said = [], lost = new Set();
   // Each frame is as tall as the pages' content, the empty page under it cropped.
@@ -1039,14 +1054,16 @@ function frames(i) {
         marks.appendChild(e);
         // Its room, word and number keep clear of the picture's other text; a word with no room goes in the caption.
         // Its room and its word read the picture itself: nothing of it is put where the picture has text.
-        const sayLost = (w) => { const c = $('caption'); if (!new RegExp('(^|· )' + w + '( ·| —)').test(c.textContent)) c.textContent = c.textContent.includes(' — ') ? w + ' · ' + c.textContent : w + ' — ' + s.name + '.'; };
+        const sayLost = (w) => { lost.add(w); $('caption').textContent = marksSaid([...lost], s.name); };
         // The part of the picture the camera shows, in the picture's own layout: a word put outside it would not be seen.
         const zw = marks.clientWidth, zh = marks.clientHeight, ab = marks.closest('.appbody');
         const visible = ab && zw && zh ? { x: -CAMF.tx * zw / CAMF.f, y: -(CAMF.ty || 0) * zh / CAMF.f, w: ab.clientWidth / CAMF.f, h: ab.clientHeight / CAMF.f } : null;
         // Its own corners and its card, as the page recorded them, at the size the picture is shown.
         const k2 = zw && d.vw ? zw / d.vw : 1;
         const clamp = m.card ? { x: m.card.x * zw, y: m.card.y * zh, w: m.card.width * zw, h: m.card.height * zh } : null;
-        if (!ghostly && RetakeMotion.placeMark) { const w = RetakeMotion.placeMark(e, { texts: gapM ? [] : d.texts || [], img: gapM ? null : pic, scale: CAMF.f, onLost: sayLost, ...(visible ? { visible } : {}), ...(m.r !== undefined ? { radius: m.r * k2 * CAMF.f } : {}), ...(clamp ? { clamp } : {}) }); if (w) lost.add(w); }
+        // The outline stands 4px out from the row on every side (past its card's edge if it must), clipped only by the picture.
+        if (m.says) e.dataset.says = '1';
+        if (!ghostly && RetakeMotion.placeMark) { const w = RetakeMotion.placeMark(e, { texts: d.texts || [], img: pic, scale: CAMF.f, onLost: sayLost, even: true, ...(visible ? { visible } : {}), ...(m.r !== undefined ? { radius: m.r * k2 * CAMF.f } : {}) }); if (w) lost.add(w); }
       }
     } else {
       absent.textContent = d && d.absent ? d.absent : 'No picture was kept of this step.';
@@ -1058,8 +1075,8 @@ function frames(i) {
     said.push((k === 'before' ? 'Before the fix: ' : V.before ? 'After the fix: ' : '') + (d ? (d.absent || d.line) : ''));
   }
   // A mark's word with no room on its picture is said in the caption, before the line.
-  // (then short: the words and the step, so it never wraps to lines on a phone)
-  if (lost.size) $('caption').textContent = [...lost].join(' · ') + ' — ' + s.name + '.';
+  // (then plainly, what the marks are: "Before: the booking is missing from the list. After: it's there, new.")
+  if (lost.size) $('caption').textContent = marksSaid([...lost], s.name);
   $('announce').textContent = 'Step ' + (i + 1) + ', ' + s.name + '. ' + said.join(' ');
   // The address keeps the step, so a link can point at one; it never adds to Back.
   try { const h = '#step-' + (i + 1); if (location.hash !== h) history.replaceState(null, '', h); } catch (e) {}
@@ -1461,7 +1478,7 @@ dialog::backdrop{background:rgba(22,24,19,.36)}.dialoghead{display:flex;align-it
 .stop:not([aria-current=step]) .nm{display:none}
 .stage .pair{padding:0 16px 16px}
 .stage .rt-win{background:none;box-shadow:none;overflow:visible;border-radius:0}
-.stage .rt-win-top{height:auto;padding:12px 4px 10px;gap:11px;background:none}
+.stage .rt-win-top{height:auto;padding:12px 14px 10px;gap:11px;background:none}
 .fl{font-size:18px;font-weight:600;letter-spacing:-.3px}
 .stage .appbody{border:1px solid var(--line);border-radius:10px;background:#fff}
 .stage .status{font-size:15px}.stage .status svg{width:17px;height:17px}
@@ -1474,8 +1491,6 @@ dialog::backdrop{background:rgba(22,24,19,.36)}.dialoghead{display:flex;align-it
 .stop .pip{display:grid;place-items:center;color:#fff}.stop .pip svg{width:9px;height:9px;display:none}
 .stop.past .pip{width:17px;height:17px;background:var(--pass);border-color:var(--pass)}.stop.past .pip svg{display:block}
 @media(max-width:950px){.pair{gap:14px}.intro h1{font-size:clamp(34px,4.55vw,42px)}.intro{margin-bottom:22px}.rt-win-top{height:37px;padding:0 13px}.rt-win-top .rt-label{font-size:10px}.status{font-size:12px}.rail{gap:12px}#player{gap:22px}.rt-dots{gap:4px}.rt-dots i{height:6px;width:6px}}
-/* On a phone, the screenshot sits in one frame: not in a card, in a panel, in a frame (1 Jan). */
-@media(max-width:740px){.stage{border:0;border-radius:0;background:none}.stage .stagebar{padding:0 2px;border-bottom:0}.stage .pair{padding:0}.stage .rt-win-top{padding:10px 2px 8px}.stage .appbody{border:1px solid var(--line-dark);border-radius:8px}.playbar{border-top:0}}
 @media(max-width:740px){body{--wrap:470px}.rt-top{padding-inline:max(16px,calc((100% - var(--wrap))/2));gap:17px;height:52px}.rt-brand{font-size:18px;gap:8px}.rt-mark{width:25px;height:25px}.watch{font-size:13px}.nav{gap:4px}.nav .rt-label{font-size:9.5px}.nav .icon{margin-right:-7px}
  main{width:min(var(--wrap),calc(100% - 32px));padding:clamp(15px,2.7vh,30px) 0 20px}.intro{margin-bottom:12px}.intro h1{font-size:clamp(26px,7.05vw,34px);line-height:1.08;letter-spacing:-.044em}.sub{font-size:14px;margin-top:8px}
  .rt-win-top{height:auto;min-height:32px;padding:7px 11px;gap:9px}.rt-win-top .rt-label{font-size:10px}.status{white-space:normal;text-align:right;line-height:1.25}.compact2 .stepname{margin:-6px 0 11px;font-size:13px}.pair,.alone .pair{grid-template-columns:minmax(0,1fr);gap:11px}.appbody{max-height:max(150px,calc((100dvh - 330px) / 2))}.failwhy{font-size:10px;left:6px;bottom:6px}.failframe{inset:3px}.status{font-size:12px;gap:4px}.status svg{width:14px;height:14px}
@@ -1485,6 +1500,9 @@ dialog::backdrop{background:rgba(22,24,19,.36)}.dialoghead{display:flex;align-it
  .dialoghead{padding:12px 15px 7px 19px}.dialogbody{padding:1px 19px 19px}.rt-btn{padding:0 15px}.replyrow{flex-direction:column;align-items:stretch;gap:13px}.replyrow .rt-btn{width:100%}.bracket{--rm-k:min(10px,34%)}.gaplabel{font-size:8.5px}.status .long{display:none}.status .short{display:inline}.absent{min-height:110px;font-size:13px}
  .stage .pair{padding:0 10px 10px}.stagebar{height:34px;padding:0 11px}.stagebar .rt-label{font-size:9.5px}.tally{font-size:11.5px}.fl{font-size:15px}.stage .rt-win-top{padding:9px 2px 7px}.stage .status{font-size:12.5px}
  .playbar{min-height:44px;padding:5px 6px 5px 12px;gap:8px}.pcap{font-size:12.5px;white-space:normal;line-height:1.3}.clock{font-size:10.5px}.stop.past .pip{width:13px;height:13px}}
+/* On a phone, the screenshot sits in one frame (not in a card, in a panel, in a frame), the panels and the stage's
+   label on the header's own edges, the one move's ring inside them (1 Jan). */
+@media(max-width:740px){.stage{border:0;border-radius:0;background:none}.stage .stagebar{padding:0;border-bottom:0}.stage .pair{padding:0}.stage .rt-win{border:0}.stage .rt-win-top{padding:10px 0 8px}.stage .appbody{border:1px solid var(--line-dark);border-radius:8px}.playbar{border-top:0;flex-wrap:wrap;row-gap:0;padding-top:9px}.pcap{flex:1 0 100%}.clock{margin-left:auto}.actions{padding-right:6px}}
 @media(max-width:370px){.rt-top{padding-inline:12px;gap:12px;height:44px}.nav .rt-label{font-size:8.5px}.rt-brand{font-size:16px}main{width:calc(100% - 24px);padding:11px 0}.intro h1{font-size:24px}.pair{gap:8px}.actions{gap:5px;margin-top:9px}.rt-win-top{height:28px}.rt-dots{display:none}#player{gap:11px;margin-bottom:8px}#play{width:76px;height:39px;min-height:39px;font-size:12.5px;padding:0 5px;gap:2px}.rail{gap:4px}.stop{font-size:12px;gap:4px;min-height:40px}.status{font-size:11.5px}}
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important}}
 `;
