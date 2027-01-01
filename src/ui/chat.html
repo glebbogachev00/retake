@@ -442,7 +442,9 @@
     .ob-lead { margin-bottom:20px; }
     .voice-grid { grid-template-columns:1fr; }
     .voice-card { min-height:0; padding:14px; }
-    .ob-actions { position:sticky; bottom:0; padding:10px 0 4px; background:var(--card); }
+    /* Back and Continue come after the step's words, never held over them: a bar that stayed at the foot covered
+       the card's text while it scrolled under it. */
+    .ob-actions { position:static; margin-top:18px; }
   }
   /* The routine panel. These settings decided what every recording looked and
      sounded like while living only in a JSON file and an agent's tool call —
