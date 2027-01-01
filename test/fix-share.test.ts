@@ -38,7 +38,7 @@ const STEPS = [
   { intent: "Save the booking", expect: "your bookings opens, with the new one", note: "" },
 ];
 /** One real-shaped run of the journey "book": its session folder, its pictures and its record. */
-function run(root: string, id: string, at: string, results: ("pass" | "fail")[], o: { note2?: string; error?: string; flags?: { step: number; note: string }[] } = {}): RunRecord {
+function run(root: string, id: string, at: string, results: ("pass" | "fail")[], o: { note2?: string; error?: string; flags?: { step: number; note: string }[]; status?: RunRecord["status"] } = {}): RunRecord {
   const dir = path.join(root, "outputs", "watch", id);
   fs.mkdirSync(path.join(dir, "snapshots"), { recursive: true });
   const steps: StepRecord[] = [], snaps: Snapshot[] = [];
@@ -58,7 +58,7 @@ function run(root: string, id: string, at: string, results: ("pass" | "fail")[],
   fs.writeFileSync(path.join(dir, "snapshots.json"), JSON.stringify(snaps));
   writeMeta(dir, { id, title: "Book a room", startedAt: at, endedAt: at, video: null, journey: "book.mjs" });
   if (o.flags) writeFlagsIn(dir, o.flags.map((f, k) => ({ n: k + 1, kind: "note", step: f.step, time: 1, at, note: f.note, screenshot: null, url: "", source: "replay" })));
-  const rec: RunRecord = { journey: "book", title: "Book a room", at, session: id, dir, status: results.includes("fail") || o.error ? "failed" : "unchanged", scheduled: false, error: o.error ?? null, steps: results.length, changes: [] };
+  const rec: RunRecord = { journey: "book", title: "Book a room", at, session: id, dir, status: o.status ?? (results.includes("fail") || o.error ? "failed" : "unchanged"), scheduled: false, error: o.error ?? null, steps: results.length, changes: [] };
   writeRun(root, rec);
   return rec;
 }
@@ -166,6 +166,55 @@ test("a fix that did not hold says so", () => {
   assert.equal(s.view.headline, "Saving the booking still fails.");
   assert.equal(s.view.line, "Before the fix: the new booking is not in the list. After it: the new booking is not in the list.");
   assert.equal(s.view.okReply, "“Book a room”: looks right.");
+});
+
+test("a verdict only when the runs saw the app: never “still fails” or Fixed when the app wasn't running", () => {
+  const barOf = (html: string) => (/<span class="tally[^"]*">([^<]*)</.exec(html) || [])[1] ?? null;
+  // A real failure, then a pass: Fixed. A real failure still there: Still failing.
+  let root = workspace();
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "pass"]);
+  let html = fs.readFileSync(path.join(buildFixShare({ root, outRoot: out(root), journey: "book" }).dir, "index.html"), "utf8");
+  assert.equal(barOf(html), "Fixed · 2 of 2 passed");
+  root = workspace();
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "fail"]);
+  html = fs.readFileSync(path.join(buildFixShare({ root, outRoot: out(root), journey: "book" }).dir, "index.html"), "utf8");
+  assert.equal(barOf(html), "Still failing · 1 of 2 passed");
+  // A real failure, then the app not running: no verdict, the honest line.
+  root = workspace();
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["fail"], { error: "page.goto: net::ERR_CONNECTION_REFUSED at http://shop.test/" });
+  const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
+  html = fs.readFileSync(path.join(s.dir, "index.html"), "utf8");
+  assert.equal(s.view.headline, "Book a room, before and after the fix.", "the headline names the test, never the outage");
+  assert.equal(s.view.line, null, "no second line saying it again");
+  assert.ok(!/still fails|Still fail|Fixed/i.test(s.view.headline + " " + barOf(html)), `no verdict: ${s.view.headline} | ${barOf(html)}`);
+  assert.equal(barOf(html), "", "no count of steps that never ran: the after run says it, quietly, by its own window");
+  assert.equal(s.view.fixedAt, -1);
+  assert.equal(s.view.okReply, "“Book a room”: looks right.");
+  // Named as the before, a run where the app was down gives no verdict either.
+  root = workspace();
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["fail"], { error: "page.goto: net::ERR_CONNECTION_REFUSED at http://shop.test/" });
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "pass"]);
+  const t = buildFixShare({ root, outRoot: out(root), journey: "book", before: "book-1", after: "book-2" });
+  html = fs.readFileSync(path.join(t.dir, "index.html"), "utf8");
+  assert.equal(t.view.headline, "Book a room: nothing to compare yet.");
+  assert.equal(barOf(html), "The app wasn’t running before the fix · Passes", "what the after run saw, never Fixed");
+  assert.equal(t.view.fixedAt, -1);
+  assert.equal(t.view.okReply, "“Book a room”: looks right.", "the reply claims no fix");
+});
+
+test("every count on the page agrees with its own pictures: the bar counts the after window's passing steps", () => {
+  const root = workspace();
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "pass"]);
+  const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
+  const html = fs.readFileSync(path.join(s.dir, "index.html"), "utf8");
+  const shown = s.view.steps.length, passing = s.view.steps.filter((st) => "result" in st.after && st.after.result === "pass").length;
+  // One picture per step in the after window, and the bar's count is of those pictures.
+  assert.equal(fs.readdirSync(path.join(s.dir, "v")).filter((f) => f.startsWith("after-")).length, shown);
+  assert.match(html, new RegExp(`<span class="tally">Fixed · ${passing} of ${shown} passed</span>`));
 });
 
 const ask = (routes: ReturnType<typeof watchRoutes>) => async (p: string, method = "GET", payload: unknown = {}) => {
@@ -283,7 +332,7 @@ test("each window marks its own lines: what is new after, what is gone before, a
   assert.deepEqual(m.spot.after!.bright, m.after[1]);
   assert.ok(m.spot.after!.zoom.width < m.after[1].width && m.spot.after!.zoom.y >= 0.45 - 0.001, "the zoom is on the new row's own lines");
   assert.deepEqual(m.spot.before!.bright, gap);
-  assert.match(fs.readFileSync(path.join(import.meta.dirname, "..", "src", "watch", "fix-share.ts"), "utf8"), /t\.textContent = 'Missing here'/, "the line says what it is");
+  assert.match(fs.readFileSync(path.join(import.meta.dirname, "..", "src", "watch", "fix-share.ts"), "utf8"), /m\.gap \? 'Missing'/, "the place says what it is, in the caption");
   // Padded, never into the line above: the count's box stops short of the heading.
   const count = m.after[0];
   assert.ok(count.y > 0.15 + 0.03 && count.y < 0.2, "padded outwards, but not as far as the heading");
@@ -308,6 +357,24 @@ test("a press is shown where it happened, on the picture of the screen it happen
   const scrolled = { ...one, scroll: { x: 0, y: 0 } } as StepRecord;
   const later = step(2, "", [press(0.5, 0.3, "http://a/one", { scroll: { x: 0, y: 0.4 } }), press(0.5, 0.8, "http://a/one", { scroll: { x: 0, y: 0.4 } })]);
   assert.deepEqual(actsOn(later, [scrolled, later], [snap(1, false)]), [{ x: 0.5, y: 0.7, click: true }]);
+});
+
+test("Sessions show one project at a time: only the chosen project's sessions", async () => {
+  const root = workspace();
+  fs.mkdirSync(path.join(root, "watch", "cafe"), { recursive: true });
+  fs.writeFileSync(path.join(root, "watch", "cafe", "orders.mjs"), "export const title = 'See the orders';\nexport default async () => {};\n");
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "pass"]);
+  // A session of the other project's test.
+  const dir = path.join(out(root), "watch", "orders-1");
+  fs.mkdirSync(dir, { recursive: true });
+  writeSteps(dir, []);
+  writeMeta(dir, { id: "orders-1", title: "See the orders", startedAt: "2026-12-21T10:00:00.000Z", endedAt: "2026-12-21T10:00:05.000Z", video: null, journey: "orders.mjs" });
+  writeRun(root, { journey: "orders", title: "See the orders", at: "2026-12-21T10:00:00.000Z", session: "orders-1", dir, status: "unchanged", scheduled: false, error: null, steps: 0, changes: [] });
+  const routes = watchRoutes({ root, outRoot: () => out(root), token: "t", activity: () => {} });
+  const ids = async (q: string) => ((await ask(routes)("/api/watch/sessions" + q)).json as { id: string }[]).map((x) => x.id).sort();
+  assert.deepEqual(await ids("?project=shop"), ["book-1"], "the shop's sessions only");
+  assert.deepEqual(await ids("?project=cafe"), ["orders-1"]);
+  assert.deepEqual(await ids(""), ["book-1", "orders-1"], "with no project named, every session, as before");
 });
 
 test("an outage is no before: Share offers no fix when the app was only down, and the page finds no before in it", async () => {
@@ -449,8 +516,8 @@ test("the page works from disk and over http: pictures load, nothing outside is 
       await page.keyboard.press("Escape");
       // Play goes through both runs from the start; Pause while it plays; only a run to its end earns Replay.
       // Slow enough to follow, measured: a step holds about 3.8 s; the step where the runs differ, 6 s.
-      // One line under both windows says what the step shows, and the clock counts the whole of Play.
-      assert.match((await page.textContent("#caption"))!, /^Save the booking: before the fix, the new booking is not in the list; after it, saved and listed\.$/);
+      // One line under both windows says what the outlines mark, and the clock counts the whole of Play.
+      assert.match((await page.textContent("#caption"))!, /^Before: the booking is missing from the list\. After: it’s there, new\.$/);
       assert.match((await page.textContent("#clock"))!, /^\d:\d\d \/ \d:\d\d$/);
       const cam = await page.$eval("#afterZoom", (e) => (e as HTMLElement).style.transform);
       await page.click("#play");
@@ -540,4 +607,20 @@ test("the line under the headline says what was wrong in the test's own words, n
   const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
   assert.equal(s.view.line, "Before the fix: the new booking is not in the list. After it: saved and listed.");
   assert.doesNotMatch(s.view.line ?? "", /coming up|Maya/);
+});
+
+test("a fix followed by two runs that look different: the before is the run that failed, not the one that looks the same as now", () => {
+  // Found in the 0.24 check: fail, fix (looks different from the normal), run again (still different) — the page
+  // said there was no run from before the fix, and Share offered no fix at all.
+  const root = workspace();
+  run(root, "book-1", "2026-12-20T10:00:00.000Z", ["pass", "fail"]);
+  run(root, "book-2", "2026-12-21T10:00:00.000Z", ["pass", "pass"], { status: "changed" });
+  run(root, "book-3", "2026-12-22T10:00:00.000Z", ["pass", "pass"], { status: "changed" });
+  const runs = fixRuns(root, out(root), "book");
+  assert.equal(runs.before?.session, "book-2");
+  assert.equal(runs.failedBefore?.session, "book-1");
+  const s = buildFixShare({ root, outRoot: out(root), journey: "book" });
+  assert.equal(s.view.before?.session, "book-1");
+  assert.notEqual(s.view.sub, NO_BEFORE);
+  assert.deepEqual(fixesIn(root, out(root), ["book"]).map((f) => f.journey), ["book"]);
 });

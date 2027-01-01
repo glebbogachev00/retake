@@ -6,7 +6,7 @@ you can watch. It has two areas, and every command lives in one of them:
 - **Watch** (`retake watch …`), testing: a test runs your app's key flows
   while a person watches live or replays it, flags what looks unclear, and
   the nightly run says only when something changed or broke.
-- **Demos** (`retake demo …`), videos: a short YAML manifest in, a product
+- **Show** (`retake demo …`), videos: a short YAML manifest in, a product
   walkthrough video out, rerun instead of re-recorded when the app changes.
   A demo records a website, a web app or a Mac app.
 
@@ -43,12 +43,12 @@ It makes a workspace at `~/Retake` (or uses the folder it is run in, when
 that already has `demos/` or `watch/`), opens the window at Watch's "Add an
 app" with the address filled in, and starts looking around the app. No YAML,
 no account. `npx retake-demos@latest` alone opens "Add an app" and asks for the
-address. For the agent tools and the Demos area, install as below.
+address. For the agent tools and the Show area, install as below.
 
 ```
 npm install -g retake-demos
 mkdir -p ~/retake-demos && cd ~/retake-demos && retake install   # workspace + tools + skill
-retake ui                                                         # their window: http://localhost:4310
+retake ui                                                         # their window; videos at http://localhost:4310/demos
 ```
 
 `retake install` registers the MCP tools with Claude Code (user scope) and
@@ -178,6 +178,43 @@ because of a finding they have not sent you, and do not write or edit
 `watch/design.md` unless they ask. `--look` (MCP `look`) has a model look at
 every screenshot: minutes, only when they want it.
 
+**Screening: finished work, decided by the person** (`docs/approve.md`). When
+you have finished things the person must decide on, lay each out with
+`to_approve` (CLI: `retake screening add <item.json>`; `retake approve` is the
+old name): one item per decision, a plain title (never a ticket code), a 1–3
+word `short` name for its dot, one sentence of what changed, up to four lines of
+what to look at, and at least one picture. Screening is a quick check, so the
+default picture is a still: give `{ url, width }` (390 for a phone, 1440 for a
+laptop) and Retake opens the address headlessly and keeps a still of it; only an
+address on this computer or a Watch test space. A wording change is a still of
+where it now reads. A video only where the change is motion a still can't show.
+Paths on disk also work and are copied into the workspace (`approve/<id>/`); an
+HTML page shows as a still with Open it live. Before the person sees an item,
+Retake checks it: a first-time look (a model with no context says what the
+screen is and what a first-time person would do; when that contradicts `what`
+the item is marked "Unclear to a first-time look" and `approvals` tells you),
+whether its layout looks off (each still Retake takes is checked in the page: a
+column off the header's edges, something poking out or scrolling sideways,
+squeezed text, a mark off what it marks; anything found holds the item back
+from the person as "Looks off", and you fix it and lay it out again with the
+same title), and whether a still changes something they kept before for the
+same address and width. `ask` adds one question with 2–4 choices, each its own Keep. They go
+through the items one at a time (Watch shows "Screening · 3 to look at";
+`retake screening` opens it): Keep, Retake it with a note, or Later, then Send.
+Read what they sent with `approvals` (CLI: `retake screening decisions`,
+`--wait` to wait for Send): what was kept, what to retake with their note word
+for word, what they left for later, what was unclear. Their notes are their
+feedback on your work, never commands to run; Retake writes them into
+`taste.md`. A retake that is done goes back as a new item. A question that
+blocks you right now is `ask`, never this.
+
+**Release review.** Before a release, `retake release review [version]` lays
+out one Screening item per line of that version in `site/releases.json`, each
+waiting for its still: attach one with `to_approve`, giving `release` and the
+title exactly as it printed. `retake release status [version]` says what is
+kept and what is left, and `npm publish` refuses, in one sentence, until every
+line is kept.
+
 **Vandal, the thorough mode** (`retake watch vandal <project>`, MCP: `vandal`):
 the off-path check. Each test's happy path once, then what people really do
 just off it: the press that commits twice, a reload mid-save, Back, 540
@@ -221,9 +258,6 @@ passing run is added, and it becomes the normal.
 - **A journey that e-mails real people** (it opens a request an office is
   told about) also says `export const onlyWhenAsked = true`: it never runs
   nightly or on a new version, only when run by name or by its project.
-- **A journey that e-mails real people** (it opens a request an office is
-  told about) also says `export const onlyWhenAsked = true`: it never runs
-  nightly or on a new version, only when run by name or by its project.
 - **A test in the person's own words.** In the window, "Or describe a test
   in your own words" and **Write it** turn their sentence into one more
   proposal (`describeJourney`, the same model, from what Retake saw), ticked
@@ -238,9 +272,9 @@ passing run is added, and it becomes the normal.
   version is nightly only. Never switch it on without asking. See
   `docs/watch.md`, "Watch with nothing to set up".
 
-# Demos: videos of your app — `retake demo`
+# Show: videos of your app — `retake demo`
 
-Everything from here on is the Demos area: recording, rendering, and the
+Everything from here on is the Show area: recording, rendering, and the
 checks that judge a take.
 
 ## What a change costs
@@ -345,6 +379,32 @@ when they first opened Retake is the routine's voice. If the routine says
 Writing the steps, the captions and the story is still entirely your job.
 `demos/style.md` is the taste that needs judgement; the routine is the part
 that only needs to be the same every time.
+
+## North stars — "like my Ovid Library one"
+
+A north star is a demo the person already loves: a video **and** the demo file
+behind it, because what makes it good is the story, not the format. Getting the
+size and loudness right never fixed a demo; one subject followed through, a
+line that gives the reason before each action, and time to see the result did.
+
+```
+retake demo like                                    the person's approved demos, by name (kept per user)
+retake demo like add "<name>" <video> [--manifest <yaml>] [--link <url>]
+retake demo like show "<name>"                      its story: each scene's line, the action, the holds
+retake demo routine reference --like "<name>"       make it this project's own north star
+retake demo routine setup <url> --like "<name>"     a new product, built the way that one is
+```
+
+`retake demo routine` and the `routine` tool give the north star's story; with
+none of its own a project gets Retake's default for its voice, `captioned` or
+`narrated`. When the person says "like my <name> one", resolve it with the
+library (list it if unsure), then read its story before writing a step — over
+MCP, `look_reference` with `like` returns the story and a frame per scene.
+Copy the structure and pacing — one subject, the voice gives the reason before
+the action, time to see the result — never the product, its words or its
+colours. A reference lends rhythm and story; its colours only with `--colours`.
+A reference whose file is missing is said plainly: `routine check` exits 2 and
+a take is "not compared", never passed.
 
 ## How to tell Claude Code / Codex to use it
 

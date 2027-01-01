@@ -1,4 +1,4 @@
-/* Retake's own look, shared by both areas of the window (Watch and Demos).
+/* Retake's own look, shared by both areas of the window (Watch, Show and Prototype).
    It is the landing page's (site/landing.css, site/split.css): warm paper
    and ink, an amber accent, the REC red, small monospace labels in brackets,
    fine lines between sections, and pictures in soft-shadowed windows.
@@ -15,6 +15,10 @@
   --shadow-sm:0 10px 32px -22px rgba(48,40,25,.30);
   --sans:-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --mono:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --cond:"Avenir Next Condensed", "DIN Condensed", "Arial Narrow", var(--sans);
+  /* film stock and the spec plate (a run's takes on a contact sheet, its numbers on a plate) */
+  --film:#1e1f1b; --film-frame:#2a2b26; --film-ink:#f3f2ea; --film-muted:#a6a59a; --film-faint:#64635a;
+  --film-rule:rgba(255,255,255,.16); --film-fail:#f0735a; --film-chg:#e8b04b; --film-pass:#a3ba89; --hole:var(--paper); --plate-edge:var(--ink);
   color-scheme: light dark;
 }
 /* Dark: the Mac's choice, unless the window's theme button says otherwise
@@ -28,6 +32,8 @@
     --rec:#e66a52; --pass:#a3ba89; --pass-soft:#232a1c; --fail:#f08b75; --fail-soft:#33201b;
     --shadow:0 1px 0 rgba(0,0,0,.2), 0 30px 70px -30px rgba(0,0,0,.75);
     --shadow-sm:0 10px 32px -20px rgba(0,0,0,.7);
+      /* dark: the stock darker than the page, and the light coming through its holes */
+      --film:#0c0c0a; --film-frame:#1a1a17; --film-ink:#ecebe3; --film-muted:#a19f94; --film-faint:#5a5950; --film-rule:rgba(255,255,255,.12); --hole:#64625a; --plate-edge:#3e3d36;
   }
 }
 :root[data-theme="dark"] {
@@ -38,6 +44,8 @@
     --rec:#e66a52; --pass:#a3ba89; --pass-soft:#232a1c; --fail:#f08b75; --fail-soft:#33201b;
     --shadow:0 1px 0 rgba(0,0,0,.2), 0 30px 70px -30px rgba(0,0,0,.75);
     --shadow-sm:0 10px 32px -20px rgba(0,0,0,.7);
+    /* dark: the stock darker than the page, and the light coming through its holes */
+    --film:#0c0c0a; --film-frame:#1a1a17; --film-ink:#ecebe3; --film-muted:#a19f94; --film-faint:#5a5950; --film-rule:rgba(255,255,255,.12); --hole:#64625a; --plate-edge:#3e3d36;
 }
 :root[data-theme="light"] { color-scheme:light; }
 :root[data-theme="dark"] { color-scheme:dark; }
@@ -45,23 +53,28 @@
 /* What is hidden stays hidden, whatever its own display says. */
 [hidden] { display:none !important; }
 
-/* ---------- the header: the mark, and the two areas ----------
-   It holds still while the page under it changes. */
-.rt-top { position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:30px; height:58px; padding:0 24px; background:var(--paper); border-bottom:1px solid var(--line); font-family:var(--sans); }
-.rt-brand { display:inline-flex; align-items:center; gap:10px; font-size:18px; font-weight:650; letter-spacing:-.6px; color:var(--ink); text-decoration:none; flex:none; }
-.rt-mark { display:block; flex:none; border-radius:7px; }
-.rt-mark .tile { fill:#1a1c1e; }
-.rt-mark .take { fill:#eceee9; }
-.rt-mark .keep { fill:#e8b04b; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rt-mark { box-shadow:0 0 0 1px var(--line-dark); } }
-:root[data-theme="dark"] .rt-mark { box-shadow:0 0 0 1px var(--line-dark); }
-.rt-areas { display:flex; align-self:stretch; gap:26px; font-size:13px; }
+/* ---------- the header: the mark, and the areas ----------
+   One header for the whole window, as on a spec sheet: an ink rule under it, the areas and the page's own links in
+   monospace capitals, the current area underlined in amber. It holds still while the page under it changes. */
+.rt-top { position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:30px; height:60px; padding:0 24px; background:var(--paper); border-bottom:1.5px solid var(--ink); font-family:var(--sans); }
+.rt-brand { display:inline-flex; align-items:center; gap:10px; color:var(--ink); text-decoration:none; flex:none; }
+/* Retake's logo (31 Dec 2026): Focus point, four ink brackets and an amber point; the name in condensed capitals. */
+.rt-mark { display:block; flex:none; color:var(--ink); }
+.rt-mark .i { fill:currentColor; }
+.rt-mark .a { fill:var(--amber); }
+.rt-word { font:800 19px/1 "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", var(--sans); letter-spacing:.05em; text-transform:uppercase; transform:translateY(1px); }
+/* The bracketed name, where the name stands alone: [ RETAKE ], its closing corner amber. */
+.rt-bracketed { position:relative; display:inline-flex; align-items:center; padding:6px 14px; color:var(--ink); font:800 19px/1 "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", var(--sans); letter-spacing:.05em; text-transform:uppercase; }
+.rt-bracketed .b { position:absolute; width:9px; height:9px; border:0 solid var(--ink); }
+.rt-bracketed .b.l { left:0; top:0; border-width:3px 0 0 3px; }
+.rt-bracketed .b.r { right:0; bottom:0; border-width:0 3px 3px 0; border-color:var(--amber); }
+.rt-areas { display:flex; align-self:stretch; gap:26px; font:500 11.5px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
 .rt-areas a { display:flex; align-items:center; color:var(--muted); text-decoration:none; border-bottom:2px solid transparent; margin-bottom:-1px; padding-top:2px; }
 .rt-areas a:hover { color:var(--ink); }
-.rt-areas a[aria-current="page"] { color:var(--ink); border-bottom-color:var(--amber); }
+.rt-areas a[aria-current="page"] { color:var(--ink); border-bottom:3px solid var(--amber); }
 .rt-areas[hidden] { display:none; }
 .rt-sp { flex:1; }
-@media (max-width: 520px) { .rt-top { gap:20px; padding:0 16px; height:54px; } .rt-brand { font-size:17px; } .rt-areas { gap:20px; } }
+@media (max-width: 520px) { .rt-top { gap:20px; padding:0 16px; } .rt-areas { gap:20px; } }
 
 /* ---------- labels: small monospace, in brackets ---------- */
 .rt-label { font:10.5px/1.6 var(--mono); letter-spacing:.07em; text-transform:uppercase; color:var(--muted); white-space:nowrap; }
@@ -105,7 +118,7 @@
 /* ---------- the project switcher: "Capture ▾" ---------- */
 #proj { position:relative; display:flex; align-items:center; }
 #proj:empty { display:none; }
-.rt-proj { display:inline-flex; align-items:center; gap:6px; font:600 14px var(--sans); color:var(--ink); background:none; border:1px solid transparent; border-radius:6px; padding:6px 8px; margin-left:-8px; white-space:nowrap; }
+.rt-proj { display:inline-flex; align-items:center; gap:6px; font:650 15px var(--sans); color:var(--ink); background:none; border:1px solid transparent; border-radius:6px; padding:6px 8px; margin-left:-8px; white-space:nowrap; }
 button.rt-proj { cursor:pointer; }
 button.rt-proj:hover, button.rt-proj[aria-expanded="true"] { border-color:var(--line-dark); background:var(--panel); }
 .rt-caret { font-size:10px; color:var(--muted); }
@@ -121,6 +134,8 @@ button.rt-proj:hover, button.rt-proj[aria-expanded="true"] { border-color:var(--
 /* ---------- the areas on a phone: Watch's second row (nav.subnav) ----------
    Three areas and the row's own links fit at 390 with a little less between them; a narrower phone
    wraps the row rather than scrolling it sideways. Nothing in it is dropped. */
+nav.subnav a, nav.subnav button { font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+nav.subnav { border-bottom:1.5px solid var(--ink); }
 @media (max-width: 760px) { nav.subnav { flex-wrap:wrap; row-gap:8px; } }
 
 
@@ -133,14 +148,17 @@ button.rt-proj:hover, button.rt-proj[aria-expanded="true"] { border-color:var(--
   body.rt-rowed .rt-top { gap:12px; }
   .rt-tabs:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px 16px; padding:10px 16px; font-size:13px; border-bottom:1px solid var(--line); background:var(--paper); }
   .rt-tabs a, .rt-tabs button { color:var(--muted); text-decoration:none; background:none; border:0; padding:0; font:inherit; cursor:pointer; }
+  /* the same row as Watch's: the areas in monospace capitals over the ink rule */
+  .rt-tabs:not([hidden]) { border-bottom:1.5px solid var(--ink); }
+  .rt-tabs a, .rt-tabs button { font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
   .rt-tabs .rt-sp { flex:1; }
   .rt-morew { position:relative; display:inline-flex; }
   .rt-more { display:inline-flex; align-items:center; gap:5px; }
   .rt-more[aria-expanded="true"] { color:var(--ink); }
   .rt-morew .rt-menu { left:auto; right:-6px; top:calc(100% + 10px); }
-  .rt-morew .rt-menu > button { color:var(--ink); font-size:14px; padding:8px 10px; }
+  .rt-morew .rt-menu > button { color:var(--ink); font:14px var(--sans); letter-spacing:0; text-transform:none; padding:8px 10px; }
   body.rt-rowed .rt-top [data-rt-row] { display:none; }
-  .rt-tabs a[aria-current="page"] { color:var(--ink); font-weight:600; }
+  .rt-tabs a[aria-current="page"] { color:var(--ink); }
   .rt-tabs a[hidden] { display:none; }
 }
 
@@ -148,7 +166,8 @@ button.rt-proj:hover, button.rt-proj[aria-expanded="true"] { border-color:var(--
    Share, Sessions and Activity) stays one line, as every other page's does. */
 @media (max-width: 430px) {
   nav.subnav, .rt-tabs:not([hidden]) { gap:8px 10px; }
-  nav.subnav a, nav.subnav button, nav.subnav span, .rt-tabs a, .rt-tabs button { font-size:12.5px; }
+  nav.subnav span { font-size:12.5px; }
+  nav.subnav a, nav.subnav button, .rt-tabs a, .rt-tabs button { font-size:10px; letter-spacing:.03em; }
 }
 
 /* ---------- Retake itself: one line under the header, at most one at a time ----------
@@ -164,3 +183,168 @@ button.rt-proj:hover, button.rt-proj[aria-expanded="true"] { border-color:var(--
 .rt-self-lines dt { color:var(--muted); }
 .rt-self-lines dd { margin:0; overflow-wrap:anywhere; }
 @media (max-width: 520px) { .rt-self { padding:9px 16px; } }
+
+/* ---------- the stamp: a real verdict, in one ink, a little crooked ----------
+   Broke in red, Looks different in amber, Fixed in green, All passed in ink; the bold name and a plain line go under it.
+   No stamp where there is no verdict. */
+.rt-stamp { --stamp-ink:var(--ink); order:-2; display:inline-flex; justify-self:start; width:max-content; flex-direction:column; align-items:center; margin:0 0 18px 2px; padding:8px 14px 7px; color:var(--stamp-ink); border:2.5px solid var(--stamp-ink); outline:1.25px solid var(--stamp-ink); outline-offset:2.5px; border-radius:5px; font:800 22px/0.95 var(--cond); letter-spacing:.07em; text-transform:uppercase; transform:rotate(-3.5deg); opacity:.9; mix-blend-mode:multiply; pointer-events:none; }
+
+.rt-stamp.broke { --stamp-ink:var(--fail); }
+.rt-stamp.different { --stamp-ink:var(--amber-ink); }
+.rt-stamp.fixed { --stamp-ink:var(--pass); }
+/* An app that wasn't running is no verdict on its tests: the stamp in plain ink, never red. */
+.rt-stamp.down { --stamp-ink:var(--ink); }
+/* a run going: no verdict to stamp yet, only its label, pulsing while the run really goes */
+.rt-checking { align-self:flex-start; margin:0 0 16px; padding:5px 10px 4px; border:1.5px solid var(--amber-ink); border-radius:4px; color:var(--amber-ink); font:700 11px/1 var(--mono); letter-spacing:.16em; text-transform:uppercase; animation:rt-pulse 1.6s ease-in-out infinite; }
+@keyframes rt-pulse { 50% { opacity:.4; } }
+@media (prefers-reduced-motion: reduce) { .rt-checking { animation:none; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rt-stamp { mix-blend-mode:normal; } }
+:root[data-theme="dark"] .rt-stamp { mix-blend-mode:normal; }
+
+/* ---------- the plate: the numbers about a run, read in one look ----------
+   A band saying what it is about and when, one big reading, a bar with a segment per item where that helps, and a
+   leader line from what needs you to its name, as a product sheet draws a line from each part to its name. Never a
+   table of counts. */
+.rt-plate { border:1.5px solid var(--plate-edge); border-radius:6px; background:var(--panel); overflow:hidden; }
+.rt-plate-band { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:9px 16px; background:var(--film); color:var(--film-muted); font:500 11px/1.4 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.rt-plate-band b { color:var(--film-ink); font-weight:700; }
+/* the reading: one big number and what it counts */
+.rt-read { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; padding:18px 16px 4px; }
+.rt-read b { font:800 64px/.9 var(--cond); letter-spacing:-.01em; color:var(--ink); font-variant-numeric:tabular-nums; }
+.rt-read span { font:700 19px/1 var(--cond); letter-spacing:.08em; text-transform:uppercase; color:var(--ink); }
+.rt-read em { margin-left:auto; font:700 13px/1 var(--mono); font-style:normal; letter-spacing:.1em; text-transform:uppercase; }
+.rt-read em.broke { color:var(--fail); }
+.rt-read em.chg { color:var(--amber-ink); }
+/* the run: one segment per test, in the run's order */
+.rt-segs { display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); gap:4px; margin:14px 16px 0; }
+.rt-seg { height:16px; border-radius:2px; background:var(--ink); }
+.rt-seg.broke { background:var(--fail); }
+.rt-seg.chg { background:repeating-linear-gradient(135deg, var(--amber) 0 5px, transparent 5px 9px); box-shadow:inset 0 0 0 1.5px var(--amber); }
+.rt-seg.fixed { background:var(--pass); }
+.rt-seg.none { background:none; box-shadow:inset 0 0 0 1.5px var(--line-dark); }
+/* not checked: hollow, in ink, because its app wasn't running */
+.rt-seg.down { background:none; box-shadow:inset 0 0 0 1.5px var(--ink); opacity:.55; }
+.rt-seg.going { background:none; box-shadow:inset 0 0 0 2px var(--amber); animation:rt-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .rt-seg.going { animation:none; } }
+/* the lines: from the segment down to its name and what happened */
+.rt-calls { position:relative; height:calc(var(--rows, 1) * 26px + 14px); margin:0 16px; }
+.rt-call { --c:var(--muted); position:absolute; top:calc(14px + var(--row, 0) * 26px); left:var(--x); max-width:calc(100% - var(--x)); padding-left:12px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:13.5px; line-height:18px; color:var(--muted); }
+.rt-call.right { left:auto; right:calc(100% - var(--x)); max-width:var(--x); padding:0 12px 0 0; text-align:right; }
+.rt-call b { color:var(--ink); font-weight:650; }
+.rt-call.broke { --c:var(--fail); }
+.rt-call.chg, .rt-call.going { --c:var(--amber); }
+.rt-call.fixed { --c:var(--pass); }
+/* the line is drawn in the box under the bar, from the segment's middle down to the label */
+.rt-lead { position:absolute; top:0; left:var(--x); width:1.5px; height:calc(14px + var(--row, 0) * 26px + 9px); margin-left:-.75px; background:var(--c); }
+.rt-lead::after { content:""; position:absolute; left:-2.25px; bottom:-3px; width:6px; height:6px; border-radius:50%; background:var(--c); }
+.rt-lead.broke { --c:var(--fail); }
+.rt-lead.chg, .rt-lead.going { --c:var(--amber); }
+.rt-lead.fixed { --c:var(--pass); }
+.rt-call { left:calc(var(--x) + 4px); }
+.rt-call.right { right:calc(100% - var(--x) + 4px); }
+.rt-plate-foot { padding:14px 16px 0; font:500 12px/1.5 var(--mono); letter-spacing:.02em; color:var(--muted); }
+.rt-plate.all-passed .rt-segs { display:none; }
+/* The names of what needs you, each under its own segment; a single line under the bar when segments are narrow. */
+.rt-names { display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); gap:4px; margin:10px 16px 0; }
+.rt-name { min-width:0; font-size:13px; font-weight:650; line-height:1.3; color:var(--ink); overflow-wrap:break-word; }
+.rt-name.broke { color:var(--fail); } .rt-name.chg, .rt-name.going { color:var(--amber-ink); } .rt-name.fixed { color:var(--pass); }
+.rt-names.list { display:flex; flex-wrap:wrap; gap:4px 16px; }
+.rt-names.list .rt-name { grid-column:auto !important; display:inline-flex; align-items:center; gap:7px; white-space:nowrap; }
+.rt-names.list .rt-name::before { content:""; width:8px; height:8px; border-radius:2px; background:currentColor; }
+.rt-plate.all-passed .rt-read { padding-bottom:0; }
+
+/* ---------- film: a collection of runs, takes, videos or screens, as a contact sheet ----------
+   Each row a strip: every frame carries its own piece of the film and the sprocket holes along its top and bottom
+   edge, so frames side by side are one strip at any width, and the rows lie on the page like strips on a contact
+   sheet. Under each picture its name and its specs, printed on the film's edge in monospace. On a dark page the film
+   is darker than the page and light comes through its holes. Film only for things that really are takes, runs,
+   videos or screens. */
+.rt-film { display:grid; grid-template-columns:repeat(var(--per, 3), minmax(0,1fr)); column-gap:0; row-gap:20px; padding:16px 0 4px; }
+.rt-frame { position:relative; display:flex; flex-direction:column; gap:12px; min-width:0; padding:30px 12px; background:var(--film); color:var(--film-ink); text-decoration:none; font-family:var(--sans); text-align:left; border:0; cursor:pointer; }
+.rt-frame::before, .rt-frame::after {
+  content:""; position:absolute; left:0; right:0; height:9px; background:var(--hole); pointer-events:none;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px round no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px round no-repeat; }
+.rt-frame::before { top:10px; }
+.rt-frame::after { bottom:10px; }
+/* the picture, a hair inside the film; what broke is ringed red, what looks different amber; it grows a little on a hover */
+.rt-pic { position:relative; display:block; aspect-ratio:16/10; border-radius:3px; overflow:hidden; background:var(--film-frame); transition:transform .2s ease; }
+.rt-pic > img, .rt-pic > video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center top; display:block; }
+.rt-frame:hover .rt-pic, .rt-frame:focus-visible .rt-pic { transform:scale(1.05); z-index:1; }
+@media (prefers-reduced-motion: reduce) { .rt-pic { transition:none; } .rt-frame:hover .rt-pic, .rt-frame:focus-visible .rt-pic { transform:none; } }
+.rt-frame.fail .rt-pic { box-shadow:0 0 0 2px var(--film-fail); }
+.rt-frame.chg .rt-pic { outline:1.5px dashed var(--film-chg); outline-offset:3px; }
+.rt-frame.pass .rt-pic { box-shadow:0 0 0 2px var(--film-pass); }
+.rt-frame.kept .rt-pic { box-shadow:0 0 0 2px var(--amber); }
+.rt-frame:focus-visible { outline:2px solid var(--amber); outline-offset:2px; }
+.rt-name { font-size:15px; font-weight:700; line-height:1.3; letter-spacing:-.015em; color:var(--film-ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rt-about { margin-top:-8px; font-size:12.5px; line-height:1.4; color:var(--film-muted); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.rt-about:empty { display:none; }
+.rt-specs { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; margin-top:auto; padding-top:8px; border-top:1px dashed var(--film-rule); font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--film-muted); }
+.rt-specs > * + *::before { content:"·"; margin-right:8px; color:var(--film-faint); }
+.rt-specs .ink, .rt-specs > :first-child { color:var(--film-ink); }
+.rt-specs .fail { color:var(--film-fail); font-weight:700; }
+.rt-specs .chg, .rt-specs .now { color:var(--film-chg); }
+.rt-specs .pass { color:var(--film-pass); }
+/* units stay lowercase in the capitals: 35 s, 6 steps */
+.rt-specs .u { text-transform:none; letter-spacing:.02em; }
+/* a picture-less take: a quiet tile on the film, its mark in the middle */
+.rt-pic.blank { display:grid; place-items:center; color:var(--film-muted); font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+/* the strip runs down a phone, one frame under the other, its holes along the sides */
+@media (max-width: 600px) {
+  .rt-film { grid-template-columns:1fr; row-gap:0; }
+  .rt-frame { padding:18px 34px; }
+  .rt-frame::before, .rt-frame::after { top:0; bottom:0; left:auto; right:auto; width:9px; height:auto; -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='22'%3E%3Crect y='5' width='9' height='12' rx='2.2'/%3E%3C/svg%3E"); mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='22'%3E%3Crect y='5' width='9' height='12' rx='2.2'/%3E%3C/svg%3E"); -webkit-mask-size:9px 22px; mask-size:9px 22px; -webkit-mask-repeat:no-repeat round; mask-repeat:no-repeat round; }
+  .rt-frame::before { left:12px; }
+  .rt-frame::after { right:12px; }
+  .rt-frame:first-child { border-radius:4px 4px 0 0; }
+  .rt-frame:last-child { border-radius:0 0 4px 4px; }
+  .rt-frame:only-child { border-radius:4px; }
+}
+/* a strip that stays two frames across on a phone (sessions, a run's tests): its holes along the top and bottom */
+@media (max-width: 600px) {
+  .rt-film.pair { grid-template-columns:repeat(2, minmax(0,1fr)); row-gap:14px; }
+  .rt-film.pair .rt-frame { padding:24px 8px; gap:8px; border-radius:0; }
+  .rt-film.pair .rt-frame::before, .rt-film.pair .rt-frame::after { left:0; right:0; top:auto; bottom:auto; width:auto; height:7px;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='7'%3E%3Crect x='4' width='8' height='7' rx='1.8'/%3E%3C/svg%3E") 0 0 / 16px 7px round no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='7'%3E%3Crect x='4' width='8' height='7' rx='1.8'/%3E%3C/svg%3E") 0 0 / 16px 7px round no-repeat; }
+  .rt-film.pair .rt-frame::before { top:8px; }
+  .rt-film.pair .rt-frame::after { bottom:8px; }
+  .rt-film.pair .rt-name { font-size:13px; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .rt-film.pair .rt-specs { font-size:9.5px; letter-spacing:.05em; }
+}
+
+/* ---------- peaking: the one move on a screen, ringed in amber as a camera outlines what is in focus ---------- */
+.rt-btn.go { box-shadow:0 0 0 3px var(--paper), 0 0 0 5.5px var(--amber); }
+.rt-btn.go.calm { box-shadow:none; }
+
+/* ---------- a label, where one is truly needed: monospace capitals in brackets ---------- */
+.rt-k { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+.rt-k::before { content:"[ "; color:var(--faint); }
+.rt-k::after { content:" ]"; color:var(--faint); }
+
+/* ---------- one column for the whole window ----------
+   Every page's content starts at the header's left edge, in one column: at most 1200px, 24px from the window's edge
+   (16px on a phone). The header's ink rule runs the window's width; its content sits in the column. Headings, text,
+   plates and buttons start at the column's left edge; only a picture is centred, inside its own frame. */
+:root { --col-max:1200px; --col-gap:24px; --col-edge:max(var(--col-gap), calc((100% - var(--col-max)) / 2)); }
+@media (max-width: 600px) { :root { --col-gap:16px; } }
+body .rt-top, body nav.subnav, body .rt-tabs:not([hidden]), body .rt-self { padding-left:max(var(--col-gap), calc((100% - var(--col-max)) / 2)); padding-right:max(var(--col-gap), calc((100% - var(--col-max)) / 2)); }
+
+/* Screening · N: what waits for you, from every page (brand.js) */
+.rt-screening { flex:none; display:inline-flex; align-items:center; height:28px; padding:0 11px; border-radius:4px; background:var(--amber); color:#1a1c1e; font:700 11px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; text-decoration:none; white-space:nowrap; }
+.rt-screening:hover { background:color-mix(in srgb, var(--amber) 86%, #fff); }
+.rt-screening:focus-visible { outline:2px solid var(--amber-ink); outline-offset:3px; }
+
+/* ---------- the focus brackets: how Retake points at something ----------
+   Four corner brackets round a box, like a camera's focus frame: amber for what to look at, red for what broke.
+   They lock on from a little outside, once (~160ms); with reduced motion they are simply there. Placed over a
+   picture by brand.js (retakeFocus), in the picture's own coordinates, scaled to the size it is shown at. */
+/* (The brackets themselves are RetakeMotion's .rm-focus, src/ui/motion.js: one look in the window, the shared pages and the videos.) */
+
+/* ---------- the line under the header: a hairline that fades out at both ends ----------
+   Kept 31 Dec (Prototype round cb24a3e68e8b, Hairline). Under the header and under a phone's second row. */
+.rt-top, nav.subnav, .rt-tabs:not([hidden]) { border-bottom-color:transparent; }
+nav.subnav, .rt-tabs:not([hidden]) { position:relative; }
+.rt-top::after, nav.subnav::after, .rt-tabs:not([hidden])::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:1px; pointer-events:none;
+  background:linear-gradient(90deg, transparent, var(--line-dark) 14%, var(--line-dark) 86%, transparent); }

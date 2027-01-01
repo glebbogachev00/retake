@@ -124,7 +124,7 @@ test("Undo takes a note back: the flag is gone; one already sent to be fixed sta
 
 const browser = await chromium.launch({ headless: true });
 test.after(() => browser.close());
-const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
 const serveWindow = (api: (u: URL) => unknown) => async (route: Route) => {
   const u = new URL(route.request().url());
   if (files[u.pathname]) return route.fulfill({ contentType: files[u.pathname][0], body: files[u.pathname][1] });
@@ -165,7 +165,8 @@ test("a journey that changed: one sentence, That’s expected and Tell your agen
   await page.waitForSelector("#expected");
   assert.equal(await page.textContent("h1"), "Book a room");
   assert.equal(await page.textContent(".card .cw"), "One thing looks different: on the page, “Included in your plan” now reads “£40 an hour”.");
-  assert.equal(await page.textContent(".fhead .kind"), "Looks different · step 2");
+  assert.equal(await page.textContent(".fhead .rt-stamp"), "Looks different", "the verdict, stamped");
+  assert.equal(await page.textContent(".fhead .kind"), "Step 2", "where, under the name");
   assert.deepEqual(await page.$$eval("#act button", (bs) => bs.map((b) => b.textContent)), ["That’s expected", "Tell your agent"]);
   for (const gone of ["img", "video", "#nextJourney", "text=Also changed", "text=Open the session", "text=Share"]) assert.equal(await page.locator(`main >> ${gone}`).count(), 0, `no ${gone} on the page`);
   assert.equal(await page.locator("#showme").count(), 0, "no close-up to show: no Show me");

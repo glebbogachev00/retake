@@ -2,6 +2,31 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.24.0",
+      "date": "2027-01-01",
+      "headline": "Screening, and one new look for all of Retake",
+      "notes": [
+        "Screening: when your agent finishes things for you, it lays them out in Screening, and Watch says how many wait: Screening · 3 to look at. Each one shows what changed, what to look at, and a picture of it that Retake takes itself, so nobody has to record a video to show you a screen.",
+        "Checked first: before you see anything, Retake checks it. An AI that has never seen your app says what the screen is and what it would do there, and when that doesn't match what your agent says it made, the item tells you so. When a picture changes something you kept before, the two sit side by side, and a picture that looks off, with its edges out of line, squeezed text or a mark that misses, is held back until it's fixed.",
+        "Keep or retake: keep what's right, retake what isn't with a note in your own words, or leave it for later, straight from the keyboard. Nothing is final until you press Send, and the dots across the top show how far along you are. A retake can carry a screenshot with your note, and once you send, one screen shows everything that went to your agent.",
+        "Straight to your agent: your decisions go to your agent, your words exactly as you wrote them, and your notes are remembered with the rest of your taste. When things from more than one app wait, they are grouped by app.",
+        "Releases: before a new version of Retake is released, every line of its notes goes through Screening first, each with a picture, and it isn't released until you have kept them all.",
+        "A new look: the same in every area. What happened is stamped where you can't miss it: Broke, Looks different, Fixed or All passed, with the test's name in bold and one plain line under it. Retake has a new mark. Every page is one column on the header's edges, with the short ones centred. What changed in a picture is outlined in its colour, green for new or fixed, red for broke or missing, amber for look here, with even room around the whole thing.",
+        "Every action shown: when Retake replays a test, you see each press, each word typed and each new page as it happens, the spot that changed is outlined, and the replay holds on its last picture.",
+        "A run's numbers sit in one place: how many passed, a bar with a mark for each test, and a line from each test that needs you to what happened to it.",
+        "Film: your tests, sessions and videos are laid out like a contact sheet of film, each with its picture and how it went printed under it. On each screen the one thing to do next is ringed.",
+        "Demos is now called Show. Everything in it works as before.",
+        "Sessions shows only the project you picked, and every test shows the length of its own video, the same on every screen.",
+        "Not running: when your app isn't running, its tests say Not checked, never Broke. Once Retake knows how to start your app, it starts it before checking and stops it after.",
+        "Fix pages: the page that shows a fix never says it is fixed when your app wasn't running to check it.",
+        "Vandal: its results read in one look, with what broke stamped at the top, how many tries held, a picture from before and from the moment it broke with the spot marked, and every try on every test in one grid.",
+        "Paste a link (new): give Vandal your app's address and it starts there. If your app has no tests yet, Retake writes some first. An app that isn't on this computer only opens after you say it's a test copy.",
+        "Activity: while your agent works through Retake, Activity shows what it is doing and how far along it is, and leaves one plain line for each thing it did.",
+        "North stars: say “make it like my launch video” and your agent finds that video and the story behind it, and follows its pacing. Retake comes with two to start from, one captioned and one narrated.",
+        "Opens where you work: the Retake window opens on Show when you make videos, on Watch when you test, and on the one you used last when you do both."
+      ]
+    },
+    {
       "version": "0.23.0",
       "date": "2026-12-30",
       "headline": "Let Vandal loose on your app, and Retake keeps itself up to date",

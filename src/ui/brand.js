@@ -30,6 +30,9 @@
   }
 })();
 
+/** The project Watch shows: the one last opened, kept for both areas. An address may name it (?project=<id>), so
+    a link (or a still Retake takes of the page) opens on that project. */
+try { const q = new URLSearchParams(location.search).get('project'); if (q && /^[a-z0-9][a-z0-9-]{0,63}$/.test(q)) localStorage.setItem('retake-project', q); } catch (e) {}
 /** The project Watch shows: the one last opened, kept for both areas. */
 window.retakeProject = {
   get() { try { return localStorage.getItem('retake-project'); } catch (e) { return null; } },
@@ -60,7 +63,7 @@ window.retakeProject = {
 
 /* The window's third area, Prototype: versions of a screen, tried and kept here.
    Every page's areas (the header's, and Watch's own row on a phone) get it after
-   Demos, so it is one click from anywhere; it is the current one on its own page. */
+   Show, so it is one click from anywhere; it is the current one on its own page. */
 (function () {
   const here = location.pathname === '/prototype' || location.pathname.startsWith('/prototype/');
   for (const nav of document.querySelectorAll('nav[aria-label="Areas"]')) {
@@ -77,7 +80,7 @@ window.retakeProject = {
 /* On a phone the areas go to a second row under the header, the same on every page: Watch draws its own
    (with Share and Sessions); any other page gets this one, kept in step with the header's areas (a page
    may show or hide one later). The header itself then holds the mark and the project only. A page's own
-   header buttons marked `data-rt-row` (Demos: Guide, Routine, What's new, Bug?) come along at the row's
+   header buttons marked `data-rt-row` (Show: Guide, Routine, What's new, Bug?) come along at the row's
    right end behind one More, in the project menu's look: four words do not fit beside the areas at a
    phone's width, and a row that wraps one word onto a line of its own reads as broken. */
 (function () {
@@ -132,7 +135,9 @@ window.retakeProject = {
   const bar = document.createElement('div');
   bar.className = 'rt-self'; bar.id = 'rtNote'; bar.hidden = true; bar.setAttribute('role', 'status');
   (document.querySelector('nav.subnav') || document.querySelector('nav.rt-tabs') || top).after(bar);
+  const closed = (n) => { try { return !!n && !!n.closable && localStorage.getItem('retake.closed.' + n.id) === (n.line || ''); } catch (e) { return false; } };
   const show = (n, said) => {
+    if (!said && closed(n)) n = null;
     if (!n && !said) { bar.hidden = true; bar.innerHTML = ''; return; }
     const text = said ? `<span class="rt-self-said">${esc(said)}</span>${n && n.id !== 'updated' ? ' ' + esc(n.line) : ''}` : esc(n.line);
     let html = `<span class="rt-self-text">${text}</span>`;
@@ -144,7 +149,8 @@ window.retakeProject = {
     const b = bar.querySelector('[data-act]');
     if (b) b.onclick = () => (n.confirm ? confirmFirst(n, b) : act(n.button.action, b));
     const c = bar.querySelector('[data-close]');
-    if (c) c.onclick = () => show(null);
+    // Closed stays closed: the same message never comes back in this browser; a different one does.
+    if (c) c.onclick = () => { if (n && n.id) { try { localStorage.setItem('retake.closed.' + n.id, n.line || ''); } catch (e) { /* private mode */ } } show(null); };
   };
   // The rename is the one action that edits a person's own file: say exactly what changes, then wait for the press.
   const confirmFirst = (n, b) => {
@@ -180,4 +186,80 @@ window.retakeProject = {
     show(null, 'The window didn\'t come back. Start Retake again.');
   };
   fetch('/api/update', { headers: H }).then(r => (r.ok ? r.json() : null)).then(d => { if (d) show(d.notice); }).catch(() => {});
+})();
+
+/* Screening, from every page: when anything waits for the person (any project, any release), a small amber
+   "Screening · N" at the right of the header opens it; when nothing waits there is nothing. It follows along as
+   items arrive or are sent. Not on Screening itself, nor on a page with no window behind it. */
+(function () {
+  const top = document.querySelector('.rt-top');
+  if (!top || !window.__retakeToken || location.pathname.replace(/\/$/, '') === '/watch/screening') return;
+  let a = null;
+  const draw = (n) => {
+    if (!n) { if (a) { a.remove(); a = null; } return; }
+    if (!a) { a = document.createElement('a'); a.className = 'rt-screening'; a.href = '/watch/screening'; top.appendChild(a); }
+    a.textContent = `Screening \u00b7 ${n}`;
+    a.setAttribute('aria-label', `Screening: ${n} to look at`);
+  };
+  const ask = () => fetch('/api/approve/count', { headers: { 'x-retake-token': window.__retakeToken } })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && typeof j.waiting === 'number') draw(j.waiting); }).catch(() => {});
+  ask();
+  setInterval(() => { if (!document.hidden) ask(); }, 4000);
+  addEventListener('focus', ask);
+})();
+
+/* The focus brackets (RetakeMotion's .rm-focus, /motion.js): one way Retake points at something, on every page.
+   retakeFocus.html(box, kind) is a bracket at a box given as parts of its picture (x, y, w, h from 0 to 1), for a
+   frame whose picture fills it; retakeFocus.over(img, box, kind) places one over a picture shown any way
+   (contained, cropped, letterboxed), scaled to the size it is drawn at, and again when that size changes. */
+window.retakeFocus = (function () {
+  const look = () => { if (window.RetakeMotion) window.RetakeMotion.install(document); };
+  // Brackets written straight into a page need the look too, once /motion.js has loaded.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', look); else setTimeout(look);
+  const cls = (kind, small) => 'rm-focus rm-mark' + (kind === 'broke' ? ' broke' : '') + (small ? ' small' : '');
+  const pct = (v) => (Math.round(v * 100000) / 1000) + '%';
+  const html = (b, kind, small) => `<i class="${cls(kind, small)}" data-word="${kind === 'broke' ? 'Broke' : 'Look here'}" style="position:absolute;left:${pct(b.x)};top:${pct(b.y)};width:${pct(b.w)};height:${pct(b.h)}" aria-hidden="true"></i>`;
+  // Where the picture is drawn inside its own box, for object-fit fill, contain and cover and its position.
+  function drawn(img) {
+    const W = img.clientWidth, H = img.clientHeight, nw = img.naturalWidth, nh = img.naturalHeight;
+    if (!W || !H || !nw || !nh) return null;
+    const cs = getComputedStyle(img), fit = cs.objectFit;
+    let w = W, h = H;
+    if (fit === 'contain' || fit === 'scale-down') { const k = Math.min(W / nw, H / nh); w = nw * k; h = nh * k; }
+    else if (fit === 'cover') { const k = Math.max(W / nw, H / nh); w = nw * k; h = nh * k; }
+    else if (fit === 'none') { w = nw; h = nh; }
+    const pos = (cs.objectPosition || '50% 50%').split(/\s+/).map((v) => (/%$/.test(v) ? parseFloat(v) / 100 : NaN));
+    const fx = Number.isFinite(pos[0]) ? pos[0] : 0.5, fy = Number.isFinite(pos[1]) ? pos[1] : 0.5;
+    return { x: img.offsetLeft + (W - w) * fx, y: img.offsetTop + (H - h) * fy, w, h };
+  }
+  const placed = new WeakMap();
+  function over(img, boxes, kind) {
+    const list = Array.isArray(boxes) ? boxes : [boxes];
+    const host = img.parentElement;
+    if (!host || !list.length) return;
+    look();
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    let once = false;
+    const draw = () => {
+      // It locks on once; a resize only moves it.
+      const again = once; once = true;
+      for (const e of placed.get(img) || []) e.remove();
+      const r = drawn(img);
+      if (!r) return;
+      const els = list.map((b) => {
+        const t = document.createElement('template');
+        t.innerHTML = html({ x: 0, y: 0, w: 0, h: 0 }, b.kind || kind, r.w < 260);
+        const e = t.content.firstChild;
+        e.style.left = (r.x + b.x * r.w) + 'px'; e.style.top = (r.y + b.y * r.h) + 'px';
+        e.style.width = (b.w * r.w) + 'px'; e.style.height = (b.h * r.h) + 'px';
+        if (again) e.style.animation = 'none';
+        host.appendChild(e);
+        return e;
+      });
+      placed.set(img, els);
+    };
+    if (img.complete && img.naturalWidth) draw(); else img.addEventListener('load', draw, { once: true });
+    if (window.ResizeObserver) new ResizeObserver(() => draw()).observe(img);
+  }
+  return { html, over, drawn };
 })();

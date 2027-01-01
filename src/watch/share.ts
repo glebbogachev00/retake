@@ -29,7 +29,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { brandCss, markFavicon, markSvg } from "../brand.js";
+import { brandCss, markFavicon, wordmark } from "../brand.js";
 import { shareRoot, tailscaleHint } from "../share.js";
 import { decodePng, describeChange, maskEmails, shownStep, type Snapshot } from "./compare.js";
 import { groupByApp } from "./deploys.js";
@@ -276,15 +276,15 @@ export function buildWatchShare(o: { root: string; outRoot: string; what: string
   if (outage) {
     const down = each.filter((e) => outage.names.includes(e.row.name));
     const at = down.map((e) => e.at).filter(Boolean).sort().at(-1);
-    const said = /couldn’t be found/.test(outage.broke) ? `${app}’s address couldn’t be found when the tests ran, so none could start.`
-      : /didn’t answer/.test(outage.broke) ? `${app} didn’t answer when the tests ran, so none could start.`
-      : `${app} wasn’t running when the tests ran, so none could start.`;
+    const said = /couldn’t be found/.test(outage.broke) ? `${app}’s address couldn’t be found when the tests ran, so nothing was checked.`
+      : /didn’t answer/.test(outage.broke) ? `${app} didn’t answer when the tests ran, so nothing was checked.`
+      : `${app} wasn’t running when the tests ran, so nothing was checked.`;
     const seen = down.map((e) => e.errorPic).find(Boolean);
     const pic = seen ? copy(seen, "browser") : null;
     items.push({
-      kind: "failed", title: said, short: said, group: null, line: at ? `Couldn’t run ${whenWord(at, now)}` : "Couldn’t run",
+      kind: "failed", title: said, short: said, group: null, line: at ? `Not checked ${whenWord(at, now)}` : "Not checked",
       reason: `Nothing in the tests needs changing. Once ${app} is running, they can run again.`,
-      journeys: down.map((e) => `${e.item.title}: didn’t start`), pictures: pic ? [{ label: "What the browser showed", src: pic }] : [],
+      journeys: down.map((e) => `${e.item.title}: not checked`), pictures: pic ? [{ label: "What the browser showed", src: pic }] : [],
       video: null, poster: null, start: 0, steps: [], notes: down.flatMap((e) => e.item.notes),
     });
   }
@@ -402,10 +402,12 @@ ${brandCss()}
   * { box-sizing:border-box; } html, body { margin:0; }
   body { background:var(--paper); color:var(--ink); font:15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; }
   a { color:inherit; text-decoration:none; } button { font:inherit; color:inherit; }
-  .wrap { width:min(1080px, calc(100% - 40px)); margin-inline:auto; }
+  /* one column with the header's (brand.css): its edges are the header's, the footer's logo under the header's */
+  .wrap { width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); margin-inline:auto; }
   .rt-top { position:static; }
   .rt-top .by { font-size:13px; color:var(--muted); }
   .intro { padding:40px 0 26px; display:grid; gap:10px; }
+  @media (min-width: 761px) { .intro { justify-items:center; text-align:center; } }
   h1 { margin:0; font-size:clamp(28px, 3.6vw, 42px); font-weight:500; line-height:1.12; letter-spacing:-.045em; text-wrap:balance; overflow-wrap:anywhere; }
   .owner { margin:0; font-size:15px; font-weight:600; letter-spacing:-.01em; }
   .purpose { margin:0; max-width:62ch; color:var(--muted); }
@@ -476,10 +478,21 @@ ${brandCss()}
   footer .rt-brand { font-size:15px; }
   footer a.site { margin-left:auto; font-family:var(--mono); }
   @media (max-width: 560px) { footer a.site { margin-left:0; } .pager { flex-wrap:wrap; } .pager .quiet { flex-basis:100%; } }
+  /* The sheet's look, as in the window: a real verdict stamped over the test's bold name, labels in monospace
+     capitals, the moves ringed in amber where there is one. */
+  h1 { font-weight:700; letter-spacing:-.045em; }
+  .item h2 { font-weight:700; }
+  .stamp { justify-self:start; width:max-content; --stamp-ink:var(--fail); margin:0 0 4px 2px; padding:6px 11px 5px; border:2.5px solid var(--stamp-ink); outline:1.25px solid var(--stamp-ink); outline-offset:2.5px; border-radius:5px; color:var(--stamp-ink); font:800 15px/0.95 var(--cond); letter-spacing:.07em; text-transform:uppercase; transform:rotate(-3.5deg); opacity:.9; }
+  .stamp.changed { --stamp-ink:var(--amber-ink); }
+  .status, .when { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
+  .item .stamp { order:-2; } .item h2 { order:-1; }
+  .stamp ~ .status { color:var(--muted); }
+  .list p { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
+  .item { border-top:1.5px solid var(--ink); }
 </style>
 </head>
 <body>
-<header class="rt-top"><a class="rt-brand" href="https://www.useretake.app">${markSvg(26)}<span>Retake</span></a><span class="rt-sp"></span>${o.by ? `<span class="by">Shared with you by ${esc(o.by)}</span>` : ""}</header>
+<header class="rt-top"><a class="rt-brand" href="https://www.useretake.app" aria-label="Retake">${wordmark()}</a><span class="rt-sp"></span>${o.by ? `<span class="by">Shared with you by ${esc(o.by)}</span>` : ""}</header>
 <main class="wrap">
   <section class="intro">
     <p class="owner">${esc(owner)}</p>
@@ -497,7 +510,7 @@ ${brandCss()}
   </div>
 </main>
 <div class="sheet-bg" id="sheetbg"></div>
-<footer class="wrap"><span class="rt-brand">${markSvg(20)}<span>Retake</span></span><a class="site" href="https://www.useretake.app">useretake.app</a></footer>
+<footer class="wrap"><span class="rt-brand">${wordmark()}</span><a class="site" href="https://www.useretake.app">useretake.app</a></footer>
 <script>${pacerSource()}</script>
 <script>
 const V = ${data};
@@ -517,8 +530,13 @@ const pic = (p) => '<div class="pic"><span class="holder"><img src="' + esc(p.sr
 function show(i) {
   at = i;
   const v = V[i];
-  let h = '<p class="status ' + v.kind + '">' + esc(v.line) + (groupOf(v) ? ' <span class="group">· ' + esc(groupOf(v)) + "</span>" : "") + "</p>" + (V.length === 1 && v.title === TITLE ? "" : "<h2>" + esc(v.group && !loud(v) ? v.short : v.title) + "</h2>");
-  if (v.reason) h += '<p class="reason">' + esc(v.reason) + "</p>";
+  // A real verdict is stamped; the line under it says when.
+  const stamp = v.kind === "failed" ? "Broke" : v.kind === "changed" ? "Looks different" : "";
+  // Under the stamp, only when; the reason as one plain sentence, never "failed" again.
+  const whenLine = stamp ? v.line.replace(/^(Failed|Broke|Looks different|Changed) +/i, "").replace(/^./, (c) => c.toUpperCase()) : v.line;
+  const plainReason = stamp && v.reason ? v.reason.replace(/^(“[^”]+”) +failed: */, "At $1: ").replace(/([^.!?])$/, "$1.") : v.reason;
+  let h = (stamp ? '<span class="stamp ' + v.kind + '" aria-hidden="true">' + stamp + "</span>" : "") + '<p class="status ' + v.kind + '">' + esc(whenLine) + (groupOf(v) ? ' <span class="group">· ' + esc(groupOf(v)) + "</span>" : "") + "</p>" + (V.length === 1 && v.title === TITLE ? "" : "<h2>" + esc(v.group && !loud(v) ? v.short : v.title) + "</h2>");
+  if (plainReason) h += '<p class="reason">' + esc(plainReason) + "</p>";
   if (v.journeys && v.journeys.length > 1) h += '<ul class="who">' + v.journeys.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ul>";
   if ((v.removed && v.removed.length) || (v.added && v.added.length)) h += '<div class="diff">' + (v.removed || []).map((t) => '<div class="gone">' + esc(t) + "</div>").join("") + (v.added || []).map((t) => '<div class="new">' + esc(t) + "</div>").join("") + "</div>";
   if (v.pictures.length) h += '<div class="pair">' + v.pictures.map((p) => win(p.label, pic(p))).join("") + "</div>";

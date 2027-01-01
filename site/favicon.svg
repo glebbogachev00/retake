@@ -1,10 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Retake">
-  <rect width="64" height="64" rx="14" fill="#1a1c1e"/>
-  <g fill="#eceee9">
-    <rect x="16" y="12" width="12" height="6" rx="3" opacity=".55"/>
-    <rect x="16" y="21" width="20" height="6" rx="3" opacity=".8"/>
-    <rect x="16" y="39" width="20" height="6" rx="3" opacity=".8"/>
-    <rect x="16" y="48" width="12" height="6" rx="3" opacity=".55"/>
-  </g>
-  <rect x="16" y="30" width="36" height="6" rx="3" fill="#e8b04b"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Retake"><rect width="48" height="48" rx="10.5" fill="#151512"/><rect class="i" fill="#ecebe3" x="3" y="3" width="15" height="6"/><rect class="i" fill="#ecebe3" x="3" y="3" width="6" height="15"/><rect class="i" fill="#ecebe3" x="30" y="3" width="15" height="6"/><rect class="i" fill="#ecebe3" x="39" y="3" width="6" height="15"/><rect class="i" fill="#ecebe3" x="3" y="39" width="15" height="6"/><rect class="i" fill="#ecebe3" x="3" y="30" width="6" height="15"/><rect class="i" fill="#ecebe3" x="30" y="39" width="15" height="6"/><rect class="i" fill="#ecebe3" x="39" y="30" width="6" height="15"/><rect class="a" fill="#e8b04b" x="18" y="18" width="12" height="12"/></svg>

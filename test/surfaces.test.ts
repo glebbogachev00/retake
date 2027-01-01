@@ -39,6 +39,7 @@ const HUMAN_ONLY = new Set([
   "describe", "contact", "gif", "check", // covered by draft / receipts / the run tool's own report
   "golden",                                // explicit human approval; agents may not approve their own references
   "update",                                // replaces Retake's own files; it updates itself, and a person presses Update
+  "release",                               // screens Retake's own release notes before Retake ships; whoever releases Retake runs it, and the owner decides in Screening
 ]);
 
 /**
@@ -64,7 +65,9 @@ test("every CLI verb is either agent-facing or deliberately human-only", () => {
   // neither is a verb somebody forgot to finish.
   const tools = new Set(mcpTools());
   // A verb with parts (`retake taste shape`) is reached by a tool named for its part (`taste_shape`).
-  const reached = (v: string) => tools.has(v) || [...tools].some((t) => t.startsWith(`${v.replace(/-/g, "_")}_`));
+  // A verb whose tools are named for what the agent does with it: `retake screening` is `to_approve` and `approvals`.
+  const NAMED: Record<string, string[]> = { screening: ["to_approve", "approvals"], like: ["look_reference"] };
+  const reached = (v: string) => tools.has(v) || [...tools].some((t) => t.startsWith(`${v.replace(/-/g, "_")}_`)) || (NAMED[v] ?? []).some((t) => tools.has(t));
   const invisible = cliVerbs().filter((v) => !HUMAN_ONLY.has(v) && !reached(v));
   assert.deepEqual(invisible, [], `these verbs exist but no agent can reach them: ${invisible.join(", ")}\n` +
     "Give each one an MCP tool, or add it to HUMAN_ONLY with a reason.");

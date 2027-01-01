@@ -29,6 +29,7 @@ import { BROWSERS, chromiumPath, installChromium, launchChromium } from "./brows
 import { bundledFfmpeg, recorderPatched } from "./self-repair.js";
 import { buildShare, describeComments, serveShares, shareReport, shareRoot, shareServerUp, shareUrl, SHARE_PORT } from "./share.js";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
@@ -52,7 +53,7 @@ import { SHAPES, describePlan, describeTrials, planDestroy, refuseToRun, tryCand
 import { addGolden, assertGoldenApproval, goldenSetStatus, inspectMedia, loadGoldenLedger, scoreGolden, verifyGoldenIntegrity, writeGoldenScorecard, type GoldenRubric } from "./ext/golden.js";
 import { PKG_ROOT, VERSION, entry, isDemoFile } from "./paths.js";
 import { bringUp, loadEnvSpec, stopEnvironment, verify as verifyEnv } from "./recording-env.js";
-import { STYLES, VOICES, RoutineSchema, applyToManifest, environmentFor, compare as compareRoutine, compareToReference, preflightAgainst, learnFrom, measure as measureOutputs, readPlan, describe as describeRoutine, pick as pickRoutine, readRoutines, runRoutine, routineFile, starter, voiceId, writeRoutines, type Routine } from "./routine.js";
+import { STYLES, VOICES, RoutineSchema, applyToManifest, environmentFor, compare as compareRoutine, compareToReference, preflightAgainst, referenceMissing, learnFrom, measure as measureOutputs, readPlan, describe as describeRoutine, pick as pickRoutine, readRoutines, runRoutine, routineFile, starter, voiceId, writeRoutines, type Routine } from "./routine.js";
 import { SECRET_NAME, writeEnvFile } from "./env.js";
 import { captureMatchesTake, notePreviewCapture, notePreviewRender, readPreviewReceipt } from "./preview.js";
 import { SENTENCE, organise, withAliases } from "./areas.js";
@@ -941,7 +942,7 @@ program
     say("");
     say("One thing only you can do: RESTART Claude Code / Codex — they load new tools at the start of a session, not mid-way.");
     say("Then, in any project: “record a demo of my app showing the sign-up flow”.");
-    say(`Start the window with \`retake ui\` and keep ${o.ui} open to watch. Starting your app from an agent needs RETAKE_ALLOW_START=1 in the env above.`);
+    say(`Start the window with \`retake ui\` and keep ${o.ui.replace(/\/$/, "")}/demos open to watch. Starting your app from an agent needs RETAKE_ALLOW_START=1 in the env above.`);
   });
 
 program
@@ -1469,13 +1470,16 @@ routine
   .command("show", { isDefault: true })
   .argument("[name]", "which routine (default: the one in use)")
   .description("what every recording will look and sound like")
-  .action((name?: string) => {
+  .action(async (name?: string) => {
     const file = readRoutines(DEMOS_DIR());
     if (!file) { say("no routine yet.\n\n  retake demo routine init    write the house standard\n"); return; }
     const which = name ?? file.use;
     const r = file.routines[which];
     if (!r) throw new Error(`no routine called "${which}" — have: ${Object.keys(file.routines).join(", ")}`);
     say(describeRoutine(which, r));
+    // The north star as a story, the same one the `routine` tool hands an agent.
+    const { northStarBrief } = await import("./north-star.js");
+    say(`\n${await northStarBrief(r, process.cwd()).catch((e: Error) => `north star: could not be read — ${e.message}`)}`);
     const others = Object.keys(file.routines).filter((n) => n !== which);
     if (others.length) say(`\n  also here: ${others.join(", ")} — \`retake demo routine use <name>\` to switch.`);
   });
@@ -1483,14 +1487,16 @@ routine
 routine
   .command("setup")
   .argument("<app-url>", "where the product runs — your local dev URL, or a live site")
-  .option("--like <video>", "one video you love: the cards, colours and shape every recording will match")
+  .option("--like <video|name>", "one video you love, or one of your approved demos by name: its rhythm, story and shape — never its colours")
+  .option("--manifest <yaml>", "the demo file behind the --like video (default: found beside it)")
+  .option("--colours", "also take the north star's colours — only when it is this product's own video", false)
   .option("--as <name>", "the routine's name (default: the project's)")
   .option("--dir <project>", "the project folder, when the app is not running yet")
   .description("a new product in one step: an isolated app, a north star, branded cards, a brief")
-  .action(async (url: string, opts: { like?: string; as?: string; dir?: string }) => {
+  .action(async (url: string, opts: { like?: string; manifest?: string; colours: boolean; as?: string; dir?: string }) => {
     const { setupProduct } = await import("./setup.js");
-    say(`setting up ${url}${opts.like ? ` to look like ${path.basename(opts.like)}` : ""}\n`);
-    const { name, routine: r, wrote, next } = await setupProduct({ url, like: opts.like, name: opts.as, dir: opts.dir, demosDir: DEMOS_DIR(), log: say });
+    say(`setting up ${url}${opts.like ? ` like ${path.basename(opts.like)}` : ""}\n`);
+    const { name, routine: r, wrote, next } = await setupProduct({ url, like: opts.like, manifest: opts.manifest, colours: opts.colours, name: opts.as, dir: opts.dir, demosDir: DEMOS_DIR(), log: say });
     say(`\n${describeRoutine(name, r)}`);
     say(`\nwrote ${wrote.join(", ")}`);
     if (next.length) {
@@ -1722,24 +1728,66 @@ routine
   .command("reference")
   .argument("[video]", "the north-star video — omit to see the current one")
   .option("--as <name>", "which routine (default: the one in use)")
-  .description("set the one approved video every cut is held to, and hear up front what this routine cannot reproduce")
-  .action(async (video: string | undefined, opts: { as?: string }) => {
+  .option("--manifest <yaml>", "the demo file behind the video — its scenes, lines and holds (default: found beside it, or the same name in demos/)")
+  .option("--like <name>", "one of your approved demos by name (`retake demo like`), instead of a video path")
+  .option("--colours", "also take its colours — only when it is this product's own video", false)
+  .description("set the one approved video every cut is held to, and the story behind it")
+  .action(async (video: string | undefined, opts: { as?: string; manifest?: string; like?: string; colours: boolean }) => {
     const file = readRoutines(DEMOS_DIR());
     if (!file) throw new Error("no routine yet — `retake demo routine init`");
     const name = opts.as ?? file.use;
     const r = file.routines[name];
     if (!r) throw new Error(`no routine called "${name}"`);
-    const target = video ? path.resolve(video.replace(/^~/, process.env.HOME ?? "~")) : r.reference;
-    if (!target) { say(`routine ${name} has no reference. \`retake demo routine reference <video>\` — the one cut you would be happy to get every time.`); return; }
-    if (!fs.existsSync(target)) throw new Error(`no such video: ${target}`);
+    const ns = await import("./north-star.js");
+    let liked: Awaited<ReturnType<typeof ns.findLiked>> = null;
+    if (opts.like) {
+      liked = ns.findLiked(opts.like);
+      if (!liked) throw new Error(`no approved demo called “${opts.like}”.\n\n${ns.describeLibrary()}`);
+      if (liked.builtin) throw new Error(`“${liked.name}” is Retake's own default — a routine with no reference already uses it; nothing to set`);
+      video = liked.video;
+    }
+    const setting = !!video;
+    const target = video ? path.resolve(video.replace(/^~/, process.env.HOME ?? "~")) : r.reference ? path.resolve(r.reference.replace(/^~/, process.env.HOME ?? "~")) : undefined;
+    if (!target) {
+      say(`routine ${name} has no reference of its own, so agents are shown Retake's ${ns.defaultNorthStar(r.voice)} default — its story and pacing, never its colours.`);
+      say(`\`retake demo routine reference <video>\` (or \`--like "<name>"\`) — the one cut you would be happy to get every time.`);
+      return;
+    }
+    if (!fs.existsSync(target)) {
+      if (setting) throw new Error(`no such video: ${target}`);
+      say(`✗ routine ${name}: the reference isn't at ${target}, so nothing was compared — and nothing will be until it is set again.`);
+      say(`  \`retake demo routine reference <video>\` sets it; \`retake demo like\` lists your approved demos.`);
+      process.exitCode = 2;
+      return;
+    }
     const { ffmpegBin } = await import("./media-bin.js");
     const [facts] = await measureOutputs([{ name: path.basename(target), file: target }], ffmpegBin());
     say(`reference  ${target}`);
     say(`           ${facts.width}×${facts.height} · ${facts.fps}fps · ${facts.seconds.toFixed(1)}s · ${facts.hasAudio ? `narrated${facts.lufs !== null ? ` at ${facts.lufs.toFixed(1)} LUFS` : ""}` : "silent"}`);
-    let next: Routine = video ? { ...r, reference: target } : r;
-    // A routine with no look of its own takes the north star's — the cards,
-    // their colours, the inset — rather than Retake's.
-    if (video && !r.card && !r.theme) {
+    // The story behind it: the demo file, given, from the library, or found.
+    let manifest: string | undefined = r.referenceManifest;
+    if (setting) {
+      manifest = opts.manifest ? path.resolve(opts.manifest.replace(/^~/, process.env.HOME ?? "~")) : liked?.manifest ?? ns.manifestForVideo(target, DEMOS_DIR());
+      if (manifest && !fs.existsSync(manifest)) throw new Error(`no such demo file: ${manifest}`);
+    }
+    if (manifest && fs.existsSync(manifest)) {
+      const story = ns.readStory(manifest);
+      say(`its demo   ${manifest} — ${story.telling}, ${story.scenes.length} scene${story.scenes.length === 1 ? "" : "s"}${story.title ? `, “${story.title}”` : ""}`);
+    } else if (manifest) {
+      say(`✗ its demo file isn't at ${manifest}, so its story can't be read`);
+    } else {
+      say(`✗ no demo file found behind this video, so agents get its format but not its story — pass --manifest <yaml>`);
+    }
+    let next: Routine = setting
+      ? { ...r, reference: target, ...(manifest ? { referenceManifest: manifest } : {}), ...(liked ? { referenceName: liked.name } : {}), ...(opts.colours ? { referenceColours: true } : {}) }
+      : r;
+    if (setting && !manifest) delete next.referenceManifest;
+    if (setting && !liked) delete next.referenceName;
+    if (setting && !opts.colours) delete next.referenceColours;
+    // A north star lends its rhythm and story: the style (inset, full bleed,
+    // vertical) and whether it opens on a card. Its colours are another
+    // product's unless --colours says they are this one's.
+    if (setting && !r.card && !r.theme) {
       const { grabFrame, readLook } = await import("./setup.js");
       const ff = ffmpegBin();
       const look = readLook({
@@ -1747,9 +1795,13 @@ routine
         body: grabFrame(ff, target, facts.seconds / 2),
         outro: grabFrame(ff, target, Math.max(0, facts.seconds - 0.8)),
       }, facts);
-      next = { ...next, style: look.style, cards: look.cards, mode: look.cards ? "launch" : r.mode, ...(look.theme ? { theme: look.theme } : {}), ...(look.card ? { card: { ...look.card, weight: 560, ornament: "none" as const } } : {}) };
-      if (look.card || look.theme) say(`ℹ these colours are the north star's — if it is another product's video, \`retake demo routine set brand ground=#… matte=#…\` gives this product its own.`);
-      say(`taken from it: ${look.style}${look.cards ? `, cards on ${look.card!.background} in ${look.card!.ink}` : ", no cards"}${look.theme ? `, inset on ${look.theme.background}` : ""}`);
+      next = { ...next, style: look.style, cards: look.cards, mode: look.cards ? "launch" : r.mode };
+      if (opts.colours) {
+        next = { ...next, ...(look.theme ? { theme: look.theme } : {}), ...(look.card ? { card: { ...look.card, weight: 560, ornament: "none" as const } } : {}) };
+        say(`taken from it: ${look.style}${look.cards ? `, cards on ${look.card!.background} in ${look.card!.ink}` : ", no cards"}${look.theme ? `, inset on ${look.theme.background}` : ""} — its colours too, as asked`);
+      } else {
+        say(`taken from it: ${look.style}${look.cards ? ", opening and closing cards" : ", no cards"} — its shape, not its colours. The cards and frame stay Retake's neutral ones until \`retake demo routine set brand ground=#… matte=#…\` gives this product its own (or --colours, when it is this product's own video).`);
+      }
       for (const n of look.notes) say(`  · ${n}`);
     }
     const gaps = preflightAgainst(facts, next);
@@ -1759,7 +1811,7 @@ routine
     } else {
       say(`\n✓ nothing in the routine contradicts the reference. \`retake demo routine check\` scores each cut against it.`);
     }
-    if (video) {
+    if (setting) {
       file.routines[name] = next;
       writeRoutines(DEMOS_DIR(), file);
       say(`\nsaved as routine ${name}'s reference.`);
@@ -1792,7 +1844,10 @@ routine
 
     // Against the north star: the cards, the frame, the sound — what a person
     // would otherwise only find by watching.
-    if (r.reference && fs.existsSync(r.reference)) {
+    // A north star that is not there is said, and is never a pass.
+    const missingRef = referenceMissing(r);
+    if (missingRef) problems.push(missingRef);
+    if (r.reference && !missingRef) {
       const [ref] = await measureOutputs([{ name: "reference", file: r.reference }], ffmpegBin());
       say(`\nagainst the reference (${path.basename(r.reference)}):`);
       for (const f of files) {
@@ -1813,6 +1868,7 @@ routine
     }
     say(`\n✗ these would not read as one set:`);
     for (const p of problems) say(`  · ${p}`);
+    if (missingRef) say(`\n  \`retake demo routine reference <video>\` sets the reference again; \`retake demo like\` lists your approved demos.`);
     say(`\n  Size and frame rate are a re-render, not a re-record: \`retake demo render outputs/<name> --preset ${STYLES[r.style].preset}\`.`);
     process.exitCode = 2;
   });
@@ -1901,6 +1957,72 @@ routine
     say(`  A notification says how each run went. \`retake demo routine schedule off\` stops it.`);
   });
 
+// The person's approved demos, by name, in every project: "like my Ovid
+// Library one" resolves here. Kept per user (beside Retake's other state),
+// never in a workspace or a repo.
+const like = program
+  .command("like")
+  .description("your approved demos by name — say “like my <name> one” in any project")
+  .action(async () => {
+    const { describeLibrary } = await import("./north-star.js");
+    say(describeLibrary());
+  });
+
+like
+  .command("add")
+  .argument("<name>", "what you would call it — “Ovid Library”")
+  .argument("<video>", "the approved cut")
+  .option("--manifest <yaml>", "the demo file behind it — its scenes, lines and holds (default: found beside the video, or the same name in demos/)")
+  .option("--link <url>", "where it is posted, for your own reference")
+  .description("keep one approved demo by name, with the story behind it")
+  .action(async (name: string, video: string, opts: { manifest?: string; link?: string }) => {
+    const ns = await import("./north-star.js");
+    const v = path.resolve(video.replace(/^~/, os.homedir()));
+    if (!fs.existsSync(v)) throw new Error(`no such video: ${v}`);
+    const manifest = opts.manifest ? path.resolve(opts.manifest.replace(/^~/, os.homedir())) : ns.manifestForVideo(v, DEMOS_DIR());
+    let scenes: number[] | undefined, exact: boolean | undefined;
+    if (manifest && fs.existsSync(manifest)) {
+      const { ffmpegBin } = await import("./media-bin.js");
+      const [m] = await measureOutputs([{ name, file: v }], ffmpegBin());
+      const story = ns.readStory(manifest);
+      const t = ns.sceneTimes(v, manifest, m.seconds, story.scenes.length);
+      if (t) { scenes = t.at; exact = t.exact; }
+    }
+    const liked = ns.addLiked({ name, video: v, ...(manifest ? { manifest } : {}), ...(opts.link ? { link: opts.link } : {}), ...(scenes ? { scenes, exact } : {}) });
+    say(`✓ “${liked.name}” kept — ${liked.video.replace(os.homedir(), "~")}`);
+    if (liked.manifest) {
+      const story = ns.readStory(liked.manifest);
+      say(`  its demo  ${liked.manifest.replace(os.homedir(), "~")} — ${story.telling}, ${story.scenes.length} scene${story.scenes.length === 1 ? "" : "s"}${scenes ? `, scene times ${exact ? "from its render" : "estimated from its take"}` : ""}`);
+    } else {
+      say(`  ✗ no demo file found behind it, so an agent gets its format but not its story — add it again with --manifest <yaml>`);
+    }
+    say(`\nIn any project: “make me a demo like my ${liked.name} one”. The agent reads its story with \`look_reference\`;`);
+    say(`\`retake demo routine reference --like "${liked.name}"\` makes it a project's own north star.`);
+  });
+
+like
+  .command("show")
+  .argument("<name>", "an approved demo, or captioned / narrated (Retake's defaults)")
+  .description("the story behind one: each scene's line, the action it leads into, and the holds")
+  .action(async (name: string) => {
+    const ns = await import("./north-star.js");
+    const liked = ns.findLiked(name);
+    if (!liked) throw new Error(`no approved demo called “${name}”.\n\n${ns.describeLibrary()}`);
+    const s = ns.storyFor(liked);
+    if (!s) { say(`“${liked.name}” — ${liked.video}\n  no demo file behind it, so there is no story to show. \`retake demo like add "${liked.name}" <video> --manifest <yaml>\``); return; }
+    say(ns.describeStory(s.story, { name: liked.name, video: liked.video, link: liked.link, at: s.at }));
+  });
+
+like
+  .command("remove")
+  .argument("<name>")
+  .description("forget one approved demo (the video itself is not touched)")
+  .action(async (name: string) => {
+    const { removeLiked } = await import("./north-star.js");
+    if (!removeLiked(name)) throw new Error(`no approved demo called “${name}”`);
+    say(`✓ forgot “${name}” — the video is where it was`);
+  });
+
 program
   .command("share")
   .description("one page that plays finished takes in order, with what each shows and whether every step worked")
@@ -1976,17 +2098,48 @@ watchCmd
     // The nightly run waits for a run a new version started, rather than racing it.
     let release = opts.scheduled ? takeRunLock(root) : null;
     for (let i = 0; opts.scheduled && !release && i < 180; i++) { await new Promise((ok) => setTimeout(ok, 10_000)); release = takeRunLock(root); }
+    // An app on this computer that isn't running is started first, when Retake knows how, and stopped after.
+    const { prepareApps } = await import("./watch/app-start.js");
+    const { writeProgress } = await import("./watch/deploys.js");
+    const startedAt = new Date().toISOString();
+    let apps: Awaited<ReturnType<typeof prepareApps>> | null = null;
     try {
+      apps = await prepareApps({ root, journeys: chosen, say, starting: (s) => writeProgress(root, s ? { pid: process.pid, startedAt, total: s.total, done: 0, current: null, names: [], starting: s } : null) });
       // A judge, when one is set up, looks at the screens that changed for what Watch spots in the interface.
       const { spotLooker } = await import("./ext/spot-look.js");
-      const { runs } = await runBatch({ root, out: watchOut(root), journeys: chosen, trigger: opts.scheduled ? "nightly" : "hand", scheduled: opts.scheduled, headed: opts.headed, log: say, asked: !opts.scheduled && which !== "all", look: spotLooker().looker });
+      const { runs } = await runBatch({ root, out: watchOut(root), journeys: chosen, trigger: opts.scheduled ? "nightly" : "hand", scheduled: opts.scheduled, headed: opts.headed, log: say, asked: !opts.scheduled && which !== "all", look: spotLooker().looker, down: apps.down });
       if (runs.some((r) => r.status === "failed")) process.exitCode = 2;
       else if (runs.some((r) => r.status === "changed")) process.exitCode = 3;
       if (opts.scheduled) {
-        const n = nightlyNotice(runs);
-        if (n) notify(n.title, n.body);   // silent when nothing changed
+        // An app that wasn't running is said as that, once: its tests checked nothing, so none of them broke.
+        const offApps = [...new Set([...apps.down.values()].map((d) => d.app))];
+        const n = nightlyNotice(runs.filter((r) => !r.notChecked));
+        const off = offApps.length ? `${offApps.join(" and ")} ${offApps.length === 1 ? "wasn’t" : "weren’t"} running and couldn’t be started, so ${offApps.length === 1 ? "its tests weren’t" : "their tests weren’t"} checked.` : "";
+        if (n || off) notify(n?.title ?? "Retake Watch", [off, n?.body].filter(Boolean).join(" ").slice(0, 220));   // silent when nothing changed
       } else if (runs.some((r) => r.status === "changed")) say(`  The window's Watch area shows what changed; \`retake watch accept <journey>\` makes it the new normal.`);
-    } finally { release?.(); }
+    } finally { apps?.stop(); release?.(); }
+  });
+
+watchCmd
+  .command("start")
+  .argument("<project>", "a project (watch/<project>/), as `retake watch journeys` groups them")
+  .requiredOption("--dir <folder>", "the app's folder")
+  .option("--command <command>", "the command that starts it (default: the folder's own dev, start, serve or preview script)")
+  .option("--url <address>", "the address it answers on (default: the one its tests use)")
+  .description("tell Retake how a project's app starts, so a check starts it when it isn't running (and stops it after). Never put a secret in the command")
+  .action(async (which: string, opts: { dir: string; command?: string; url?: string }) => {
+    const { listProjects } = await import("./watch/projects.js");
+    const { rememberStart, projectOrigin } = await import("./watch/app-start.js");
+    const { startOffer } = await import("./appserver.js");
+    const root = process.cwd();
+    const p = listProjects(root).find((x) => x.id === which);
+    if (!p) throw new Error(`no project called ${which} — ${listProjects(root).map((x) => x.id).join(", ") || "none yet"}`);
+    const command = opts.command ?? startOffer(opts.dir)?.command;
+    if (!command) throw new Error(`no dev, start, serve or preview script in ${opts.dir}: give --command`);
+    const url = opts.url ?? projectOrigin(root, p);
+    if (!url) throw new Error("its tests name no address: give --url");
+    rememberStart(root, { dir: opts.dir, command, url }, p.id);
+    say(`${p.name} starts with \`${command}\` in ${opts.dir}, at ${new URL(url).origin}. A check starts it when it isn't running, and stops it after.`);
   });
 
 watchCmd
@@ -1994,12 +2147,24 @@ watchCmd
   .argument("[project]", "a project (watch/<project>/, or the one the window shows); with only one project, that one")
   .option("--retry", "after a fix: try again only what broke last time; each line comes back Fixed or Broke", false)
   .option("--fix-all", "send every broken line of the last run to the agent as one fix request (Fix all) — only when the person asks", false)
+  .option("--link <url>", "an app's address instead of a project: its tests if the workspace has them, else Retake writes the ones that type and press first; only on this computer or a test space")
   .description("let Vandal loose on a project: each test's happy path once, then what people really do just off it (a second press, a reload, Back, 540-character and awkward names, no waiting); keeps only what broke, and ends on a receipt")
-  .action(async (which: string | undefined, opts: { retry: boolean; fixAll: boolean }) => {
-    const { letLoose, retryBroke, fixAll, describeState } = await import("./ext/vandal.js");
+  .action(async (which: string | undefined, opts: { retry: boolean; fixAll: boolean; link?: string }) => {
+    const { letLoose, retryBroke, fixAll, describeState, readState } = await import("./ext/vandal.js");
     const { listProjects } = await import("./watch/projects.js");
     const { readWindow } = await import("./ui/guard.js");
     const root = process.cwd();
+    if (opts.link) {
+      const { writeThenLoose } = await import("./ext/vandal-link.js");
+      let stop = false;
+      for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { stop = true; });
+      const l = await writeThenLoose({ root, outRoot: watchOut(root), url: opts.link, ui: process.env.RETAKE_UI || readWindow(root) || false, log: say, stopped: () => stop });
+      const s = l.project ? readState(watchOut(root), l.project) : null;
+      if (s) for (const x of describeState(s, watchOut(root))) say(x);
+      if (l.phase === "nothing" || l.phase === "failed") process.exitCode = 1;
+      else if (s?.tally.broke) process.exitCode = 2;
+      return;
+    }
     const projects = listProjects(root);
     const project = which ?? (projects.length === 1 ? projects[0].id : null);
     if (!project) throw new Error(projects.length ? `which project? ${projects.map((p) => p.id).join(", ")}` : "no projects yet: a project is a folder of journeys under watch/");
@@ -2012,7 +2177,7 @@ watchCmd
     let stop = false;
     for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { stop = true; });
     const s = await (opts.retry ? retryBroke : letLoose)({ root, outRoot: watchOut(root), project, ui: process.env.RETAKE_UI || readWindow(root) || false, log: say, stopped: () => stop });
-    for (const l of describeState(s)) say(l);
+    for (const l of describeState(s, watchOut(root))) say(l);
     if (s.phase === "refused" || s.phase === "failed") process.exitCode = 1;
     else if (s.tally.broke) process.exitCode = 2;
   });
@@ -2292,6 +2457,114 @@ watchCmd
     const added = res.filter((r) => r.added).length;
     if (added) say(`  ${added} added; each one's first run is its normal. \`retake watch run all\` checks them again.`);
     if (res.some((r) => !r.added && !r.already)) process.exitCode = 2;
+  });
+
+// ---------- Screening (was To approve): finished work, laid out for the person to decide on ----------
+// The agent adds items; the person goes through them in the window (Watch → Screening) and sends their
+// decisions; the agent reads them back. src/approve/store.ts keeps them in approve/<id>/ in the workspace, and
+// src/approve/gate.ts checks each before the person sees it. `retake approve` is the old name and still works.
+
+const approveCmd = program
+  .command("screening")
+  .alias("approve")
+  .description("Screening: what your agent finished, for you to keep or retake, one thing at a time (add and decisions are for your agent)")
+  .action(async () => {
+    const { listItems, isWaiting } = await import("./approve/store.js");
+    const { readWindow } = await import("./ui/guard.js");
+    const root = process.cwd();
+    const n = listItems(root).filter(isWaiting).length;
+    const win = readWindow(root);
+    if (!win) { say(`${n ? `Screening: ${n} to look at.` : "Nothing to look at in Screening."} The Retake window is not open: start it with \`retake ui\`, then open http://localhost:4310/watch/screening.`); return; }
+    say(`▶ ${n ? `Screening: ${n} to look at` : "Nothing to look at in Screening"}: ${win}/watch/screening`);
+    openBrowser(`${win}/watch/screening`);
+  });
+
+approveCmd
+  .command("add")
+  .argument("<item.json>", "{ title, short?, what, look: [..], media: [{ url, width? } | { path }, caption?], ask?: { question, choices }, project?, release? }; media paths are relative to the file")
+  .description("lay out one finished item in Screening: a still is taken of each url, files are copied into the workspace")
+  .action(async (file: string) => {
+    const { readNewItem, listItems, isWaiting, whereToSee } = await import("./approve/store.js");
+    const { layOut } = await import("./approve/gate.js");
+    const { readWindow } = await import("./ui/guard.js");
+    const root = process.cwd();
+    const { item: it, notes } = await layOut(root, readNewItem(file));
+    // The first-time look runs on its own, after this command has answered.
+    if (it.firstLook?.state === "pending") {
+      const { spawn } = await import("node:child_process");
+      const child = spawn(process.execPath, [...process.execArgv, process.argv[1], "screening", "look", it.id], { cwd: root, detached: true, stdio: "ignore", env: process.env });
+      child.unref();
+    }
+    const n = listItems(root).filter(isWaiting).length;
+    if (it.looksOff?.length) say(`✗ Laid out “${it.title}” [${it.id}], but it looks off, so the person won't see it yet.`);
+    else say(`✓ Added “${it.title}” [${it.id}]. ${n} to look at in Screening at ${whereToSee(readWindow(root))}.`);
+    for (const l of notes) say(`  ${l}`);
+  });
+
+approveCmd
+  .command("look", { hidden: true })
+  .argument("<id>", "the item")
+  .description("the first-time look for one item (run by add, in the background)")
+  .action(async (id: string) => {
+    const { firstLook } = await import("./approve/gate.js");
+    const f = await firstLook(process.cwd(), id);
+    say(f ? (f.state === "read" ? `${f.unclear ? "Unclear to a first-time look" : "A first-time look"}: ${f.reading}` : `Not checked by a first-time look: ${"why" in f ? f.why : ""}`) : "No such item.");
+  });
+
+approveCmd
+  .command("decisions")
+  .option("--wait [seconds]", "wait until the person sends their decisions (default 600 s)")
+  .option("--all", "every decision ever sent, not only the new ones")
+  .description("what the person approved, what needs a change (their words), what they left for later")
+  .action(async (opts: { wait?: string | boolean; all?: boolean }) => {
+    const { describeDecisions, unreadSends, waitForSend, whereToSee } = await import("./approve/store.js");
+    const { readWindow } = await import("./ui/guard.js");
+    const root = process.cwd();
+    const where = whereToSee(readWindow(root));
+    if (opts.wait && !unreadSends(root).length) {
+      const secs = typeof opts.wait === "string" && Number(opts.wait) > 0 ? Number(opts.wait) : 600;
+      say(`▶ Waiting for the decisions (up to ${secs} s). They decide at ${where}.`);
+      if (!(await waitForSend(root, secs))) { say("Nothing sent yet."); process.exitCode = 3; return; }
+    }
+    say(describeDecisions(root, { all: opts.all, where }));
+  });
+
+// ---------- Release review: every line of a release note screened before it ships ----------
+
+const releaseCmd = program
+  .command("release")
+  .description("screen a release before it ships: one Screening item per line of its note");
+
+releaseCmd
+  .command("review")
+  .argument("[version]", "the version in site/releases.json (default: the newest)")
+  .option("--notes <file>", "the release notes file (default: site/releases.json here)")
+  .description("one Screening item per line of the version's release note, each waiting for its still")
+  .action(async (version: string | undefined, opts: { notes?: string }) => {
+    const { notesFile, reviewRelease } = await import("./approve/release.js");
+    const root = process.cwd();
+    const r = reviewRelease(root, { file: notesFile(root, opts.notes), version });
+    say(`▶ ${r.version} · Screening before release: ${r.lines} line${r.lines === 1 ? "" : "s"}${r.already.length ? `, ${r.already.length} laid out before` : ""}.`);
+    for (const i of r.added) say(`  ○ ${i.title} — ${i.what}`);
+    if (r.added.length) say(`  Each waits for a still: lay it out with to_approve (or retake screening add), giving release "${r.version}" and the title exactly as here.`);
+  });
+
+releaseCmd
+  .command("status")
+  .argument("[version]", "the version (default: this package's version)")
+  .option("--notes <file>", "the release notes file (default: site/releases.json here)")
+  .option("--gate", "exit 1, with one sentence naming what is left, unless every line is kept (npm publish runs this)")
+  .description("what of a release is kept in Screening, and what is left")
+  .action(async (version: string | undefined, opts: { notes?: string; gate?: boolean }) => {
+    const { notesFile, releaseStatus, statusLines, statusSentence } = await import("./approve/release.js");
+    const root = process.cwd();
+    let v = version;
+    if (!v) { try { v = (JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")) as { version?: string }).version; } catch { /* below */ } }
+    v ??= VERSION;
+    const st = releaseStatus(root, { file: notesFile(root, opts.notes), version: v });
+    if (opts.gate) { if (!st.ok) { process.stderr.write(statusSentence(st) + "\n"); process.exitCode = 1; } else say(statusSentence(st)); return; }
+    for (const l of statusLines(st)) say(l);
+    if (!st.ok) process.exitCode = 3;
   });
 
 // ---------- Taste: taste memory in action ----------

@@ -63,6 +63,8 @@ export type Place = {
   session: string;
   /** Seconds into the run's video: the moment this step's screen was read. */
   t: number | null;
+  /** Seconds into the run's video where the step began: the time Watch the run shows for it. */
+  start?: number | null;
   /** The step's screenshot, relative to the session folder, and its size in pixels. */
   shot: string | null; width: number; height: number;
   /** The spot, as shares of the screenshot. Empty when the words are below the fold. */
@@ -258,7 +260,15 @@ type Found = { draft: Draft; places: Place[] };
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 const hash = (s: string) => createHash("sha1").update(s).digest("hex").slice(0, 12);
-const q = (s: string, max = 70) => { const t = maskEmails(norm(s)); return `“${t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t}”`; };
+/** A quote, cut at a word: never half a word ("a 65-i…"), only whole ones and the ellipsis. */
+const q = (s: string, max = 70) => {
+  const t = maskEmails(norm(s));
+  if (t.length <= max) return `“${t}”`;
+  const cut = t.slice(0, max);
+  const at = cut.search(/\s\S*$/);
+  return `“${(at > max / 2 ? cut.slice(0, at) : cut.slice(0, max - 1)).replace(/[\s,;:.–—-]+$/, "")}…”`;
+};
+export { q as quote };
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 const listOr = (xs: string[], joiner = "or") => xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${joiner} ${xs.at(-1)}`;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
@@ -281,6 +291,7 @@ function placeOf(s: SpotStep, lineIdx: number[], note?: string): Place {
   return {
     journey: s.journey, title: s.title, n: s.snap.n, intent: s.snap.intent, url: s.snap.url, page: s.page, session: s.session,
     t: typeof tEnd === "number" ? Math.max(0, Math.round((tEnd - 300) / 100) / 10) : null,
+    start: typeof s.snap.t === "number" ? Math.max(0, s.snap.t / 1000) : null,
     shot: s.snap.shot, width: s.snap.width, height: s.snap.height, boxes, ...(note ? { note } : {}),
   };
 }
@@ -700,7 +711,11 @@ function checkCounters(steps: SpotStep[], rule: Rule, from: Finding["ruleFrom"])
 function checkActions(steps: SpotStep[], rule: Rule, from: Finding["ruleFrom"]): Found[] {
   const out: Found[] = [];
   for (const s of steps) {
-    const main = s.lines.filter((l) => !l.menu && l.item?.filled && l.box && /^(button|a|summary)$/.test(tagOf(l) ?? "") && words(l.text) <= 5);
+    const lit = s.lines.filter((l) => !l.menu && l.item?.filled && l.box && /^(button|a|summary)$/.test(tagOf(l) ?? "") && words(l.text) <= 5);
+    // One button is one action: an icon or a glyph inside it (the ↗ after "Connect your agent") is part of it, never a
+    // second one. A label with no letters or digits, or a box inside another lit box, is not counted.
+    const inside = (a: Box, b: Box) => a !== b && a.x >= b.x - 0.002 && a.y >= b.y - 0.002 && a.x + a.width <= b.x + b.width + 0.002 && a.y + a.height <= b.y + b.height + 0.002;
+    const main = lit.filter((l) => /[\p{L}\p{N}]/u.test(l.text) && !lit.some((o) => o !== l && inside(l.box!, o.box!)));
     const labels = [...new Set(main.map((l) => l.text))];
     if (labels.length < 2) continue;
     out.push({

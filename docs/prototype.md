@@ -28,7 +28,7 @@ It follows `~/.claude/DESIGN-LANGUAGE.md`, and in particular three rules decided
 
 ## In the window: the Prototype tab
 
-Retake's window has three areas, **Watch · Demos · Prototype** (Gleb, 23 Dec 2026: "I asked why the
+Retake's window has three areas, **Watch · Show · Prototype** (Gleb, 23 Dec 2026: "I asked why the
 prototype tab is missing, this is a new functionality"). Nobody has to type a command to try versions.
 
 - **The tab, as Gleb picked it** (29 Dec 2026, Aside's "Test live" version; `docs/design.md`). A

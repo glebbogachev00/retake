@@ -95,7 +95,10 @@ export function readLook(frames: { intro: Frame; body: Frame; outro: Frame }, si
   const middle = dominant(body, (x, y) => !inRing(x, y));
   // A one-colour ring is not enough: a dark site is dark to its edges. An
   // inset app is a rectangle — on every row its edge starts at the same column.
-  const inset = ring.share >= 0.85 && (middle.share < 0.85 || dist(ring.color, middle.color) > 24) && straightSides(body, ring.color);
+  // The ring's share is lowered by the window's soft shadow and by compression on a light
+  // matte (a white app on #e5e8e0 read as full bleed); the straight sides
+  // are what prove the inset.
+  const inset = ring.share >= 0.7 && (middle.share < 0.85 || dist(ring.color, middle.color) > 24) && straightSides(body, ring.color);
 
   const style: Look["style"] = size.height > size.width ? "mobile" : inset ? "showcase" : "fullscreen";
 
@@ -312,8 +315,8 @@ export function briefMarkdown(o: {
     `## What you are making`,
     ``,
     o.reference
-      ? `A video that looks and sounds like the north star: \`${o.reference}\`${o.facts ? ` (${o.facts})` : ""}. Watch it first.`
-      : `No north star yet. \`retake demo routine reference <video>\` sets the one every cut is held to.`,
+      ? `A video built the way the north star is: \`${o.reference}\`${o.facts ? ` (${o.facts})` : ""}. The \`routine\` tool gives its story, scene by scene, and \`look_reference\` shows it — read both first. Copy its structure and pacing (one subject, the reason before the action, time to see the result), never its product, words or colours.`
+      : `No north star of its own yet, so the \`routine\` tool shows Retake's default for this voice. \`retake demo routine reference <video>\` sets the one every cut is held to.`,
     ``,
     `The \`${o.name}\` routine stamps the format, voice, cards and colours onto every`,
     `manifest (\`retake demo routine\` shows it). Never set \`preset\`, \`layout\`, \`scale\`,`,
@@ -365,15 +368,29 @@ export function briefMarkdown(o: {
 
 /* ─── the routine ─────────────────────────────────────────────────────────── */
 
+/** Retake's neutral card: paper and ink, for an app whose own colours could
+    not be read. Never another product's colours. */
+export const NEUTRAL_CARD = { background: "#f4f4ef", ink: "#1a1c1e" } as const;
+
 export function routineFor(o: {
   look?: Look; narrated: boolean; inheritVoice?: { voice: string; rate: number };
-  reference?: string; brief: string; environment?: string; logo?: string; brand?: Brand;
+  reference?: string; referenceManifest?: string; referenceName?: string;
+  /** Take the north star's colours as this product's (`--colours`). */
+  colours?: boolean;
+  brief: string; environment?: string; logo?: string; brand?: Brand;
 }): Routine {
   const look = o.look;
   const b = o.brand;
-  // The north star's shape, the product's colours.
-  const theme = b ? (look?.style !== "fullscreen" ? { background: b.matte, ink: b.ground } : undefined) : look?.theme;
-  const card = look?.card ? { ...look.card, ...(b ? { background: b.ground, ink: b.matte, ...(look.card.ornament ? { orb: b.orb } : {}) } : {}) } : undefined;
+  // The north star's shape and rhythm, the product's colours: its own brand
+  // when the app's could be read, else Retake's neutral card and frame. The
+  // north star's own colours only when asked for — they are another
+  // product's, and a second app dressed in them is the first app's ad.
+  const theme = b ? (look?.style !== "fullscreen" ? { background: b.matte, ink: b.ground } : undefined) : o.colours ? look?.theme : undefined;
+  const card = look?.card
+    ? b || o.colours
+      ? { ...look.card, ...(b ? { background: b.ground, ink: b.matte, ...(look.card.ornament ? { orb: b.orb } : {}) } : {}) }
+      : { ...NEUTRAL_CARD }
+    : undefined;
   const voice = o.narrated ? (o.inheritVoice?.voice && o.inheritVoice.voice !== "silent" ? o.inheritVoice.voice : "andrew") : "silent";
   return RoutineSchema.parse({
     style: look?.style ?? "showcase",
@@ -385,6 +402,9 @@ export function routineFor(o: {
     cards: look?.cards ?? false,
     ...(card ? { card: { ...card, ...(o.logo ? { logo: o.logo } : {}) } } : {}),
     ...(o.reference ? { reference: o.reference } : {}),
+    ...(o.reference && o.referenceManifest ? { referenceManifest: o.referenceManifest } : {}),
+    ...(o.reference && o.referenceName ? { referenceName: o.referenceName } : {}),
+    ...(o.reference && o.colours ? { referenceColours: true } : {}),
     brief: o.brief,
     ...(o.environment ? { environment: o.environment } : {}),
   });
@@ -589,7 +609,12 @@ export async function readBrand(url: string, outBase: string, o: { shot?: boolea
 
 export type SetupOptions = {
   url: string;
+  /** A video, or the name of one of the person's approved demos. */
   like?: string;
+  /** The demo file behind the `like` video, when it is a path. */
+  manifest?: string;
+  /** Take the north star's colours too. */
+  colours?: boolean;
   name?: string;
   /** The project, when nothing is running yet to read it from. */
   dir?: string;
@@ -624,9 +649,26 @@ export async function setupProduct(o: SetupOptions): Promise<SetupResult> {
   let look: Look | undefined;
   let narrated = false;
   let facts: string | undefined;
+  let referenceManifest: string | undefined;
+  let referenceName: string | undefined;
   if (o.like) {
-    const src = path.resolve(o.like.replace(/^~/, os.homedir()));
-    if (!fs.existsSync(src)) throw new Error(`no such video: ${src}`);
+    let src = path.resolve(o.like.replace(/^~/, os.homedir()));
+    const ns = await import("./north-star.js");
+    if (!fs.existsSync(src)) {
+      // Not a file: one of the person's approved demos, by name.
+      const liked = ns.findLiked(o.like);
+      if (!liked) throw new Error(`no such video, and no approved demo called “${o.like}”.\n\n${ns.describeLibrary()}`);
+      if (liked.builtin) throw new Error(`“${liked.name}” is Retake's own default — a product with no north star already gets it; leave --like off`);
+      if (!fs.existsSync(liked.video)) throw new Error(`“${liked.name}”: the video isn't at ${liked.video} any more — \`retake demo like add\` it again`);
+      src = liked.video;
+      referenceName = liked.name;
+      referenceManifest = liked.manifest;
+      o.log(`  like        “${liked.name}” from your approved demos`);
+    } else {
+      referenceManifest = o.manifest ? path.resolve(o.manifest.replace(/^~/, os.homedir())) : ns.manifestForVideo(src, o.demosDir);
+    }
+    if (referenceManifest && !fs.existsSync(referenceManifest)) throw new Error(`no such demo file: ${referenceManifest}`);
+    if (!referenceManifest) next.push(`no demo file found behind ${path.basename(src)}, so agents get its format but not its story — \`retake demo routine reference ${rel(path.join(o.demosDir, "reference", name + ".mp4"))} --manifest <yaml>\``);
     reference = path.join(o.demosDir, "reference", `${name}${path.extname(src) || ".mp4"}`);
     fs.mkdirSync(path.dirname(reference), { recursive: true });
     if (path.resolve(src) !== path.resolve(reference)) fs.copyFileSync(src, reference);
@@ -642,6 +684,10 @@ export async function setupProduct(o: SetupOptions): Promise<SetupResult> {
       outro: grabFrame(ff, reference, Math.max(0, m.seconds - 0.8)),
     }, m);
     o.log(`  north star  ${facts} — the format: ${look.style}${look.cards ? `, opening and closing cards${look.card?.ornament ? " with corner circles" : ""}` : ", no cards"}`);
+    if (referenceManifest) {
+      const story = ns.readStory(referenceManifest);
+      o.log(`             its story: ${story.telling}, ${story.scenes.length} scenes, from ${referenceManifest.replace(os.homedir(), "~")} — its rhythm and story, ${o.colours ? "and its colours (--colours)" : "never its colours"}`);
+    }
     for (const n of look.notes) o.log(`             ${n}`);
   } else {
     next.push(`retake demo routine reference <video>   — the one cut you would be happy to get every time; the cards and colours come from it`);
@@ -731,9 +777,11 @@ export async function setupProduct(o: SetupOptions): Promise<SetupResult> {
   const routine = routineFor({
     look, narrated,
     inheritVoice: current ? { voice: current.voice, rate: current.rate } : undefined,
-    reference: reference && rel(reference), brief: rel(brief), environment: environment && rel(environment), logo, brand,
+    reference: reference && rel(reference), referenceManifest, referenceName, colours: o.colours,
+    brief: rel(brief), environment: environment && rel(environment), logo, brand,
   });
-  if (!brand && look?.card) next.push(`the app's colours could not be read, so the cards and frame use the north star's — \`retake demo routine set brand ground=#… matte=#…\``);
+  if (!brand && look?.card && !o.colours) next.push(`the app's colours could not be read, so the cards and frame are Retake's neutral ones, not the north star's — \`retake demo routine set brand ground=#… matte=#…\` gives it its own (--colours takes the north star's, when it is this product's own video)`);
+  if (!brand && look?.card && o.colours) next.push(`the cards and frame use the north star's colours, as asked — \`retake demo routine set brand ground=#… matte=#…\` gives this product its own`);
   const file = existing ?? starter();
   if (!existing) delete (file.routines as Record<string, Routine>).default;
   file.routines[name] = routine;

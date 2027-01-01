@@ -195,7 +195,11 @@ export function tellStory(rows: StoryRow[], o: { root: string; sessionDir: (r: S
       out.push(short(was) && short(now) ? `“${was}” now reads “${now}”` : "one line on the page reworded");
     } else if (add.length === 1 && !gone.length && short(add[0].text)) out.push(`“${add[0].text}” is new`);
     else if (gone.length === 1 && !add.length && short(gone[0].text)) out.push(`“${gone[0].text}” is gone`);
-    else if (page.length) out.push(`${plural(page.length, "line")} on the page`);
+    else if (page.length) {
+      // How many lines changed, and one of them as an example, so the line says what kind of change it is.
+      const ex = [...add, ...gone].map((l) => l.text).find((t) => t.length <= 36);
+      out.push(`${plural(page.length, "line")} changed on the page${ex ? `, like “${ex}”` : ""}`);
+    }
     return out.length ? out.join(", ") : "how it looks, with the same words";
   };
   const each = Object.fromEntries(different.map((r) => [r.name, brief(r.name)]));

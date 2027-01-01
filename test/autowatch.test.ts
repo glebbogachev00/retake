@@ -305,7 +305,8 @@ test("a journey written from a proposal says which app it is about, whether it w
   const src = journeySource(ps[2], { origin: X.origin, signInUrl: X.signIn!.url, at: new Date("2026-11-25T10:00:00Z") });
   assert.deepEqual(journeyMeta(src), { url: "https://app.example.com", changesData: true, onlyWhenAsked: false, title: "Create a project", makes: ["Test entry"] });
   assert.match(src, /await signIn\(url\);/);
-  assert.match(src, /const before = await page\.getByText\("Test entry", \{ exact: true \}\)\.count\(\);/, "it checks one more landed, not that one exists");
+  assert.match(src, /const before = await shown\(page, "Test entry"\);/, "it checks one more landed, not that one exists");
+  assert.match(src, /:not\(textarea\):not\(input\)/, "words still in the field it typed into are not counted as made");
   assert.equal((src.match(/w\.step\(/g) ?? []).length, 1, "one step: made, then checked");
   assert.ok(!/password|correct-horse/i.test(src));
   const read = journeySource(ps[1], { origin: X.origin });

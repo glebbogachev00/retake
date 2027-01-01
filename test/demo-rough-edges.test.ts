@@ -160,11 +160,11 @@ test("a live Watch session keeps its controls on screen at every recording prese
       assert.ok(m.act <= m.vh, `${name}: Next / Unclear end at ${Math.round(m.act)}px, below a ${m.vh}px page`);
       await page.close();
     }
-    // A phone is tall, so its column never narrows: the full width, as #6 left it.
+    // A phone is tall, so its column never narrows: the full width less the one column's 16px gutters.
     const phone = await open(390, 844);
-    assert.equal(await phone.evaluate(() => Math.round(document.querySelector(".session-col")!.getBoundingClientRect().width)), 390);
+    assert.deepEqual(await phone.evaluate(() => { const r = document.querySelector(".session-col")!.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }), [16, 358]);
     // A tall desktop window is not narrowed either.
     const desk = await open(1440, 1100);
-    assert.equal(await desk.evaluate(() => Math.round(document.querySelector(".session-col")!.getBoundingClientRect().width)), 1160);
+    assert.equal(await desk.evaluate(() => Math.round(document.querySelector(".session-col")!.getBoundingClientRect().width)), 1200, "the one column, at its full width");
   } finally { await browser.close(); }
 });

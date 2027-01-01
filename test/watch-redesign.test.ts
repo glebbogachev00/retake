@@ -142,7 +142,7 @@ test("Needs you is an agent waiting on the person: only an agent's sign-in ask n
 
 // ---------- in a browser ----------
 
-test("Activity: what needs you first, each request on one line from Sent to Fixed, then what happened earlier, a day at a time; a request opens on its own page", { timeout: 60_000 }, async () => {
+test("Activity: what needs you first, each request on one line from Sent to Fixed, then what happened, a sitting at a time; a request opens on its own page", { timeout: 60_000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   try {
     // One fixed clock for the page and the data, never the wall clock: noon on 28 Dec 2026, local time.
@@ -150,7 +150,7 @@ test("Activity: what needs you first, each request on one line from Sent to Fixe
     const iso = (minAgo: number) => new Date(now.getTime() - minAgo * 60_000).toISOString();
     const req = { session: "s1", request: "fix-request", what: "“Press Pay” failed", state: "working", times: [iso(30), iso(25), iso(10), null], pr: "https://github.com/o/r/pull/24", pic: { src: "/watch-files/s1/shots/flag-01.jpg", width: 1280, height: 800, boxes: [], mark: null }, href: "/watch/request?s=s1&r=fix-request", sessionTitle: "Shop – pay",
       places: [{ text: "“Press Pay” failed", step: 2, intent: "Press Pay", time: "0:02", href: "/watch/s1?t=2", pic: { src: "/watch-files/s1/shots/flag-01.jpg", width: 1280, height: 800, boxes: [], mark: null } }] };
-    const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+    const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
     const page = await browser.newPage();
     await page.clock.install({ time: now });
     const posts: string[] = [];
@@ -170,14 +170,14 @@ test("Activity: what needs you first, each request on one line from Sent to Fixe
     await page.goto("http://a.test/watch/activity");
     await page.waitForSelector(".needs");
     const text = (sel: string) => page.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
-    assert.deepEqual(await text(".gh > span:first-child"), ["Needs you", "In progress", "Earlier"]);
+    // What needs you, then a part per sitting: the open request where it stands now, the run an hour before.
+    assert.deepEqual(await text(".act .lab"), ["Needs you", "This morning, 11:30–11:50", "This morning, 11:01"]);
     assert.deepEqual(await text(".needs .nr .x"), ["Sign in to shop.test"], "only the agent's ask needs you, not the window's own form");
     assert.equal(await page.isVisible("#hactdot"), true, "a dot on Activity, never a number");
     // Saved, not sent: the request waits in the workspace until the agent next works there.
     assert.deepEqual(await text(".prow .st4 i"), ["Saved", "Seen", "Working", "Fixed"]);
     assert.deepEqual(await text(".prow .st4 i.cur"), ["Working"]);
-    assert.deepEqual(await text(".rows.faded .day"), ["Today"]);
-    assert.deepEqual(await text(".rows.faded .row .t"), ["Saved “Press Pay” failed for your agent", "The run: it passed"]);
+    assert.deepEqual(await text(".sit .row .t"), ["Saved “Press Pay” failed for your agent", "The run: it passed"]);
     // Answering it, right there.
     await page.click("[data-signin='l1']");
     await page.fill("#lu", "tester@shop.test");
@@ -207,7 +207,7 @@ test("a picture never shows Retake's marks without its frame: a frame that will 
       { name: "c", title: "C", short: "C", status: "changed", session: "s2", seconds: 1, at: new Date().toISOString(), pic: { src: "/watch-files/s2/snapshots/step-01.png", width: 1280, height: 800, boxes: box, mark: "changed", alts: [] } },
     ];
     const J = { project: "p", projects: [], journeys: run.map((x) => ({ name: x.name })), run, status: "", checking: null, story: { sentence: "", what: "", broke: [], different: ["a", "c"], closeup: null, each: {} } };
-    const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+    const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
     const page = await browser.newPage();
     await page.route("http://p.test/**", (route: Route) => {
       const u = new URL(route.request().url());

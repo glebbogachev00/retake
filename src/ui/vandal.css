@@ -1,7 +1,6 @@
-/* Vandal's screen (src/ui/vandal.js), in Retake's own look: paper, ink and amber, with one stamp ink for every
-   verdict (Retake's REC red). Held and Broke are told apart by their word, never by their colour. */
-.vd { --vd-ink: var(--rec); max-width: 980px; margin: 0 auto; padding: 36px 32px 120px; }
-.vd .back { margin-bottom: 18px; }
+/* Vandal's screen (src/ui/vandal.js), in Retake's own look: paper, ink and amber. Stamps take their verdict's
+   colour, as everywhere in the window: Broke and Still broken red, Look amber, Fixed green, Held ink. */
+.vd { --vd-ink: var(--rec); max-width: 1120px; margin: 0 auto; padding: 36px 32px 120px; }
 .vd .rt-label i.dot { background: var(--rec); }
 .vd-h { font-size: 34px; font-weight: 650; letter-spacing: -.025em; line-height: 1.12; margin: 14px 0 0; text-wrap: balance; }
 .vd-h2 { font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
@@ -25,6 +24,9 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .vd-stamp { mix-blend-mode: normal; } }
 :root[data-theme="dark"] .vd-stamp { mix-blend-mode: normal; }
 .vd-stamp[data-verdict="held"], .vd-stamp[data-verdict="fixed"] { transform: rotate(3deg); }
+.vd-stamp[data-verdict="look"] { color: var(--amber-ink); }
+.vd-stamp[data-verdict="fixed"] { color: var(--pass); }
+.vd-stamp[data-verdict="held"] { color: var(--ink); }
 .vd-stamp[data-verdict="still"] { white-space: nowrap; }
 @keyframes vd-press { 0% { transform: scale(1.7) rotate(-9deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1) rotate(-4deg); opacity: .92; } }
 .vd-row:last-child .vd-stamp { animation: vd-press .26s cubic-bezier(.2,.8,.2,1) both; }
@@ -45,52 +47,140 @@
 .vd-row { display: flex; align-items: center; gap: 16px; justify-content: space-between; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .vd-row .vd-w { color: var(--muted); }
 
-/* ---------- the receipt: a till slip ---------- */
-.vd-slip { width: 100%; max-width: 480px; margin: 0 auto; background: var(--panel); color: var(--ink); font: 13px/1.5 var(--mono); padding: 26px 26px 22px;
-  box-shadow: var(--shadow); position: relative; border-radius: 2px; }
-.vd-slip::before, .vd-slip::after { content: ""; position: absolute; left: 0; right: 0; height: 8px;
-  background: radial-gradient(circle at 6px 0, transparent 5px, var(--panel) 5.5px) 0 0 / 12px 8px repeat-x; }
-.vd-slip::before { top: -7px; transform: scaleY(-1); }
-.vd-slip::after { bottom: -7px; }
-.vd-slip hr { border: 0; border-top: 1px dashed var(--faint); margin: 14px 0; }
-.vd-slip-h { text-align: center; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; font-size: 15px; }
-.vd-c { text-align: center; }
-.vd-counts-line { font-weight: 600; }
-/* Each line: the stamp in its own column, everything it says in the next, indented at every width. */
-.vd-ln { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; padding: 2px 0; }
-.vd-ln > * { grid-column: 2; }
-.vd-ln + .vd-ln { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line-dark); }
-.vd-ln-top { display: contents; }
-.vd-ln-top .vd-stamp { grid-column: 1; min-width: 62px; text-align: center; align-self: baseline; }
-.vd-ln-w { grid-column: 2; align-self: baseline; }
-.vd-ln-w { font-weight: 600; }
-.vd-ln-of { color: var(--muted); }
-.vd-ln .vd-shot { margin: 12px 0 0; }
-.vd-held { color: var(--ink); }
-.vd-total { text-align: center; font-weight: 800; letter-spacing: .08em; font-size: 15px; text-transform: uppercase; padding: 4px 0 2px; }
-.vd-rows { font-family: var(--sans); font-size: var(--small); margin-top: 10px; }
-.vd-ledger.done .vd-moves, .vd-ledger.done > .vd-small, .vd-ledger.done > .vd-left { justify-content: center; text-align: center; max-width: 480px; margin-left: auto; margin-right: auto; }
-.vd-ledger.done .vd-moves { margin-top: 30px; }
+/* ---------- the receipt, full size: what this is on top, then each finding as a card under its label ---------- */
+/* The plate's inks, as the spec sheet kept for Watch: a dark band, and an edge that is ink on paper. */
+.vd { --film: #1e1f1b; --film-ink: #f3f2ea; --film-muted: #a6a59a; --plate-edge: var(--ink); --cond: "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", var(--sans); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .vd { --film: #0c0c0a; --film-ink: #ecebe3; --film-muted: #a19f94; --plate-edge: #3e3d36; } }
+:root[data-theme="dark"] .vd { --film: #0c0c0a; --film-ink: #ecebe3; --film-muted: #a19f94; --plate-edge: #3e3d36; }
 
-/* ---------- a live screenshot: the moment; held, the seconds before it ---------- */
-.vd-shot { position: relative; margin: 0; border-radius: 6px; overflow: hidden; border: 1px solid var(--line-dark); background: var(--soft); cursor: default; user-select: none; -webkit-user-select: none; touch-action: none; }
-.vd-shot.is-live { cursor: pointer; }
-.vd-shot img { display: block; width: 100%; height: auto; }
-.vd-shot .vd-play { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.vd-shot:focus-visible { outline: 2px solid var(--amber-ink); outline-offset: 3px; }
+/* The top says what this is, once: the verdict stamped, the headline and its wink, the plate, the one move. */
+.vd-head { display: flex; flex-direction: column; align-items: flex-start; }
+.vd-verdict { --v: var(--ink); display: inline-flex; margin: 0 0 18px 2px; padding: 8px 14px 7px; color: var(--v); border: 2.5px solid var(--v); outline: 1.25px solid var(--v); outline-offset: 2.5px;
+  border-radius: 5px; font: 800 22px/.95 var(--cond); letter-spacing: .07em; text-transform: uppercase; transform: rotate(-3.5deg); opacity: .9; mix-blend-mode: multiply; }
+.vd-verdict.broke { --v: var(--fail); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .vd-verdict { mix-blend-mode: normal; } }
+:root[data-theme="dark"] .vd-verdict { mix-blend-mode: normal; }
+.vd-head .vd-h { font-size: clamp(28px, 3.4vw, 40px); letter-spacing: -.035em; margin-top: 8px; }
+.vd-sub { margin-top: 8px; font-size: 17px; color: var(--ink); }
+.vd-sub:empty { display: none; }
+
+/* The plate: when, one reading, a segment per try, and a line from each that broke to its name. */
+.vd-plate { align-self: stretch; max-width: 820px; margin-top: 26px; border: 1.5px solid var(--plate-edge); border-radius: 6px; background: var(--panel); overflow: hidden; padding-bottom: 16px; }
+.vd-band { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 16px; background: var(--film); color: var(--film-muted); font: 500 11px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+.vd-band b { color: var(--film-ink); font-weight: 700; }
+.vd-read { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 18px 16px 4px; }
+.vd-read b { font: 800 64px/.9 var(--cond); letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.vd-read span { font: 700 19px/1 var(--cond); letter-spacing: .08em; text-transform: uppercase; color: var(--ink); }
+.vd-read em { margin-left: auto; font: 700 12px/1 var(--mono); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--amber-ink); }
+.vd-bar { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; margin: 14px 16px 0; }
+.vd-seg { height: 16px; border-radius: 2px; background: var(--ink); }
+.vd-seg.broke { background: var(--fail); }
+.vd-seg.look { background: repeating-linear-gradient(135deg, var(--amber) 0 5px, transparent 5px 9px); box-shadow: inset 0 0 0 1.5px var(--amber); }
+.vd-seg.fixed { background: var(--pass); }
+.vd-calls { position: relative; height: calc(var(--rows, 1) * 26px + 14px); margin: 0 16px; }
+.vd-call { position: absolute; top: calc(14px + var(--row, 0) * 26px); left: calc(var(--x) + 4px); max-width: calc(100% - var(--x)); padding-left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; line-height: 18px; color: var(--muted); }
+.vd-call.right { left: auto; right: calc(100% - var(--x) + 4px); max-width: var(--x); padding: 0 12px 0 0; text-align: right; }
+.vd-call b { color: var(--ink); font-weight: 650; }
+.vd-calls .vd-line { position: absolute; top: 0; left: var(--x); width: 1.5px; height: calc(14px + var(--row, 0) * 26px + 9px); margin-left: -.75px; background: var(--fail); }
+.vd-calls .vd-line::after { content: ""; position: absolute; left: -2.25px; bottom: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--fail); }
+.vd-plate.vd-all { padding-bottom: 12px; }
+.vd-head .vd-moves { margin-top: 22px; }
+/* The one move, ringed in amber. */
+.vd-head .vd-moves .rt-btn.go { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--amber); }
+.vd-head > .vd-small { margin-top: 12px; }
+
+/* Each part: its label on a line of its own in amber, a faint amber rule running out from it (as To approve). */
+.vd-sec { padding-top: 44px; }
+.vd-part { display: flex; align-items: center; gap: 14px; margin: 0 0 20px; font: 600 11.5px/1.6 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--amber-ink); }
+.vd-part::after { content: ""; flex: 1; height: 1px; background: var(--amber); opacity: .35; }
+
+/* A card: the pictures large, the words beside or under them. Broke is big; Worth a look and Fixed sit two to a row. */
+.vd-card { display: grid; gap: 28px; align-items: start; align-content: start; scroll-margin: 120px; border-radius: 12px; transition: box-shadow .3s ease; }
+.vd-card.big { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.vd-card.big.wide { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.vd-card.big.wide .vd-txt { max-width: 760px; }
+.vd-card.big + .vd-card.big { margin-top: 40px; padding-top: 40px; border-top: 1px solid var(--line); }
+.vd-card.rung { box-shadow: 0 0 0 8px var(--paper), 0 0 0 10px var(--amber); }
+.vd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 24px; }
+.vd-card.small { gap: 16px; }
+.vd-card.bare { grid-template-columns: minmax(0, 1fr); }
+.vd-txt { min-width: 0; padding-top: 4px; }
+.vd-card .vd-stamp { font-size: 12px; padding: 5px 8px 4px; }
+.vd-card-h { margin: 14px 0 0; font: 650 22px/1.25 var(--sans); letter-spacing: -.02em; color: var(--ink); text-wrap: balance; }
+.vd-card.small .vd-card-h { font-size: 18px; margin-top: 12px; }
+.vd-did { margin-top: 10px; font-size: 15px; line-height: 1.5; color: var(--muted); text-wrap: pretty; }
+.vd-card.small .vd-did { font-size: 14px; margin-top: 6px; }
+.vd-test { display: block; margin-top: 14px; }
+.vd-ba { margin: 16px 0 0; display: grid; gap: 10px; }
+.vd-ba div { display: grid; gap: 2px; }
+.vd-ba dt { font: 600 11px/1.4 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.vd-ba dd { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ink); }
+.vd-card.small .vd-ba dd { font-size: 14px; }
+
+/* What Vandal tried: a row per test, a column per kind of try, a square for how each went. */
+.vd-tried-line { margin: 0 0 16px; font-size: 15px; color: var(--muted); }
+.vd-tried { border-collapse: separate; border-spacing: 6px; margin: -6px; }
+.vd-tried th { font: 600 11px/1.3 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); text-align: center; vertical-align: bottom; padding: 0 4px 4px; min-width: 76px; }
+.vd-tried tbody th { text-align: left; font: 600 15px/1.3 var(--sans); letter-spacing: -.005em; text-transform: none; color: var(--ink); padding: 0 18px 0 0; white-space: nowrap; min-width: 0; vertical-align: middle; }
+.vd-tried td { text-align: center; padding: 0; }
+.vd-cell { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 6px; font: 700 17px/1 var(--sans); text-decoration: none; }
+.vd-cell.held { background: var(--soft); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line-dark); cursor: default; }
+.vd-cell.fixed { background: var(--pass-soft); color: var(--pass); box-shadow: inset 0 0 0 1.5px var(--pass); }
+.vd-cell.broke { background: var(--fail); color: #fffefa; }
+.vd-cell.look { background: var(--amber-soft); color: var(--amber-ink); box-shadow: inset 0 0 0 1.5px var(--amber); }
+.vd-cell.none { color: var(--faint); font-weight: 500; }
+a.vd-cell { cursor: pointer; transition: transform .15s ease; }
+a.vd-cell:hover { transform: scale(1.08); }
+.vd-cell:focus-visible { outline: 2px solid var(--amber-ink); outline-offset: 2px; }
+.vd-tip { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 5; width: max-content; max-width: 260px; padding: 7px 10px; border-radius: 6px;
+  background: var(--ink); color: var(--on-ink); font: 500 13px/1.35 var(--sans); text-align: left; white-space: normal; box-shadow: var(--shadow-sm); opacity: 0; pointer-events: none; transition: opacity .15s ease; }
+.vd-cell:hover .vd-tip, .vd-cell:focus .vd-tip { opacity: 1; }
+.vd-tip-line { display: none; }
+.vd-foot { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); font-size: var(--small); color: var(--muted); display: grid; gap: 4px; max-width: 760px; }
+
+/* ---------- a finished picture: Before and When it broke side by side, what matters marked; clicked, large ---------- */
+.vd-shot { position: relative; margin: 0; border-radius: 10px; cursor: zoom-in; user-select: none; -webkit-user-select: none; }
+.vd-shot:focus-visible { outline: 2px solid var(--amber-ink); outline-offset: 4px; }
+.vd-frm { position: relative; display: block; overflow: hidden; border-radius: 10px; border: 1px solid var(--line-dark); background: var(--soft); box-shadow: var(--shadow-sm); }
+.vd-frm img { display: block; width: 100%; height: auto; }
 /* Framed the way the live view was: the app at its own size, nothing cut. */
-.vd-shot.framed { aspect-ratio: 16 / 10; }
-.vd-shot.framed img.vd-still { max-width: none; }
-/* The moment's caption, under its picture: the run is over, so nothing says Live over the app. */
-.vd-hold { margin: 6px 0 0; font: 500 var(--small)/1.35 var(--sans); color: var(--muted); }
+.vd-frm.framed img.vd-still { max-width: none; }
+.vd-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.vd-one { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.vd-lab { font: 600 11px/1.3 var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.vd-one:last-child .vd-lab { color: var(--fail); }
+.vd-cap { font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+.vd-cap b { color: var(--ink); font-weight: 600; }
+.vd-shot:hover .vd-frm { border-color: var(--ink); }
+/* Where it broke: a red outline round what the failing step was checking. */
+.vd-where { position: absolute; box-sizing: border-box; margin: -4px; padding: 4px; box-sizing: content-box; border: 2.5px solid var(--fail); border-radius: 5px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--fail) 22%, transparent); pointer-events: none; }
+
+/* The viewer: the pictures large over the page. */
+.vd-view { position: fixed; inset: 0; z-index: 70; background: color-mix(in srgb, #0b0b09 96%, transparent); display: grid; place-items: center; padding: 28px; animation: vd-fade .2s ease both; }
+/* As wide as the pictures can be at their own shape, so the headline and Close sit on their edges. */
+.vd-view-in { --ar: 1.6; width: min(1600px, 100%, calc((100vh - 200px) * var(--ar))); max-height: calc(100vh - 56px); display: flex; flex-direction: column; gap: 12px; }
+.vd-view-top { display: flex; align-items: center; gap: 14px; color: #fffefa; }
+.vd-view-top .vd-stamp { mix-blend-mode: normal; }
+.vd-view-top .vd-stamp { color: #f08b75; }
+.vd-view-top .vd-stamp[data-verdict="look"] { color: var(--amber); }
+.vd-view-h { flex: 1; min-width: 0; font: 650 18px/1.3 var(--sans); letter-spacing: -.01em; }
+.vd-view-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.vd-view-two > div { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.vd-view .vd-lab { margin: 0; color: rgba(255,254,250,.7); }
+.vd-view-two > div:last-child .vd-lab { color: #f08b75; }
+.vd-view .vd-cap { margin: 0; color: rgba(255,254,250,.72); }
+.vd-view .vd-cap b { color: #fffefa; }
+.vd-view-pic { position: relative; width: 100%; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 30px 80px -30px rgba(0,0,0,.8); }
+.vd-view-pic img, .vd-view-pic video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.vd-view-pic .vd-play, .vd-view-pic .vd-clip { position: absolute; inset: 0; background: #fff; }
+.vd-view.playing .vd-press, .vd-view.playing .vd-made, .vd-view.playing .vd-where { opacity: 0; }
+.vd-view-cap { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: var(--small); color: rgba(255,254,250,.72); }
+.vd-view-cap .rt-quiet { color: #fffefa; }
+.vd-view-cap .rt-quiet:disabled { opacity: .7; cursor: default; }
+@keyframes vd-fade { from { opacity: 0; } }
 
 /* ---------- the click: corner brackets snap around what was pressed ---------- */
 .vd-press { position: absolute; margin: -5px; padding: 5px; box-sizing: content-box; pointer-events: none; animation: vd-snap .22s cubic-bezier(.2,.8,.2,1) both; }
-.vd-press b { position: absolute; width: 10px; height: 10px; border: 0 solid var(--amber-ink); }
-.vd-press b:nth-child(1) { left: 0; top: 0; border-width: 2px 0 0 2px; }
-.vd-press b:nth-child(2) { right: 0; top: 0; border-width: 2px 2px 0 0; }
-.vd-press b:nth-child(3) { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
-.vd-press b:nth-child(4) { left: 0; bottom: 0; border-width: 0 0 2px 2px; }
 .vd-shot.playing .vd-press, .vd-shot.playing .vd-made { opacity: 0; }
 .vd-made { position: absolute; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--fail) 55%, transparent); border-radius: 3px; pointer-events: none; }
 @keyframes vd-snap { from { transform: scale(1.35); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -120,11 +210,46 @@
   .vd { padding: 24px 16px 88px; }
   .vd-h { font-size: 27px; }
   .vd-top { flex-wrap: wrap; }
-  .vd-slip { padding: 22px 16px 18px; }
-  /* The picture and its caption take the slip's full width; the words stay beside the stamp. */
-  .vd-ln .vd-shot, .vd-ln .vd-hold { grid-column: 1 / -1; }
+  /* On a phone the picture is full width, the words under it. */
+  .vd-card.big, .vd-grid { grid-template-columns: minmax(0, 1fr); }
+  .vd-card { gap: 16px; }
+  .vd-card.big + .vd-card.big { margin-top: 32px; padding-top: 32px; }
+  .vd-read b { font-size: 52px; }
+  .vd-sec { padding-top: 36px; }
+  /* On a phone the two stills stack, each full width, Before first. */
+  .vd-two { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  /* The plate's lines name the kind of try only: the test is on its card. */
+  .vd-call-t { display: none; }
+  /* The grid scrolls sideways with the test names kept; a square's line shows under it when tapped. */
+  .vd-tried-wrap { overflow-x: auto; margin: 0 -16px; padding: 6px 16px; }
+  .vd-tried tbody th { position: sticky; left: 0; z-index: 1; background: var(--paper); white-space: normal; min-width: 104px; max-width: 120px; font-size: 14px; padding-right: 10px; }
+  .vd-tried th { min-width: 58px; font-size: 10px; }
+  .vd-cell { width: 36px; height: 36px; }
+  .vd-tip { display: none; }
+  .vd-tip-line { display: block; min-height: 1.4em; margin-top: 10px; font-size: 14px; color: var(--ink); }
+  .vd-view { padding: 12px; }
+  .vd-view-two { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .vd-view-in { width: 100%; max-height: calc(100vh - 24px); overflow: auto; }
   .vd-designs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .vd-stamp, .vd-caret, .vd-press { animation: none !important; }
+  .vd-stamp, .vd-caret, .vd-press, .vd-view { animation: none !important; }
+  .vd-card, a.vd-cell, .vd-tip { transition: none; }
+  a.vd-cell:hover { transform: none; }
 }
+
+/* one column (brand.css), its top centred in it (his pick, 1 Jan) */
+.vd { box-sizing: border-box; width: min(var(--col-max), calc(100% - 2 * var(--col-gap))); max-width: none; padding-left: 0; padding-right: 0; }
+
+/* The top, centred in the column (his pick, 1 Jan): the stamp, heading, line, plate and move; lists below stay left. */
+.vd-head { align-items: center; text-align: center; }
+.vd-head .vd-verdict { margin-left: 0; }
+.vd-head .vd-plate { align-self: stretch; width: 100%; max-width: none; text-align: left; }
+.vd-head .vd-moves { justify-content: center; }
+.vd-idle { text-align: center; display: flex; flex-direction: column; align-items: center; max-width: 820px; margin: 0 auto; }
+.vd-idle .vd-line { text-wrap: balance; }
+.vd-idle .vd-moves { justify-content: center; }
+
+/* Where it broke and what was pressed: Retake's focus brackets (RetakeMotion's .rm-focus), red and amber, in the same places. */
+.vd-where.rm-focus, .vd-press.rm-focus { margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background-color: transparent; }
+.vd-press.rm-focus { animation: rm-focus .16s cubic-bezier(.3,.7,.2,1) backwards; }

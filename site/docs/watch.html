@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/landing.css">
   <link rel="stylesheet" href="/docs/docs.css">
   <script src="/docs/docs.js" defer></script>
+<!-- Visits to this website, counted by Vercel Web Analytics: no cookies, nothing from the Retake app or CLI. Loaded only where the site is served over https, so a local preview asks nothing. -->
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};if(location.protocol==='https:'&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)){var va=document.createElement('script');va.defer=true;va.src='/_vercel/insights/script.js';document.head.appendChild(va)}</script>
 </head>
 <body class="docs-page">
   <a class="docs-skip" href="#main">Skip to documentation</a>
@@ -201,6 +203,9 @@ retake watch add https://your.app --pick 1,3 # add the ones you want</code></pre
           <figcaption>The one notification, with the words the nightly run sends. It is drawn here; your computer shows it in its own style.</figcaption>
         </figure>
         <p>The run happens on this computer, so it has to be on. A Mac that is asleep at 03:00 runs it when it wakes. <code>retake watch schedule off</code> stops it. It never replaces a routine’s schedule.</p>
+        <p>When your app runs on this computer and isn’t running when a check starts, Retake starts it first and stops it after. It learns how from the window’s Find out how, from your agent starting the app, or from you:</p>
+        <div class="docs-code"><div class="docs-code-head"><span>Terminal · in your workspace</span></div><pre><code>retake watch start capture --dir ~/code/capture --command "npm run dev"</code></pre></div>
+        <p>An app that can’t be started is said as not running, and its tests as not checked, never as broke. Never put a secret in the command.</p>
       </section>
       <section id="changed" data-doc-section>
         <h2>When something changed</h2>

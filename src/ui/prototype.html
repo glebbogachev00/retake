@@ -110,7 +110,7 @@
   .keptFoot { margin-top:18px; color:var(--muted); font-size:14px; }
 
   /* ---------- Test live: the layout full size, nothing of the review around it ---------- */
-  .livebar { position:fixed; left:0; right:0; top:0; z-index:50; height:56px; display:flex; align-items:center; gap:16px; padding:0 20px; background:#151512; color:#f2f1e9; border-bottom:1px solid #31312c; }
+  .livebar { position:fixed; left:0; right:0; top:0; z-index:50; height:64px; display:flex; align-items:center; gap:16px; padding:6px 20px 0; background:#151512; color:#f2f1e9; border-bottom:1px solid #31312c; }
   .livebar .brand { font-weight:650; letter-spacing:-.4px; font-size:16px; }
   .livebar .dot { width:8px; height:8px; border-radius:50%; background:#adca94; flex:none; }
   .livebar b { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -121,9 +121,15 @@
   .livebar .link:hover { color:#fff; }
   .livebar .exit { flex:none; min-height:38px; padding:0 15px; border-radius:8px; border:1px solid #46463e; background:#1c1c18; color:#f2f1e9; font-weight:600; font-size:14px; cursor:pointer; }
   .livebar .exit:hover { border-color:#afaea3; }
+  /* Test live keeps the selector: the same layouts, switched in place without leaving the test. */
+  .livebar .layouts { flex:none; padding:3px; border-color:#46463e; background:#1c1c18; flex-wrap:nowrap; }
+  .livebar .layouts button { padding:6px 12px; font-size:13.5px; color:#afaea3; }
+  .livebar .layouts button:hover { color:#fff; background:#26261f; }
+  .livebar .layouts button[aria-checked="true"] { background:#2e2717; color:#e8b04b; }
+  .livebar .layouts:empty { display:none; }
   body.testing { overflow:hidden; }
-  body.testing .rt-top, body.testing .rt-tabs, body.testing .crumbs, body.testing .rhead, body.testing .layouts, body.testing .acts, body.testing .notebox, body.testing .rfoot { visibility:hidden; }
-  body.testing .stage { position:fixed; left:0; right:0; top:56px; bottom:0; height:auto; z-index:49; border:0; border-radius:0; }
+  body.testing .rt-top, body.testing .rt-tabs, body.testing .crumbs, body.testing .rhead, body.testing #layouts, body.testing .acts, body.testing .notebox, body.testing .rfoot { visibility:hidden; }
+  body.testing .stage { position:fixed; left:0; right:0; top:64px; bottom:0; height:auto; z-index:49; border:0; border-radius:0; }
 
   /* Rounds whose files are gone: one card, a line each, behind one link. */
   .earlier { margin-top:40px; }
@@ -173,11 +179,13 @@
     .rfoot { justify-content:flex-start; }
     .keptView { padding:16px; gap:18px; }
     .keptView h2 { font-size:24px; }
-    .livebar { height:64px; padding:0 14px; gap:12px; }
+    .livebar { height:72px; padding:6px 14px 0; gap:12px; }
+    .livebar .lh, .livebar .brand, .livebar .dot { display:none; }
+    .livebar .layouts button { padding:6px 9px; }
     .livebar .brand, .livebar .dot, .livebar .sp { display:none; }
     .livebar .what { flex:1 1 0; min-width:0; display:grid; gap:2px; }
     .livebar .of { display:none; }
-    body.testing .stage { top:64px; }
+    body.testing .stage { top:72px; }
     .oldr.pictured { grid-template-columns:88px minmax(0,1fr); column-gap:12px; }
     .oldr .pic { width:88px; }
     .oldr .line { flex-wrap:wrap; row-gap:2px; }
@@ -186,13 +194,68 @@
     .oldr.open .k { display:block; }
     .old { padding:4px 19px; }
   }
+
+  /* ---------- Prototype in the sheet's look ----------
+     The screens to try and the screens kept are film: each a frame on a strip, its holes along the top and bottom
+     edge, its name and task printed under the picture. Headings and labels in monospace capitals; the layouts named
+     in a row as they were (the switcher stays exactly as it is); the one move ringed in amber (brand.css), on the first prototype only. */
+  #overview h1 { font-weight:700; letter-spacing:-.04em; }
+  .groupTitle { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--ink); }
+  .groupTitle small { font:inherit; color:var(--muted); }
+  .groupTitle::after { background:var(--ink); height:1px; }
+  .card, .keptCard { position:relative; border:0; border-radius:0; background:var(--film); color:var(--film-ink); padding:30px 14px; }
+  .card::before, .card::after, .keptCard::before, .keptCard::after { content:""; position:absolute; left:0; right:0; height:9px; background:var(--hole); pointer-events:none;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px round no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px round no-repeat; }
+  .card::before, .keptCard::before { top:10px; }
+  .card::after, .keptCard::after { bottom:10px; }
+  .openGrid { gap:20px 0; }
+  .openGrid > .card:only-child { padding:30px 18px; }
+  .keptGrid { gap:20px; }
+  #overview .pic { border:0; border-radius:3px; background:var(--film-frame); }
+  #overview .pic .taking { color:var(--film-muted); font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+  .card .name, .keptCard .name { color:var(--film-ink); font-weight:700; }
+  .card .task, .keptCard .words, .card .why, .keptFoot + * { color:var(--film-muted); }
+  .keptCard .kept { color:var(--film-pass); font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+  .card .link, .keptCard .link { color:var(--film-muted); text-decoration-color:var(--film-faint); }
+  .card .link:hover, .keptCard .link:hover { color:var(--film-ink); }
+  /* a button on film: the one move light on the dark stock, the rest outlined */
+  .card .rt-btn, .keptCard .rt-btn { background:transparent; color:var(--film-ink); border-color:var(--film-rule); }
+  .card .rt-btn:hover, .keptCard .rt-btn:hover { background:rgba(255,255,255,.06); border-color:var(--film-muted); }
+  .card .rt-btn.go { background:var(--film-ink); color:var(--film); border-color:var(--film-ink); box-shadow:0 0 0 3px var(--film), 0 0 0 5.5px var(--amber); }
+  .card .rt-btn.go:hover { background:#fff; }
+  .openGrid > .card ~ .card .rt-btn.go { box-shadow:none; }
+  .card.bad { padding:30px 20px; }
+  .old { background:none; border-top:1px solid var(--ink); border-radius:0; padding:8px 0; }
+  .oldr h3 { font-weight:650; }
+  .ask { border:1.5px solid var(--plate-edge); border-radius:6px; }
+  /* the review page, its switcher and Test live stay exactly as they were: no ring on its Test live */
+  #liveBtn.rt-btn.go { box-shadow:none; }
+  @media (max-width: 760px) { .card, .openGrid > .card:only-child, .keptCard { padding:34px 18px; } }
+
+  /* ---------- one column (brand.css): the page starts at the header's left edge ---------- */
+  main { box-sizing:border-box; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); max-width:none; padding-left:0; padding-right:0; }
+  #overview .ohead { flex-direction:column; align-items:flex-start; gap:16px; }
+
+  /* ---------- Prototype's motif: a slate (his pick, 1 Jan), over the film above; the switcher, stepper and Test live untouched ----------
+     Each prototype a clapperboard: its striped clapper along the top, the take chalked on. */
+  html .card::before, html .card::after, html .keptCard::before, html .keptCard::after { -webkit-mask:none; mask:none; }
+  html .card, html .keptCard { background:#1b1c19; color:#f1efe6; border-radius:8px; padding:52px 16px 18px; overflow:hidden; }
+  html .card::before, html .keptCard::before { top:0; height:30px; background:repeating-linear-gradient(-55deg, #f1efe6 0 18px, #1b1c19 18px 36px); }
+  html .card::after, html .keptCard::after { top:30px; bottom:auto; height:3px; background:#f1efe6; opacity:.85; }
+  html #overview .pic { border:1.5px solid rgba(241,239,230,.55); border-radius:4px; }
+  html .card .text::before, html .keptCard .text::before { content:"Prototype · take 1"; font:500 11px/1.4 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:#b9b6a8; }
+  html .card .name, html .keptCard .name { font-family:var(--mono); text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
+
+  /* a centred top, as on every page with one (1 Jan): the count, its line and New prototype; the cards stay as they are */
+  @media (min-width: 761px) { #overview .ohead { align-items:center; text-align:center; } #overview .ohead .sub { text-wrap:balance; } .hubFoot, .earlier { text-align:center; } }
 </style>
 </head>
 <body>
 <header class="rt-top">
-  <a class="rt-brand" href="/" aria-label="Retake"><svg class="rt-mark" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false"><rect class="tile" width="64" height="64" rx="14"/><rect class="take" x="16" y="12" width="12" height="6" rx="3" opacity=".55"/><rect class="take" x="16" y="21" width="20" height="6" rx="3" opacity=".8"/><rect class="keep" x="16" y="30" width="36" height="6" rx="3"/><rect class="take" x="16" y="39" width="20" height="6" rx="3" opacity=".8"/><rect class="take" x="16" y="48" width="12" height="6" rx="3" opacity=".55"/></svg><span>Retake</span></a>
+  <a class="rt-brand" href="/" aria-label="Retake"><svg class="rt-mark" viewBox="0 0 48 48" width="28" height="28" aria-hidden="true" focusable="false"><rect class="i" x="3" y="3" width="15" height="6"/><rect class="i" x="3" y="3" width="6" height="15"/><rect class="i" x="30" y="3" width="15" height="6"/><rect class="i" x="39" y="3" width="6" height="15"/><rect class="i" x="3" y="39" width="15" height="6"/><rect class="i" x="3" y="30" width="6" height="15"/><rect class="i" x="30" y="39" width="15" height="6"/><rect class="i" x="39" y="30" width="6" height="15"/><rect class="a" x="18" y="18" width="12" height="12"/></svg><span class="rt-word">Retake</span></a>
   <span id="proj"></span>
-  <nav class="rt-areas" id="areas" aria-label="Areas"><a href="/watch" id="toWatch" hidden>Watch</a><a href="/demos">Demos</a><a href="/prototype" aria-current="page">Prototype</a></nav>
+  <nav class="rt-areas" id="areas" aria-label="Areas"><a href="/watch" id="toWatch" hidden>Watch</a><a href="/demos">Show</a><a href="/prototype" aria-current="page">Prototype</a></nav>
   <span class="rt-sp"></span>
 </header>
 <main>
@@ -238,9 +301,11 @@
   <span class="brand">Retake</span><i class="dot" aria-hidden="true"></i>
   <span class="what"><b><span class="of" id="liveOf"></span><span id="liveName"></span></b><span class="lh" id="liveHint"></span></span>
   <span class="sp"></span>
+  <div class="layouts live" id="liveLayouts" role="radiogroup" aria-label="Layouts"></div>
   <button class="link" type="button" id="liveReset" hidden>Reset</button>
   <button class="exit" type="button" id="exitTest">Exit test</button>
 </div>
+<script src="/motion.js"></script>
 <script src="/brand.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -434,7 +499,12 @@ function drawStage(r, id) {
     return;
   }
   const v = r.versions.find((x) => x.id === id) || r.versions[0];
-  st.innerHTML = picOf(r, v, { whole: true }) + `<p class="say">${r.url ? 'This app opens in its own window to switch its layouts: Test live opens it there.' : `Nothing is running at ${esc(hostOf(r.away))}, so only its pictures can be shown.`}</p>`;
+  // Its picture as its own window draws it; where it differs from Current, Retake's focus brackets; when it
+  // doesn't differ at all, that is said plainly instead of showing the same picture as if it were new.
+  const same = v.id !== 'current' && v.differs && v.differs.same;
+  st.innerHTML = picOf(r, v, { whole: true }) + `<p class="say">${same ? `${esc(v.name)} looks the same as Current here: the app doesn’t draw it differently yet. ` : ''}${r.url ? 'This app opens in its own window to switch its layouts: Test live opens it there.' : `Nothing is running at ${esc(hostOf(r.away))}, so only its pictures can be shown.`}</p>`;
+  const im = st.querySelector('.pic img');
+  if (im && v.id !== 'current' && v.differs && v.differs.boxes && v.differs.boxes.length && window.retakeFocus) retakeFocus.over(im, v.differs.boxes);
 }
 addEventListener('message', (e) => { if (e.data && e.data.kind === 'retake:escape' && view.live) stopLive(); });
 
@@ -556,6 +626,9 @@ function drawLive(r) {
   $('liveName').textContent = v.name;
   $('liveHint').textContent = isSample(r) ? 'Sample only. Nothing is sent.' : (v.try || r.task || '');
   $('liveReset').hidden = !isSample(r);
+  // The selector, as in the review: every layout of this round, the one on screen checked.
+  $('liveLayouts').innerHTML = r.versions.length > 1 ? r.versions.map((x) => `<button type="button" role="radio" data-v="${esc(x.id)}" aria-checked="${x.id === v.id}" title="${esc(x.idea || '')}">${esc(x.name)}</button>`).join('') : '';
+  for (const b of $('liveLayouts').querySelectorAll('button')) b.onclick = () => { view.v = b.dataset.v; go({ review: r.file, v: view.v, kept: view.kept, live: 1, from: view.from || 'review' }, true); };
   $('exitTest').focus({ preventScroll: true });
 }
 function stopLive() {

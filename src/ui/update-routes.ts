@@ -15,7 +15,9 @@
  * rc file except the rename the person pressed, after seeing the line before
  * and after.
  */
+import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
 import http from "node:http";
 import { PKG_ROOT, VERSION } from "../paths.js";
 import { busyRuns, stateDir } from "../busy.js";
@@ -33,12 +35,28 @@ export type Notice = {
 };
 
 const WHATS_NEW = { label: "What's new", href: "/demos#whats-new" };
+
+/**
+ * May this window offer to point the agents' tools at itself? Only when it is the Retake the person runs: a released
+ * install (npm), or their own checkout. Never a throwaway copy: a git worktree (its .git is a file), anything under
+ * the system's temp folder, or a copy npx unpacked. Switching the agents to one of those would leave them on a
+ * Retake that is gone tomorrow.
+ */
+export function offersSwitch(root: string, kind: { kind: string } = installKind(root)): boolean {
+  if (kind.kind === "global") return true;
+  if (kind.kind !== "clone") return false;
+  const real = (p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+  const r = real(root), tmp = real(os.tmpdir());
+  if (r === tmp || r.startsWith(tmp + path.sep) || r.startsWith("/private/tmp/") || r.startsWith("/tmp/")) return false;
+  try { return fs.statSync(path.join(root, ".git")).isDirectory(); } catch { return false; }
+}
 const tilde = (p: string) => (p.startsWith(os.homedir()) ? "~" + p.slice(os.homedir().length) : p);
 
-export function updateRoutes(deps: { quiet: () => string | null; restart: () => void; dir?: string }) {
+export function updateRoutes(deps: { quiet: () => string | null; restart: () => void; dir?: string; switchable?: boolean; health?: Health }) {
   const dir = deps.dir ?? stateDir();
   const kind = installKind();
-  let h: Health | null = null;
+  const switchable = deps.switchable ?? offersSwitch(PKG_ROOT, kind);
+  let h: Health | null = deps.health ?? null;
   let pulled = false;       // a clone was fast-forwarded by this window (its version may not have changed)
   const look = () => { health().then((x) => { h = x; }).catch(() => {}); };
   if (!process.env.NODE_TEST_CONTEXT) {
@@ -69,13 +87,18 @@ export function updateRoutes(deps: { quiet: () => string | null; restart: () => 
         ? { id: "alias", line: `In your shell, retake is ${what}, so typing retake never reaches Retake.`, button: { label: "Rename it", action: "rename" }, confirm: { file: tilde(d.file), line: d.line, before: d.before, after: d.after } }
         : { id: "alias", line: `In your shell, retake is ${what}, so typing retake never reaches Retake. Retake couldn't find where it is set, so it can't rename it.`, closable: true };
     }
-    if (h && (h.mcp.state === "other" || h.mcp.state === "missing")) {
+    // A test or sample window (RETAKE_NO_UPDATE=1) runs tools and a skill the person doesn't: it never offers to
+    // change the agents' setup. And the same version in another folder is no news: nothing is said.
+    const testCopy = process.env.RETAKE_NO_UPDATE === "1";
+    if (!testCopy && h && ((h.mcp.state === "other" && h.mcp.version !== VERSION) || h.mcp.state === "missing")) {
+      // Said so a person knows what it means and what the button does; and it can be closed for good.
       const line = h.mcp.state === "other"
-        ? `Your agents' Retake tools run ${h.mcp.version ? `Retake ${h.mcp.version}` : "another Retake"} in ${tilde(h.mcp.root)}, not this one.`
-        : "Your agents' Retake tools point at a Retake that is gone.";
-      return { id: "tools", line, button: { label: "Use this one", action: "tools" } };
+        ? `This window runs Retake ${VERSION}. Your agents still use ${h.mcp.version ? `Retake ${h.mcp.version}` : "another Retake"} in ${tilde(h.mcp.root)}.`
+        : `Your agents' Retake is gone from where it was. This window runs Retake ${VERSION}.`;
+      // A throwaway copy (a worktree, a temp folder) says the line, with Close only: no switching the agents to it.
+      return switchable ? { id: "tools", line, button: { label: "Switch your agents to this one", action: "tools" }, closable: true } : { id: "tools", line, closable: true };
     }
-    if (h && h.skill === "old") return { id: "skill", line: "Your agents' Retake skill is from an older Retake.", button: { label: "Refresh it", action: "skill" } };
+    if (!testCopy && h && h.skill === "old") return { id: "skill", line: "Your agents' Retake skill is from an older Retake.", button: { label: "Refresh it", action: "skill" } };
     const seen = s.seen?.window;
     const say = seen ? newer(VERSION, seen) : s.updated?.to === VERSION;
     if (markSeen && seen !== VERSION) changeState(dir, (x) => { x.seen = { ...x.seen, window: VERSION }; });
@@ -120,6 +143,7 @@ export function updateRoutes(deps: { quiet: () => string | null; restart: () => 
       } catch (e) { return { ok: false, message: (e as Error).message }; }
     }
     if (action === "tools") {
+      if (!switchable) return { ok: false, message: "This Retake is a throwaway copy, so your agents stay on theirs." };
       const r = reRegister();
       if (!r.ok) return { ok: false, message: `${r.why}.` };
       if (h) h = { ...h, mcp: { state: "same" } };

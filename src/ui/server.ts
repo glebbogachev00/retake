@@ -61,6 +61,7 @@ import { describeSchedule, readSchedule, scheduleLoaded } from "../schedule.js";
 import { synthesize, voiceCachePath, LOCAL_VOICE, localModelReady } from "../voice.js";
 import type { watchRoutes } from "./watch-routes.js";
 import { prototypeRoutes } from "./prototype-tab.js";
+import { approveRoutes } from "./approve-routes.js";
 
 const ROOT = PROJECT_ROOT;
 const DEMOS = path.join(ROOT, "demos");
@@ -310,7 +311,9 @@ function listDemos(project?: string) {
           needsRecord = !captureMatchesTake(t, m, path.dirname(file));
         } catch { /* ignore */ }
       }
-      return { name, file: f, title, url, group, valid, settings, lastTake, needsRecord };
+      // Its poster, when its take has one: the library shows each demo as a frame on film.
+      const poster = fs.existsSync(path.join(outRoot(), name, "thumbnail.png"));
+      return { name, file: f, title, url, group, valid, settings, lastTake, needsRecord, poster };
     })
     .filter((demo) => !wanted || assignments?.[demo.name] === wanted);
   return [...listed, ...orphanedRecordings(listed.map((d) => d.name))].filter((demo) => !wanted || assignments?.[demo.name] === wanted);
@@ -555,6 +558,8 @@ export function serve(port: number) {
   });
   // Prototype: the screens with versions, and the taste they left (src/ui/prototype-tab.ts).
   const proto = prototypeRoutes({ root: ROOT, outRoot, token: TOKEN, port });
+  // Screening (was To approve): finished work an agent laid out, decided one item at a time (src/ui/approve-routes.ts).
+  const approve = approveRoutes({ root: ROOT, token: TOKEN });
   // Vandal (src/ext/vandal.ts): let Retake loose on a project's app, keep only what broke. One run at a time, in a
   // process of its own, like a Watch run; the window reads the state it writes and shows the attempt live.
   let vandal: { child: ChildProcess; project: string; at: number } | null = null;
@@ -562,6 +567,34 @@ export function serve(port: number) {
     const V = await import("../ext/vandal.js");
     const okProject = (x: unknown): x is string => typeof x === "string" && /^[a-z0-9][a-z0-9-]{0,60}$/.test(x);
     const going = () => !!vandal && vandal.child.exitCode === null && vandal.child.signalCode === null;
+    const loose = (args: string[], project: string) => {
+      const child = spawn(process.execPath, [...process.execArgv, process.argv[1], "watch", "vandal", ...args], { cwd: ROOT, env: { ...process.env, RETAKE_UI: `http://localhost:${port}` }, stdio: "ignore" });
+      vandal = { child, project, at: Date.now() };
+      child.on("error", () => { vandal = null; });
+    };
+    // Paste a link (src/ext/vandal-link.ts): where it goes is decided here, before anything opens it.
+    if (p === "/api/vandal/link") {
+      const L = await import("../ext/vandal-link.js");
+      if (req.method === "GET") {
+        const link = going() || vandal ? L.readLink(outRoot()) : null;
+        // The tests are written and Vandal has its project now: this window's run is that project's.
+        if (link?.project && vandal && !vandal.project) vandal.project = link.project;
+        json(res, 200, { link: link && vandal && Date.parse(link.at) >= vandal.at - 1000 ? link : null, going: going() });
+        return true;
+      }
+      if (req.method !== "POST") return false;
+      const b = JSON.parse((await readBody(req)) || "{}") as { url?: string; test?: boolean };
+      if (going()) { json(res, 409, { error: "Vandal is already loose. One at a time." }); return true; }
+      const d = L.decideLink(ROOT, String(b.url ?? ""), typeof b.test === "boolean" ? b.test : undefined);
+      if (d.kind === "bad") { json(res, 400, { error: d.why }); return true; }
+      if (d.kind === "ask") { json(res, 200, { ask: { host: d.host, question: d.question, why: d.why } }); return true; }
+      if (d.kind === "no") { json(res, 200, { no: { host: d.host, line: d.line } }); return true; }
+      if (d.kind === "go") { loose([d.project], d.project); json(res, 200, { started: d.project }); return true; }
+      fs.rmSync(L.linkFile(outRoot()), { force: true });
+      loose(["--link", d.origin], "");
+      json(res, 200, { writing: d.host });
+      return true;
+    }
     if (p === "/api/vandal" && req.method === "GET") {
       const project = url.searchParams.get("project");
       if (!okProject(project)) { json(res, 400, { error: "Which project?" }); return true; }
@@ -639,15 +672,21 @@ export function serve(port: number) {
         const watch = p.startsWith("/api/watch") ? await watchP : null;
         if (watch && await watch.handleApi(req, res, url, p, () => readBody(req))) return;
         if (p.startsWith("/api/prototype") && await proto.handleApi(req, res, url, p, () => readBody(req))) return;
+        if (p.startsWith("/api/approve") && await approve.handleApi(req, res, url, p, () => readBody(req))) return;
         if (p === "/api/update" && await updates.handleApi(req, res, p, () => readBody(req), json)) return;
         if (p.startsWith("/api/vandal") && await vandalApi(req, res, url, p)) return;
       } else if (p.startsWith("/vandal-files/") && req.method === "GET") { if (await vandalFile(req, res, p)) return; }
+      // The area a page belongs to is remembered, so `/` opens the one used last when a workspace has both.
+      if (req.method === "GET" && (p === "/demos" || p.startsWith("/watch"))) { const fd = await import("./front-door.js"); const a = fd.areaOf(p); if (a) fd.rememberArea(ROOT, a); }
+      if ((p.startsWith("/watch/approve") || p.startsWith("/watch/screening") || p.startsWith("/approve-files/")) && approve.handlePage(req, res, p)) return;
       else if (p.startsWith("/watch")) { const watch = await watchP; if (watch?.handlePage(req, res, p)) return; }
       else if (p.startsWith("/prototype") && proto.handlePage(req, res, p)) return;
-      // Watch is the front door: `/` opens it, and Demos lives at /demos.
-      // Without Watch the window is Demos alone, at `/` as it always was.
+      // `/` opens the area the person started with (front-door.ts): Show for a workspace of demos, Watch for
+      // one of tests, the one used last when it has both, Watch's "Add an app" when it has nothing yet.
+      // Without Watch the window is Show alone, at `/` as it always was.
       if (p === "/" && req.method === "GET" && await watchP) {
-        res.writeHead(302, { location: "/watch" + url.search, "cache-control": "no-store" });
+        const { frontDoor } = await import("./front-door.js");
+        res.writeHead(302, { location: frontDoor(ROOT) + url.search, "cache-control": "no-store" });
         return res.end();
       }
       if ((p === "/" || p === "/demos") && req.method === "GET") {
@@ -723,11 +762,21 @@ export function serve(port: number) {
         res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store, must-revalidate" });
         return res.end(fs.readFileSync(path.join(HERE, "brand.js")));
       }
+      // Retake's motion (how a replay's arrow moves, presses and changes screens) and its arrow, shared by every replay.
+      if (p === "/motion.js" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store, must-revalidate" });
+        return res.end(fs.readFileSync(path.join(HERE, "motion.js")));
+      }
+      if (p === "/cursor-arrow.png" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "image/png", "cache-control": "max-age=86400" });
+        return res.end(fs.readFileSync(path.join(PKG_ROOT, "assets", "cursor-arrow.png")));
+      }
       // Vandal's screen in the Watch window, read each time like the pages.
-      const vm = /^\/vandal\.(css|js)$/.exec(p);
-      if (vm && req.method === "GET") {
-        res.writeHead(200, { "content-type": vm[1] === "css" ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8", "cache-control": "no-store, must-revalidate" });
-        return res.end(fs.readFileSync(path.join(HERE, `vandal.${vm[1]}`)));
+      // Paste a link (vandal-link.js) is its front door, and shares its look.
+      const vm = /^\/vandal(-link)?\.(css|js)$/.exec(p);
+      if (vm && req.method === "GET" && !(vm[1] && vm[2] === "css")) {
+        res.writeHead(200, { "content-type": vm[2] === "css" ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8", "cache-control": "no-store, must-revalidate" });
+        return res.end(fs.readFileSync(path.join(HERE, `vandal${vm[1] ?? ""}.${vm[2]}`)));
       }
       // Retake Prototype's concepts: a look over the project screen, one id each (docs/prototype.md, "Concepts").
       // A concept named in a prototype file but not built yet is an empty file: the screen as it is.
@@ -1054,7 +1103,9 @@ export function serve(port: number) {
       // Without this, the app shows nothing until a file lands — so the tools
       // report here, and the page watches, and the person can see the work.
       if (p === "/api/activity" && req.method === "POST") {
-        const b = JSON.parse(await readBody(req)) as { line?: string; demo?: string; done?: boolean; who?: string };
+        const b = JSON.parse(await readBody(req)) as { line?: string; demo?: string; done?: boolean; who?: string; agent?: unknown };
+        // A line of Activity was written (src/activity-log.ts): the pages showing it look again. Nothing else changes.
+        if (b.agent) { for (const w of activityWatchers) w({ type: "agent", data: {} }); return json(res, 200, { ok: true }); }
         noteActivity(b);
         return json(res, 200, { ok: true });
       }

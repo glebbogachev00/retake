@@ -100,6 +100,8 @@ export type RunRecord = {
   adopted?: number;
   /** Set when a person accepted this run as normal. */
   acceptedAt?: string;
+  /** Its app wasn't running and could not be started, so nothing in it was checked (watch/app-start.ts). */
+  notChecked?: boolean;
 };
 
 export type Baseline = {
@@ -275,6 +277,8 @@ export function dayWord(iso: string, now = new Date()): string {
 /** The one line under a journey's name. */
 export function journeyLine(last: RunRecord | null, baseline: Baseline | null, now = new Date()): string {
   if (!last) return "Not run yet";
+  // A test its app was not running for checked nothing: never said as failed.
+  if (last.notChecked) return `Not checked ${whenWord(last.at, now)}: the app wasn’t running`;
   if (last.status === "failed") return `Failed ${whenWord(last.at, now)}`;
   if (last.status === "changed") return `Changed ${whenWord(last.at, now)}`;
   // Its first run had nothing to be unchanged from: it became the normal.
@@ -288,11 +292,12 @@ export function journeyLine(last: RunRecord | null, baseline: Baseline | null, n
     the thing for a page a person reads ("test"). */
 export function summaryLine(lasts: (RunRecord | null)[], now = new Date(), word = "journey"): string | null {
   const changed = lasts.filter((l) => l?.status === "changed") as RunRecord[];
-  const failed = lasts.filter((l) => l?.status === "failed") as RunRecord[];
-  if (!changed.length && !failed.length) return null;
+  const failed = lasts.filter((l) => l?.status === "failed" && !l.notChecked) as RunRecord[];
+  const off = lasts.filter((l) => l?.notChecked) as RunRecord[];
   const newest = (rs: RunRecord[]) => rs.map((l) => l.at).sort().at(-1)!;
-  const since = (w: string) => w === "last night" ? "since last night" : w;
   const n = (k: number, what: string) => `${k} ${word}${k === 1 ? "" : "s"} ${what}`;
+  if (!changed.length && !failed.length) return off.length ? `${n(off.length, "not checked")} ${dayWord(newest(off), now)}: the app wasn’t running` : null;
+  const since = (w: string) => w === "last night" ? "since last night" : w;
   if (changed.length && failed.length) {
     const wc = dayWord(newest(changed), now), wf = dayWord(newest(failed), now);
     if (wc === wf) return `${n(changed.length, "changed")} and ${failed.length} failed ${since(wc)}`;

@@ -305,7 +305,7 @@ async function runWindow(titles: string[], seconds = 1, steps: unknown[] = []) {
   const r = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", `testsrc=duration=${seconds}:size=160x90:rate=25`, "-c:v", "libvpx", "-b:v", "100k", video]);
   assert.equal(r.status, 0, String(r.stderr));
   const run = titles.map((t, i) => ({ name: `j${i}`, title: t, short: t, status: "unchanged", session: `s${i}`, seconds: 1 }));
-  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
   const page = await browser.newPage();
   await page.route("http://r.test/**", (route: Route) => {
     const u = new URL(route.request().url());
@@ -376,7 +376,7 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   ];
   const J = { project: "p", projects: [], journeys: run.map((x) => ({ name: x.name })), run, status: "Checked today at 03:00 · next check tonight at 03:00", checking: null,
     story: { sentence: "1 broke: Pay, on a phone. Also, 1 looks different.", what: "", broke: ["pay-phone"], different: ["pay"], closeup: null, each: { pay: "“Included” now reads “£40”" } } };
-  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")] };
+  const files: Record<string, [string, string]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")] };
   const ctx = await browser.newContext();
   await ctx.addInitScript(`localStorage.setItem("retake-watched", JSON.stringify(["s0"]))`);
   const page = await ctx.newPage();
@@ -406,10 +406,11 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   assert.deepEqual(await page.$$eval(".go", (els) => els.map((e) => (e.textContent ?? "").trim())), ["Tell your agent"], "the one accent");
   assert.equal(await page.getAttribute(".card a.rt-quiet", "href"), "/watch/run#3", "Watch it plays the one that broke");
   // What was checked: the run's span and count, chapters, and a card per test: its picture, title, mark, time, how it went.
-  assert.deepEqual(await text(".grp .gh"), ["Last night · 03:00–03:02"], "when it ran; how it went is said once, on the left");
+  assert.deepEqual(await text(".grp .gh"), ["Each test, as it ran"], "the run named only as the run; when it was checked is said once, on the plate");
+  assert.match((await text(".rt-plate-band"))[0], /today at 03:00$/i, "when, on the plate");
   assert.deepEqual(await text(".grp .day"), ["Browsing", "Paying"]);
   const seen = (sel: string) => page.$$eval(sel, (els) => els.map((e) => ((e as HTMLElement).innerText ?? "").replace(/\s+/g, "").trim()));
-  assert.deepEqual(await seen(".tcard"), ["Home✓Passed·watched22s2steps", "Pay△Looksdifferent1min15s4steps", "Pay,onaphone✕Brokeatstep1of330s3steps"], "each card: its name, how it went, how long it took, its steps");
+  assert.deepEqual(await seen(".tcard"), ["Home✓PASSED·WATCHED22s2steps", "Pay△LOOKSDIFFERENT1min15s4steps", "Pay,onaphone✕BROKEATSTEP130s3steps"], "each card: its name, then how it went printed on the film's edge in capitals, how long it took, its steps");
   assert.equal(await page.getAttribute(".tcard >> nth=1", "href"), "/watch/run#2", "a card plays that test");
   assert.equal(await page.getAttribute(".tcard >> nth=1", "title"), "Changed: “Included” now reads “£40”", "the whole line on hover");
   // A picture on every card: a real frame with Retake's box, or a soft tile where there is none.
@@ -419,7 +420,7 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   // On a phone the cards stand one above the other, each with its time and how it went.
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.$eval(".cards", (e) => getComputedStyle(e).gridTemplateColumns.split(" ").length), 1);
-  assert.deepEqual(await page.$$eval(".tcard .s", (els) => els.map((e) => (e as HTMLElement).innerText.trim())), ["Passed · watched", "Looks different", "Broke at step 1 of 3"]);
+  assert.deepEqual(await page.$$eval(".tcard .s", (els) => els.map((e) => (e as HTMLElement).innerText.trim())), ["PASSED · WATCHED", "LOOKS DIFFERENT", "BROKE AT STEP 1"], "the card says how many steps once, in its specs");
   await ctx.close();
 });
 
@@ -475,7 +476,8 @@ test("the run shows every step with its time and how it went; a step jumps the v
   await page.waitForSelector(".pl-big:not([hidden])", { timeout: 5_000 });
   const rows = await page.$$eval("#rsteps .row.step", (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
   assert.deepEqual(rows, ["✓Open the portal0:00 ▸", "✓Type the e-mail0:01 ▸", "✕Press NextNo code screen0:02 ▸"]);
-  assert.equal(await page.textContent("#steps .res"), "Passed");
+  assert.equal(await page.textContent("#steps .rt-stamp"), "Passed", "the verdict, stamped over the name");
+  assert.equal(await page.textContent("#steps .res"), "", "and not said again under it");
   // The controls sit under the video, not on it.
   assert.equal(await page.evaluate(`document.querySelector("#stage .pl-ctrl")`), null);
   assert.ok(await page.evaluate(`document.querySelector(".pl-ctrl").getBoundingClientRect().top >= document.getElementById("stage").getBoundingClientRect().bottom`));

@@ -1,0 +1,34 @@
+{
+ "about": "Where each scene starts in captioned.mp4, seconds \u2014 read from its render.",
+ "seconds": 35.63,
+ "scenes": [
+  {
+   "label": "moved",
+   "at": 0.94
+  },
+  {
+   "label": "six",
+   "at": 5.17
+  },
+  {
+   "label": "screen",
+   "at": 9.96
+  },
+  {
+   "label": "book",
+   "at": 15.08
+  },
+  {
+   "label": "name",
+   "at": 19.03
+  },
+  {
+   "label": "hour",
+   "at": 25.14
+  },
+  {
+   "label": "save",
+   "at": 29.27
+  }
+ ]
+}

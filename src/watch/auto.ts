@@ -33,6 +33,8 @@ export async function runBatch(o: {
   runner?: (j: { name: string; file: string }) => Promise<RunRecord>;
   /** A judge to look at the screens that changed, handed in by a surface when one is set up. */
   look?: Looker | null;
+  /** Journeys whose app is not running and could not be started (app-start.ts): kept as not checked, never run. */
+  down?: Map<string, { app: string; origin: string }>;
 }): Promise<{ runs: RunRecord[]; skipped: Skipped[] }> {
   const log = o.log ?? (() => {});
   const startedAt = new Date();
@@ -56,6 +58,13 @@ export async function runBatch(o: {
       progress(k, j.name);
       const g = gate(o.root, j);
       if (!g.run) { skipped.push({ name: j.name, why: g.why }); log(`– ${j.name} skipped: ${g.why}`); continue; }
+      const off = o.down?.get(j.name);
+      if (off) {
+        const { notChecked } = await import("./app-start.js");
+        runs.push(notChecked({ root: o.root, out: o.out, journey: j, title: titleOf(j), app: off.app, origin: off.origin, scheduled: o.scheduled }));
+        log(`– ${j.name} not checked: ${off.app} wasn’t running`);
+        continue;
+      }
       log(`▶ ${j.name}`);
       try {
         const r = await runOne(j);
@@ -75,7 +84,7 @@ export async function runBatch(o: {
   } finally { writeProgress(o.root, null); }
   writeLastRun(o.root, lastRunOf(runs, o.trigger, { host: o.host, skipped: skipped.length, at: startedAt }));
   // What the runs show about the interface: one line per project, never a failure.
-  const ran = runs.filter((r) => r.dir).map((r) => r.journey);
+  const ran = runs.filter((r) => r.dir && !r.notChecked).map((r) => r.journey);
   if (ran.length) {
     try {
       const { spotAfterRun } = await import("./spotted.js");

@@ -46,7 +46,7 @@
 };
   const setup = {
     prompt: { label: 'Paste this into your coding agent', code: 'Set up Retake from https://github.com/glebbogachev00/retake in this project and open its local UI. Use the first-run questions to collect the app URL and workflow. Dry-run the flow, record a silent preview, and show me the video and local review link. Wait for my review before making corrections or adding narration. Keep secrets out of chat. Do not commit or deploy anything.', hint: 'The first preview is a starting point. Watch it and tell your agent what to change.' },
-    cli: { label: 'Run inside your app project · Node.js 20+', code: 'npm install -g retake-demos\nretake install\nretake ui', hint: 'Setup downloads Chromium and registers Claude Code tools when available. Open localhost:4310 to review. Restart your agent to load newly added tools.' },
+    cli: { label: 'Run inside your app project · Node.js 20+', code: 'npm install -g retake-demos\nretake install\nretake ui', hint: 'Setup downloads Chromium and registers Claude Code tools when available. Open localhost:4310/demos to review. Restart your agent to load newly added tools.' },
     mcp: { label: 'Use the local MCP server', code: '# After installing retake-demos:\nretake install\n\n# Print configuration for your agent:\nretake agent', hint: 'Claude Code can register automatically. For Codex or Cursor, use the configuration printed by retake agent, then restart the client. This is a local tool server, not a hosted API.' }
   };
   const workflow = {
@@ -110,7 +110,7 @@
     const link = document.getElementById('workflow-detail-link'); link.href = step.href; link.textContent = step.link + ' ↗';
     document.getElementById('workflow-panel').setAttribute('aria-labelledby', button.id);
     if (button.dataset.step === 'record') visual.innerHTML = recordVisual;
-    if (button.dataset.step === 'review') visual.innerHTML = '<img class="workflow-image" src="/retake-ui.png" width="2880" height="1800" alt="Retake local library showing a recorded take and scene stills">';
+    if (button.dataset.step === 'review') visual.innerHTML = '<img class="workflow-image" src="/retake-ui.png" width="2880" height="1800" alt="Retake Show: the library of recorded demos on film, and a recorded take playing">';
     if (button.dataset.step === 'rerun') visual.innerHTML = '<div class="rerun-visual"><div class="take-card"><img src="/media/retake-proof-first-run-poster.jpg" width="1920" height="1080" alt="Recorded first-run proof example"><span>First recorded take</span></div><div class="take-card new"><img src="/media/retake-proof-rerun-poster.jpg" width="1920" height="1080" alt="Recorded rerun proof example"><span>Revised captions</span></div></div>';
   }, true);
   wireTabs('[data-setup]', button => {

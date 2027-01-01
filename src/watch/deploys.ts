@@ -233,9 +233,32 @@ export function journeyOrigin(root: string, j: { name: string; file: string }): 
   const tryOrigin = (u: string | undefined | null) => { try { return u && /^https?:/i.test(u) ? new URL(u).origin : null; } catch { return null; } };
   const d = tryOrigin(declared);
   if (d) return d;
+  // An address the code reads when it runs (`process.env.APP_URL || "http://…"`, in the journey or a file of its own
+  // that it imports) is where this run goes; an old run's pages may be on a port the app no longer uses.
+  const c = codeOrigin(j.file, src, tryOrigin);
+  if (c) return c;
   const steps = readBaseline(root, j.name)?.steps ?? (() => { const l = readLast(root, j.name); return l?.dir ? readSnapshots(l.dir) : []; })();
   for (const s of steps) { const o = tryOrigin(s.url); if (o) return o; }
   return tryOrigin(/https?:\/\/[^\s"'`)]+/.exec(src)?.[0]);
+}
+
+/** The address a journey's code will use: an environment variable it reads, as this process has it, else the
+    address written beside it as the fallback. Looks in the journey and in the local files it imports, one deep. */
+function codeOrigin(file: string, src: string, tryOrigin: (u: string | undefined | null) => string | null): string | null {
+  const ENV = /process\.env\.([A-Za-z_][A-Za-z0-9_]*)(?:\s*(?:\|\||\?\?)\s*["'`](https?:\/\/[^"'`]+)["'`])?/g;
+  const look = (code: string): string | null => {
+    for (const m of code.matchAll(ENV)) { const o = tryOrigin(process.env[m[1]]) ?? tryOrigin(m[2]); if (o) return o; }
+    return null;
+  };
+  const own = look(src);
+  if (own) return own;
+  for (const m of src.matchAll(/(?:from|import)\s*\(?\s*["'](\.{1,2}\/[^"']+)["']/g)) {
+    let code = "";
+    try { code = fs.readFileSync(path.resolve(path.dirname(file), m[1]), "utf8"); } catch { continue; }
+    const o = look(code);
+    if (o) return o;
+  }
+  return null;
 }
 
 /** The journeys, grouped by the app they are about. */
@@ -274,7 +297,9 @@ export function takeRunLock(root: string): (() => void) | null {
 // ---------- a run going now: how far it has got ----------
 
 /** Where a run of several journeys is, while it runs: the window says "Checking now: 7 of 24, …". */
-export type Progress = { pid: number; startedAt: string; total: number; done: number; current: string | null; names: string[] };
+export type Progress = { pid: number; startedAt: string; total: number; done: number; current: string | null; names: string[];
+  /** Before the first test: the project's app being started, "Starting Capture… then checking 3 tests". */
+  starting?: { project: string; app: string; total: number } };
 const progressFile = (root: string) => path.join(dotRetake(root), "watch-progress.json");
 export function writeProgress(root: string, p: Progress | null) {
   try {

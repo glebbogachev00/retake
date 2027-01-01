@@ -377,11 +377,11 @@ test("the project screen is status beside the run, with no version set; a concep
     await p2.evaluate(`window.retakeConcept('probe2', { paint(app, s) { window.w = [s.current, s.checking.order.join('|'), s.checking.n, s.tests.filter((t) => t.now).map((t) => t.name)]; } })`);
     await p2.evaluate("localStorage.setItem('retake.version', 'probe2'); dispatchEvent(new CustomEvent('retake:version', { detail: 'probe2' }))");
     assert.deepEqual(await p2.evaluate("window.w"), ["Pay", "Sign in|Book a room|Pay|Cancel a booking", 3, ["pay"]]);
-    assert.match(await p2.textContent('[data-part="status"]') ?? "", /^Checking nowPay3 of 4 · (under a minute|about \d+ min) left$/);
+    assert.match(await p2.textContent('[data-part="status"]') ?? "", /^Checking nowPay(Under a minute|About \d+ min) left$/);
   } finally { await browser.close(); }
 });
 
-test("a card plays its own video under the pointer: it grows a little without moving anything around it, one at a time, never over Retake's bar or stepper; reduced motion, none of it", { timeout: 120_000 }, async () => {
+test("a card plays its own video under the pointer: its picture grows a little inside the film without moving anything around it, one at a time, never over Retake's bar or stepper; reduced motion, none of it", { timeout: 120_000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -402,8 +402,8 @@ test("a card plays its own video under the pointer: it grows a little without mo
     assert.deepEqual(await playing(), ["pay"]);
     await until(page, async () => asked.includes("/watch-files/s3/session.mp4"));
     await page.waitForTimeout(300);
-    const scale = await page.$eval('.tcard[data-journey="pay"]', (e) => new DOMMatrix(getComputedStyle(e).transform).a);
-    assert.ok(Math.abs(scale - 1.05) < 0.001, `grows a little (${scale})`);
+    const scale = await page.$eval('.tcard[data-journey="pay"] .tframe', (e) => new DOMMatrix(getComputedStyle(e).transform).a);
+    assert.ok(Math.abs(scale - 1.05) < 0.001, `the picture grows a little in its frame (${scale})`);
     assert.deepEqual(await where(), before, "nothing around it moves: it grows, it does not take room");
     // One at a time: the next card takes the preview over.
     await page.hover('.tcard[data-journey="book"]');
@@ -445,7 +445,7 @@ test("what a test checks, in its own words: the line Watch wrote at its top; els
   assert.equal(aboutOf(undefined), null, "nothing to say: nothing is shown");
 });
 
-test("a test's card is a proper card: one surface and one padding, its picture inside with smaller corners, its name, what it checks and how it went; every card in a row one height; the whole card lifts as one and its video stays inside the picture", { timeout: 120_000 }, async () => {
+test("a test's card is a frame on a strip of film: the film behind it with room for its holes, its picture inside with soft corners, its name, what it checks and how it went; every card in a row one height; its picture grows as it plays and its video stays inside the picture", { timeout: 120_000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -464,9 +464,9 @@ test("a test's card is a proper card: one surface and one padding, its picture i
       };
     }));
     for (const a of anatomy) {
-      assert.equal(new Set(a.pad).size, 1, "one padding all round");
-      assert.ok(a.fill, "a surface of its own");
-      assert.ok(a.corners[0] > a.corners[1] && a.corners[1] > 0, "soft corners, the picture's smaller");
+      assert.deepEqual([a.pad[0] === a.pad[2], a.pad[1] === a.pad[3]], [true, true], "the same room above and below (the holes), the same at either side");
+      assert.ok(a.fill, "the film behind it");
+      assert.ok(a.corners[0] === 0 && a.corners[1] > 0, "the film is cut square, the picture's corners soft");
       assert.equal(a.ratio, 1.6, "the picture's ratio is fixed");
       assert.ok(a.inside, "the picture is inside the card");
       assert.ok(a.oneEdge, "its words start on the picture's left edge");
@@ -477,10 +477,10 @@ test("a test's card is a proper card: one surface and one padding, its picture i
     assert.deepEqual(anatomy.map((a) => a.text), [
       ["Sign in", "Signs in with the test account and lands on Today.", "✓Passed4 s2 steps"],
       ["Book a room", "Open Rooms, then open Juniper, then press Book Juniper.", "△Looks different9 s5 steps"],
-      ["Pay", "", "✕Broke at step 2 of 36 s3 steps"],
+      ["Pay", "", "✕Broke at step 26 s3 steps"],
       ["Cancel a booking", "", "–Open to try it"],
     ]);
-    // Hovered: the whole card lifts as one, and its video plays inside the picture's frame, nothing outside the card.
+    // Hovered: the picture grows a little inside the film and its video plays in it, nothing outside the card; the strip holds still.
     await page.hover('.tcard[data-journey="book"]');
     await page.waitForTimeout(300);
     const lift = await page.$eval('.tcard[data-journey="book"]', (c) => {
@@ -489,19 +489,21 @@ test("a test's card is a proper card: one surface and one padding, its picture i
       const r = c.getBoundingClientRect(), vr = v.getBoundingClientRect(), fr = c.querySelector(".tframe")!.getBoundingClientRect();
       const out = [...c.querySelectorAll("*")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.left < r.left - 0.5 || b.right > r.right + 0.5 || b.top < r.top - 0.5 || b.bottom > r.bottom + 0.5); }).length;
       v.remove();
-      return { scale: new DOMMatrix(getComputedStyle(c).transform).a, same: Math.abs(vr.width - fr.width) < 1 && Math.abs(vr.height - fr.height) < 1, out, shadow: getComputedStyle(c).boxShadow };
+      const f = c.querySelector(".tframe")!;
+      return { scale: new DOMMatrix(getComputedStyle(f).transform).a, card: getComputedStyle(c).transform, same: Math.abs(vr.width - fr.width) < 1 && Math.abs(vr.height - fr.height) < 1, out, shadow: getComputedStyle(f).boxShadow, outline: getComputedStyle(f).outlineStyle };
     });
     assert.ok(Math.abs(lift.scale - 1.05) < 0.001);
+    assert.equal(lift.card, "none", "the strip holds still");
     assert.ok(lift.same, "the video takes the picture's place exactly");
     assert.equal(lift.out, 0, "nothing pokes outside the card");
-    assert.match(lift.shadow, /rgba\(37, 39, 32, 0\.32\)/, "its own soft shadow");
+    assert.ok(/0px 0px 0px 2px/.test(lift.shadow) || lift.outline === "dashed", `marked as it plays (${lift.shadow}, ${lift.outline})`);
     // During a run: the test being checked says so, inside its card, on its own line.
     const p2 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await serveWindow(p2, { working: true });
     await p2.goto(`${BASE}/watch`);
     await p2.waitForSelector(".tcard.now");
     assert.deepEqual(await p2.$eval(".tcard.now", (c) => [c.getAttribute("data-journey"), c.querySelector(".tmeta")!.textContent!.trim(), getComputedStyle(c).boxShadow.includes("inset")]), ["pay", "Checking now", false], "no result yet: no mark, no edge, the run's dot and its words");
-    assert.deepEqual(await p2.$$eval(".tcard.waiting", (els) => els.map((c) => [c.getAttribute("data-journey"), c.querySelector(".tmeta")!.textContent!.trim(), getComputedStyle(c).opacity])), [["later", "Waiting · last time: not run", "0.55"]], "what the run has not reached yet says so");
+    assert.deepEqual(await p2.$$eval(".tcard.waiting", (els) => els.map((c) => [c.getAttribute("data-journey"), c.querySelector(".tmeta")!.textContent!.trim(), getComputedStyle(c.querySelector(".tbody")!).opacity])), [["later", "Waiting · last time: not run", "0.5"]], "what the run has not reached yet says so");
     assert.match(await p2.textContent('[data-part="run"] > .gh') ?? "", /^Now · started \d\d:\d\d$/);
     // Level with the card beside it, and the same height: the running card is the same shape as the others.
     assert.deepEqual(await p2.$eval(".tcard.now", (c) => { const all = [...c.parentElement!.children]; const k = all.indexOf(c); const n = all[k % 2 ? k - 1 : k + 1]; const a = c.getBoundingClientRect(), b = n.getBoundingClientRect(); return [Math.round(a.top - b.top), Math.round(a.height - b.height)]; }), [0, 0], "the card being checked sits level with its neighbour, the same height");
@@ -515,11 +517,11 @@ test("a test's card is a proper card: one surface and one padding, its picture i
     assert.equal(await p2.$('[data-part="spotted"]'), null, "what was spotted waits until the run is over");
     // One heading in both states, and the left's list starts at the same place: the status block keeps one height.
     assert.deepEqual([await p2.textContent(".ins-whose"), await page.textContent(".ins-whose")], ["Latest results", "Latest results"]);
-    const listTop = (p: Page) => p.evaluate(`Math.round(document.querySelector('.home .ins-list').getBoundingClientRect().top - document.querySelector('.home .ins').getBoundingClientRect().top)`);
-    assert.equal(await listTop(p2), await listTop(page), "the problems never move when a run starts or ends");
+    // (The spec sheet says CHECKING and the test being checked above the problems while a run goes, so they move down
+    // by that much while it runs: the run's own words come first.)
     // The time left only counts down: once it has said under a minute, it never says more.
     await p2.evaluate("RUNCLOCK.left = 30; lastHtml = ''; drawHome()");
-    assert.match(await p2.textContent('[data-part="status"]') ?? "", /under a minute left$/);
+    assert.match(await p2.textContent('[data-part="status"]') ?? "", /under a minute left$/i);
     // That's expected waits while the run checks that test again; it is back once its new result is in.
     const acceptOf = (p: Page) => p.$$eval(".ins-row [data-accept]", (els) => els.map((e) => e.getAttribute("data-accept")));
     assert.deepEqual(await acceptOf(p2), ["book"], "already checked in this run: its new result is in");
@@ -532,7 +534,7 @@ test("a test's card is a proper card: one surface and one padding, its picture i
     await ph.goto(`${BASE}/watch`);
     await ph.waitForSelector(".tcard");
     assert.equal(await ph.$eval(".cards", (e) => getComputedStyle(e).gridTemplateColumns.split(" ").length), 1);
-    assert.equal(await ph.$eval(".tcard", (c) => new Set([getComputedStyle(c).paddingTop, getComputedStyle(c).paddingLeft]).size), 1);
+    assert.deepEqual(await ph.$eval(".tcard", (c) => [getComputedStyle(c).paddingLeft === getComputedStyle(c).paddingRight, getComputedStyle(c).paddingTop === getComputedStyle(c).paddingBottom]), [true, true], "the strip runs down the phone, its holes along the sides");
   } finally { await browser.close(); }
 });
 
@@ -544,7 +546,7 @@ test("the instrument holds still on the left while only the run scrolls, on its 
     await page.goto(`${BASE}/watch`);
     await page.waitForSelector(".tcard");
     await page.waitForTimeout(300);
-    const look = () => page.evaluate(`(() => { const m = document.querySelector('.home .main'), s = document.querySelector('.home .side'); return { page: document.documentElement.scrollHeight <= innerHeight + 1, mainScrolls: m.scrollHeight > m.clientHeight, main: Math.round(m.scrollTop), side: Math.round(document.querySelector('.ins').getBoundingClientRect().top), sideOwn: getComputedStyle(document.querySelector('.home .ins-list')).overflowY, wide: document.documentElement.scrollWidth <= innerWidth }; })()`) as Promise<Record<string, unknown>>;
+    const look = () => page.evaluate(`(() => { const m = document.querySelector('.home .main'), s = document.querySelector('.home .side'); return { page: document.documentElement.scrollHeight <= innerHeight + 1, mainScrolls: m.scrollHeight > m.clientHeight, main: Math.round(m.scrollTop), side: Math.round(document.querySelector('.home .side').getBoundingClientRect().top), sideOwn: getComputedStyle(document.querySelector('.home .side')).overflowY, wide: document.documentElement.scrollWidth <= innerWidth }; })()`) as Promise<Record<string, unknown>>;
     const before = await look();
     assert.deepEqual([before.page, before.mainScrolls, before.sideOwn, before.wide], [true, true, "auto", true], "the window does not scroll; the run does, and the left's list can on its own");
     const r = await page.evaluate(`(() => { const b = document.querySelector('.home .main').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 200 }; })()`) as { x: number; y: number };

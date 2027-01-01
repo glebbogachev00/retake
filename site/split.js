@@ -9,14 +9,18 @@
   root.classList.add('split-js');
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // ---------- the logo: takes arrive; hovering replays a take ----------
-  const replay = (svg) => {
-    svg.classList.toggle('replay');
-  };
-  for (const brand of document.querySelectorAll('.brand')) {
-    const svg = brand.querySelector('.mark');
-    if (svg) brand.addEventListener('mouseenter', () => replay(svg));
+  // ---------- the logo: it locks on as the page opens; a click plays it again and steps through the family ----------
+  const LOGOS = ['focus', 'point', 'name'];
+  const lock = (el) => { el.classList.remove('lock'); void el.offsetWidth; el.classList.add('lock'); };
+  for (const logo of document.querySelectorAll('.logo')) {
+    lock(logo);
+    logo.addEventListener('click', () => {
+      const at = LOGOS.indexOf(logo.dataset.logo);
+      logo.dataset.logo = LOGOS[(at + 1) % LOGOS.length];
+      lock(logo);
+    });
   }
+  const replay = () => {};
 
   // ---------- the session card ----------
   const session = document.querySelector('.session');

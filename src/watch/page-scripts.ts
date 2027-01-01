@@ -13,6 +13,9 @@
  * So styles go in through a constructed stylesheet (not subject to
  * style-src) and element properties set from script, never markup.
  */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 /** Installs the mask machinery once per document, then applies `ops` in
     order. Each call to mask()/unmask() adds one more init script carrying
@@ -99,47 +102,194 @@ export function maskScript(ops: { add?: string[]; remove?: string[]; quiet?: boo
 })();`;
 }
 
-/** A clear cursor that glides to wherever the mouse goes, with an amber ring on every press:
-    an arrow large enough to follow at a glance (the same drawn arrow as Retake's demos, in ink
-    with a white edge), so the recording shows what each step touched. Playwright moves the mouse
-    instantly; the glide is what lets a person see where it went. Never in the way: no pointer
-    events. Drawn as SVG from script, so no page's rules can block it. Top frame only. */
+/** The drawn arrow, assets/cursor-arrow.png (black, white edge, light shadow), as Retake's replays draw it. */
+const ARROW_PNG = (() => {
+  try { return `data:image/png;base64,${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "assets", "cursor-arrow.png")).toString("base64")}`; }
+  catch { return ""; }
+})();
+
+/** A clear cursor that glides to wherever the mouse goes, and presses the way every Retake replay shows a press
+    (src/ui/motion.js): the arrow dips to 84% and back over 340 ms while a thin amber ring opens out from its tip
+    and fades over 550 ms. The arrow is assets/cursor-arrow.png, 26 px wide, its tip at the point. Playwright moves
+    the mouse instantly; the glide (.45 s, which the watched run's pace waits for) is what lets a person see where
+    it went. Never in the way: no pointer events. Built from script, so no page's rules can block it. Top frame
+    only. `window.__retakeCursorTo(x, y, press)` moves it (and presses) with no event sent to the page. */
 export const CURSOR_SCRIPT = `(() => {
   if (window.top !== window || window.__retakeCursor) return;
   window.__retakeCursor = true;
   const set = (el, o) => { for (const k in o) el.style.setProperty(k, o[k], "important"); };
-  const NS = "http://www.w3.org/2000/svg";
-  let dot = null;
+  const ARROW = ${JSON.stringify(ARROW_PNG)};
+  const still = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
+  let dot = null, img = null;
   const ensure = () => {
     if (dot && dot.isConnected) return dot;
     const root = document.body || document.documentElement;
     if (!root) return null;
     dot = document.createElement("div");
     dot.setAttribute("data-retake", "cursor");
-    set(dot, { position: "fixed", left: "0", top: "0", width: "28px", height: "32px", margin: "-2px 0 0 -3px", "pointer-events": "none", "z-index": "2147483647", transition: "transform .45s cubic-bezier(.3,.7,.2,1), opacity .2s", opacity: "0", filter: "drop-shadow(0 2px 3px rgba(0,0,0,.35))" });
-    const svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", "0 0 28 32"); svg.setAttribute("width", "28"); svg.setAttribute("height", "32");
-    const path = document.createElementNS(NS, "path");
-    path.setAttribute("d", "M3 2 L3 26 L9.5 20 L14 30 L18.5 28 L14 18.5 L23 18.5 Z");
-    path.setAttribute("fill", "#1D1C1A"); path.setAttribute("stroke", "#FFFFFF"); path.setAttribute("stroke-width", "2"); path.setAttribute("stroke-linejoin", "round");
-    svg.appendChild(path); dot.appendChild(svg);
+    set(dot, { position: "fixed", left: "0", top: "0", width: "26px", height: "30px", margin: "-2px 0 0 -3px", "pointer-events": "none", "z-index": "2147483647", transition: still() ? "opacity .2s" : "transform .45s cubic-bezier(.3,.7,.2,1), opacity .2s", opacity: "0" });
+    img = document.createElement("img");
+    img.alt = ""; img.src = ARROW;
+    set(img, { display: "block", width: "26px", height: "auto", "pointer-events": "none", filter: "drop-shadow(0 1px 1.5px rgba(21,21,18,.2))", "transform-origin": "12% 8%" });
+    dot.appendChild(img);
     root.appendChild(dot);
     return dot;
   };
-  const move = (e) => { const d = ensure(); if (!d) return; set(d, { transform: "translate(" + e.clientX + "px," + e.clientY + "px)", opacity: "1" }); };
-  const press = (e) => {
-    move(e);
+  const move = (x, y) => { const d = ensure(); if (!d) return; set(d, { transform: "translate(" + x + "px," + y + "px)", opacity: "1" }); };
+  const press = (x, y) => {
+    move(x, y);
     const root = document.body || document.documentElement;
-    if (!root) return;
-    // The press, unmistakable: an amber ring that opens out from the point, then fades.
+    if (!root || still()) return;
+    if (img && img.animate) img.animate([{ transform: "scale(1)" }, { transform: "scale(.84)", offset: .35 }, { transform: "scale(1)" }], { duration: 340, easing: "ease" });
+    // The press: a thin amber ring that opens out from the tip and fades.
     const ring = document.createElement("div");
     ring.setAttribute("data-retake", "cursor");
-    // A filled amber dot that opens out with its ring, holds, then fades.
-    set(ring, { position: "fixed", left: e.clientX + "px", top: e.clientY + "px", width: "56px", height: "56px", margin: "-28px 0 0 -28px", "border-radius": "50%", border: "3px solid #E8A33D", background: "rgba(232,163,61,.55)", "box-sizing": "border-box", "pointer-events": "none", "z-index": "2147483646", transition: "transform .4s ease-out, opacity .5s ease-out .5s", transform: "scale(.2)", opacity: "1" });
+    set(ring, { position: "fixed", left: x + "px", top: y + "px", width: "32px", height: "32px", margin: "-16px 0 0 -16px", "border-radius": "50%", border: "2px solid #dda547", "box-sizing": "border-box", "pointer-events": "none", "z-index": "2147483646", opacity: "0" });
     root.appendChild(ring);
-    requestAnimationFrame(() => requestAnimationFrame(() => set(ring, { transform: "scale(1)", opacity: "0" })));
-    setTimeout(() => ring.remove(), 1200);
+    if (ring.animate) ring.animate([{ opacity: .9, transform: "scale(.3)" }, { opacity: 0, transform: "scale(1.15)" }], { duration: 550, easing: "ease-out" });
+    setTimeout(() => ring.remove(), 600);
   };
-  addEventListener("mousemove", move, { capture: true, passive: true });
-  addEventListener("mousedown", press, { capture: true, passive: true });
+  addEventListener("mousemove", (e) => move(e.clientX, e.clientY), { capture: true, passive: true });
+  addEventListener("mousedown", (e) => press(e.clientX, e.clientY), { capture: true, passive: true });
+  window.__retakeCursorTo = (x, y, p) => (p ? press(x, y) : move(x, y));
+})();`;
+
+/** What a page did that is not a press, said on the page itself so the footage never jumps in silence
+    (31 Dec 2026: "we don't have any visual way to show a refresh. It just looks like it goes to the next step
+    and then there is an error"). A reload dips the page for a moment and says "Refreshed" near the top; a new
+    page (a link, an address, the app moving to another screen) says where it went; Back says where it went
+    back to. Said only for what the browser itself reports (the navigation's own type, the app's own history
+    calls): nothing is guessed. The first page of a site in a tab is not announced: it is where the run starts.
+
+    `window.__retakeSay(kind, words)` says something from outside (a new tab opened), and
+    `window.__retakeReloadCue()` puts Retake's own small "Refresh" pill at the top centre (where the words always
+    sit) for the drawn arrow to press before a reload Retake makes; the reloaded page says "Refreshed" there.
+    The words never sit on the app's own controls: they move down until nothing pressable is under them. All of it carries `data-retake="cursor"`, so every still is taken without it,
+    and none of it takes a press meant for the page: only the Refresh pill does, and it does nothing itself.
+    It says nothing until the recording turns it on (the `__retakeSaying` binding): a demo's setup (a seed's
+    reload) and a dry run stay silent, with the same page underneath. */
+/** How long the last words said on a page stay before a recording may end: read, never cut off (they leave at 1.78 s). */
+export const SAY_READ_MS = 1700;
+
+/** A recording about to end waits, only as long as the page's last words need to be read. Presentation time only:
+    nothing more happens on the page, and no recorded event moves. */
+export async function holdLastWords(page: { evaluate: (s: string) => Promise<unknown>; waitForTimeout: (ms: number) => Promise<void> }): Promise<number> {
+  const ago = await page.evaluate("window.__retakeSaidAt ? performance.now() - window.__retakeSaidAt : -1").catch(() => -1);
+  const left = typeof ago === "number" && ago >= 0 ? Math.ceil(SAY_READ_MS - ago) : 0;
+  if (left > 0) await page.waitForTimeout(left);
+  return Math.max(0, left);
+}
+
+export const SAY_SCRIPT = `(() => {
+  if (window.top !== window || window.__retakeSay) return;
+  const set = (el, o) => { for (const k in o) el.style.setProperty(k, o[k], "important"); };
+  const still = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
+  const NS = "http://www.w3.org/2000/svg";
+  const GLYPH = { reload: "M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7", nav: "M5 12h14M13 6l6 6-6 6", back: "M19 12H5M11 6l-6 6 6 6", tab: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" };
+  const glyph = (kind, size) => {
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("width", size); svg.setAttribute("height", size);
+    svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "2.2");
+    svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round");
+    const p = document.createElementNS(NS, "path"); p.setAttribute("d", GLYPH[kind] || GLYPH.nav); svg.appendChild(p);
+    return svg;
+  };
+  // On <html> itself, beside <body>: an app that redraws its whole body never takes the words with it.
+  const root = () => document.documentElement;
+  const when = (f) => { if (root()) f(); else addEventListener("DOMContentLoaded", f, { once: true }); };
+  const on = () => typeof window.__retakeSaying === "function";
+  let pill = null, gone = null;
+  const PRESSABLE = "a,button,input,select,textarea,label,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=search],[contenteditable=true]";
+  /** Off the app's own controls: down in steps until nothing pressable lies under the pill (or a third of the way down). */
+  const clear = (el) => {
+    try {
+      for (let k = 0; k < 8; k++) {
+        const r = el.getBoundingClientRect();
+        const xs = [r.left + 3, r.left + r.width / 2, r.right - 3], ys = [r.top + 3, r.bottom - 3];
+        const hit = xs.some((x) => ys.some((y) => document.elementsFromPoint(x, y).some((n) => !(n.closest && n.closest("[data-retake]")) && n.closest && n.closest(PRESSABLE))));
+        if (!hit || r.bottom > innerHeight / 3) return;
+        el.style.setProperty("top", (r.top + r.height + 6) + "px", "important");
+      }
+    } catch (e) {}
+  };
+  const pillStyle = (el) => set(el, { position: "fixed", top: "12px", left: "50%", transform: "translate(-50%,-4px)", display: "flex", "align-items": "center", gap: "7px", padding: "7px 13px 7px 10px", "border-radius": "999px", background: "rgba(29,28,26,.92)", color: "#fff", font: "600 13px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif", "letter-spacing": "0", "white-space": "nowrap", "max-width": "calc(100vw - 32px)", overflow: "hidden", "text-overflow": "ellipsis", "box-shadow": "0 2px 10px rgba(0,0,0,.22)", "pointer-events": "none", "z-index": "2147483645", opacity: "0", transition: still() ? "none" : "opacity .18s ease, transform .18s ease" });
+  const fill = (el, kind, words) => {
+    const g = glyph(kind, "15"); set(g, { flex: "none", color: "#dda547" });
+    const t = document.createElement("span"); t.textContent = words; set(t, { overflow: "hidden", "text-overflow": "ellipsis" });
+    el.append(g, t);
+  };
+  /** The words near the top: in over 180 ms, held 1.6 s, out over 220 ms. A new one replaces the last. */
+  const say = (kind, words, top) => when(() => {
+    if (!on()) return;
+    clearTimeout(gone);
+    if (pill) pill.remove();
+    pill = document.createElement("div");
+    pill.setAttribute("data-retake", "cursor");
+    pill.setAttribute("aria-hidden", "true");
+    pillStyle(pill);
+    fill(pill, kind, words);
+    root().appendChild(pill);
+    if (top && +top > 0) pill.style.setProperty("top", +top + "px", "important");
+    else { clear(pill); const me0 = pill; if (document.readyState === "loading") addEventListener("DOMContentLoaded", () => setTimeout(() => clear(me0), 60), { once: true }); }
+    const me = pill;
+    // When it was said, so a recording that ends right after keeps it on screen long enough to read (SAY_READ_MS).
+    window.__retakeSaidAt = performance.now();
+    requestAnimationFrame(() => requestAnimationFrame(() => set(me, { opacity: "1", transform: "translate(-50%,0)" })));
+    gone = setTimeout(() => { set(me, { opacity: "0", transition: still() ? "none" : "opacity .22s ease" }); setTimeout(() => me.remove(), 260); }, 1780);
+  });
+  /** The page dips: a light veil over all of it that clears over 420 ms, as the new page arrives. */
+  const dip = () => when(() => {
+    if (still() || !on()) return;
+    const v = document.createElement("div");
+    v.setAttribute("data-retake", "cursor");
+    set(v, { position: "fixed", inset: "0", background: "rgba(21,21,18,.2)", "pointer-events": "none", "z-index": "2147483644", opacity: "1", transition: "opacity .42s cubic-bezier(.35,0,.25,1)" });
+    root().appendChild(v);
+    requestAnimationFrame(() => requestAnimationFrame(() => set(v, { opacity: "0" })));
+    setTimeout(() => v.remove(), 700);
+  });
+  const where = (u) => { try { const x = new URL(u, location.href); const p = decodeURIComponent(x.pathname + x.search); return (p.length > 44 ? p.slice(0, 43) + "…" : p) || "/"; } catch (e) { return "the next page"; } };
+  let seen = false;
+  try { seen = sessionStorage.getItem("__retakeSeen") === "1"; sessionStorage.setItem("__retakeSeen", "1"); } catch (e) { /* no storage here: not said */ }
+  let how = null, cueTop = null;
+  try { how = sessionStorage.getItem("__retakeHow"); sessionStorage.removeItem("__retakeHow"); cueTop = sessionStorage.getItem("__retakeSayTop"); sessionStorage.removeItem("__retakeSayTop"); } catch (e) {}
+  const nav = (performance.getEntriesByType && performance.getEntriesByType("navigation")[0]) || null;
+  const type = nav ? nav.type : "navigate";
+  // Once every script the page starts with has run, so the recording's switch is there to read.
+  setTimeout(() => {
+    if (type === "reload") { dip(); say("reload", "Refreshed", cueTop); }
+    else if (type === "back_forward") say("back", (how === "forward" ? "Forward to " : "Back to ") + where(location.href));
+    else if (seen) say("nav", "Opened " + where(location.href));
+  }, 0);
+  // A page restored from the back-forward cache runs no script again: it says so when it is shown.
+  addEventListener("pageshow", (e) => { if (e.persisted) say("back", "Back to " + where(location.href)); });
+  // An app that moves to another screen without loading a page: only a change of path is a new place.
+  let path = location.pathname;
+  const moved = (kind, verb) => { if (location.pathname === path) return; path = location.pathname; say(kind, verb + where(location.href)); };
+  try {
+    const push = history.pushState;
+    history.pushState = function () { const r = push.apply(this, arguments); moved("nav", "Opened "); return r; };
+  } catch (e) {}
+  addEventListener("popstate", () => moved("back", "Back to "));
+  window.__retakeSay = (kind, words) => say(kind, String(words || ""));
+  /** Retake's small "Refresh" pill at the top centre, for the drawn arrow to press. It takes the
+      press and does nothing with it: the reload itself is Retake's, made the moment after. */
+  window.__retakeReloadCue = () => new Promise((ok) => when(() => {
+    if (!on()) { ok(false); return; }
+    document.querySelectorAll("[data-retake-reload]").forEach((e) => e.remove());
+    const b = document.createElement("div");
+    b.setAttribute("data-retake", "cursor");
+    b.setAttribute("data-retake-reload", "");
+    b.setAttribute("aria-hidden", "true");
+    pillStyle(b);
+    set(b, { "pointer-events": "auto", cursor: "default" });
+    fill(b, "reload", "Refresh");
+    const swallow = (e) => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
+    for (const k of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) b.addEventListener(k, swallow, true);
+    root().appendChild(b);
+    clear(b);
+    // The reloaded page's "Refreshed" goes exactly where this was.
+    try { sessionStorage.setItem("__retakeSayTop", String(Math.round(b.getBoundingClientRect().top))); } catch (e) {}
+    requestAnimationFrame(() => requestAnimationFrame(() => { set(b, { opacity: "1", transform: "translate(-50%,0)" }); setTimeout(() => ok(true), 180); }));
+  }));
+  window.__retakeSay.how = (h) => { try { sessionStorage.setItem("__retakeHow", h); } catch (e) {} };
 })();`;

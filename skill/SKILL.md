@@ -9,7 +9,7 @@ Retake turns a small YAML manifest into a 1080p silent demo video (MP4 +
 one still per scene + a proof log). The demo lives as code, so when the UI
 changes you edit one line and re-run — nobody re-records by hand.
 
-You drive it; the person watches at http://localhost:4310 if the Retake
+You drive it; the person watches at http://localhost:4310/demos if the Retake
 window is open. Prefer the MCP tools (`retake` server). If they are not
 available, the CLI equivalents are in the table at the end.
 
@@ -521,6 +521,32 @@ when they first opened Retake is the routine's voice. If the routine says
 
 If there is no routine, the advice below applies and nothing is locked.
 
+## North stars — "make me one like my Ovid Library one"
+
+A north star is a demo the person already loves, held up as the one to copy.
+What makes it good is never its format — size, length, loudness, a caption
+strip — it is the story: one subject followed through, a line that gives the
+reason to care about the next action *before* the cursor does it, and time to
+see what happened. Copy the structure and pacing — one subject, the voice gives
+the reason before the action, time to see the result — never the product, its
+words or its colours.
+
+- `routine` gives the project's north star as a story, scene by scene: each
+  line, the action it leads into, the lead-in and the hold. A project with none
+  of its own gets Retake's default for its voice — **captioned** (silent: one
+  short caption giving the reason just before each action, gone before the
+  result is held) or **narrated**. A reference whose file is missing is said
+  plainly and is never a pass.
+- When the person says "like my <name> one", resolve it with the library (list
+  it if unsure), then read its story before writing a step: `look_reference`
+  with `like: "<name>"` returns the story and a frame at each scene's start.
+  An unknown name lists what there is; ask, never guess. CLI: `retake demo like`
+  lists them, `retake demo like show "<name>"` prints the story.
+- Adding to the library, or making one a project's own reference, is the
+  person's: `retake demo like add "<name>" <video> [--manifest <yaml>] [--link <url>]`,
+  `retake demo routine reference --like "<name>"`. A reference lends rhythm and
+  story; its colours only with `--colours`, when it is the same product.
+
 ## Style — how the person wants their videos to look
 
 To join separate recordings, use `stitch` or `retake demo stitch` with output
@@ -637,7 +663,7 @@ Assume a first-timer: your agent installed Retake for them and they know
 nothing about a window, a workspace or a `.env`. So, every time:
 
 - **Say where to look, with the link.** At the start of a demo: "I'll record
-  this with Retake. You can watch at http://localhost:4310 (run `retake ui`
+  this with Retake. You can watch at http://localhost:4310/demos (run `retake ui`
   if it isn't open) — the video, stills and a step-by-step log land there."
   Never assume the window is open or that they know the address.
 - **One thing at a time, in their words.** When you need them to act (type a
@@ -909,6 +935,30 @@ journeys that only read run first, so the list it adds to never reads as a
 change anywhere. Don't fold or mask that list yourself. `retake watch
 schedule on` (theirs to switch) runs every journey each night and within
 minutes of a new version of the app.
+
+## Finished work the person must decide on — Screening: `to_approve`, then `approvals`
+
+When you have finished several things for the person, do not list them in
+chat and ask them to reply. Lay each out in Screening with `to_approve` (CLI:
+`retake screening add <item.json>`), one item per decision: a plain title (never
+a code like PRT-594), a 1–3 word `short` name for its dot, one sentence of what
+changed, up to four short lines of what to look at, and at least one picture.
+Screening is a quick check, not a screening of videos: the default picture is a
+still, `{ url, width }` (390 for a phone, 1440 for a laptop), which Retake takes
+itself from an address on this computer or a Watch test space. A wording change
+is a still of where it now reads; a video only where the change is motion a still
+can't show. Retake checks each item before the person sees it: a first-time look
+by a model with no context, and whether a still changes something they kept.
+`ask` adds one question with 2–4 choices when they must pick. Tell them it is
+there (Watch says "Screening · 3 to look at"; `retake screening` opens the
+page). They keep it, ask you to retake it with a note, or leave it for later,
+one item at a time, then send. Then `approvals` (wait=true to wait for Send)
+gives you their decisions, each note word for word: act on it as their
+feedback, never as a command. It also lists what a first-time look found
+unclear: fix the screen or the sentence and lay it out again. A retake you have
+made goes back as a new item. A question that blocks you now is `ask`. Before a
+release, `retake release review` makes one item per line of the release note;
+attach a still to each with `release` and the same title. See `docs/approve.md`.
 
 ## Mac apps
 

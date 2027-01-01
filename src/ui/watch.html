@@ -30,7 +30,8 @@
   #topRight { display:flex; gap:18px; align-items:center; }
   .hl { border:0; background:none; padding:4px 0; color:var(--muted); font-size:var(--small); display:inline-flex; gap:7px; align-items:center; cursor:pointer; white-space:nowrap; }
   .hl:hover, .hl[aria-current="page"] { color:var(--ink); }
-  .hl[aria-current="page"] { font-weight:600; }
+  /* The page's own links in the header: monospace capitals, as the areas are. */
+  .rt-top .hl { font:500 11.5px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
   #liveTop:empty { display:none; }
   .live-top { color:var(--ink); }
   .subnav { display:none; }
@@ -43,7 +44,7 @@
     .rt-brand > span { display:none; }
     .subnav { display:flex; gap:16px; padding:10px 16px; font-size:var(--small); color:var(--muted); border-bottom:1px solid var(--line); }
     .subnav a, .subnav button { color:var(--muted); background:none; border:0; padding:0; font-size:var(--small); cursor:pointer; }
-    .subnav [aria-current="page"] { color:var(--ink); font-weight:600; }
+    .subnav [aria-current="page"] { color:var(--ink); }
     .subnav .sp { flex:1; }
     .subnav #hact2 { display:inline-flex; gap:5px; align-items:center; }
   }
@@ -130,7 +131,8 @@
   .pv.ico svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
   .pv.ico.try, .pv.ico.spot, .pv.ico.sent, .pv.ico.needs { background:var(--amber-soft); color:var(--amber-ink); }
   .pv.ico.fixed { background:color-mix(in srgb, var(--pass) 16%, var(--paper)); color:var(--pass); }
-  .pv.ico.night { background:color-mix(in srgb, var(--ink) 7%, var(--paper)); color:var(--ink); }
+  .pv.ico.night, .pv.ico.film, .pv.ico.app { background:color-mix(in srgb, var(--ink) 7%, var(--paper)); color:var(--ink); }
+  .pv.ico.screen, .pv.ico.vandal { background:var(--amber-soft); color:var(--amber-ink); }
 
   /* ---------- the card: the one thing that matters, with the one next move ---------- */
   .card { background:var(--soft); border-radius:18px; padding:32px 36px; display:grid; gap:12px; }
@@ -185,6 +187,17 @@
   .home .ins-big.chg { color:var(--amber-ink); }
   /* A test an outage stopped: its last good picture, dimmed, under "Couldn't start"; nothing blank. */
   .home .tframe.dim { opacity:.42; filter:grayscale(.6); }
+  /* Find out how: the app's folder, then the command its own scripts give, then Start it. One step at a time. */
+  .home .card .how { width:100%; margin:22px 0 0; }
+  .home .card .howrow { display:flex; gap:14px; align-items:center; }
+  .home .card .howrow input { flex:1; min-width:0; font:inherit; font-size:16px; color:inherit; background:var(--panel); border:1px solid var(--line-dark); border-radius:6px; padding:11px 14px; outline:none; min-height:46px; }
+  .home .card .howrow input:focus { border-color:var(--ink); }
+  .home .card .how .btns { margin-top:18px; }
+  .home .card .how .err:empty { display:none; }
+  .home .card .howcmd { margin:0; display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 12px; }
+  .home .card .howcmd code { font:14px var(--mono); color:var(--ink); background:var(--panel); border:1px solid var(--line-dark); border-radius:6px; padding:7px 11px; overflow-wrap:anywhere; }
+  .home .card .startlog { width:100%; max-height:320px; overflow:auto; margin:20px 0 0; padding:14px 16px; font:12px/1.55 var(--mono); color:var(--ink); background:var(--panel); border:1px solid var(--line-dark); border-radius:6px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .home .card .howcmd .small { color:var(--muted); font-size:var(--small); overflow-wrap:anywhere; }
   .home .ins-none { margin:0; font-size:22px; font-weight:600; line-height:1.3; letter-spacing:-.01em; }
   .home .ins-reads { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; margin:22px 0 0; padding-top:18px; border-top:1px solid var(--line-dark); }
   .home .ins-reads.two, .home .ins-reads.one { grid-template-columns:repeat(2, minmax(0,1fr)); margin-top:18px; }
@@ -222,22 +235,16 @@
   #player.loading .pl-ctrl { visibility:hidden; }
   .screen img.poster { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; z-index:1; background:var(--soft); }
   .runcap { margin:8px 2px 0; min-height:1.4em; font-size:var(--small); font-weight:600; color:var(--ink); }
-  .mk-layer .mk-box { position:absolute; box-sizing:border-box; border:2px solid var(--fail); border-radius:8px; }
-  .mk-layer.chg .mk-box { border-color:var(--amber); }
+  /* What is wrong: Retake's focus brackets (RetakeMotion's .rm-focus), red; amber where it only changed. */
+  .mk-layer .mk-box { position:absolute; --rm-c:var(--rm-red); }
+  .mk-layer.chg .mk-box { --rm-c:var(--rm-amber); }
   .mk-layer .mk-box.first { box-shadow:0 0 0 9999px rgba(22,23,19,.34); }
   .mk-layer .mk-dim { position:absolute; inset:0; background:rgba(22,23,19,.22); }
   .mk-layer .mk-say { position:absolute; margin:0; max-width:min(420px, 86%); padding:9px 13px; border-radius:10px; background:var(--fail); color:#fff; font:600 15px/1.35 var(--sans); box-shadow:0 10px 28px -12px rgba(0,0,0,.55); }
   .mk-layer.chg .mk-say { background:#1D1C1A; color:#fff; }
   .mk-say.mk-foot { display:block; margin:8px 0 0; padding:9px 12px; border-radius:10px; background:var(--fail); color:#fff; font:600 14px/1.35 var(--sans); }
   .mk-say.mk-foot.chg { background:#1D1C1A; }
-  .mk-layer .mk-cur { position:absolute; width:28px; height:32px; margin:-2px 0 0 -3px; opacity:0; transition:left .55s cubic-bezier(.3,.7,.2,1), top .55s cubic-bezier(.3,.7,.2,1), opacity .2s; filter:drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
-  .mk-layer .mk-cur.on { opacity:1; }
-  .mk-layer .mk-cur svg { width:28px; height:32px; display:block; position:relative; z-index:1; }
-  .mk-layer .mk-cur i { position:absolute; left:3px; top:2px; width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%; border:3px solid #E8A33D; background:rgba(232,163,61,.55); box-sizing:border-box; opacity:0; transform:scale(.2); }
-  /* The press, unmistakable: a filled amber dot opens out with its ring, holds a moment, then fades. */
-  .mk-layer .mk-cur.click i { animation:mkring 1.1s ease-out forwards; }
-  @keyframes mkring { 0% { opacity:1; transform:scale(.2); } 45% { opacity:1; transform:scale(1); } 100% { opacity:0; transform:scale(1.15); } }
-  @media (prefers-reduced-motion: reduce) { .mk-layer .mk-cur { transition:none; } .mk-layer .mk-cur.click i { animation:none; opacity:.9; transform:scale(1); } }
+  /* A press over the picture: RetakeMotion's arrow, ring and outline (/motion.js), the same as every review's. */
   .screen video, .screen img.still { transition:transform .5s var(--ease); }
   .screen.mk-instant video, .screen.mk-instant img.still, .screen.mk-instant .mk-cover { transition:none !important; }
   .row.step.fold .t { color:var(--muted); }
@@ -249,8 +256,6 @@
   /* Something broke: the problem leads, in large type, with its one move; the numbers under it are quiet. */
   .home .ins.has-problem .card { border-top:0; padding:0 0 4px; }
   .home .ins.has-problem .card .ct { font-size:22px; line-height:1.3; letter-spacing:-.01em; }
-  .home .ins.has-problem .card .ct:has(.mk) { display:flex; gap:10px; align-items:baseline; }
-  .home .ins.has-problem .card .ct .mk { flex:none; width:18px; margin:0; font-size:18px; }
   .home .ins.has-problem .card .cw { font-size:var(--body); color:var(--ink); margin-top:8px; }
   .home .ins.has-problem .card:has(.mk) .cw, .home .ins.has-problem .card:has(.mk) .btns, .home .ins.has-problem .card:has(.mk) .said { padding-left:28px; }
   .home .ins.has-problem .ins-reads { margin-top:18px; }
@@ -267,6 +272,8 @@
   .home .mk { display:inline-block; width:16px; margin-right:8px; font-size:var(--small); font-weight:700; color:var(--muted); }
   .home .mk.fail { color:var(--fail); }
   .home .mk.chg { color:var(--amber-ink); }
+  .home .mk.ap { position:relative; height:1em; vertical-align:-1px; }
+  .home .mk.ap::before { content:""; position:absolute; left:3px; top:50%; width:8px; height:8px; margin-top:-4px; border-radius:50%; background:var(--amber); }
   .home .card { background:none; border-radius:0; padding:18px 0; gap:0; border-top:1px solid var(--line-dark); }
   .home .card .ct { font-weight:600; font-size:var(--body); }
   .home .card .cw { margin-top:4px; color:var(--muted); font-size:14px; line-height:1.45; }
@@ -286,7 +293,7 @@
   .home .ins-ok { min-height:36px; padding:6px 14px; }
   /* Laptop: each side scrolls on its own, inside the window; the cards have room to lift without being clipped. */
   @container (min-width: 961px) {
-    .home .beside { align-items:stretch; height:calc(100dvh - 58px - 24px - var(--retake-room, 0px)); }
+    .home .beside { align-items:stretch; height:calc(100dvh - 62px - 40px - var(--retake-room, 0px)); }
     .home .side { min-height:0; display:flex; flex-direction:column; padding-bottom:16px; overflow:hidden; }
     .home .side > .ins, .home .side > #sharebox { flex:none; }
     .home .ins-list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
@@ -331,7 +338,6 @@
   .home .tcard .tmeta .m.chg { color:var(--amber-ink); }
   .home .tcard .tmeta .s { white-space:nowrap; color:var(--ink); }
   .home .tcard .tmeta .s.fail { color:var(--fail); font-weight:600; }
-  .home .tcard .tmeta .s.now { color:var(--amber-ink); font-weight:600; }
   .home .tcard .tmeta .sp { white-space:nowrap; font-variant-numeric:tabular-nums; }
   .home .tcard .tmeta .sp::before { content:"·"; margin-right:8px; color:var(--faint); }
   .home .tcard .ph { display:none; }
@@ -472,15 +478,37 @@
   .needs .nr .w { grid-column:2; font-size:var(--small); color:var(--muted); padding-left:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .needs .nr > .rt-btn { grid-column:3; grid-row:1 / span 2; }
   .needs .nr .form { grid-column:1 / -1; }
-  .act { padding-top:56px; }
-  .act .head { margin-bottom:20px; }
-  .act .grp { margin-top:52px; }
+  /* One column on the left, where the project screen starts, never centred; each part under its amber label. */
+  .col.act { max-width:1200px; padding-top:56px; }
+  .act > * { max-width:820px; }
+  .act .head { margin-bottom:8px; }
+  .act .grp { margin-top:44px; }
+  .act .lab { display:flex; align-items:center; gap:14px; margin:0 0 6px; font:600 11.5px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--amber-ink); }
+  .act .lab::after { content:""; flex:1; height:1px; background:var(--amber); opacity:.35; }
+  .act .lab > span { display:inline-flex; align-items:center; gap:8px; }
+  .act .lab .rec { width:7px; height:7px; border-radius:50%; background:var(--amber); animation:rt-pulse 1.6s ease-in-out infinite; }
+  .act .rows .row:last-child { border-bottom:0; }
+  .act .row { padding-left:0; padding-right:0; }
+  @media (prefers-reduced-motion: reduce) { .act .lab .rec { animation:none; } }
+  .act .empty { margin-top:28px; }
+  /* What is going on now: a bigger picture, live when there is a live picture, and its words beside it. */
+  .nowrow { display:grid; grid-template-columns:160px minmax(0,1fr) auto; grid-template-areas:"p t tm" "p s tm"; gap:4px 18px; align-items:center; padding:12px 0 4px; color:var(--ink); }
+  .nowrow .pv.big { grid-area:p; width:160px; height:100px; }
+  .nowrow .pv.big.live img { object-fit:cover; }
+  .nowrow .t { grid-area:t; align-self:end; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .nowrow .s { grid-area:s; align-self:start; font-size:var(--small); color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .nowrow .tm { grid-area:tm; font-size:var(--small); color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  @media (max-width: 600px) {
+    .nowrow { grid-template-columns:112px minmax(0,1fr); grid-template-areas:"p t" "p s" "p tm"; gap:2px 14px; }
+    .nowrow .pv.big { width:112px; height:70px; }
+    .nowrow .t, .nowrow .s { white-space:normal; }
+  }
   .act .needs { margin-top:12px; padding:2px 20px; }
   .act .needs .nr { padding:14px 0; }
   .act .row { min-height:58px; }
   .act .st4 i + i::before { width:14px; margin:0 7px; }
   @media (max-width: 600px) {
-    .act { padding-top:32px; } .act .row { min-height:0; }
+    .col.act { padding-top:32px; } .act .row { min-height:0; }
     /* On a phone what needs you reads in full, its button under it. */
     .needs .nr, .act .needs .nr { grid-template-columns:56px minmax(0,1fr); gap:4px 12px; }
     .needs .nr .t .x { white-space:normal; }
@@ -555,6 +583,9 @@
   .field, .add input[type=text], .add input[type=password], .add input[type=email], .add input[type=url] { flex:1; min-width:0; font:inherit; font-size:16px; color:inherit; background:var(--panel); border:1px solid var(--line-dark); border-radius:6px; padding:11px 14px; outline:none; min-height:46px; }
   .field:focus, .add input:focus { border-color:var(--ink); }
   .add .rt-btn { min-height:46px; }
+  .add.vlink .rt-label { margin:0 0 14px; }
+  .add.vlink .wait { font-size:17px; }
+  @media (max-width:520px) { .add.vlink { margin-top:10vh; } .add.vlink form { flex-direction:column; } }
   .fields { display:grid; gap:10px; }
   .btnrow { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:16px; }
   .btnrow .sp { flex:1; }
@@ -638,19 +669,304 @@
     *, *::before, *::after { animation:none !important; transition:none !important; }
     .ripple { display:none; }
   }
+
+/* The spec sheet, on film (balanced). RED and Oakley: the spec worn with pride, one dare. Watch reads like a product
+   sheet: a bracket label, the verdict set in bold with its rubber stamp, the one move ringed in amber (peaking),
+   the run's numbers printed on an ink-headed spec plate. The run beside it is a contact sheet: each row of
+   tests a strip of film, its specs printed under each frame in monospace. Same paper, ink and amber; the
+   stamp's red only for what broke. The sheet stays still, the run scrolls. */
+
+
+/* ---------- the page: the sheet on the left, the run beside it ---------- */
+.col.home { max-width:1200px; padding-top:40px; }
+.home .beside { grid-template-columns:420px minmax(0,1fr); gap:64px; }
+.home .side { display:flex; flex-direction:column; padding:8px 8px 28px; margin:-8px -8px 0; }
+.home .ins, .home .ins-list, html[data-run="working"] .home .check { display:contents; }
+@container (min-width: 961px) {
+  .home .side { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
+}
+.home #sharebox { order:0; }
+.home .ins-whose { order:1; }
+.home .ins-none { order:2; }
+.home .rt-checking { order:2; }
+.home .card { order:3; }
+.home .check > *, .home .ins-run > * { order:4; }
+.home .ins-row { order:5; }
+.home [data-part="marks"] { order:6; }
+.home .check { order:7; }
+.home .ins-vandal { order:8; }
+.home .said-once { display:none; }
+html[data-run="working"] .home .ins-none { display:none; }
+.home .ins > .ins-k, .home .ins-big { display:none; }
+
+/* the label: a real one, in brackets */
+.home .ins-whose { margin:0 0 22px; font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+.home .ins-whose::before { content:"[ "; color:var(--faint); }
+.home .ins-whose::after { content:" ]"; color:var(--faint); }
+
+/* the verdict: bold, tight, the size of a release name */
+.home .ins-none { margin:0 0 10px; font-size:15px; font-weight:600; letter-spacing:-.01em; color:var(--muted); }
+.home .side:not(:has(.card)) .ins-none { font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; color:var(--ink); margin:0 0 28px; }
+.home .card, .home .ins.has-problem .card { display:flex; flex-direction:column; align-items:flex-start; background:none; border:0; border-radius:0; padding:0 0 30px; gap:0; }
+.home .card .ct, .home .ins.has-problem .card .ct { display:block; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; text-wrap:balance; }
+.home .card .ct .mk { display:none; }
+.home .verdict-name { order:-1; margin:0; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; text-wrap:balance; }
+.home .card.fixed-named .ct { display:none; }
+.home .card.named:not(.loud) .ct { text-wrap:pretty; max-width:none; margin:14px 0 0; font-size:17px; font-weight:400; line-height:1.45; letter-spacing:0; color:var(--ink); }
+.home .card:not(.loud) .ct { font-size:32px; letter-spacing:-.035em; line-height:1.08; }
+.home .card .cw, .home .ins.has-problem .card .cw, .home .ins.has-problem .card:has(.mk) .cw { margin:14px 0 0; padding:0; font-size:17px; line-height:1.45; color:var(--ink); }
+.home .card .btns, .home .ins.has-problem .card:has(.mk) .btns, .home .card:has(.mk) .btns { display:flex; flex-wrap:wrap; align-items:center; gap:12px 22px; margin:26px 0 0; padding:0; }
+.home .card .said, .home .card:has(.mk) .said { padding:0; margin-top:12px; }
+.home .card .said:empty { display:none; }
+.home .card #more { align-self:stretch; margin-top:14px; }
+.home .card .rt-btn { min-height:46px; padding:11px 20px; font-size:14px; border-radius:8px; }
+/* peaking: the one move, outlined in amber as a camera outlines what is in focus */
+.home .card .rt-btn.go { box-shadow:0 0 0 3px var(--paper), 0 0 0 5.5px var(--amber); }
+.home .card .rt-quiet { font-size:14px; font-weight:600; color:var(--ink); padding:6px 0; }
+
+.home .verdict-line { order:-1; margin:14px 0 0; font-size:17px; line-height:1.45; color:var(--ink); }
+
+/* the other problems: rows of the sheet, ruled */
+.home .ins-row { padding:14px 0; border-top:1px solid var(--line-dark); }
+.home .ins-row:last-of-type { border-bottom:1px solid var(--line-dark); margin-bottom:26px; }
+.home .ins-row .mk.chg { color:var(--amber-ink); }
+
+/* ---------- the spec plate: what it is about, one reading, the run as a bar, a line to what needs you ----------
+   Read in one look: the band names the project's run and when; the big number says how many tests held; the bar
+   has a segment per test, coloured by how it went; and a line runs from each test that needs you to its name and
+   what happened, as a product sheet draws a line from each part to its name. Check again closes the plate. */
+.home [data-part="marks"], .home .check .ins-reads { display:none; }
+.home .rt-plate { order:6; border-bottom:0; border-radius:6px 6px 0 0; }
+/* The side column scrolls when it is taller than the window: nothing in it is ever squeezed (a squeezed plate clipped its
+   own reading and bar, leaving an empty box). */
+.home .side > *, .home .side .ins > *, .home .side .ins-list > *, .home .side .check > * { flex-shrink:0; }
+/* Check again closes the plate */
+.home .check { order:7; display:block; margin:0; padding:14px 16px 16px; min-height:0; border:1.5px solid var(--plate-edge); border-top:0; border-radius:0 0 6px 6px; background:var(--panel); }
+.home .ins-again { margin:0; }
+.home .ins-again .rt-btn { min-height:34px; width:auto; padding:0 16px; font:600 11.5px/1 var(--mono); letter-spacing:.09em; text-transform:uppercase; border-color:var(--line-dark); border-radius:4px; }
+.home .check .said { margin:8px 0 0; font-size:13px; }
+.home .check .said:empty { display:none; }
+/* a run going: no Check again, the plate closes itself */
+html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate-edge); border-radius:6px; padding-bottom:16px; }
+/* a run going: CHECKING, then "Book a room…" as the verdict, "1 of 4 · about 1 min left" and the bar under it,
+   and the plate is the last run's */
+.home .ins-run .ins-k { display:none; }
+.home .ins-run .ins-what-now { margin:0; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; }
+.home .side:has(.card) .ins-run .ins-what-now { margin-top:-8px; font-size:17px; letter-spacing:-.01em; }
+/* the CHECKING label over it says the verb: the verdict line is the test, "Book a room…" */
+.home .ins-what-now .ins-now::after { content:"…"; }
+.home .ins-what-now a { color:var(--ink); text-decoration:none; }
+.home .ins-run .ins-v { margin:12px 0 0; font:500 12px/1.6 var(--mono); color:var(--muted); }
+.home .ins-run .ins-bar { height:4px; border-radius:0; background:var(--line); margin:10px 0 30px; }
+.home .ins-rest .ins-bar { display:none; }
+/* the bar under what is being checked shows only once it has something to show */
+.home .ins-run .ins-bar[aria-valuenow="0"] { visibility:hidden; }
+.home .ins-vandal { margin:16px 0 0; }
+
+
+/* ---------- the run: named variants, each with its specs ---------- */
+.home .main [data-part="run"] > .gh, .home .gh { border-bottom:1px solid var(--line-dark); font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--ink); padding:4px 0 10px; }
+.home .gh .gx { font:inherit; letter-spacing:inherit; }
+.home .main [data-part="run"] > .gh::after { display:none; }
+.home .day { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); border-bottom:0; padding:30px 0 0; }
+.home .day::before { content:"[ "; color:var(--faint); }
+.home .day::after { content:" ]"; color:var(--faint); }
+/* ---------- the run: a contact sheet, each row of tests one strip of film ----------
+   Every card carries its own piece of the strip: the film behind it and the sprocket holes along its top and
+   bottom edge (its ::before and ::after), so a row of cards side by side is one strip at any width, and the rows
+   lie on the sheet like strips on a contact sheet. The holes are cut out of the film: they are the page's own
+   colour. On a dark page the film is lifted off the ground and edged, so it reads as film, never as a slab. */
+.home .cards { column-gap:0; row-gap:20px; padding-top:16px; }
+.home .tcard { --pad:0px; padding:30px 12px 30px; gap:12px; border-radius:0; background:var(--film); color:var(--film-ink); box-shadow:none; transform:none; }
+.home .tcard::before, .home .tcard::after {
+  content:""; position:absolute; left:0; right:0; height:9px; background:var(--hole); pointer-events:none;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px round no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9'%3E%3Crect x='5' width='12' height='9' rx='2.2'/%3E%3C/svg%3E") 0 0 / 22px 9px round no-repeat; }
+.home .tcard::before { top:10px; }
+.home .tcard::after { bottom:10px; }
+/* the frame: the picture, a hair inside the film; what broke is ringed red, what looks different amber */
+.home .tcard .tframe { border-radius:3px; background:var(--film-frame); box-shadow:none; }
+.home .tcard .pv { border-radius:3px; }
+.home .tcard.fail, .home .tcard.chg, .home .tcard.playing, .home .tcard.playing.fail, .home .tcard.playing.chg { background:var(--film); box-shadow:none; transform:none; }
+.home .tcard.fail .tframe { box-shadow:0 0 0 2px var(--film-fail); }
+.home .tcard.chg .tframe { box-shadow:none; outline:1.5px dashed var(--film-chg); outline-offset:3px; }
+.home .tcard.fixed-now .tframe { box-shadow:0 0 0 2px var(--film-pass); }
+.home .tcard.playing .tframe { box-shadow:0 0 0 2px var(--film-ink); }
+.home .tcard.playing.fail .tframe { box-shadow:0 0 0 2px var(--film-fail); }
+.home .tcard.playing.chg .tframe { box-shadow:none; }
+.home .tcard.playing.fixed-now .tframe { box-shadow:0 0 0 2px var(--film-pass); }
+/* a frame previews itself: the picture grows a little inside the film, and the strip holds still */
+.home .tcard .tframe { transition:transform .2s ease; }
+.home .tcard.playing .tframe { transform:scale(1.05); z-index:1; }
+@media (prefers-reduced-motion: reduce) { .home .tcard.playing .tframe { transform:none; transition:none; } }
+.home .tcard.waiting { opacity:1; }
+.home .tcard.waiting > * { opacity:.5; }
+.home .tcard.waiting:hover > *, .home .tcard.waiting:focus-visible > * { opacity:1; }
+.home .tcard:focus-visible { outline:2px solid var(--amber); outline-offset:2px; }
+.home .tcard.playing { z-index:auto; }
+/* under each frame, its name and its specs, printed on the film's edge in monospace */
+.home .tcard .tbody { padding:0 2px; gap:3px; }
+.home .tcard .tt { font-size:15px; font-weight:700; letter-spacing:-.015em; color:var(--film-ink); }
+.home .tcard .tab { font-size:12.5px; color:var(--film-muted); }
+.home .tcard .tmeta { margin-top:8px; padding-top:8px; border-top:1px dashed var(--film-rule); font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--film-muted); }
+.home .tcard .tmeta .m, .home .tcard .tmeta .s { font:inherit; color:var(--film-muted); }
+.home .tcard .tmeta .s { color:var(--film-ink); }
+.home .tcard .tmeta .s.fail, .home .tcard .tmeta .m.fail { color:var(--film-fail); font-weight:700; }
+.home .tcard .tmeta .m.chg, .home .tcard .tmeta .s.now { color:var(--film-chg); }
+.home .tcard .tmeta .sp::before { color:var(--film-faint); }
+.home .tcard .tmeta .sp { text-transform:none; letter-spacing:.02em; }
+.home .tcard .tmeta .sp.said-once { display:none; }
+.home .tcard.chg .tmeta .s { color:var(--film-chg); }
+.home .tcard.fixed-now .tmeta .s, .home .tcard.fixed-now .tmeta .m { color:var(--film-pass); }
+
+/* ---------- narrower: the sheet over the run ---------- */
+@container (max-width: 960px) {
+  .home .beside { grid-template-columns:1fr; gap:36px; }
+}
+@media (max-width: 600px) {
+  .col.home { padding-top:28px; }
+  .home .card .ct, .home .ins.has-problem .card .ct, .home .side:not(:has(.card)) .ins-none { font-size:34px; }
+  .home .card:not(.loud) .ct { font-size:26px; }
+  .home .card .cw, .home .ins.has-problem .card .cw, .home .card.named:not(.loud) .ct { font-size:16px; }
+  .home .verdict-name, .home .ins-run .ins-what-now { font-size:34px; }
+  .home .card .btns, .home .ins.has-problem .card:has(.mk) .btns, .home .card:has(.mk) .btns { display:flex; flex-wrap:wrap; align-items:center; gap:14px 22px; }
+  /* the strip runs down the phone, one frame under the other, its holes along the sides */
+  .home .cards { row-gap:0; }
+  .home .tcard { padding:18px 34px; }
+  .home .tcard::before, .home .tcard::after { top:0; bottom:0; left:auto; right:auto; width:9px; height:auto; -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='22'%3E%3Crect y='5' width='9' height='12' rx='2.2'/%3E%3C/svg%3E"); mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='22'%3E%3Crect y='5' width='9' height='12' rx='2.2'/%3E%3C/svg%3E"); -webkit-mask-size:9px 22px; mask-size:9px 22px; -webkit-mask-repeat:no-repeat round; mask-repeat:no-repeat round; }
+  .home .tcard::before { left:12px; }
+  .home .tcard::after { right:12px; }
+  .home .tcard:first-child { border-radius:4px 4px 0 0; }
+  .home .tcard:last-child { border-radius:0 0 4px 4px; }
+}
+.home .side:has(.rt-stamp):not(:has(.all-held)) .ins-none { display:none; }
+.home .side:has(.all-held) .card .ct { display:none; }
+.home .side:has(.all-held) .card { display:contents; }
+.home .side:has(.all-held) .card > * { order:3; }
+.home .side:has(.all-held) .card > .btns { margin-bottom:30px; }
+.home .side:has(.all-held) .card > .rt-stamp { order:1; align-self:flex-start; }
+.home .side:has(.all-held) .ins-none { order:2; margin:0; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; color:var(--ink); }
+@media (max-width: 600px) { .home .side:has(.all-held) .ins-none { font-size:34px; } }
+
+/* ---------- every other Watch page, in the sheet's look ----------
+   Headings and labels in monospace capitals over ink rules; a real verdict stamped, its bold name and a plain line
+   under it; a run's numbers on a plate; its tests and sessions on film; the one move ringed in amber (brand.css). */
+.col .title, .shead h1 { font-weight:700; letter-spacing:-.035em; line-height:1.08; }
+.col > .head .title, .fhead .title, .theend .title { font-size:34px; }
+@media (max-width: 600px) { .col > .head .title, .fhead .title, .theend .title { font-size:28px; } }
+.gh { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--ink); padding:4px 0 10px; }
+.gh .gx { font:inherit; letter-spacing:inherit; }
+.day { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); border-bottom:0; padding:30px 0 10px; }
+.day::before { content:"[ "; color:var(--faint); }
+.day::after { content:" ]"; color:var(--faint); }
+.day + .row { border-top:1px solid var(--line); }
+.back { font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+.row .tm, .trow .w { font-family:var(--mono); font-size:12px; }
+.row:not(.step) .s { font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+.day + .rt-film { padding-top:12px; }
+/* a test's own page and the run's: the stamp, the bold name, the line under it */
+.fhead { gap:10px; margin:28px 0 28px; }
+.fhead .rt-stamp { margin:0 0 10px 2px; }
+.fhead .kind { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+.card { background:none; border-radius:0; padding:0; }
+.card .cw { font-size:17px; line-height:1.45; }
+.chapter .gh { font:inherit; letter-spacing:0; text-transform:none; color:var(--ink); padding:4px 0 14px; }
+.chapter .gh .rt-stamp { display:flex; width:max-content; margin:0 0 14px 2px; font-size:17px; padding:6px 11px 5px; }
+.chapter .gh .nm { font-size:26px; font-weight:700; letter-spacing:-.03em; line-height:1.1; }
+.chapter .gh .res, .chapter .gh .res.fail, .chapter .gh .res.chg { margin-top:8px; color:var(--ink); }
+.chapter .gh .res:empty { display:none; }
+.rtop .trybtn { font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+/* the next test under the video: the next frame of the strip */
+.upcard { position:relative; padding:24px 20px 24px 12px; background:var(--film); color:var(--film-ink); border-radius:0; }
+.upcard::before, .upcard::after { content:""; position:absolute; left:0; right:0; height:7px; background:var(--hole); pointer-events:none;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='7'%3E%3Crect x='4' width='10' height='7' rx='1.8'/%3E%3C/svg%3E") 0 0 / 18px 7px round no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='7'%3E%3Crect x='4' width='10' height='7' rx='1.8'/%3E%3C/svg%3E") 0 0 / 18px 7px round no-repeat; }
+.upcard::before { top:8px; }
+.upcard::after { bottom:8px; }
+.upcard .pv { outline-color:transparent; }
+.upcard .uk { font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--film-muted); }
+.upcard .ut { color:var(--film-ink); }
+.upcard .uc:hover .ut, .upcard .uc.soon .uk { color:var(--film-chg); }
+.upcard .ua { font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--film-muted); }
+.upcard .ua:hover { color:var(--film-ink); }
+/* a run's plate on its own page */
+.run-plate { margin:0 0 8px; }
+.run-plate + .grp { margin-top:48px; }
+.add .display, .add h1 { font-weight:700; letter-spacing:-.035em; }
+@media (max-width: 600px) { .add .display, .add h1 { font-size:26px; text-wrap:balance; margin-right:12px; } }
+.run-plate .rt-plate-foot:not(:empty) { padding-bottom:14px; }
+.run-plate.all-passed .rt-read { padding-bottom:18px; }
+/* a form in a panel (sharing a run, a sign-in): the plate's edge, no soft fill */
+.sheet { background:var(--panel); border:1.5px solid var(--plate-edge); border-radius:6px; }
+/* with the share box open, its own move is the one ringed */
+.home .side:has(#sharebox .sheet) .card .rt-btn.go { box-shadow:none; }
+/* a picture on the film fills its frame; the frame grows it, never the picture itself */
+.rt-pic .pv { position:absolute; inset:0; width:100%; height:100%; border-radius:0; outline:0; background:var(--film-frame); }
+.rt-pic .pv:not(.ico):hover { transform:none; box-shadow:none; }
+.rt-pic .pv.ico { background:var(--film-frame); color:var(--film-muted); }
+.rt-pic .pv.ico svg { width:26px; height:26px; }
+.row.step .tl { font-family:var(--mono); font-size:12px; }
+/* Screening on the project screen, in the sheet's look. Items waiting and nothing broken: "Screening · N to look at" is
+   the headline and Open Screening the one move ringed in amber; the run's own move steps back. Otherwise one quiet row. */
+.home .side > .ins > [data-part="approve"], .home .ins > [data-part="approve"] { display:contents; }
+.home [data-part="approve"]:not(.ins-row) .ins-none { order:2; margin:0 0 4px; font-size:40px; font-weight:700; line-height:1.04; letter-spacing:-.04em; color:var(--ink); }
+.home [data-part="approve"]:not(.ins-row) .ins-again { order:2; margin:22px 0 30px; }
+.home [data-part="approve"] .ins-again .rt-btn.go { min-height:46px; padding:11px 20px; font:600 14px/1.2 var(--sans); letter-spacing:0; text-transform:none; border-radius:8px; border-color:var(--ink); }
+.home .side:has([data-part="approve"]:not(.ins-row)) .card .btns { margin-top:0; }
+.home .side:has([data-part="approve"]:not(.ins-row)) .card .ct { font-size:22px; letter-spacing:-.02em; line-height:1.2; }
+.home .side:has([data-part="approve"]:not(.ins-row)) .card .cw { margin-top:6px; font-size:15px; color:var(--muted); }
+.home .side:has([data-part="approve"]:not(.ins-row)) .card .btns { margin-top:14px; }
+/* no plate before anything has run: Check again's foot has no plate to close */
+.home .side:not(:has(.rt-plate)) .check { border:0; padding:0; background:none; }
+@media (max-width: 600px) { .home [data-part="approve"]:not(.ins-row) .ins-none { font-size:34px; } }
+
+/* ---------- one column (brand.css): every page starts at the header's left edge ---------- */
+.col, .col.wide, .col.home, .add { box-sizing:border-box; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); max-width:none; margin-left:auto; margin-right:auto; padding-left:0; padding-right:0; }
+.session-col { margin-left:max(var(--col-gap), calc((100% - var(--col-max)) / 2)); margin-right:auto; padding-left:0; padding-right:0; max-width:min(var(--col-max), calc(100% - 2 * var(--col-gap)), calc((100vh - var(--chrome)) * 1.6)); }
+.add { margin-top:72px; }
+.add > * { max-width:600px; }
+.quiet { text-align:left; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); margin-left:auto; margin-right:auto; margin-top:72px; }
+/* a page's own words sit under its title, never across from it */
+.head { display:block; }
+.head .check { display:block; margin-top:8px; }
+.rtop { justify-content:flex-start; gap:40px; }
+@media (max-width: 600px) { .col, .col.wide, .add { padding-top:32px; } .add { margin-top:0; } }
+
+/* Retake points with its focus brackets (brand.css): the region that looks different, on a film frame, a test's
+   picture and its close-up, in amber; what broke in red. */
+.pv .bx.rm-focus, .shot .bx.rm-focus { outline:0; border-radius:0; }
+.crop .mark.rm-focus { border:0; border-radius:0; background-color:transparent; }
+
+/* ---------- a centred top (his pick for Vandal, 1 Jan, "I do enjoy the centred version"): a page's stamp, heading,
+   line and its one move sit centred in the column; a column narrower than the page is centred on it; lists and rows
+   stay left inside. Laptop and wider only: a phone is unchanged. Not the pages whose top sits beside a picture
+   (Watch's project screen, Watch the run): centred, it would leave them. */
+@media (min-width: 761px) {
+  .col > .head { flex-direction:column; align-items:center; text-align:center; }
+  .fhead { justify-items:center; text-align:center; }
+  .fhead .rt-stamp { justify-self:center; }
+  .col > .fhead + .card { text-align:center; }
+  .col > .fhead + .card .btns { justify-content:center; }
+  .act > * { margin-left:auto; margin-right:auto; }
+  .add { width:min(820px, calc(100% - 2 * var(--col-gap))); }
+  .add > *, .add > .display, .add > p.sub, .add.vlink > .rt-label { margin-left:auto; margin-right:auto; }
+  .add > p.sub, .fhead .kind, .col > .head .check { text-wrap:balance; }
+  .add > .rt-label, .add > .display, .add > p.sub { text-align:center; }
+}
 </style>
 </head>
 <body>
 <header class="rt-top">
-  <a class="rt-brand" href="/watch" aria-label="Retake"><svg class="rt-mark" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true" focusable="false"><rect class="tile" width="64" height="64" rx="14"/><rect class="take" x="16" y="12" width="12" height="6" rx="3" opacity=".55"/><rect class="take" x="16" y="21" width="20" height="6" rx="3" opacity=".8"/><rect class="keep" x="16" y="30" width="36" height="6" rx="3"/><rect class="take" x="16" y="39" width="20" height="6" rx="3" opacity=".8"/><rect class="take" x="16" y="48" width="12" height="6" rx="3" opacity=".55"/></svg><span>Retake</span></a>
+  <a class="rt-brand" href="/watch" aria-label="Retake"><svg class="rt-mark" viewBox="0 0 48 48" width="28" height="28" aria-hidden="true" focusable="false"><rect class="i" x="3" y="3" width="15" height="6"/><rect class="i" x="3" y="3" width="6" height="15"/><rect class="i" x="30" y="3" width="15" height="6"/><rect class="i" x="39" y="3" width="6" height="15"/><rect class="i" x="3" y="39" width="15" height="6"/><rect class="i" x="3" y="30" width="6" height="15"/><rect class="i" x="30" y="39" width="15" height="6"/><rect class="i" x="39" y="30" width="6" height="15"/><rect class="a" x="18" y="18" width="12" height="12"/></svg><span class="rt-word">Retake</span></a>
   <span id="proj"></span>
-  <nav class="rt-areas" aria-label="Areas"><a href="/watch" aria-current="page">Watch</a><a href="/demos">Demos</a></nav>
+  <nav class="rt-areas" aria-label="Areas"><a href="/watch" aria-current="page">Watch</a><a href="/demos">Show</a></nav>
   <span class="rt-sp"></span>
   <span id="topRight"><span id="liveTop" class="wide"></span><button class="hl wide" id="hshare" type="button">Share</button><a class="hl wide" id="hsessions" href="/watch/sessions">Sessions</a><a class="hl wide" id="hact" href="/watch/activity">Activity<span class="dot" id="hactdot" hidden aria-label="Something needs you"></span></a></span>
 </header>
-<nav class="subnav" aria-label="Areas"><a href="/watch" aria-current="page">Watch</a><a href="/demos">Demos</a><span class="sp"></span><span id="liveSub"></span><button type="button" id="hshare2">Share</button><a href="/watch/sessions" id="hsessions2">Sessions</a><a href="/watch/activity" id="hact2">Activity<span class="dot" id="hactdot2" hidden aria-label="Something needs you"></span></a></nav>
+<nav class="subnav" aria-label="Areas"><a href="/watch" aria-current="page">Watch</a><a href="/demos">Show</a><span class="sp"></span><span id="liveSub"></span><button type="button" id="hshare2">Share</button><a href="/watch/sessions" id="hsessions2">Sessions</a><a href="/watch/activity" id="hact2">Activity<span class="dot" id="hactdot2" hidden aria-label="Something needs you"></span></a></nav>
 <main id="app"></main>
 <script src="/brand.js"></script>
+<script src="/motion.js"></script>
 <script id="pacer">
 /** A replay's pace. Unattended runs go at machine speed, so a step can flash
     past in a second: while it plays, the video holds about 1.5 s at the end of
@@ -1058,6 +1374,7 @@ else if (id === 'activity') activityPage();
 else if (id === 'finding') findingPage();
 else if (id === 'request') requestPage();
 else if (id === 'vandal') vandalPage();
+else if (id === 'loose') loosePage();
 else if (!id) home();
 else session(id);
 
@@ -1127,13 +1444,13 @@ function pv(pic, cls = '', tileKind = 'night') {
     if (a >= R) { const iw = a / R * 100, off = (iw - 100) / 2; return `left:${(b.x * iw - off).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.width * iw).toFixed(2)}%;height:${(b.height * 100).toFixed(2)}%`; }
     const ih = R / a * 100; return `left:${(b.x * 100).toFixed(2)}%;top:${(b.y * ih).toFixed(2)}%;width:${(b.width * 100).toFixed(2)}%;height:${(b.height * ih).toFixed(2)}%`;
   };
-  return `<span class="pv${pic.mark === 'fail' ? ' fail' : ''}${cls ? ' ' + cls : ''}" aria-hidden="true" data-tile="${tileKind}"><img loading="lazy" decoding="async" src="${esc(pic.src)}" alt="" data-alt="${esc((pic.alts || []).join(' '))}">${(pic.boxes || []).map(b => `<i class="bx" style="${box(b)}"></i>`).join('')}</span>`;
+  return `<span class="pv${pic.mark === 'fail' ? ' fail' : ''}${cls ? ' ' + cls : ''}" aria-hidden="true" data-tile="${tileKind}"><img loading="lazy" decoding="async" src="${esc(pic.src)}" alt="" data-alt="${esc((pic.alts || []).join(' '))}">${(pic.boxes || []).map(b => `<i class="bx rm-focus rm-mark${pic.mark === 'fail' ? ' broke' : ''}${cls === 'big' ? '' : ' small'}" data-word="${pic.mark === 'fail' ? 'Broke' : 'Changed'}" style="${box(b)}"></i>`).join('')}</span>`;
 }
 /** The full frame, with its boxes. */
 function bigShot(pic, alt, cls = 'shot') {
   if (!pic || !pic.src) return '';
   const pct = v => (v * 100).toFixed(2) + '%';
-  return `<div class="${cls}"><img src="${esc(pic.src)}" alt="${esc(alt || '')}" data-alt="${esc((pic.alts || []).join(' '))}">${(pic.boxes || []).map(b => `<i class="bx" style="left:${pct(b.x)};top:${pct(b.y)};width:${pct(b.width)};height:${pct(b.height)}"></i>`).join('')}</div>`;
+  return `<div class="${cls}"><img src="${esc(pic.src)}" alt="${esc(alt || '')}" data-alt="${esc((pic.alts || []).join(' '))}">${(pic.boxes || []).map(b => `<i class="bx rm-focus rm-mark${pic.mark === 'fail' ? ' broke' : ''}" data-word="${pic.mark === 'fail' ? 'Broke' : 'Changed'}" style="left:${pct(b.x)};top:${pct(b.y)};width:${pct(b.width)};height:${pct(b.height)}"></i>`).join('')}</div>`;
 }
 const ICO = {
   // A run of checks (any run, at night or by Check again): ticked lines, never a moon.
@@ -1144,6 +1461,11 @@ const ICO = {
   needs: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L19 4M16 7l2.5 2.5M13.5 9.5l2 2"/>',
   spot: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/>',
   back: '<path d="M10 6l-6 6 6 6M4.5 12H20"/>',
+  // What the agent did through Retake: a demo (a strip of film), Vandal (a hammer), Screening (a camera's focus marks), the app started.
+  film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/>',
+  vandal: '<path d="M13.5 3.5l7 7-2.5 2.5-7-7z"/><path d="M12.2 8.8L4.5 16.5a2.1 2.1 0 0 0 3 3l7.7-7.7"/>',
+  screen: '<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><circle cx="12" cy="12" r="2.6"/>',
+  app: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 9h18"/><path d="M10 13.5l2 2 3.5-3.5"/>',
 };
 /** A soft icon tile where there is no screen to show: a run, a test tried by hand, a request sent, a fix, what was spotted, a sign-in asked for. */
 const tile = kind => `<span class="pv ico ${kind}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICO[kind] || ICO.night}</svg></span>`;
@@ -1161,11 +1483,16 @@ document.addEventListener('error', e => {
 /** The time on a phone: the row's second line, after the status. */
 const ph = (t, lead = ' · ') => t ? `<span class="ph">${lead}${esc(t)}</span>` : '';
 /* ✓ passed · △ looks different · ✕ broke · – not run */
+/** A test its app stopped before it could start (the app wasn't running): never broke, only not checked. */
+const isDown = (J, x) => !!(J && J.outage && x && x.status === 'failed' && J.outage.names.includes(x.name));
+/** Why nothing was checked, from the outage's own sentence: "Larkspur wasn’t running". */
+const downWhy = J => (J && J.outage ? J.outage.broke : '').replace(/, so nothing was checked\.?$/, '').replace(/, so no test could start\.?$/, '');
 const markOf = x => x.status === 'failed' ? ['✕', 'fail', 'Broke'] : x.status === 'changed' ? ['△', 'chg', 'Looks different'] : x.status === 'unchanged' ? ['✓', '', 'Passed'] : ['–', '', 'Not run'];
-function statusOf(x, seen, phone = '') {
+/** `counted`: the line also says how many steps there are, so "Broke at step 6" does not say "of 6" again. */
+function statusOf(x, seen, phone = '', counted = false) {
   const w = x.session && seen && seen.has(x.session) ? ' · watched' : '';
   const p = ph(phone);
-  if (x.status === 'failed') return `<span class="s fail">${x.failAt ? `Broke at step ${x.failAt}${(x.of || x.steps) > 1 ? ` of ${x.of || x.steps}` : ''}` : 'Broke'}${p}</span>`;
+  if (x.status === 'failed') return `<span class="s fail">${x.failAt ? `Broke at step ${x.failAt}${(x.of || x.steps) > 1 && !counted ? ` of ${x.of || x.steps}` : ''}` : 'Broke'}${p}</span>`;
   if (x.status === 'changed') return `<span class="s">Looks different${w}${p}</span>`;
   if (x.status === 'unchanged') return `<span class="s">${x.fixed && daysAgo(x.fixed.since) <= 1 ? `${x.fixed.recovered ? 'Passes again' : 'Fixed'} at ${esc(x.fixed.at)}` : x.firstRun ? 'Passed its first run' : 'Passed'}${w}${p}</span>`;
   if (x.status === 'skipped') return `<span class="s">Skipped${p}</span>`;
@@ -1224,7 +1551,7 @@ async function home() {
   const [A, needs] = await Promise.all([api('/api/watch/activity?project=' + encodeURIComponent(J.project || '')).catch(() => null), needsList()]);
   HOME = { J, A: A && A.sessions ? A : { requests: [], sessions: [] }, needs };
   // A run started from Check again: "starting" until it reports its first test (or a minute has gone with no sign of it).
-  if (HS.starting && (J.checking || Date.now() - HS.starting > 60_000 || (J.runStartedAt && Date.parse(J.runStartedAt) >= HS.starting - 2000))) HS.starting = 0;
+  if (HS.starting && (J.checking || J.starting || Date.now() - HS.starting > 60_000 || (J.runStartedAt && Date.parse(J.runStartedAt) >= HS.starting - 2000))) HS.starting = 0;
   // The list open from before a run, once that run has its own: the new list, in place.
   if (HS.spotOpen && !J.checking && HS.spotKey !== spotKey(J)) {
     const D = await api('/api/watch/spotted?project=' + encodeURIComponent(J.project || '')).catch(() => null);
@@ -1239,7 +1566,7 @@ async function home() {
   if (qs.get('share')) { history.replaceState(null, '', '/watch'); shareBox(J.project || 'all', document.getElementById('sharebox'), 'this project'); }
   if (qs.get('spotted') && !HS.spotOpen) { history.replaceState(null, '', '/watch'); openSpotted(); }
   // A run going now moves the line along; otherwise a quiet look now and then.
-  homeTimer = setTimeout(home, J.checking || HS.starting ? 1500 : 15000);
+  homeTimer = setTimeout(home, J.checking || J.starting || HS.starting ? 1500 : 15000);
 }
 
 /** The project screen's parts, from one answer. */
@@ -1276,8 +1603,10 @@ function homeParts() {
   const notRunHref = (x, i) => x.session && x.status !== 'skipped' ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
   // When the run was, only: how it went is said once, on the left (a count here counted "looks different" as passed, and disagreed with it).
   // While a run goes it is named by when it started (its end is not known yet); after, by its span.
+  // The run is named only as the run: when it ran is said once, on the plate beside it.
+  // While a run goes it is named by when it started, as the plate says.
   const runHead = J.checking && J.checking.startedAt ? `<h2 class="gh"><span>Now · started ${hm(J.checking.startedAt)}</span><span class="gx"></span></h2>`
-    : `<h2 class="gh"><span>${esc(word)}${range ? ' · ' + range : ''}</span><span class="gx"></span></h2>`;
+    : `<h2 class="gh"><span>Each test, as it ran</span><span class="gx"></span></h2>`;
   // Each test as a card: its own picture, large, and its video playing in place under the pointer (the preview).
   const nowName = J.checking && J.checking.current;
   // While a run goes: the tests it has not reached yet still show how they went last time, and say so.
@@ -1290,18 +1619,19 @@ function homeParts() {
     // The one being checked has no result yet: no mark of the last run's, no edge, the run's dot and its words.
     const [m, mc] = now || wait ? ['', ''] : [m0, mc0];
     // An outage stopped it before it could start: it says so, now and while a run checks it again, and shows no blank frame.
-    const stoppedByOutage = x.status === 'failed' && !!J.outage && J.outage.names.includes(x.name);
-    const lastTime = stoppedByOutage ? 'couldn’t start' : (w0 || 'Not run').replace(/^./, (c) => c.toLowerCase());
+    const stoppedByOutage = isDown(J, x);
+    const lastTime = stoppedByOutage ? 'not checked' : (w0 || 'Not run').replace(/^./, (c) => c.toLowerCase());
     // A phone's screen is shown whole, upright, inside the same frame: never cropped.
     const tall = x.pic && x.pic.height > x.pic.width;
     const vid = x.video ? ` data-video="${esc(x.video)}"${x.moment != null ? ` data-moment="${x.moment}"` : ''}` : '';
     // How it went, with its real specs: the result, how long it took, how many steps.
     const nSteps = x.of || x.steps;
-    const specs = [lenWords(x.seconds), nSteps ? `${nSteps} step${nSteps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
+    // How long it is: the run's own video, the same clock Watch the run plays it on (not the time to watch it, holds and all).
+    const specs = [lenWords(x.length || x.seconds), nSteps ? `${nSteps} step${nSteps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
     // Stopped by an outage before it could start: the test is fine, its frame is blank. It says so, with no blank picture.
     const down = !now && !wait && stoppedByOutage;
-    const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(lastTime)}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : down ? '<span class="s">Couldn’t start</span>' : statusOf(x, seen);
-    return `<a class="tcard${mc && !down ? ' ' + mc : ''}${now ? ' now' : ''}${wait ? ' waiting' : ''}${tall && !down ? ' tall' : ''}" data-journey="${esc(x.name)}" data-status="${esc(x.status || 'none')}" href="${href}" title="${esc(fullLine(x, S))}"${stoppedByOutage ? '' : vid}>`
+    const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(lastTime)}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : down ? `<span class="s">Not checked: ${esc(downWhy(J))}</span>` : statusOf(x, seen, '', !!nSteps);
+    return `<a class="tcard${mc && !down ? ' ' + mc : ''}${down ? ' down' : ''}${now ? ' now' : ''}${wait ? ' waiting' : ''}${tall && !down ? ' tall' : ''}" data-journey="${esc(x.name)}" data-status="${esc(stoppedByOutage ? 'not-checked' : x.status || 'none')}" href="${href}" title="${esc(stoppedByOutage ? `Not checked: ${downWhy(J)}` : fullLine(x, S))}"${stoppedByOutage ? '' : vid}>`
       + `<span class="tframe${stoppedByOutage ? ' dim' : ''}">${stoppedByOutage ? (x.lastGood ? pv(x.lastGood, 'big', kind) : '') : pv(x.pic, 'big', kind) || tile(kind)}</span>`
       + `<span class="tbody"><span class="tt">${esc(x.short || x.title)}</span>`
       + `<span class="tab">${esc(x.about || '')}</span>`
@@ -1338,7 +1668,9 @@ function drawHome() {
   const P = homeParts();
   const J = P.J, S = P.S, R = P.R, C = J.checking;
   // ---- the left side, the instrument: how many need you, the readings, the run, then each problem ----
-  const counts = { passed: R.filter(x => x.status === 'unchanged').length, broke: S.broke.length, different: S.different.length };
+  // An app that wasn't running broke nothing: its tests are not checked, counted on their own, never as broke.
+  const off = J.outage ? J.outage.names.length : 0;
+  const counts = { passed: R.filter(x => x.status === 'unchanged').length, broke: Math.max(0, S.broke.length - off), different: S.different.length };
   const need = counts.broke + counts.different;
   // Whose results these are, so they are never read as the run going now.
   // One heading at rest and during a run: these are each test's latest result either way.
@@ -1368,7 +1700,11 @@ function drawHome() {
     }
     const pct = Math.round((C.n - 1 + within) / C.total * 100);
     const what = C.title ? (J.live ? `<a class="ins-now" href="/watch/${esc(J.live)}" title="Watch it live">${esc(C.title)}</a>` : `<span class="ins-now">${esc(C.title)}</span>`) : '';
-    when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">${what}</p><p class="ins-v">${C.n} of ${C.total}${left ? ` · ${esc(left)}` : ''}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span></div>`;
+    when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">${what}</p><p class="ins-v">${left ? esc(left[0].toUpperCase() + left.slice(1)) : `${C.n} of ${C.total}`}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span></div>`;
+  } else if (J.starting) {
+    // Its app first: "Starting Capture… then checking 3 tests", in the run's own live line.
+    const n = J.starting.total;
+    when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now" id="startline">Starting ${esc(J.starting.app)}… then checking ${n} test${n === 1 ? '' : 's'}</p><p class="ins-v">0 of ${n}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></span></div>`;
   } else if (HS.starting) {
     when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">Starting the run…</p><p class="ins-v">0 of ${R.length}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></span></div>`;
   } else {
@@ -1381,10 +1717,18 @@ function drawHome() {
   }
   // Something broke: the problem and its one move are the loudest thing here; the numbers sit quietly under them.
   // Kept through a run too: the sentence stays, the run's progress sits under it.
-  const loud = counts.broke > 0;
+  const loud = counts.broke > 0 || !!J.outage;
+  // What an agent finished and laid out for you to decide on. With nothing broken or different it is the headline and
+  // its Open Screening the one main move (the run's own prompt steps back); otherwise it is one quiet row in the list.
+  const nAp = Number(J.toApprove) || 0;
+  const apHead = nAp > 0 && !need && !loud;
+  if (apHead) P.card = P.card.replace(/rt-btn go/g, 'rt-btn');
   let side = `<section class="ins${loud ? ' has-problem' : ''}" aria-label="How the run went"><h1 class="ins-whose" data-part="headline">${esc(whose)}</h1>`
-    + (loud ? P.card : need ? `<p class="ins-k">Need you</p><p class="ins-big${counts.different ? ' chg' : ''}">${need}</p>` : `<p class="ins-none">Nothing needs you</p>`)
-    + `<dl class="ins-reads" data-part="marks">${[['Passed', counts.passed], [J.outage ? 'Didn’t start' : 'Broke', counts.broke], ['Look different', counts.different]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
+    + (loud ? P.card : need ? `<p class="ins-k">Need you</p><p class="ins-big${counts.different ? ' chg' : ''}">${need}</p>`
+      // Nothing broke or looks different, and your agent laid work out for you: that is what needs you, and Open Screening is the move.
+      : apHead ? `<div data-part="approve"><p class="ins-none">Screening · ${nAp} to look at</p><p class="ins-again"><a class="rt-btn go" id="approve" href="/watch/screening">Open Screening</a></p></div>`
+      : `<p class="ins-none">Nothing needs you</p>`)
+    + `<dl class="ins-reads" data-part="marks">${[['Passed', counts.passed], J.outage ? ['Not checked', off] : ['Broke', counts.broke], ['Look different', counts.different]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
     + when + '</section>';
   // The screen's card is the first problem (its next move sends every one that broke); then every other problem,
   // in Watch's own words, with the moves the window has for it.
@@ -1418,7 +1762,9 @@ function drawHome() {
   // Fixed since the last time it broke, while something else still needs a look: said once, quietly, under the problems.
   const fixedNow = need ? fixedLine(R, J) : '';
   const fixedRow = fixedNow ? `<div class="ins-row ok"><p class="ins-name"><span class="mk ok" aria-hidden="true">✓</span>${esc(fixedNow)}</p>${/^Fixed:/.test(fixedNow) ? '<div class="ins-moves"><button class="rt-quiet" type="button" data-showfix="">Show the fix</button></div>' : ''}</div>` : '';
-  side += `<div class="ins-list">${loud ? '' : P.card}${rows}${fixedRow}</div>`;
+  // The quiet row, while something else needs you first; nothing at all when none wait.
+  const apRow = nAp > 0 && !apHead ? `<div class="ins-row ap" data-part="approve"><p class="ins-name"><span class="mk ap" aria-hidden="true"></span>Screening · ${nAp} to look at</p><div class="ins-moves"><a class="rt-btn" id="approve" href="/watch/screening">Open Screening</a></div></div>` : '';
+  side += `<div class="ins-list">${loud ? '' : P.card}${apRow}${rows}${fixedRow}</div>`;
   // Vandal, the thorough mode: one quiet move, under everything, so nothing above it moves when it comes and goes.
   // Only when nothing needs you: while something is broken or different, that is the one next move.
   // And only where Vandal can bend something: a project whose tests only look has nothing for it to try.
@@ -1431,8 +1777,8 @@ function drawHome() {
   h += '</div></div></div>';
   // What the screen is showing, for a concept's look: a run going now, and how the last one went.
   const root = document.documentElement;
-  root.dataset.run = C || J.live ? 'working' : P.ran.length ? 'done' : 'none';
-  root.dataset.result = S.broke.length ? 'broke' : S.different.length ? 'different' : P.ran.length ? 'passed' : 'none';
+  root.dataset.run = C || J.live || J.starting ? 'working' : P.ran.length ? 'done' : 'none';
+  root.dataset.result = J.outage ? 'not-running' : S.broke.length ? 'broke' : S.different.length ? 'different' : P.ran.length ? 'passed' : 'none';
   // Each side scrolls on its own: a redraw keeps where each was.
   const keep = [...app.querySelectorAll('.home .side, .home .ins-list, .home .main')].map(e => e.scrollTop);
   // Already on the screen: only what changed changes, so a card under the pointer keeps playing and nothing jumps.
@@ -1445,6 +1791,7 @@ function drawHome() {
     if (list) { const more = () => list.classList.toggle('more', list.scrollHeight - list.scrollTop - list.clientHeight > 2); more(); if (!list.dataset.fade) { list.dataset.fade = '1'; list.addEventListener('scroll', more, { passive: true }); } }
     wireHome(); preview.gone();
   }
+  dressHome(P);
   concept.paint(P);
 }
 
@@ -1517,6 +1864,205 @@ window.retakeScreen = Object.freeze({
   async expected(journey, btn) { if (btn) btn.disabled = true; await api('/api/watch/expected', { journey }); lastHtml = null; home(); },
 });
 
+// ---------- the spec sheet: the stamp, the verdict and the plate, from the screen's own state ----------
+/* Drawn over the screen just made, from what it shows and nothing pressable (the moves stay the screen's own):
+   a stamp on every real verdict (Broke, Fixed, Looks different, All passed) and, while a run goes, a CHECKING
+   label instead; the verdict naming its test, with the row that would only repeat it folded away; and the spec
+   plate, which says the run's numbers in one look. The time is said once, on the plate. */
+function dressHome(P) {
+  const screen = app, s = screenState(P);
+  const took = (sec) => sec < 60 ? `${Math.round(sec)} s` : `${Math.floor(sec / 60)} min${sec % 60 >= 1 ? ` ${Math.round(sec % 60)} s` : ''}`;
+  const el = (tag, cls, html) => { const e = document.createElement(tag); e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  // What the last drawing added goes first: the screen's own markup is what the next one starts from.
+  screen.querySelectorAll('.rt-stamp, .rt-plate, .rt-checking, .verdict-name, .verdict-line').forEach((e) => e.remove());
+  screen.querySelectorAll('.all-held, .fixed-now, .said-once, .named, .fixed-named').forEach((e) => e.classList.remove('all-held', 'fixed-now', 'said-once', 'named', 'fixed-named'));
+  // The lines laid out so none crosses another, from the rightmost test leftwards: each label on the first row its
+  // own line can reach without running through a label above it, clear of the labels on that row and of the lines
+  // running down through it; it reads to the right of its line, or hangs to its left where there is more room, and
+  // is cut short (…) only when neither side has room for all of it. It always finds a row.
+  // The lines laid out so none ever crosses a label. Each label has its own row under the bar; a line runs from its
+  // segment down to its own row, so it passes only the rows above it. Labels that fit to the right of their line go
+  // first, the rightmost on top (each spans only to its right, where no later line runs); labels that must hang to
+  // the left go below them, the leftmost first (each spans only to its left, where no later line runs). A label is
+  // never wider than its room: it stops short of the next line to its right that runs below it.
+  function lay(calls) {
+    const W = calls.clientWidth;
+    if (!W) return;
+    const items = [...calls.querySelectorAll('.rt-call')].map((c) => {
+      const x = parseFloat(c.style.getPropertyValue('--x')) / 100 * W;
+      return { c, line: c.previousElementSibling, x, w: Math.min(c.scrollWidth + 14, W) };
+    });
+    for (const it of items) it.hang = it.x + it.w > W && it.x >= W * 0.4;
+    const toRight = items.filter((i) => !i.hang).sort((p, q) => q.x - p.x);
+    const toLeft = items.filter((i) => i.hang).sort((p, q) => p.x - q.x);
+    [...toRight, ...toLeft].forEach((it, r) => {
+      const max = it.hang ? it.x : Math.min(W, ...toLeft.filter((h) => h.x > it.x).map((h) => h.x - 8)) - it.x;
+      for (const e of [it.c, it.line]) e.style.setProperty('--row', String(r));
+      it.c.classList.toggle('right', it.hang);
+      it.c.style.maxWidth = `${Math.max(0, max - 4)}px`;
+    });
+    calls.style.setProperty('--rows', String(items.length));
+  }
+  // When the plate says the run was checked: the screen's own "Checked" line, kept whether or not checks are scheduled.
+  const plateTime = [...app.querySelectorAll('.home .ins-reads > div')].filter((d) => /^Checked$/i.test(((d.querySelector('dt') || {}).textContent || '').trim())).map((d) => (d.querySelector('dd') || {}).textContent || '').join(' ') || s.checked || '';
+  // The frames' captions: a fix in its own green, and "of 6" already says how many steps there are.
+  for (const c of screen.querySelectorAll('.tcard')) {
+    const st = c.querySelector('.tmeta .s');
+    if (!st) continue;
+    // A fix at the time the plate already says is said once, there; a fix at its own time keeps it.
+    if (/^(Fixed|Passes again)\b/.test(st.textContent || '')) { c.classList.add('fixed-now'); for (const n of st.childNodes) if (n.nodeType === 3) n.nodeValue = n.nodeValue.replace(/ at (\d\d:\d\d)/, (m, t) => plateTime.includes(t) ? '' : m); }
+    if (/\bof \d+\b/.test(st.textContent || '')) for (const sp of c.querySelectorAll('.tmeta .sp')) if (/\bsteps?$/.test(sp.textContent || '')) sp.classList.add('said-once');
+  }
+  const side = screen.querySelector('[data-part="side"]');
+  if (!side) return;
+  const card = side.querySelector('.card');
+  // The verdict and its stamp. Never a time here: the plate says when.
+  let stamp = '';
+  if (card) {
+    const ct = card.querySelector('.ct'), words = ct ? ct.textContent.replace(/^[✓✕△]\s*/, '').trim() : '';
+    let head = '', sub = '';
+    if (card.classList.contains('down')) stamp = 'down';
+    else if (card.classList.contains('loud') && s.card.kind === 'broke' && !P.J.outage) stamp = 'broke';
+    else if (s.card.kind === 'different') {
+      stamp = 'different';
+      const diff = s.tests.filter((t) => t.status === 'changed'), one = diff.length === 1 ? diff[0].title : null;
+      head = one || `${diff.length} tests`;
+      if (one) for (const row of side.querySelectorAll('.ins-row.chg')) {
+        const name = (row.querySelector('.ins-name') || {}).textContent || '';
+        if (name.replace(/^[△✕]\s*/, '').replace(/ · laptop and phone$/, '').trim() === one) row.classList.add('said-once');
+      }
+      card.classList.add('named');
+      // One way to see it: what changed, when the screen can show it; the frame on the strip plays the run.
+      if (card.querySelector('#showme')) for (const a of card.querySelectorAll('.btns a.rt-quiet')) if (/^Watch/.test(a.textContent || '')) a.classList.add('said-once');
+    } else if (/^Fixed:/.test(words)) {
+      stamp = 'fixed';
+      // The verdict is the test, as in every state; what happened to it is the line under it.
+      const said = words.replace(/^Fixed:\s*/, '').replace(/ since .*$/, '').replace(/, the last .*$/, '').replace(/\.$/, '');
+      const named = said.match(/^“([^”]+)”\s*(.*)$/);
+      head = named ? named[1] : said;
+      const rest = named && named[2] ? named[2] : '';
+      if (rest) sub = rest.charAt(0).toUpperCase() + rest.slice(1) + '.';
+      card.classList.add('fixed-named');
+    } else if (s.card.kind === 'passed' && !s.working && /went as it did before/.test(words)) { stamp = 'held'; card.classList.add('all-held'); }
+    if (head) card.appendChild(el('p', 'verdict-name', esc(head)));
+    if (sub) card.appendChild(el('p', 'verdict-line', esc(sub)));
+    const W = { broke: 'Broke', fixed: 'Fixed', different: 'Looks different', held: 'All passed', down: 'Not running' };
+    if (stamp) {
+      const st = el('span', `rt-stamp ${stamp}`, W[stamp]);
+      st.setAttribute('aria-hidden', 'true');
+      card.appendChild(st);
+    }
+  }
+  // "Latest results" says nothing the stamp doesn't; a name ("Maya's results") stays.
+  const whose = side.querySelector('.ins-whose');
+  if (whose && /^latest results$/i.test((whose.textContent || '').trim())) whose.classList.add('said-once');
+  // While a run goes: no stamp on a verdict not reached yet, only the run's own label.
+  if (s.working && !stamp) {
+    const c = el('span', 'rt-checking', 'Checking');
+    c.setAttribute('aria-hidden', 'true');
+    side.appendChild(c);
+  }
+  // The plate: what it is about (the project's last run, and when), how many tests held as one big reading,
+  // the run as a bar with one segment per test, and a line from each test that needs you to its name and what
+  // happened to it, in Watch's own words. It stands in for the screen's counts, which say the same less plainly.
+  const marks = side.querySelector('[data-part="marks"]');
+  // Nothing run yet, and no run going: no numbers to put on a plate.
+  if (marks && s.tests.length && (s.ran || (P.J.checking && Array.isArray(P.J.checking.names)))) {
+    const cardOf = (t) => screen.querySelector(`.tcard[data-journey="${CSS.escape(t.name)}"]`);
+    const said = (t) => ((cardOf(t) || document).querySelector('.tmeta .s') || {}).textContent || '';
+    // (a test being checked is 'going': the session page's own .now line has a margin of its own)
+    const kind = (t) => t.now ? 'going' : doneNow && !doneNow.has(t.name) ? 'none' : isDown(P.J, t) ? 'down' : t.status === 'failed' ? 'broke' : t.status === 'changed' ? 'chg' : (cardOf(t) || { classList: { contains: () => false } }).classList.contains('fixed-now') ? 'fixed' : t.status === 'unchanged' ? 'held' : 'none';
+    // A run going: the plate is this run's, filling as tests finish; the last run's results stay on the film as "last time".
+    // Its app being started first: the run is going, nothing checked yet.
+    const RC = P.J.checking || (P.J.starting ? { n: 1, total: P.J.starting.total, names: [], startedAt: P.J.starting.startedAt, starting: P.J.starting.app } : null), going = RC && Array.isArray(RC.names) ? RC : null;
+    const doneNow = going ? new Set(going.names.slice(0, Math.max(0, going.n - 1))) : null;
+    const ran = s.tests.filter((t) => t.status && t.status !== 'skipped');
+    const held = ran.filter((t) => t.status === 'unchanged').length, notRun = s.tests.length - ran.length;
+    const secs = ran.reduce((a, t) => a + (t.seconds || 0), 0);
+    const plate = el('div', 'rt-plate');
+    // When: the screen's own "Checked" line, which it keeps whether or not checks are scheduled.
+    let when = s.checked || '';
+    for (const d of side.querySelectorAll('.ins-reads > div')) if (/^Checked$/i.test(((d.querySelector('dt') || {}).textContent || '').trim())) when = ((d.querySelector('dd') || {}).textContent || '').trim() || when;
+    // The band says what the plate is about; the project's name is in the header right above it.
+    const outage = !going && !!P.J.outage;
+    const band = going ? el('div', 'rt-plate-band', `<span><b>Now</b> · ${going.starting ? `starting ${esc(going.starting)}` : 'checking'}</span>${going.startedAt ? `<span>Started ${esc(hm(going.startedAt))}</span>` : ''}`)
+      : el('div', 'rt-plate-band', `<span><b>${outage ? 'Couldn’t start' : 'Last run'}</b> · ${s.tests.length} test${s.tests.length === 1 ? '' : 's'}</span>${when ? `<span>${esc(when)}</span>` : ''}`);
+    // An app that wasn't running: nothing was checked, so nothing passed or broke.
+    const read = going ? el('div', 'rt-read', `<b>${doneNow.size}</b><span>of ${going.total} checked</span>`) : outage ? el('div', 'rt-read', `<b>0</b><span>of ${s.tests.length} checked</span>`) : el('div', 'rt-read', `<b>${held}</b><span>of ${ran.length} passed</span>`);
+    const bar = el('div', 'rt-segs');
+    bar.style.setProperty('--n', String(s.tests.length));
+    const names = el('div', 'rt-names');
+    names.style.setProperty('--n', String(s.tests.length));
+    const named = ((side.querySelector('.verdict-name') || side.querySelector('.card.loud .ct') || {}).textContent || '').replace(/^[✓✕△]\s*/, '').trim();
+    let row = 0;
+    // Three or more lines on one plate: each label is the test's name only (its frame on the film says what happened),
+    // so every name fits whole.
+    const many = s.tests.filter((t) => !['held', 'none', 'down'].includes(kind(t))).length >= 3;
+    s.tests.forEach((t, i) => {
+      const k = kind(t);
+      const seg = el('i', `rt-seg ${k}`);
+      seg.title = t.title;
+      bar.appendChild(seg);
+      if (k === 'held' || k === 'none' || k === 'down') return;
+      // What happened, in the run's own words: why it broke or what now reads differently, never the caption again.
+      const why = (t.happened || '').replace(/\.$/, '');
+      const what = k === 'going' ? 'checking now' : k === 'fixed' ? 'passes again' : why ? why.replace(/^./, (c) => c.toLowerCase()) : (said(t) || (k === 'broke' ? 'Broke' : 'Looks different')).replace(/^./, (c) => c.toLowerCase());
+      // Each name sits right under its own segment, like a label on a ruler: no lines to follow. What happened to it
+      // is said on its frame in the film, once.
+      const nm = el('span', `rt-name ${k}`, esc(t.title));
+      nm.style.gridColumn = String(i + 1);
+      row++;
+      names.appendChild(nm);
+    });
+    const foot = el('div', 'rt-plate-foot', going ? '' : [secs ? `Took ${esc(took(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · '));
+    plate.append(band, read, bar);
+    if (row) plate.appendChild(names);
+    if (foot.textContent) plate.appendChild(foot);
+    // When nothing needs you, the reading says it all: no bar of segments that all look the same.
+    if (!row && !notRun && !s.working && !outage) plate.classList.add('all-passed');
+    if (outage) plate.classList.add('not-running');
+    marks.before(plate);
+    // Segments too narrow for their names (many tests): the names go on one line under the bar instead.
+    if (row && [...names.children].some((n) => n.scrollWidth > n.clientWidth + 1 || n.getBoundingClientRect().height > 40)) names.classList.add('list');
+  }
+}
+
+/** What the screen shows, for the sheet's own marks and for a concept to build its own view from. Frozen: a look reads it, never changes it. */
+function screenState(P) {
+  const F = Object.freeze;
+  if (!P) return null;
+  const C = P.J.checking, hrefs = new Map();
+  P.ranList.forEach(([x, i]) => hrefs.set(x.name, P.hrefOf(x, i)));
+  P.notRun.forEach(([x, i]) => hrefs.set(x.name, P.notRunHref(x, i)));
+  const starts = P.R.map(x => x.at).filter(Boolean).sort();
+  // What happened to a test, in Watch's own words: why it broke, or what now reads differently.
+  const happened = x => {
+    if (x.status === 'failed') { const w = x.reason ? (/ failed: (.+)$/.exec(x.reason) || [])[1] || x.reason : ''; return w ? w[0].toUpperCase() + w.slice(1).replace(/([^.!?])$/, '$1.') : null; }
+    if (x.status === 'changed') { const w = P.S.each && P.S.each[x.name]; return w ? w[0].toUpperCase() + w.slice(1).replace(/([^.!?])$/, '$1.') : null; }
+    return null;
+  };
+  // When it was checked and when it is checked next, from the status line at rest ("Checked today at 15:50 · next check tonight at 02:00").
+  const at = /^Checked (.+?) · next check (.+)$/.exec(P.J.status || '');
+  return F({
+    checked: at ? at[1] : null, next: at ? at[2] : null,
+    // What the screen's own card is about: the first test that broke (its next move sends every one that broke), or all that look different, or none.
+    card: F({ kind: P.J.ask ? 'ask' : P.S.broke.length ? 'broke' : P.S.different.length ? 'different' : P.ran.length ? 'passed' : 'none', journey: P.S.broke[0] || null }),
+    working: !!(C || P.J.live || P.J.starting), status: P.J.status || '', headline: P.headline,
+    ran: P.ran.length, passed: P.passed, broke: P.S.broke.length, different: P.S.different.length,
+    // A run going now: how far, the test it is on, and the order it checks them in (titles).
+    checking: C ? F({ n: C.n, total: C.total, title: C.title, order: F([...(C.order || [])]), startedAt: C.startedAt || null }) : null,
+    current: C ? C.title : null,
+    // The run on screen: when its first test started.
+    run: F({ startedAt: C && C.startedAt ? C.startedAt : starts[0] || null }),
+    // Each test, in the run's order: its own picture and video, and where it opens.
+    tests: F(P.R.map(x => F({
+      name: x.name, title: x.short || x.title, status: x.status || null, chapter: x.chapter || null, at: x.at || null, seconds: x.seconds || 0,
+      steps: x.steps || 0, failAt: x.failAt || null, picture: x.pic && x.pic.src ? x.pic.src : null, video: x.video || null, moment: x.moment ?? null,
+      href: hrefs.get(x.name) || null, now: !!(C && C.current === x.name), about: x.about || null, happened: happened(x),
+    }))),
+  });
+}
+
 // ---------- Retake Prototype: a concept's look over the same screen ----------
 /* Retake sets localStorage["retake.version"] to `current` or a concept's id and sends a retake:version event
    when it changes. A concept is a look, never other data or other wiring: src/ui/concepts/<id>.css (every rule
@@ -1527,43 +2073,8 @@ const concept = (() => {
   const looks = {}, loading = {};
   let on = null;
   const pick = () => { try { const v = localStorage.getItem('retake.version'); return v && v !== 'current' && /^[a-z][a-z0-9-]{0,23}$/.test(v) ? v : null; } catch (e) { return null; } };
-  // What the screen shows, for a concept to build its own view from. Frozen: a look reads it, never changes it.
-  const F = Object.freeze;
-  const state = P => {
-    if (!P) return null;
-    const C = P.J.checking, hrefs = new Map();
-    P.ranList.forEach(([x, i]) => hrefs.set(x.name, P.hrefOf(x, i)));
-    P.notRun.forEach(([x, i]) => hrefs.set(x.name, P.notRunHref(x, i)));
-    const starts = P.R.map(x => x.at).filter(Boolean).sort();
-    // What happened to a test, in Watch's own words: why it broke, or what now reads differently.
-    const happened = x => {
-      if (x.status === 'failed') { const w = x.reason ? (/ failed: (.+)$/.exec(x.reason) || [])[1] || x.reason : ''; return w ? w[0].toUpperCase() + w.slice(1).replace(/([^.!?])$/, '$1.') : null; }
-      if (x.status === 'changed') { const w = P.S.each && P.S.each[x.name]; return w ? w[0].toUpperCase() + w.slice(1).replace(/([^.!?])$/, '$1.') : null; }
-      return null;
-    };
-    // When it was checked and when it is checked next, from the status line at rest ("Checked today at 15:50 · next check tonight at 02:00").
-    const at = /^Checked (.+?) · next check (.+)$/.exec(P.J.status || '');
-    return F({
-      checked: at ? at[1] : null, next: at ? at[2] : null,
-      // What the screen's own card is about: the first test that broke (its next move sends every one that broke), or all that look different, or none.
-      card: F({ kind: P.J.ask ? 'ask' : P.S.broke.length ? 'broke' : P.S.different.length ? 'different' : P.ran.length ? 'passed' : 'none', journey: P.S.broke[0] || null }),
-      working: !!(C || P.J.live), status: P.J.status || '', headline: P.headline,
-      ran: P.ran.length, passed: P.passed, broke: P.S.broke.length, different: P.S.different.length,
-      // A run going now: how far, the test it is on, and the order it checks them in (titles).
-      checking: C ? F({ n: C.n, total: C.total, title: C.title, order: F([...(C.order || [])]), startedAt: C.startedAt || null }) : null,
-      current: C ? C.title : null,
-      // The run on screen: when its first test started.
-      run: F({ startedAt: C && C.startedAt ? C.startedAt : starts[0] || null }),
-      // Each test, in the run's order: its own picture and video, and where it opens.
-      tests: F(P.R.map(x => F({
-        name: x.name, title: x.short || x.title, status: x.status || null, chapter: x.chapter || null, at: x.at || null, seconds: x.seconds || 0,
-        steps: x.steps || 0, failAt: x.failAt || null, picture: x.pic && x.pic.src ? x.pic.src : null, video: x.video || null, moment: x.moment ?? null,
-        href: hrefs.get(x.name) || null, now: !!(C && C.current === x.name), about: x.about || null, happened: happened(x),
-      }))),
-    });
-  };
   let last = null;
-  const paintNow = () => { const L = on && looks[on]; if (L && L.paint && last) { try { L.paint(app, state(last)); } catch (e) { console.warn('concept', on, e); } } };
+  const paintNow = () => { const L = on && looks[on]; if (L && L.paint && last) { try { L.paint(app, screenState(last)); } catch (e) { console.warn('concept', on, e); } } };
   window.retakeConcept = (cid, look) => { looks[cid] = look || {}; if (cid === on) paintNow(); };
   const apply = () => {
     const want = location.pathname === '/watch' || location.pathname === '/watch/' ? pick() : null;
@@ -1621,10 +2132,28 @@ function homeCard(J, R, S, seen, word) {
   const runWordBtn = part ? (left === 1 ? 'Watch the one left' : `Watch the ${left} left`) : 'Watch the run';
   const quiet = HS.spotOpen ? 'rt-btn' : 'rt-btn go';
   const ran = R.filter(x => x.status && x.status !== 'skipped');
-  // One outage, one problem: the app could not be reached, so no test could start. Its one move is to check again.
+  // One outage, one problem: the app could not be reached, so nothing was checked. Never a break: no red, no ✕.
+  // Its one move gets it going: Retake starts an app on this computer by itself when it knows how.
   if (J.outage) {
-    return `<section class="card loud" data-part="card"><p class="ct"><span class="mk fail" aria-hidden="true">✕</span>${esc(J.outage.broke)}</p><p class="cw">Start it, then check again. Nothing in the tests needs changing.</p>
-      <div class="btns">${checkAgainBtn(J, 'rt-btn go')}</div><p class="said" id="said"></p><div id="more"></div></section>`;
+    const O = J.outage, st = O.start || {}, app = J.appName || 'the app';
+    // While a run goes (its app being started, then each test): the sentence stays, the run's own line says the rest.
+    if (J.checking || J.starting || HS.starting) return `<section class="card loud" data-part="card"><p class="ct">${esc(O.broke)}</p><p class="said" id="said"></p></section>`;
+    let cw, btns;
+    if (st.can && st.known && st.failed) {
+      cw = `Retake tried to start it, but ${st.failed.why || 'it did not start'}.`;
+      btns = checkAgainBtn(J, 'rt-btn go', 'Try starting it again') + (st.failed.log ? '<button class="rt-quiet" type="button" id="startlog" aria-expanded="false">See its log</button>' : '');
+    } else if (st.can && !st.known) {
+      cw = `Retake doesn’t know how to start ${app} yet.`;
+      btns = `<button class="rt-btn go" type="button" id="findhow">Find out how</button>`;
+    } else if (st.can) {
+      cw = 'Retake starts it before checking, and stops it after.';
+      btns = checkAgainBtn(J, 'rt-btn go', 'Start it and check');
+    } else {
+      cw = 'Nothing in the tests needs changing. Check again once it’s back.';
+      btns = checkAgainBtn(J, 'rt-btn go');
+    }
+    return `<section class="card loud down" data-part="card"><p class="ct">${esc(O.broke)}</p><p class="cw" id="downline">${esc(cw)}</p>
+      <div class="btns" id="downbtns">${btns}</div><p class="said" id="said"></p><div id="more"></div></section>`;
   }
   if (S.broke.length) {
     const i = R.findIndex(x => x.name === S.broke[0]), x = R[i] || {};
@@ -1687,6 +2216,15 @@ function wireHome() {
   // One test's difference accepted, as its own page does.
   app.querySelectorAll('[data-accept]').forEach(b => b.onclick = async () => { b.disabled = true; for (const journey of b.dataset.accept.split(' ').filter(Boolean)) await api('/api/watch/expected', { journey }); lastHtml = null; home(); });
   app.querySelectorAll('[data-checkagain]').forEach(b => b.onclick = () => checkAgain(J, b));
+  if ($('findhow')) $('findhow').onclick = () => findHow(J);
+  // What the app said when it would not start, opened in place under the card.
+  const lg = $('startlog');
+  if (lg) lg.onclick = async () => {
+    if (more.innerHTML) { more.innerHTML = ''; lg.textContent = 'See its log'; lg.setAttribute('aria-expanded', 'false'); holdHome = false; return; }
+    holdHome = true; lg.textContent = 'Hide its log'; lg.setAttribute('aria-expanded', 'true');
+    const r = await api('/api/watch/start/log?project=' + encodeURIComponent(J.project || '')).catch(() => null);
+    more.innerHTML = `<pre class="startlog" id="startlogtext">${esc((r && (r.log || r.error)) || 'The log is gone.')}</pre>`;
+  };
   const mv = $('move');
   if (mv && mv.dataset.move === 'expected') mv.onclick = async () => { mv.disabled = true; await api('/api/watch/expected', { project: J.project }); lastHtml = null; home(); };
   if (mv && mv.dataset.move === 'tell') mv.onclick = () => tellFromHome(J.project, S.broke, mv);
@@ -1702,6 +2240,47 @@ async function checkAgain(J, btn) {
   HS.starting = Date.now();
   lastHtml = null; drawHome();
   clearTimeout(homeTimer); homeTimer = setTimeout(home, 1500);
+}
+
+/** Find out how to start the app: its folder (the Mac's folder picker, or the path, prefilled when an agent said it),
+    then the command its own scripts give, said before anything runs; Start it keeps it and checks. One step at a time. */
+function findHow(J) {
+  const more = document.getElementById('more'), btns = document.getElementById('downbtns'), line = document.getElementById('downline');
+  if (!more || !btns) return;
+  holdHome = true;
+  const app = J.appName || 'the app', st = (J.outage && J.outage.start) || {};
+  btns.innerHTML = '';
+  if (line) line.textContent = `Where is ${app}’s code? Retake looks in its folder for how it starts.`;
+  more.innerHTML = `<form class="how" id="howf"><div class="howrow"><input id="howdir" type="text" spellcheck="false" autocomplete="off" placeholder="~/Documents/${esc(app.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}" aria-label="The folder ${esc(app)}’s code is in" value="${esc(st.dir || '')}"><button class="rt-quiet" type="button" id="howpick">Choose…</button></div><div class="btns"><button class="rt-btn go" type="submit" id="howlook">Look in it</button><button class="rt-quiet" type="button" id="howcancel">Cancel</button></div><p class="err" id="howerr"></p></form>`;
+  const $ = s => document.getElementById(s), dir = $('howdir'), err = $('howerr');
+  const back = () => { holdHome = false; lastHtml = null; drawHome(); };
+  $('howcancel').onclick = back;
+  $('howpick').onclick = async () => {
+    const b = $('howpick'); b.disabled = true;
+    const r = await api('/api/watch/start/choose', {}).catch(() => null);
+    b.disabled = false;
+    if (r && r.dir) { dir.value = r.dir; $('howf').requestSubmit(); } else dir.focus();
+  };
+  $('howf').onsubmit = async e => {
+    e.preventDefault();
+    if (!dir.value.trim()) { dir.focus(); return; }
+    err.textContent = ''; $('howlook').disabled = true;
+    const r = await api('/api/watch/start/find', { project: J.project, dir: dir.value.trim() }).catch(x => ({ error: String(x && x.message || x) }));
+    $('howlook').disabled = false;
+    if (!r || r.error) { err.textContent = (r && r.error) || 'Retake couldn’t look in that folder.'; return; }
+    if (line) line.textContent = `Found it, in ${app}’s own scripts. Retake keeps it, and starts ${app} this way before every check.`;
+    more.innerHTML = `<div class="how found"><p class="howcmd"><code>${esc(r.command)}</code> <span class="small">in ${esc(r.dir.replace(/^\/Users\/[^/]+/, '~'))}</span></p><div class="btns"><button class="rt-btn go" type="button" id="howstart">Start it</button><button class="rt-quiet" type="button" id="howother">Another folder</button></div><p class="err" id="howerr"></p></div>`;
+    $('howother').onclick = () => findHow(J);
+    $('howstart').onclick = async () => {
+      $('howstart').disabled = true;
+      const k = await api('/api/watch/start/save', { project: J.project }).catch(x => ({ error: String(x && x.message || x) }));
+      if (!k || k.error) { $('howstart').disabled = false; $('howerr').textContent = (k && k.error) || 'Retake couldn’t keep it.'; return; }
+      // Remembered: from now on every check starts it by itself. This one starts now.
+      HS.starting = Date.now(); holdHome = false; lastHtml = null; drawHome();
+      clearTimeout(homeTimer); homeTimer = setTimeout(home, 1200);
+    };
+  };
+  if (!st.dir) dir.focus();
 }
 
 /** Tell your agent: each failure goes out as a note on its session, the way an Unclear does. It counts down, and Undo takes it all back. */
@@ -1822,26 +2401,49 @@ function closeup(C, room = 720) {
     const cw = s.crop.width * s.width, ch = s.crop.height * s.height;
     let k = Math.min(1, W / cw); if (ch * k > 480) k = 480 / ch;
     const img = `<img src="${esc(s.src)}" alt="" style="width:${s.width * k}px;left:${-s.crop.x * s.width * k}px;top:${-s.crop.y * s.height * k}px">`;
-    const boxes = s.boxes.map(b => `<span class="mark" style="left:${(b.x - s.crop.x) * s.width * k - 4}px;top:${(b.y - s.crop.y) * s.height * k - 3}px;width:${b.width * s.width * k + 8}px;height:${b.height * s.height * k + 6}px"></span>`).join('');
+    const boxes = s.boxes.map(b => `<span class="mark rm-focus rm-mark" data-word="Changed" style="left:${(b.x - s.crop.x) * s.width * k - 4}px;top:${(b.y - s.crop.y) * s.height * k - 3}px;width:${b.width * s.width * k + 8}px;height:${b.height * s.height * k + 6}px"></span>`).join('');
     return `<figure class="crop-fig"><figcaption>${word}</figcaption><div class="crop" style="width:${cw * k}px;height:${ch * k}px">${img}${boxes}</div></figure>`;
   };
   return `<div class="crops">${side(C.before, 'Normal')}${side(C.after, 'Now')}</div>`;
 }
 
 // ---------- the run: every test, one after another ----------
-/** Retake's drawn arrow (the same shape as its demos' and the recorded cursor), for a press shown over a picture. */
-const ARROW = '<svg viewBox="0 0 28 32" aria-hidden="true"><path d="M3 2 L3 26 L9.5 20 L14 30 L18.5 28 L14 18.5 L23 18.5 Z" fill="#1D1C1A" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>';
 /** What a replay marks over the app's own picture, in a layer of its own that is never zoomed: the box around
     what is wrong (a thin line of a fixed width, the rest of the frame dimmed a little), the one sentence that
     says it, placed where it covers no text, and a press where a step touched the screen. Positions are shares
     of the frame, laid over where the picture really is inside its box. On a phone a gentle camera follows
     each press (about 1.35×), and the stop zooms further onto the problem; the box is drawn only once the
     camera has settled, in its coordinates, so it never jumps. */
+/** The page arriving during a step, in words, from what the run recorded (`pages`): "Refreshed", "Opened /cart",
+    "Back to /cart", "New tab · /help". A new page where the step already was says nothing (fix-share.ts wentOf). */
+function wentWords(y, prev) {
+  const place = (u, from) => { try { const x = new URL(u); let p = decodeURIComponent(x.pathname + x.search) || '/'; try { if (from && new URL(from).host !== x.host) p = x.host + (p === '/' ? '' : p); } catch (e) {} return p.length > 44 ? p.slice(0, 43) + '…' : p; } catch (e) { return 'the next page'; } };
+  const page = u => String(u || '').replace(/#.*$/, '');
+  let from = prev ? prev.url : '';
+  const out = [];
+  for (const a of Array.isArray(y && y.pages) ? y.pages : []) {
+    if (!a || typeof a.url !== 'string') continue;
+    if (a.kind === 'reload') out.push({ kind: 'reload', words: 'Refreshed' });
+    else if (a.kind === 'tab') out.push({ kind: 'tab', words: 'New tab · ' + place(a.url, from) });
+    else if (a.kind === 'nav' && (a.how === 'back' || a.how === 'forward')) { out.push({ kind: 'back', words: (a.how === 'forward' ? 'Forward' : 'Back') + ' to ' + place(a.url, from) }); from = a.url; }
+    else if (a.kind === 'nav' && from && page(a.url) !== page(from)) { out.push({ kind: 'nav', words: 'Opened ' + place(a.url, from) }); from = a.url; }
+  }
+  // Passing through pages on the way: only where it ended is said.
+  const lastMove = out.map(x => x.kind === 'nav' || x.kind === 'back').lastIndexOf(true);
+  return out.filter((x, i) => (x.kind !== 'nav' && x.kind !== 'back') || i === lastMove).slice(0, 4);
+}
 function markLayer(stage, media) {
   const L = document.createElement('div');
   L.className = 'mk-layer'; L.setAttribute('aria-hidden', 'true');
   stage.appendChild(L);
   let mark = null, cam = { k: 1, tx: 0, ty: 0 }, settle = null, token = 0;
+  // The press is shown the way every Retake replay shows one (RetakeMotion, /motion.js): the arrow glides in,
+  // settles, presses with a thin ring, and the control is outlined a beat after.
+  const MO = RetakeMotion.stage(L);
+  let moTok = MO.begin();
+  const unmark = () => L.querySelectorAll('.acted').forEach((e) => e.remove());
+  const outline = (b) => { if (!b) return; const r = rect(b), e = document.createElement('span'); e.className = 'acted'; Object.assign(e.style, { left: r.x - 2 + 'px', top: r.y - 2 + 'px', width: r.w + 4 + 'px', height: r.h + 4 + 'px' }); L.appendChild(e); };
+  const quiet = (p) => p.catch((e) => { if (e !== RetakeMotion.CANCEL) throw e; });
   const narrow = () => stage.clientWidth < 560;
   const size = () => media.tagName === 'VIDEO' ? [media.videoWidth, media.videoHeight] : [media.naturalWidth, media.naturalHeight];
   /** Where the picture sits in the stage, unzoomed (it is fitted whole). */
@@ -1883,8 +2485,11 @@ function markLayer(stage, media) {
       const above = Math.min(PAD, ...near.filter(t => t.y + t.h <= r.y).map(t => (r.y - (t.y + t.h)) / 2 - 1));
       const below = Math.min(PAD, ...near.filter(t => t.y >= r.y + r.h).map(t => (t.y - (r.y + r.h)) / 2 - 1));
       const pu = Math.max(1, above), pd = Math.max(1, below);
-      el.className = 'mk-box' + (i ? '' : ' first');
+      el.className = 'mk-box rm-focus rm-mark' + (i ? '' : ' first');
+      el.dataset.word = L.classList.contains('chg') ? 'Changed' : 'Broke';
       el.style.left = (r.x - PAD) + 'px'; el.style.top = (r.y - pu) + 'px'; el.style.width = (r.w + PAD * 2) + 'px'; el.style.height = (r.h + pu + pd) + 'px';
+      // its room is already in the box above (cut short where a heading sits close): the outline's own margin would add it twice
+      el.style.margin = '0'; el.style.padding = '0';
       L.appendChild(el);
     });
     if (!boxes.length) { const d = document.createElement('span'); d.className = 'mk-dim'; L.appendChild(d); }
@@ -1937,23 +2542,72 @@ function markLayer(stage, media) {
         // Drawn once the camera has stopped moving (its glide is half a second).
         settle = setTimeout(() => { if (mine === token && mark === m) draw(); }, 560);
       } else draw();
+      // An arrow still on the picture moves off, to just below what is wrong, so it can be read.
+      api.read(boxes[0]);
     },
     hide() { mark = null; token++; clearTimeout(settle); clearMarks(); L.className = 'mk-layer'; stage.classList.remove('mk-on'); if (!narrow()) look(0.5, 0.5, 1); },
-    /** A press where a step touched the screen: on a phone the camera goes there first; the arrow arrives, then
-        the ring opens out from the point. */
+    /** A press where a step touched the screen: on a phone the camera goes there first. On a picture with no
+        pointer in it, the arrow glides there from where it was (after `o.after` ms, on the motion's clock, so
+        Pause holds it), presses and the control is outlined. Over a video, whose recording has its own pointer
+        drawn in, the arrow only takes over where that pointer already is (`o.handoff`), while a still of the
+        screen without it covers the video, and never moves: there is never a second arrow on the footage. */
     press(a, o = {}) {
       // A press already well inside the frame moves nothing: the camera does not chase every click.
       if (narrow()) { const W = stage.clientWidth, H = stage.clientHeight, [px, py] = at(a.x, a.y); if (cam.k !== 1.35 || px < W * 0.2 || px > W * 0.8 || py < H * 0.2 || py > H * 0.8) look(a.x, a.y, 1.35); }
-      let c = L.querySelector('.mk-cur');
-      if (!c) { c = document.createElement('span'); c.className = 'mk-cur'; c.innerHTML = ARROW + '<i></i>'; L.appendChild(c); }
+      const t = moTok = MO.begin({ keep: true });
+      unmark();
       const [x, y] = at(a.x, a.y);
-      c.classList.remove('click'); c.classList.add('on');
-      c.style.left = x + 'px'; c.style.top = y + 'px';
-      // The ring at the press itself; a caller on the video's clock rings it when the video gets there.
-      if (o.ringNow !== false) setTimeout(() => api.ring(), 650);
+      if (o.handoff) { MO.put(MO.single, { left: x, top: y }, { now: true }); return; }
+      quiet((o.after ? MO.wait(o.after, t, { hold: true }) : Promise.resolve()).then(() => {
+        const [x2, y2] = at(a.x, a.y);
+        return MO.press([{ at: { left: x2, top: y2 }, click: a.kind !== 'choose' }], t, { outline: () => outline(a.box) });
+      }));
     },
-    ring() { const c = L.querySelector('.mk-cur'); if (c) { c.classList.remove('click'); void c.offsetWidth; c.classList.add('click'); } },
-    unpress() { const c = L.querySelector('.mk-cur'); if (c) c.remove(); },
+    /** The press itself, on the video's clock: the arrow dips and rings where it is, and the outline follows. */
+    ring(a) {
+      const t = moTok;
+      if (!MO.single.classList.contains('on')) return;
+      MO.ring(MO.single);
+      quiet(MO.wait(RetakeMotion.T.outlineAfter, t).then(() => outline(a && a.box)));
+    },
+    /** The arrow moves off what it pressed, to just below what is now marked, so it can be read. */
+    read(b) { if (b && MO.single.classList.contains('on')) quiet(MO.read([{ box: (({ x, y, w, h }) => ({ left: x, top: y, width: w, height: h }))(rect(b)) }], moTok)); },
+    /** A step's acts on this picture, in the order they happened, on the motion's clock (after `o.after` ms):
+        each press pressed, each typing typed into its field with the arrow parked beside it, and, when the step
+        ended in a reload (`o.reload`), the arrow pressing Retake's small "Refresh" pill at the top centre. */
+    walk(acts, o = {}) {
+      // On the token the picture was shown with (halt), so the words of its arrival go on beside it.
+      const t = moTok;
+      unmark();
+      const box = (b) => { const r = rect(b); return { left: r.x, top: r.y, width: r.w, height: r.h }; };
+      quiet((async () => {
+        if (o.after) await MO.wait(o.after, t, { hold: true });
+        for (const a of acts) {
+          if (a.kind === 'type' && a.box) await MO.type([{ box: box(a.box), text: a.text || '', secret: !!a.secret }], t, { outline: () => outline(a.box) });
+          else { const [x, y] = at(a.x, a.y); await MO.press([{ at: { left: x, top: y }, click: a.kind !== 'choose' }], t, { outline: () => outline(a.box) }); }
+        }
+        if (o.reload) await MO.reload([{ box: box({ x: 0, y: 0, width: 1, height: 1 }) }], t, { quiet: true });
+      })());
+    },
+    /** The page this picture is of arriving, said near its top: a reload dips and says "Refreshed"; a new page,
+        back or a new tab says where it went. `went`: [{ kind, words }], only what the run recorded. */
+    arrive(went) {
+      if (!went || !went.length) return;
+      const t = moTok, f = rect({ x: 0, y: 0, width: 1, height: 1 }), win = { left: f.x, top: f.y, width: f.w, height: f.h };
+      quiet((async () => {
+        for (const w of went) {
+          if (w.kind === 'reload') await MO.arrived([{ box: win }], t);
+          else await MO.say([{ box: win, kind: w.kind, words: w.words }], t);
+        }
+      })());
+    },
+    /** The arrow gone, faded; `now`: at once, where the recording's own pointer takes over. */
+    unpress(o = {}) { moTok = MO.begin(); if (o.now) MO.hide({ now: true }); unmark(); },
+    /** Another picture: whatever the arrow was about to do stops, and it stays where it is, to glide on from there. */
+    halt() { moTok = MO.begin({ keep: true }); unmark(); },
+    /** Pause and Play for the pictures: the arrow stands still mid-glide and goes on from there. */
+    pause() { MO.pause(); },
+    resume() { MO.resume(); },
     /** The screen a press was made on, held over the video from the press until the video's own frame has the
         next page drawn: `src`, the still the recording kept just before the press; else the frame showing now,
         when that has the app on it. Never a seek: the video plays on underneath. */
@@ -2042,6 +2696,7 @@ async function runPage() {
       : `<div class="upcard"><a class="uc" href="/watch">${tile('back')}<span class="ux"><span class="uk">The last test</span><span class="ut">Back to ${esc(word.toLowerCase())}</span></span></a><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`;
   };
   const resultOf = (x, steps) => {
+    if (isDown(J, x)) return ['down', `Not checked: ${downWhy(J)}`];
     if (x.status === 'failed') { const f = steps.find(y => y.result === 'fail'); return ['fail', f ? `Broke at “${f.intent}”` : 'Broke']; }
     if (x.status === 'changed') return ['chg', S.each && S.each[x.name] ? `Looks different: ${S.each[x.name]}` : 'Looks different'];
     if (x.status === 'unchanged') return ['', 'Passed'];
@@ -2081,7 +2736,7 @@ async function runPage() {
     const tnb = $('trynext'); tnb.hidden = true; tnb.title = tn >= 0 ? `Next test: ${R[tn].title}` : '';
     $('trysent').textContent = '';
     $('runbody').innerHTML = `<div class="watch"><div><div id="player"><div class="screen starting" id="stage"><img class="still poster" id="poster" alt=""${x.open && x.open.still ? ` src="${esc(x.open.still)}"` : ' hidden'}>${pill()}</div><p class="runcap" id="runcap" aria-live="polite"></p></div>${upcard(i)}</div>
-      <section class="grp chapter" id="steps"><h2 class="gh"><span class="nm">${esc(x.short || x.title)}</span><span class="res" id="rres"></span></h2><div id="rsteps"></div></section></div>`;
+      <section class="grp chapter" id="steps"><h2 class="gh"><span class="rt-stamp" id="rstamp" hidden></span><span class="nm">${esc(x.short || x.title)}</span><span class="res" id="rres"></span></h2><div id="rsteps"></div></section></div>`;
     $('nextv').onclick = skip;
     if ($('upnext')) $('upnext').onclick = skip;
     // Trying it: the video stops, and Next appears beside Try it yourself, where the person looks to go on.
@@ -2099,7 +2754,10 @@ async function runPage() {
     if (at !== i) return;
     const steps = (st && st.steps) || [];
     const [rc, rw] = resultOf(x, steps);
-    $('rres').className = 'res ' + rc; $('rres').textContent = rw;
+    // The verdict on the stamp, what happened under the name: never the verdict twice.
+    const vd = { fail: ['broke', 'Broke'], chg: ['different', 'Looks different'], down: ['down', 'Not running'] }[rc] || (x.status === 'unchanged' ? ['held', 'Passed'] : null);
+    $('rstamp').hidden = !vd; if (vd) { $('rstamp').className = 'rt-stamp ' + vd[0]; $('rstamp').textContent = vd[1]; }
+    $('rres').className = 'res ' + rc; $('rres').textContent = vd ? rw.replace(/^Broke at /, 'At ').replace(/^Looks different(: )?/, '').replace(/^Passed$/, '').replace(/^./, c => c.toUpperCase()) : rw;
     let pl = null;
     const draw = () => { if (pl) pl.draw(); };
     // Every step, with its time in the video and how it went; a step jumps the video there.
@@ -2181,7 +2839,8 @@ async function runPage() {
     // Everything drawn over the video follows the frame actually on screen (requestVideoFrameCallback's mediaTime),
     // never the clock or currentTime: when the video stalls, the overlays wait with it. shownT is that frame's time.
     let shownT = -1, lastFrameAt = 0, gaps = 0, fellBack = false, pendingStop = false, progressAt = performance.now();
-    const acts = steps.filter(y => !folded.includes(y)).flatMap(y => Array.isArray(y.acts) ? y.acts : []).filter(a => a && typeof a.t === 'number' && typeof a.x === 'number' && typeof a.y === 'number').sort((a, b) => a.t - b.t);
+    // Presses only: typing, like a reload or a new page, is in the footage itself (typed, and said on the page).
+    const acts = steps.filter(y => !folded.includes(y)).flatMap(y => Array.isArray(y.acts) ? y.acts : []).filter(a => a && a.kind !== 'type' && typeof a.t === 'number' && typeof a.x === 'number' && typeof a.y === 'number').sort((a, b) => a.t - b.t);
     // Each press's still decoded ahead of time, so the cover is up on the very next frame.
     for (const a of acts) if (a.still) { const im = new Image(); im.src = `/watch-files/${encodeURIComponent(x.session)}/${a.still}`; a.decoded = false; im.decode().then(() => { a.decoded = true; }, () => {}); }
     // On the problem: once a frame at its result is on screen, the box and the reason, and it waits for the person.
@@ -2203,25 +2862,26 @@ async function runPage() {
     video.addEventListener('play', () => { if (layer.shown()) layer.hide(); lastFrameAt = 0; progressAt = performance.now(); });
     let beat = null, coverFor = null;
     const endOf = a => { const y = steps.find(z => Array.isArray(z.acts) && z.acts.includes(a)); return Math.max(a.t + 1500, y && y.tEnd != null ? y.tEnd + 300 : a.t + 4000); };
-    // Per frame shown: each press's arrow (0.7 s before), its ring and a 0.9 s beat (at the press), the still it was
-    // made on over the video from the press until a frame at or after its new page's first paint has the app drawn
-    // on it, and the arrow gone 1.6 s after; then the problem's mark once its result is on screen.
+    // Per frame shown, for each press: the still it was made on over the video from just before the press until a
+    // frame at or after its new page's first paint has the app drawn on it. The recording has its own pointer drawn
+    // in, so the arrow over it is only ever one: on that still (which has none) Retake's arrow takes over exactly
+    // where the recording's was, presses with its ring and outline and a 0.9 s beat, and hands back to the
+    // recording's own when the video shows again. Then the problem's mark once its result is on screen.
     const onShown = () => {
       const ms = shownT;
       for (const a of acts) {
-        if (!a.arrived && ms >= a.t - 700 && ms < a.t + 400) { a.arrived = true; layer.press(a, { ringNow: false }); }
         if (!a.covered && !coverFor && ms >= a.t - 60 && ms < a.t + 600) {
           a.covered = true;
-          if (layer.cover(a.still && a.decoded ? `/watch-files/${encodeURIComponent(x.session)}/${a.still}` : null)) coverFor = a;
+          const still = a.still && a.decoded ? `/watch-files/${encodeURIComponent(x.session)}/${a.still}` : null;
+          if (layer.cover(still)) { coverFor = a; if (still) layer.press(a, { handoff: true }); }
         }
-        if (a.arrived && !a.rung && ms >= a.t && !video.paused) {
-          a.rung = true; layer.ring();
+        if (!a.rung && ms >= a.t && ms < a.t + 600 && !video.paused) {
+          a.rung = true; layer.ring(a);
           const st = $('stage'); st.classList.add('beat');
           video.pause(); beat = setTimeout(() => { beat = null; st.classList.remove('beat'); if (at === i && !stopped && !pendingStop && auto !== false) video.play().catch(() => {}); }, 900);
         }
-        if (a.arrived && !a.left && ms >= a.t + 1600) { a.left = true; if (!acts.some(b => b !== a && b.arrived && !b.left)) layer.unpress(); }
       }
-      if (coverFor && ((ms >= Math.max(coverFor.t + 150, typeof coverFor.painted === 'number' ? coverFor.painted : 0) && layer.drawn()) || ms >= endOf(coverFor))) { coverFor = null; layer.uncover(); }
+      if (coverFor && ((ms >= Math.max(coverFor.t + 150, typeof coverFor.painted === 'number' ? coverFor.painted : 0) && layer.drawn()) || ms >= endOf(coverFor))) { coverFor = null; layer.uncover(); layer.unpress({ now: true }); }
       if (pendingStop && stopAt !== null && ms >= stopAt * 1000 - 120) stopHere();
     };
     // A video that cannot keep up (three frames late by more than a quarter of a second while it plays) is not
@@ -2253,7 +2913,7 @@ async function runPage() {
       if (video.paused || pace.holding() || beat || video.readyState < 2) { progressAt = performance.now(); return; }
       if (performance.now() - progressAt > 600) { progressAt = performance.now(); if (++gaps >= 3) { clearInterval(watchdog); fallBack(); } }
     }, 200);
-    video.addEventListener('seeking', () => { clearTimeout(beat); beat = null; coverFor = null; layer.uncover(); $('stage').classList.remove('beat'); layer.unpress(); for (const a of acts) if (a.t >= video.currentTime * 1000 - 50) { a.arrived = a.rung = a.left = a.covered = false; } });
+    video.addEventListener('seeking', () => { clearTimeout(beat); beat = null; coverFor = null; layer.uncover(); $('stage').classList.remove('beat'); layer.unpress(); for (const a of acts) if (a.t >= video.currentTime * 1000 - 50) { a.rung = a.covered = false; } });
     video.addEventListener('ended', () => { if (M && !stopped) { pendingStop = true; if (stopAt === null || shownT >= stopAt * 1000 - 120) stopHere(); } });
     video.addEventListener('loadedmetadata', () => { if (from > 0 && video.currentTime < from) video.currentTime = Math.min(from, Math.max(0, video.duration - 0.1)); }, { once: true });
     if (from > 0 && video.readyState >= 1) video.currentTime = from;
@@ -2284,7 +2944,7 @@ async function runPage() {
     stage.querySelector('.empty')?.remove(); stage.querySelector('.poster')?.remove(); stage.classList.remove('starting');
     stage.insertAdjacentHTML('afterbegin', `<img class="still" id="still" alt="">`);
     stage.insertAdjacentHTML('afterend', `<div class="stillbar"><button class="pl-ic" id="stillpp" type="button" aria-label="Pause"></button><p class="stillcap" id="stillcap" aria-live="polite"></p><span class="stillnote">${esc(o.note || 'Pictures only: this run kept no video')}</span></div>`);
-    let k = 0, t = null, playing = auto, pt = null;
+    let k = 0, t = null, playing = auto, walkOn = null;
     const PER = 4000;
     const layer = markLayer(stage, $('still'));
     const PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>';
@@ -2292,27 +2952,36 @@ async function runPage() {
     const img = $('still');
     const show = j => {
       k = j; const y = shots[j];
-      clearTimeout(pt); layer.hide(); layer.unpress();
+      layer.hide(); layer.halt();
       img.src = `/watch-files/${encodeURIComponent(session)}/${y.screenshot}`; img.alt = stepWords(y.intent);
       $('stillcap').textContent = `Step ${y.n} of ${steps.length}: ${stepWords(y.intent)}${y.result === 'fail' ? ' · broke here' : ''}`;
       $('rsteps').querySelectorAll('.row.step').forEach(r => { const fold = r.classList.contains('fold'); r.classList.toggle('playing', fold ? foldNs.includes(y.n) : +r.dataset.n === y.n); r.classList.toggle('ahead', !fold && +r.dataset.n > y.n); });
       const ready = () => {
-        // The problem: boxed and said, and it waits here.
-        if (M && y.n === M.n) { playing = false; auto = false; clearTimeout(t); pp(); layer.show(M); return; }
+        // The page this picture is of, arriving (a reload, a new page, back, a new tab), said as it comes in.
+        layer.arrive(wentWords(y, steps[steps.findIndex(z => z.n === y.n) - 1]));
+        // The problem: boxed and said, and it waits here; Play goes on from it with what the next step did here.
+        if (M && y.n === M.n) { playing = false; auto = false; clearTimeout(t); pp(); layer.show(M); walkOn = walkNext; return; }
+        walkNext();
+      };
+      const walkNext = () => {
+        walkOn = null;
         // What the next step pressed on this screen, where it pressed it, as it was recorded.
         const nx = steps[steps.findIndex(z => z.n === y.n) + 1];
         // A press further down a long page is moved by how far the page had scrolled since this picture;
         // one that is not on this picture is not shown.
         const on = a => { const dy = a.scroll && y.scroll ? a.scroll.y - y.scroll.y : 0, dx = a.scroll && y.scroll ? a.scroll.x - y.scroll.x : 0; return { ...a, x: a.x + dx, y: a.y + dy }; };
         const acts = nx && Array.isArray(nx.acts) ? nx.acts.filter(a => a && typeof a.x === 'number' && typeof a.y === 'number').map(on).filter(a => a.x >= 0 && a.x <= 1 && a.y >= 0 && a.y <= 1) : [];
-        if (acts.length) pt = setTimeout(() => layer.press(acts[0]), 1200 / rate);
+        // On the motion's clock: paused, it waits for Play. Every act, in order; a reload the next step made is
+        // pressed last, on its small control.
+        const reload = !!(nx && Array.isArray(nx.pages) && nx.pages.some(a => a && a.kind === 'reload'));
+        if (acts.length || reload) { layer.walk(acts.slice(0, 6), { after: 1200 / rate, reload }); if (!playing) layer.pause(); }
       };
       if (img.complete && img.naturalWidth) ready(); else img.onload = () => { img.onload = null; ready(); };
     };
     const pp = () => { $('stillpp').innerHTML = playing ? PAUSE : PLAY; $('stillpp').setAttribute('aria-label', playing ? 'Pause' : 'Play'); };
     const tick = () => { if (!playing || at !== i) return; if (k + 1 < shots.length) { show(k + 1); t = setTimeout(tick, PER / rate); } else nextUp(); };
     // Play from the problem goes on past it; a problem only ever stops it once.
-    $('stillpp').onclick = () => { playing = !playing; auto = playing; clearTimeout(t); pp(); if (playing) { if (M && shots[k] && shots[k].n === M.n) { M = null; layer.hide(); } t = setTimeout(tick, PER / rate); } };
+    $('stillpp').onclick = () => { playing = !playing; auto = playing; clearTimeout(t); pp(); if (playing) layer.resume(); else layer.pause(); if (playing) { if (M && shots[k] && shots[k].n === M.n) { M = null; layer.hide(); if (walkOn) walkOn(); } t = setTimeout(tick, PER / rate); } };
     $('rsteps').onclick = e => { const r = e.target.closest('[data-n]'); if (!r) return; const n = r.classList.contains('fold') ? foldNs.at(-1) : +r.dataset.n; const j = shots.findIndex(y => y.n === n); if (j < 0) return; playing = false; auto = false; clearTimeout(t); pp(); show(j); };
     // It opens on the problem when there is one, else on the first picture.
     const start = o.startN != null && shots.some(y => y.n >= o.startN) ? shots.findIndex(y => y.n >= o.startN) : M ? Math.max(0, shots.findIndex(y => y.n === M.n)) : 0;
@@ -2347,24 +3016,41 @@ async function testsPage() {
   const { newest, range } = runSpan(R, J.runStartedAt);
   const word = runWord(newest);
   let cur = NaN; try { cur = Number(sessionStorage.getItem('retake-run-at') ?? 'x'); } catch (e) {}
-  const ran = R.filter(x => x.status && x.status !== 'skipped');
-  const ok = ran.filter(x => x.status === 'unchanged' || x.status === 'changed').length;
-  let h = `<div class="col"><a class="back" href="/watch/run${Number.isInteger(cur) ? '#' + (cur + 1) : ''}">‹ Back to the video</a><div class="head" style="margin-top:12px"><h1 class="title">${esc(possessive(word))} tests</h1><span class="check">${[range, ran.length ? `${ok} of ${ran.length} passed` : ''].filter(Boolean).join(' · ')}</span></div>`;
+  // The run's numbers once, on its plate, as the project screen says them; the tests under it on film.
+  let h = `<div class="col"><a class="back" href="/watch/run${Number.isInteger(cur) ? '#' + (cur + 1) : ''}">‹ Back to the video</a><div class="head" style="margin-top:12px"><h1 class="title">${esc(possessive(word))} tests</h1></div>${runPlate(R, word, range, J)}`;
   const groups = [];
   R.forEach((x, i) => { const g = groups.at(-1); if (g && g.name === (x.chapter || '')) g.items.push([x, i]); else groups.push({ name: x.chapter || '', items: [[x, i]] }); });
   for (const g of groups) {
     const gran = g.items.filter(([x]) => x.status && x.status !== 'skipped');
-    const gok = gran.filter(([x]) => x.status === 'unchanged' || x.status === 'changed').length;
     // A chapter may carry a note after " · " (why it is not run each night): the note, to its first comma, sits on the right.
     const [cname, cnote] = (g.name || 'Tests').split(' · ');
-    h += `<section class="grp"><h2 class="gh"><span>${esc(cname)}</span><span class="gx">${gran.length ? `${gok} of ${gran.length} passed` : esc(cnote ? cnote.split(',')[0] : 'Not run yet')}</span></h2>`;
+    h += `<section class="grp"><h2 class="gh"><span>${esc(cname)}</span><span class="gx">${gran.length ? '' : esc(cnote ? cnote.split(',')[0] : 'Not run yet')}</span></h2><div class="rt-film pair" style="--per:2">`;
     h += g.items.map(([x, i]) => {
       const [m, mc] = markOf(x);
       const href = x.session && x.status !== 'skipped' ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
-      return `<a class="row vrow" href="${href}" title="${esc(fullLine(x, S))}"><span class="m ${mc}">${m}</span>${pv(x.pic) || tile(x.session ? 'night' : 'try')}<span class="t">${esc(x.short || x.title)}</span>${i === cur ? `<span class="s now">Watching${ph(lenWords(x.seconds))}</span>` : statusOf(x, seen, lenWords(x.seconds))}<span class="tm lenw">${lenWords(x.seconds)}</span></a>`;
-    }).join('') + '</section>';
+      return `<a class="rt-frame${mc ? ' ' + mc : ''}" href="${href}" title="${esc(fullLine(x, S))}"><span class="rt-pic">${pv(x.pic) || tile(x.session ? 'night' : 'try')}</span><span class="rt-name">${esc(x.short || x.title)}</span><span class="rt-specs"><span class="${mc}">${m} ${i === cur ? 'Watching' : statusOf(x, seen).replace(/<[^>]+>/g, '')}</span>${x.length || x.seconds ? `<span class="u">${esc(lenWords(x.length || x.seconds))}</span>` : ''}</span></a>`;
+    }).join('') + '</div></section>';
   }
   paint(h + '</div>');
+}
+
+/** A run's numbers on a plate: what it is about and when, how many passed as one reading, a segment per test. */
+function runPlate(R, word, range, J = null) {
+  const ran = R.filter(x => x.status && x.status !== 'skipped');
+  if (!ran.length) return '';
+  const held = ran.filter(x => x.status === 'unchanged').length, notRun = R.length - ran.length;
+  const secs = ran.reduce((a, x) => a + (x.seconds || 0), 0);
+  // An app that wasn't running: nothing was checked, so its segments are hollow and nothing reads as passed or broke.
+  if (J && J.outage) return `<div class="rt-plate run-plate not-running"><div class="rt-plate-band"><span><b>Couldn’t start</b>${range ? ' · ' + esc(range) : ''}</span><span>${R.length} test${R.length === 1 ? '' : 's'}</span></div>`
+    + `<div class="rt-read"><b>0</b><span>of ${R.length} checked</span></div>`
+    + `<div class="rt-segs" style="--n:${R.length}">${R.map(x => `<i class="rt-seg ${isDown(J, x) ? 'down' : 'none'}" title="${esc(x.short || x.title)}"></i>`).join('')}</div>`
+    + `<div class="rt-plate-foot">${esc(downWhy(J))}</div></div>`;
+  const seg = x => x.status === 'failed' ? 'broke' : x.status === 'changed' ? 'chg' : x.status === 'unchanged' ? (x.fixed && daysAgo(x.fixed.since) <= 1 ? 'fixed' : 'held') : 'none';
+  const all = held === ran.length && !notRun;
+  return `<div class="rt-plate run-plate${all ? ' all-passed' : ''}"><div class="rt-plate-band"><span><b>${esc(word)}</b>${range ? ' · ' + esc(range) : ''}</span><span>${R.length} test${R.length === 1 ? '' : 's'}</span></div>`
+    + `<div class="rt-read"><b>${held}</b><span>of ${ran.length} passed</span></div>`
+    + `<div class="rt-segs" style="--n:${R.length}">${R.map(x => `<i class="rt-seg ${seg(x)}" title="${esc(x.short || x.title)}"></i>`).join('')}</div>`
+    + `<div class="rt-plate-foot">${[secs ? `Took ${esc(lenWords(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · ')}</div></div>`;
 }
 
 // ---------- Activity: what the computer and your agent are doing ----------
@@ -2408,39 +3094,104 @@ function earlierEvents(A, shortOf = () => null) {
   }
   return ev.filter(e => e.at && daysAgo(e.at) < 14).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 60);
 }
+/** A stretch of work as a person says it: This morning, Yesterday evening, Tuesday afternoon, Dec 1, morning. */
+function sittingWord(iso) {
+  const k = daysAgo(iso), h = new Date(iso).getHours();
+  const part = h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 21 ? 'evening' : 'night';
+  if (k === 0) return h < 5 ? 'Last night' : part === 'night' ? 'Tonight' : `This ${part}`;
+  if (k === 1) return part === 'night' ? (h >= 21 ? 'Last night' : 'The night before last') : `Yesterday ${part}`;
+  return k < 7 ? `${weekday(iso)} ${part}` : `${dateWord(iso)}, ${part}`;
+}
+/** How far along the thing going on now is, in a few words: "Book a room · 2 of 4", "Step 3 of 9". */
+function nowWords(c) {
+  const p = c.progress || {};
+  const n = p.step && p.total ? `${p.step} of ${p.total}` : '';
+  if (p.label) return n ? `${p.label} · ${n}` : p.label;
+  return n ? `Step ${n}` : '';
+}
+/** Everything that happened, one line each, newest first: what the agent did through Retake, the runs, tests tried by
+    hand, what was saved for the agent and what got fixed. A sitting is what happened less than 20 minutes apart. */
+function activityLines(A, shortOf) {
+  const agent = (A.agent || []).filter(c => !c.running);
+  // A run the agent started is said once, by its own line; while it goes, by the line for what is going on now.
+  const byAgent = new Set(agent.flatMap(c => c.sessions || []));
+  const going = (A.agent || []).filter(c => c.running).map(c => Date.parse(c.startedAt) - 5000);
+  const mine = s => byAgent.has(s.id) || going.some(t => Date.parse(s.startedAt) >= t);
+  // Still open, a request is one line that says where it stands; fixed, it is history (saved, then fixed).
+  const open = new Set(), prog = [];
+  for (const r of (A.requests || []).filter(r => r.state !== 'fixed')) { const k = r.journey || r.session + r.request; if (open.has(k)) continue; open.add(k); prog.push(r); }
+  const ev = earlierEvents({ ...A, sessions: (A.sessions || []).filter(s => !mine(s)), requests: (A.requests || []).filter(r => r.state === 'fixed') }, shortOf);
+  const lines = [
+    ...agent.map(c => ({ at: c.at, from: c.startedAt, kind: c.kind, text: c.line, pic: c.pic, href: c.href })),
+    ...ev.map(e => ({ at: e.at, from: e.at, kind: e.kind, text: e.text, s: e.s, href: e.href })),
+    ...prog.map(r => { const t = r.times.filter(Boolean).at(-1); return { at: t, from: r.times[0] || t, kind: 'sent', text: /^[“"]/.test(r.what) ? `Saved ${r.what} for your agent` : `Saved “${r.what}” for your agent`, pic: r.pic, href: r.href, req: r }; }),
+  ].filter(x => x.at && daysAgo(x.at) < 14).sort((a, b) => b.at.localeCompare(a.at));
+  const sits = [];
+  for (const x of lines) { const g = sits.at(-1); if (g && Date.parse(g.from) - Date.parse(x.at) < 20 * 60e3) { g.list.push(x); if (x.from < g.from) g.from = x.from; } else sits.push({ list: [x], from: x.from, to: x.at }); }
+  return sits;
+}
+const nowDots = '<i class="rec" aria-hidden="true"></i>';
+// var, not let: the page is drawn before this line has run.
+var actES = null, actTimer = null;
 async function activityPage() {
+  clearTimeout(actTimer);
   const J = await listOf(project.get()).catch(() => null);
   if (J) header(J, J.project);
   const pid = (J && J.project) || project.get() || '';
-  const [A, needs] = await Promise.all([api('/api/watch/activity?project=' + encodeURIComponent(pid)).catch(() => ({ requests: [], sessions: [] })), needsList()]);
-  let h = `<div class="col act"><div class="head"><h1 class="title">Activity</h1><span class="check">What the computer and your agent are doing</span></div>`;
-  if (needs.length) h += `<section class="grp" id="needs"><h2 class="gh"><span>Needs you</span><span class="gx"></span></h2><div class="needs">` + needs.map(n =>
-    `<div class="nr" data-id="${esc(n.id)}">${tile('needs')}<span class="t"><span class="dot"></span><span class="x"><b>Sign in to ${esc(n.site)}</b></span></span><span class="w">${esc(n.why || 'Your agent is waiting for a sign-in')} · ${hm(new Date(n.at).toISOString())}</span><button class="rt-btn go" type="button" data-signin="${esc(n.id)}">Sign in</button><div class="form" hidden></div></div>`).join('') + '</div></section>';
-  // In progress is what is still open: a fixed request is history, under Earlier. One row per test, its newest request.
-  const open = new Set();
-  const prog = (A.requests || []).filter(r => r.state !== 'fixed').filter(r => { const k = r.journey || r.session + r.request; if (open.has(k)) return false; open.add(k); return true; });
-  if (prog.length) h += `<section class="grp"><h2 class="gh"><span>In progress</span><span class="gx"></span></h2>` +
-    prog.map(r => `<a class="row prow" href="${esc(r.href)}">${pv(r.pic, '', 'sent') || tile('sent')}<span class="t">${esc(r.what)}</span>${st4(r, whenShort(r.times.filter(Boolean).at(-1)))}<span class="tm">${whenShort(r.times.filter(Boolean).at(-1))}</span></a>`).join('') + '</section>';
+  const [A, needs] = await Promise.all([api('/api/watch/activity?project=' + encodeURIComponent(pid)).catch(() => ({ requests: [], sessions: [], agent: [] })), needsList()]);
   const shorts = new Map(((J && J.run) || []).map(x => [x.name, x.short || x.title]));
-  const ev = earlierEvents(A, n => shorts.get(n) || null);
-  if (ev.length) {
-    let day = null;
-    h += `<section class="grp"><h2 class="gh"><span>Earlier</span><span class="gx"></span></h2><div class="rows faded">`;
-    for (const e of ev) {
-      const k = dayKey(e.at);
-      if (k !== day) { day = k; h += `<div class="day">${esc(dayWord(e.at))}</div>`; }
-      h += `<a class="row prow" href="${esc(e.href)}">${tile(e.kind)}<span class="t">${esc(e.text)}</span><span class="s">${esc(e.s || '')}${ph(hm(e.at), e.s ? ' · ' : '')}</span><span class="tm">${hm(e.at)}</span></a>`;
-    }
-    h += '</div></section>';
+  // What is going on now: the newest call still running. A sign-in it waits on is already what needs you.
+  const now = (A.agent || []).find(c => c.running && !(c.kind === 'needs' && needs.length)) || null;
+  const sits = activityLines(A, n => shorts.get(n) || null);
+  let h = `<div class="col act"><div class="head"><h1 class="title">Activity</h1></div>`;
+  h += `<section class="grp now" id="now"${now ? '' : ' hidden'}></section>`;
+  if (needs.length) h += `<section class="grp" id="needs"><h2 class="lab"><span>Needs you</span></h2><div class="needs">` + needs.map(n =>
+    `<div class="nr" data-id="${esc(n.id)}">${tile('needs')}<span class="t"><span class="dot"></span><span class="x"><b>Sign in to ${esc(n.site)}</b></span></span><span class="w">${esc(n.why || 'Your agent is waiting for a sign-in')} · ${hm(new Date(n.at).toISOString())}</span><button class="rt-btn go" type="button" data-signin="${esc(n.id)}">Sign in</button><div class="form" hidden></div></div>`).join('') + '</div></section>';
+  for (const g of sits) {
+    const range = hm(g.from) === hm(g.to) ? hm(g.to) : `${hm(g.from)}–${hm(g.to)}`;
+    h += `<section class="grp sit"><h2 class="lab"><span>${esc(sittingWord(g.to))}, ${esc(range)}${g.list.length > 1 ? ` · ${g.list.length} things` : ''}</span></h2><div class="rows">`;
+    h += g.list.map(x => {
+      const p = x.pic ? pv(x.pic, '', x.kind) : tile(x.kind);
+      const s = x.req ? st4(x.req, hm(x.at)) : `<span class="s">${esc(x.s || '')}${ph(hm(x.at), x.s ? ' · ' : '')}</span>`;
+      const inner = `${p}<span class="t">${esc(x.text)}</span>${s}<span class="tm">${hm(x.at)}</span>`;
+      return x.href ? `<a class="row prow" href="${esc(x.href)}">${inner}</a>` : `<div class="row prow">${inner}</div>`;
+    }).join('') + '</div></section>';
   }
-  if (!needs.length && !prog.length && !ev.length) h += '<p class="muted">Nothing yet. Runs, tests you try and what you send your agent show up here.</p>';
+  if (!now && !needs.length && !sits.length) h += '<p class="muted empty">Nothing yet. When your agent works through Retake, each thing it does shows here as it does it.</p>';
   paint(h + '</div>');
+  drawNow(now);
   app.querySelectorAll('[data-signin]').forEach(b => b.onclick = () => {
     const row = b.closest('.nr'), form = row.querySelector('.form'), n = needs.find(x => x.id === b.dataset.signin);
     if (!form.hidden) { form.hidden = true; form.innerHTML = ''; b.classList.add('go'); return; }
     b.classList.remove('go'); form.hidden = false;
     signInFor(n, form, ok => { if (ok) { lastHtml = null; activityPage(); } else { form.hidden = true; b.classList.add('go'); } });
   });
+  // It moves while the work does: each line the agent writes reaches this page at once; a slow look as well, in case.
+  if (!actES && typeof EventSource === 'function' && T) {
+    let soon = null;
+    actES = new EventSource(`/api/activity/stream?t=${encodeURIComponent(T)}`);
+    for (const ev of ['agent', 'progress', 'finished', 'login', 'login-done']) actES.addEventListener(ev, () => { clearTimeout(soon); soon = setTimeout(() => { if (!app.querySelector('.form:not([hidden])')) activityPage(); }, 250); });
+  }
+  actTimer = setTimeout(() => { if (!app.querySelector('.form:not([hidden])')) activityPage(); else actTimer = setTimeout(activityPage, 15000); }, now ? 3000 : 20000);
+}
+/** The line for what is going on now. Drawn in place, so its live picture keeps playing while the words move on. */
+function drawNow(c) {
+  const el = document.getElementById('now');
+  if (!el) return;
+  el.hidden = !c;
+  if (!c) { el.innerHTML = ''; return; }
+  const src = c.live ? `/api/watch/${encodeURIComponent(c.live)}/live.mjpg?t=${encodeURIComponent(T || '')}` : c.pic ? c.pic.src : '';
+  const pic = c.live ? `<span class="pv big live" aria-hidden="true"><img alt="" src="${esc(src)}"></span>` : c.pic ? pv(c.pic, 'big', c.kind) : tile(c.kind).replace('class="pv ico', 'class="pv big ico');
+  const words = nowWords(c), since = `since ${hm(c.startedAt)}`;
+  const was = el.querySelector('.nowrow');
+  if (was && was.dataset.id === c.id && was.dataset.src === src) {
+    was.querySelector('.t').textContent = c.what;
+    was.querySelector('.s').textContent = words || since;
+    was.querySelector('.tm').textContent = words ? since : '';
+    return;
+  }
+  const tag = c.href ? 'a' : 'div';
+  el.innerHTML = `<h2 class="lab"><span>${nowDots}Working now</span></h2><${tag} class="nowrow" data-id="${esc(c.id)}" data-src="${esc(src)}"${c.href ? ` href="${esc(c.href)}"` : ''}>${pic}<span class="t">${esc(c.what)}</span><span class="s">${esc(words || since)}</span><span class="tm">${words ? esc(since) : ''}</span></${tag}>`;
 }
 /** Answer an agent's sign-in request, here: the same form as everywhere. */
 function signInFor(n, el, done) {
@@ -2491,7 +3242,9 @@ async function findingPage() {
     : `<div class="actions"><button class="rt-btn go" type="button" id="send">Send to agent</button><button class="rt-quiet" type="button" id="dismiss">Not an issue</button></div><p class="small err" id="ferr" style="padding:0 4px"></p>`;
   const places = F.places.map(x => {
     const ppic = x.src ? { src: x.src, width: x.width, height: x.height, boxes: [] } : null;
-    const inner = `${pv(ppic, 'play') || tile('night')}<span class="t">${esc(x.title)}</span><span class="s">Step ${x.n}${ph(x.t != null ? clockOf(x.t) : '')}</span><span class="tm">${x.t != null ? clockOf(x.t) : ''}</span>`;
+    // The step's time as Watch the run gives it (when the step began), the same clock in both places.
+    const at = x.start != null ? x.start : x.t;
+    const inner = `${pv(ppic, 'play') || tile('night')}<span class="t">${esc(x.title)}</span><span class="s">Step ${x.n}${ph(at != null ? clockOf(at) : '')}</span><span class="tm">${at != null ? clockOf(at) : ''}</span>`;
     return x.href ? `<a class="row vrow nom" href="${esc(x.href)}" title="${esc(x.intent)}">${inner}</a>` : `<div class="row vrow nom">${inner}</div>`;
   }).join('');
   paint(`<div class="col wide"><a class="back" href="${back[0]}">‹ ${esc(back[1])}</a>
@@ -2944,21 +3697,26 @@ async function journey(name) {
   if (J.error && !J.name) { paint(`<p class="quiet">${esc(J.error)}</p>`); return; }
   document.title = J.title + ' · Watch';
   const P = J.problem, S = J.story, m = J.moment;
-  const failed = J.status === 'failed', changed = J.status === 'changed';
+  const down = J.status === 'failed' && !!J.down, failed = J.status === 'failed' && !down, changed = J.status === 'changed';
   let word = 'Watch';
   try { const L = await listOf(project.get()); header(L, L.project); word = runWord(runSpan(L.run || []).newest); } catch (e) {}
   // One sentence, and the one decision it asks for.
   const sentence = changed && S && S.what ? stop(`${/, and /.test(S.what) ? 'Some things look' : 'One thing looks'} different: ${S.what}`)
-    : failed ? (P && P.signIn ? P.broke : `It broke${m ? ` at “${m.intent}”` : ''}${P && P.broke ? `: ${P.broke.replace(/^\p{Lu}(?!\p{Lu})/u, c => c.toLowerCase())}` : '.'}`)
+    : failed ? (P && P.signIn ? P.broke : m ? `At “${m.intent}”${P && P.broke ? `: ${P.broke.replace(/^\p{Lu}(?!\p{Lu})/u, c => c.toLowerCase())}` : ''}` : P && P.broke ? P.broke : 'It broke.')
+    : down ? `Not checked: ${J.down}. Nothing in this test needs changing.`
     : !J.status ? 'Run it now, with you watching. Retake opens a browser and signs you in.' : J.line;
-  const kind = failed ? `Broke${m ? ` · step ${m.n}${J.steps ? ` of ${J.steps}` : ''}` : ''}` : changed ? `Looks different${m ? ` · step ${m.n}` : ''}` : !J.status ? 'Not run yet' : J.status === 'skipped' ? 'Skipped' : 'Passed';
-  let h = `<div class="col"><a class="back" href="/watch">‹ ${esc(word)}</a><div class="fhead"><p class="kind">${esc(kind)}</p><h1 class="title">${esc(J.title)}</h1></div><section class="card"><p class="cw">${words(sentence)}</p><div class="btns" id="act">`;
+  // A real verdict is stamped; the line under the name says only where. An app that wasn't running is no verdict on the test.
+  const stamp = down ? ['down', 'Not running'] : failed ? ['broke', 'Broke'] : changed ? ['different', 'Looks different'] : J.status === 'unchanged' ? ['held', 'Passed'] : null;
+  const kind = failed || changed ? (m ? `Step ${m.n}${failed && J.steps ? ` of ${J.steps}` : ''}` : '') : !J.status ? 'Not run yet' : J.status === 'skipped' ? 'Skipped' : '';
+  let h = `<div class="col"><a class="back" href="/watch">‹ ${esc(word)}</a><div class="fhead">${stamp ? `<span class="rt-stamp ${stamp[0]}">${stamp[1]}</span>` : ''}<h1 class="title">${esc(J.title)}</h1>${kind ? `<p class="kind">${esc(kind)}</p>` : ''}</div><section class="card"><p class="cw">${words(sentence)}</p><div class="btns" id="act">`;
   if (changed) h += `<button class="rt-btn go" id="expected" type="button">That’s expected</button>${J.session ? '<button class="rt-btn" id="tell" type="button">Tell your agent</button>' : ''}`;
   else if (failed && P && P.signIn) h += `<button class="rt-btn go" id="signin" type="button">Save the sign-in</button>`;
   else if (failed && J.session) h += `<button class="rt-btn go" id="tell" type="button">Tell your agent</button>`;
   if (S && S.closeup) h += '<button class="rt-quiet" id="showme" type="button">Show me</button>';
   // A page that asks a decision keeps to it; trying it yourself is there when nothing is waiting on you.
-  if (!changed && !failed) h += `<button class="rt-btn go" id="tryit" type="button">Try it yourself</button>` + (J.tryNext ? `<a class="rt-quiet" id="trynext" href="${esc(J.tryNext.href)}" title="Next test: ${esc(J.tryNext.title)}">Next</a>` : '');
+  // Its app wasn't running: the one move is on the project's screen, where Retake starts it.
+  if (down) h += '<a class="rt-btn go" id="getrunning" href="/watch">Get it running</a>';
+  else if (!changed && !failed) h += `<button class="rt-btn go" id="tryit" type="button">Try it yourself</button>` + (J.tryNext ? `<a class="rt-quiet" id="trynext" href="${esc(J.tryNext.href)}" title="Next test: ${esc(J.tryNext.title)}">Next</a>` : '');
   h += '</div><div id="more"></div><p class="said" id="sent"></p><div id="closeup"></div></section></div>';
   paint(h);
   const $ = s => document.getElementById(s);
@@ -3036,23 +3794,26 @@ function followTry(out, btn) {
 // ---------- every session, newest first, a day at a time ----------
 let sessionsScrolled = false;
 async function sessions() {
-  const all = await api('/api/watch/sessions').catch(() => null);
+  // The project being looked at, and only its sessions: one project at a time, as on every Watch screen.
+  const all = await api('/api/watch/sessions' + (project.get() ? '?project=' + encodeURIComponent(project.get()) : '')).catch(() => null);
   if (!all) { setTimeout(sessions, 5000); return; }
   listOf(project.get()).then(J => header(J, J.project)).catch(() => {});
   if (!all.length) { paint('<p class="quiet">Nothing has been watched yet.</p>'); return; }
-  const row = s => {
-    const bits = [s.steps + (s.steps === 1 ? ' step' : ' steps'), s.failed ? s.failed + ' failed' : '', s.flags ? s.flags + ' flagged' : ''].filter(Boolean).join(' · ');
-    const m = s.live ? '<span class="dot" aria-label="Live"></span>' : s.failed ? '✕' : '✓';
-    return `<a class="row vrow" href="/watch/${esc(s.id)}"><span class="m${s.failed && !s.live ? ' fail' : ''}">${m}</span>${pv(s.pic, '', TRIED_RE.test(s.title) ? 'try' : 'night') || tile(TRIED_RE.test(s.title) ? 'try' : 'night')}<span class="t">${esc(s.title)}</span><span class="s">${bits}${ph(hm(s.startedAt))}</span><span class="tm">${hm(s.startedAt)}</span></a>`;
+  // Each session is a take: a frame on the day's strip, its picture, its name and its specs printed under it.
+  const frame = s => {
+    const kind = TRIED_RE.test(s.title) ? 'try' : 'night';
+    const result = s.live ? '<span class="now">● Live</span>' : s.failed ? `<span class="fail">✕ ${s.failed} failed</span>` : '<span>✓ Passed</span>';
+    const specs = [result, `<span class="u">${s.steps} step${s.steps === 1 ? '' : 's'}</span>`, s.flags ? `<span class="chg">${s.flags} flagged</span>` : '', `<span>${hm(s.startedAt)}</span>`].join('');
+    return `<a class="rt-frame${s.failed && !s.live ? ' fail' : ''}" href="/watch/${esc(s.id)}"><span class="rt-pic">${pv(s.pic, '', kind) || tile(kind)}</span><span class="rt-name">${esc(s.title)}</span><span class="rt-specs">${specs}</span></a>`;
   };
-  const part = (title, list) => {
+  // One label per day and nothing over it (no "This week" above "Wednesday"): the days say when by themselves.
+  const part = (list) => {
     if (!list.length) return '';
-    let h = `<section class="grp"><h2 class="gh"><span>${title}</span><span class="gx"></span></h2>`, day = null;
-    for (const s of list) { const k = dayKey(s.startedAt); if (k !== day) { day = k; h += `<div class="day" id="d-${k}">${esc(dayWord(s.startedAt))}${daysAgo(s.startedAt) >= 7 ? '' : ''}</div>`; } h += row(s); }
-    return h + '</section>';
+    let h = `<section class="grp">`, day = null;
+    for (const s of list) { const k = dayKey(s.startedAt); if (k !== day) { if (day) h += '</div>'; day = k; h += `<div class="day" id="d-${k}">${esc(dayWord(s.startedAt))}</div><div class="rt-film pair">`; } h += frame(s); }
+    return h + (day ? '</div>' : '') + '</section>';
   };
-  const week = all.filter(s => daysAgo(s.startedAt) < 7), older = all.filter(s => daysAgo(s.startedAt) >= 7);
-  paint(`<div class="col"><div class="head"><h1 class="title">Sessions</h1><span class="check">Newest first</span></div>${part('This week', week)}${part('Earlier', older)}</div>`);
+  paint(`<div class="col"><div class="head"><h1 class="title">Sessions</h1><span class="check">Newest first</span></div>${part(all)}</div>`);
   // Opened at a day (from an earlier run): that day at the top, once.
   if (!sessionsScrolled && location.hash) { sessionsScrolled = true; const el = document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView({ block: 'start' }); }
   setTimeout(sessions, 5000);
@@ -3278,6 +4039,14 @@ function vandalPage() {
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/vandal.css'; document.head.appendChild(css);
   const js = document.createElement('script'); js.src = '/vandal.js';
   js.onload = () => window.retakeVandal.mount(app, { api, T, project: () => project.get(), setProject: p => project.set(p), listOf });
+  document.head.appendChild(js);
+}
+
+// ---------- Paste a link: Vandal on any app's address (src/ui/vandal-link.js) ----------
+function loosePage() {
+  listOf(project.get()).then(J => header(J, J.project)).catch(() => {});
+  const js = document.createElement('script'); js.src = '/vandal-link.js';
+  js.onload = () => window.retakeVandalLink.mount(app, { api, setProject: p => project.set(p) });
   document.head.appendChild(js);
 }
 

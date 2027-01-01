@@ -32,9 +32,9 @@ import { markBusy } from "./busy.js";
 import {
   MaskList, WATCH_INTENT_MS, concatList, gateDecision, isCssSelector, isSpeed, jpegSize, readFlagsIn, sessionId,
   runFix, writeFixRequest, writeMeta, writeReport, writeSteps, writeFlagsIn,
-  type FlagRecord, type SessionMeta, type Speed, type StepAct, type StepRecord,
+  type FlagRecord, type PageAct, type SessionMeta, type Speed, type StepAct, type StepRecord,
 } from "./watch/session.js";
-import { CURSOR_SCRIPT, maskScript } from "./watch/page-scripts.js";
+import { CURSOR_SCRIPT, SAY_SCRIPT, holdLastWords, maskScript } from "./watch/page-scripts.js";
 import { humanPace, onPress } from "./watch/pace.js";
 import { readWindow } from "./ui/guard.js";
 
@@ -171,35 +171,92 @@ export const NO_CURSOR = '[data-retake="cursor"] { visibility: hidden !important
 export const SIGN_IN_FIELDS = ['input[type="password"]', 'input[type="email"]', 'input[autocomplete="username"]', 'input[autocomplete="email"]', 'input[name="email"]', 'input[name="username"]'];
 
 /** In the page: a press from the pointer, or a list chosen from, sent with where it was and the box
-    of the control it was on, as shares of the viewport. */
+    of the control it was on, as shares of the viewport. Also what a page did that is not a press, so a replay
+    can show it: text typed into a field (`type`, sent when the typing stops, with how long ago it began; never the
+    text of a password, a sign-in field or a masked one), and the page itself arriving (`reload`, or `nav` with how:
+    a link or address, back or forward), sent the moment it starts with how long ago the navigation began. Nothing
+    Retake draws (`data-retake`) is ever sent as the page's. */
 const ACT_SCRIPT = `(() => {
   if (window.top !== window || window.__retakeActs) return;
   window.__retakeActs = true;
   const CONTROL = "a,button,input,select,textarea,label,summary,[role=button],[role=link],[role=tab],[role=option],[role=menuitem],[role=checkbox],[role=radio]";
+  const ours = (el) => !!(el && el.closest && el.closest("[data-retake]"));
+  const boxOf = (t) => { const r = t.getBoundingClientRect(), vw = innerWidth || 1, vh = innerHeight || 1; return r.width && r.height ? { x: r.left / vw, y: r.top / vh, width: r.width / vw, height: r.height / vh } : null; };
+  const scroll = () => ({ x: scrollX / (innerWidth || 1), y: scrollY / (innerHeight || 1) });
   const send = (kind, el, x, y) => {
     try {
-      if (!window.__retakeAct || !el || !el.getBoundingClientRect) return;
+      if (!window.__retakeAct || !el || !el.getBoundingClientRect || ours(el)) return;
       const t = (el.closest && el.closest(CONTROL)) || el, r = t.getBoundingClientRect(), vw = innerWidth || 1, vh = innerHeight || 1;
       if (x == null) { x = r.left + r.width / 2; y = r.top + r.height / 2; }
-      window.__retakeAct({ kind, x: x / vw, y: y / vh, box: r.width && r.height ? { x: r.left / vw, y: r.top / vh, width: r.width / vw, height: r.height / vh } : null, scroll: { x: scrollX / vw, y: scrollY / vh }, url: location.href });
+      window.__retakeAct({ kind, x: x / vw, y: y / vh, box: boxOf(t), scroll: scroll(), url: location.href });
     } catch (e) {}
   };
   addEventListener("pointerdown", (e) => { if (e.isTrusted) send("click", e.target, e.clientX, e.clientY); }, true);
   addEventListener("change", (e) => { if (e.target instanceof HTMLSelectElement) send("choose", e.target, null, null); }, true);
+  // Typing: one act per field, once it has been still for 0.9 s or is left.
+  const TEXT = new Set(["", "text", "email", "password", "search", "tel", "url", "number"]);
+  const SECRET = 'input[type=password],input[type=email],input[autocomplete=username],input[autocomplete=email],input[autocomplete=current-password],input[autocomplete=new-password],input[name=email],input[name=username],[data-retake-mask]';
+  let typing = null;
+  const flush = () => {
+    const k = typing; typing = null;
+    if (!k) return;
+    clearTimeout(k.timer);
+    try {
+      const el = k.el, secret = !!(el.matches(SECRET) || (el.closest && el.closest("[data-retake-mask]")));
+      const r = el.getBoundingClientRect(), vw = innerWidth || 1, vh = innerHeight || 1;
+      if (window.__retakeAct) window.__retakeAct({ kind: "type", x: (r.left + r.width / 2) / vw, y: (r.top + r.height / 2) / vh, box: boxOf(el), scroll: scroll(), url: location.href, secret, text: secret ? "" : String(el.value || "").slice(0, 120), ago: performance.now() - k.from });
+    } catch (e) {}
+  };
+  addEventListener("input", (e) => {
+    const el = e.target;
+    if (!e.isTrusted || ours(el) || !((el instanceof HTMLInputElement && TEXT.has((el.getAttribute("type") || "").toLowerCase())) || el instanceof HTMLTextAreaElement)) return;
+    if (typing && typing.el !== el) flush();
+    if (!typing) typing = { el, from: performance.now(), timer: 0 };
+    clearTimeout(typing.timer);
+    typing.timer = setTimeout(flush, 900);
+  }, true);
+  addEventListener("focusout", (e) => { if (typing && e.target === typing.el) flush(); }, true);
+  addEventListener("pagehide", flush, true);
+  // The page arriving: a reload, back or forward, or a new page.
+  try {
+    const nav = performance.getEntriesByType("navigation")[0];
+    let how = null; try { how = sessionStorage.getItem("__retakeHow"); } catch (e) {}
+    const type = nav ? nav.type : "navigate";
+    if (window.__retakeAct) window.__retakeAct({ kind: type === "reload" ? "reload" : "nav", how: type === "back_forward" ? (how === "forward" ? "forward" : "back") : type === "reload" ? null : "page", url: location.href, ago: performance.now() });
+  } catch (e) {}
+  // An app that moves to another screen without loading a page: a new path, or back to one.
+  let path = location.pathname;
+  const moved = (how) => { if (location.pathname === path) return; path = location.pathname; try { if (window.__retakeAct) window.__retakeAct({ kind: "nav", how, url: location.href, ago: 0 }); } catch (e) {} };
+  try { const push = history.pushState; history.pushState = function () { const r = push.apply(this, arguments); moved("page"); return r; }; } catch (e) {}
+  addEventListener("popstate", () => moved("back"));
 })()`;
 
 /** An act from the page, kept only when it is what it says it is. */
-function cleanAct(a: unknown, t: number): StepAct | null {
-  const o = a as Partial<StepAct> | null;
+function cleanAct(a: unknown, t: number): StepAct | PageAct | null {
+  const o = a as (Omit<Partial<StepAct>, "kind"> & { kind?: string; how?: unknown }) | null;
   const n = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= -0.01 && v <= 1.01 ? Math.round(v * 10000) / 10000 : null;
-  if (!o || (o.kind !== "click" && o.kind !== "choose") || typeof o.url !== "string") return null;
+  if (!o || typeof o.url !== "string") return null;
+  // A page arriving has no place on the screen: only where it went, and how.
+  if (o.kind === "reload" || o.kind === "nav") {
+    const how = o.how === "back" || o.how === "forward" || o.how === "page" ? o.how : undefined;
+    return { kind: o.kind, ...(o.kind === "nav" && how ? { how } : {}), url: o.url.slice(0, 2000), t: Math.round(t) };
+  }
+  if (o.kind !== "click" && o.kind !== "choose" && o.kind !== "type") return null;
   const x = n(o.x), y = n(o.y);
   if (x === null || y === null) return null;
   const b = o.box, box = b && n(b.x) !== null && n(b.y) !== null && n(b.width) !== null && n(b.height) !== null ? { x: n(b.x)!, y: n(b.y)!, width: n(b.width)!, height: n(b.height)! } : null;
   // Scrolled by more than a screen is normal on a long page: any finite, non-negative share.
   const sv = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1000 ? Math.round(v * 10000) / 10000 : null;
   const sc = o.scroll && sv(o.scroll.x) !== null && sv(o.scroll.y) !== null ? { x: sv(o.scroll.x)!, y: sv(o.scroll.y)! } : null;
-  return { kind: o.kind, x, y, ...(box ? { box } : {}), ...(sc ? { scroll: sc } : {}), url: o.url.slice(0, 2000), t: Math.round(t) };
+  // What was typed, as the field showed it; a secret field keeps only that something was typed.
+  const typed = o.kind === "type" ? (o.secret === true ? { secret: true as const, text: "" } : { text: typeof o.text === "string" ? o.text.slice(0, 120) : "" }) : {};
+  return { kind: o.kind as StepAct["kind"], x, y, ...(box ? { box } : {}), ...(sc ? { scroll: sc } : {}), ...typed, url: o.url.slice(0, 2000), t: Math.round(t) };
+}
+
+/** How long ago, in the page, the act it sent began (typing, a navigation), in ms; 0 when it did not say. */
+function agoOf(a: unknown): number {
+  const v = (a as { ago?: unknown } | null)?.ago;
+  return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(v, 60_000) : 0;
 }
 
 export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchInternal> {
@@ -326,21 +383,85 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
   });
   // What each step touches, kept with the step: where it was pressed, the box of what was pressed,
   // and when, on the video's clock. The replay shows the action there; nothing is ever guessed.
+  // What a page did that is not a press (a reload, a new page, back, a new tab), said on the page itself.
+  await context.exposeBinding("__retakeSaying", () => true).catch(() => { /* another watch on this browser turned it on */ });
+  await context.addInitScript(SAY_SCRIPT);
+  await page.evaluate(SAY_SCRIPT).catch(() => {});
+  /** An act into the step it happened in, in time order: typing is sent once it stops, by when the next step may
+      have begun, so it goes to the step whose time it began in. */
+  const place = <K extends "acts" | "pages">(key: K, act: NonNullable<StepRecord[K]>[number]) => {
+    // Before the first step (or while the session is still starting) there is no step to keep it with. Between
+    // two steps (typing is sent once it has stopped) it goes to the step it began in.
+    let cur: StepRecord | null = null;
+    try { if (ended) return false; cur = current; } catch { return false; }
+    const s = cur && act.t >= cur.t ? cur : [...steps].reverse().find((x) => x.t <= act.t) ?? cur;
+    if (!s) return false;
+    const list = (s[key] ??= [] as never) as { t: number }[];
+    // Typing that paused for a moment and went on in the same field is one act: what it ended with, from when it began.
+    const prev = list[list.length - 1] as StepAct | undefined, a = act as StepAct;
+    if (a.kind === "type" && prev?.kind === "type" && prev.x === a.x && prev.y === a.y && prev.t <= a.t) {
+      prev.text = a.text; if (a.secret) prev.secret = true;
+      if (s !== cur) writeSteps(dir, steps);
+      return true;
+    }
+    if (list.length >= 12) return false;
+    const at = list.findIndex((x) => x.t > act.t);
+    if (at < 0) list.push(act); else list.splice(at, 0, act);
+    if (s !== cur) writeSteps(dir, steps);
+    return true;
+  };
+  // What each step touches, kept with the step: where it was pressed, the box of what was pressed,
+  // and when, on the video's clock. The replay shows the action there; nothing is ever guessed.
   try {
     await context.exposeBinding("__retakeAct", (_src, a: unknown) => {
+      const kind = (a as { kind?: unknown } | null)?.kind;
       // The time and still kept just before the action, when Retake made the press: the screen it was made on.
-      const pre = pendingPress && Date.now() - pendingPress.at < 4000 ? pendingPress : null;
-      pendingPress = null;
-      const act = cleanAct(a, pre ? pre.t : now());
-      if (act && pre?.still) act.still = pre.still;
-      if (act && current && (current.acts ??= []).length < 12) { current.acts.push(act); lastAct = act; }
+      // A reload Retake made is pressed first, on its own small control: that press's still is the reload's.
+      const pre = (kind === "click" || kind === "choose" || kind === "reload") && pendingPress && Date.now() - pendingPress.at < 4000 ? pendingPress : null;
+      if (pre || kind === "click" || kind === "choose") pendingPress = null;
+      const act = cleanAct(a, pre ? pre.t : now() - agoOf(a));
+      if (!act) return;
+      if (act.kind === "reload" || act.kind === "nav" || act.kind === "tab") {
+        if (pre?.still) act.still = pre.still;
+        place("pages", act);
+        return;
+      }
+      const press = act as StepAct;
+      if (pre?.still) press.still = pre.still;
+      if (place("acts", press) && press.kind !== "type") lastAct = press;
     });
     await context.addInitScript(ACT_SCRIPT);
     await page.evaluate(ACT_SCRIPT).catch(() => {});
   } catch { /* another watch on this browser already listens */ }
+  // A new tab: said on the page the run is on (the recording shows only that one), and kept with the step.
+  context.on("page", (p) => {
+    if (p === page) return;
+    void (async () => {
+      await p.waitForLoadState("domcontentloaded", { timeout: 8000 }).catch(() => {});
+      const url = p.url();
+      if (!place("pages", { kind: "tab", url: url.slice(0, 2000), t: now() })) return;
+      let to = url;
+      try { const u = new URL(url); to = decodeURIComponent(u.pathname + u.search) || "/"; if (u.host !== new URL(page.url()).host) to = u.host + (to === "/" ? "" : to); } catch { /* as it is */ }
+      await page.evaluate(`window.__retakeSay && window.__retakeSay("tab", ${JSON.stringify(`New tab · ${to.length > 44 ? to.slice(0, 43) + "…" : to}`)})`).catch(() => {});
+    })();
+  });
   // A person's pace: the cursor reaches a thing before it is pressed, and text is typed, not pasted.
   if (!opts.byHand) {
     humanPace(page);
+    // A reload a journey makes is shown as one: the arrow presses Retake's small "Refresh" pill at the top centre, then
+    // the page reloads (and dips, and says "Refreshed"). Back and forward say which they were.
+    const realReload = page.reload.bind(page), realBack = page.goBack.bind(page), realForward = page.goForward.bind(page);
+    page.reload = async (o) => {
+      try {
+        if (await page.evaluate("window.__retakeReloadCue ? window.__retakeReloadCue() : false").catch(() => false)) {
+          await page.click("[data-retake-reload]", { timeout: 2000 });
+          await new Promise((r) => setTimeout(r, 340));
+        }
+      } catch { /* the reload goes ahead without its press */ }
+      return realReload(o);
+    };
+    page.goBack = async (o) => { await page.evaluate(`window.__retakeSay && window.__retakeSay.how("back")`).catch(() => {}); return realBack(o); };
+    page.goForward = async (o) => { await page.evaluate(`window.__retakeSay && window.__retakeSay.how("forward")`).catch(() => {}); return realForward(o); };
     // A still of the screen just before each press (without the drawn cursor), and the time just before it.
     let pressN = 0;
     onPress(page, async () => {
@@ -559,6 +680,8 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
       if (current) { const s = current as StepRecord; await shoot(s); closeCurrent(); writeSteps(dir, steps); }
       clearInterval(settle); clearInterval(remark); clearInterval(heartbeat);
       page.off("domcontentloaded", onLoad);
+      // The last thing said on the page ("Refreshed", where a page went) stays in the video long enough to read.
+      if (cdp) await holdLastWords(page).catch(() => 0);
       const endMs = now();
       if (cdp) {
         await cdp.send("Page.stopScreencast").catch(() => {});

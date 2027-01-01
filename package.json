@@ -1,6 +1,6 @@
 {
   "name": "retake-demos",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "description": "Video recording for your coding agent: demos of your app, and testing you can watch. Tell your agent what to show or what to check; it records it, you review the take.",
   "keywords": [
     "demo",
@@ -35,6 +35,7 @@
     "assets/icon-512.png",
     "assets/voice-samples",
     "assets/cursor-arrow.png",
+    "assets/north-stars",
     ".env.example",
     "README.md",
     "docs/stitch.md",
@@ -52,7 +53,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json && mkdir -p dist/ui && cp src/ui/*.html src/ui/*.css src/ui/*.js dist/ui/ && mkdir -p dist/ui/concepts && cp -R src/ui/concepts/. dist/ui/concepts/ && chmod +x dist/cli.js",
     "postinstall": "node scripts/patch-testreel.mjs",
     "prepare": "npm run build",
-    "prepublishOnly": "npm run build && npm run typecheck && npm test",
+    "prepublishOnly": "npm run build && node dist/cli.js release status --gate && npm run typecheck && npm test",
     "retake": "tsx src/cli.ts",
     "ui": "tsx src/cli.ts ui",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",

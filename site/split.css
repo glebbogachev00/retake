@@ -31,29 +31,38 @@
 .split-layout .section-marker > span:first-child::before { content: "[ "; color: #b9b8ad; }
 .split-layout .section-marker > span:first-child::after { content: " ]"; color: #b9b8ad; }
 
-/* ---------- the logo: the takes arrive, the kept one records across ---------- */
-.mark { display: block; overflow: visible; }
-.mark .mark-tile { fill: #1a1c1e; }
-.mark .take { fill: #eceee9; transform-box: fill-box; transform-origin: left center; }
-.mark .t1, .mark .t5 { opacity: .55; }
-.mark .t2, .mark .t4 { opacity: .8; }
-.mark .keep { fill: #e8b04b; transform-box: fill-box; transform-origin: left center; }
-.brand .mark { border-radius: 7px; }
+/* ---------- the logo (31 Dec 2026): Focus point, four ink brackets and an amber point; [ RETAKE ] alone ----------
+   On load the brackets lock on from a little outside (~160ms) and the point lands (~140ms). Clicking the logo plays
+   it again and steps through the family: the focus mark, the focus point, the bracketed name. Reduced motion: it
+   simply is there, and still switches on a click. */
+.mark { display: block; overflow: visible; color: var(--ink); }
+.mark rect { fill: currentColor; }
+.mark .a rect, .mark .pt { fill: #e8b04b; }
+.logo { position: relative; cursor: pointer; }
+.logo .lg { display: none; align-items: center; gap: 10px; }
+.logo[data-logo="point"] .lg-point, .logo[data-logo="focus"] .lg-focus, .logo[data-logo="name"] .lg-name { display: inline-flex; }
+.lg-word, .bracketed { font: 800 20px/1 "Avenir Next Condensed", "DIN Condensed", "Arial Narrow", var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--ink); }
+.lg-word { transform: translateY(1px); }
+.bracketed { position: relative; display: inline-flex; align-items: center; padding: 6px 14px; }
+.bracketed .b { position: absolute; width: 9px; height: 9px; border: 0 solid var(--ink); }
+.bracketed .b.l { left: 0; top: 0; border-width: 3px 0 0 3px; }
+.bracketed .b.r { right: 0; bottom: 0; border-width: 0 3px 3px 0; border-color: #e8b04b; }
+.bracketed.big { font-size: 52px; padding: 16px 32px; }
+.bracketed.big .b { width: 24px; height: 24px; border-width: 7px 0 0 7px; }
+.bracketed.big .b.r { border-width: 0 7px 7px 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .mark .take { animation: take-in .55s cubic-bezier(.2, .8, .2, 1) both; }
-  .mark .t1 { animation-delay: .08s; }
-  .mark .t2 { animation-delay: .16s; }
-  .mark .t4 { animation-delay: .24s; }
-  .mark .t5 { animation-delay: .32s; }
-  .mark .keep { animation: take-keep 1.15s cubic-bezier(.65, 0, .35, 1) .42s both; }
-  /* A replay swaps to identical keyframes under another name, which restarts them. */
-  .mark.replay .take { animation-name: take-in-again; }
-  .mark.replay .keep { animation-name: take-keep-again; }
+  .logo.lock .c { animation: lg-lock .16s cubic-bezier(.3, .7, .2, 1) both; }
+  .logo.lock .c.tl { --dx: -12px; --dy: -12px; } .logo.lock .c.tr { --dx: 12px; --dy: -12px; }
+  .logo.lock .c.bl { --dx: -12px; --dy: 12px; } .logo.lock .c.br { --dx: 12px; --dy: 12px; }
+  .logo.lock .pt { transform-box: fill-box; transform-origin: center; animation: lg-point .14s cubic-bezier(.3, .7, .2, 1) .16s both; }
+  .logo.lock .bracketed .b.l { animation: lg-b-l .16s cubic-bezier(.3, .7, .2, 1) both; }
+  .logo.lock .bracketed .b.r { animation: lg-b-r .16s cubic-bezier(.3, .7, .2, 1) both; }
 }
-@keyframes take-in { from { transform: scaleX(0); opacity: 0; } }
-@keyframes take-in-again { from { transform: scaleX(0); opacity: 0; } }
-@keyframes take-keep { 0% { transform: scaleX(0); } 72% { transform: scaleX(1.07); } 100% { transform: scaleX(1); } }
-@keyframes take-keep-again { 0% { transform: scaleX(0); } 72% { transform: scaleX(1.07); } 100% { transform: scaleX(1); } }
+@keyframes lg-lock { from { transform: translate(var(--dx), var(--dy)); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes lg-point { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes lg-b-l { from { transform: translate(-8px, -8px); opacity: 0; } }
+@keyframes lg-b-r { from { transform: translate(8px, 8px); opacity: 0; } }
+@media (max-width: 420px) { .lg-word, .bracketed { font-size: 18px; } .bracketed.big { font-size: 38px; } }
 
 /* ---------- hero: split ---------- */
 .split-layout .hero {
@@ -229,7 +238,7 @@
 }
 
 /* The closing mark is centred, like the words under it. */
-.split-layout .closing-mark .mark { margin-inline: auto; border-radius: 9px; }
+.split-layout .closing-mark { display: flex; justify-content: center; }
 
 /* ---------- the frame stands clear of the content ----------
    The rails sat on the content's own edge, so headings and text ran into

@@ -284,6 +284,26 @@ export const EDIT_VERBS = [
   "set_cursor",       // {cursor: "default"|"touch"|"none"}
   "rerecord",         // {}  throw the recording away and record again
 ] as const;
+/** Each edit's exact shape, one per line: the model's prompt and the edit tool's description both quote it. */
+export const EDIT_SHAPES: readonly string[] = [
+  '{"op":"set_caption","scene":"<label>","caption":"..."}',
+  '{"op":"set_camera","scene":"<label>","camera":"auto"|"static"|<zoom number 1.1-1.6>}',
+  '{"op":"set_hold","scene":"<label>","holdMs":<ms>}',
+  '{"op":"set_trim","head":<sec>,"tail":<sec>}',
+  '{"op":"set_format","preset":"post-landscape"|"post-square"|"post-vertical"|"docs-gif"}',
+  '{"op":"set_layout","layout":"band"|"card"|"overlay-bottom"|"overlay-top"|"none"}',
+  '{"op":"add_wait","after":<step index>,"ms":<ms>}     — slow down after a step',
+  '{"op":"wait_for","step":<step index>,"selector":"..."} — replace a fixed wait with waiting for an element to appear (if that step is not a wait, the waitFor is inserted after it)',
+  '{"op":"set_wait","step":<step index>,"ms":<ms>}      — change an existing wait',
+  '{"op":"set_text","step":<step index>,"text":"..."}   — what gets typed',
+  '{"op":"replace_selector","step":<step index>,"selector":"..."}',
+  '{"op":"delete_step","step":<step index>}',
+  '{"op":"insert_step","after":<step index or -1>,"step":{"action":"click","selector":"..."}}  — add one step after that index (any step shape: click, type, waitFor, scroll, scene…)',
+  '{"op":"set_step","step":<step index>,"value":{"action":"waitFor","selector":"..."}}        — replace one step in place',
+  '{"op":"set_cursor","cursor":"default"|"touch"|"none"}',
+  '{"op":"rerecord"}',
+];
+
 export type Edit = { op: (typeof EDIT_VERBS)[number]; [k: string]: unknown };
 
 export async function proposeEdits(input: { instruction: string; yaml: string; receipts: string; provider: Provider }): Promise<{ edits: Edit[]; note: string }> {
@@ -291,22 +311,7 @@ export async function proposeEdits(input: { instruction: string; yaml: string; r
     "You edit a Retake demo manifest in response to plain-English feedback about the video it produced.",
     "Respond with JSON only: {\"edits\": [...], \"note\": \"one short sentence saying what you changed\"}.",
     "Each edit is one of:",
-    '  {"op":"set_caption","scene":"<label>","caption":"..."}',
-    '  {"op":"set_camera","scene":"<label>","camera":"auto"|"static"|<zoom number 1.1-1.6>}',
-    '  {"op":"set_hold","scene":"<label>","holdMs":<ms>}',
-    '  {"op":"set_trim","head":<sec>,"tail":<sec>}',
-    '  {"op":"set_format","preset":"post-landscape"|"post-square"|"post-vertical"|"docs-gif"}',
-    '  {"op":"set_layout","layout":"band"|"card"|"overlay-bottom"|"overlay-top"|"none"}',
-    '  {"op":"add_wait","after":<step index>,"ms":<ms>}     — slow down after a step',
-    '  {"op":"wait_for","step":<step index>,"selector":"..."} — replace a fixed wait with waiting for an element to appear (if that step is not a wait, the waitFor is inserted after it)',
-    '  {"op":"set_wait","step":<step index>,"ms":<ms>}      — change an existing wait',
-    '  {"op":"set_text","step":<step index>,"text":"..."}   — what gets typed',
-    '  {"op":"replace_selector","step":<step index>,"selector":"..."}',
-    '  {"op":"delete_step","step":<step index>}',
-    '  {"op":"insert_step","after":<step index or -1>,"step":{"action":"click","selector":"..."}}  — add one step after that index (any step shape: click, type, waitFor, scroll, scene…)',
-    '  {"op":"set_step","step":<step index>,"value":{"action":"waitFor","selector":"..."}}        — replace one step in place',
-    '  {"op":"set_cursor","cursor":"default"|"touch"|"none"}',
-    '  {"op":"rerecord"}',
+    ...EDIT_SHAPES.map((l) => "  " + l),
     "Rules: make the SMALLEST change that does what was asked; never rewrite things that were not mentioned; use scene labels and step indexes exactly as given; if the request is impossible or unclear, return an empty edits list and say why in note.",
   ].join("\n");
   const user = `Feedback: ${input.instruction}\n\nReceipts from the last take (what actually happened, with step indexes and scene labels):\n${input.receipts}\n\nCurrent manifest:\n${input.yaml}`;
