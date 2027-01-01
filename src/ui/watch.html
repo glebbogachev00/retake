@@ -2488,6 +2488,8 @@ function markLayer(stage, media) {
       el.className = 'mk-box rm-focus rm-mark' + (i ? '' : ' first');
       el.dataset.word = L.classList.contains('chg') ? 'Changed' : 'Broke';
       el.style.left = (r.x - PAD) + 'px'; el.style.top = (r.y - pu) + 'px'; el.style.width = (r.w + PAD * 2) + 'px'; el.style.height = (r.h + pu + pd) + 'px';
+      // its room is already in the box above (cut short where a heading sits close): the outline's own margin would add it twice
+      el.style.margin = '0'; el.style.padding = '0';
       L.appendChild(el);
     });
     if (!boxes.length) { const d = document.createElement('span'); d.className = 'mk-dim'; L.appendChild(d); }
