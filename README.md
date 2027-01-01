@@ -80,10 +80,10 @@ retake install
 
 Start `retake ui` and open http://localhost:4310/demos. On an empty workspace, Retake asks only for:
 
-1. the public or localhost URL;
+1. the website's address (one on the internet, or one running on this computer), or the name of a Mac app;
 2. a look at the colours and logo it read from your site;
 3. the result the viewer should see;
-4. the final sound: silent, Edge, local Aiden, or local Kokoro;
+4. the final sound: no voiceover, online voices, or Aiden or the lighter voices, which run on your Mac;
 5. confirmation of the request.
 
 The first draft is always silent. Choosing a local voice plays a packaged sample and asks for consent, but it does not download a model or generate speech. Narration starts only after you approve the recording and its continuous script.
