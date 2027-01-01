@@ -62,11 +62,11 @@ export const AREAS: Area[] = [
   {
     id: "show", name: "Show",
     words: ["show", "demo", "demos", "video", "videos", "record", "recording", "walkthrough", "screencast", "mac app", "launch", "share link", "voice", "voiceover", "narration", "captions", "music"],
-    what: "a video of the app doing one thing, from a short step file that reruns when the app changes. For \"record a demo\".",
+    what: "a silent video (no captions or voice unless asked) of the app doing one thing, from a short step file you rerun when the app changes. For \"record a demo\".",
     first: "`routine`",
     next: "then `draft`, `dry`, `run` (preview), show it, `render` the final, `done`",
     guide: {
-      does: "You say what to show in a sentence. Your agent writes the steps (what to click, type and wait for) as a small file, Retake performs them in a browser and records it. You get a video, a still of every scene and a log of each step. When the app changes, the same file records again.",
+      does: "You say what to show in a sentence. Your agent writes the steps (what to click, type and wait for) as a small file, Retake performs them in a browser and records it. You get a silent video (voice and captions only if you ask), a still of every scene and a log of each step. When the app changes, ask your agent to record it again from the same file; it does not update by itself.",
       sees: [
         "In the window's Show area (" + WINDOW + "/demos), your agent's plan and progress as it works.",
         "A first preview, silent. Watch it and say what to change: slower, no zoom, square for a post.",
@@ -204,7 +204,8 @@ export const TOPICS: { id: string; name: string; words: string[]; text: string[]
   {
     id: "start", name: "Getting started", words: ["start", "setup", "set up", "install", "installing", "first time", "begin", "how do i start", "get started", "new"],
     text: [
-      "Quickest: your agent runs `npx retake-demos@latest https://your.app`. It makes a workspace at ~/Retake and opens the window at Watch's \"Add an app\" with your address filled in. No account.",
+      "Talking to an agent that already has Retake's tools? There is nothing to install: tell it your app's address and what you want.",
+      "Otherwise, quickest: your agent runs `npx retake-demos@latest https://your.app`. It makes a workspace at ~/Retake and opens the window at Watch's \"Add an app\" with your address filled in. No account.",
       "For the agent's own tools: `npm install -g retake-demos`, then `retake install` in a folder for your videos and tests. That registers Retake's tools with Claude Code and installs its skill; `retake agent` prints the setup for Codex, Cursor or another client. Restart the agent afterwards: tools load when a session starts.",
       "The window: `retake ui`, then " + WINDOW + ". Watch is at /watch, Show at /demos.",
       "Needs Node 20 or newer. Drafting and suggestions use Claude Code or Codex, signed in. `retake doctor` says what, if anything, is missing.",
@@ -258,8 +259,8 @@ export const TOPICS: { id: string; name: string; words: string[]; text: string[]
     text: [
       "Recording, videos, tests, replays and the window all run on your computer. Retake has no account and sends no usage data.",
       "Logins stay in your Mac's Keychain; your agent never sees them, and masked parts of a test never appear in its pictures or video.",
-      "What does leave, and only when used: drafts, test suggestions and the picture checks (verify, sweep, sense, what Watch spotted, Screening's first-time look, taste_shape) send screenshots and page text to the model Retake uses. By default that is your own signed-in Claude Code or Codex; Groq, Mistral or a local model only if you set one in .env.",
-      "Edge voices send the narration text to Microsoft's speech service; local voices send nothing. Retake also downloads its browser and voices once, and checks npm for a newer version once a day.",
+      "What does leave, and only when used: drafts, test suggestions and the checks where Retake looks at a screenshot to judge it send screenshots and page text to the AI model Retake uses. By default that is your own signed-in Claude Code or Codex; another model (Groq, Mistral, or one on your own computer) only if you choose one.",
+      "Microsoft's online voices, if you pick one for narration, send the narration text to Microsoft; the local voices send nothing. Retake also downloads its browser and voices once, and checks npm for a newer version once a day.",
       "Share pages open only on this computer. Use test accounts and made-up data: a video is something you may publish.",
     ],
   },
@@ -292,7 +293,7 @@ export const TOPICS: { id: string; name: string; words: string[]; text: string[]
 
 /** The rules every agent follows, whatever area it is in. */
 export const RULES = [
-  "Watch and Vandal: the app on this computer, or a test copy the person named. Tests that change data, and Vandal, run only there.",
+  "Watch and Vandal: the app on this computer, or a test copy the person named. Tests that change data run only where the person said it is a test space.",
   "Made-up data only: fictional names, e-mails, amounts and test accounts.",
   "Never send real e-mail or payments.",
   "Secrets stay out of chat: `login` and `secrets` collect them in the window.",
@@ -319,7 +320,7 @@ export function mcpInstructions(): string {
     "Rules:",
     ...RULES.map((r) => `- ${plain(r)}`),
     "",
-    "When the person asks anything about Retake, or before choosing the area for a request, call about.",
+    "When the person asks anything about Retake, or before choosing the area for a request, call about. Answer in plain words, not tool names: lead with Watch and Show, the rest in a line. You already have the tools, so never ask the person to install anything.",
   ].join("\n");
 }
 

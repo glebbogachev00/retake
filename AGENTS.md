@@ -4,7 +4,7 @@
 Retake records an app in a real browser, on your own computer: testing you can watch (Watch) and demo videos (Show), made through your coding agent and seen in the Retake window.
 
 - **Watch**: tests the app's key flows in a real browser, recorded to replay, and says what broke or reads unclear. For "test / check my app". First: `watch_suggest` with its address; then `watch_write` with the person's picks; `watch` reruns them.
-- **Show**: a video of the app doing one thing, from a short step file that reruns when the app changes. For "record a demo". First: `routine`; then `draft`, `dry`, `run` (preview), show it, `render` the final, `done`.
+- **Show**: a silent video (no captions or voice unless asked) of the app doing one thing, from a short step file you rerun when the app changes. For "record a demo". First: `routine`; then `draft`, `dry`, `run` (preview), show it, `render` the final, `done`.
 - **Screening**: finished work the person keeps, or asks the agent to retake, one item at a time. First: `to_approve` (a still, or a short run for a flow); then `approvals`.
 - **Prototype**: up to six working versions of one screen in the real app; the person tries them in place and keeps one. First: read `taste.md`, then write the versions and `prototype/<screen>.json`; they open Prototype in the window.
 - **Vandal**: tries to break a Watch project: double presses, reloads mid-save, Back, long and odd text. First: `vandal`; after a fix, `vandal` with retry=true.
@@ -14,7 +14,7 @@ Retake records an app in a real browser, on your own computer: testing you can w
 Also asked about: getting started, the window, sign-in, the first download, the cursor, sharing, your data, price, updates, uninstalling. Ask your agent, or call `about` with a topic (`retake about <topic>`).
 
 Rules for every agent:
-- Watch and Vandal: the app on this computer, or a test copy the person named. Tests that change data, and Vandal, run only there.
+- Watch and Vandal: the app on this computer, or a test copy the person named. Tests that change data run only where the person said it is a test space.
 - Made-up data only: fictional names, e-mails, amounts and test accounts.
 - Never send real e-mail or payments.
 - Secrets stay out of chat: `login` and `secrets` collect them in the window.
