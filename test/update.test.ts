@@ -356,7 +356,7 @@ test("the MCP tools say once that Retake was updated, and the server reports its
   assert.equal(U.mcpVersionNote("0.23.0", "0.23.0"), null);
   assert.equal(U.mcpVersionNote("0.23.0", null), null);
   const src = fs.readFileSync("src/operator/tools.ts", "utf8");
-  assert.match(src, /new McpServer\(\{ name: "retake", version: VERSION \}\)/);
+  assert.match(src, /new McpServer\(\{ name: "retake", version: VERSION \}, \{ instructions: mcpInstructions\(\) \}\)/);
   assert.match(src, /mcpVersionNote\(VERSION, versionAt\(PKG_ROOT\)\)/, "compared with the version on disk at each call, not at start");
   assert.match(src, /if \(updated\) \{ staleTold = true;/, "once");
 });

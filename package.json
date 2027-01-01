@@ -55,6 +55,7 @@
     "prepublishOnly": "npm run build && node dist/cli.js release status --gate && npm run typecheck && npm test",
     "retake": "tsx src/cli.ts",
     "ui": "tsx src/cli.ts ui",
+    "guide": "tsx scripts/guide.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "tsx --test --test-concurrency=3 test/*.test.ts",
     "site:dev": "node scripts/serve-landing.mjs",
