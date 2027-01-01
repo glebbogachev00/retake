@@ -17,6 +17,7 @@
  * Everything here is pure: pictures come in decoded, and nothing touches a
  * browser, so the decisions are the same in a test as at 3 a.m.
  */
+import { plainError as plainBrowserError } from "../plain-error.js";
 import zlib from "node:zlib";
 
 // ---------- pictures ----------
@@ -206,8 +207,10 @@ export const shownText = (t: { added: string[]; removed: string[] } | null | und
   t ? { added: t.added.map(maskEmails), removed: t.removed.map(maskEmails) } : null;
 /** A step, as shown: what it does, what it expected and what it saw, every e-mail address replaced
     (the person's name stays). The files keep what happened; only what is on screen changes. */
-export function shownStep<S extends { intent: string; expect?: string | null; note?: string | null }>(s: S): S {
-  return { ...s, intent: maskEmails(s.intent), ...(s.expect != null ? { expect: maskEmails(s.expect) } : {}), ...(s.note != null ? { note: maskEmails(s.note) } : {}) };
+export function shownStep<S extends { intent: string; expect?: string | null; note?: string | null; result?: string | null }>(s: S): S {
+  // A failed step's note is the browser's own error more often than not: said in plain words (src/plain-error.ts).
+  const note = s.note == null ? s.note : s.result === "fail" ? plainBrowserError(s.note) : s.note;
+  return { ...s, intent: maskEmails(s.intent), ...(s.expect != null ? { expect: maskEmails(s.expect) } : {}), ...(note != null ? { note: maskEmails(note) } : {}) };
 }
 
 export function textDiff(before: string[], after: string[]): { added: string[]; removed: string[] } {

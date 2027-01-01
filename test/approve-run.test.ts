@@ -89,7 +89,7 @@ test("what went wrong with a run, in plain words: the step that failed, what it 
   const run = checkRun(root, { url: "http://127.0.0.1:4999/", steps: [click("#add"), click("#save")], show: "#saved" });
   const take = (timeline: Partial<Take["timeline"][number]>[], more: Partial<Take> = {}) => ({ timeline, ok: timeline.every((e) => e.ok), video: "/nowhere.webm", ...more }) as unknown as Take;
   const ok = (index: number) => ({ index, ok: true });
-  assert.equal(runFailure(run, take([ok(0), ok(1), { index: 2, ok: false, error: "locator.click: Timeout 5000ms exceeded.\nCall log: …" }])), "Step 2 of the run (click #save) did not work: nothing matching #save was on the page within 5 seconds.");
+  assert.equal(runFailure(run, take([ok(0), ok(1), { index: 2, ok: false, error: "locator.click: Timeout 5000ms exceeded.\nCall log: …" }])), "Step 2 of the run (click #save) did not work: “#save” didn’t appear within 5 seconds.");
   assert.match(runFailure(run, take([ok(0), ok(1), ok(2), ok(3), { index: 4, ok: false, error: "locator.waitFor: Timeout 5000ms exceeded." }]))!, /^The run worked, but what it was to show \(#saved\) was not on the page at the end/);
   assert.match(runFailure(run, take([ok(0), ok(1)], { ok: false, partial: "stopped: the take passed 25s (the maxSeconds cap) at step 1 of 6" }))!, /^The run took longer than 25 seconds, so it was stopped after step 1 of 2\./);
   assert.equal(runFailure(run, take([ok(0), ok(1), ok(2), ok(3), ok(4), ok(5)])), "The run made no video.");
@@ -187,7 +187,7 @@ test("a real run: Retake records a tiny page on this computer, outlines what cha
     // the app not up: refused in plain words, and not added
     await assert.rejects(layOut(root, { title: "Guests: remove one", what: "x", media: [{ run: { url: "http://127.0.0.1:9/", steps: [click("#a")] } }] }), /Nothing answers at http:\/\/127\.0\.0\.1:9\/\. Is the app running\? The run was not recorded\./);
     // a step that is not on the page: refused with the step, and not added
-    await assert.rejects(layOut(root, { title: "Guests: remove one", what: "x", media: [{ run: { url, steps: [click("#remove")] } }] }), /Step 1 of the run \(click #remove\) did not work: nothing matching #remove was on the page within 5 seconds\./);
+    await assert.rejects(layOut(root, { title: "Guests: remove one", what: "x", media: [{ run: { url, steps: [click("#remove")] } }] }), /Step 1 of the run \(click #remove\) did not work: “#remove” didn’t appear within 5 seconds\./);
     assert.equal(listItems(root).length, 1);
   } finally { server.close(); }
 });

@@ -1,0 +1,73 @@
+/**
+ * A browser's or Playwright's own error, in the words a person reads (2 Jan: a failed Watch step showed
+ * "page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:4482/" under its red ×). The one place every
+ * screen a person sees goes through: Watch's step list, Watch the run, the replay, the share and fix pages,
+ * Screening's recorded runs and Show's run lines. The raw error stays word for word where an agent reads it:
+ * take.json, the proof log, session files and the tools' answers.
+ *
+ * Only what it is sure of is reworded; anything else keeps its words, with the tool's names taken off.
+ */
+
+const secs = (ms: string | number) => { const s = Math.max(1, Math.round(Number(ms) / 1000)); return `${s} second${s === 1 ? "" : "s"}`; };
+
+/** The address an error names, as host:port ("127.0.0.1:4482"), or null. */
+function placeIn(raw: string): string | null {
+  const url = /\bat (https?:\/\/[^\s"')]+)/i.exec(raw) ?? /\b(https?:\/\/[^\s"')]+)/i.exec(raw);
+  if (url) { try { return new URL(url[1]).host; } catch { /* below */ } }
+  const sock = /\b(?:ECONNREFUSED|ENOTFOUND|ETIMEDOUT)\s+([\w.-]+(?::\d+)?)/.exec(raw);
+  return sock ? sock[1] : null;
+}
+const hostOf = (raw: string) => { const p = placeIn(raw); return p ? p.replace(/:\d+$/, "") : null; };
+
+/** What a locator looked for, from Playwright's own words ("waiting for locator('#count')"), as a person might
+    read it: its text or label when it has one ("“Save”"), else null. */
+function lookedFor(raw: string): string | null {
+  const named = /getByRole\([^)]*?name:\s*['"]([^'"]{1,60})['"]/.exec(raw) ?? /getBy(?:Label|Text|Placeholder|Title|AltText)\(\s*['"]([^'"]{1,60})['"]/.exec(raw);
+  if (named) return `“${named[1]}”`;
+  const text = /(?:has-text|text)[=(]\s*["']?([^"')\]]{1,60})/.exec(raw);
+  if (text) return `“${text[1].trim()}”`;
+  return null;
+}
+
+export type PlainErrorContext = {
+  /** What the step looked for, in a person's words ("The booking", "“Save”"), when the caller knows it. */
+  looked?: string | null;
+};
+
+export function plainError(raw: string, o: PlainErrorContext = {}): string {
+  const all = String(raw ?? "").trim();
+  if (!all) return all;
+  const r = all.split("\n")[0].trim();
+  const at = placeIn(all), host = hostOf(all);
+  const looked = o.looked || lookedFor(all);
+  const cap = (s: string) => s ? s[0].toUpperCase() + s.slice(1) : s;
+
+  // The app or the network
+  if (/net::ERR_CONNECTION_REFUSED|ECONNREFUSED/i.test(r)) return `Nothing answered${at ? ` at ${at}` : ""}. The app wasn’t running.`;
+  if (/net::ERR_NAME_NOT_RESOLVED|ENOTFOUND|getaddrinfo/i.test(r)) return host ? `No site is at ${host}. Check the address.` : "No site is at that address. Check the address.";
+  if (/net::ERR_INTERNET_DISCONNECTED/i.test(r)) return "This computer isn’t online, so the page couldn’t open.";
+  if (/net::ERR_CERT_|ERR_SSL_|SSL_ERROR|certificate/i.test(r)) return `${host ? `${host}’s` : "The site’s"} security certificate isn’t valid, so the browser wouldn’t open it.`;
+  if (/net::ERR_CONNECTION_(?:RESET|CLOSED|TIMED_OUT)|net::ERR_TIMED_OUT|ETIMEDOUT|ECONNRESET/i.test(r)) return `${host ?? "The app"} stopped answering before the page opened.`;
+  if (/net::ERR_EMPTY_RESPONSE/i.test(r)) return `${host ?? "The app"} answered with nothing, so the page couldn’t open.`;
+  if (/net::ERR_ABORTED/i.test(r)) return "The page stopped loading before it finished: the app went to another page or cancelled it.";
+  if (/net::ERR_TOO_MANY_REDIRECTS/i.test(r)) return "The page kept sending the browser somewhere else, so it never opened.";
+  // The browser itself
+  if (/(?:page|target) crashed|Page crashed/i.test(r)) return "The page crashed in the browser.";
+  if (/Target (?:page, context or browser|closed)|has been closed|Browser closed/i.test(r)) return "The browser closed before this step finished.";
+  // What the step waited for or pressed
+  if (/strict mode violation/i.test(r)) {
+    const n = /resolved to (\d+) elements/.exec(all);
+    return `More than one ${looked ? `${looked}` : "thing on the page"} matched${n ? ` (${n[1]} of them)` : ""}, so Retake didn’t guess which to use.`;
+  }
+  let m = /^page\.goto: Timeout (\d+)ms exceeded/i.exec(r);
+  if (m) return `The page didn’t finish loading within ${secs(m[1])}.`;
+  m = /^(?:page|locator|frame|elementHandle)\.\w+: Timeout (\d+)ms exceeded\.?/i.exec(r);
+  if (m) return `${looked ? cap(looked) : "What this step waits for"} didn’t appear within ${secs(m[1])}.`;
+  m = /^Timeout (\d+)ms exceeded\.?/i.exec(r);
+  if (m) return `This step didn’t finish within ${secs(m[1])}.`;
+  m = /^the journey took longer than (\d+) minutes?$/i.exec(r);
+  if (m) return `The whole test took longer than ${m[1]} minutes, so it was stopped.`;
+  // Anything else: its own words, without the tool's name in front or a browser code in it.
+  return r.replace(/^(?:page|locator|frame|elementHandle|browser|browserContext|context|apiRequest)\.\w+:\s*/i, "")
+    .replace(/\s*net::ERR_[A-Z_]+/g, " the browser couldn’t load the page").replace(/\s+/g, " ").trim();
+}

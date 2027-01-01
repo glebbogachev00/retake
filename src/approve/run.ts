@@ -15,6 +15,7 @@
  * Runs are short: at most RUN_STEPS steps and RUN_SECONDS of recording. One that fails (a step not found, the app not
  * up, too long) is never added as a broken video: it throws, in plain words, and nothing is laid out.
  */
+import { plainError as plainBrowserError } from "../plain-error.js";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -214,14 +215,11 @@ export function runManifest(run: CheckedRun): Manifest {
   });
 }
 
-/** A Playwright error, as a person reads it. */
+/** A Playwright error, as a person reads it (src/plain-error.ts), with what the step looked for when it had one. */
 function plainError(e: string, step?: Step): string {
-  const first = e.split("\n")[0].replace(/^\w+(\.\w+)*:\s*/, "").trim();
   const target = step && "selector" in step && step.selector ? step.selector : step && "to" in step && typeof step.to === "string" ? step.to : "";
-  const t = /Timeout (\d+)ms exceeded/.exec(first);
-  if (t) return target ? `nothing matching ${target} was on the page within ${Math.round(Number(t[1]) / 1000)} seconds` : `it did not finish within ${Math.round(Number(t[1]) / 1000)} seconds`;
-  if (/strict mode violation/.test(first)) return `${target || "its selector"} matches more than one thing on the page; make it match one`;
-  return first.slice(0, 160);
+  const said = plainBrowserError(e, { looked: target ? `“${target}”` : null });
+  return said ? said[0].toLowerCase() + said.slice(1).replace(/\.$/, "") : said;
 }
 
 const describeStep = (st: Step) => {

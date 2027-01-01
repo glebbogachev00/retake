@@ -22,6 +22,8 @@
  *   GET  /out/:name/<file>          artifacts (mp4/gif/png/md)
  */
 import { ONE_MORE_DOWNLOAD, browserPart } from "../browser-home.js";
+import { plainError } from "../plain-error.js";
+const RAW_ERROR = /net::ERR_|\b(?:page|locator|frame)\.\w+: |Timeout \d+ms exceeded|strict mode violation|ECONNREFUSED|ENOTFOUND/;
 import "../self-repair.js";
 import { hasLogin, loginStoreName, saveLogin, siteOf } from "../logins.js";
 import { openHandSignIn, sessionAgeHours, sessionPathFor, type HandSignIn } from "../signin.js";
@@ -93,6 +95,8 @@ type Run = { proc: ChildProcess | null; lines: string[]; done: boolean; code: nu
 
 /** Push a line / stage into a run and to everyone streaming it. */
 function emit(run: Run, line: string) {
+  // A browser's own error in a run's line is said in plain words (src/plain-error.ts); the proof log keeps it raw.
+  if (RAW_ERROR.test(line)) { const k = line.indexOf(" — "); line = k > 0 ? line.slice(0, k + 3) + plainError(line.slice(k + 3)) : line.replace(/^(✗\s*)?(.*)$/, (_m, x: string | undefined, rest: string) => (x ?? "") + plainError(rest)); }
   run.lines.push(line);
   for (const res of run.listeners) res.write(`data: ${JSON.stringify(line)}\n\n`);
 }
@@ -447,7 +451,7 @@ function unreachable(url: string, e: Error): string {
   }
   if (/ERR_NAME_NOT_RESOLVED|ENOTFOUND/.test(m)) return `Could not find ${new URL(url).host}. Check the address.`;
   if (/Timeout/.test(m)) return `${url} did not finish loading in time. Is it up?`;
-  return m.split("\n")[0];
+  return plainError(m);
 }
 
 /** Native folder selection for the local UI. Browsers intentionally hide an

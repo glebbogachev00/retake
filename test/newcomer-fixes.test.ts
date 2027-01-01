@@ -448,7 +448,7 @@ test("the page you send: one outage is one problem in plain words, by the app's 
   const [down] = shownItems(pageOf(shareOf(one)));
   assert.equal(down.title, "a");
   assert.deepEqual([down.pictures.length, down.video], [0, null]);
-  assert.equal(down.steps[0].note, "The app wasn’t running, so the page couldn’t open.");
+  assert.equal(down.steps[0].note, "Nothing answered at shop.test. The app wasn’t running.");
 });
 
 test("the page you send: making it again replaces it at the same link, and says so", () => {

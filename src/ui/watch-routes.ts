@@ -91,6 +91,7 @@ import { adoptStart, projectOrigin, readAttempt, readStart, rememberStart, start
 import { startOffer } from "../appserver.js";
 import { foldCalls, readCalls } from "../activity-log.js";
 import { getItem, mediaPath } from "../approve/store.js";
+import { plainError } from "../plain-error.js";
 import { ONE_MORE_DOWNLOAD, browserPart } from "../browser-home.js";
 
 /** Vandal's last run in a project, read off disk (its own module is a plug-in this one does not load). */
@@ -747,7 +748,7 @@ export function watchRoutes(deps: WatchDeps) {
     const isLive = alive(l) && !meta?.endedAt;
     return {
       id, dir, title: meta?.title ?? l?.title ?? id, startedAt: meta?.startedAt ?? null, endedAt: meta?.endedAt ?? null,
-      video: meta?.video ?? null, problem: meta?.problem ? maskEmails(meta.problem) : null,
+      video: meta?.video ?? null, problem: meta?.problem ? maskEmails(plainError(meta.problem)) : null,
       live: isLive, speed, waiting: !!l?.waiting, hold: !!l?.hold, next: l?.next ?? 0,
       scenario: l?.scenario ?? null, url: l?.url ?? "",
       // What each step did, expected and saw, as shown: e-mail addresses replaced.
