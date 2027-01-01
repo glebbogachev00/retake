@@ -80,7 +80,7 @@ import { fixOf } from "../watch/share.js";
 import type { Snapshot } from "../watch/compare.js";
 import { aboutTime, chapterOf, checkedLine, declaredChapters, nextTryName, readsFirst, runOrder, videoSeconds, watchSeconds } from "../watch/run.js";
 import { readSchedule } from "../schedule.js";
-import { changedBoxes, tellStory } from "../watch/story.js";
+import { changedBoxes, fewMarks, tellStory } from "../watch/story.js";
 import { waitingCount } from "./approve-routes.js";
 import { KIND_WORDS, NOTHING, cropOf, dismiss, homeSession, markedCrop, readSpotState, requestNote, sendAllSpotted, sentAllLine, spotProjectCached, spottedLine, writeSpotState, type Finding } from "../watch/spotted.js";
 import { groupByApp, nightlyOnlyLine, outcomeWords, ranLine, readLastRun, readProgress } from "../watch/deploys.js";
@@ -258,7 +258,7 @@ function markOf(last: RunRecord | null, baseline: Baseline | null): Mark | null 
     const st = c ? steps.find((x) => x.n === c.n) : undefined;
     if (!c || !st) return null;
     const after = snaps.find((x) => x.n === c.n && x.shot === c.after) ?? snaps.find((x) => x.n === c.n);
-    return { n: c.n, t: st.t, tEnd: st.tEnd, kind: "chg", words: full(describeChange(c)), boxes: changedBoxes(after, c).slice(0, 3), lines: linesOf(after) };
+    return { n: c.n, t: st.t, tEnd: st.tEnd, kind: "chg", words: full(describeChange(c)), boxes: fewMarks(changedBoxes(after, c)).boxes, lines: linesOf(after) };
   }
   const f = steps.find((x) => x.result === "fail");
   if (!f) return null;
@@ -286,7 +286,7 @@ function markOf(last: RunRecord | null, baseline: Baseline | null): Mark | null 
     });
     if (best >= 0) about = [boxOf(after, best)!];
   }
-  return { n: f.n, t: f.t, tEnd: f.tEnd, kind: "fail", words: full(p.broke || "It broke here."), boxes: gone.length ? gone : about, lines: linesOf(after) };
+  return { n: f.n, t: f.t, tEnd: f.tEnd, kind: "fail", words: full(p.broke || "It broke here."), boxes: fewMarks(gone.length ? gone : about).boxes, lines: linesOf(after) };
 }
 
 /** A picture's size, read from its header: PNG or JPEG. */
@@ -310,14 +310,19 @@ function picSize(file: string): { width: number; height: number } | null {
 }
 type Box = { x: number; y: number; width: number; height: number };
 /** A row's picture: a real frame from the run, and the frames nearest it to fall back on if it will not load. */
-export type Pic = { src: string; width: number; height: number; boxes: Box[]; mark: "fail" | "changed" | null; alts?: string[] };
+export type Pic = { src: string; width: number; height: number; boxes: Box[]; mark: "fail" | "changed" | null; alts?: string[];
+  /** Changes on it left unmarked, past the one or two drawn (fewMarks). */
+  more?: number };
 const frameOk = (dir: string, rel: string | null | undefined): rel is string => !!rel && !rel.startsWith(".") && /^(?:shots\/|snapshots\/)?[A-Za-z0-9._-]+$/.test(rel) && fs.existsSync(path.join(dir, rel));
 /** The frames of a session that exist, nearest to step `n` first (an earlier one before a later one at the same distance). */
 function nearestFrames(dir: string, steps: { n: number; screenshot: string | null }[], n: number): string[] {
   return steps.filter((s) => frameOk(dir, s.screenshot)).sort((a, b) => Math.abs(a.n - n) - Math.abs(b.n - n) || a.n - b.n).map((s) => s.screenshot!);
 }
-const picOf = (dir: string, id: string, rel: string, rest: string[], boxes: Box[], mark: Pic["mark"]): Pic => ({
-  src: `/watch-files/${id}/${rel}`, ...(picSize(path.join(dir, rel)) ?? { width: 1280, height: 800 }), boxes, mark,
+const picOf = (dir: string, id: string, rel: string, rest: string[], boxes0: Box[], mark: Pic["mark"]): Pic => ({
+  // One outline round what overlaps, the one or two that matter, never a stack (fewMarks).
+  // (up to four here; the window draws at most two, merged again at the size it shows them)
+  ...(() => { const f = fewMarks(boxes0, 4); return { boxes: f.boxes, ...(f.more ? { more: f.more } : {}) }; })(),
+  src: `/watch-files/${id}/${rel}`, ...(picSize(path.join(dir, rel)) ?? { width: 1280, height: 800 }), mark,
   alts: rest.filter((r) => r !== rel).slice(0, 3).map((r) => `/watch-files/${id}/${r}`),
 });
 /** A real frame of a session: the step that failed, else where the test landed (its last step's screen
@@ -565,7 +570,9 @@ export function watchRoutes(deps: WatchDeps) {
     if (outage) for (const x of run) if (outage.names.includes(x.name)) {
       const good = readRuns(deps.root, x.name).filter((r) => r.status !== "failed" && r.dir && fs.existsSync(path.join(r.dir, "journey.json"))).at(-1);
       const rec = good ? readJsonFile<RunRecord>(path.join(good.dir, "journey.json")) : null;
-      (x as typeof x & { lastGood?: Pic | null }).lastGood = rec ? journeyPic(rec) : null;
+      // Nothing was compared this time, so nothing is marked on it: the picture only, dimmed.
+      const pic = rec ? journeyPic(rec) : null;
+      (x as typeof x & { lastGood?: Pic | null }).lastGood = pic ? { ...pic, boxes: [], mark: null, more: undefined } : null;
     }
     const order = run.map((x) => ({ name: x.name, href: x.status === "failed" || x.status === "changed" ? `/watch/j/${x.name}` : x.session ? `/watch/${x.session}` : `/watch/j/${x.name}`, loud: x.status === "failed" || x.status === "changed" }));
     const seconds = run.reduce((a, x) => a + x.seconds, 0);

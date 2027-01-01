@@ -105,6 +105,18 @@ export const LAYOUT_FAULTS = String.raw`(kind) => {
   const rail = document.querySelector('.place');
   if (rail && shown(rail) && rail.querySelectorAll('button').length <= 8) { const r = rail.getBoundingClientRect(); if (Math.abs((r.left + r.right) / 2 - (colL + colR) / 2) > 2) out.push('rail not centred: ' + Math.round(r.left) + '–' + Math.round(r.right)); }
   if (rail && shown(rail)) out.push(...(${RAIL_FAULTS})(rail));
+  // change marks on one picture never overlap (2 Jan: four or five stacked on a card), and a test that was not
+  // checked carries none: nothing was compared, so nothing changed
+  const pics = new Set([...document.querySelectorAll('.rm-mark')].filter(shown).map((m) => m.parentElement));
+  for (const host of pics) {
+    const ms = [...host.children].filter((m) => m.classList.contains('rm-mark') && shown(m)).map((m) => m.getBoundingClientRect());
+    for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
+      const a = ms[i], b = ms[j];
+      if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) out.push('two marks overlap in one picture (' + (host.closest('[data-journey]') ? host.closest('[data-journey]').dataset.journey : host.className) + ')');
+    }
+    if (ms.length > 2) out.push('more than two marks on one picture (' + ms.length + ')');
+  }
+  for (const c of document.querySelectorAll('[data-status="not-checked"]')) if ([...c.querySelectorAll('.rm-mark, .bx')].some(shown)) out.push('a mark on a test that was not checked: ' + (c.dataset.journey || ''));
   return out;
 }`;
 

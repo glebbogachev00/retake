@@ -1441,10 +1441,29 @@ function runSpan(R, startedAt) {
 }
 
 // ---------- pieces: a picture on every row, the marks, a request's steps ----------
+/** The marks a picture shows, as drawn at its size (2 Jan: boxes stacked and nested on a card): what overlaps or
+    comes closer than two marks' room once drawn (`near`, a share of the picture) is one outline round both, and
+    at most two are drawn. The server has merged them already at full size (story.ts fewMarks); this is the same
+    rule at the size the picture is shown. */
+function fewBoxes(boxes, near, cap = 2) {
+  let xs = (boxes || []).filter(b => b && b.width > 0 && b.height > 0).map(b => ({ ...b }));
+  const touch = (a, b) => a.x - near < b.x + b.width && b.x - near < a.x + a.width && a.y - near < b.y + b.height && b.y - near < a.y + a.height;
+  for (let merged = true; merged;) {
+    merged = false;
+    for (let i = 0; i < xs.length && !merged; i++) for (let j = i + 1; j < xs.length && !merged; j++) if (touch(xs[i], xs[j])) {
+      const a = xs[i], c = xs[j], x = Math.min(a.x, c.x), y = Math.min(a.y, c.y);
+      xs[i] = { x, y, width: Math.max(a.x + a.width, c.x + c.width) - x, height: Math.max(a.y + a.height, c.y + c.height) - y };
+      xs.splice(j, 1); merged = true;
+    }
+  }
+  return xs.slice(0, cap);
+}
 /** A real frame from the run, small, with Retake's boxes where it has them. The picture is cropped
     to the row's 16:10 from the top; the boxes follow the crop. */
 function pv(pic, cls = '', tileKind = 'night') {
   if (!pic || !pic.src) return '';
+  // A card's picture is about 340px wide, a row's about 110: two marks' room (12px) as a share of each.
+  pic = { ...pic, boxes: fewBoxes(pic.boxes, cls === 'big' ? 0.04 : 0.11) };
   const R = 1.6, a = (pic.width || 1280) / (pic.height || 800);
   const box = b => {
     if (a >= R) { const iw = a / R * 100, off = (iw - 100) / 2; return `left:${(b.x * iw - off).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.width * iw).toFixed(2)}%;height:${(b.height * 100).toFixed(2)}%`; }
@@ -1455,6 +1474,7 @@ function pv(pic, cls = '', tileKind = 'night') {
 /** The full frame, with its boxes. */
 function bigShot(pic, alt, cls = 'shot') {
   if (!pic || !pic.src) return '';
+  pic = { ...pic, boxes: fewBoxes(pic.boxes, 0.015) };
   const pct = v => (v * 100).toFixed(2) + '%';
   return `<div class="${cls}"><img src="${esc(pic.src)}" alt="${esc(alt || '')}" data-alt="${esc((pic.alts || []).join(' '))}">${(pic.boxes || []).map(b => `<i class="bx rm-focus rm-mark${pic.mark === 'fail' ? ' broke' : ''}" data-word="${pic.mark === 'fail' ? 'Broke' : 'Changed'}" style="left:${pct(b.x)};top:${pct(b.y)};width:${pct(b.width)};height:${pct(b.height)}"></i>`).join('')}</div>`;
 }

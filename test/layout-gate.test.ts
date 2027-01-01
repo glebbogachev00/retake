@@ -121,7 +121,46 @@ function workspace() {
   // Activity: one line of what the agent did.
   fs.mkdirSync(path.join(root, "outputs", "activity"), { recursive: true });
   fs.writeFileSync(path.join(root, "outputs", "activity", "agent.jsonl"), JSON.stringify({ e: "start", id: "a1", at: "2027-01-01T09:00:00.000Z", tool: "watch", what: "Running Watch", project: "shop" }) + "\n" + JSON.stringify({ e: "end", id: "a1", at: "2027-01-01T09:00:20.000Z", ok: true, line: "Ran Book a room: it passed" }) + "\n");
+  markedProject(root, "capture", "Capture", false);
+  markedProject(root, "board", "Board", true);
   return root;
+}
+
+/** A project whose tests' last runs changed, each line of a card marked on its own (2 Jan: nested boxes stacked on
+    one spot on every card); `down`: then its app was not running, so its cards show that last picture, not checked. */
+function markedProject(root: string, id: string, name: string, down: boolean) {
+  const W = 1280, H = 800;
+  const proj = path.join(root, "watch", id); fs.mkdirSync(proj, { recursive: true });
+  fs.writeFileSync(path.join(proj, "project.json"), JSON.stringify({ name }));
+  const d = new Uint8Array(W * H * 4);
+  const fill = (x: number, y: number, w: number, h: number, c: number[]) => { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) d.set([...c, 255], (yy * W + xx) * 4); };
+  fill(0, 0, W, H, [247, 246, 241]); fill(60, 110, 360, 620, [236, 234, 226]); fill(80, 130, 150, 22, [60, 60, 60]);
+  fill(80, 180, 320, 110, [255, 255, 255]); fill(100, 200, 260, 14, [70, 70, 70]); fill(100, 224, 200, 14, [70, 70, 70]); fill(300, 650, 100, 36, [45, 90, 60]);
+  const png = encodePng({ width: W, height: H, data: d });
+  const sh = (x: number, y: number, w: number, h: number) => ({ x: x / W, y: y / H, width: w / W, height: h / H });
+  const lines: [string, Bx][] = [["UNSORTED 11", sh(80, 130, 150, 22)], ["call the printer people about the broken tray", sh(100, 200, 260, 14)], ["tomorrow", sh(100, 224, 200, 14)],
+    ["call the printer people", sh(80, 180, 320, 110)], ["Sort now", sh(300, 650, 100, 36)], ["Sort now again", sh(296, 646, 108, 44)]];
+  let t = Date.parse("2026-12-31T09:00:00.000Z");
+  for (const [n, title] of [["undo-a-capture", "Undo a capture"], ["search-the-board", "Search the board"]]) {
+    const journey = `${id}-${n}`;
+    fs.writeFileSync(path.join(proj, `${journey}.mjs`), `export const title = ${JSON.stringify(title)};\nexport const url = "http://127.0.0.1:9/";\nexport default async () => {};\n`);
+    const at = new Date(t += 60_000).toISOString(), sid = `${journey}-good`, dir = path.join(root, "outputs", "watch", sid);
+    fs.mkdirSync(path.join(dir, "snapshots"), { recursive: true }); fs.writeFileSync(path.join(dir, "snapshots", "step-01.png"), png);
+    writeSteps(dir, [{ n: 1, scenario: null, intent: "Open the board", expect: "", result: "pass", note: "", startedAt: at, endedAt: at, t: 0, tEnd: 900, url: "http://127.0.0.1:9/", screenshot: "snapshots/step-01.png" }] as StepRecord[]);
+    fs.writeFileSync(path.join(dir, "snapshots.json"), JSON.stringify([{ n: 1, scenario: null, intent: "Open the board", result: "pass", url: "http://127.0.0.1:9/", text: lines.map((l) => l[0]), shot: "snapshots/step-01.png", masks: [], width: W, height: H, t: 0, tEnd: 900, items: lines.map((l) => ({ box: l[1] })), view: { width: W, height: H } }]));
+    writeMeta(dir, { id: sid, title, startedAt: at, endedAt: at, video: null, journey: `${journey}.mjs` });
+    const rec = { journey, title, at, session: sid, dir, status: "changed", scheduled: false, error: null, steps: 1,
+      changes: [{ n: 1, scenario: null, intent: "Open the board", kinds: ["text"], text: { added: lines.map((l) => l[0]), removed: [] }, before: null, after: "snapshots/step-01.png", t: 0 }] } as unknown as RunRecord;
+    fs.writeFileSync(path.join(dir, "journey.json"), JSON.stringify(rec));
+    writeRun(root, rec);
+    if (!down) continue;
+    const at2 = new Date(t += 60_000).toISOString(), sid2 = `${journey}-down`, dir2 = path.join(root, "outputs", "watch", sid2);
+    fs.mkdirSync(dir2, { recursive: true });
+    const error = "The app wasn’t running at http://127.0.0.1:9, so this test was not checked.";
+    writeMeta(dir2, { id: sid2, title, startedAt: at2, endedAt: at2, video: null, problem: error, journey: `${journey}.mjs` });
+    writeSteps(dir2, []); fs.writeFileSync(path.join(dir2, "snapshots.json"), "[]");
+    writeRun(root, { journey, title, at: at2, session: sid2, dir: dir2, status: "failed", scheduled: false, error, steps: 0, changes: [], notChecked: true } as unknown as RunRecord);
+  }
 }
 
 test("every page keeps to one column, no text is squeezed, no dead gaps, the rail centred, every mark on its mark", { timeout: 300_000 }, async () => {
@@ -141,6 +180,8 @@ test("every page keeps to one column, no text is squeezed, no dead gaps, the rai
       ["Screening", `${U}/watch/screening`, "wide"], ["Prototype", `${U}/prototype`, "wide"],
       ["Activity", `${U}/watch/activity?project=shop`, "narrow"], ["Add an app", `${U}/watch/add`, "narrow"], ["Show's first demo", `${U}/demos`, "narrow"], ["Paste a link", `${U}/watch/loose`, "narrow"],
       ["Vandal before a go", `${U}/watch/vandal?project=shop`, "narrow"],
+      // cards whose pictures carry marks: merged, at most two, never overlapping; none on a test not checked
+      ["a project that changed", `${U}/watch?project=capture`, "wide"], ["a project not checked", `${U}/watch?project=board`, "wide"],
       ["a fix page", "file://" + path.join(fix.dir, "index.html"), "wide"], ["a run you send", "file://" + share, "wide"],
     ];
     const faults: string[] = [];
@@ -151,6 +192,9 @@ test("every page keeps to one column, no text is squeezed, no dead gaps, the rai
         await p.goto(url); await sleep(1500);
         const f = (await p.evaluate(`(${FAULTS})(${JSON.stringify(w < 600 ? "phone" : kind)})`)) as string[];
         faults.push(...f.map((x) => `${name} at ${w}${scheme === "light" ? " light" : ""}: ${x}`));
+        // the two mark pages really show what they are about
+        if (name === "a project that changed" && !(await p.locator(".tcard .rm-mark").count())) faults.push(`${name} at ${w}: no marks drawn`);
+        if (name === "a project not checked" && !(await p.locator('.tcard[data-status="not-checked"]').count())) faults.push(`${name} at ${w}: no card says not checked`);
         await p.close();
       }
       // Vandal's marks: the card that broke, and the press in its tight banner (the ring inside it, room even)
