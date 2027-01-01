@@ -37,7 +37,7 @@ import { PRESETS } from "../presets.js";
 import { draftManifest, loadDotenv, pickProvider, proposeEdits, providerStatus, scout, suggestIdeas, type Scout } from "../describe.js";
 import { applyEdits, receiptsFor } from "../edits.js";
 import { dryRun } from "../dryrun.js";
-import { startOperator, getSession, addPending, answerPending, markDone, stopSession, liveSessions } from "../operator/run.js";
+import { startOperator, getSession, addPending, answerPending, markDone, stopSession, liveSessions, signedInSoon } from "../operator/run.js";
 import { ffmpegBin, gifskiBin, makeGif } from "../render.js";
 import { restorePrevious, type Take } from "../record.js";
 import { digest } from "../digest.js";
@@ -1255,6 +1255,8 @@ export function serve(port: number) {
         const prov = pickProvider();
         const which = prov?.name === "codex" ? "codex" : prov?.name === "claude-code" ? "claude-code" : null;
         if (!which) return json(res, 400, { error: "The operator needs Claude Code or Codex (Settings). With another model, use “Take it from here” — same result, fixed steps." });
+        // Not signed in: said now, as the sign-in it needs, rather than after the window has said the draft is being made.
+        if (!(await signedInSoon(which))) return json(res, 200, { signIn: which });
         const ui = `http://localhost:${(req.socket.localPort as number) || 4310}`;
         const project = b.project ? b.project.replace(/^~/, os.homedir()).trim() : undefined;
         const app = typeof b.app === "string" && /^[\w .&'()-]{1,80}$/.test(b.app.trim()) ? b.app.trim() : undefined;

@@ -551,6 +551,35 @@ test("an expired agent sign-in is one button, and the draft starts again by itse
   await p.close();
 });
 
+test("an agent that is not signed in is asked to sign in first, never told the draft is being made", async () => {
+  const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errs: string[] = [];
+  p.on("pageerror", (e) => errs.push(String(e)));
+  const seen: string[] = [];
+  await p.route("**/api/demos", async (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  await p.route("**/api/brand", async (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ name: "example", brand: null }) }));
+  await p.route("**/api/operator", async (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ signIn: "claude-code" }) }));
+  await p.goto(`http://127.0.0.1:${PORT}/demos`, { waitUntil: "networkidle" });
+  await p.exposeFunction("__seen", (t: string) => { seen.push(t); });
+  await p.evaluate(() => new MutationObserver(() => (window as unknown as { __seen: (t: string) => void }).__seen(document.getElementById("onboarding")?.innerText || "")).observe(document.getElementById("onboarding")!, { childList: true, subtree: true, characterData: true }));
+  await p.locator("#onboard-url").fill("https://example.com");
+  await p.locator("#onboard-next").click();
+  await p.waitForFunction(() => /could not be read/.test(document.getElementById("brand-lead")?.textContent || ""));
+  await p.locator("#onboard-next").click();
+  await p.locator("#onboard-describe").fill("Show a visitor creating the first project");
+  await p.locator("#onboard-next").click();
+  await p.locator("#onboard-next").click();
+  await p.locator("#onboard-submit").click();
+  await p.locator("[data-signin]").waitFor();
+  assert.match(await p.locator("#onboarding").innerText(), /Sign in to Claude Code/);
+  assert.ok(!seen.some((t) => /making the first draft/i.test(t)), "never said the draft was being made");
+  // the card is centred on the page
+  const box = (await p.locator(".ob-card").boundingBox())!;
+  assert.ok(Math.abs(box.x + box.width / 2 - 720) <= 2, `the card is centred: ${box.x}–${box.x + box.width}`);
+  assert.deepEqual(errs, []);
+  await p.close();
+});
+
 test("a failed first draft retries without asking for the request again", async () => {
   const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errs: string[] = [];

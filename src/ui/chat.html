@@ -534,6 +534,8 @@
   .demo.on .fr-pic { box-shadow:0 0 0 2px var(--film-ink); }
   .demo .nm { color:var(--film-ink); font-weight:650; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.3; }
   .demo small, .demo .busy { color:var(--film-muted); font:500 10px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+  /* what a take is doing goes on its own line under the name, so the name is never squeezed to "B…" beside it */
+  .demo .busy { order:9; flex:0 0 100%; background:none; padding:0; border-radius:0; }
   .demo .zap { color:var(--film-muted); }
   .demo .pick { position:absolute; top:22px; left:36px; z-index:2; }
   /* the take: its verdict stamped, its name bold, its specs under it; the moves beside them */
@@ -1153,6 +1155,8 @@ async function submitOnboarding() {
   try {
     saveOnboarding();
     const started = await api('/api/operator', { method:'POST', body:JSON.stringify({ url:onboardingState.app ? undefined : onboardingState.url, app:onboardingState.app || undefined, describe:onboardingState.describe, narration:onboardingState.voice }) });
+    // The agent is not signed in: its sign-in first, never a card that says the draft is being made.
+    if (started?.signIn) { onboardingSubmitted = true; creating = true; finishOnboardingOperator({ code: 1, signIn: started.signIn }); return; }
     if (!started?.id) throw new Error('Retake did not return an operator session. Try again.');
     onboardingSubmitted = true;
     creating = true;
