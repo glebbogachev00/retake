@@ -47,8 +47,9 @@ export type BrowserPart = "shell" | "full";
     browser downloads 187 MB and takes 376 MB. Every message quotes these. */
 export const BROWSER_SIZES = { shell: { download: 100, disk: 220 }, full: { download: 190, disk: 380 } } as const;
 
-/** Said once, before the first download. */
-export const FIRST_DOWNLOAD = `Getting a browser ready: a one-time download of about ${BROWSER_SIZES.shell.download} MB (${BROWSER_SIZES.shell.disk} MB on disk). It takes a minute or so.`;
+/** Said once, before the first download. It names the part, so "one more download" later, for the browser that
+    opens for you, does not read as a broken promise. */
+export const FIRST_DOWNLOAD = `Getting the browser Retake records with: a one-time download of about ${BROWSER_SIZES.shell.download} MB (${BROWSER_SIZES.shell.disk} MB on disk). It takes a minute or so.`;
 
 /** Said once, the first time a window the person uses opens (signing in by hand, Try it
     yourself, Prototype's own window): one name for it everywhere, and the size never breaks

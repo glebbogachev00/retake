@@ -440,7 +440,7 @@
     .ob-lead { margin-bottom:20px; }
     .voice-grid { grid-template-columns:1fr; }
     .voice-card { min-height:0; padding:14px; }
-    .ob-actions { position:sticky; bottom:0; padding:10px 0 4px; background:var(--card); box-shadow:0 -14px 14px -14px rgba(24,28,24,.22); }
+    .ob-actions { position:sticky; bottom:0; padding:10px 0 4px; background:var(--card); }
   }
   /* The routine panel. These settings decided what every recording looked and
      sounded like while living only in a JSON file and an agent's tool call —
@@ -1098,7 +1098,7 @@ function finishOnboardingOperator(data) {
   }
   if (data?.signIn) {
     const agent = data.signIn === 'codex' ? 'Codex' : 'Claude Code';
-    card.innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">↻</div><h2>${agent} isn’t signed in yet</h2><p class="ob-lead">Your first draft is made by ${agent}, and it isn’t signed in on this Mac. Sign in on its own page — Retake never sees your password — and the draft starts again.</p><p class="ob-operator-status" data-signin-status></p><button class="ob-retry" data-signin type="button">Sign in to ${agent}</button><p><button class="linkish" data-signin-back type="button">Back</button></p></div>`;
+    card.innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">↻</div><h2>${agent} isn’t signed in yet</h2><p class="ob-lead">Your first draft is made by ${agent}, and it isn’t signed in on this Mac. The button opens ${agent}’s own sign-in page in your browser; Retake never sees your password. Once you are in, the draft starts again by itself.</p><p class="ob-operator-status" data-signin-status></p><button class="ob-retry" data-signin type="button">Sign in to ${agent}</button><p><button class="linkish" data-signin-back type="button">Back</button></p></div>`;
     // A way out: back to what was being made, every answer kept.
     card.querySelector('[data-signin-back]').onclick = () => retry(false);
     const btn = card.querySelector('[data-signin]');

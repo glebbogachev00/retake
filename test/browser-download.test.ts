@@ -86,7 +86,7 @@ test("a download that fails says so in plain words, with no command to type", as
 });
 
 test("every line about the download quotes the same measured sizes", () => {
-  assert.equal(FIRST_DOWNLOAD, `Getting a browser ready: a one-time download of about 100 MB (220 MB on disk). It takes a minute or so.`);
+  assert.equal(FIRST_DOWNLOAD, `Getting the browser Retake records with: a one-time download of about 100 MB (220 MB on disk). It takes a minute or so.`);
   assert.match(ONE_MORE_DOWNLOAD, /about\u00a0190\u00a0MB\./, "about 190 MB, kept on one line");
   // One name for the full browser, wherever it is said.
   assert.ok(ONE_MORE_DOWNLOAD.includes(PART_NAMES.full));

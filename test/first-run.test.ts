@@ -76,7 +76,7 @@ test("a first run with no browser fetches only the one recording needs, and says
     port: 47820 + Math.floor(Math.random() * 100),
   }, path.join(tmp, "x"), path.join(tmp, "Retake"));
   assert.equal(installs, 1);
-  assert.equal(said[0], "Getting a browser ready: a one-time download of about 100 MB (220 MB on disk). It takes a minute or so. The window opens when it is done.");
+  assert.equal(said[0], "Getting the browser Retake records with: a one-time download of about 100 MB (220 MB on disk). It takes a minute or so. The window opens when it is done.");
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
