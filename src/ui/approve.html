@@ -578,7 +578,25 @@ function decidedHtml() {
 /** On a laptop, the item's first row of pictures is sized to the room left above the choices, so the whole still
     is in view the moment an item opens (each opens full size with a click). The row keeps every picture's shape:
     only its width is held in. Never smaller than about 40% of the window's height. */
+/** The slider's arrows sit at the middle of the part of its stage that is in view, between the header and the
+    choices: on a laptop's first view the stage runs on under "Your call", and its middle would put them half under it.
+    Scrolled to the pictures, that is the stage's own middle, as it always was. */
+function placeArrows() {
+  const top = document.querySelector('.rt-top'), bar = document.getElementById('bar');
+  for (const st of app.querySelectorAll('.slider .stage')) {
+    const sl = st.querySelectorAll(':scope > .sl');
+    if (!sl.length) continue;
+    const r = st.getBoundingClientRect(), half = sl[0].offsetHeight / 2 || 22, room = 10;
+    const lo = Math.max(r.top, top ? top.getBoundingClientRect().bottom : 0), hi = Math.min(r.bottom, bar ? bar.getBoundingClientRect().top : innerHeight);
+    const y = hi - lo >= 2 * (half + room) ? (lo + hi) / 2 - r.top : r.height / 2;
+    const at = Math.round(Math.max(half + room, Math.min(r.height - half - room, y)));
+    for (const b of sl) b.style.top = at + 'px';
+  }
+}
+addEventListener('scroll', () => requestAnimationFrame(placeArrows), { passive: true });
+
 function fit() {
+  requestAnimationFrame(placeArrows);
   // The stage: as tall as the room above the choices at a laptop's width (never under 40% of the window), and no taller
   // than its widest picture needs at the column's width; on a phone, up to 70% of the screen.
   const st = app.querySelector('#item .sec .slider .stage');

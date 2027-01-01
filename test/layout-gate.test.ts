@@ -101,6 +101,8 @@ function workspace() {
   runOf("book-2", "2026-12-31T10:00:00.000Z", true);
   // Screening: six things waiting, each with a picture.
   const pic = path.join(root, "pic.png"); fs.writeFileSync(pic, page(true).png);
+  // The first has two pictures: a slider, with its arrows.
+  addItem(root, { title: "Two pictures", short: "Two", what: "Two pictures: a laptop still and another, one at a time in the slider, with its arrows.", look: ["What to look at"], media: [{ path: pic, caption: "the first" }, { path: pic, caption: "the second" }] }, new Date(Date.UTC(2027, 0, 1, 8, 59)));
   for (const [i, t] of ["A new look", "Every action shown", "Film", "Sessions", "Vandal", "Activity"].entries())
     addItem(root, { title: t, short: t.split(" ")[0], what: `${t}: what changed, in one plain sentence that is long enough to wrap on a phone and show its lines.`, look: ["What to look at"], media: [{ path: pic, caption: `${t}, on a laptop` }] }, new Date(Date.UTC(2027, 0, 1, 9, i)));
   // Vandal: one go, done, that broke once; its Before has the press in a tight banner.
@@ -252,6 +254,21 @@ test("every page keeps to one column, no text is squeezed, no dead gaps, the rai
         faults.push(...f.map((x) => `fix page marks at ${w} ${scheme}: ${x}`));
         await p.close();
       }
+    }
+    // Screening on a laptop, as it first opens and scrolled a little: nothing sits under "Your call" (2 Jan: the
+    // slider's arrows started half under it at 1440 × 900).
+    for (const [w, h] of [[1440, 900], [1280, 800]] as const) {
+      const p = await browser.newPage({ viewport: { width: w, height: h } });
+      await p.goto(`${U}/watch/screening`); await p.waitForSelector(".slider .sl"); await sleep(1500);
+      for (const by of [0, 120, 400]) {
+        await p.evaluate((y) => scrollTo(0, y), by); await sleep(300);
+        const under = await p.evaluate(() => {
+          const bar = document.getElementById("bar")!.getBoundingClientRect();
+          return [...document.querySelectorAll(".slider .sl")].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.bottom > bar.top && r.top < bar.bottom && r.top < innerHeight).map((r) => `${Math.round(r.top)}–${Math.round(r.bottom)} against ${Math.round(bar.top)}`);
+        });
+        faults.push(...under.map((x) => `Screening at ${w} × ${h}, scrolled ${by}: an arrow under "Your call" (${x})`));
+      }
+      await p.close();
     }
     assert.deepEqual(faults, [], faults.join("\n"));
   } finally {
