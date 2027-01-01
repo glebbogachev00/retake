@@ -137,30 +137,31 @@ test("every page keeps to one column, no text is squeezed, no dead gaps, the rai
       ["a fix page", "file://" + path.join(fix.dir, "index.html"), "wide"], ["a run you send", "file://" + share, "wide"],
     ];
     const faults: string[] = [];
-    for (const w of [1440, 1920, 390]) {
+    // dark at every width, then light
+    for (const [w, scheme] of [[1440, "dark"], [1920, "dark"], [390, "dark"], [1440, "light"], [390, "light"]] as const) {
       for (const [name, url, kind] of pages) {
-        const p: Page = await browser.newPage({ viewport: { width: w, height: w < 600 ? 844 : 900 }, colorScheme: "dark" });
+        const p: Page = await browser.newPage({ viewport: { width: w, height: w < 600 ? 844 : 900 }, colorScheme: scheme });
         await p.goto(url); await sleep(1500);
         const f = (await p.evaluate(`(${FAULTS})(${JSON.stringify(w < 600 ? "phone" : kind)})`)) as string[];
-        faults.push(...f.map((x) => `${name} at ${w}: ${x}`));
+        faults.push(...f.map((x) => `${name} at ${w}${scheme === "light" ? " light" : ""}: ${x}`));
         await p.close();
       }
       // Vandal's marks: the card that broke, and the press in its tight banner (the ring inside it, room even)
       {
-        const p = await browser.newPage({ viewport: { width: w, height: w < 600 ? 844 : 900 }, colorScheme: "dark" });
+        const p = await browser.newPage({ viewport: { width: w, height: w < 600 ? 844 : 900 }, colorScheme: scheme });
         await p.goto(`${U}/watch/vandal?project=shop`); await sleep(2500);
         const f = (await p.evaluate(`(${MARK_FAULTS})()`)) as string[];
         const n = await p.evaluate(() => document.querySelectorAll(".vd-card .rm-mark").length);
         if (n < 2) faults.push(`Vandal at ${w}: its two marks are not drawn (${n})`);
-        faults.push(...f.map((x) => `Vandal marks at ${w}: ${x}`));
+        faults.push(...f.map((x) => `Vandal marks at ${w} ${scheme}: ${x}`));
         await p.close();
       }
       // the fix page's marks
       {
-        const p = await browser.newPage({ viewport: { width: w, height: w < 600 ? 844 : 900 }, colorScheme: "dark" });
+        const p = await browser.newPage({ viewport: { width: w, height: w < 600 ? 844 : 900 }, colorScheme: scheme });
         await p.goto("file://" + path.join(fix.dir, "index.html")); await sleep(2500);
         const f = (await p.evaluate(`(${MARK_FAULTS})()`)) as string[];
-        faults.push(...f.map((x) => `fix page marks at ${w}: ${x}`));
+        faults.push(...f.map((x) => `fix page marks at ${w} ${scheme}: ${x}`));
         await p.close();
       }
     }

@@ -193,8 +193,12 @@ HTML page shows as a still with Open it live. Before the person sees an item,
 Retake checks it: a first-time look (a model with no context says what the
 screen is and what a first-time person would do; when that contradicts `what`
 the item is marked "Unclear to a first-time look" and `approvals` tells you),
-and whether a still changes something they kept before for the same address and
-width. `ask` adds one question with 2–4 choices, each its own Keep. They go
+whether its layout looks off (each still Retake takes is checked in the page: a
+column off the header's edges, something poking out or scrolling sideways,
+squeezed text, a mark off what it marks; anything found holds the item back
+from the person as "Looks off", and you fix it and lay it out again with the
+same title), and whether a still changes something they kept before for the
+same address and width. `ask` adds one question with 2–4 choices, each its own Keep. They go
 through the items one at a time (Watch shows "Screening · 3 to look at";
 `retake screening` opens it): Keep, Retake it with a note, or Later, then Send.
 Read what they sent with `approvals` (CLI: `retake screening decisions`,

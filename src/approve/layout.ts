@@ -44,7 +44,34 @@ export const LAYOUT_FAULTS = String.raw`(kind) => {
     const lines = Math.max(1, Math.round(r.height / lh));
     const room = (e.parentElement || e).getBoundingClientRect().width;
     if (lines > 1 && t.length / lines < 35 && r.width < room * 0.6) out.push('squeezed: "' + t.slice(0, 40) + '…" ' + Math.round(t.length / lines) + ' characters a line');
+    // a measure past about 70ch is hard to read
+    if (lines > 1 && t.length / lines > 100) out.push('lines too long: "' + t.slice(0, 40) + '…" ' + Math.round(t.length / lines) + ' characters a line');
+    // centred words in balanced lines: no last line left hanging short under the others
+    if (lines > 1 && st.textAlign === 'center') {
+      const rg = document.createRange(); rg.selectNodeContents(e);
+      const rows = []; for (const q of rg.getClientRects()) { const k = Math.round(q.top); const x = rows.find((w) => Math.abs(w.top - k) < lh / 2); if (x) { x.l = Math.min(x.l, q.left); x.r = Math.max(x.r, q.right); } else rows.push({ top: k, l: q.left, r: q.right }); }
+      rows.sort((p, q) => p.top - q.top);
+      const widths = rows.map((w) => w.r - w.l), last = widths.at(-1), most = Math.max(...widths);
+      if (rows.length > 1 && last < most * 0.4) out.push('centred words not balanced: "' + t.slice(0, 40) + '…" ends on a line ' + Math.round(last) + 'px wide under ' + Math.round(most));
+    }
   }
+  // the moves under a centred title sit centred too: a lone row of two or three buttons off to one side reads as lopsided
+  const h1 = document.querySelector('h1');
+  if (ours && h1 && shown(h1) && getComputedStyle(h1).textAlign === 'center') {
+    for (const row of document.body.querySelectorAll('.actions, .vd-moves, .btns, .moves')) {
+      if (skip(row) || !shown(row)) continue;
+      const bs = [...row.querySelectorAll('button, a.rt-btn')].filter(shown);
+      if (!bs.length || bs.length > 3) continue;
+      const l = Math.min(...bs.map((b) => b.getBoundingClientRect().left)), r = Math.max(...bs.map((b) => b.getBoundingClientRect().right));
+      const mid = (colL + colR) / 2;
+      if (Math.abs((l + r) / 2 - mid) > 40) out.push('moves off centre under a centred title: ' + bs.map((b) => (b.textContent || '').trim()).join(' / ') + ' at ' + Math.round(l) + '–' + Math.round(r));
+    }
+  }
+  // a label said twice: the same words in two labels or headings one above the other
+  const labels = [...document.body.querySelectorAll('h1, h2, h3, .rt-label, .vd-part, legend')].filter((e) => !skip(e) && shown(e) && !e.closest('.rm-mark, .zoomer, .vd-frm, .slide'))
+    .map((e) => ({ t: (e.textContent || '').replace(/[\[\]\s]+/g, ' ').trim().toLowerCase(), r: e.getBoundingClientRect() })).filter((x) => x.t.length > 2);
+  for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++)
+    if (labels[i].t === labels[j].t && Math.abs(labels[i].r.top - labels[j].r.top) < 120) out.push('said twice: "' + labels[i].t + '"');
   // dead gaps in the top of the page: between one block and the next below it
   const blocks = !ours ? [] : [...document.querySelectorAll('main > *, #app > *, #app > * > *, main > * > *')].filter((e) => !skip(e) && shown(e)).map((e) => e.getBoundingClientRect()).filter((r) => r.top < 700 && r.height > 4).sort((a, b) => a.top - b.top);
   for (let i = 1; i < blocks.length; i++) {

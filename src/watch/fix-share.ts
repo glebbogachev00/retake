@@ -1402,7 +1402,7 @@ body{--wrap:1200px;--ctrl:44px}
 main{margin:0 auto;width:min(var(--wrap),calc(100% - 48px));padding:clamp(18px,3.2vh,44px) 0 22px}
 .intro{margin-bottom:18px}.intro h1{font-size:clamp(36px,4.35vw,48px);font-weight:640;letter-spacing:-.052em;line-height:1.09;overflow-wrap:anywhere}
 /* a centred top, as in the window (1 Jan): the headline and its line; the player and the runs stay as they are */
-@media(min-width:761px){.intro{text-align:center}.intro .sub{margin-left:auto;margin-right:auto}}
+@media(min-width:761px){.intro{text-align:center}.intro .sub{margin-left:auto;margin-right:auto}main .actions{justify-content:center}}
 .sub{margin-top:10px;font-size:16px;color:var(--muted);max-width:640px}
 .rt-win{border-radius:11px;box-shadow:var(--shadow-sm);overflow:hidden;background:var(--panel)}.rt-win-top{height:40px;padding:0 16px;gap:11px}
 .rt-dots i{width:7px;height:7px}.rt-win-top .rt-label{font-size:11px;letter-spacing:.055em;color:var(--ink);flex:none}
