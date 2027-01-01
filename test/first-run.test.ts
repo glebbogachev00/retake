@@ -56,7 +56,7 @@ test("`retake` with nothing, from a test under npx, prints the help and opens no
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "retake-fr-home-"));
   const tsx = path.resolve("node_modules/.bin/tsx");
   const env = { ...process.env, npm_command: "exec", HOME: home, RETAKE_PORT: String(port), RETAKE_NO_UPDATE: "1", RETAKE_MODEL: "none" };
-  assert.ok(env.NODE_TEST_CONTEXT, "node --test sets this for the test and all it starts");
+  assert.ok((env as NodeJS.ProcessEnv).NODE_TEST_CONTEXT, "node --test sets this for the test and all it starts");
   for (const args of [[], ["https://app.example.com"]]) {
     const r = spawnSync(tsx, [path.resolve("src/cli.ts"), ...args], { cwd: home, env, encoding: "utf8", timeout: 60_000 });
     assert.notEqual(r.signal, "SIGTERM", "it returned on its own, with no window to keep open");
