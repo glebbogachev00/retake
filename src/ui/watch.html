@@ -724,6 +724,8 @@ html[data-run="working"] .home .ins-none { display:none; }
 .home .card .said, .home .card:has(.mk) .said { padding:0; margin-top:12px; }
 .home .card .said:empty { display:none; }
 .home .card #more { align-self:stretch; margin-top:14px; }
+/* Find out how: its buttons give way to the folder's own, so no empty row stands above the field (2 Jan review); the field sits where the buttons did. */
+.home .card #more > .how { margin-top:12px; }
 .home .card .rt-btn { min-height:46px; padding:11px 20px; font-size:14px; border-radius:8px; }
 /* a test's own page offers its move in the same size as the project page's card (2 Jan review: 40px there, 46px here) */
 .col > .fhead + .card .btns .rt-btn { min-height:46px; padding:11px 20px; font-size:14px; border-radius:8px; }
@@ -2284,7 +2286,7 @@ function findHow(J) {
   if (!more || !btns) return;
   holdHome = true;
   const app = J.appName || 'the app', st = (J.outage && J.outage.start) || {};
-  btns.innerHTML = '';
+  btns.innerHTML = ''; btns.hidden = true;
   if (line) line.textContent = `Where is ${app}’s code? Retake looks in its folder for how it starts.`;
   more.innerHTML = `<form class="how" id="howf"><div class="howrow"><input id="howdir" type="text" spellcheck="false" autocomplete="off" placeholder="~/Documents/${esc(app.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}" aria-label="The folder ${esc(app)}’s code is in" value="${esc(st.dir || '')}"><button class="rt-quiet" type="button" id="howpick">Choose…</button></div><div class="btns"><button class="rt-btn go" type="submit" id="howlook">Look in it</button><button class="rt-quiet" type="button" id="howcancel">Cancel</button></div><p class="err" id="howerr"></p></form>`;
   const $ = s => document.getElementById(s), dir = $('howdir'), err = $('howerr');
