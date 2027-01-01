@@ -9,7 +9,7 @@ import fs from "node:fs";
 test("every call from the tools to the window sends the window's token", () => {
   const src = fs.readFileSync("src/operator/tools.ts", "utf8");
   const calls = src.match(/fetch\([^;]*?\)\s*(?:\.then|\.catch|;)/g) ?? [];
-  const toWindow = calls.filter((c) => /\$\{UI\}|fetch\(url,/.test(c));
+  const toWindow = calls.filter((c) => /\$\{(?:UI|uiNow\(\)|ui|base)\}|fetch\(url,/.test(c));
   assert.ok(toWindow.length >= 8, `expected the tools to call the window, found ${toWindow.length}`);
   const bare = toWindow.filter((c) => !c.includes("uiHeaders()"));
   assert.deepEqual(bare, [], "these calls would get a 401 and read it as 'no window'");

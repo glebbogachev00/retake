@@ -64,8 +64,9 @@ test("each step goes to the exact control", async () => {
   await perform(ctx, { action: "fill", selector: "role=textbox", text: "All new" } as never);
   assert.deepEqual(calls(), [
     ["click", { pid: 7, window_id: 70, element_token: "b1" }],
-    // A text area cannot be pressed: a real click at its centre, in screenshot pixels.
-    ["click", { pid: 7, window_id: 70, x: 960, y: 564 }],
+    // A text area cannot be pressed: a real click in screenshot pixels, aimed as every press is
+    // (src/cursor.ts): near its lower right, inside it, so the drawn Gold arrow covers no words.
+    ["click", { pid: 7, window_id: 70, x: 1896, y: 1040 }],
     ["type_text", { pid: 7, window_id: 70, element_token: "t1", text: "Hi" }],
     // Return in a text control is text: it reaches a background window
     // where a key event is refused. Other keys go to that control, never "the app".

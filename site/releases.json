@@ -2,6 +2,21 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.24.1",
+      "date": "2027-01-02",
+      "headline": "One prompt is enough",
+      "notes": [
+        "One prompt is enough: paste one prompt into your coding agent and it sets Retake up, tests your app or records it, and shows you the result. If your app has a login, Retake opens its own sign-in form for your test account, and your agent never sees the password.",
+        "Ask your agent about Retake: your agent knows what Retake does the moment it connects, and answers questions like what it can test or what happens to your data.",
+        "Start your way: paste one command into your terminal to open Retake, or copy the prompt shown beside each main action and give it to your coding agent.",
+        "Smaller first download: about 100 MB the first time instead of nearly 300 MB. The browser you sign in with comes only when you first need it, with a progress bar and a Cancel button.",
+        "One Retake cursor: a gold pointer in every video, replay and test, pressing just beside a button so its words stay readable.",
+        "Recorded runs in Screening: a change you click through comes with a short recording of it working, next to its pictures.",
+        "Clearer when something goes wrong: plain words instead of browser errors, a still that says the app wasn't running instead of a blank replay, and tests that add data no longer say changed when they run again.",
+        "Cleaner screens: one outline per change, one main button per screen, Screening's dots in one line, pictures never cut off, the same spacing on every page, and a new tab icon."
+      ]
+    },
+    {
       "version": "0.24.0",
       "date": "2027-01-01",
       "headline": "Screening, and one new look for all of Retake",

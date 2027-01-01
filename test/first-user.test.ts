@@ -50,7 +50,7 @@ test("names are cut at a word, never mid-word and never on a dash", () => {
 test("report.md: a failure in plain words with the tool's own after it, and the steps that did not run said as not run", () => {
   const md = renderReport({ id: "s", title: "Invoice", startedAt: new Date(2027, 0, 1).toISOString(), endedAt: null, video: null, notRun: [{ n: 6, intent: "Mark as paid again" }, { n: 7, intent: "Reopen" }] },
     [{ n: 5, scenario: null, intent: "Undo", expect: "$70.00 outstanding", result: "fail", note: "page.waitForFunction: Timeout 15000ms exceeded.", startedAt: "", endedAt: null, t: 0, tEnd: null, url: "", screenshot: null } as never], []);
-  assert.match(md, /- fail: Undo — expected: \$70\.00 outstanding — The page didn’t show what this step waits for within 15 seconds\. \(page\.waitForFunction: Timeout 15000ms exceeded\.\)/);
+  assert.match(md, /- fail: Undo — expected: \$70\.00 outstanding — What this step waits for didn’t appear within 15 seconds\. \(page\.waitForFunction: Timeout 15000ms exceeded\.\)/);
   assert.match(md, /## Not run\n\nStep 5 failed, so these steps did not run\. They are not checked this time:\n\n- not run: Mark as paid again\n- not run: Reopen/);
 });
 
