@@ -358,3 +358,14 @@ nav.subnav, .rt-tabs:not([hidden]) { position:relative; }
 .rt-ask .rt-ask-copy:hover { color:var(--ink); text-decoration-color:currentColor; }
 .rt-ask .rt-ask-copy:focus-visible { outline:2px solid var(--amber-ink); outline-offset:2px; border-radius:3px; }
 
+/* ---------- the one more download: its line, how far, and Cancel (brand.js, retakeFetch) ---------- */
+.rt-fetch { max-width:46ch; }
+.rt-fetch-words { margin:0; text-wrap:pretty; }
+.rt-fetch-row { display:flex; align-items:center; gap:12px; margin-top:10px; }
+.rt-fetch-bar { position:relative; flex:1; max-width:240px; height:4px; border-radius:2px; background:var(--line-dark); overflow:hidden; }
+.rt-fetch-bar i { position:absolute; left:0; top:0; bottom:0; border-radius:2px; background:var(--ink); transition:width .6s ease; }
+.rt-fetch-n { min-width:4ch; color:var(--muted); font:500 12px/1 var(--mono); letter-spacing:.02em; white-space:nowrap; }
+.rt-fetch-stop { margin-left:2px; padding:4px 2px; border:0; background:none; color:var(--muted); font:600 13px/1.2 var(--sans); text-decoration:underline; text-decoration-color:var(--line-dark); text-underline-offset:3px; cursor:pointer; }
+.rt-fetch-stop:hover { color:var(--ink); }
+.rt-fetch-stop:focus-visible { outline:2px solid var(--amber-ink); outline-offset:2px; border-radius:3px; }
+@media (prefers-reduced-motion: reduce) { .rt-fetch-bar i { transition:none; } }

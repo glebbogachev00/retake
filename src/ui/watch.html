@@ -3822,15 +3822,20 @@ const TRY_WAIT = ['Opening a browser', 'Getting the test ready', 'Signing you in
 function followTry(out, btn) {
   const quote = t => '“' + t + '”';
   const t0 = Date.now();
-  let waiting = true, fetched = 0;
+  let waiting = true, fetched = 0, stopped = null;
   const plain = text => { if (waiting) { clearTimeout(waitTimer); out.classList.remove('wait'); waiting = false; } out.textContent = text; };
+  // Cancel on the download's line: the test does not open this time, and the line says the download comes next time.
+  out.addEventListener('retake:fetch-stopped', (ev) => { stopped = ev.detail.said; }, { once: true });
   const tick = async () => {
     if (!out.isConnected) { clearTimeout(waitTimer); return; }
     const s = await api('/api/watch/try').catch(() => null);
     if (s && s.open) {
       // The first time, the browser it opens is still downloading: that line, instead of the typing.
-      if (s.fetching && waiting) {
-        clearTimeout(waitTimer); out.classList.remove('wait'); out.textContent = s.fetching; fetched = Date.now();
+      if (s.fetching && waiting && !stopped) {
+        // The line once, with how far it is and Cancel; each second after, only how far.
+        const f = out.querySelector('.rt-fetch');
+        if (f) { retakeFetch.update(f, s.progress); setTimeout(tick, 1000); return; }
+        clearTimeout(waitTimer); out.classList.remove('wait'); out.innerHTML = retakeFetch.html(s.fetching, s.progress); fetched = Date.now();
         // No wider than the sentence it sits under.
         out.style.maxWidth = '560px'; out.style.textWrap = 'balance';
         if (getComputedStyle(out).textAlign === 'center') out.style.marginInline = 'auto';
@@ -3844,6 +3849,7 @@ function followTry(out, btn) {
     }
     btn.disabled = false;
     const t = s && s.tried ? s.tried.map(x => quote(x.title)) : [];
+    if (stopped) { plain(stopped); return; }
     if (waiting && s && !s.open) { plain('The test stopped before its first step.'); return; }
     // Only what the person did is "you tried": a test with nothing to press or type, Retake did by itself.
     const and = xs => xs.length === 1 ? xs[0] : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];

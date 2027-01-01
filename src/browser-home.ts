@@ -107,17 +107,127 @@ export function installChromium(say: (l: string) => void = (l) => process.stderr
   return r.status === 0;
 }
 
-const fetching = new Map<BrowserPart, Promise<boolean>>();
-/** Fetch one part without holding anything else up (the window's server keeps answering). One fetch at a time per part. */
-export function installPart(part: BrowserPart): Promise<boolean> {
+/** A download going on, as any process can read it: which process runs Playwright's installer (its own process
+    group, so stopping it stops the downloader it forks too), when it started, the size Playwright gave for the
+    browser, its own temporary folder (where the download lands before it is unpacked) and how far it said it got.
+    Written beside the browsers by the process that fetches, read by the window's server, which is often another. */
+export type Fetching = { part: BrowserPart; pid: number; startedAt: string; total: number | null; said: number; tmp: string; stopped?: true };
+
+const statusFile = (part: BrowserPart, dir = BROWSERS) => path.join(dir, `.fetching-${part}.json`);
+const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; } };
+function readFetching(part: BrowserPart, dir = BROWSERS): Fetching | null {
+  try { return JSON.parse(fs.readFileSync(statusFile(part, dir), "utf8")) as Fetching; } catch { return null; }
+}
+/** Written by the process that fetches (and by tests, in a folder of their own). */
+export const writeFetching = (f: Fetching, dir = BROWSERS) => { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(statusFile(f.part, dir), JSON.stringify(f)); } catch { /* the download goes on without its line */ } };
+const dropFetching = (part: BrowserPart, dir = BROWSERS) => { try { fs.rmSync(statusFile(part, dir), { force: true }); } catch { /* gone */ } };
+
+/** The size of the largest file in a folder, one level down (the download, in Playwright's own folder inside it). */
+function biggestFile(dir: string): number {
+  let most = 0;
+  const walk = (d: string, depth: number) => {
+    let names: fs.Dirent[] = [];
+    try { names = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const n of names) {
+      const p = path.join(d, n.name);
+      if (n.isDirectory() && depth < 2) walk(p, depth + 1);
+      else if (n.isFile()) { try { most = Math.max(most, fs.statSync(p).size); } catch { /* moved */ } }
+    }
+  };
+  walk(dir, 0);
+  return most;
+}
+
+/** How far a download of this part is, for the line that says it: null when none is going on. `percent` is the bytes
+    on disk against the size Playwright gave (never more than 99 until it is in place), else the last step its
+    installer printed; `placing` once it is downloaded and being unpacked. */
+export function fetchProgress(part: BrowserPart = "full", dir = BROWSERS): { percent: number; placing: boolean } | null {
+  const f = readFetching(part, dir);
+  if (!f || f.stopped) return null;
+  if (!alive(f.pid)) { dropFetching(part, dir); return null; }
+  const got = f.total ? Math.min(1, biggestFile(f.tmp) / f.total) : 0;
+  const percent = Math.max(f.said, Math.floor(got * 100));
+  return { percent: Math.min(99, percent), placing: f.said >= 100 || got >= 1 };
+}
+
+/** Said when the person stops the download: nothing is lost, and it comes again the next time. */
+export const FETCH_STOPPED = "Stopped. The download starts again the next time a window opens for you.";
+/** A launch that did not happen because the person stopped the download. */
+export class FetchStopped extends Error { constructor() { super(FETCH_STOPPED); this.name = "FetchStopped"; } }
+
+/** Stop a download of this part that is going on, whichever process started it: its installer and the downloader
+    it forked are stopped together, and what they left half done goes (the folder it was unpacking into, the partial
+    download), so the next window fetches it again from the start. False when none was going on. */
+export function stopFetch(part: BrowserPart = "full", dir = BROWSERS): boolean {
+  const f = readFetching(part, dir);
+  if (!f || f.stopped || !alive(f.pid)) { if (f && !f.stopped) dropFetching(part, dir); return false; }
+  writeFetching({ ...f, stopped: true }, dir);
+  try { process.kill(-f.pid, "SIGTERM"); } catch { try { process.kill(f.pid, "SIGTERM"); } catch { /* already gone */ } }
+  return true;
+}
+
+/** What a stopped download leaves behind: its temporary folder, and a browser folder it never finished (Playwright
+    writes INSTALLATION_COMPLETE last). A whole browser is never touched. */
+export function tidyStopped(f: Pick<Fetching, "part" | "tmp">, dir = BROWSERS): void {
+  try { fs.rmSync(f.tmp, { recursive: true, force: true }); } catch { /* gone */ }
+  const mine = f.part === "shell" ? /^chromium_headless_shell-\d+$/ : /^chromium-\d+$/;
+  let names: string[] = [];
+  try { names = fs.readdirSync(dir); } catch { return; }
+  for (const n of names) {
+    const d = path.join(dir, n);
+    if ((mine.test(n) || /^ffmpeg-\d+$/.test(n)) && !fs.existsSync(path.join(d, "INSTALLATION_COMPLETE"))) { try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* in use */ } }
+  }
+}
+
+/** One line of Playwright's installer, into how far the download is. Its steps ("|■■■■      |  40% of 187.2 MiB",
+    one a tenth, when its output is not a terminal) are for each file it fetches; the browser is the largest, so a
+    small one beside it (FFmpeg, a megabyte) never sets the size or moves the line back. True when it moved. */
+export function installerSaid(f: Pick<Fetching, "total" | "said">, line: string): boolean {
+  const m = /(\d+)% of ([\d.]+) MiB/.exec(line);
+  if (!m) return false;
+  const total = Math.round(Number(m[2]) * 1024 * 1024);
+  if (f.total && total < f.total * 0.5) return false;
+  if (!f.total || total > f.total * 1.5) { f.total = total; f.said = 0; }
+  f.said = Math.max(f.said, Number(m[1]));
+  return true;
+}
+
+const fetching = new Map<BrowserPart, Promise<boolean | "stopped">>();
+/** Fetch one part without holding anything else up (the window's server keeps answering). One fetch at a time per
+    part. How far it is, is written where any process can read it (fetchProgress), and it can be stopped from any
+    (stopFetch): then this answers "stopped", having tidied what it left. */
+export function installPart(part: BrowserPart): Promise<boolean | "stopped"> {
   const cli = playwrightCli();
   if (!cli) return Promise.resolve(false);
   let p = fetching.get(part);
   if (!p) {
-    p = new Promise<boolean>((done) => {
-      const child = spawn(process.execPath, [cli, ...installArgs(part)], { stdio: "ignore", env: process.env });
-      child.once("error", () => done(false));
-      child.once("exit", (code) => done(code === 0));
+    p = new Promise<boolean | "stopped">((done) => {
+      // Its own temporary folder, so a stopped download leaves nothing in the system's.
+      const tmp = path.join(BROWSERS, `.tmp-${part}-${process.pid}`);
+      try { fs.mkdirSync(tmp, { recursive: true }); } catch { /* Playwright says so */ }
+      const child = spawn(process.execPath, [cli, ...installArgs(part)], { stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, TMPDIR: tmp }, detached: true });
+      const f: Fetching = { part, pid: child.pid ?? 0, startedAt: new Date().toISOString(), total: null, said: 0, tmp };
+      if (child.pid) writeFetching(f);
+      // Playwright's own steps, when its output is not a terminal: "|■■■■      |  40% of 187.2 MiB", a line each tenth.
+      // The largest download it names is the browser (FFmpeg beside it is a megabyte).
+      let buf = "";
+      child.stdout?.on("data", (c: Buffer) => {
+        buf += c.toString();
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const moved = installerSaid(f, buf.slice(0, i));
+          buf = buf.slice(i + 1);
+          if (moved && !readFetching(part)?.stopped) writeFetching(f);
+        }
+      });
+      const end = (ok: boolean) => {
+        const stopped = !!readFetching(part)?.stopped;
+        if (stopped) tidyStopped(f); else { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* gone */ } }
+        dropFetching(part);
+        done(stopped ? "stopped" : ok);
+      };
+      child.once("error", () => end(false));
+      child.once("exit", (code) => end(code === 0));
     }).finally(() => fetching.delete(part));
     fetching.set(part, p);
   }
@@ -132,7 +242,7 @@ const missing = (e: unknown) => /Executable doesn't exist|playwright install/i.t
 export type LaunchDeps = {
   launch: (options?: LaunchOptions) => Promise<Browser>;
   present: (part: BrowserPart) => boolean;
-  install: (part: BrowserPart) => Promise<boolean>;
+  install: (part: BrowserPart) => Promise<boolean | "stopped">;
   say: (l: string) => void;
 };
 
@@ -150,16 +260,18 @@ export async function launchChromium(options?: LaunchOptions, how: { deps?: Part
   };
   const part = partFor(options);
   // A browser channel (Chrome itself) is not Retake's to fetch.
+  // Stopped by the person: no window this time, and it is fetched again the next time one opens.
+  const fetched = async () => { const r = await d.install(part); if (r === "stopped") throw new FetchStopped(); if (!r) throw couldNotFetch(part); };
   if (!options?.channel && !d.present(part)) {
     d.say(part === "shell" ? FIRST_DOWNLOAD : ONE_MORE_DOWNLOAD);
-    if (!(await d.install(part))) throw couldNotFetch(part);
+    await fetched();
   }
   try {
     return await d.launch(options);
   } catch (e) {
     // On disk but not whole (a download cut short): fetched again, once.
     if (!missing(e) || options?.channel) throw e;
-    if (!(await d.install(part))) throw couldNotFetch(part);
+    await fetched();
     return d.launch(options);
   }
 }

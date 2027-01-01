@@ -1,6 +1,6 @@
 /* "Or ask your coding agent" (brand.js retakeAsk, brand.css .rt-ask): one quiet line beside each main action, the same
    on every page, never louder than the button it sits by, and filled with what the agent needs to land on the right
-   first tool (src/guide.ts). */
+   first tool (src/guide.ts). And the one more download's line (retakeFetch): how far it has got, and Cancel. */
 import "../src/browser-home.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium, type Browser, type Page, type Route } from "playwright";
 import { AREAS, about, findTopic } from "../src/guide.js";
+import { FETCH_STOPPED, ONE_MORE_DOWNLOAD } from "../src/browser-home.js";
 
 const UI = path.join(import.meta.dirname, "..", "src", "ui");
 const read = (f: string) => fs.readFileSync(path.join(UI, f), "utf8");
@@ -108,3 +109,33 @@ test("one line, one look: every page draws it from brand.js, and none keeps a lo
   assert.doesNotMatch(all, /class="ob-copy"|class="agentway"|id="copyAsk"|Select and copy it/, "no second look for the same line");
 });
 
+test("the one more download: its line says how far it has got, and Cancel stops it and says it comes next time", { timeout: 60_000 }, async () => {
+  let open = true, percent = 42;
+  const w = await watchOn({
+    "/api/watch/journeys": { project: "larkspur", projects: [], journeys: [], run: [{ name: "book", title: "Book a room", short: "Book a room", status: null, session: null, seconds: 0, tryNext: null }] },
+    "/api/watch/journeys/book": { name: "book", title: "Book a room", line: "Not run yet", status: null, story: null, tryNext: null },
+    "/api/watch/journeys/book/try": { started: "book" },
+    "/api/watch/try": () => open ? { open: true, fetching: ONE_MORE_DOWNLOAD, progress: { percent, placing: false }, now: { name: "book", title: "Book a room", step: false }, tried: [] } : { open: false, tried: [] },
+    "/api/browser/stop": () => { open = false; return { stopped: true, said: FETCH_STOPPED }; },
+  });
+  const errs: string[] = [];
+  w.pg.on("pageerror", (e) => errs.push(String(e)));
+  await w.pg.goto("http://a.test/watch/j/book");
+  await w.pg.waitForTimeout(1000);
+  assert.deepEqual(errs, []);
+  await w.pg.waitForSelector("#tryit");
+  await w.pg.click("#tryit");
+  await w.pg.waitForSelector(".rt-fetch");
+  assert.equal(await w.pg.textContent(".rt-fetch-words"), ONE_MORE_DOWNLOAD);
+  assert.equal(await w.pg.textContent(".rt-fetch-n"), "42%");
+  percent = 71;
+  await w.pg.waitForFunction(() => document.querySelector(".rt-fetch-n")?.textContent === "71%", null, { timeout: 5000 });
+  assert.equal(await w.pg.$eval(".rt-fetch-bar i", (e) => (e as HTMLElement).style.width), "71%", "the bar says the same number");
+  await w.pg.click(".rt-fetch-stop");
+  await w.pg.waitForFunction((said) => document.getElementById("sent")!.textContent === said, FETCH_STOPPED, { timeout: 5000 });
+  assert.ok(w.posts.includes("/api/browser/stop"));
+  await w.pg.waitForFunction(() => !(document.getElementById("tryit") as HTMLButtonElement).disabled, null, { timeout: 5000 });
+  assert.equal(await w.pg.locator(".rt-fetch-stop").count(), 0, "nothing left to cancel");
+  assert.equal(await w.pg.textContent("#sent"), FETCH_STOPPED, "said as stopped, never as a test that failed");
+  await w.close();
+});

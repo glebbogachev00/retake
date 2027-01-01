@@ -279,6 +279,32 @@ test("Show: while a demo records, the ring leaves New demo; the agent's line fol
   await phone.close();
 });
 
+test("signing in by hand waits on the one more download: how far it is, and Cancel, which brings the form back saying it comes next time", async () => {
+  const { errs } = await visit(1440, async (p) => {
+    let percent = 12, stopped = false;
+    let release: () => void = () => {};
+    await p.route("**/api/browser", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ready: false, note: "One more download, once: the browser that opens for you, about 190 MB. It takes a minute or so, then the window opens by itself.", progress: { percent, placing: false } }) }));
+    await p.route("**/api/browser/stop", (r) => { stopped = true; release(); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ stopped: true, said: "Stopped. The download starts again the next time a window opens for you." }) }); });
+    // The window's answer to "by hand" waits while it downloads, and is refused once stopped.
+    await p.route("**/api/logins/lsmoke/by-hand", async (r) => { await new Promise<void>((ok) => { release = ok; }); return r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Stopped. The download starts again the next time a window opens for you." }) }); });
+    await p.evaluate(`askLogin({ id: "lsmoke", site: "larkspur.test", url: "https://larkspur.test/", why: "", asker: "window" })`);
+    await p.locator("[data-hand]").click();
+    await p.locator("#loginFetch .rt-fetch").waitFor({ state: "visible" });
+    assert.equal(await p.textContent("#loginFetch .rt-fetch-n"), "12%");
+    percent = 55;
+    await p.waitForFunction(() => document.querySelector("#loginFetch .rt-fetch-n")?.textContent === "55%", null, { timeout: 5000 });
+    assert.ok(await p.locator("#loginForm").isHidden(), "the form waits while it downloads");
+    await p.locator("#loginFetch .rt-fetch-stop").click();
+    await p.locator("#loginForm").waitFor({ state: "visible" });
+    assert.ok(stopped);
+    assert.equal(await p.textContent("[data-why]"), "Stopped. The download starts again the next time a window opens for you.");
+    assert.equal(await p.textContent("#loginTitle"), "Sign in to larkspur.test", "never \"Could not open a browser\"");
+    assert.ok(await p.locator("#loginFetch").isHidden());
+    await p.locator("[data-no]").click();
+  });
+  assert.deepEqual(errs.filter((e) => !/500 \(Internal Server Error\)/.test(e)), []);
+});
+
 test("take API exposes fast-path state and render-only artifacts advance its stamp", async () => {
   const headers = { "x-retake-token": token };
   const before = await fetch(`http://127.0.0.1:${PORT}/api/take/example`, { headers }).then((r) => r.json()) as { preview: { captureCount: number; renderCount: number }; stamp: number };

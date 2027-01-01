@@ -2151,7 +2151,7 @@ function askLogin(r) {
       </div>
       <p style="margin:14px 0 0;font-size:13px"><span data-code-wrap><button type="button" class="linkish" data-code>It asks for a code</button> · </span><button type="button" class="linkish" data-hand>Sign in by hand instead</button></p>
     </form>
-    <p id="loginFetch" style="margin-bottom:0" hidden></p>
+    <div id="loginFetch" hidden></div>
     <div id="loginHand" hidden>
       <p>A browser window opened at <b>${esc(r.site)}</b>. Sign in there — codes, SSO, anything it asks. When you can see the signed-in app, press Done.</p>
       <div class="row" style="margin-top:16px">
@@ -2169,13 +2169,27 @@ function askLogin(r) {
     say('Opening a browser…');
     // The first window waits on its one download: said while it comes, in place of the form.
     const b = await api('/api/browser').catch(() => null);
-    // What happens next, said while it waits: a window opens at the site, and the person signs in there.
-    if (b && b.note) { say('Getting the browser ready…'); $q('[data-why]').textContent = `Next, a browser window opens at ${r.site} for you to sign in.`; $q('#loginForm').hidden = true; $q('#loginFetch').hidden = false; $q('#loginFetch').textContent = b.note; }
+    // What happens next, said while it waits: a window opens at the site, and the person signs in there. How far
+    // the download is follows under it, with Cancel.
+    let poll = null, stopped = null;
+    if (b && b.note) {
+      say('Getting the browser ready…'); $q('[data-why]').textContent = `Next, a browser window opens at ${r.site} for you to sign in.`; $q('#loginForm').hidden = true;
+      const f = $q('#loginFetch'); f.hidden = false; f.innerHTML = retakeFetch.html(b.note, b.progress);
+      f.addEventListener('retake:fetch-stopped', (ev) => { stopped = ev.detail.said; }, { once: true });
+      poll = setInterval(async () => { const x = await api('/api/browser').catch(() => null); if (x) retakeFetch.update(f.querySelector('.rt-fetch'), x.progress); }, 1000);
+    }
     try {
       await api(`/api/logins/${r.id}/by-hand`, { method: 'POST', body: '{}' });
+      clearInterval(poll);
       $q('#loginFetch').hidden = true; $q('#loginForm').hidden = true; $q('[data-why]').hidden = true; $q('#loginHand').hidden = false; say(`Sign in to ${r.site}`);
       $q('[data-keep]').focus();
-    } catch (err) { $q('#loginFetch').hidden = true; $q('#loginForm').hidden = false; $q('[data-why]').textContent = whyLine; say('Could not open a browser: ' + err.message); }
+    } catch (err) {
+      clearInterval(poll);
+      $q('#loginFetch').hidden = true; $q('#loginForm').hidden = false;
+      // Stopped by the person: the form again, and the line says the download comes next time. Never "could not".
+      if (stopped || /^Stopped\./.test(err.message)) { $q('[data-why]').textContent = stopped || err.message; say(`Sign in to ${r.site}`); }
+      else { $q('[data-why]').textContent = whyLine; say('Could not open a browser: ' + err.message); }
+    }
   };
   $q('[data-hand-cancel]').onclick = async () => {
     await api(`/api/logins/${r.id}/cancel`, { method: 'POST', body: '{}' }).catch(() => {});

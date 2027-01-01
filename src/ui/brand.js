@@ -303,3 +303,38 @@ window.retakeAsk = (function () {
   return { html, set, say, bare };
 })();
 
+/* The one more download (the browser that opens for you): its line, how far it has got and Cancel, the same wherever a
+   window waits on it (signing in by hand, Try it yourself, Prototype's own window). retakeFetch.html(words, progress)
+   draws it; retakeFetch.update(el, progress) moves it on. Cancel stops the download cleanly (the server's
+   /api/browser/stop), and the line says it starts again next time; the page hears 'retake:fetch-stopped' on it. */
+window.retakeFetch = (function () {
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pct = (p) => (p ? Math.max(0, Math.min(99, Math.round(p.percent))) : 0);
+  const word = (p) => !p ? 'Starting' : p.placing ? 'Putting it in place' : `${pct(p)}%`;
+  const html = (words, progress) => `<div class="rt-fetch" role="status"><p class="rt-fetch-words">${esc(words)}</p>`
+    + `<div class="rt-fetch-row"><span class="rt-fetch-bar" aria-hidden="true"><i style="width:${progress && progress.placing ? 100 : pct(progress)}%"></i></span>`
+    + `<span class="rt-fetch-n">${esc(word(progress))}</span><button type="button" class="rt-fetch-stop">Cancel</button></div></div>`;
+  const update = (el, progress) => {
+    if (!el || el.dataset.stopped) return;
+    const i = el.querySelector('.rt-fetch-bar i'), n = el.querySelector('.rt-fetch-n');
+    if (i) i.style.width = (progress && progress.placing ? 100 : pct(progress)) + '%';
+    if (n && n.textContent !== word(progress)) n.textContent = word(progress);
+  };
+  document.addEventListener('click', async (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('.rt-fetch-stop') : null;
+    if (!b) return;
+    const el = b.closest('.rt-fetch'), host = el.closest('[data-file]');
+    b.disabled = true;
+    let said = 'Stopped. The download starts again the next time a window opens for you.';
+    try {
+      const r = await fetch('/api/browser/stop', { method: 'POST', headers: { 'content-type': 'application/json', 'x-retake-token': window.__retakeToken || '' }, body: '{}' });
+      const d = r.ok ? await r.json() : null;
+      if (d && d.said) said = d.said;
+    } catch (x) { /* the line still says it */ }
+    el.dataset.stopped = '1';
+    el.innerHTML = `<p class="rt-fetch-words">${esc(said)}</p>`;
+    // A page that redrew the line meanwhile still hears it, with the card it was on.
+    (el.isConnected ? el : document).dispatchEvent(new CustomEvent('retake:fetch-stopped', { bubbles: true, detail: { said, file: host ? host.dataset.file : null } }));
+  });
+  return { html, update };
+})();
