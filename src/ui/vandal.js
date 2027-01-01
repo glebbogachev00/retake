@@ -251,9 +251,6 @@
 
   // ---------- in the window ----------
 
-  // Two tops to choose between, in Screening (31 Dec): left like every page (as it is), or centred (?top=centred).
-  // Only one stays once he picks.
-  try { if (new URLSearchParams(location.search).get('top') === 'centred') document.documentElement.dataset.vdTop = 'centred'; } catch (e) { /* not a page */ }
 
   /** Retake's motion (/motion.js, loaded by the window): the timings every replay shares. */
   const motion = () => (typeof window !== 'undefined' && window.RetakeMotion) || null;

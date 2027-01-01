@@ -406,6 +406,7 @@ ${brandCss()}
   .rt-top { position:static; }
   .rt-top .by { font-size:13px; color:var(--muted); }
   .intro { padding:40px 0 26px; display:grid; gap:10px; }
+  @media (min-width: 761px) { .intro { justify-items:center; text-align:center; } }
   h1 { margin:0; font-size:clamp(28px, 3.6vw, 42px); font-weight:500; line-height:1.12; letter-spacing:-.045em; text-wrap:balance; overflow-wrap:anywhere; }
   .owner { margin:0; font-size:15px; font-weight:600; letter-spacing:-.01em; }
   .purpose { margin:0; max-width:62ch; color:var(--muted); }

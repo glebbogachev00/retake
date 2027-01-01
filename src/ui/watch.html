@@ -936,6 +936,21 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
    picture and its close-up, in amber; what broke in red. */
 .pv .bx.rm-focus, .shot .bx.rm-focus { outline:0; border-radius:0; }
 .crop .mark.rm-focus { border:0; border-radius:0; background-color:transparent; }
+
+/* ---------- a centred top (his pick for Vandal, 1 Jan, "I do enjoy the centred version"): a page's stamp, heading,
+   line and its one move sit centred in the column; a column narrower than the page is centred on it; lists and rows
+   stay left inside. Laptop and wider only: a phone is unchanged. Not the pages whose top sits beside a picture
+   (Watch's project screen, Watch the run): centred, it would leave them. */
+@media (min-width: 761px) {
+  .col > .head { flex-direction:column; align-items:center; text-align:center; }
+  .fhead { justify-items:center; text-align:center; }
+  .fhead .rt-stamp { justify-self:center; }
+  .col > .fhead + .card { text-align:center; }
+  .col > .fhead + .card .btns { justify-content:center; }
+  .act > * { margin-left:auto; margin-right:auto; }
+  .add { width:min(600px, calc(100% - 2 * var(--col-gap))); }
+  .add > .rt-label, .add > .display, .add > p.sub { text-align:center; }
+}
 </style>
 </head>
 <body>
