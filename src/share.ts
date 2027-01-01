@@ -15,6 +15,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
+import crypto from "node:crypto";
 import { loadManifest } from "./manifest.js";
 import { videoDuration } from "./media-bin.js";
 import type { Take } from "./record.js";
@@ -130,8 +131,10 @@ const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".m
     seek without them), no directory listings, nothing outside `root`, and
     noindex on every response. */
 export function serveShares(root: string, port = SHARE_PORT): Promise<http.Server> {
+  const key = shareKey(root);
   const server = http.createServer((req, res) => {
     res.setHeader("X-Retake-Share", "1");
+    res.setHeader("X-Retake-Share-Root", key);
     const end = (code: number) => { res.writeHead(code, { "Content-Type": "text/plain" }); res.end(code === 404 ? "Not found" : "Bad request"); };
     let p: string;
     try { p = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname); } catch { return end(400); }
@@ -186,18 +189,44 @@ export function serveShares(root: string, port = SHARE_PORT): Promise<http.Serve
   });
 }
 
-/** Whether a share server already answers on this port (another `retake
-    share --serve`, or the agent's own). */
-export async function shareServerUp(port = SHARE_PORT): Promise<boolean> {
-  try { return (await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1500) })).headers.get("x-retake-share") === "1"; } catch { return false; }
+/** Which folder of shares a server serves, as a short name that gives no path away (a share can be put on
+    Tailscale): a server for another workspace on the same port would answer every link of this one with "Not found". */
+export function shareKey(root: string): string {
+  // The same name before the folder exists as after: the nearest folder that does is resolved (/tmp is /private/tmp).
+  let real = path.resolve(root), rest = "";
+  for (;;) {
+    try { real = path.join(fs.realpathSync(real), rest); break; } catch { /* not made yet */ }
+    if (path.dirname(real) === real) break;
+    rest = path.join(path.basename(real), rest); real = path.dirname(real);
+  }
+  return crypto.createHash("sha1").update(real).digest("hex").slice(0, 16);
+}
+
+/** Whether a share server already answers on this port (another `retake share --serve`, or the agent's own);
+    given `root`, only one serving that folder of shares counts. */
+export async function shareServerUp(port = SHARE_PORT, root?: string): Promise<boolean> {
+  try {
+    const h = (await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1500) })).headers;
+    return h.get("x-retake-share") === "1" && (!root || h.get("x-retake-share-root") === shareKey(root));
+  } catch { return false; }
+}
+
+/** The port this folder's shares are served on, or will be: the one already serving them, else the first port from
+    `preferred` that nothing holds (a server for another workspace keeps its port and its links). */
+export async function sharePortFor(root: string, preferred = SHARE_PORT): Promise<number> {
+  const { portFree } = await import("./window-link.js");
+  for (let port = preferred; port < preferred + 10; port++) if (await shareServerUp(port, root)) return port;
+  for (let port = preferred; port < preferred + 10; port++) if (await portFree(port)) return port;
+  return preferred;
 }
 
 /** A port with a Retake share server on it: one already running, or a new
     one started in this process. 4790 first; if something else holds it (a
     hand-built server, another app), the next free one, up to 4799. */
 export async function ensureShareServer(root: string): Promise<number> {
+  for (let port = SHARE_PORT; port < SHARE_PORT + 10; port++) if (await shareServerUp(port, root)) return port;
   for (let port = SHARE_PORT; port < SHARE_PORT + 10; port++) {
-    if (await shareServerUp(port)) return port;
+    if (await shareServerUp(port)) continue;   // another workspace's shares: its links stay
     try { await serveShares(root, port); return port; } catch { /* taken: try the next */ }
   }
   throw new Error(`ports ${SHARE_PORT}-${SHARE_PORT + 9} are all taken; run \`retake demo share --serve --port <free port>\` yourself`);
@@ -208,8 +237,9 @@ export async function ensureShareServer(root: string): Promise<number> {
 export async function ensureShareServerOnItsOwn(outRoot: string, cwd: string): Promise<number> {
   const { entry } = await import("./paths.js");
   const { portFree } = await import("./window-link.js");
+  const root = shareRoot(outRoot);
+  for (let port = SHARE_PORT; port < SHARE_PORT + 10; port++) if (await shareServerUp(port, root)) return port;
   for (let port = SHARE_PORT; port < SHARE_PORT + 10; port++) {
-    if (await shareServerUp(port)) return port;
     if (!(await portFree(port))) continue;
     const logFile = path.join(cwd, ".retake", "shares.log");
     fs.mkdirSync(path.dirname(logFile), { recursive: true });
@@ -217,7 +247,7 @@ export async function ensureShareServerOnItsOwn(outRoot: string, cwd: string): P
     const cli = entry("cli");
     const child = spawn(cli.command, [...cli.args, "demo", "share", "--serve", "--port", String(port), "-o", outRoot], { cwd, env: { ...process.env, RETAKE_SHARE_FOREGROUND: "1" }, stdio: ["ignore", fd, fd], detached: true });
     child.unref(); fs.closeSync(fd);
-    for (let i = 0; i < 50; i++) { if (await shareServerUp(port)) return port; await new Promise((ok) => setTimeout(ok, 200)); }
+    for (let i = 0; i < 50; i++) { if (await shareServerUp(port, root)) return port; await new Promise((ok) => setTimeout(ok, 200)); }
   }
   return ensureShareServer(shareRoot(outRoot));
 }

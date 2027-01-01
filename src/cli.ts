@@ -29,7 +29,7 @@ import { BROWSERS, BROWSER_SIZES, PART_NAMES, browserPart, installChromium, laun
 import { bundledFfmpeg, recorderPatched } from "./self-repair.js";
 import { stateDir } from "./busy.js";
 import { watchRoot } from "./watch/root.js";
-import { buildShare, describeComments, serveShares, shareReport, shareRoot, shareServerUp, shareUrl, SHARE_PORT } from "./share.js";
+import { buildShare, describeComments, serveShares, sharePortFor, shareReport, shareRoot, shareServerUp, shareUrl, SHARE_PORT } from "./share.js";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -1501,8 +1501,8 @@ async function serveSharesHere(outRoot: string, port: number): Promise<boolean> 
   const cli = entry("cli");
   const child = spawn(cli.command, [...cli.args, "demo", "share", "--serve", "--port", String(port), "-o", outRoot], { cwd: process.cwd(), env: { ...process.env, RETAKE_SHARE_FOREGROUND: "1" }, stdio: ["ignore", fd, fd], detached: true });
   child.unref(); fs.closeSync(fd);
-  for (let i = 0; i < 50 && !(await shareServerUp(port)); i++) await new Promise((ok) => setTimeout(ok, 200));
-  if (!(await shareServerUp(port))) throw new Error(`the share pages did not start on port ${port} (see ${logFile})`);
+  for (let i = 0; i < 50 && !(await shareServerUp(port, shareRoot(outRoot))); i++) await new Promise((ok) => setTimeout(ok, 200));
+  if (!(await shareServerUp(port, shareRoot(outRoot)))) throw new Error(`the share pages did not start on port ${port} (see ${logFile})`);
   return true;
 }
 
@@ -2165,16 +2165,17 @@ program
   .action(async (demos: string[], opts: { name?: string; title?: string; by?: string; serve: boolean; port: string; out: string; comments?: string }) => {
     const outRoot = path.resolve(process.env.RETAKE_OUT?.trim() ? process.env.RETAKE_OUT.replace(/^~/, process.env.HOME ?? "") : opts.out);
     if (opts.comments) { say(describeComments(shareRoot(outRoot), opts.comments)); return; }
-    const port = Number(opts.port);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port is a port number");
+    if (!Number.isInteger(Number(opts.port)) || Number(opts.port) < 1 || Number(opts.port) > 65535) throw new Error("--port is a port number");
+    // This workspace's shares keep one port: the one serving them, else a free one (another workspace's keeps its own).
+    const port = await sharePortFor(shareRoot(outRoot), Number(opts.port));
     if (!demos.length && !opts.serve) throw new Error("name the demos to share, in watching order: retake demo share <demo> [<demo>...]");
     if (demos.length) {
       const s = buildShare({ outRoot, demosDir: DEMOS_DIR(), demos, name: opts.name, title: opts.title, by: opts.by });
       for (const l of shareReport(s, shareUrl(s.name, port), port)) say(l);
-      if (!opts.serve && !(await shareServerUp(port))) say(`  Nothing is serving it yet: retake demo share --serve${port === SHARE_PORT ? "" : ` --port ${port}`}`);
+      if (!opts.serve && !(await shareServerUp(port, shareRoot(outRoot)))) say(`  Nothing is serving it yet: retake demo share --serve${port === SHARE_PORT ? "" : ` --port ${port}`}`);
     }
     if (opts.serve) {
-      if (await shareServerUp(port)) { say(`· shares are already being served on port ${port}`); return; }
+      if (await shareServerUp(port, shareRoot(outRoot))) { say(`· shares are already being served on port ${port}`); return; }
       const own = await serveSharesHere(outRoot, port);
       say(own ? `▶ serving ${path.relative(process.cwd(), shareRoot(outRoot)) || shareRoot(outRoot)} on http://localhost:${port}/<share>/, on its own: it keeps running after this` : `▶ serving ${path.relative(process.cwd(), shareRoot(outRoot))} on http://localhost:${port}/<share>/ — Ctrl-C to stop`);
     }
@@ -2401,9 +2402,9 @@ watchCmd
   .action(async (what: string, opts: { notes: boolean; fix: boolean; before?: string; after?: string; name?: string; title?: string; by?: string; serve: boolean; port: string }) => {
     const { buildWatchShare, watchShareReport } = await import("./watch/share.js");
     const root = watchRoot();
-    const port = Number(opts.port);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port is a port number");
+    if (!Number.isInteger(Number(opts.port)) || Number(opts.port) < 1 || Number(opts.port) > 65535) throw new Error("--port is a port number");
     const outRoot = watchOut(root);
+    const port = await sharePortFor(shareRoot(outRoot), Number(opts.port));
     if (opts.fix || opts.before || opts.after) {
       // One static folder, opened from disk or put on any host; nothing is served unless asked.
       if (opts.title) throw new Error("--title does not go with --fix: the heading is what the two runs show");
@@ -2411,7 +2412,7 @@ watchCmd
       const s = buildFixShare({ root, outRoot, journey: what, before: opts.before, after: opts.after, name: opts.name, by: opts.by, notes: opts.notes });
       for (const l of fixShareReport(s, { notes: opts.notes })) say(l);
       if (opts.serve) {
-        if (await shareServerUp(port)) { say(`· shares are already being served on port ${port}: ${shareUrl(s.name, port)}`); return; }
+        if (await shareServerUp(port, shareRoot(outRoot))) { say(`· shares are already being served on port ${port}: ${shareUrl(s.name, port)}`); return; }
         const own = await serveSharesHere(outRoot, port);
         say(`▶ on this Mac only: ${shareUrl(s.name, port)}${own ? ", served on its own: it keeps running after this" : " — Ctrl-C to stop"}`);
       }
@@ -2420,10 +2421,10 @@ watchCmd
     const s = buildWatchShare({ root, outRoot, what, name: opts.name, title: opts.title, by: opts.by, notes: opts.notes });
     for (const l of watchShareReport(s, shareUrl(s.name, port), port, { notes: opts.notes })) say(l);
     if (opts.serve) {
-      if (await shareServerUp(port)) { say(`· shares are already being served on port ${port}`); return; }
+      if (await shareServerUp(port, shareRoot(outRoot))) { say(`· shares are already being served on port ${port}`); return; }
       const own = await serveSharesHere(outRoot, port);
       say(own ? `▶ serving on http://localhost:${port}/<share>/, on its own: it keeps running after this` : `▶ serving ${path.relative(process.cwd(), shareRoot(outRoot))} on http://localhost:${port}/<share>/ — Ctrl-C to stop`);
-    } else if (!(await shareServerUp(port))) say(`  Nothing is serving it yet: retake watch share ${what} --serve${port === SHARE_PORT ? "" : ` --port ${port}`}`);
+    } else if (!(await shareServerUp(port, shareRoot(outRoot)))) say(`  Nothing is serving it yet: retake watch share ${what} --serve${port === SHARE_PORT ? "" : ` --port ${port}`}`);
   });
 
 watchCmd

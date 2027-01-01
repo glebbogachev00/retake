@@ -139,3 +139,26 @@ test("agents know the share tools, and when to reach for them", () => {
   assert.match(skill, /share link|shareable link/i);
   assert.match(fs.readFileSync("AGENTS.md", "utf8"), /retake demo share/);
 });
+
+test("a share server for another workspace is never taken for this one's: its links would all say Not found", async () => {
+  const { shareServerUp, sharePortFor } = await import("../src/share.js");
+  const a = workspace(), b = workspace();
+  const before = shareRoot(b.out);   // b's shares folder does not exist yet: its name is the same once it does
+  const server = await serveShares(shareRoot(a.out), 0);
+  const port = (server.address() as AddressInfo).port;
+  try {
+    assert.equal(await shareServerUp(port), true, "a Retake share server answers");
+    assert.equal(await shareServerUp(port, shareRoot(a.out)), true, "and serves a's shares");
+    assert.equal(await shareServerUp(port, before), false, "not b's");
+    const other = await sharePortFor(before, port);
+    assert.notEqual(other, port, "b's shares go on a port of their own");
+    assert.equal(await sharePortFor(shareRoot(a.out), port), port, "a's stay where they are served");
+    fs.mkdirSync(before, { recursive: true });
+    const sb = await serveShares(shareRoot(b.out), 0);
+    try { assert.equal(await shareServerUp((sb.address() as AddressInfo).port, before), true, "the name is the same before and after the folder is made"); }
+    finally { sb.close(); }
+  } finally {
+    server.close();
+    fs.rmSync(a.root, { recursive: true, force: true }); fs.rmSync(b.root, { recursive: true, force: true });
+  }
+});
