@@ -24,7 +24,10 @@ test("the timings: one place, the exercises' numbers", () => {
   assert.deepEqual([T.press, T.pressScale, T.pressAt, T.pressOrigin], [340, 0.86, 0.35, "7.1875% 7.1875%"]);
   assert.deepEqual([T.ring, T.ringSize, T.ringStroke, T.ringColor, T.ringFrom, T.ringTo, T.ringOpacity, T.ringHold], [640, 38, 4, "#e8b04b", 0.3, 1.15, 1, 300]);
   assert.equal(T.lookColor, "#dda547", "the focus brackets keep the amber they were picked in");
-  assert.deepEqual([T.outlineAfter, T.nextAfter], [245, 145]);
+  // The brackets only once the ring has gone, and the next state (a change outline) only once they have locked.
+  assert.deepEqual([T.outlineAfter, T.nextAfter], [640, 300]);
+  assert.ok(T.outlineAfter >= T.ring, "the brackets never close in while the press ring shows");
+  assert.ok(T.nextAfter > T.focus.ms, "the next state never comes while the brackets are still closing in");
   assert.deepEqual([T.splitHold, T.splitGlide, T.splitAfter], [120, 510, 85]);
   assert.deepEqual([T.read, T.readHold], [500, 460]);
   assert.deepEqual({ ...T.fade }, { tabs: 210, versions: 255, ledger: 245, frames: 230 });
@@ -125,9 +128,9 @@ test("Split Click: one arrow to the seam, two from it, pressed together; pause h
     await page.waitForFunction("trace.some((x) => x[0] === 'done')", null, { timeout: 2000 });
     const trace = await page.evaluate("trace") as [string, number][];
     const outlineAt = trace.find((x) => x[0] === "outline")![1], doneAt = trace.find((x) => x[0] === "done")![1];
-    // 120 + 510 + 85 + 650 + 135 + 245 = 1745 ms of motion before the outline, plus the 600 ms it was paused.
-    assert.ok(outlineAt > 1745 + 600 - 40 && outlineAt < 1745 + 600 + 250, `the outline came ${outlineAt} ms in`);
-    assert.ok(doneAt - outlineAt >= 140 && doneAt - outlineAt < 260, `the next state ${doneAt - outlineAt} ms after the outline`);
+    // 120 + 510 + 85 + 650 + 135 + 640 = 2140 ms of motion before the outline (once the ring has faded), plus the 600 ms it was paused.
+    assert.ok(outlineAt > 2140 + 600 - 40 && outlineAt < 2140 + 600 + 250, `the outline came ${outlineAt} ms in`);
+    assert.ok(doneAt - outlineAt >= 295 && doneAt - outlineAt < 420, `the next state ${doneAt - outlineAt} ms after the outline`);
     // The pair stays for the next press: no second split.
     await page.evaluate(`trace = []; go([{ left: 260, top: 300 }, { left: 700, top: 300 }], true); 0`);
     await page.waitForTimeout(80);

@@ -36,8 +36,10 @@
     ringEase: 'cubic-bezier(.5,1,.89,1)', ringRim: 'rgba(37,39,32,.28)',
     /** Retake's amber for where to look (the focus brackets, the pressed Refresh pill), kept as it was picked. */
     lookColor: '#dda547',
-    /** The pressed control is outlined this long after the press begins, and the next state follows this long after. */
-    outlineAfter: 245, nextAfter: 145,
+    /** The focus brackets close in on the pressed control once the press ring has faded (the ring's whole 640 ms),
+        so the two never sit on it together (2 Jan: ring, brackets and the change outline stacked on one button at
+        once); the next state, and any change outline, follows once the brackets have locked, a beat later. */
+    outlineAfter: 640, nextAfter: 300,
     /** An arrow coming in for one window: from up and to the left of the target, after a short beat. */
     enter: Object.freeze([-96, -55]), enterHold: 160,
     /** Split Click: one arrow holds, glides to the seam between the windows, splits there, and both go on. */
