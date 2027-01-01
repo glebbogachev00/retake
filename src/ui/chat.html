@@ -1098,7 +1098,7 @@ function finishOnboardingOperator(data) {
   }
   if (data?.signIn) {
     const agent = data.signIn === 'codex' ? 'Codex' : 'Claude Code';
-    card.innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">↻</div><h2>${agent} isn’t signed in yet</h2><p class="ob-lead">Your first draft is made by ${agent}, and it isn’t signed in on this Mac. The button opens ${agent}’s own sign-in page in your browser; Retake never sees your password. Once you are in, the draft starts again by itself.</p><p class="ob-operator-status" data-signin-status></p><button class="ob-retry" data-signin type="button">Sign in to ${agent}</button><p><button class="linkish" data-signin-back type="button">Back</button></p></div>`;
+    card.innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">↻</div><h2>${agent} isn’t signed in yet</h2><p class="ob-lead">Your first draft is made by ${agent}, and it isn’t signed in on this Mac. The button opens ${agent}’s own sign-in page in your browser; Retake never sees your password. Once you are in, the draft starts again by itself.</p><p class="ob-lead">Or ask your coding agent to record the demo: it uses Retake, and the video lands here.</p><p class="ob-operator-status" data-signin-status></p><button class="ob-retry" data-signin type="button">Sign in to ${agent}</button><p><button class="linkish" data-signin-back type="button">Back</button></p></div>`;
     // A way out: back to what was being made, every answer kept.
     card.querySelector('[data-signin-back]').onclick = () => retry(false);
     const btn = card.querySelector('[data-signin]');
@@ -1828,7 +1828,7 @@ async function drawDemos() {
         ? `<span class="busy">${esc(PHASE_SHORT[busy.phase] || busy.phase)}${busy.of ? ` ${busy.step}/${busy.of}` : ''}</span>`
         : `<small>${esc(when)}</small>`;
       // A demo with a take is shown by its poster, a frame on the library's strip of film.
-      const poster = p.lastTake && p.poster ? `<span class="fr-pic" aria-hidden="true"><img loading="lazy" alt="" src="/out/${encodeURIComponent(p.name)}/thumbnail.png?v=${encodeURIComponent(p.lastTake.finishedAt || '')}"></span>` : `<span class="fr-pic blank" aria-hidden="true">${p.lastTake ? 'No poster' : 'No take yet'}</span>`;
+      const poster = p.lastTake && p.poster ? `<span class="fr-pic" aria-hidden="true"><img loading="lazy" alt="" src="/out/${encodeURIComponent(p.name)}/thumbnail.png?v=${encodeURIComponent(p.lastTake.finishedAt || '')}"></span>` : `<span class="fr-pic blank" aria-hidden="true">${busy ? 'Being recorded' : p.lastTake ? 'No poster' : 'No take yet'}</span>`;
       el.innerHTML = `${poster}<input type="checkbox" class="pick"${picked.has(p.name) ? ' checked' : ''}><span class="dot ${busy ? 'live' : dot}"></span><span class="nm" title="${esc(p.name)}">${esc(p.title || p.name)}</span>${badge}<button class="zap" title="Archive this demo">✕</button>`;
       const box = el.querySelector('.pick');
       const syncGroup = () => { const gb = det.querySelector('.gpick'); if (gb) gb.checked = items.every((x) => picked.has(x.name)); };
