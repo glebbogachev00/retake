@@ -24,7 +24,7 @@ import { VERSION } from "../src/paths.js";
 process.env.RETAKE_MODEL = "none";
 const REPO = path.join(import.meta.dirname, "..");
 const UI = path.join(REPO, "src", "ui");
-const PORT = Number(process.env.APPROVE_GATE_TEST_PORT) || 4477;
+const PORT = Number(process.env.APPROVE_GATE_TEST_PORT) || 4487; // its own: autostart.test.ts has 4477, and the files run side by side
 
 function workspace() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "retake-gate-test-"));
