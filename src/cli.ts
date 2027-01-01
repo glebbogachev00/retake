@@ -792,6 +792,15 @@ program
   });
 
 program
+  .command("about")
+  .argument("[topic...]", "an area (watch, show, screening, prototype, vandal, north star, release review) or words like price, data, update, uninstall")
+  .description("what Retake is and how to use it: the map, or one area's short guide")
+  .action(async (topic: string[]) => {
+    const { about } = await import("./guide.js");
+    say(about(topic.join(" ")));
+  });
+
+program
   .command("doctor")
   .description("check that everything Retake needs is in place")
   .option("--native", "also check what recording Mac apps needs", false)

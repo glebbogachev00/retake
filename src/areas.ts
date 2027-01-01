@@ -45,7 +45,7 @@ export const PERSON_USES: Record<"watch" | "demo", string[]> = {
 const wantsAll = (argv: string[] = process.argv) => argv.includes("--all");
 
 /** Shared by both areas: they stay top-level. */
-export const SHARED = ["install", "ui", "login", "logins", "doctor", "update", "tidy"];
+export const SHARED = ["install", "ui", "login", "logins", "doctor", "update", "tidy", "about"];
 
 /** Plumbing a person rarely types (or an agent must not): top-level, listed nowhere. */
 export const UNLISTED = ["mcp", "init", "agent", "secret", "signin"];
