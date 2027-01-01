@@ -118,10 +118,31 @@ function markScript(): string {
 })()`;
 }
 
-/** The manifest Retake records a run from: the agent's steps, then the outline and the hold. */
+/** Where the arrow rests before the run and after it, low in the right-hand corner, so it is seen coming in to what it
+    presses and leaves what changed readable at the end. An invisible spot Retake puts in the page. */
+const REST = "#retake-rest";
+const REST_SCRIPT = `(() => { if (document.getElementById('retake-rest')) return; const d = document.createElement('div'); d.id = 'retake-rest';
+  d.style.cssText = 'position:fixed;right:64px;top:82%;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
+  document.documentElement.append(d); })()`;
+
+/** One change over the whole page, taken away two frames later. */
+const REPAINT = `new Promise((done) => { const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(127,127,127,.004);pointer-events:none;z-index:2147483647';
+  document.documentElement.append(d);
+  requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { d.remove(); setTimeout(done, 120); }))); })`;
+
+/** Where each part of a run is in its manifest: the arrow's first rest, the agent's steps from `first`, the rest after
+    them, the outline (-1 without `show`). */
+export const runPlan = (run: CheckedRun) => {
+  const n = run.steps.length;
+  return { first: 1, rest: n + 1, mark: run.show ? n + 2 : -1 };
+};
+
+/** The manifest Retake records a run from: the arrow at rest, the agent's steps, the arrow back at rest, then the
+    outline and the hold. */
 export function runManifest(run: CheckedRun): Manifest {
   const s = run.width < 600 ? 2 : 1;
-  const steps: unknown[] = run.steps.map((st) => ({ timeout: STEP_TIMEOUT_MS, ...st }));
+  const steps: unknown[] = [{ action: "hover", selector: REST }, ...run.steps.map((st) => ({ timeout: STEP_TIMEOUT_MS, ...st })), { action: "hover", selector: REST }];
   if (run.show) steps.push({ action: "evaluate", script: markScript() });
   steps.push({ action: "wait", ms: RUN_HOLD_MS });
   return Manifest.parse({
@@ -162,16 +183,18 @@ const describeStep = (st: Step) => {
 
 /** What went wrong with a recorded run, in a sentence, or null when it worked. */
 export function runFailure(run: CheckedRun, take: Take): string | null {
-  const n = run.steps.length;
+  const n = run.steps.length, plan = runPlan(run);
   const bad = take.timeline.find((e) => !e.ok);
   if (bad) {
-    if (bad.index >= n) return `The run worked, but what it was to show (${run.show}) was not on the page at the end: ${plainError(bad.error ?? "", undefined)}. Give \`show\` a selector for where the change lands.`;
-    const st = run.steps[bad.index];
-    return `Step ${bad.index + 1} of the run (${describeStep(st)}) did not work: ${plainError(bad.error ?? "", st)}.`;
+    if (bad.index === plan.mark) return `The run worked, but what it was to show (${run.show}) was not on the page at the end: ${plainError(bad.error ?? "", undefined)}. Give \`show\` a selector for where the change lands.`;
+    const k = bad.index - plan.first;
+    if (k < 0 || k >= n) return `The run could not be recorded: ${plainError(bad.error ?? "")}.`;
+    const st = run.steps[k];
+    return `Step ${k + 1} of the run (${describeStep(st)}) did not work: ${plainError(bad.error ?? "", st)}.`;
   }
   if (take.partial && /maxSeconds/.test(take.partial)) {
-    const at = take.timeline.length;
-    return `The run took longer than ${RUN_SECONDS} seconds, so it was stopped after step ${Math.min(at, n)} of ${n}. A run is one short flow: fewer steps, or shorter waits.`;
+    const at = Math.max(0, Math.min(n, take.timeline.length - plan.first));
+    return `The run took longer than ${RUN_SECONDS} seconds, so it was stopped after step ${at} of ${n}. A run is one short flow: fewer steps, or shorter waits.`;
   }
   if (take.partial && /^run aborted/.test(take.partial)) return `The run stopped: ${plainError(take.partial.replace(/^run aborted:\s*/, ""))}.`;
   if (!take.ok) return "The run did not finish.";
@@ -195,7 +218,7 @@ export const recordRun: Runner = async (_root, run, dir) => {
   const { ffmpegBin } = await import("../media-bin.js");
   const m = runManifest(run);
   const out = path.join(dir, "take");
-  const markAt = run.show ? run.steps.length : -1;
+  const plan = runPlan(run);
   let title = "";
   let take: Take;
   try {
@@ -203,7 +226,12 @@ export const recordRun: Runner = async (_root, run, dir) => {
       outDir: out, manifestDir: dir, headed: false, skipSeed: true, log: () => {},
       beforeStep: async (page, _st, i) => {
         if (i === 0) title = (await page.title().catch(() => "")).trim();
-        if (i !== markAt) return;
+        // The browser keeps sending its first picture of a still page, at the size it had before it was set, until
+        // something on the page changes (seen: two seconds of a small page on grey). One change over all of it,
+        // before the arrow's first rest, and the video starts after that rest.
+        if (i === 0) await page.evaluate(REPAINT).catch(() => {});
+        if (i === 0 || i === plan.rest) await page.evaluate(REST_SCRIPT);
+        if (i !== plan.mark) return;
         const it = page.locator(run.show!).first();
         await it.waitFor({ state: "visible", timeout: STEP_TIMEOUT_MS });
         await it.evaluate((el) => el.setAttribute("data-retake-show", "1"));
@@ -214,7 +242,9 @@ export const recordRun: Runner = async (_root, run, dir) => {
   }
   const failed = runFailure(run, take);
   if (failed) throw new Error(failed);
-  const from = Math.max(0, take.trimBefore), seconds = Math.max(0.5, take.duration - from);
+  // From the arrow at its first rest: the page is whole by then.
+  const rested = take.timeline.find((e) => e.index === 0)?.end ?? 0;
+  const from = Math.max(0, take.trimBefore, rested), seconds = Math.max(0.5, take.duration - from);
   const video = path.join(dir, "run.mp4");
   const enc = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-y", "-ss", from.toFixed(3), "-t", seconds.toFixed(3), "-i", take.video!, "-an",
     "-vf", "fps=24,scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-movflags", "+faststart", video], { timeout: 120_000 });

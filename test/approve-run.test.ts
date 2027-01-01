@@ -75,23 +75,24 @@ test("a run is checked before anything opens: its address, its steps (at most 12
 test("a run is recorded from a small manifest: its steps, then the outline and a 1.5 s hold, capped at 25 s; a phone at twice the pixels", () => {
   const root = workspace();
   const m = runManifest(checkRun(root, { url: "http://127.0.0.1:4999/", steps: [click("#add")], width: 390, show: "#saved" }));
-  assert.deepEqual(m.steps.map((s) => s.action), ["click", "evaluate", "wait"]);
-  assert.equal((m.steps[0] as { timeout?: number }).timeout, 5000, "a missing target fails inside the cap");
-  assert.match((m.steps[1] as { script: string }).script, /rm-focus rm-mark pass[^]*placeMark/, "Retake's own change outline");
-  assert.equal((m.steps[2] as { ms: number }).ms, 1500);
+  assert.deepEqual(m.steps.map((s) => s.action), ["hover", "click", "hover", "evaluate", "wait"], "the arrow comes in from its rest, and goes back to it before the outline");
+  assert.equal((m.steps[1] as { timeout?: number }).timeout, 5000, "a missing target fails inside the cap");
+  assert.match((m.steps[3] as { script: string }).script, /rm-focus rm-mark pass[^]*placeMark/, "Retake's own change outline");
+  assert.equal((m.steps[4] as { ms: number }).ms, 1500);
   assert.equal(m.maxSeconds, RUN_SECONDS);
   assert.deepEqual([m.viewport, m.scale, m.captions, m.camera], [{ width: 780, height: 1688 }, 2, false, "static"]);
-  assert.deepEqual(runManifest(checkRun(root, { url: "http://127.0.0.1:4999/", steps: [click("#add")] })).steps.map((s) => s.action), ["click", "wait"], "no outline without show, still the hold");
+  assert.deepEqual(runManifest(checkRun(root, { url: "http://127.0.0.1:4999/", steps: [click("#add")] })).steps.map((s) => s.action), ["hover", "click", "hover", "wait"], "no outline without show, still the hold");
 });
 
 test("what went wrong with a run, in plain words: the step that failed, what it was to show, too long", () => {
   const root = workspace();
   const run = checkRun(root, { url: "http://127.0.0.1:4999/", steps: [click("#add"), click("#save")], show: "#saved" });
   const take = (timeline: Partial<Take["timeline"][number]>[], more: Partial<Take> = {}) => ({ timeline, ok: timeline.every((e) => e.ok), video: "/nowhere.webm", ...more }) as unknown as Take;
-  assert.equal(runFailure(run, take([{ index: 0, ok: true }, { index: 1, ok: false, error: "locator.click: Timeout 5000ms exceeded.\nCall log: …" }])), "Step 2 of the run (click #save) did not work: nothing matching #save was on the page within 5 seconds.");
-  assert.match(runFailure(run, take([{ index: 0, ok: true }, { index: 1, ok: true }, { index: 2, ok: false, error: "locator.waitFor: Timeout 5000ms exceeded." }]))!, /^The run worked, but what it was to show \(#saved\) was not on the page at the end/);
-  assert.match(runFailure(run, take([{ index: 0, ok: true }], { ok: false, partial: "stopped: the take passed 25s (the maxSeconds cap) at step 0 of 4" }))!, /^The run took longer than 25 seconds, so it was stopped after step 1 of 2\./);
-  assert.equal(runFailure(run, take([{ index: 0, ok: true }, { index: 1, ok: true }])), "The run made no video.");
+  const ok = (index: number) => ({ index, ok: true });
+  assert.equal(runFailure(run, take([ok(0), ok(1), { index: 2, ok: false, error: "locator.click: Timeout 5000ms exceeded.\nCall log: …" }])), "Step 2 of the run (click #save) did not work: nothing matching #save was on the page within 5 seconds.");
+  assert.match(runFailure(run, take([ok(0), ok(1), ok(2), ok(3), { index: 4, ok: false, error: "locator.waitFor: Timeout 5000ms exceeded." }]))!, /^The run worked, but what it was to show \(#saved\) was not on the page at the end/);
+  assert.match(runFailure(run, take([ok(0), ok(1)], { ok: false, partial: "stopped: the take passed 25s (the maxSeconds cap) at step 1 of 6" }))!, /^The run took longer than 25 seconds, so it was stopped after step 1 of 2\./);
+  assert.equal(runFailure(run, take([ok(0), ok(1), ok(2), ok(3), ok(4), ok(5)])), "The run made no video.");
   assert.equal(runCaption(undefined, { video: "", poster: null, title: "Guests", seconds: 3 }, run), "The run: Guests, on a laptop");
   assert.equal(runCaption("adding a guest", { video: "", poster: null, title: "", seconds: 3 }, run), "The run: adding a guest");
 });
