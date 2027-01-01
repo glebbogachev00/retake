@@ -47,6 +47,7 @@ import { journeyOrigin, readProgress, takeRunLock } from "../watch/deploys.js";
 import { hostName, isLocalHost, isTestSpace, journeyMeta, originOf } from "../watch/spaces.js";
 import { appendFlag, readJson, readSteps, writeFixRequest, writeJson, writeMeta, writeReport, writeSteps, writeFlagsIn, type StepRecord } from "../watch/session.js";
 import { LONG, WEIRD } from "./destroy.js";
+import { decodePng, type Picture } from "../watch/compare.js";
 import { SHARE_DESIGNS, SHARE_NAMES, SHARE_SIZES, shareDesign, type ShareData, type ShareDesign, type ShareShape } from "./vandal-share.js";
 export { SHARE_DESIGNS, SHARE_NAMES, SHARE_SIZES };
 
@@ -575,6 +576,31 @@ type AttemptResult = {
 };
 /** A box as shares of the viewport (0–1), the way Watch records what a press touched. */
 export type Box = { x: number; y: number; width: number; height: number; /** corner radius, CSS pixels, when recorded */ r?: number };
+
+/** A card's box measured on the picture itself: each edge moved to the card's own outer line where one is drawn
+    within a few pixels of where the page said it was (the page can be a pixel or two off the still by the time it is
+    read). An edge with no line near it stays as it was. */
+export function snapBox(pic: Picture, b: Box): Box {
+  const W = pic.width, H = pic.height, ch = pic.data.length / (W * H);
+  const lum = (x: number, y: number) => { const i = (y * W + x) * ch; return ch >= 3 ? 0.3 * pic.data[i] + 0.59 * pic.data[i + 1] + 0.11 * pic.data[i + 2] : pic.data[i]; };
+  const x0 = Math.round(b.x * W), y0 = Math.round(b.y * H), x1 = Math.round((b.x + b.width) * W), y1 = Math.round((b.y + b.height) * H);
+  const reach = 8;
+  // a line where most of the span (its rounded ends left out) steps in brightness from the line beside it
+  const steps = (n: number, at: (k: number) => [number, number, number, number], from: number, to: number) => {
+    const a = Math.round(from + (to - from) * 0.15), z = Math.round(to - (to - from) * 0.15);
+    if (z - a < 8) return false;
+    let hit = 0;
+    for (let k = a; k < z; k++) { const [px, py, qx, qy] = at(k); if (px < 0 || py < 0 || qx < 0 || qy < 0 || px >= W || qx >= W || py >= H || qy >= H) return false; if (Math.abs(lum(px, py) - lum(qx, qy)) >= 8) hit++; }
+    return hit >= 0.8 * (z - a);
+  };
+  let t = y0, bo = y1, l = x0, r = x1;
+  for (let y = y0 - reach; y <= y0 + reach; y++) if (steps(y, (k) => [k, y, k, y - 1], x0, x1)) { t = y; break; }
+  for (let y = y1 + reach; y >= y1 - reach; y--) if (steps(y, (k) => [k, y - 1, k, y], x0, x1)) { bo = y; break; }
+  for (let x = x0 - reach; x <= x0 + reach; x++) if (steps(x, (k) => [x, k, x - 1, k], y0, y1)) { l = x; break; }
+  for (let x = x1 + reach; x >= x1 - reach; x--) if (steps(x, (k) => [x - 1, k, x, k], y0, y1)) { r = x; break; }
+  if (r - l < 4 || bo - t < 4) return b;
+  return { ...b, x: l / W, y: t / H, width: (r - l) / W, height: (bo - t) / H };
+}
 /** A screenshot of a moment: the control the try used, and for what it makes, the rows this try added and how
     many like them were there before it. */
 type Still = { file: string; t: number; press?: Box; made?: Box[]; before?: number; where?: Box };
@@ -733,7 +759,8 @@ async function attempt(o: {
     try {
       await watch.settleMasks();
       const file = path.join(watch.dir, `vandal-${m}.png`);
-      fs.writeFileSync(file, await page.screenshot({ type: "png", caret: "hide", timeout: 8000, style: NO_CURSOR }));
+      const shot = await page.screenshot({ type: "png", caret: "hide", timeout: 8000, style: NO_CURSOR });
+      fs.writeFileSync(file, shot);
       // Where the control the try used is on this very screen: nothing is bracketed that is not there.
       let press: Box | undefined;
       if (focus) {
@@ -768,6 +795,8 @@ async function attempt(o: {
         }, undefined, { timeout: 500 } as never).catch(() => null);
         if (bb && bb.width > 0 && bb.height > 0 && bb.x >= 0 && bb.y >= 0 && bb.x + bb.width <= vp.width && bb.y + bb.height <= vp.height && bb.width * bb.height < vp.width * vp.height * 0.6)
           where = { x: bb.x / vp.width, y: bb.y / vp.height, width: bb.width / vp.width, height: bb.height / vp.height, ...(bb.r ? { r: bb.r } : {}) };
+        // its edges as the still shows them
+        if (where) { try { where = snapBox(decodePng(shot), where); } catch { /* the page's box as it was */ } }
       }
       stills[m] = { file, t, ...(press ? { press } : {}), ...(made ? { made } : {}), ...(before !== undefined ? { before } : {}), ...(where ? { where } : {}) };
     } catch { /* no picture of that moment */ }

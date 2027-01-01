@@ -332,7 +332,7 @@ test("each window marks its own lines: what is new after, what is gone before, a
   assert.deepEqual(m.spot.after!.bright, m.after[1]);
   assert.ok(m.spot.after!.zoom.width < m.after[1].width && m.spot.after!.zoom.y >= 0.45 - 0.001, "the zoom is on the new row's own lines");
   assert.deepEqual(m.spot.before!.bright, gap);
-  assert.match(fs.readFileSync(path.join(import.meta.dirname, "..", "src", "watch", "fix-share.ts"), "utf8"), /t\.textContent = 'Missing here'/, "the line says what it is");
+  assert.match(fs.readFileSync(path.join(import.meta.dirname, "..", "src", "watch", "fix-share.ts"), "utf8"), /m\.gap \? 'Missing'/, "the place says what it is, in the caption");
   // Padded, never into the line above: the count's box stops short of the heading.
   const count = m.after[0];
   assert.ok(count.y > 0.15 + 0.03 && count.y < 0.2, "padded outwards, but not as far as the heading");
@@ -516,8 +516,8 @@ test("the page works from disk and over http: pictures load, nothing outside is 
       await page.keyboard.press("Escape");
       // Play goes through both runs from the start; Pause while it plays; only a run to its end earns Replay.
       // Slow enough to follow, measured: a step holds about 3.8 s; the step where the runs differ, 6 s.
-      // One line under both windows says what the step shows, and the clock counts the whole of Play.
-      assert.match((await page.textContent("#caption"))!, /^Save the booking: before the fix, the new booking is not in the list; after it, saved and listed\.$/);
+      // One line under both windows says what the outlines mark, and the clock counts the whole of Play.
+      assert.match((await page.textContent("#caption"))!, /^Before: the booking is missing from the list\. After: it’s there, new\.$/);
       assert.match((await page.textContent("#clock"))!, /^\d:\d\d \/ \d:\d\d$/);
       const cam = await page.$eval("#afterZoom", (e) => (e as HTMLElement).style.transform);
       await page.click("#play");

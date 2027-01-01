@@ -63,9 +63,6 @@
     /** Retake's one highlight: four amber corner brackets, like a camera's focus frame, that lock onto what to look
         at: in from this far outside, over this long, on the glide's curve. Corners this long, at most a third of a side. */
     focus: Object.freeze({ from: 8, ms: 160, corner: 12, stroke: 2 }),
-    /** How a change is marked on a picture (a question to Gleb, 1 Jan): the focus brackets as they are, or one of four
-        others, minimal to maximal. One switch for every change mark (.rm-mark); ?mark= or localStorage retake.mark try one. */
-    mark: 'brackets',
     /** The arrow's width: desktop, at 740 px and below, at 370 px and below. */
     arrow: Object.freeze({ wide: 26, narrow: 22, phone: 21 }),
     breakpoints: Object.freeze({ narrow: 740, phone: 370 }),
@@ -76,32 +73,16 @@
   const CANCEL = 'retake-motion:cancel';
   const px = (n) => `${n}px`;
 
-  /** The change mark in use: ?mark= or localStorage["retake.mark"] to try one, else T.mark. */
-  const MARKS = ['brackets', 'outline', 'outline-tag', 'spotlight'];
-  function markStyle() {
-    try {
-      const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mark') : null;
-      if (q && MARKS.includes(q)) return q;
-      const l = typeof localStorage !== 'undefined' ? localStorage.getItem('retake.mark') : null;
-      if (l && MARKS.includes(l)) return l;
-    } catch (e) { /* no page */ }
-    return T.mark;
-  }
-  /** A change mark's look, minimal to maximal: an outline (its word in the caption), the outline with its word on a
-      tag, or a spotlight (the rest of the screenshot under a 55% veil, the change lit). Green where it is new or
-      fixed, red where it broke or is missing, amber for look here. Its room, corners and tag are set by placeMark. */
-  function markCss(m) {
-    if (m === 'brackets') return '';
-    const tag = 'content:attr(data-word);left:var(--tx,0);top:var(--ty,-22px);padding:2px 8px;border-radius:5px;background:var(--rm-c);color:var(--rm-tag-ink);font:650 11px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.25);transform:scale(var(--rm-s,1));transform-origin:0 0';
-    return '.rm-focus.rm-mark{background-image:none!important;animation:none!important;margin:-6px;padding:6px;border-radius:var(--rm-r,8px);--rm-tag-ink:#151512;box-shadow:inset 0 0 0 var(--rm-w,2px) var(--rm-c)}'
-      + '.rm-focus.rm-mark.broke,.rm-focus.rm-mark.pass,.rm-focus.rm-mark.fail{--rm-tag-ink:#fff}'
+  /** How a change is marked on a picture (decided 1 Jan, after tags and a spotlight were tried and crowded the page):
+      an outline in its colour, with even room round the whole thing; its word goes in the caption. Green where it is
+      new or fixed, red where it broke or is missing, amber for look here. The focus brackets stay for the window's
+      own look here (headings, the logo, the focus mark). Its room and corners are set by placeMark. */
+  const markStyle = () => 'outline';
+  function markCss() {
+    return '.rm-focus.rm-mark{background-image:none!important;animation:none!important;margin:-6px;padding:6px;border-radius:var(--rm-r,8px);box-shadow:inset 0 0 0 var(--rm-w,2px) var(--rm-c)}'
       + '.bracket.rm-mark.main{background-color:transparent}'
-      // a row that is missing: a dashed place at a row's height, the rows pushed apart round it, its word in the middle
-      + '.rm-focus.rm-mark.gap{margin:0;padding:0;box-shadow:none;border:calc(1.5px * var(--rm-s,1)) dashed var(--rm-c)!important;background-color:color-mix(in srgb,var(--rm-c) 7%,transparent)!important}'
-      + '.rm-mark::after{position:absolute;pointer-events:none}'
-      + (m === 'outline' ? '.rm-mark::after{display:none}' : `.rm-mark::after{${tag}}.rm-mark:not([data-word])::after,.rm-mark[data-word=""]::after,.rm-mark[data-tag="off"]::after,.rm-mark.rm-quiet::after{display:none}`)
-
-      + (m === 'spotlight' ? '.rm-focus.rm-mark:not(.rm-quiet):not(.gap){box-shadow:inset 0 0 0 1.5px var(--rm-c),0 0 0 9999px rgba(10,10,8,.4)}.rm-focus.rm-mark.gap{box-shadow:0 0 0 9999px rgba(10,10,8,.4)}' : '');
+      // a row that is missing: a dashed place at a row's height, the rows pushed apart round it
+      + '.rm-focus.rm-mark.gap{box-sizing:border-box;margin:0;padding:0;box-shadow:none;border:calc(1.5px * var(--rm-s,1)) dashed var(--rm-c)!important;background-color:color-mix(in srgb,var(--rm-c) 7%,transparent)!important}';
   }
 
   /** The look of the arrows, the ring, the outline and a fading part, from T. */
@@ -120,7 +101,7 @@
 .acted{position:absolute;pointer-events:none;z-index:4}
 .acted,.rm-focus{--rm-c:${T.ringColor};--rm-k:min(${T.focus.corner}px,34%);--rm-t:${T.focus.stroke}px;pointer-events:none;box-sizing:content-box;border:0!important;border-radius:0;background-image:linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c));background-repeat:no-repeat;background-size:var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k),var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k),var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k),var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k);background-position:0 0,0 0,100% 0,100% 0,100% 100%,100% 100%,0 100%,0 100%;animation:rm-focus ${T.focus.ms}ms ${T.glideEase} backwards}
 .acted.broke,.rm-focus.broke{--rm-c:${T.brokeColor}}
-.rm-focus.small{--rm-k:min(6px,34%);--rm-t:1.5px}${markCss(markStyle())}
+.rm-focus.small{--rm-k:min(6px,34%);--rm-t:1.5px}${markCss()}
 @keyframes rm-focus{from{margin:-${T.focus.from}px;padding:${T.focus.from}px;opacity:0}to{margin:0;padding:0;opacity:1}}
 .rm-say{position:absolute;z-index:7;display:flex;align-items:center;gap:6px;padding:6px 12px 6px 9px;border-radius:999px;background:rgba(29,28,26,.92);color:#fff;font:600 12.5px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,.2);pointer-events:none;transform:translate(-50%,-3px);opacity:0;transition:opacity ${T.say.out}ms ease,transform ${T.say.out}ms ease}
 .rm-say.cue{pointer-events:none}.rm-say.pressed{box-shadow:0 0 0 2px ${T.ringColor},0 0 0 5px rgba(221,165,71,.18),0 2px 10px rgba(0,0,0,.2)}.rm-say.on{opacity:1;transform:translate(-50%,0);transition:opacity ${T.say.in}ms ease,transform ${T.say.in}ms ease}
@@ -173,105 +154,36 @@
     return c;
   }
 
-  /** An element's box in a layer's own coordinates, through any frame it sits in. */
-  /** Places a change mark on its picture (1 Jan): even room round its target (6px on a laptop, 4 on a phone), less on
-      any side within reach of other content, never under 2px, never across its picture's edge; corners rounded to
-      suit; its word on a tag centred on its top edge, lifted into the gap above, else at an outside top corner, else
-      handed back for the caption. Nothing is put where the picture has text: `texts` (its text boxes, as shares) where
-      they are known, and always the picture itself (`img`): a place is free only where its pixels are plain. */
+  /** Places a change mark on its picture: the same room on every side of its target, 4px clear as it looks on the screen,
+      drawn outward whatever is next to it (clipped only by the picture), its corners the target's own radius plus
+      that room. Gives back its word for the caption ('' for a quiet mark). */
   function placeMark(el, o) {
     o = o || {};
-    const style = markStyle();
     const word = el.dataset.word || '';
-    if (style === 'brackets') return '';
     const box = el.offsetParent || el.parentElement;
     const W = box ? box.clientWidth : 0, H = box ? box.clientHeight : 0;
     // Drawn inside a zoomed layer (the fix page's camera): sizes are given as they should look on the screen.
     const S = o.scale && o.scale > 0 ? o.scale : 1;
-    if (!W || !H || (o.img && !(o.img.complete && o.img.naturalWidth))) {
-      // Not drawn yet: placed once it is, and a word with no room then told (onLost) for the caption.
+    if (!W || !H) {
+      // Not drawn yet: placed once it is.
       if ((o.tries || 0) < 40) setTimeout(() => { const w = placeMark(el, { ...o, tries: (o.tries || 0) + 1 }); if (w && o.onLost) o.onLost(w); }, 100);
-      return '';
+      return el.classList.contains('rm-quiet') ? '' : word;
     }
     const pc = (v) => (parseFloat(v) || 0) / 100;
-    const T = { x: pc(el.style.left) * W, y: pc(el.style.top) * H, w: pc(el.style.width) * W, h: pc(el.style.height) * H };
-    const meets = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-    const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-    const texts = (o.texts || []).map((t) => ({ x: t[0] * W, y: t[1] * H, w: t[2] * W, h: t[3] * H }))
-      .filter((t) => t.w > 0 && t.h > 0 && over(t, T) < 0.5 * t.w * t.h);
-    // The picture's own pixels, at the size it is shown: a place is plain when its brightness barely varies.
-    let px = null;
-    if (o.img) {
-      try {
-        const c = document.createElement('canvas'); c.width = Math.round(W); c.height = Math.round(H);
-        const g = c.getContext('2d', { willReadFrequently: true });
-        // A picture shown zoomed in its frame (a phone's close-up): read it as it is shown.
-        if (o.view) g.setTransform(o.view.f, 0, 0, o.view.f, o.view.tx * c.width, o.view.ty * c.height);
-        g.drawImage(o.img, 0, 0, c.width, c.height);
-        px = g.getImageData(0, 0, c.width, c.height).data;
-      } catch (e) { px = null; }
-    }
-    // Plain: no more than one line of pixels with contrast in it (a row's divider or a card's edge is a line; text is
-    // many lines of them).
-    const plain = (r) => {
-      if (!px) return true;
-      const x0 = Math.max(0, Math.floor(r.x)), y0 = Math.max(0, Math.floor(r.y)), x1 = Math.min(Math.round(W) - 1, Math.ceil(r.x + r.w)), y1 = Math.min(Math.round(H) - 1, Math.ceil(r.y + r.h));
-      // a line of pixels with contrast is a divider (plain) when its odd pixels run most of the way across, else text
-      const n = x1 - x0 + 1;
-      for (let y = y0; y <= y1; y++) {
-        const ls = [];
-        for (let x = x0; x <= x1; x++) { const i = (y * Math.round(W) + x) * 4; ls.push(0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]); }
-        const sorted = [...ls].sort((p, q) => p - q), mid = sorted[sorted.length >> 1];
-        const odd = ls.filter((l) => Math.abs(l - mid) >= 14).length;
-        if (odd && odd < 0.7 * n) return false;
-      }
-      return true;
-    };
-    // Within the picture, and within the part of it that shows (a close-up shows only some of it).
-    const V0 = o.visible || { x: 0, y: 0, w: W, h: H };
-    const inside = (r) => r.x >= Math.max(0, V0.x) && r.y >= Math.max(0, V0.y) && r.x + r.w <= Math.min(W, V0.x + V0.w) && r.y + r.h <= Math.min(H, V0.y + V0.h);
-    // free: in the picture, 4px clear of any line of text, and plain underneath
-    const near = (r) => ({ x: r.x - clear, y: r.y - clear, w: r.w + 2 * clear, h: r.h + 2 * clear });
-    const free = (r) => inside(r) && !texts.some((t) => meets(near(r), t)) && plain(r);
-    const gap = el.classList.contains('gap');
-    const want = 4 / S, least = 2 / S, clear = 4 / S;
-    const room = { t: want, r: want, b: want, l: want };
-    if (gap) room.t = room.r = room.b = room.l = 0;
-    // even: the same room on every side, outward, whatever is next to it (clipped only by the picture)
-    else if (o.even) room.t = room.r = room.b = room.l = want;
-    else {
-      // Each side: the strip it would add, and 4px beyond it, must be plain and in the picture; else less, down to 2px.
-      const strip = { t: (d) => ({ x: T.x - d, y: T.y - d - clear, w: T.w + 2 * d, h: d + clear }), b: (d) => ({ x: T.x - d, y: T.y + T.h, w: T.w + 2 * d, h: d + clear }),
-        l: (d) => ({ x: T.x - d - clear, y: T.y, w: d + clear, h: T.h }), r: (d) => ({ x: T.x + T.w, y: T.y, w: d + clear, h: T.h }) };
-      // At its container's edge (a row as wide as its card) a side gets no room, so the outline stays inside the card.
-      for (const k of ['t', 'r', 'b', 'l']) { let d = want; while (d > least && !free(strip[k](d))) d -= 1 / S; room[k] = Math.max(least, d); if ((k === 'l' || k === 'r') && room[k] <= least && !free(strip[k](least))) room[k] = 0; }
-      // Never out of its card (the list the row is in): no more room on a side than there is to the card's edge.
-      if (o.clamp) { const c = o.clamp; room.t = Math.max(0, Math.min(room.t, T.y - c.y)); room.l = Math.max(0, Math.min(room.l, T.x - c.x)); room.r = Math.max(0, Math.min(room.r, c.x + c.w - (T.x + T.w))); room.b = Math.max(0, Math.min(room.b, c.y + c.h - (T.y + T.h))); }
-    }
-    el.style.margin = `-${room.t}px -${room.r}px -${room.b}px -${room.l}px`;
-    el.style.padding = `${room.t}px ${room.r}px ${room.b}px ${room.l}px`;
-    // Its corners: the target's own radius and the room round it (a square row gets 4px), when the page said it.
-    const rr = o.radius !== undefined ? o.radius / S + Math.min(room.t, room.l) : Math.min(10 / S, Math.min(room.t, room.l) + 4 / S);
-    el.style.setProperty('--rm-r', `${Math.max(2 / S, Math.min(rr, (T.h + room.t + room.b) / 2))}px`);
-    el.style.setProperty('--rm-w', `${(innerWidth < 600 ? 1.5 : 2) / S}px`);
+    const T = { w: pc(el.style.width) * W, h: pc(el.style.height) * H };
+    // the ring is drawn inside the box, so the room is 4px plus the ring's own width: 4px clear between ring and target
+    const ring = innerWidth < 600 ? 1.5 : 2;
+    const d = el.classList.contains('gap') ? 0 : (4 + ring) / S;
+    el.style.margin = `-${d}px`;
+    el.style.padding = `${d}px`;
+    const rr = o.radius !== undefined ? o.radius / S + d : 4 / S + d;
+    el.style.setProperty('--rm-r', `${Math.max(2 / S, Math.min(rr, (T.h + 2 * d) / 2))}px`);
+    el.style.setProperty('--rm-w', `${ring / S}px`);
     el.style.setProperty('--rm-s', String(1 / S));
-    el.dataset.tag = '';
-    if (!word || el.classList.contains('rm-quiet')) return '';
-    if (style === 'outline') return word;
-    // the app already says it (its own "New" on the row): the outline, no tag
-    if (el.dataset.says === '1') { el.dataset.tag = 'off'; return ''; }
-    const P = { x: T.x - room.l, y: T.y - room.t, w: T.w + room.l + room.r, h: T.h + room.t + room.b };
-    // The tag on the outline's top edge, straddling the line, 12px in from its left corner; where that would cover
-    // text, lifted above the edge, still touching the line; where that would too, the word goes in the caption.
-    const tw = Math.round(word.length * 6.8 + 18) / S, th = 19 / S, x0 = P.x + 12 / S;
-    // (12px in first; if text is there, further along the same edge, the first place it covers none)
-    const xs = []; for (let x = x0; x <= P.x + P.w - tw - 12 / S; x += 8 / S) xs.push(x);
-    const spots = [...xs.map((x) => ({ x, y: P.y - th / 2, w: tw, h: th })), ...xs.map((x) => ({ x, y: P.y - th, w: tw, h: th }))];
-    const at = spots.find((r) => free(r));
-    if (at) { el.style.setProperty('--tx', `${at.x - P.x}px`); el.style.setProperty('--ty', `${at.y - P.y}px`); return ''; }
-    el.dataset.tag = 'off'; return word;
+    return el.classList.contains('rm-quiet') ? '' : word;
   }
 
+  /** An element's box in a layer's own coordinates, through any frame it sits in. */
   function rectIn(layer, el) {
     const r = el.getBoundingClientRect(), L = layer.getBoundingClientRect();
     let x = { left: r.left, top: r.top, width: r.width, height: r.height };

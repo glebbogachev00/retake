@@ -870,7 +870,6 @@ const slots = V.before ? ['before', 'after'] : ['after'];
 const last = V.steps.length - 1;
 // The arrows and the clock they move on (RetakeMotion, inlined above): one comes in, splits into one per window.
 const MT = RetakeMotion.T;
-const MARK = RetakeMotion.markStyle ? RetakeMotion.markStyle() : 'brackets';
 const MO = RetakeMotion.stage($('stage'), { single: $('splitCursor'), sides: slots.map((k) => $(k + 'Cursor')) });
 const ICON = {
   play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M5.5 3a.7.7 0 0 1 1.05-.61l11 7a.72.72 0 0 1 0 1.22l-11 7a.7.7 0 0 1-1.05-.61z"/></svg>',
@@ -1005,11 +1004,11 @@ function frames(i) {
       // An app that wasn't running is no failure of the step: never framed red.
       fail.hidden = !(!V.before && d.result === 'fail' && !(V.down === 'after' && k === 'after') && !(d.marks && d.marks.length));
       if (!fail.hidden) fail.firstChild.textContent = d.status;
-      // A missing row (marked anything but the brackets): the rows under its place pushed down by a row's height, as
+      // A missing row: the rows under its place pushed down by a row's height, as
       // they would have been, so the dashed place it leaves is a row tall. The row the other run shows gives the height.
       const pic = $(k + 'Pic');
       let lower = $(k + 'Lower');
-      const gapM = MARK !== 'brackets' ? (d.marks || []).find((m) => m.gap && m.main) : null;
+      const gapM = (d.marks || []).find((m) => m.gap && m.main) || null;
       const other = gapM && slots.map((x) => s[x]).find((x) => x && x !== d && x.marks && x.marks.some((m) => m.main && !m.gap));
       const rowH = gapM ? (other ? other.marks.find((m) => m.main && !m.gap).height * (other.ratio && d.ratio ? d.ratio / other.ratio : 1) : 0.05) : 0;
       if (gapM) {
@@ -1020,8 +1019,8 @@ function frames(i) {
         pic.style.clipPath = 'inset(0 0 ' + ((1 - cut) * 100).toFixed(3) + '% 0)';
         pic.dataset.cut = String(cut); pic.dataset.push = String(rowH);
       } else { if (lower) lower.hidden = true; pic.style.clipPath = ''; delete pic.dataset.cut; delete pic.dataset.push; }
-      // One mark per side (the change the step is about), unless the brackets: the rows round it are not marked.
-      const shownMarks = MARK === 'brackets' ? (d.marks || []) : (d.marks || []).filter((m) => m.main);
+      // One mark per side (the change the step is about): the rows round it are not marked.
+      const shownMarks = (d.marks || []).filter((m) => m.main);
       // Where the rows were pushed apart, the gap is filled with the page's own colours: the card's inside its card, the
       // page's outside it, so it reads as the page, not a seam.
       marks.querySelectorAll('.rm-fill').forEach((x) => x.remove());
@@ -1035,35 +1034,27 @@ function frames(i) {
       }
       for (const m0 of shownMarks) {
         // Under a missing row's place, everything is a row lower; the place itself is a row tall.
-        const m = !gapM ? m0 : m0 === gapM ? { ...m0, y: gapM.y + gapM.height / 2, height: rowH } : m0.y >= gapM.y + gapM.height / 2 ? { ...m0, y: m0.y + rowH } : m0;
+        const m1 = !gapM ? m0 : m0 === gapM ? { ...m0, y: gapM.y + gapM.height / 2, height: rowH } : m0.y >= gapM.y + gapM.height / 2 ? { ...m0, y: m0.y + rowH } : m0;
+        // the missing row's place stays inside its card's width
+        const m = m1.gap && m1.card ? { ...m1, x: Math.max(m1.x, m1.card.x), width: Math.min(m1.x + m1.width, m1.card.x + m1.card.width) - Math.max(m1.x, m1.card.x) } : m1;
         const e = document.createElement('span');
-        // What changed: Retake's focus brackets (RetakeMotion's .rm-focus), amber, green where it now passes, red where it broke.
-        // The one change mark (RetakeMotion's .rm-mark); with the brackets, a missing row keeps its dashed ghost.
-        const ghostly = m.gap && MARK === 'brackets';
-        e.className = (ghostly ? 'ghost ' : 'bracket rm-focus rm-mark ') + (m.gap ? 'fail broke gap' : d.tone || 'changed') + (m.main ? ' main' : ' rm-quiet') + (!m.gap && d.tone === 'fail' ? ' broke' : '');
+        // What changed: the one change mark (RetakeMotion's .rm-mark), an outline, green where it now passes, red where
+        // it broke or is missing, amber where it changed.
+        e.className = 'bracket rm-focus rm-mark ' + (m.gap ? 'fail broke gap' : d.tone || 'changed') + (m.main ? ' main' : ' rm-quiet') + (!m.gap && d.tone === 'fail' ? ' broke' : '');
         // The word rides only on the main change: the rows around it are marked, quietly, without one.
         e.dataset.word = !m.main ? '' : m.gap ? 'Missing' : d.tone === 'pass' ? (m.added ? 'New' : 'Fixed') : d.tone === 'fail' ? 'Broke' : 'Changed';
         const z = d.spot && d.spot.zoom;
         if (z && m.width) e.style.setProperty('--at', Math.max(1, (z.x - m.x) * 100) + '%');
-        if (ghostly) { const t = document.createElement('span'); t.className = 'gaplabel'; t.textContent = 'Missing here'; e.appendChild(t); }
-        // "Added" beside the row when there is room to its right, so it never sits over the row above it.
-        // "Added" in the margin beside the row, right or else left, so it never covers a line; only a row wider
-        // than the page leaves no margin, and then it sits inside the row's own right end.
-        else if (MARK === 'brackets' && m.main && m.added && d.tone === 'pass') { const t = document.createElement('span'); const vr = CAMF.tx + CAMF.f * (m.x + m.width), vl = CAMF.tx + CAMF.f * m.x; t.className = 'addlabel ' + (vr < 0.9 ? 'right' : vl > 0.1 ? 'left' : 'none'); if (t.className.endsWith('none')) t.hidden = true; t.textContent = 'Added'; e.appendChild(t); }
         Object.assign(e.style, { left: m.x * 100 + '%', top: m.y * 100 + '%', width: m.width * 100 + '%', height: m.height * 100 + '%' });
         marks.appendChild(e);
-        // Its room, word and number keep clear of the picture's other text; a word with no room goes in the caption.
-        // Its room and its word read the picture itself: nothing of it is put where the picture has text.
+        // Its word goes in the caption.
         const sayLost = (w) => { lost.add(w); $('caption').textContent = marksSaid([...lost], s.name); };
         // The part of the picture the camera shows, in the picture's own layout: a word put outside it would not be seen.
         const zw = marks.clientWidth, zh = marks.clientHeight, ab = marks.closest('.appbody');
-        const visible = ab && zw && zh ? { x: -CAMF.tx * zw / CAMF.f, y: -(CAMF.ty || 0) * zh / CAMF.f, w: ab.clientWidth / CAMF.f, h: ab.clientHeight / CAMF.f } : null;
         // Its own corners and its card, as the page recorded them, at the size the picture is shown.
         const k2 = zw && d.vw ? zw / d.vw : 1;
-        const clamp = m.card ? { x: m.card.x * zw, y: m.card.y * zh, w: m.card.width * zw, h: m.card.height * zh } : null;
-        // The outline stands 4px out from the row on every side (past its card's edge if it must), clipped only by the picture.
-        if (m.says) e.dataset.says = '1';
-        if (!ghostly && RetakeMotion.placeMark) { const w = RetakeMotion.placeMark(e, { texts: d.texts || [], img: pic, scale: CAMF.f, onLost: sayLost, even: true, ...(visible ? { visible } : {}), ...(m.r !== undefined ? { radius: m.r * k2 * CAMF.f } : {}) }); if (w) lost.add(w); }
+        // The outline stands 4px clear of the row on every side (past its card's edge if it must), clipped only by the picture.
+        if (RetakeMotion.placeMark) { const w = RetakeMotion.placeMark(e, { scale: CAMF.f, onLost: sayLost, ...(m.r !== undefined ? { radius: m.r * k2 * CAMF.f } : {}) }); if (w) lost.add(w); }
       }
     } else {
       absent.textContent = d && d.absent ? d.absent : 'No picture was kept of this step.';
@@ -1430,11 +1421,6 @@ main{margin:0 auto;width:min(var(--wrap),calc(100% - 48px));padding:clamp(18px,3
 .bracket{position:absolute;pointer-events:none;z-index:3;--rm-c:var(--amber)}.bracket.pass{--rm-c:var(--pass)}.bracket.fail{--rm-c:var(--fail)}
 /* Over the app's own (light) picture, so in the light theme's colours whatever the page's theme. */
 .bracket.main.pass{background-color:rgba(93,111,72,.18)}
-.addlabel{position:absolute;left:var(--at,10%);top:0;transform:translateY(-118%);padding:0 5px;border-radius:3px;background:#fffefa;color:#4a5c37;font:650 10px/1.3 var(--sans);letter-spacing:.01em;white-space:nowrap}.addlabel.right,.addlabel.left,.addlabel.inside{top:50%;transform:translateY(-50%)}.addlabel.right{left:calc(100% + 6px)}.addlabel.left{left:auto;right:calc(100% + 6px)}.addlabel.inside{left:auto;right:4px}.bracket.main.fail{background-color:rgba(181,67,47,.10)}
-.ghost{position:absolute;pointer-events:none;z-index:3;border:1.5px dashed #b5432f;border-radius:6px;background:rgba(181,67,47,.09);display:flex;align-items:center;padding-left:var(--at,10%)}
-.ghost:not(.fail){border-color:#8a601e;background:rgba(221,165,71,.12)}
-.gaplabel{color:#b5432f;font:650 10px/1.1 var(--sans);letter-spacing:.01em;white-space:nowrap}
-.ghost:not(.fail) .gaplabel{color:#8a601e}
 .status .short{display:none}
 .absent{margin:0;display:grid;place-items:center;min-height:140px;aspect-ratio:16/10;padding:24px;text-align:center;color:var(--muted);font-size:14px}
 .notes{margin:0;padding:8px 16px 10px;list-style:none;font-size:13px;color:var(--amber-ink);border-top:1px solid var(--line)}
@@ -1502,7 +1488,7 @@ dialog::backdrop{background:rgba(22,24,19,.36)}.dialoghead{display:flex;align-it
  .playbar{min-height:44px;padding:5px 6px 5px 12px;gap:8px}.pcap{font-size:12.5px;white-space:normal;line-height:1.3}.clock{font-size:10.5px}.stop.past .pip{width:13px;height:13px}}
 /* On a phone, the screenshot sits in one frame (not in a card, in a panel, in a frame), the panels and the stage's
    label on the header's own edges, the one move's ring inside them (1 Jan). */
-@media(max-width:740px){.stage{border:0;border-radius:0;background:none}.stage .stagebar{padding:0;border-bottom:0}.stage .pair{padding:0}.stage .rt-win{border:0}.stage .rt-win-top{padding:10px 0 8px}.stage .appbody{border:1px solid var(--line-dark);border-radius:8px}.playbar{border-top:0;flex-wrap:wrap;row-gap:0;padding-top:9px}.pcap{flex:1 0 100%}.clock{margin-left:auto}.actions{padding-right:6px}}
+@media(max-width:740px){.stage{border:0;border-radius:0;background:none}.stage .stagebar{padding:0;border-bottom:0}.stage .pair{padding:0}.stage .rt-win{border:0}.stage .rt-win-top{padding:10px 0 8px}.stage .appbody{border:1px solid var(--line-dark);border-radius:8px}.playbar{border-top:0;flex-wrap:wrap;row-gap:0;padding-top:9px;margin-top:10px}.pcap{flex:1 0 100%}.clock{margin-left:auto}.actions{padding-right:6px}}
 @media(max-width:370px){.rt-top{padding-inline:12px;gap:12px;height:44px}.nav .rt-label{font-size:8.5px}.rt-brand{font-size:16px}main{width:calc(100% - 24px);padding:11px 0}.intro h1{font-size:24px}.pair{gap:8px}.actions{gap:5px;margin-top:9px}.rt-win-top{height:28px}.rt-dots{display:none}#player{gap:11px;margin-bottom:8px}#play{width:76px;height:39px;min-height:39px;font-size:12.5px;padding:0 5px;gap:2px}.rail{gap:4px}.stop{font-size:12px;gap:4px;min-height:40px}.status{font-size:11.5px}}
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important}}
 `;
