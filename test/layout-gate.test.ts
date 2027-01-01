@@ -284,6 +284,13 @@ test("every page keeps to one column, no text is squeezed, no dead gaps, the rai
       if (!v.close || !still) faults.push("Screening at 390: the way back (Close) is not in view while the still is looked round");
       await p.locator(".viewer .vclose").tap(); await sleep(400);
       if (!(await p.evaluate(() => (document.querySelector(".viewer") as HTMLElement).hidden))) faults.push("Screening at 390: Close does not bring the item back");
+      // Every item, first to last: the page never runs wider than the phone (2 Jan: the last stop's name on the rail did).
+      const stops = await p.evaluate(() => document.querySelectorAll("#place button").length);
+      for (let i = 0; i < stops; i++) {
+        const wide = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        if (wide > 0) faults.push(`Screening at 390, item ${i + 1}: the page is ${wide}px wider than the phone`);
+        await p.keyboard.press("ArrowRight"); await sleep(500);
+      }
       await p.close();
     }
     assert.deepEqual(faults, [], faults.join("\n"));

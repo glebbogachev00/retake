@@ -471,6 +471,16 @@ function compactRail() {
   r.classList.remove('compact');
   const room = r.parentElement ? r.parentElement.clientWidth : innerWidth;
   if (r.scrollWidth > room + 1 || r.getBoundingClientRect().width > room + 1) r.classList.add('compact');
+  // The one name shown sits over its dot, but never past the rail's ends: at the first or last stop it is moved in
+  // just far enough (2 Jan: "Next header" on the last stop pushed a phone's page sideways).
+  const nm = r.classList.contains('compact') && r.querySelector('button[aria-current="true"] .nm');
+  if (nm) {
+    nm.style.transform = '';
+    // Its words run on past its own narrow box: their real ends are its left edge and its left edge plus their width.
+    const a = nm.getBoundingClientRect(), b = r.getBoundingClientRect(), right = a.left + Math.max(a.width, nm.scrollWidth);
+    const dx = right > b.right ? b.right - right : a.left < b.left ? b.left - a.left : 0;
+    if (dx) nm.style.transform = `translateX(${Math.round(dx)}px)`;
+  }
 }
 addEventListener('resize', () => compactRail());
 
