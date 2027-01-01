@@ -367,8 +367,9 @@ test("Watch the run plays one test after another: at the end Next names the next
   assert.equal(await page.textContent(".upcard .ut"), "The run ends after this one");
   await page.waitForSelector(".theend", { timeout: 10_000 });
   assert.equal((await page.textContent(".theend h1"))!.trim(), "That’s the run.");
-  assert.equal(await page.getAttribute(".theend a", "href"), "/watch", "a way home");
-  assert.equal(await page.isVisible("#rback"), false, "and only the one: its button");
+  assert.equal(await page.getAttribute("#rback", "href"), "/watch", "a way home: the link at the top, as on every Watch page");
+  assert.equal(await page.isVisible("#rback"), true);
+  assert.equal(await page.locator('#runbody a[href="/watch"]').count(), 0, "and only the one");
   assert.equal(new URL(page.url()).hash, "#end");
   assert.deepEqual(JSON.parse(await page.evaluate(`localStorage.getItem("retake-watched")`) as string), ["s0", "s1"], "each test seen to its end is marked watched");
   await page.close();

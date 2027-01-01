@@ -2658,9 +2658,9 @@ async function runPage() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (video) video.pause();
     history.replaceState(null, '', '#end');
-    // Its one way home is its button: the link at the top would say the same a second time.
-    $('trybtns').hidden = true; $('rback').hidden = true; $('trysent').textContent = '';
-    $('runbody').innerHTML = `<section class="theend"><h1 class="title">That’s the run.</h1><a class="rt-btn go" href="/watch">Back to ${esc(word.toLowerCase())}</a></section>`;
+    // Its way home is the link at the top, as on every Watch page: a button saying the same under it would be a second.
+    $('trybtns').hidden = true; $('trysent').textContent = '';
+    $('runbody').innerHTML = `<section class="theend"><h1 class="title">That’s the run.</h1></section>`;
   }
   /** A test that broke or looks different: its replay stops on it, and never goes on past it by itself. */
   const problem = x => x && (x.status === 'failed' || x.status === 'changed');
@@ -2684,7 +2684,7 @@ async function runPage() {
     $('trybtns').hidden = false;
     // Back names where it goes; when the test ran is said in words under its name ("Ran last night at 00:20"),
     // never as a bare time beside the player's own clock (0:08), where the two read as two lengths (2 Jan review).
-    $('rback').textContent = `‹ ${word}`; $('rback').hidden = false;
+    $('rback').textContent = `‹ ${word}`;
     const tn = x.tryNext ? R.findIndex(y => y.name === x.tryNext) : -1;
     const tnb = $('trynext'); tnb.hidden = true; tnb.title = tn >= 0 ? `Next test: ${R[tn].title}` : '';
     $('trysent').textContent = '';
