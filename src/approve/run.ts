@@ -134,7 +134,7 @@ export function runManifest(run: CheckedRun): Manifest {
     layout: "none",
     captions: false,
     camera: "static",
-    cursor: { size: Math.round(32 * s), idleHideMs: 2500 },
+    cursor: { size: Math.round(32 * s), idleHide: false },
     maxSeconds: RUN_SECONDS,
     onFail: "stop",
     keepInTab: true,
