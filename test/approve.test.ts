@@ -235,7 +235,7 @@ async function serveApprove(root: string) {
 }
 
 const txt = (page: Page, sel: string) => page.$$eval(sel, (els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()));
-const dots = (page: Page) => page.$$eval(".place .dot", (els) => els.map((e) => e.className.replace("dot", "").trim() || "none"));
+const dots = (page: Page) => page.$$eval(".place button:not(.send) .dot", (els) => els.map((e) => e.className.replace("dot", "").trim() || "none"));
 
 test("the page: one item at a time, its place always in view, the question first with an Approve per answer, drafts changed going back, Change needs words and no pick, Later counted apart, Send writes them", { timeout: 90_000 }, async () => {
   const { root, made } = workspace();
