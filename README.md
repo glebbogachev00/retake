@@ -47,6 +47,8 @@ npx retake-demos@latest https://your.app
 
 No setup first. Retake makes a workspace at `~/Retake`, opens its window at Watch's "Add an app" with your address filled in, looks around the app and suggests what to watch. Pick the journeys; each runs once, and you have your first Watch session. `npx retake-demos@latest` on its own opens the same screen and asks for the address.
 
+The first time, it downloads the browser Retake records with (about 100 MB) and says so. If npm warns that install scripts are not approved yet, there is nothing to do: Retake finishes that part itself when it starts.
+
 ## Install
 
 Needs Node 20+, and for the window's first draft, Claude Code or Codex installed and signed in. ffmpeg ships with the package. The browser is downloaded once, the first time it is needed: about 100 MB (220 MB on disk). A window that opens for you (signing in by hand, Try it yourself) adds one more download, the browser that opens for you: about 190 MB, the first time.

@@ -2790,7 +2790,7 @@ async function runPage() {
       const ms = video.currentTime * 1000; let s = null; for (const y of steps) if (y.t <= ms + 1) s = y;
       if (s && folded.includes(s)) s = folded[0];
       const cap = $('runcap');
-      if (cap) { const done = s && s.tEnd != null && ms >= s.tEnd - 1; const w = !s ? '' : folded.includes(s) ? 'Signing in' : `${said(s)}${done ? (s.result === 'fail' ? ' · broke' : ' ✓') : ''}`; if (cap.textContent !== w) cap.textContent = w; }
+      if (cap) { const done = s && s.tEnd != null && ms >= s.tEnd - 1; const w = !s ? '' : folded.includes(s) ? 'Signing in' : !done && said(s) !== stepWords(s.intent) ? `Checking that ${said(s).replace(/^[A-Z](?![A-Z])/, c => c.toLowerCase())}` : `${said(s)}${done ? (s.result === 'fail' ? ' · broke' : ' ✓') : ''}`; if (cap.textContent !== w) cap.textContent = w; }
       $('rsteps').querySelectorAll('.row.step').forEach(r => {
         r.classList.toggle('playing', !!s && +r.dataset.n === s.n);
         r.classList.toggle('ahead', r.dataset.end != null && video.currentTime < Number(r.dataset.end) - 0.1 && !video.ended);
