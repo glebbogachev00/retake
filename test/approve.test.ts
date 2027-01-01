@@ -325,7 +325,9 @@ test("the page: one item at a time, its place always in view, the question first
     assert.deepEqual(await txt(page, "#sent .rt-seg"), ["", "", ""]);
     assert.deepEqual(await page.locator("#sent .rt-seg").evaluateAll((es) => es.map((e) => e.className.replace("rt-seg ", ""))), ["kept", "retake", "later"]);
     assert.deepEqual(await txt(page, "#sent .rt-call"), ["Kept · 1", "Retake it · 1", "Later · 1"]);
-    assert.equal(await page.textContent("#sent .sent-top .sub"), "Your agent reads these now. Retakes go back to it with your notes. Rooms waits for next time.");
+    assert.equal(await page.textContent("#sent .sent-top .sub"), "Your agent reads these now. Retakes go back to it with your notes. “Rooms” waits for next time.");
+    assert.equal((await page.textContent("#sent .rt-plate-band > span:first-child"))?.replace(/\s+/g, " ").trim(), "Sent · 2 decisions · 1 for later");
+    assert.equal((await page.textContent("#sent .rt-read"))?.replace(/\s+/g, " ").trim(), "1of 3 kept1 to retake");
     assert.deepEqual(await txt(page, "#sent .sent-list .t"), ["Today opens on what is next · The whole day", "Bookings: a plainer heading", "Rooms: filter by size"]);
     assert.deepEqual(await page.locator("#sent .sent-list .mk").evaluateAll((es) => es.map((e) => e.className.replace("mk ", ""))), ["approved", "change", "later"]);
     assert.equal(await page.textContent("#sent .end .rt-btn.go"), "Back to Watch");

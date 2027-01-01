@@ -527,7 +527,7 @@ function sentHtml() {
   const head = !n ? 'Left for later.'
     : back ? `${kept ? `${kept} kept, ` : ''}${back} to retake. Sent to your agent.` : `${kept} kept. Sent to your agent.`;
   const next = !n ? 'Nothing went to your agent. They wait here for next time.'
-    : `Your agent reads these now.${back ? ' Retakes go back to it with your notes.' : ''}${s.laterNames && s.laterNames.length ? ` ${andList(s.laterNames)} ${s.laterNames.length === 1 ? 'waits' : 'wait'} for next time.` : ''}`;
+    : `Your agent reads these now.${back ? ' Retakes go back to it with your notes.' : ''}${s.laterNames && s.laterNames.length ? ` ${andList(s.laterNames.map(x => `“${x}”`))} ${s.laterNames.length === 1 ? 'waits' : 'wait'} for next time.` : ''}`;
   const total = rows.length || 1;
   const seg = { approved: 'kept', change: 'retake', later: 'later' };
   const segs = rows.map(r => `<span class="rt-seg ${seg[r.v]}"></span>`).join('');
@@ -537,10 +537,11 @@ function sentHtml() {
   const calls = groups.map(([v, word, k], i) => { const x = ((at + k / 2) / total) * 100; at += k; const right = x > 60; return `<span class="rt-lead ${seg[v]}" style="--x:${x.toFixed(2)}%;--row:${i}"></span><span class="rt-call ${seg[v]}${right ? ' right' : ''}" style="--x:${x.toFixed(2)}%;--row:${i}"><b>${esc(word)}</b> · ${k}</span>`; }).join('');
   const mark = v => `<span class="mk ${v}" aria-hidden="true"></span>`;
   const list = rows.map(r => `<li>${mark(r.v)}<span class="t">${esc(r.it.title)}${r.choice ? ` <span class="pick">· ${esc(r.choice)}</span>` : ''}</span><span class="w">${r.v === 'approved' ? 'Kept' : r.v === 'change' ? 'Retake it' : 'Later'}</span></li>`).join('');
-  const reading = n ? `<b>${n}</b><span>sent</span>${back ? `<em class="broke">${back} to retake</em>` : ''}` : `<b>0</b><span>sent</span>`;
+  // One set of numbers everywhere: the band counts what was sent (and what waits), the reading what was kept of them all.
+  const reading = `<b>${kept}</b><span>of ${rows.length} kept</span>${back ? `<em class="broke">${back} to retake</em>` : ''}`;
   return `<section class="fade" id="sent"><div class="sent-top"><span class="rt-label k">Screening</span>
     <div class="sent-hw"><h1>${esc(head)}</h1><i class="rm-focus" aria-hidden="true"></i></div>
-    <div class="rt-plate sent-plate"><div class="rt-plate-band"><span><b>Sent</b> · ${plural(total, 'decision')}</span><span>${esc(when(s.at || new Date().toISOString()))}</span></div>
+    <div class="rt-plate sent-plate"><div class="rt-plate-band"><span><b>Sent</b> · ${plural(n, 'decision')}${later ? ` · ${later} for later` : ''}</span><span>${esc(when(s.at || new Date().toISOString()))}</span></div>
       <div class="rt-read">${reading}</div><div class="rt-segs" style="--n:${total}">${segs}</div><div class="rt-calls" style="--rows:${groups.length}">${calls}</div></div>
     <p class="sub">${esc(next)}</p></div>
     ${list ? `<ul class="sent-list">${list}</ul>` : ''}
