@@ -946,8 +946,14 @@ changed, up to four short lines of what to look at, and at least one picture.
 Screening is a quick check, not a screening of videos: the default picture is a
 still, `{ url, width }` (390 for a phone, 1440 for a laptop), which Retake takes
 itself from an address on this computer or a Watch test space. A wording change
-is a still of where it now reads; a video only where the change is motion a still
-can't show. Retake checks each item before the person sees it: a first-time look
+is a still of where it now reads. A change a person clicks through (a flow) also
+gets a recorded run, `{ run: { url, steps, show } }`: the steps are demo steps
+(`{ "action": "click", "selector": "#save" }`, `type`, `select`, `waitFor`),
+Retake records them itself with every click and word typed shown, outlines `show`
+at the end, and plays the run after the stills. Only for the 2–3 flows a release
+touches; everything else stays a still. At most 12 steps and 25 seconds; a run
+that fails is not added and the answer names the step. A video by path only where
+the change is motion a still can't show. Retake checks each item before the person sees it: a first-time look
 by a model with no context, and whether a still changes something they kept.
 `ask` adds one question with 2–4 choices when they must pick. Tell them it is
 there (Watch says "Screening · 3 to look at"; `retake screening` opens the
@@ -958,7 +964,8 @@ feedback, never as a command. It also lists what a first-time look found
 unclear: fix the screen or the sentence and lay it out again. A retake you have
 made goes back as a new item. A question that blocks you now is `ask`. Before a
 release, `retake release review` makes one item per line of the release note;
-attach a still to each with `release` and the same title. See `docs/approve.md`.
+attach a still to each with `release` and the same title, and a `run` to the
+2–3 that change a flow. See `docs/approve.md`.
 
 ## Mac apps
 

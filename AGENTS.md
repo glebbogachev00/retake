@@ -187,7 +187,14 @@ what to look at, and at least one picture. Screening is a quick check, so the
 default picture is a still: give `{ url, width }` (390 for a phone, 1440 for a
 laptop) and Retake opens the address headlessly and keeps a still of it; only an
 address on this computer or a Watch test space. A wording change is a still of
-where it now reads. A video only where the change is motion a still can't show.
+where it now reads. A change a person clicks through (a flow) also gets a
+recorded run: `{ run: { url, steps, show } }`, with `steps` written as demo steps
+(`{ "action": "click", "selector": "#save" }`); Retake records it itself, showing
+every click and word typed, outlines `show` in green at the end, and plays it
+after the stills. Only for the 2–3 flows a release touches; everything else stays
+a still. At most 12 steps and 25 seconds; a run that fails is not added, and the
+answer names the step. A video by path only where the change is motion a still
+can't show.
 Paths on disk also work and are copied into the workspace (`approve/<id>/`); an
 HTML page shows as a still with Open it live. Before the person sees an item,
 Retake checks it: a first-time look (a model with no context says what the
@@ -211,7 +218,8 @@ blocks you right now is `ask`, never this.
 **Release review.** Before a release, `retake release review [version]` lays
 out one Screening item per line of that version in `site/releases.json`, each
 waiting for its still: attach one with `to_approve`, giving `release` and the
-title exactly as it printed. `retake release status [version]` says what is
+title exactly as it printed, and a `run` as well for the 2–3 lines that change a
+flow. `retake release status [version]` says what is
 kept and what is left, and `npm publish` refuses, in one sentence, until every
 line is kept.
 

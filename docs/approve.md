@@ -16,7 +16,9 @@ he used for real; the flaw it had (pasting the decisions back into chat) is what
 **Fast to confirm.** "Not to record thousands of videos or have that live image… a quick, enjoyable way of
 checking: okay, this is wrong, let's redo it." So the default picture is a still Retake takes itself; a video only
 where the change is motion a still can't show; an agent's page shows as a still with **Open it live**; every item
-is decidable in seconds, from the keyboard, and the next one comes straight after.
+is decidable in seconds, from the keyboard, and the next one comes straight after. The one exception, agreed on
+1 Jan: each release, the 2–3 items that change a **flow** (something a person clicks through) carry a short
+recorded run of it after their stills, so he sees it working and decides in the same screen. No live watching.
 
 ---
 
@@ -59,7 +61,19 @@ check, under **See it**), and what fails goes back to the agent (`approvals`), n
    differs, the item says **Changes something you kept on 30 Dec.**, with what was kept ("What you kept, 30 Dec")
    beside the new one ("Now"), and the agent is told so in the tool's answer. The kept picture is copied into the
    item, so the page still serves only the item's own folder.
-5. **Your words are remembered.** When the person sends **Retake it** with a note, Retake appends it to the
+5. **A flow is shown working (a recorded run).** A piece of media can be a run,
+   `{ run: { url, steps, width?, height?, show? }, caption? }`: Retake opens the address (the same rule as a still),
+   does the steps with its own recorder (`src/record.ts`), so every click and every word typed shows the way Retake
+   always shows them, and makes an MP4 and its first frame, copied into the item as a video after its stills.
+   `steps` are a demo manifest's own (`{ "action": "click", "selector": "#save" }`, `type`, `select`, `waitFor`,
+   `scroll`, `keyboard`, `wait`; never `evaluate` or `stub`: a run shows what a person does to the app as it is).
+   `show` is a selector for where the change lands: at the end it gets Retake's green change outline, the same room
+   on every side, and the last frame holds 1.5 s. A run is at most 12 steps and 25 seconds, one per item, 1440 × 900
+   by default (390 × 844 for a phone, at twice the pixels). Its caption starts "The run:". A run that fails (a step
+   not found, the app not up, too long) is never added: the item is refused and the answer says which step failed
+   and why. Only for the 2–3 flows a release touches; everything else stays a still. The code:
+   `src/approve/run.ts`.
+6. **Your words are remembered.** When the person sends **Retake it** with a note, Retake appends it to the
    workspace's `taste.md` in its usual form: the date, what it was about (the title, its app or release), and their
    words whole, marked "(from Screening)". Agents that read taste memory see it. Nothing else here edits taste.md.
 
@@ -78,7 +92,8 @@ looked at it." Before a version ships, every line of its release note is screene
   newest by default): its title the line's plain name (the words before its colon when they name it, "Vandal", else
   its first clause), its `what` the line's first sentence, filed under the release. Each waits for its still: it is
   not shown to the person, and Watch does not count it, until the agent attaches one with `to_approve`, giving
-  `release` and the title as printed. Running it again adds only lines that are new.
+  `release` and the title as printed. The 2–3 lines that change a flow also get a `run` beside their still.
+  Running it again adds only lines that are new.
 - `to_approve` with `release` and a new title files a new item under that release.
 - `retake release status [version]` (default: the package's version) lists what is kept and what is left.
 - `npm publish`'s `prepublishOnly` runs `retake release status --gate` after the build: it refuses, in one plain
@@ -136,9 +151,10 @@ queue next time.
 ## The agent's tools
 
 - **`to_approve`** (MCP) / `retake screening add <item.json>` (CLI; `retake approve add` still works): add one
-  item. Media are `{ url, width }` for a still (the default), or paths on disk (in the file, relative to it). One
-  item per decision, each with at least one picture (Gleb, 31 Dec: "I'd prefer the visual for all of them"): a
-  still of where it now reads, a video only where it moves. Never for a question that blocks the agent right now:
+  item. Media are `{ url, width }` for a still (the default), `{ run: { url, steps, show } }` for a recorded run of
+  a flow a person clicks through (only the 2–3 a release touches), or paths on disk (in the file, relative to it).
+  One item per decision, each with at least one picture (Gleb, 31 Dec: "I'd prefer the visual for all of them"): a
+  still of where it now reads, a run where it is clicked through, a video by path only where it moves. Never for a question that blocks the agent right now:
   that is `ask`. Returns where the person will see it, and what the gate found so far (a change from what was kept;
   the first-time look is on its way).
 - **`approvals`** (MCP) / `retake screening decisions` (CLI): what the person sent since the agent last read
