@@ -26,7 +26,7 @@ export const SENTENCE = "Retake: video recording for your coding agent — demos
 
 /** The video commands, in the groups `retake demo --help` shows them in. */
 export const DEMO_GROUPS: [heading: string, names: string[]][] = [
-  ["Make a video:", ["describe", "ideas", "validate", "dry", "run", "render", "check", "stitch", "share", "routine", "like", "env"]],
+  ["Make a video:", ["new", "describe", "ideas", "validate", "dry", "run", "render", "check", "stitch", "share", "routine", "like", "env"]],
   ["Judge a take:", ["verify", "sweep", "sense", "destroy", "calibrate", "flag", "unflag", "fixed", "notes", "intent", "contact"]],
   ["Takes and tools:", ["takes", "restore", "heal", "list", "presets", "golden", "gif", "scout", "build-native"]],
 ];
@@ -38,7 +38,7 @@ export const WATCH_ORDER = ["suggest", "add", "new", "run", "try", "share", "acc
 /** What a person types, the only commands `--help` lists in each area; every other one still works, is an
     MCP tool where it was, and is listed by `--help --all`. */
 export const PERSON_USES: Record<"watch" | "demo", string[]> = {
-  demo: ["describe", "run", "render", "share"],
+  demo: ["new", "describe", "run", "render", "share"],
   watch: ["suggest", "add", "new", "run", "try", "accept", "share", "sessions", "prototype", "spot"],
 };
 /** `--help --all`: every command, plumbing included. */

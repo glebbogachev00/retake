@@ -1374,6 +1374,19 @@ program
   });
 
 program
+  .command("new")
+  .description("write demos/<name>.yaml: a demo to start from, every part explained (scenes, waits, the sign-in), silent")
+  .argument("<name>", "the demo's name, e.g. first-invoice")
+  .argument("<url>", "the app's address")
+  .action(async (name: string, url: string) => {
+    const { writeDemoSkeleton } = await import("./demo-skeleton.js");
+    const { withScheme } = await import("./watch/spaces.js");
+    const file = writeDemoSkeleton(process.cwd(), name, withScheme(url));
+    const rel = path.relative(process.cwd(), file);
+    say(`✓ ${rel}: fill in the steps (\`retake demo scout <url>\` lists the page's selectors), then \`retake demo dry ${rel}\` until every step passes.`);
+  });
+
+program
   .command("describe")
   .description("scout a URL and let a model draft the manifest")
   .argument("<name>", "kebab-case demo name")

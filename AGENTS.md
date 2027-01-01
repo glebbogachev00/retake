@@ -169,7 +169,7 @@ Reference: `docs/watch.md`.
 
 ```
 retake demo routine                               the locked standard and the product's brief — read it FIRST
-  → write demos/<name>.yaml (or: retake demo describe <name> <url> "<sentence>" -P <app source>)
+  → retake demo new <name> <url> (a commented demos/<name>.yaml to fill in), or write it, or retake demo describe <name> <url> "<sentence>" -P <app source>
   → retake demo routine apply demos/<name>.yaml   stamp format, captions, voice, rate
   → retake demo validate demos/<name>.yaml        schema + warnings, instant
   → retake demo dry demos/<name>.yaml             every selector and wait, no camera — until "all N steps resolved"
