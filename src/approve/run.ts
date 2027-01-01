@@ -131,12 +131,20 @@ type Box = { x: number; y: number; width: number; height: number };
 const ARROW = { w: 24, h: 34 };
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 
-/** Where the arrow starts: down and to the right of the first thing pressed, inside the window. */
-export function startRest(first: Box | null, W: number, H: number): { x: number; y: number } {
-  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-  if (!first) return { x: Math.round(W * 0.6), y: Math.round(H * 0.55) };
-  return { x: clamp(first.x + first.width / 2 + 160, 40, W - 60), y: clamp(first.y + first.height / 2 + 110, H * 0.15, H * 0.8) };
+/** Where the arrow may start, best first: a short way off the first thing pressed (to its right on the same line, to
+    its left, below it, above it), inside the window. The page picks the first that is on empty space (startScript). */
+export function startRest(first: Box | null, W: number, H: number): { x: number; y: number }[] {
+  const clamp = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, v)));
+  if (!first) return [{ x: Math.round(W * 0.6), y: Math.round(H * 0.55) }];
+  const cx = first.x + first.width / 2, cy = first.y + first.height / 2;
+  return [[160, 0], [-160, 0], [240, 0], [160, 110], [-160, 110], [0, -90], [0, 140]].map(([dx, dy]) => ({ x: clamp(cx + dx, 40, W - 60), y: clamp(cy + dy, H * 0.15, H * 0.8) }));
 }
+/** The first spot whose arrow would sit on nothing a person presses or reads as a control; else the first. Run in the page. */
+const startScript = (spots: { x: number; y: number }[]) => `(() => { const spots = ${JSON.stringify(spots)};
+  const busy = (x, y) => { const e = document.elementFromPoint(x, y); return !e || !!e.closest('a,button,input,select,textarea,label,[role=button],[role=link],[onclick],[tabindex]'); };
+  const text = (x, y) => { const r = document.caretRangeFromPoint && document.caretRangeFromPoint(x, y); if (!r || r.startContainer.nodeType !== 3) return false; const b = r.getBoundingClientRect(); return b.height > 0 && Math.abs(b.left - x) < 14 && y >= b.top - 2 && y <= b.bottom + 2; };
+  const clear = (p) => [[0, 0], [12, 12], [20, 30], [4, 28]].every(([dx, dy]) => !busy(p.x + dx, p.y + dy) && !text(p.x + dx, p.y + dy));
+  return spots.find(clear) || spots[0]; })()`;
 
 /** Where the arrow ends: just above, right of, left of or below the last thing pressed, the first of those whose arrow
     stays clear of it and of what changed (`show`) and inside the window; null when none does (it stays put). */
@@ -195,7 +203,8 @@ export function runManifest(run: CheckedRun): Manifest {
     layout: "none",
     captions: false,
     camera: "static",
-    cursor: { size: Math.round(32 * s), idleHide: false },
+    // Retake's press ring (src/ui/motion.js, ringColor): amber, small enough to stay on what was pressed
+    cursor: { size: Math.round(32 * s), idleHide: false, rippleColor: "#dda547", rippleSize: Math.round(64 * s) },
     maxSeconds: RUN_SECONDS,
     onFail: "stop",
     keepInTab: true,
@@ -274,7 +283,7 @@ export const recordRun: Runner = async (_root, run, dir) => {
         const box = async (sel: string | null) => (sel ? await page.locator(sel).first().boundingBox({ timeout: 2000 }).catch(() => null) : null);
         if (i === 0) {
           const first = run.steps.map(targetOf).find(Boolean) ?? null;
-          const p = startRest(await box(first), vp.width, vp.height);
+          const p = (await page.evaluate(startScript(startRest(await box(first), vp.width, vp.height)))) as { x: number; y: number };
           await page.evaluate(restScript(p.x, p.y));
         }
         if (i === plan.rest) {
@@ -282,7 +291,7 @@ export const recordRun: Runner = async (_root, run, dir) => {
           const last = await box(lastSel);
           // Nowhere clear beside it: the arrow stays where it is (the spot is put under it). Nothing pressed on this
           // page (it went to another): where an arrow starts.
-          const p = last ? endRest(last, run.show ? await box(run.show) : null, vp.width, vp.height) ?? { x: last.x + last.width / 2, y: last.y + last.height / 2 } : startRest(null, vp.width, vp.height);
+          const p = last ? endRest(last, run.show ? await box(run.show) : null, vp.width, vp.height) ?? { x: last.x + last.width / 2, y: last.y + last.height / 2 } : startRest(null, vp.width, vp.height)[0];
           await page.evaluate(restScript(p.x, p.y));
         }
         if (i !== plan.mark) return;

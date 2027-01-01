@@ -99,8 +99,8 @@ test("what went wrong with a run, in plain words: the step that failed, what it 
 
 test("the arrow starts a short way off the first thing pressed, and ends just beside the last, clear of what changed", () => {
   const chip = { x: 699, y: 170, width: 42, height: 36 }, list = { x: 248, y: 220, width: 943, height: 356 };
-  assert.deepEqual(startRest(chip, 1440, 900), { x: 880, y: 298 }, "down and to the right of it, inside the window");
-  assert.deepEqual(startRest(null, 1440, 900), { x: 864, y: 495 });
+  assert.deepEqual(startRest(chip, 1440, 900).slice(0, 4), [{ x: 880, y: 188 }, { x: 560, y: 188 }, { x: 960, y: 188 }, { x: 880, y: 298 }], "a short way off it, its own line first, inside the window");
+  assert.deepEqual(startRest(null, 1440, 900), [{ x: 864, y: 495 }]);
   assert.deepEqual(endRest(chip, list, 1440, 900), { x: 720, y: 128 }, "above the chip: right of it or left of it would touch the list");
   assert.deepEqual(endRest(chip, null, 1440, 900), { x: 720, y: 128 });
   const save = { x: 600, y: 150, width: 120, height: 40 };

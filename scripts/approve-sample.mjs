@@ -128,10 +128,10 @@ const ids = {};
 ids.filter = await add({
   title: "Rooms: filter by size", short: "Room filter",
   what: "Rooms has a row of chips for how many people a room seats, and picking one leaves only the rooms that fit.",
-  look: ["The count beside the chips says 5 rooms, and the list matches it."],
+  look: ["The count at the top right of the list says 5 rooms, and the list shows those 5."],
   media: [
     { url: `${base}/rooms`, width: 1440 },
-    { run: { url: `${base}/rooms`, steps: [{ action: "wait", ms: 700 }, { action: "click", selector: ".chip[data-min='6']" }, { action: "waitFor", selector: "#count:has-text('5 rooms')" }], show: "#list" }, caption: "choosing 6+ leaves the five rooms that seat six or more" },
+    { run: { url: `${base}/rooms`, steps: [{ action: "wait", ms: 700 }, { action: "click", selector: ".chip[data-min='6']" }, { action: "waitFor", selector: "#count:has-text('5 rooms')" }], show: "#list" }, caption: "choosing 6+ leaves the 5 rooms that seat six or more" },
   ],
   project: "Larkspur",
 });
