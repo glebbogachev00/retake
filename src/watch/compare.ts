@@ -224,10 +224,30 @@ export function textDiff(before: string[], after: string[]): { added: string[]; 
     after run; they are not the app changing. */
 export function countsOnly(t: { added: string[]; removed: string[] } | undefined): boolean {
   if (!t || !t.added.length || t.added.length !== t.removed.length) return false;
-  const shape = (l: string) => normLine(l).replace(/\d[\d,.]*/g, "#");
+  // "1 invoice" and "2 invoices" are the same line with a count in it.
+  const shape = (l: string) => normLine(l).replace(/\d[\d,.]*/g, "#").replace(/(#\s*[A-Za-z]+?)s\b/g, "$1");
   const left = t.removed.map(shape);
   for (const a of t.added.map(shape)) { const i = left.indexOf(a); if (i < 0 || !/#/.test(a)) return false; left.splice(i, 1); }
   return true;
+}
+
+/** A line a list shows when it has nothing in it: "No invoices yet.", "Nothing here", "You have no projects". */
+export const EMPTY_STATE = /^(?:no\b|nothing\b|none\b|empty\b|you (?:have|haven[’']t|don[’']t have) (?:no|any)\b|there (?:are|is) no\b|0 [a-z]+\b)/i;
+
+/** Does the difference in a step's text come only from the rows the app's own data journeys make? On the side
+    with fewer of them, the list's empty-state line; what is left, counts that moved with them. `made` is how
+    many of those rows each side had on the page (hidden from both before they were read). */
+export function madeExplains(t: { added: string[]; removed: string[] }, made: { before: number; after: number }): boolean {
+  if (made.before === made.after) return false;
+  const fewer = made.before < made.after ? "removed" : "added";
+  const rest = { added: [...t.added], removed: [...t.removed] };
+  rest[fewer] = rest[fewer].filter((l) => !EMPTY_STATE.test(normLine(l)));
+  if (!rest.added.length && !rest.removed.length) return true;
+  if (countsOnly(rest)) return true;
+  // The list's own count ("1 invoice"), shown only once it has rows, on the side with more of them.
+  const more = fewer === "removed" ? "added" : "removed";
+  if (!rest[fewer].length) return rest[more].every((l) => /^\d[\d,.]*\s+\p{L}+$/u.test(normLine(l)));
+  return false;
 }
 
 // ---------- steps ----------
@@ -269,6 +289,9 @@ export type Snapshot = {
   groups?: SnapshotGroup[];
   /** How many lines come before the first form field on the page, when there is one. */
   fieldAt?: number;
+  /** How many rows the app's own data journeys made were on the page (hidden before it was read). Only on
+      a journey of an app whose journeys say what they make. */
+  made?: number;
 };
 export type SnapshotItem = {
   box: { x: number; y: number; width: number; height: number } | null; menu?: number; left?: boolean; nav?: boolean; inMenu?: { x: number; y: number; width: number; height: number };
@@ -336,9 +359,13 @@ export function compareSnapshots(before: Snapshot[], after: Snapshot[], load: (s
     else {
       if (b.result !== a.result) { change.kinds.push("result"); change.result = { before: b.result, after: a.result }; }
       const td = textDiff(b.text, a.text);
-      if (td.added.length || td.removed.length) { change.kinds.push("text"); change.text = { added: td.added.slice(0, 20), removed: td.removed.slice(0, 20) }; }
-      const pb = load(b, "before"), pa = load(a, "after");
-      if (pb && pa) {
+      // The list only grew (or shrank) by the rows the app's own tests make: the same page, as far as this
+      // step goes. Its picture moved with those rows, so it is not compared either.
+      const grew = (td.added.length || td.removed.length) && b.made !== undefined && a.made !== undefined && madeExplains(td, { before: b.made, after: a.made });
+      if (!grew && (td.added.length || td.removed.length)) { change.kinds.push("text"); change.text = { added: td.added.slice(0, 20), removed: td.removed.slice(0, 20) }; }
+      const pb = grew ? null : load(b, "before"), pa = grew ? null : load(a, "after");
+      if (grew) { /* nothing else to compare */ }
+      else if (pb && pa) {
         const pd = pictureDiff(pb, pa, [...b.masks, ...a.masks]);
         if (pd.changed) { change.kinds.push("picture"); change.picture = { changedBlocks: pd.changedBlocks, box: pd.box }; }
       } else if (!!pb !== !!pa) { change.kinds.push("picture"); change.picture = { changedBlocks: 0, box: null }; }

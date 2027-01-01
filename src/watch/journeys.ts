@@ -210,15 +210,37 @@ async function stillShot(page: Page): Promise<Buffer> {
     the comparison sees the app as if they had never run. A row is the
     nearest list item or table row around text that is exactly one of them. */
 const HIDE_MADE = `(values) => {
-  const vs = new Set(values.map((v) => v.trim()));
+  const vs = [...new Set(values.map((v) => v.replace(/\\s+/g, " ").trim()).filter(Boolean))];
   const own = (e) => (e.textContent || "").replace(/\\s+/g, " ").trim();
+  const ROW = "li, tr, [role=row], [role=listitem], [role=option]";
+  const hide = (el) => {
+    if (el === document.body || el.hasAttribute("data-retake-made")) return false;
+    el.setAttribute("data-retake-made", el.style.getPropertyValue("display") + "|" + el.style.getPropertyPriority("display"));
+    el.style.setProperty("display", "none", "important");
+    return true;
+  };
+  let rows = 0;
+  const lists = new Set();
+  // Exactly one of them, anywhere: its row, or the element itself.
   for (const el of document.querySelectorAll("body *")) {
-    if (!vs.has(own(el)) || [...el.children].some((c) => own(c) === own(el))) continue;
-    const row = el.closest("li, tr, [role=row], [role=listitem], [role=option]") || el;
-    if (row === document.body || row.hasAttribute("data-retake-made")) continue;
-    row.setAttribute("data-retake-made", row.style.getPropertyValue("display") + "|" + row.style.getPropertyPriority("display"));
-    row.style.setProperty("display", "none", "important");
+    const t = own(el);
+    if (!vs.includes(t) || [...el.children].some((c) => own(c) === t)) continue;
+    const row = el.closest(ROW) || el;
+    if (hide(row)) { rows++; if (row.matches(ROW) && row.parentElement) lists.add(row.closest("table, ul, ol, [role=table], [role=grid], [role=list], [role=listbox]") || row.parentElement); }
   }
+  // A row that holds one of them among other words ("Northwind Bakery (fictional) · INV-1002"): the innermost row.
+  for (const row of document.querySelectorAll(ROW)) {
+    if (row.hasAttribute("data-retake-made") || row.closest("[data-retake-made]") || row.querySelector(ROW)) continue;
+    const t = own(row);
+    if (vs.some((v) => t.includes(v)) && hide(row)) { rows++; lists.add(row.closest("table, ul, ol, [role=table], [role=grid], [role=list], [role=listbox]") || row.parentElement); }
+  }
+  // A list left with nothing but its headings once they are gone: gone too, as if they had never been made.
+  for (const list of lists) {
+    if (!list || list === document.body || list.hasAttribute("data-retake-made")) continue;
+    const left = [...list.querySelectorAll(ROW)].filter((r) => !r.closest("[data-retake-made]") && !r.closest("thead") && !r.querySelector("th"));
+    if (!left.length) hide(list);
+  }
+  return rows;
 }`;
 const SHOW_MADE = `() => {
   for (const row of document.querySelectorAll("[data-retake-made]")) {
@@ -229,13 +251,14 @@ const SHOW_MADE = `() => {
 }`;
 const inFrames = (page: Page, fn: string, arg?: unknown) => Promise.all(page.frames().map((f) => f.evaluate(`(${fn})(${JSON.stringify(arg ?? null)})`).catch(() => {})));
 
-async function capture(page: Page, dir: string, n: number, settleMasks: () => Promise<void>, made: string[] = [], own: string[] = []): Promise<Pick<Snapshot, "text" | "shot" | "masks" | "width" | "height" | "items" | "menuShots" | "view" | "groups" | "fieldAt" | "madeShot" | "madeBox">> {
+async function capture(page: Page, dir: string, n: number, settleMasks: () => Promise<void>, made: string[] = [], own: string[] = []): Promise<Pick<Snapshot, "text" | "shot" | "masks" | "width" | "height" | "items" | "menuShots" | "view" | "groups" | "fieldAt" | "madeShot" | "madeBox" | "made">> {
   await page.waitForLoadState("domcontentloaded", { timeout: 5000 }).catch(() => {});
-  if (made.length) await inFrames(page, HIDE_MADE, made);
+  // How many rows it made were on the page: the comparison knows a list that only grew by them.
+  const hidden = made.length ? (await inFrames(page, HIDE_MADE, made)).reduce<number>((a, b) => a + (typeof b === "number" ? b : 0), 0) : 0;
   let snap: Awaited<ReturnType<typeof captureNow>>;
   try { snap = await captureNow(page, dir, n, settleMasks); }
   finally { if (made.length) await inFrames(page, SHOW_MADE); }
-  return { ...snap, ...(own.length ? await captureMade(page, dir, n, settleMasks, own) : {}) };
+  return { ...snap, ...(made.length ? { made: hidden } : {}), ...(own.length ? await captureMade(page, dir, n, settleMasks, own) : {}) };
 }
 
 /** The newest row this journey made (its own `makes`), seen: brought into view if it is below the fold,
@@ -581,9 +604,10 @@ export async function runJourney(o: {
     // The window running for this workspace, wherever it listens.
     const ui = o.ui !== undefined ? o.ui : process.env.RETAKE_UI || readWindow(o.root) || undefined;
     const watch = await startWatch(page, { title, ui, out: o.out });
-    const made = madeOnApp(o.root, { name: o.name, file: o.file });
     // What this journey itself makes: its newest one is pictured as the person saw it, for a client.
     const own = Array.isArray(mod.makes) ? (mod.makes as unknown[]).filter((v): v is string => typeof v === "string" && !!v.trim()) : [];
+    // Hidden from every capture: what this app's data journeys make, this one's own included however it spells them.
+    const made = [...new Set([...madeOnApp(o.root, { name: o.name, file: o.file }), ...own])];
     const t = tracked(watch, page, made, own);
     const startedAt = new Date().toISOString();
     let error: string | null = null;
