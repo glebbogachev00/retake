@@ -73,7 +73,11 @@ test("adding an item copies its media into its own folder, names it by its title
   assert.throws(() => addItem(root, { title: "Cart", media: [{ path: path.join(made, "rooms.mp4") }], what: "" }), /what/);
   assert.throws(() => addItem(root, { title: "Cart", what: "x" }), /at least one picture/, "every item shows something");
   assert.throws(() => addItem(root, { title: "Cart", media: [{ path: path.join(made, "rooms.mp4") }], what: "x", look: ["1", "2", "3", "4", "5"] }), /at most 4/);
-  assert.throws(() => addItem(root, { title: "Cart", media: [{ path: path.join(made, "rooms.mp4") }], what: "x", ask: { question: "Which?", choices: ["Only one"] } }), /2 to 4/);
+  assert.throws(() => addItem(root, { title: "Cart", media: [{ path: path.join(made, "rooms.mp4") }], what: "x", ask: { question: "Which?", choices: ["Only one"] } }), /2 to 6/);
+  // A round of five versions is asked about whole: none is left out.
+  const five = ["One menu", "Tab menu", "Quiet line", "Area row", "Area bar"];
+  assert.deepEqual(addItem(root, { title: "Next header", media: [{ path: path.join(made, "rooms.mp4") }], what: "x", ask: { question: "Which header?", choices: five } }).ask?.choices, five);
+  assert.throws(() => addItem(root, { title: "Seven", media: [{ path: path.join(made, "rooms.mp4") }], what: "x", ask: { question: "Which?", choices: ["a", "b", "c", "d", "e", "f", "g"] } }), /2 to 6/);
   fs.writeFileSync(path.join(made, "notes.txt"), "x");
   assert.throws(() => addItem(root, { title: "Cart", what: "x", media: [{ path: path.join(made, "notes.txt") }] }), /not a video/);
   assert.deepEqual([slugOf("Today opens on what’s next!"), shortOf("Today opens on what is next"), shortOf("Rooms: filter by size"), shortOf("Bookings: a plainer heading for the page")], ["today-opens-on-what-s-next", "Today opens", "Rooms", "Bookings"]);

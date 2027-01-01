@@ -132,7 +132,7 @@ approve/
   (mp4, webm, mov), or an HTML page; a page folder is copied whole and its `file` is `<folder>/index.html`. `url`
   and `width`: a still Retake took of that address. `still`: a page's picture. `poster`: a video's first frame.
   At most 8.
-- `ask` (optional): `{ question, choices }`, 2–4 choices, when the person must pick between options.
+- `ask` (optional): `{ question, choices }`, 2–6 choices, when the person must pick between options. A round of versions offers every one of them, by the name it shows.
 - `project` (optional): the Watch project it belongs to. An item naming no project, or one this workspace does
   not have, shows on every project's screen, so nothing laid out is ever out of sight.
 - `release` (optional): the version it is screened for.

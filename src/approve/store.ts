@@ -110,7 +110,8 @@ export function checkWords(input: Pick<NewItem, "title" | "short" | "what" | "lo
     const question = String(input.ask.question ?? "").trim();
     const choices = (input.ask.choices ?? []).map((c) => String(c).trim()).filter(Boolean);
     if (!question) throw new Error("`ask` needs a question.");
-    if (choices.length < 2 || choices.length > 4) throw new Error("`ask` needs 2 to 4 choices.");
+    // As many as a round of versions can hold (Prototype: up to six), so a question never drops one of them.
+    if (choices.length < 2 || choices.length > 6) throw new Error("`ask` needs 2 to 6 choices.");
     if (new Set(choices).size !== choices.length) throw new Error("`ask` has the same choice twice.");
     ask = { question, choices };
   }
