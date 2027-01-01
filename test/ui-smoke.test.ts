@@ -107,6 +107,16 @@ test("init leaves a new workspace empty so onboarding can start", () => {
   }
 });
 
+test("Show and Watch the run play with one player: Retake's own (brand.js), never one of their own or the browser's", () => {
+  const ui = (f: string) => fs.readFileSync(path.resolve("src/ui", f), "utf8");
+  assert.match(ui("brand.js"), /window\.retakePlayer = function retakePlayer\(/);
+  for (const page of ["chat.html", "watch.html"]) {
+    assert.match(ui(page), /retakePlayer\(\$\('(vplayer|player)'\)/, `${page} plays with Retake's player`);
+    assert.doesNotMatch(ui(page), /function runPlayer\(/, `${page} keeps no player of its own`);
+  }
+  assert.doesNotMatch(ui("chat.html"), /<video id="vid"[^>]*\bcontrols\b/, "Show's take has no browser controls");
+});
+
 test("the create flow uses the receipt-producing preview command", () => {
   const source = fs.readFileSync(path.resolve("src/ui/server.ts"), "utf8");
   assert.match(source, /"run", file, "--preview", "--out", outRoot\(\)/);
@@ -193,6 +203,15 @@ test("a demo's screen: the recording first, Edit and Download beside it, the opt
     assert.equal(await p.locator(".col-main > :not([style*='none']):not(.live)").first().getAttribute("id"), "pin", "the recording is the first thing");
     assert.ok(review.y > video.y + video.height, "the checks come after the recording");
     for (const id of ["#vidEdit", "#vidDl"]) assert.ok(await p.locator(id).isVisible(), `${id} is on the demo's screen`);
+    // The take plays in Retake's own player, the one Watch the run plays in: never the browser's controls, one line
+    // under the video (play, the timeline, the clock, the speed, full screen), and Edit and Download under that.
+    assert.equal(await p.locator("#vid").evaluate((v) => (v as HTMLVideoElement).controls), false, "no browser controls");
+    for (const sel of ["#vstage .pl-big", ".pl-ctrl .pl-pp", ".pl-ctrl .pl-track", ".pl-ctrl .pl-clock", ".pl-ctrl #vidSpeed", ".pl-ctrl .pl-fs"]) assert.equal(await p.locator(sel).count(), 1, sel);
+    const line = (await p.locator(".pl-ctrl").boundingBox())!, win = (await p.locator(".vwin").boundingBox())!, acts = (await p.locator("#vidEdit").boundingBox())!;
+    assert.ok(line.y >= win.y + win.height && line.y < win.y + win.height + 24, `the line sits right under the video (${line.y} after ${win.y + win.height})`);
+    assert.ok(Math.abs(line.x - win.x) < 1 && Math.abs(line.width - win.width) < 1, "as wide as the video's window");
+    assert.ok(acts.y > line.y + line.height, "Edit and Download stay under it");
+    assert.match(await p.locator(".pl-clock").innerText(), /^0:00 \/ 0:01$/);
     // Folded: one line with each check's mark; what they found only when opened. Never the poster tray up front.
     assert.equal(await p.locator("#review").evaluate((d) => (d as HTMLDetailsElement).open), false);
     assert.ok(await p.locator("#checked").isHidden());
