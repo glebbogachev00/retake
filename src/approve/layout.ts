@@ -5,6 +5,28 @@
  * takes, and an item with anything found is held back, "Looks off", until it is laid out again.
  */
 
+/** Screening's rail: every stop's mark (pending, kept, retake, later, Send) centred on one line, the rail's line
+    through that centre, and every name on one baseline, within half a pixel (2 Jan: a kept dot sat 2px above Send's,
+    its name 4px above, and the line ran through Send's centre, not the kept one's). Run with the rail element. */
+export const RAIL_FAULTS = String.raw`(rail) => {
+  const out = [];
+  const stops = [...rail.querySelectorAll('button')];
+  if (!stops.length) return out;
+  const r = rail.getBoundingClientRect(), ln = getComputedStyle(rail, '::before');
+  const line = r.bottom - parseFloat(ln.bottom) - parseFloat(ln.height) / 2;
+  const mid = (b) => (b.top + b.bottom) / 2;
+  stops.forEach((b, i) => {
+    const name = (b.querySelector('.nm') || b).textContent.trim() || 'stop ' + (i + 1);
+    const d = b.querySelector('.dot');
+    if (!d) { out.push('rail: ' + name + ' has no mark'); return; }
+    const c = mid(d.getBoundingClientRect());
+    if (Math.abs(c - line) > 0.5) out.push('rail: ' + name + '’s mark (' + (d.className.replace('dot', '').trim() || 'pending') + ') is ' + (line - c).toFixed(1) + 'px off the line');
+  });
+  const names = stops.map((b) => b.querySelector('.nm')).filter(Boolean).map((n) => n.getBoundingClientRect().bottom);
+  if (names.length && Math.max(...names) - Math.min(...names) > 0.5) out.push('rail: the names are not on one baseline (' + names.map((y) => y.toFixed(1)).join(', ') + ')');
+  return out;
+}`;
+
 /** What is wrong with the page's layout, as sentences; [] when nothing is. Run in the page: `(${LAYOUT_FAULTS})(kind)`.
     `kind`: wide (content on the header's column), narrow (one centred column), phone (neither), or auto: the phone
     below 600px, else narrow or wide by how much of the column the content takes. A page with no Retake header is
@@ -82,6 +104,7 @@ export const LAYOUT_FAULTS = String.raw`(kind) => {
   // the rail
   const rail = document.querySelector('.place');
   if (rail && shown(rail) && rail.querySelectorAll('button').length <= 8) { const r = rail.getBoundingClientRect(); if (Math.abs((r.left + r.right) / 2 - (colL + colR) / 2) > 2) out.push('rail not centred: ' + Math.round(r.left) + '–' + Math.round(r.right)); }
+  if (rail && shown(rail)) out.push(...(${RAIL_FAULTS})(rail));
   return out;
 }`;
 

@@ -28,7 +28,7 @@ import { writeRun, type RunRecord } from "../src/watch/journey-store.js";
 import { writeMeta, writeSteps, type StepRecord } from "../src/watch/session.js";
 import { addItem } from "../src/approve/store.js";
 import { buildFixShare } from "../src/watch/fix-share.js";
-import { LAYOUT_FAULTS as FAULTS, MARK_FAULTS } from "../src/approve/layout.js";
+import { LAYOUT_FAULTS as FAULTS, MARK_FAULTS, RAIL_FAULTS } from "../src/approve/layout.js";
 
 const R = path.join(import.meta.dirname, "..");
 const freePort = () => new Promise<number>((ok) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as net.AddressInfo).port; s.close(() => ok(p)); }); });
@@ -164,6 +164,30 @@ test("every page keeps to one column, no text is squeezed, no dead gaps, the rai
         const heads = await p.evaluate(() => [...document.querySelectorAll(".vd-card-h")].map((e) => e.textContent));
         if (heads.filter((h) => /went through before the page was ready/.test(h || "")).length !== 1) faults.push(`Vandal at ${w}: the same finding is not said once: ${JSON.stringify(heads)}`);
         faults.push(...f.map((x) => `Vandal marks at ${w} ${scheme}: ${x}`));
+        await p.close();
+      }
+      // Screening's rail with every mix of verdicts: one kept item and Send (the picture Gleb sent, 2 Jan), pending,
+      // kept, retake and later side by side, and all kept with Send the stop you are on. Every mark on the line.
+      {
+        const p = await browser.newPage({ viewport: { width: w, height: w < 600 ? 844 : 900 }, colorScheme: scheme });
+        await p.goto(`${U}/watch/screening`); await p.waitForSelector("#place");
+        for (const [mix, on] of [[["approved"], 0], [["approved"], "send"], [["", "approved", "change", "later"], 1], [["approved", "approved", "later"], "send"]] as const) {
+          // The page's own state (top-level bindings of its script, so a string, not a function, reaches them).
+          await p.evaluate(`(() => {
+            localStorage.removeItem("retake-approve-drafts");
+            const mix = ${JSON.stringify(mix)}, on = ${JSON.stringify(on)};
+            globalThis.__items = globalThis.__items || D.waiting.slice();
+            D.waiting = globalThis.__items.slice(0, mix.length);
+            mix.forEach((v, i) => { if (v) setDraft(D.waiting[i], { verdict: v, comment: v === "change" ? "Say it plainer" : undefined }); });
+            V = on === "send" ? { kind: "send" } : { kind: "item", at: on };
+            draw();
+          })()`);
+          await sleep(400);
+          const f = (await p.evaluate(`(${RAIL_FAULTS})(document.getElementById('place'))`)) as string[];
+          const n = await p.evaluate(() => document.querySelectorAll("#place button").length);
+          if (n !== mix.length + (mix.every(Boolean) ? 1 : 0)) faults.push(`Screening's rail at ${w} ${scheme}: ${n} stops for ${JSON.stringify(mix)}`);
+          faults.push(...f.map((x) => `Screening's rail at ${w} ${scheme}, ${JSON.stringify(mix)} on ${on}: ${x}`));
+        }
         await p.close();
       }
       // the fix page's marks

@@ -25,26 +25,35 @@
      stop you are on is ringed, and Send is the last stop once every item has a verdict. */
   .place { position:relative; display:flex; align-items:flex-end; gap:0; width:min(100%, calc(var(--stops, 4) * 118px)); margin:0 auto 24px; padding:6px 0 8px; overflow-x:auto; scrollbar-width:none; }
   .place::-webkit-scrollbar { display:none; }
-  .place::before, .place::after { content:""; position:absolute; bottom:15.5px; height:2px; border-radius:2px; pointer-events:none; }
+  /* One centre line for every mark (2 Jan: a kept dot sat 2px above Send's, its name 4px above, when the marks were
+     flex items whose margins set where they sat). Now no mark takes part in the layout: each is centred, whatever its
+     size, on the same point, var(--mark) up from the stop's foot, and the rail's line runs through that point. */
+  .place { --mark:16.5px; }
+  .place::before, .place::after { content:""; position:absolute; bottom:calc(var(--mark) - 1px); height:2px; border-radius:2px; pointer-events:none; }
   /* the line runs from the middle of the first stop to the middle of the last; the amber part is how far along you are */
   .place::before { left:calc(100% / var(--stops) / 2); right:calc(100% / var(--stops) / 2); background:var(--line-dark); }
   .place::after { left:calc(100% / var(--stops) / 2); width:calc((100% - 100% / var(--stops)) * var(--fill)); background:var(--amber); transition:width .3s cubic-bezier(.3,.7,.2,1); }
   @media (prefers-reduced-motion: reduce) { .place::after { transition:none; } }
-  .place button { position:relative; flex:1 1 0; min-width:64px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:9px; padding:0 4px; border:0; background:none; color:var(--muted); font-size:12.5px; line-height:1.25; cursor:pointer; transition:color .2s; }
+  .place button { position:relative; flex:1 1 0; min-width:64px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:9px; padding:0 4px 26px; border:0; background:none; color:var(--muted); font-size:12.5px; line-height:1.25; cursor:pointer; transition:color .2s; }
   /* with few stops the rail sits centred as a group (his ask, 1 Jan); with more than fit, from the left as before.
      Each name on one line, all on one baseline: a long one ends in … and says itself in full on hover (its title). */
   .place button .nm { order:-1; text-align:center; display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   /* every stop's dot sits in the same 17px box, so all the dots share one centre line and all the names one baseline */
-  .place button .dot { width:13px; height:13px; margin:2px 0; border-width:2px; background:var(--paper); }
+  .place button .dot { box-sizing:border-box; width:13px; height:13px; margin:0; border-width:2px; background:var(--paper); }
   .place button:hover { color:var(--ink); }
   .place button[aria-current="true"] { color:var(--ink); font-weight:650; }
   .place button { z-index:1; }
-  .place button .dot { position:relative; display:grid; place-items:center; }
+  .place button .dot { position:absolute; left:50%; bottom:calc(var(--mark) - 8px); transform:translate(-50%, 50%); display:grid; place-items:center; }
   /* where you are: amber, with a soft amber glow (the client's fix page) */
   .place button[aria-current="true"] .dot { background:var(--amber); border-color:var(--amber); box-shadow:0 0 0 5px var(--amber-soft); }
   .place button[aria-current="true"] .nm { color:var(--amber-ink); }
   /* kept: green with a tick; retake: red with a cross; later: grey */
-  .place button .dot.approved, .place button .dot.change { width:17px; height:17px; margin:0; }
+  .place button .dot.approved, .place button .dot.change { width:17px; height:17px; }
+  /* filled, as the comment says, in both themes: the stop's paper fill used to win, so in light a kept tick and a
+     retake cross were white on paper, and later looked like not decided */
+  .place button .dot.approved { background:var(--pass); border-color:var(--pass); }
+  .place button .dot.change { background:var(--fail); border-color:var(--fail); }
+  .place button .dot.later { background:var(--faint); border-color:var(--faint); }
   .place button .dot.approved::after { content:""; width:7px; height:4px; margin-top:-2px; border:solid #fff; border-width:0 0 2px 2px; transform:rotate(-45deg); }
   .place button .dot.change::after { content:"×"; color:#fff; font:700 12px/1 var(--sans); margin-top:-1px; }
   .place button[aria-current="true"] .dot.approved, .place button[aria-current="true"] .dot.change, .place button[aria-current="true"] .dot.later { box-shadow:0 0 0 5px var(--amber-soft); }
@@ -56,8 +65,7 @@
   .place.compact button { flex:1 1 0 !important; min-width:0 !important; }
   .place.compact button .nm { visibility:hidden; white-space:nowrap; }
   .place.compact button[aria-current="true"] .nm { visibility:visible; overflow:visible; }
-  .place .send::after { content:""; order:1; width:13px; height:13px; margin:2px 0; border-radius:50%; background:var(--amber); }
-  .place .send[aria-current="true"]::after { box-shadow:0 0 0 5px var(--amber-soft); }
+  .place .send .dot { background:var(--amber); border-color:var(--amber); }
   .dot { display:inline-block; flex:none; width:9px; height:9px; border-radius:50%; border:1.5px solid var(--line-dark); background:transparent; transition:background-color .2s, border-color .2s; }
   .dot.approved { background:var(--pass); border-color:var(--pass); }
   .dot.change { background:var(--fail); border-color:var(--fail); }
@@ -456,7 +464,7 @@ addEventListener('resize', () => compactRail());
 function place() {
   if (!D.waiting.length) return '';
   const dots = D.waiting.map((it, i) => `<button type="button" data-go="${i}"${V.kind === 'item' && V.at === i ? ' aria-current="true"' : ''} title="${esc(it.title)}"><span class="dot ${verdictOf(it)}" aria-hidden="true"></span><span class="nm">${esc(it.short)}</span><span class="rt-sr">${verdictOf(it) ? ` — ${DOTNAME[verdictOf(it)]}` : ' — not decided'}</span></button>`).join('');
-  const send = allDrafted() ? `<button type="button" class="send" data-go="send"${V.kind === 'send' ? ' aria-current="true"' : ''}><span class="nm">Send</span></button>`
+  const send = allDrafted() ? `<button type="button" class="send" data-go="send"${V.kind === 'send' ? ' aria-current="true"' : ''}><span class="dot go" aria-hidden="true"></span><span class="nm">Send</span></button>`
     : '';
   // How far along: the amber line fills from the first stop to the one you are on, as the client's fix page does.
   const n = D.waiting.length + (send ? 1 : 0), at = V.kind === 'send' ? n - 1 : V.at;
