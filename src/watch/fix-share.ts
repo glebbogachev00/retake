@@ -1418,7 +1418,7 @@ main{margin:0 auto;width:min(var(--wrap),calc(100% - 48px));padding:clamp(18px,3
 .spot{position:absolute;border-radius:7px;pointer-events:none;opacity:0;z-index:2;box-shadow:0 0 0 4000px rgba(251,250,247,.2);transition:opacity .5s ease}.spot.on{opacity:1}.spot.instant{transition:none}
 .spotlit .bracket:not(.main){opacity:.55}
 .marks{position:absolute;inset:0;pointer-events:none}
-.bracket{position:absolute;pointer-events:none;z-index:3;--rm-c:var(--amber)}.bracket.pass{--rm-c:var(--pass)}.bracket.fail{--rm-c:var(--fail)}
+.bracket{position:absolute;pointer-events:none;z-index:3}
 /* Over the app's own (light) picture, so in the light theme's colours whatever the page's theme. */
 .bracket.main.pass{background-color:rgba(93,111,72,.18)}
 .status .short{display:none}

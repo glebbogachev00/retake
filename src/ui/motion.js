@@ -60,6 +60,9 @@
     key: 42, keyMax: 1300, park: 8,
     /** Where it broke, beside the amber of where to look. */
     brokeColor: '#b5432f',
+    /** A change mark's colours, drawn over screenshots light or dark, so never the window's own theme: strong enough
+        to find at a glance on white, calm on dark. New or fixed, look here, broke or missing. */
+    markColor: Object.freeze({ pass: '#23934b', look: '#d8950f', broke: '#c9402a' }),
     /** Retake's one highlight: four amber corner brackets, like a camera's focus frame, that lock onto what to look
         at: in from this far outside, over this long, on the glide's curve. Corners this long, at most a third of a side. */
     focus: Object.freeze({ from: 8, ms: 160, corner: 12, stroke: 2 }),
@@ -79,7 +82,9 @@
       own look here (headings, the logo, the focus mark). Its room and corners are set by placeMark. */
   const markStyle = () => 'outline';
   function markCss() {
-    return '.rm-focus.rm-mark{background-image:none!important;animation:none!important;margin:-6px;padding:6px;border-radius:var(--rm-r,8px);box-shadow:inset 0 0 0 var(--rm-w,2px) var(--rm-c)}'
+    const c = T.markColor;
+    return `:root{--rm-green:${c.pass};--rm-amber:${c.look};--rm-red:${c.broke}}:where(.rm-focus.rm-mark){--rm-c:var(--rm-amber)}.rm-focus.rm-mark.pass{--rm-c:var(--rm-green)}.rm-focus.rm-mark.broke,.rm-focus.rm-mark.fail{--rm-c:var(--rm-red)}`
+      + '.rm-focus.rm-mark{background-image:none!important;animation:none!important;margin:-6px;padding:6px;border-radius:var(--rm-r,8px);box-shadow:inset 0 0 0 var(--rm-w,2px) var(--rm-c)}'
       + '.bracket.rm-mark.main{background-color:transparent}'
       // a row that is missing: a dashed place at a row's height, the rows pushed apart round it
       + '.rm-focus.rm-mark.gap{box-sizing:border-box;margin:0;padding:0;box-shadow:none;border:calc(1.5px * var(--rm-s,1)) dashed var(--rm-c)!important;background-color:color-mix(in srgb,var(--rm-c) 7%,transparent)!important}';
@@ -156,24 +161,74 @@
 
   /** Places a change mark on its picture: the same room on every side of its target, 4px clear as it looks on the screen,
       drawn outward whatever is next to it (clipped only by the picture), its corners the target's own radius plus
-      that room. Gives back its word for the caption ('' for a quiet mark). */
+      that room. With `fit` and the picture (`img`, and `view` when it is shown zoomed), the mark is read off the
+      picture itself: its target's edges snapped to what is drawn there, and where the target sits in a tight parent
+      (a button in a banner) the room shrinks, the same on every side, so the ring stays wholly inside that parent.
+      Gives back its word for the caption ('' for a quiet mark). */
   function placeMark(el, o) {
     o = o || {};
     const word = el.dataset.word || '';
     const box = el.offsetParent || el.parentElement;
-    const W = box ? box.clientWidth : 0, H = box ? box.clientHeight : 0;
+    let W = box ? box.clientWidth : 0, H = box ? box.clientHeight : 0;
+    // read off the picture: the box's exact size (clientWidth rounds), where the picture really lies in it
+    if (o.fit && box && W && H) { const r = box.getBoundingClientRect(), cs = getComputedStyle(box); W = r.width - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth); H = r.height - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth); }
     // Drawn inside a zoomed layer (the fix page's camera): sizes are given as they should look on the screen.
     const S = o.scale && o.scale > 0 ? o.scale : 1;
-    if (!W || !H) {
+    if (!W || !H || (o.fit && o.img && !(o.img.complete && o.img.naturalWidth))) {
       // Not drawn yet: placed once it is.
       if ((o.tries || 0) < 40) setTimeout(() => { const w = placeMark(el, { ...o, tries: (o.tries || 0) + 1 }); if (w && o.onLost) o.onLost(w); }, 100);
       return el.classList.contains('rm-quiet') ? '' : word;
     }
     const pc = (v) => (parseFloat(v) || 0) / 100;
-    const T = { w: pc(el.style.width) * W, h: pc(el.style.height) * H };
+    const T = { x: pc(el.style.left) * W, y: pc(el.style.top) * H, w: pc(el.style.width) * W, h: pc(el.style.height) * H };
     // the ring is drawn inside the box, so the room is 4px plus the ring's own width: 4px clear between ring and target
     const ring = innerWidth < 600 ? 1.5 : 2;
-    const d = el.classList.contains('gap') ? 0 : (4 + ring) / S;
+    let d = el.classList.contains('gap') ? 0 : (4 + ring) / S;
+    // read at the screen's own pixels: a button's hairline border is lost at half of them
+    const q = Math.max(1, Math.round((typeof devicePixelRatio === 'number' && devicePixelRatio) || 1));
+    const lum = o.fit && o.img && d ? pixels(o.img, W * q, H * q, o.view, box) : null;
+    if (lum) {
+      const Wi = Math.round(W * q), Hi = Math.round(H * q);
+      const at = (x, y) => (x < 0 || y < 0 || x >= Wi || y >= Hi ? -1 : lum[y * Wi + x]);
+      // a line across the middle of a side: [from, to) along it, at `k` across
+      const span = (a0, a1) => { const m = (a1 - a0) * 0.15; return [Math.round(a0 + m), Math.round(a1 - m)]; };
+      const stepAt = (horiz, k, a0, a1, dir) => {
+        const [p, q] = span(a0, a1); if (q - p < 4) return false;
+        let hit = 0;
+        for (let t = p; t < q; t++) { const u = horiz ? at(t, k) : at(k, t), v = horiz ? at(t, k - dir) : at(k - dir, t); if (u < 0 || v < 0) return false; if (Math.abs(u - v) >= 10) hit++; }
+        return hit >= 0.8 * (q - p);
+      };
+      // 1. its edges, where the target is drawn: the outermost step within 3px of where the page said it was
+      let t = Math.round(T.y * q), b = Math.round((T.y + T.h) * q), l = Math.round(T.x * q), r = Math.round((T.x + T.w) * q);
+      const s3 = 3 * q;
+      for (let y = t - s3; y <= t + s3; y++) if (stepAt(true, y, l, r, 1)) { t = y; break; }
+      for (let y = b + s3; y >= b - s3; y--) if (stepAt(true, y - 1, l, r, -1)) { b = y; break; }
+      for (let x = l - s3; x <= l + s3; x++) if (stepAt(false, x, t, b, 1)) { l = x; break; }
+      for (let x = r + s3; x >= r - s3; x--) if (stepAt(false, x - 1, t, b, -1)) { r = x; break; }
+      if (r - l > 3 * q && b - t > 3 * q) {
+        T.x = l / q; T.y = t / q; T.w = (r - l) / q; T.h = (b - t) / q;
+        Object.assign(el.style, { left: (T.x / W) * 100 + '%', top: (T.y / H) * 100 + '%', width: (T.w / W) * 100 + '%', height: (T.h / H) * 100 + '%' });
+      }
+      // 2. the plain room round it: lines outside each side the colour of the first one, up to what it wants
+      const plainOut = (horiz, k0, dir, a0, a1) => {
+        const [p, q] = span(a0, a1), base = [];
+        for (let u = p; u < q; u++) base.push(horiz ? at(u, k0) : at(k0, u));
+        if (base.some((v) => v < 0)) return 0;
+        let n = 1;
+        for (let k = k0 + dir; Math.abs(k - k0) < Math.ceil(d * q) + 2 * q; k += dir, n++) {
+          let odd = 0;
+          for (let u = p; u < q; u++) { const v = horiz ? at(u, k) : at(k, u); if (v < 0) return n; if (Math.abs(v - base[u - p]) >= 14) odd++; }
+          if (odd > 0.2 * (q - p)) return n;
+        }
+        return n;
+      };
+      const room = [plainOut(true, t - 1, -1, l, r), plainOut(false, r, 1, t, b), plainOut(true, b, 1, l, r), plainOut(false, l - 1, -1, t, b)];
+      for (let i = 0; i < 4; i++) room[i] = Math.floor(room[i] / q * 2) / 2;
+      el.dataset.room = room.join(' ');
+      // a line of the parent left showing outside the ring, so it reads as inside it
+      const fits = Math.min(...room) - 1;
+      if (fits < d) d = Math.max((ring + 0.5) / S, fits);
+    }
     el.style.margin = `-${d}px`;
     el.style.padding = `${d}px`;
     const rr = o.radius !== undefined ? o.radius / S + d : 4 / S + d;
@@ -181,6 +236,25 @@
     el.style.setProperty('--rm-w', `${ring / S}px`);
     el.style.setProperty('--rm-s', String(1 / S));
     return el.classList.contains('rm-quiet') ? '' : word;
+  }
+  /** A picture's brightness, one value a pixel, at the size it is shown in a W×H box (zoomed by `view` when given),
+      where it lies in the box (`box`): a picture a little taller than its box is read as it is drawn. */
+  function pixels(img, W, H, view, box) {
+    try {
+      const c = document.createElement('canvas'); c.width = Math.round(W); c.height = Math.round(H);
+      const g = c.getContext('2d', { willReadFrequently: true });
+      // where the picture is drawn, its own transform (a phone's close-up) included; else as `view` says
+      if (view && !box) g.setTransform(view.f, 0, 0, view.f, view.tx * c.width, view.ty * c.height);
+      let at = [0, 0, c.width, c.height];
+      if (box) {
+        const br = box.getBoundingClientRect(), ir = img.getBoundingClientRect(), k = c.width / Math.max(1, br.width - box.clientLeft * 2);
+        at = [(ir.left - br.left - box.clientLeft) * k, (ir.top - br.top - box.clientTop) * k, ir.width * k, ir.height * k];
+      }
+      g.drawImage(img, at[0], at[1], at[2], at[3]);
+      const px = g.getImageData(0, 0, c.width, c.height).data, out = new Float32Array(c.width * c.height);
+      for (let i = 0; i < out.length; i++) out[i] = 0.3 * px[i * 4] + 0.59 * px[i * 4 + 1] + 0.11 * px[i * 4 + 2];
+      return out;
+    } catch (e) { return null; }
   }
 
   /** An element's box in a layer's own coordinates, through any frame it sits in. */

@@ -140,8 +140,8 @@
     const q = /“[^”]+”/.exec(c.words || '');
     const typing = c.shape === 'long-input' || c.shape === 'awkward-input';
     const control = q ? (typing ? `typed into ${escH(q[0])}` : `${escH(q[0])} pressed`) : (typing ? 'the field it typed into' : 'what it pressed');
-    const pressed = c.press ? (c.pressFrom === 'last' ? `<b>Marked:</b> the last press` : `<b>Marked:</b> ${control}`) : '';
-    const beforeMarked = c.beforeStill ? (c.beforePress ? `<b>Marked:</b> ${control}, just before` : 'Just before Vandal acted') : '';
+    const pressed = c.press ? (c.pressFrom === 'last' ? `<b>In amber:</b> the last press` : `<b>In amber:</b> ${control}`) : '';
+    const beforeMarked = c.beforeStill ? (c.beforePress ? `<b>In amber:</b> ${control}, just before` : 'Just before Vandal acted') : '';
     // what the picture shows where it broke, in the run's own words, when it said them
     const showed = /showed this: (.+?)\s*$/.exec(c.note || '');
     const saw = showed ? showed[1].replace(/^./, (x) => x.toLowerCase()) : null;
@@ -407,7 +407,7 @@
           const view = closeUp(g);
           for (const { frm, img } of g) {
             const k = img.naturalWidth ? frm.clientWidth / (img.naturalWidth / 2) * (view ? view.f : 1) : 1;
-            frm.querySelectorAll('.rm-mark').forEach((e) => Mo.placeMark(e, { img, ...(view ? { view } : {}), ...(e.dataset.r ? { radius: Number(e.dataset.r) * k } : {}) }));
+            frm.querySelectorAll('.rm-mark').forEach((e) => Mo.placeMark(e, { img, fit: true, ...(view ? { view } : {}), ...(e.dataset.r ? { radius: Number(e.dataset.r) * k } : {}) }));
           }
         };
         if (g.every((x) => x.img.complete && x.img.naturalWidth)) go(); else g.forEach((x) => x.img.addEventListener('load', go, { once: true }));
