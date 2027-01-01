@@ -140,31 +140,49 @@ export function startRest(first: Box | null, W: number, H: number): { x: number;
   const cx = first.x + first.width / 2, cy = first.y + first.height / 2;
   return [[160, 0], [-160, 0], [240, 0], [160, 110], [-160, 110], [0, -90], [0, 140]].map(([dx, dy]) => ({ x: clamp(cx + dx, 40, W - 60), y: clamp(cy + dy, H * 0.15, H * 0.8) }));
 }
+/** Whether the arrow's body at a spot sits on empty space: nothing a person presses and no text under any part of
+    it (a grid over its 24 by 34 px, from its tip). Shared by both rests. Runs in the page. */
+const CLEAR_FN = `const busy = (x, y) => { const e = document.elementFromPoint(x, y); return !e || !!e.closest('a,button,input,select,textarea,label,[role=button],[role=link],[onclick],[tabindex]'); };
+  const text = (x, y) => { const r = document.caretRangeFromPoint && document.caretRangeFromPoint(x, y); if (!r || r.startContainer.nodeType !== 3) return false;
+    const n = r.startContainer, o = r.startOffset, c = document.createRange();
+    c.setStart(n, Math.max(0, o - 1)); c.setEnd(n, Math.min(n.length, o + 1));
+    return [...c.getClientRects()].some((b) => b.width > 0 && x >= b.left - 6 && x <= b.right + 6 && y >= b.top - 4 && y <= b.bottom + 4); };
+  const clear = (p) => { for (const dx of [0, 8, 16, 24]) for (const dy of [0, 9, 18, 27, 34]) { const x = p.x + dx * 0.9, y = p.y + dy; if (busy(x, y) || text(x, y)) return false; } return true; };`;
 /** The first spot whose arrow would sit on nothing a person presses or reads as a control; else the first. Run in the page. */
 const startScript = (spots: { x: number; y: number }[]) => `(() => { const spots = ${JSON.stringify(spots)};
-  const busy = (x, y) => { const e = document.elementFromPoint(x, y); return !e || !!e.closest('a,button,input,select,textarea,label,[role=button],[role=link],[onclick],[tabindex]'); };
-  const text = (x, y) => { const r = document.caretRangeFromPoint && document.caretRangeFromPoint(x, y); if (!r || r.startContainer.nodeType !== 3) return false; const b = r.getBoundingClientRect(); return b.height > 0 && Math.abs(b.left - x) < 14 && y >= b.top - 2 && y <= b.bottom + 2; };
-  const clear = (p) => [[0, 0], [12, 12], [20, 30], [4, 28]].every(([dx, dy]) => !busy(p.x + dx, p.y + dy) && !text(p.x + dx, p.y + dy));
+  ${CLEAR_FN}
   return spots.find(clear) || spots[0]; })()`;
+/** The first spot whose arrow sits on empty space, clear of text; null when none does. Run in the page. */
+export const endScript = (spots: { x: number; y: number }[]) => `(() => { const spots = ${JSON.stringify(spots)};
+  ${CLEAR_FN}
+  return spots.find(clear) || null; })()`;
 
-/** Where the arrow ends: just above, right of, left of or below the last thing pressed, the first of those whose arrow
-    stays clear of it and of what changed (`show`) and inside the window; null when none does (it stays put). */
-export function endRest(last: Box, show: Box | null, W: number, H: number): { x: number; y: number } | null {
-  const gap = 8, cx = last.x + last.width / 2, cy = last.y + last.height / 2;
-  const spots = [
+/** Where the arrow may end, best first: just above, right of, left of or below the last thing pressed, then a little
+    further off each way and at its corners. Each stays inside the window and clear of it and of the outline round what
+    changed (`show`, with room beyond the outline's own 6 px). The page then takes the first on empty space, clear of
+    text (endScript); with none, the first of these. Empty when none fits (it stays put). */
+export function endRest(last: Box, show: Box | null, W: number, H: number): { x: number; y: number }[] {
+  const cx = last.x + last.width / 2, cy = last.y + last.height / 2;
+  const around = (gap: number) => [
     { x: cx, y: last.y - ARROW.h - gap },
     { x: last.x + last.width + gap, y: cy - ARROW.h / 2 },
     { x: last.x - ARROW.w - gap, y: cy - ARROW.h / 2 },
     { x: cx, y: last.y + last.height + gap },
+    { x: last.x + last.width + gap, y: last.y - ARROW.h - gap },
+    { x: last.x + last.width + gap, y: last.y + last.height + gap },
+    { x: last.x - ARROW.w - gap, y: last.y + last.height + gap },
+    { x: last.x - ARROW.w - gap, y: last.y - ARROW.h - gap },
   ];
-  const room = show ? { x: show.x - 10, y: show.y - 10, width: show.width + 20, height: show.height + 20 } : null;
-  for (const p of spots) {
+  const room = show ? { x: show.x - 16, y: show.y - 16, width: show.width + 32, height: show.height + 32 } : null;
+  const out: { x: number; y: number }[] = [];
+  for (const p of [...around(8), ...around(28), ...around(56)]) {
     const body = { x: p.x, y: p.y, width: ARROW.w, height: ARROW.h };
     if (p.x < 8 || p.y < H * 0.13 || p.x + ARROW.w > W - 8 || p.y + ARROW.h > H * 0.87) continue;
     if (overlaps(body, last) || (room && overlaps(body, room))) continue;
-    return { x: Math.round(p.x), y: Math.round(p.y) };
+    const q = { x: Math.round(p.x), y: Math.round(p.y) };
+    if (!out.some((o) => o.x === q.x && o.y === q.y)) out.push(q);
   }
-  return null;
+  return out;
 }
 
 /** The selector a step acts on, when it acts on one. */
@@ -292,7 +310,9 @@ export const recordRun: Runner = async (_root, run, dir) => {
           const last = await box(lastSel);
           // Nowhere clear beside it: the arrow stays where it is (the spot is put under it). Nothing pressed on this
           // page (it went to another): where an arrow starts.
-          const p = last ? endRest(last, run.show ? await box(run.show) : null, vp.width, vp.height) ?? { x: last.x + last.width / 2, y: last.y + last.height / 2 } : startRest(null, vp.width, vp.height)[0];
+          const spots = last ? endRest(last, run.show ? await box(run.show) : null, vp.width, vp.height) : [];
+          const clear = spots.length ? ((await page.evaluate(endScript(spots)).catch(() => null)) as { x: number; y: number } | null) : null;
+          const p = last ? clear ?? spots[0] ?? { x: last.x + last.width / 2, y: last.y + last.height / 2 } : startRest(null, vp.width, vp.height)[0];
           await page.evaluate(restScript(p.x, p.y));
         }
         if (i !== plan.mark) return;
