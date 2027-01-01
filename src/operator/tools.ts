@@ -991,6 +991,9 @@ server.registerTool("watch", {
       : r.status === "changed" ? `${r.journey}: changed at step ${c.n} (${c.intent}) — ${describeChange(c)}${textMoved(c.text)}${r.changes.length > 1 ? `; ${r.changes.length - 1} more step${r.changes.length === 2 ? "" : "s"} changed too` : ""}. The person decides whether it is the new normal, in the window's Watch area. (${r.dir})`
       : `${r.journey}: unchanged${r.firstRun ? " — the first run, kept as normal" : ""}`;
   });
+  // Where to see each run, for the answer to the person: the replay's link and the files, both.
+  const win = uiNow() || DEFAULT_WINDOW;
+  for (const r of runs) if (r.session && r.dir && !r.notChecked) lines.push(`  ${r.journey} replay: ${win}/watch/${r.session} · files: ${path.join(r.dir, "session.mp4")} and report.md beside it`);
   lines.unshift(...starting);
   for (const k of skipped) lines.push(`${k.name}: skipped — ${k.why}. Whether the app is a test space is the person's answer, in the window's Watch area.`);
   return text(lines.join("\n"));
