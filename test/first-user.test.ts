@@ -10,7 +10,7 @@ import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { AGENT_RULES, allowAgent } from "../src/allow-agent.js";
 import { cutAtWord, renderReport, slugify } from "../src/watch/session.js";
 import { writeSkeleton } from "../src/watch/skeleton.js";
@@ -69,6 +69,17 @@ test("`retake watch new` writes a journey that runs as it is, and is listed in w
     assert.equal(r.status, "unchanged", r.error ?? "");
     const help = spawnSync(process.execPath, [cli, "watch", "--help"], { encoding: "utf8" }).stdout;
     assert.match(help, /^ {2}new <name> <url>/m);
+    // A journey that changes data: skipped until the person's word, then run with it.
+    fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace("export const changesData = false;", "export const changesData = true;"));
+    const env = { ...process.env, RETAKE_NO_UPDATE: "1", RETAKE_NO_NOTIFY: "1", RETAKE_NO_OPEN: "1" };
+    // Not spawnSync: the app answers from this process, so it must keep running while the command does.
+    const run = (args: string[]) => new Promise<{ status: number | null; stdout: string; stderr: string }>((ok) => { const c = execFile(process.execPath, [cli, ...args], { cwd: root, env, timeout: 90_000 }, (e, stdout, stderr) => ok({ status: e ? (typeof e.code === "number" ? e.code : 1) : 0, stdout, stderr })); void c; });
+    const skipped = await run(["watch", "run", "create-invoice"]);
+    assert.match(skipped.stdout, /skipped: it changes data, and 127\.0\.0\.1:\d+ is not marked as a test space/);
+    assert.match(skipped.stdout, /If the person already said this app is a test space .* run it again with --test-space\. Never decide it yourself\./);
+    const ran = await run(["watch", "run", "create-invoice", "--test-space"]);
+    assert.doesNotMatch(ran.stdout, /skipped/, ran.stdout + ran.stderr);
+    assert.equal(ran.status, 0, ran.stdout + ran.stderr);
   } finally { server.close(); }
 });
 
