@@ -135,6 +135,8 @@
   .pin.away { display:none !important; }
   /* The library's one dark button: make another demo. */
   .newdemo { width:calc(100% - 8px); margin:2px 4px 12px; }
+  /* The wizard open beside the library: New demo is the thing already chosen, and the wizard's Continue is the one move. */
+  .newdemo:disabled { box-shadow:none; }
   .under { display:flex; align-items:baseline; gap:8px; margin-top:16px; flex-wrap:wrap; }
   .vtitle { font-size:15px; font-weight:600; color:var(--ink); }
   .vmeta { font-size:13px; color:var(--muted); }
@@ -1790,6 +1792,9 @@ async function drawDemos() {
   $('lib').style.display = has ? '' : 'none';
   // While the wizard is open, it is the thing already chosen.
   $('newDemo').disabled = creating && has;
+  // The one move, ringed: New demo only while nothing records. While a demo is recording, the move is to watch it,
+  // there in the panel above: the ring goes from New demo.
+  $('newDemo').classList.toggle('calm', RUNNING.size > 0);
   document.querySelector('.wrap').classList.toggle('onboarding-only', !has);
   document.body.classList.toggle('rail', has);
   document.body.classList.toggle('first-run', !has);
