@@ -256,6 +256,39 @@
 
   /* ---------- one column (brand.css): the page starts at the header's left edge ---------- */
   main { box-sizing:border-box; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); max-width:none; padding-left:0; padding-right:0; }
+
+  /* a centred top, as on every page with one (1 Jan): the count and its line; the rail and the item stay as they are */
+  @media (min-width: 761px) { .intro { text-align:center; } .intro p { margin-left:auto; margin-right:auto; } }
+
+  /* ---------- the Sent screen, in Retake's sheet (1 Jan): centred top, the plate, the list left in a centred column ---------- */
+  #sent { max-width:820px; margin:0 auto; }
+  #sent .sent-top { display:flex; flex-direction:column; align-items:center; text-align:center; }
+  #sent .sent-top .k { margin-bottom:14px; }
+  #sent .sent-hw { position:relative; display:inline-block; padding:12px 24px; }
+  #sent .sent-hw h1 { margin:0; font-size:clamp(26px, 3.2vw, 38px); font-weight:700; letter-spacing:-.035em; line-height:1.12; text-wrap:balance; }
+  #sent .sent-hw .rm-focus { position:absolute; inset:0; }
+  #sent .sent-plate { align-self:stretch; margin-top:26px; text-align:left; }
+  #sent .rt-seg.kept { background:var(--pass); }
+  #sent .rt-seg.retake { background:var(--fail); }
+  #sent .rt-seg.later { background:var(--faint); }
+  #sent .rt-call.kept, #sent .rt-lead.kept { --c:var(--pass); }
+  #sent .rt-call.retake, #sent .rt-lead.retake { --c:var(--fail); }
+  #sent .rt-call.later, #sent .rt-lead.later { --c:var(--faint); }
+  #sent .sent-top .sub { margin:22px 0 0; max-width:560px; color:var(--muted); }
+  #sent .sent-list { list-style:none; margin:34px 0 0; padding:0; border-top:1px solid var(--line); text-align:left; }
+  #sent .sent-list li { display:flex; align-items:center; gap:14px; padding:11px 2px; border-bottom:1px solid var(--line); font-size:15px; }
+  #sent .sent-list .t { flex:1; min-width:0; }
+  #sent .sent-list .pick { color:var(--muted); }
+  #sent .sent-list .w { font:500 11px/1.4 var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+  #sent .mk { flex:none; display:grid; place-items:center; width:17px; height:17px; border-radius:50%; border:2px solid var(--faint); }
+  #sent .mk.approved { background:var(--pass); border-color:var(--pass); }
+  #sent .mk.approved::after { content:""; width:7px; height:4px; margin-top:-2px; border:solid #fff; border-width:0 0 2px 2px; transform:rotate(-45deg); }
+  #sent .mk.change { background:var(--fail); border-color:var(--fail); }
+  #sent .mk.change::after { content:"×"; color:#fff; font:700 12px/1 var(--sans); margin-top:-1px; }
+  #sent .mk.later { background:var(--faint); border-color:var(--faint); }
+  #sent .end { justify-content:center; margin-top:34px; }
+  #sent .end .rt-btn.go { box-shadow:0 0 0 3px var(--paper), 0 0 0 5.5px var(--amber); }
+  @media (max-width: 760px) { #sent .sent-hw { padding:10px 14px; } #sent .sent-list li { font-size:14px; } }
 </style>
 </head>
 <body>
@@ -482,11 +515,35 @@ function sendHtml() {
 }
 
 function sentHtml() {
+  // What was sent, read in one look, in Retake's sheet: the stamp, the heading in the focus brackets, the plate with a
+  // segment per decision (kept, retake it, later, only those there are), one line on what happens next, then the list.
   const s = justSent, n = s.approved + s.change;
-  const names = s.laterNames || [];
-  const waits = names.length ? `${andList(names)} ${names.length === 1 ? 'waits' : 'wait'} for next time.` : 'Your agent can read them now.';
-  const h = n ? `Sent ${plural(n, 'decision')} to your agent.` : 'Left for later.';
-  return `<section class="fade" id="sent"><h1>${esc(h)}</h1><p class="sub">${esc(waits)}</p>
+  const sentIds = new Set(s.ids || []);
+  const rows = D.decided.filter(it => sentIds.has(it.id)).map(it => ({ it, v: it.decision.verdict, choice: it.decision.choice }))
+    .concat(D.waiting.filter(it => verdictOf(it) === 'later' || (it.decision && it.decision.verdict === 'later')).map(it => ({ it, v: 'later', choice: null })));
+  const order = { approved: 0, change: 1, later: 2 };
+  rows.sort((a, b) => order[a.v] - order[b.v]);
+  const kept = rows.filter(r => r.v === 'approved').length, back = rows.filter(r => r.v === 'change').length, later = rows.filter(r => r.v === 'later').length;
+  const head = !n ? 'Left for later.'
+    : back ? `${kept ? `${kept} kept, ` : ''}${back} to retake. Sent to your agent.` : `${kept} kept. Sent to your agent.`;
+  const next = !n ? 'Nothing went to your agent. They wait here for next time.'
+    : `Your agent reads these now.${back ? ' Retakes go back to it with your notes.' : ''}${s.laterNames && s.laterNames.length ? ` ${andList(s.laterNames)} ${s.laterNames.length === 1 ? 'waits' : 'wait'} for next time.` : ''}`;
+  const total = rows.length || 1;
+  const seg = { approved: 'kept', change: 'retake', later: 'later' };
+  const segs = rows.map(r => `<span class="rt-seg ${seg[r.v]}"></span>`).join('');
+  // A name under each group: at the middle of its segments, left to right.
+  let at = 0;
+  const groups = [['approved', 'Kept', kept], ['change', 'Retake it', back], ['later', 'Later', later]].filter(g => g[2]);
+  const calls = groups.map(([v, word, k], i) => { const x = ((at + k / 2) / total) * 100; at += k; const right = x > 60; return `<span class="rt-lead ${seg[v]}" style="--x:${x.toFixed(2)}%;--row:${i}"></span><span class="rt-call ${seg[v]}${right ? ' right' : ''}" style="--x:${x.toFixed(2)}%;--row:${i}"><b>${esc(word)}</b> · ${k}</span>`; }).join('');
+  const mark = v => `<span class="mk ${v}" aria-hidden="true"></span>`;
+  const list = rows.map(r => `<li>${mark(r.v)}<span class="t">${esc(r.it.title)}${r.choice ? ` <span class="pick">· ${esc(r.choice)}</span>` : ''}</span><span class="w">${r.v === 'approved' ? 'Kept' : r.v === 'change' ? 'Retake it' : 'Later'}</span></li>`).join('');
+  const reading = n ? `<b>${n}</b><span>sent</span>${back ? `<em class="broke">${back} to retake</em>` : ''}` : `<b>0</b><span>sent</span>`;
+  return `<section class="fade" id="sent"><div class="sent-top"><span class="rt-label k">Screening</span>
+    <div class="sent-hw"><h1>${esc(head)}</h1><i class="rm-focus" aria-hidden="true"></i></div>
+    <div class="rt-plate sent-plate"><div class="rt-plate-band"><span><b>Sent</b> · ${plural(total, 'decision')}</span><span>${esc(when(s.at || new Date().toISOString()))}</span></div>
+      <div class="rt-read">${reading}</div><div class="rt-segs" style="--n:${total}">${segs}</div><div class="rt-calls" style="--rows:${groups.length}">${calls}</div></div>
+    <p class="sub">${esc(next)}</p></div>
+    ${list ? `<ul class="sent-list">${list}</ul>` : ''}
     <div class="end"><a class="rt-btn go" href="/watch">Back to Watch</a></div></section>`;
 }
 
@@ -537,7 +594,7 @@ function draw() {
   if (V.kind === 'item' && V.at >= D.waiting.length) V.at = D.waiting.length - 1;
   if (V.kind === 'send' && !allDrafted()) V = { kind: 'item', at: Math.max(0, nextUndecided(-1)) };
   const body = V.kind === 'decided' ? decidedHtml()
-    : V.kind === 'sent' ? sentHtml() + foot()
+    : V.kind === 'sent' ? sentHtml() + '<p class="foot none"></p>'
     : V.kind === 'empty' ? emptyHtml() + foot()
     : intro() + place() + (V.kind === 'send' ? sendHtml() : itemHtml()) + foot();
   app.innerHTML = body;
@@ -600,6 +657,7 @@ async function send() {
     await load(true);
     V = { kind: 'sent' };
     draw();
+    window.scrollTo(0, 0);
   } catch (e) {
     sending = false; said = e.message || 'It could not be sent. Try again.'; bad = true; draw();
   }

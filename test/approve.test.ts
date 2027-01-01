@@ -318,15 +318,24 @@ test("the page: one item at a time, its place always in view, the question first
     await page.click(".place .send");
     await page.click("#sendBtn");
     await page.waitForSelector("#sent");
-    assert.equal(await page.textContent("#sent h1"), "Sent 2 decisions to your agent.");
-    assert.equal(await page.textContent("#sent .sub"), "Rooms waits for next time.");
+    // The Sent screen in the sheet: the heading in brackets, the plate with a segment per decision, the next step,
+    // then every decision as a row with its mark and its pick.
+    assert.equal(await page.textContent("#sent h1"), "1 kept, 1 to retake. Sent to your agent.");
+    assert.equal(await page.locator("#sent .sent-hw .rm-focus").count(), 1, "the focus brackets round it");
+    assert.deepEqual(await txt(page, "#sent .rt-seg"), ["", "", ""]);
+    assert.deepEqual(await page.locator("#sent .rt-seg").evaluateAll((es) => es.map((e) => e.className.replace("rt-seg ", ""))), ["kept", "retake", "later"]);
+    assert.deepEqual(await txt(page, "#sent .rt-call"), ["Kept · 1", "Retake it · 1", "Later · 1"]);
+    assert.equal(await page.textContent("#sent .sent-top .sub"), "Your agent reads these now. Retakes go back to it with your notes. Rooms waits for next time.");
+    assert.deepEqual(await txt(page, "#sent .sent-list .t"), ["Today opens on what is next · The whole day", "Bookings: a plainer heading", "Rooms: filter by size"]);
+    assert.deepEqual(await page.locator("#sent .sent-list .mk").evaluateAll((es) => es.map((e) => e.className.replace("mk ", ""))), ["approved", "change", "later"]);
+    assert.equal(await page.textContent("#sent .end .rt-btn.go"), "Back to Watch");
     const items = new Map(listItems(root).map((i) => [i.id, i]));
     assert.deepEqual([items.get(a.id)!.decision!.verdict, items.get(b.id)!.decision!.verdict, items.get(b.id)!.decision!.choice, items.get(c.id)!.decision!.verdict], ["later", "approved", "The whole day", "change"]);
     assert.ok(describeDecisions(root).includes(`Their words: """${words}"""`), "approvals has the comment word for word");
 
     // Decided (2, never counting Later): closed rows, one open at a time, each with its line, its words and its media.
-    assert.equal(await page.textContent("#toDecided"), "Decided (2)");
-    await page.click("#toDecided");
+    await page.goto(page.url().replace(/#.*$/, "") + "#decided");
+    await page.reload();
     await page.waitForSelector("#decided");
     assert.deepEqual(await txt(page, "#decided .t"), ["Today opens on what is next", "Bookings: a plainer heading"]);
     assert.equal(await page.locator("#decided details[open]").count(), 0, "closed to start with");
