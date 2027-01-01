@@ -393,6 +393,10 @@
   .screen { position:relative; aspect-ratio:16/10; border-radius:12px; overflow:hidden; background:var(--soft); outline:1px solid var(--line); display:flex; align-items:center; justify-content:center; }
   .screen video { width:100%; height:100%; object-fit:contain; display:block; background:var(--soft); }
   .screen .empty { color:var(--muted); font-size:var(--small); }
+  /* A run that reached nothing: a plain still in the replay's place, never a white video played as if it held something */
+  .screen .noreplay { display:grid; gap:8px; justify-items:center; text-align:center; max-width:440px; padding:0 24px; }
+  .screen .noreplay .k { font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .screen .noreplay p { margin:0; font-size:17px; line-height:1.45; color:var(--ink); text-wrap:balance; }
   .upcard { margin-top:20px; display:flex; align-items:center; gap:16px; padding:12px 20px 12px 12px; background:var(--soft); border-radius:16px; }
   .upcard .uc { display:flex; align-items:center; gap:16px; flex:1; min-width:0; border-radius:10px; cursor:pointer; background:none; border:0; padding:0; text-align:left; }
   .upcard .pv { grid-area:auto; flex:none; }
@@ -925,6 +929,10 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
 
 /* ---------- one column (brand.css): every page starts at the header's left edge ---------- */
 .col, .col.wide, .col.home, .add { box-sizing:border-box; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); max-width:none; margin-left:auto; margin-right:auto; padding-left:0; padding-right:0; }
+/* every Watch page starts the same distance under the header as the project page (2 Jan: a test's page, Watch the
+   run, Sessions and Activity started nearly twice as far down). The layout gate checks it. */
+.col, .col.wide, .col.act, .col.home { padding-top:40px; }
+@media (max-width: 600px) { .col, .col.wide, .col.act, .col.home { padding-top:32px; } }
 .session-col { margin-left:max(var(--col-gap), calc((100% - var(--col-max)) / 2)); margin-right:auto; padding-left:0; padding-right:0; max-width:min(var(--col-max), calc(100% - 2 * var(--col-gap)), calc((100vh - var(--chrome)) * 1.6)); }
 .add { margin-top:72px; }
 .add > * { max-width:600px; }
@@ -2842,6 +2850,14 @@ async function runPage() {
         r.classList.toggle('ahead', r.dataset.end != null && video.currentTime < Number(r.dataset.end) - 0.1 && !video.ended);
       });
     };
+    // It never reached the app (it wasn't running, its address found nothing): its video holds a blank page. A still
+    // that says so, in its place; the one move stays where it is.
+    if (isDown(J, x) || (x.status === 'failed' && x.mark && x.mark.outage)) {
+      const sg = $('stage');
+      if (sg) { sg.classList.remove('starting'); sg.querySelectorAll('video, .poster, .empty, .vnext').forEach(e => e.remove()); sg.insertAdjacentHTML('afterbegin', `<div class="noreplay"><span class="k">Nothing to replay</span><p>${esc(isDown(J, x) ? `${downWhy(J)}, so nothing was checked.` : `${(x.mark.words || 'The app wasn’t reached').replace(/\.$/, '')}. Nothing was checked.`)}</p></div>`); }
+      $('rsteps').onclick = null;
+      return;
+    }
     // No video, but a picture of each step: the run still plays, step by step, picture by picture, each with its name.
     const shots = steps.filter(y => y.screenshot);
     if ((!st || !st.video) && shots.length && x.session) { stills(i, x.session, shots.filter(y => !folded.includes(y) || y === folded.at(-1)), steps, M, folded.map(y => y.n)); return; }

@@ -175,28 +175,38 @@ test("every page keeps to one column, no text is squeezed, no dead gaps, the rai
     spawnSync(path.join(R, "node_modules", ".bin", "tsx"), [path.join(R, "src", "cli.ts"), "watch", "share", "book-2", "--name", "gate-share"], { cwd: root, env, encoding: "utf8" });
     const share = path.join(root, "outputs", ".shares", "gate-share", "index.html");
     const U = `http://localhost:${port}`;
-    const pages: [string, string, "wide" | "narrow"][] = [
+    const pages: [string, string, "wide" | "narrow" | "start only"][] = [
       ["the run's tests", `${U}/watch/tests?project=shop`, "wide"], ["Sessions", `${U}/watch/sessions?project=shop`, "wide"],
       ["Screening", `${U}/watch/screening`, "wide"], ["Prototype", `${U}/prototype`, "wide"],
       ["Activity", `${U}/watch/activity?project=shop`, "narrow"], ["Add an app", `${U}/watch/add`, "narrow"], ["Show's first demo", `${U}/demos`, "narrow"], ["Paste a link", `${U}/watch/loose`, "narrow"],
       ["Vandal before a go", `${U}/watch/vandal?project=shop`, "narrow"],
       // cards whose pictures carry marks: merged, at most two, never overlapping; none on a test not checked
       ["a project that changed", `${U}/watch?project=capture`, "wide"], ["a project not checked", `${U}/watch?project=board`, "wide"],
+      ["a test's page", `${U}/watch/j/book`, "narrow"], ["Watch the run", `${U}/watch/run?project=shop`, "start only"],
       ["a fix page", "file://" + path.join(fix.dir, "index.html"), "wide"], ["a run you send", "file://" + share, "wide"],
     ];
     const faults: string[] = [];
     // dark at every width, then light
+    // Every Watch page starts the same distance under the header (2 Jan: a test's page and Watch the run started
+    // nearly twice as far down as the project page): the first thing in its column, under the header and its row.
+    const WATCH_PAGES = new Set(["the run's tests", "Sessions", "Activity", "a project that changed", "a test's page", "Watch the run"]);
+    const firstOffset = `(() => { const hb = Math.max(...[...document.querySelectorAll('.rt-top, nav.subnav')].filter((e) => e.getBoundingClientRect().height > 1).map((e) => e.getBoundingClientRect().bottom)); const col = [...document.querySelectorAll('.col')].find((c) => c.getBoundingClientRect().height > 2); if (!col) return null; const f = [...col.children].find((e) => { const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && e.getBoundingClientRect().height > 1; }); return f ? Math.round(f.getBoundingClientRect().top - hb) : null; })()`;
     for (const [w, scheme] of [[1440, "dark"], [1920, "dark"], [390, "dark"], [1440, "light"], [390, "light"]] as const) {
+      const offsets: [string, number | null][] = [];
       for (const [name, url, kind] of pages) {
         const p: Page = await browser.newPage({ viewport: { width: w, height: w < 600 ? 844 : 900 }, colorScheme: scheme });
         await p.goto(url); await sleep(1500);
-        const f = (await p.evaluate(`(${FAULTS})(${JSON.stringify(w < 600 ? "phone" : kind)})`)) as string[];
+        if (WATCH_PAGES.has(name)) offsets.push([name, (await p.evaluate(firstOffset)) as number | null]);
+        // "start only": a page here for where it starts (its replay is the fix page's and the session's, checked there)
+        const f = kind === "start only" ? [] : (await p.evaluate(`(${FAULTS})(${JSON.stringify(w < 600 ? "phone" : kind)})`)) as string[];
         faults.push(...f.map((x) => `${name} at ${w}${scheme === "light" ? " light" : ""}: ${x}`));
         // the two mark pages really show what they are about
         if (name === "a project that changed" && !(await p.locator(".tcard .rm-mark").count())) faults.push(`${name} at ${w}: no marks drawn`);
         if (name === "a project not checked" && !(await p.locator('.tcard[data-status="not-checked"]').count())) faults.push(`${name} at ${w}: no card says not checked`);
         await p.close();
       }
+      { const vs = offsets.map(([, v]) => v).filter((v): v is number => v !== null);
+        if (offsets.length !== WATCH_PAGES.size || vs.length !== offsets.length || Math.max(...vs) - Math.min(...vs) > 1) faults.push(`Watch pages at ${w} ${scheme} do not start at one distance under the header: ${offsets.map(([n, v]) => `${n} ${v}`).join(", ")}`); }
       // Vandal's marks: the card that broke, and the press in its tight banner (the ring inside it, room even)
       {
         const p = await browser.newPage({ viewport: { width: w, height: w < 600 ? 844 : 900 }, colorScheme: scheme });
