@@ -322,6 +322,20 @@ test("the window: the suggestions tick one to start with and say why; no tag on 
   await w.close();
 });
 
+test("the window: on a laptop the suggestions sit centred under their title, and Add comes straight after them, before the sign-in offer", { timeout: 60_000 }, async () => {
+  const w = await windowOn({ journeys: [] }, { extra: (p) => p === "/api/watch/suggest/s3" ? { id: "s3", host: "shop.test", phase: "ready", ai: null, aiSignIn: "claude-code", signIn: null, signedIn: false, projects: [], newProject: { name: "Shop" },
+    proposals: [{ title: "Sign in", checks: "Signs in", changes: "reads", ticked: true }, { title: "Check the rooms page", checks: "Rooms opens", changes: "reads", ticked: false }] } : undefined });
+  await w.pg.setViewportSize({ width: 1440, height: 900 });
+  await w.pg.goto("http://w.test/watch/add?job=s3");
+  await w.pg.waitForSelector("#aiown .rt-btn");
+  const mid = (sel: string) => w.pg.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2); });
+  assert.equal(await mid("ul.picks"), 720, "the list is centred on the page");
+  assert.equal(await mid(".add > .display"), 720);
+  const order = await w.pg.$$eval(".add > *", (els) => els.map((e) => e.id || e.className));
+  assert.ok(order.indexOf("aiown") > order.findIndex((c) => c === "btnrow"), `Add before the sign-in offer: ${order.join(", ")}`);
+  await w.close();
+});
+
 test("the window: with no AI set up there is no box to describe a test, and the waiting screen says how the suggestions are made", { timeout: 60_000 }, async () => {
   let n = 0;
   const w = await windowOn({ journeys: [] }, { extra: (p) => p === "/api/watch/suggest/s2" ? (n++ < 1 ? { id: "s2", host: "shop.test", phase: "exploring", pages: 3, choosing: false, ai: null }

@@ -952,6 +952,9 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
   .add > *, .add > .display, .add > p.sub, .add.vlink > .rt-label { margin-left:auto; margin-right:auto; }
   .add > p.sub, .fhead .kind, .col > .head .check { text-wrap:balance; }
   .add > .rt-label, .add > .display, .add > p.sub { text-align:center; }
+  /* the list of what is worth watching, and the line under a wait, sit in the same centred column as the title */
+  .add > ul.picks, .add > .small { margin-left:auto; margin-right:auto; }
+  .add > #waitwho { text-align:center; text-wrap:balance; }
 }
 </style>
 </head>
@@ -2768,11 +2771,13 @@ async function runPage() {
     const lead = [];
     for (const y of steps) { if (/^sign(?:ed)?[ -]?in\b/i.test(y.intent) && y.result === 'pass' && !(M && M.n === y.n)) lead.push(y); else break; }
     const folded = lead.length && lead.length < steps.length ? lead : [];
+    // A step named like its test ("Sign in" in "Sign in") says what it checks instead: never the same words three times.
+    const said = y => { const w = stepWords(y.intent); return y.expect && w.trim().toLowerCase() === String(x.short || x.title || '').trim().toLowerCase() ? y.expect.replace(/^./, c => c.toUpperCase()) : w; };
     const row = y => {
       let hd = '';
       if (y.scenario && y.scenario !== scen) { scen = y.scenario; hd = `<div class="day">${esc(scen)}</div>`; }
       const fail = y.result === 'fail';
-      return hd + `<a class="row step" data-n="${y.n}" data-t="${y.t / 1000}"${y.tEnd != null ? ` data-end="${y.tEnd / 1000}"` : ''}><span class="m${fail ? ' fail' : ''}">${y.result === 'pass' ? '✓' : fail ? '✕' : ''}</span><span class="t">${esc(stepWords(y.intent))}${fail && y.note ? `<span class="sn">${esc(y.note)}</span>` : ''}</span><span class="tl">${st && st.video ? `${clock(y.t)} ▸` : ''}</span></a>`;
+      return hd + `<a class="row step" data-n="${y.n}" data-t="${y.t / 1000}"${y.tEnd != null ? ` data-end="${y.tEnd / 1000}"` : ''}><span class="m${fail ? ' fail' : ''}">${y.result === 'pass' ? '✓' : fail ? '✕' : ''}</span><span class="t">${esc(said(y))}${fail && y.note ? `<span class="sn">${esc(y.note)}</span>` : ''}</span><span class="tl">${st && st.video ? `${clock(y.t)} ▸` : ''}</span></a>`;
     };
     const last = folded.at(-1);
     $('rsteps').innerHTML = (folded.length ? `<a class="row step fold" data-n="${folded[0].n}" data-t="0" data-end="${last.tEnd != null ? last.tEnd / 1000 : 0}" title="Play the sign-in"><span class="m">✓</span><span class="t">Signed in</span><span class="tl">${st && st.video ? 'Show ▸' : ''}</span></a>` : '')
@@ -2785,7 +2790,7 @@ async function runPage() {
       const ms = video.currentTime * 1000; let s = null; for (const y of steps) if (y.t <= ms + 1) s = y;
       if (s && folded.includes(s)) s = folded[0];
       const cap = $('runcap');
-      if (cap) { const done = s && s.tEnd != null && ms >= s.tEnd - 1; const w = !s ? '' : folded.includes(s) ? 'Signing in' : `${stepWords(s.intent)}${done ? (s.result === 'fail' ? ' · broke' : ' ✓') : ''}`; if (cap.textContent !== w) cap.textContent = w; }
+      if (cap) { const done = s && s.tEnd != null && ms >= s.tEnd - 1; const w = !s ? '' : folded.includes(s) ? 'Signing in' : `${said(s)}${done ? (s.result === 'fail' ? ' · broke' : ' ✓') : ''}`; if (cap.textContent !== w) cap.textContent = w; }
       $('rsteps').querySelectorAll('.row.step').forEach(r => {
         r.classList.toggle('playing', !!s && +r.dataset.n === s.n);
         r.classList.toggle('ahead', r.dataset.end != null && video.currentTime < Number(r.dataset.end) - 0.1 && !video.ended);
@@ -3470,7 +3475,7 @@ function waitWords(J) {
   if (J.phase === 'adding') {
     const A = J.adding || { n: 0, total: 0, title: '' };
     const line = A.n ? `Running each one once: ${A.n} of ${A.total}, “${A.title}”.` : 'Running each one once.';
-    return { line, who: 'Only the ones that pass are kept. Their first run becomes the normal.', part: A.total ? (A.n - 1) / A.total : 0 };
+    return { line, who: 'Only the ones that pass are kept. Their first run is what later checks are compared with.', part: A.total ? (A.n - 1) / A.total : 0 };
   }
   if (J.choosing) return { line: `Looked at ${J.pages || 'its'} page${J.pages === 1 ? '' : 's'}. Choosing what is worth watching…`, who: ai, part: null };
   return { line: J.pages ? `Looking around the app: ${J.pages} page${J.pages === 1 ? '' : 's'} so far.` : 'Opening the app…', who: ai, part: null };
@@ -3607,9 +3612,10 @@ function proposals(J, keep) {
         const tag = p.own ? '<span class="pk own">Yours</span>' : mixed && p.changes === 'data' ? '<span class="pk data">Changes data</span>' : '<span class="pk"></span>';
         return `<li><label><input type="checkbox" value="${i + 1}"${isTicked(p) && !p.watched ? ' checked' : ''}${p.watched ? ' disabled' : ''}><span class="pt">${esc(p.title)}</span>${tag}<span class="pc">${esc(p.checks)}${esc(why)}</span></label></li>`;
       }).join('')}</ul>
-      ${!J.ai && J.aiSignIn ? '<div class="own" id="aiown"></div>' : ''}${J.ai ? `<form class="own" id="ownf"><label class="ownl" for="ownw">Or describe a test in your own words</label><div class="ownrow"><input id="ownw" type="text" autocomplete="off" spellcheck="true" maxlength="400" placeholder="e.g. the ticket keeps its owner after a refresh" aria-describedby="ownerr"><button class="rt-btn" type="submit" id="ownb">Write it</button></div><p class="small" id="ownsaid">${esc(J.ai)}, the AI set up on this Mac, writes its steps from what Retake saw. It is added to the list above.</p><p class="err" id="ownerr">${esc(J.describeError || '')}</p></form>` : ''}
+      ${J.ai ? `<form class="own" id="ownf"><label class="ownl" for="ownw">Or describe a test in your own words</label><div class="ownrow"><input id="ownw" type="text" autocomplete="off" spellcheck="true" maxlength="400" placeholder="e.g. the ticket keeps its owner after a refresh" aria-describedby="ownerr"><button class="rt-btn" type="submit" id="ownb">Write it</button></div><p class="small" id="ownsaid">${esc(J.ai)}, the AI set up on this Mac, writes its steps from what Retake saw. It is added to the list above.</p><p class="err" id="ownerr">${esc(J.describeError || '')}</p></form>` : ''}
       <div class="btnrow">${into}<span class="sp"></span><button class="rt-btn go" id="addb">Add</button></div>
       <p class="err" id="err"></p>
+      ${!J.ai && J.aiSignIn ? '<div class="own" id="aiown"></div>' : ''}
     </section>`;
   const boxes = [...app.querySelectorAll('ul.picks input')];
   const btn = document.getElementById('addb');
