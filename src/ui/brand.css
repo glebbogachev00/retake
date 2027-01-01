@@ -317,6 +317,9 @@ nav.subnav { border-bottom:1.5px solid var(--ink); }
 /* ---------- peaking: the one move on a screen, ringed in amber as a camera outlines what is in focus ---------- */
 .rt-btn.go { box-shadow:0 0 0 3px var(--paper), 0 0 0 5.5px var(--amber); }
 .rt-btn.go.calm { box-shadow:none; }
+/* one ring a screen (2 Jan: Show's New demo kept its ring beside the wizard's Continue): a move that can't be taken
+   now, such as New demo while its wizard is open, is never the one move. The layout gate counts them. */
+.rt-btn.go:disabled { box-shadow:none; }
 
 /* ---------- a label, where one is truly needed: monospace capitals in brackets ---------- */
 .rt-k { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }

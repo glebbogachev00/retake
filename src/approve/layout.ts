@@ -116,6 +116,15 @@ export const LAYOUT_FAULTS = String.raw`(kind) => {
     }
     if (ms.length > 2) out.push('more than two marks on one picture (' + ms.length + ')');
   }
+  // one move a screen: at most one control carries the amber ring
+  // (the ring is brand.css's peaking: a solid amber spread round a control, whatever the control's own class)
+  const probe = document.createElement('i'); probe.style.color = 'var(--amber)'; document.body.appendChild(probe);
+  const amber = getComputedStyle(probe).color; probe.remove();
+  const rings = [...document.querySelectorAll('button, a, [role="button"], input[type="submit"]')].filter((e) => {
+    const r = e.getBoundingClientRect(), bs = getComputedStyle(e).boxShadow;
+    return shown(e) && r.top < innerHeight && r.bottom > 0 && bs !== 'none' && bs.split(/,(?![^(]*\))/).some((x) => x.includes(amber) && /0px 0px 0px [1-9]/.test(x));
+  });
+  if (rings.length > 1) out.push('more than one move ringed: ' + rings.map((e) => (e.textContent || '').trim().slice(0, 24)).join(', '));
   for (const c of document.querySelectorAll('[data-status="not-checked"]')) if ([...c.querySelectorAll('.rm-mark, .bx')].some(shown)) out.push('a mark on a test that was not checked: ' + (c.dataset.journey || ''));
   return out;
 }`;
