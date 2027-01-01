@@ -13,12 +13,29 @@
 
 ---
 
-Retake has two areas. Every command lives in one of them.
+<!-- retake-map: written by `npm run guide` from src/guide.ts; edit it there -->
+Retake records an app in a real browser, on your own computer: testing you can watch (Watch) and demo videos (Show), made through your coding agent and seen in the Retake window.
 
-- **Retake Watch** (`retake watch`), testing you can watch: your agent runs your app's key flows while you watch live or replay them, you flag what looks unclear, and each run says only what changed or broke. When a fix holds, one page shows your client the run before it beside the run after. See [docs/watch.md](docs/watch.md).
-- **Retake Show** (`retake demo`), videos: everything below. A short manifest in, a product walkthrough out.
+- **Watch**: tests the app's key flows in a real browser, recorded to replay, and says what broke or reads unclear. For "test / check my app". First: `watch_suggest` with its address; then `watch_write` with the person's picks; `watch` reruns them.
+- **Show**: a video of the app doing one thing, from a short step file that reruns when the app changes. For "record a demo". First: `routine`; then `draft`, `dry`, `run` (preview), show it, `render` the final, `done`.
+- **Screening**: finished work the person keeps, or asks the agent to retake, one item at a time. First: `to_approve` (a still, or a short run for a flow); then `approvals`.
+- **Prototype**: up to six working versions of one screen in the real app; the person tries them in place and keeps one. First: read `taste.md`, then write the versions and `prototype/<screen>.json`; they open Prototype in the window.
+- **Vandal**: tries to break a Watch project: double presses, reloads mid-save, Back, long and odd text. First: `vandal`; after a fix, `vandal` with retry=true.
+- **North Star**: a demo the person loves, copied for story and pacing only. First: `look_reference` with `like` (its name); then write the new demo that way.
+- **Release review**: before a version ships, each line of its release note becomes a Screening item. First: `retake release review` (run it yourself); then `to_approve` with `release`.
 
-Works with websites, web apps and Mac apps. `retake install`, `retake ui`, `retake login`, `retake doctor` and `retake tidy` are shared and stay top-level. `retake --help` shows the two areas; `retake watch --help` and `retake demo --help` show what you type, and `--help --all` shows every command. The old top-level names (`retake run`, `retake verify`, …) still work.
+Also asked about: getting started, the window, sign-in, the first download, the cursor, sharing, your data, price, updates, uninstalling. Ask your agent, or call `about` with a topic (`retake about <topic>`).
+
+Rules for every agent:
+- Watch and Vandal: the app on this computer, or a test copy the person named. Tests that change data, and Vandal, run only there.
+- Made-up data only: fictional names, e-mails, amounts and test accounts.
+- Never send real e-mail or payments.
+- Secrets stay out of chat: `login` and `secrets` collect them in the window.
+- Show the person the result and let them decide; never accept changes, switch on schedules or pick versions for them.
+- No terminal steps for the person: run commands yourself, and for what only they can do, use the window and give them the link.
+<!-- /retake-map -->
+
+Works with websites, web apps and Mac apps. Watch is `retake watch`, Show is `retake demo`; `retake install`, `retake ui`, `retake login`, `retake doctor`, `retake tidy` and `retake about` are shared. `retake --help` shows the areas, `retake watch --help` and `retake demo --help` what you type, and `--help --all` every command. The old top-level names (`retake run`, `retake verify`, …) still work. Watch in depth: [docs/watch.md](docs/watch.md).
 
 You choose what to show: a URL and one sentence about the result. Your coding agent looks at the page and prepares the steps: what to click, type and wait for. Retake performs them in a browser (Chromium) and records the page. You get an MP4 of your site doing what you asked, a still of every scene, and a proof log of each step. Captions and voiceover are optional. Retake records websites and web apps in one browser tab, not your desktop or native mobile apps.
 
@@ -28,14 +45,14 @@ The steps are saved as a small text file (a YAML manifest), so when a button mov
 
 ## If you are a coding agent reading this
 
-Someone pasted this link and wants demos recorded. Do this, in order, and say what you are doing as you go — assume they have never seen Retake:
+Someone pasted this link. Do this, in order, and say what you are doing as you go — assume they have never seen Retake:
 
 1. `npm install -g retake-demos` (Node 20+; ffmpeg is bundled, and the browser downloads once: about 100 MB, 220 MB on disk).
-2. Make a workspace and set up from inside it: `mkdir -p ~/retake-demos && cd ~/retake-demos && retake install`. This creates `demos/` and `outputs/`, registers Retake's tools with Claude Code and installs its skill, and prints the config for Codex/Cursor — apply it if that is what you are.
-3. **Your tools arrive at your next session.** For this one, drive Retake from the CLI exactly as [`AGENTS.md`](AGENTS.md) describes (`validate → dry → run → check`). Tell the person: "Restart me after this and I'll have Retake's tools directly."
-4. Start the window for them — `retake ui` in the workspace — and give them the link: http://localhost:4310/demos. That is where the video, stills and proof log appear.
-5. If they did not say what to record, ask one question: which app (URL) and what to show. If the app needs a login, read the "Behind a login" section below — you never handle the password yourself.
-6. Read [`skill/SKILL.md`](skill/SKILL.md) once: it is the method (order of operations, failures as text, when to stop) and it is what Claude Code loads automatically after step 2.
+2. Make a workspace and set up from inside it: `mkdir -p ~/retake-demos && cd ~/retake-demos && retake install`. This creates `demos/` and `outputs/`, registers Retake's tools with Claude Code, installs its skill, and prints the config for Codex/Cursor — apply it if that is what you are.
+3. **Your tools arrive at your next session.** They bring the map above as their instructions, and `about` answers any question about Retake. For this session, `retake about [topic]` gives the same answers, and [`AGENTS.md`](AGENTS.md) is the CLI (`validate → dry → run → check` for a video, `retake watch suggest <url>` for tests). Tell the person: "Restart me after this and I'll have Retake's tools directly."
+4. Start the window for them — `retake ui` in the workspace — and give them the link for what they asked: http://localhost:4310/watch for tests, http://localhost:4310/demos for videos.
+5. If they did not say what they want, ask one question: which app (its address), and whether to test a flow or record a video of it. If the app needs a login, a form opens in the window — you never handle the password yourself.
+6. Read [`skill/SKILL.md`](skill/SKILL.md) once: it is the method, area by area, and it is what Claude Code loads automatically after step 2.
 
 Everything below is for the person; it is accurate for you too.
 
@@ -102,7 +119,7 @@ outputs/<name>/
   take.json       the raw timeline the renderer reads
 ```
 
-In the window: play it, switch speed (0.75× to 1.3×, re-rendered in seconds), download, or open its folder — stills, proof log, manifest. **The poster is chosen, not guessed**: scrub to a frame and press *Use this frame*, click any scene still, take one of the generated covers, or upload your own. It rewrites `thumbnail.png`, so it costs no re-render — and on a feed the poster decides whether anyone presses play. Demos group by the app they point at; archive what you're done with.
+In the window: play it, switch speed (0.75× to 1.3×, re-rendered in seconds), download, or open its folder — stills, proof log, manifest. **The poster is chosen, not guessed**: scrub to a frame and press *Use the frame showing now*, click any scene still, take one of the generated covers, or upload your own. It rewrites `thumbnail.png`, so it costs no re-render — and on a feed the poster decides whether anyone presses play. Demos group by the app they point at; archive what you're done with.
 
 ## The loop
 
@@ -414,14 +431,15 @@ A value of the same name in the workspace `.env` still wins, so demos written wi
 
 ```
 src/
-  cli.ts          install · init · doctor · ui · run · dry · render · check · validate · describe · ideas
+  cli.ts          every command: watch · demo · screening · about · install · ui · doctor · …
   manifest.ts     zod schema, presets, warnings
   record.ts       Playwright + testreel → take.json (seeds, auth, locks, stop-on-fail, drag)
   dryrun.ts       every selector and wait, no camera
   render.ts       ffmpeg: camera → layout → captions → demo/master, stills, check
   edits.ts        structural edits agents make to a manifest (comments preserved)
-  operator/       the MCP server: 22 tools, from `scout` and `draft` to `run`, `look` and `done`
-  ui/             one http server, three pages, no framework, no build step
+  guide.ts        the one map of Retake: the MCP instructions, `about`, llms.txt and the map in these docs
+  operator/       the MCP server: its tools, from `about`, `watch_suggest` and `draft` to `run`, `look` and `done`
+  ui/             the window: one http server, its pages (Watch, Show, Screening, Prototype), no framework, no build step
 skill/SKILL.md    what the agent is taught: order of operations, failures as text, when to stop
 demos/            manifests; outputs/ is where takes land
 ```

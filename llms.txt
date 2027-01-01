@@ -1,14 +1,30 @@
 # Retake
 
-> Demo-as-code for coding agents: a YAML manifest in, a product walkthrough video out. Rerun the demo instead of re-recording it.
+> Retake records an app in a real browser, on your own computer: testing you can watch (Watch) and demo videos (Show), made through your coding agent and seen in the Retake window.
 
-Retake has two areas: Watch (`retake watch`, testing you can watch: your agent runs your app's key flows and says what broke or looks unclear) and Demos (`retake demo`, product walkthrough videos from a short YAML manifest). Shared commands stay top-level: install, ui, login, logins, doctor, tidy. The old top-level names (`retake run`) still work; write the new ones.
+<!-- retake-map: written by `npm run guide` from src/guide.ts; edit it there -->
+Retake records an app in a real browser, on your own computer: testing you can watch (Watch) and demo videos (Show), made through your coding agent and seen in the Retake window.
 
-The first run downloads one browser, once: about 100 MB (220 MB on disk). A window the person uses (signing in by hand, Try it yourself) adds the full browser, about 190 MB (380 MB on disk), the first time one opens. Voice samples download the first time one is played.
+- **Watch**: tests the app's key flows in a real browser, recorded to replay, and says what broke or reads unclear. For "test / check my app". First: `watch_suggest` with its address; then `watch_write` with the person's picks; `watch` reruns them.
+- **Show**: a video of the app doing one thing, from a short step file that reruns when the app changes. For "record a demo". First: `routine`; then `draft`, `dry`, `run` (preview), show it, `render` the final, `done`.
+- **Screening**: finished work the person keeps, or asks the agent to retake, one item at a time. First: `to_approve` (a still, or a short run for a flow); then `approvals`.
+- **Prototype**: up to six working versions of one screen in the real app; the person tries them in place and keeps one. First: read `taste.md`, then write the versions and `prototype/<screen>.json`; they open Prototype in the window.
+- **Vandal**: tries to break a Watch project: double presses, reloads mid-save, Back, long and odd text. First: `vandal`; after a fix, `vandal` with retry=true.
+- **North Star**: a demo the person loves, copied for story and pacing only. First: `look_reference` with `like` (its name); then write the new demo that way.
+- **Release review**: before a version ships, each line of its release note becomes a Screening item. First: `retake release review` (run it yourself); then `to_approve` with `release`.
 
-Finished work goes to the person in Screening (`to_approve`, or `retake screening add`): each item a still Retake takes itself, and the 2–3 changes of a release that a person clicks through also a short run Retake records (`{ run: { url, steps, show } }`). They keep it or ask for a retake.
+Also asked about: getting started, the window, sign-in, the first download, the cursor, sharing, your data, price, updates, uninstalling. Ask your agent, or call `about` with a topic (`retake about <topic>`).
 
-An agent that was handed this repository should read README.md first — its "If you are a coding agent" section is the setup sequence — then AGENTS.md (the CLI loop, manifests, logins, what trips agents up) and skill/SKILL.md (the method Claude Code loads as a skill).
+Rules for every agent:
+- Watch and Vandal: the app on this computer, or a test copy the person named. Tests that change data, and Vandal, run only there.
+- Made-up data only: fictional names, e-mails, amounts and test accounts.
+- Never send real e-mail or payments.
+- Secrets stay out of chat: `login` and `secrets` collect them in the window.
+- Show the person the result and let them decide; never accept changes, switch on schedules or pick versions for them.
+- No terminal steps for the person: run commands yourself, and for what only they can do, use the window and give them the link.
+<!-- /retake-map -->
+
+An agent connected to Retake's MCP server gets this map as its instructions and can call `about` for any area. An agent handed this repository reads README.md (its "If you are a coding agent" section is the setup), then AGENTS.md (the CLI, manifests, logins) and skill/SKILL.md (the method, area by area).
 
 - README.md: https://raw.githubusercontent.com/glebbogachev00/retake/main/README.md
 - AGENTS.md: https://raw.githubusercontent.com/glebbogachev00/retake/main/AGENTS.md
