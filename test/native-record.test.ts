@@ -6,7 +6,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cursorPath } from "../src/drivers/native-record.js";
+import { HOT, cursorPath, pointerGraph } from "../src/drivers/native-record.js";
+import { spawnSync } from "node:child_process";
+import { ffmpegBin } from "../src/media-bin.js";
+import { ARROW_PNG } from "../src/cursor.js";
 import { isRawTake, NATIVE_TAKE } from "../src/paths.js";
 import { keepPrevious, keptTakes, stashPrevious } from "../src/record.js";
 
@@ -21,7 +24,7 @@ function at(expr: string, t: number): number {
 
 test("the arrow rests, then glides onto each click and arrives as it lands", () => {
   const p = cursorPath([{ t: 2, x: 400, y: 300 }, { t: 5, x: 1000, y: 700 }], { x: 960, y: 540 });
-  const pos = (t: number) => [Math.round(at(p.x, t) + 4), Math.round(at(p.y, t) + 4)];
+  const pos = (t: number) => [Math.round(at(p.x, t) + HOT.x), Math.round(at(p.y, t) + HOT.y)];
   assert.equal(p.from, 1.4, "it appears for the glide into the first click");
   assert.deepEqual(pos(1.4), [960, 540], "starting from the middle of the window");
   assert.deepEqual(pos(2), [400, 300], "on the first click as it lands");
@@ -32,7 +35,19 @@ test("the arrow rests, then glides onto each click and arrives as it lands", () 
   assert.ok(mid[0] > 400 && mid[0] < 1000, "gliding in between");
   assert.ok(!/if\(/.test(p.x), "flat, not nested: ffmpeg stops at 98 nesting levels");
   const many = cursorPath(Array.from({ length: 200 }, (_, i) => ({ t: i, x: i, y: i })), { x: 0, y: 0 });
-  assert.equal(Math.round(at(many.x, 150) + 4), 150);
+  assert.equal(Math.round(at(many.x, 150) + HOT.x), 150);
+});
+
+test("the Mac arrow is Gold at 2x, with its ring and dip, and ffmpeg draws it", () => {
+  assert.deepEqual(HOT, { x: 4.6, y: 4.6 }, "the tip of the 64 px arrow");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "native-gold-"));
+  const out = path.join(dir, "out.mp4");
+  const g = pointerGraph([{ t: 0.5, x: 200, y: 150 }, { t: 1.4, x: 320, y: 220 }], { x: 160, y: 120 });
+  assert.match(g, /geq=/, "the ring is drawn");
+  assert.match(g, /gold_dip/, "and the dip");
+  const r = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=white:s=480x320:d=2:r=30", "-i", ARROW_PNG, "-filter_complex", g, "-c:v", "libx264", "-preset", "ultrafast", "-an", out], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(fs.statSync(out).size > 1000);
 });
 
 test("kept and restored takes recognise an app recording as the raw take", () => {

@@ -229,17 +229,20 @@ test("Activity: what is fixed is history, once per test; nothing says what a row
 
 // ---------- the recording itself ----------
 
-test("the recorded cursor is the drawn arrow, and every press dips it and rings thin and amber", { timeout: 60_000 }, async () => {
+test("the recorded cursor is Gold, and every press dips it and rings bold and amber under it", { timeout: 60_000 }, async () => {
   const pg = await browser.newPage();
   await pg.setContent(`<button id="go" style="margin:80px">Go</button>`);
   await pg.evaluate(CURSOR_SCRIPT);
   await pg.mouse.move(100, 100);
   await pg.waitForFunction(() => { const i = document.querySelector('[data-retake="cursor"] img') as HTMLImageElement | null; return !!i && i.complete && i.naturalWidth > 0; });
   const arrow = await pg.$eval('[data-retake="cursor"] img', (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), (e as HTMLImageElement).src.slice(0, 22)]; });
-  assert.deepEqual(arrow, [26, 30, "data:image/png;base64,"], "assets/cursor-arrow.png, 26 px wide");
+  assert.deepEqual(arrow, [32, 32, "data:image/png;base64,"], "assets/cursor-arrow.png, 32 px square");
   await pg.mouse.down();
-  const ring = await pg.$$eval('[data-retake="cursor"]', (els) => els.map((e) => { const s = getComputedStyle(e); return [s.borderTopColor, s.borderTopWidth, s.width]; }).find((c) => c[0].includes("221, 165, 71")));
-  assert.deepEqual(ring, ["rgb(221, 165, 71)", "2px", "32px"], "a thin amber ring at the press");
+  const ring = await pg.$$eval('[data-retake="cursor"]', (els) => els.map((e) => { const s = getComputedStyle(e); return [s.borderTopColor, s.borderTopWidth, s.width, Number(s.zIndex)]; }).find((c) => String(c[0]).includes("232, 176, 75")));
+  assert.deepEqual(ring, ["rgb(232, 176, 75)", "4px", "38px", 2147483646], "a bold amber ring at the press, under the arrow");
+  await pg.waitForTimeout(120);
+  const shown = await pg.$$eval('[data-retake="cursor"]', (els) => els.filter((e) => getComputedStyle(e).borderTopColor.includes("232, 176, 75")).map((e) => Number(getComputedStyle(e).opacity)));
+  assert.ok(shown.length === 1 && shown[0] > 0.9, `the ring is showing while it holds (${shown})`);
   await pg.mouse.up();
   await pg.close();
 });
@@ -257,7 +260,7 @@ test("a number that is part of what a thing is (a room's seats) is never a count
   assert.ok(kinds(step([line(0, "Inbox", "a"), line(1, "3", "span")])).includes("counters"), "Inbox 3 is a counter");
 });
 
-test("each press is recorded with where it was, what it was on, when, and how far the page was scrolled; each step's picture with its scroll", { timeout: 60_000 }, async () => {
+test("each press is recorded with where it was (near the lower right of what it pressed), what it was on, when, and how far the page was scrolled; each step's picture with its scroll", { timeout: 60_000 }, async () => {
   const { startWatch } = await import("../src/watch.js");
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "retake-acts-"));
   const page = await browser.newPage({ viewport: { width: 800, height: 400 } });
@@ -274,9 +277,10 @@ test("each press is recorded with where it was, what it was on, when, and how fa
     const act = steps[0].acts?.[0];
     assert.ok(act, JSON.stringify(steps[0]));
     assert.equal(act.kind, "click");
-    assert.ok(Math.abs(act.x - 200 / 800) < 0.02, `x ${act.x}`);
+    // Pressed near its lower right (Gold's aim, src/cursor.ts), so the tip leaves "Go" readable.
+    assert.ok(Math.abs(act.x - (100 + 200 - 12) / 800) < 0.01, `x ${act.x}`);
     const btnTop = await page.$eval("#go", (e) => e.getBoundingClientRect().top);
-    assert.ok(Math.abs(act.y - (btnTop + 20) / 400) < 0.03, `y ${act.y}, in the viewport at the press`);
+    assert.ok(Math.abs(act.y - (btnTop + 0.78 * 40) / 400) < 0.01, `y ${act.y}, in the viewport at the press`);
     assert.deepEqual(act.scroll, { x: 0, y: 2.5 }, "1000 px down a 400 px viewport");
     assert.ok(act.box && Math.abs(act.box.width - 200 / 800) < 0.01, "the box of the control pressed");
     assert.ok(typeof act.t === "number" && act.t >= steps[0].t && act.t <= (steps[0].tEnd ?? Infinity), "when, on the video's clock, inside its step");

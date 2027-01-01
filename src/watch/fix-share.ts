@@ -763,7 +763,7 @@ function diffAt(v: FixView): number {
   return v.steps[v.start] && marked(v.steps[v.start]) ? v.start : v.steps.findIndex(marked);
 }
 
-/** Retake's drawn arrow, the one its demos use (assets/cursor-arrow.png), inline in the page. */
+/** Retake's one pointer, Gold (assets/cursor-arrow.png, src/cursor.ts), inline in the page. */
 function cursorArrow(): string {
   return `data:image/png;base64,${fs.readFileSync(path.join(HERE, "..", "..", "assets", "cursor-arrow.png")).toString("base64")}`;
 }

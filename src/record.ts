@@ -24,6 +24,7 @@ import type { BrowserContext, Page } from "playwright";
 import { recordPage, moveCursorToPoint, type PageRecorder } from "testreel";
 import { expandEnv, signInAt, resolve, usesCamera, type Manifest, type Point, type Resolved, type Seed, type Step, type Stub } from "./manifest.js";
 import { ffmpegBin, videoDuration } from "./media-bin.js";
+import { goldLook } from "./cursor.js";
 import { assessActionProof, proofMatches, snapshotActionProof, waitForActionProof } from "./action-proof.js";
 
 export type TimelineEntry = {
@@ -796,12 +797,15 @@ export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
     // composite fails. Long demos get an always-visible cursor unless told
     // otherwise — the fade was never the point of the video.
     const cursorIdleHide = q.cursor === false ? undefined : q.cursor.idleHide;
-    // coordinateScale is Retake's addition, applied by patch-testreel.mjs.
+    // coordinateScale, and the cursor's look and aim, are Retake's additions, applied by patch-testreel.mjs: the
+    // pointer is Gold (src/cursor.ts), the one Retake draws everywhere, and it presses near the lower right of
+    // what it presses so the tip never covers the words.
     const recOptions: NonNullable<Parameters<typeof recordPage>[1]> & { coordinateScale?: number } = {
       outputDir: opts.outDir,
       name: m.name,
       clean: false,
-      cursor: q.cursor === false ? false : { style: q.cursor.style, size: q.cursor.size, rippleColor: q.cursor.rippleColor, rippleSize: q.cursor.rippleSize, transitionMs: q.cursor.transitionMs, idleHideMs: q.cursor.idleHideMs, idleHide: cursorIdleHide },
+      cursor: q.cursor === false ? false : { style: q.cursor.style, size: q.cursor.size, rippleColor: q.cursor.rippleColor, rippleSize: q.cursor.rippleSize, transitionMs: q.cursor.transitionMs, idleHideMs: q.cursor.idleHideMs, idleHide: cursorIdleHide,
+        ...({ look: goldLook(q.cursor.size, { rippleColor: q.cursor.rippleColor, rippleSize: q.cursor.rippleSize }), aim: true } as object) },
       chrome: false,
       background: false,
       speed: m.speed,

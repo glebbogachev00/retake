@@ -64,6 +64,9 @@ export type StepAct = { kind: "click" | "choose" | "type"; x: number; y: number;
   /** When the press opened a new page: the moment that page first drew, on the video's clock. Until then the
       video shows a blank page. */
   painted?: number;
+  /** When the press itself landed, on the video's clock, when Retake made it: `t` is the moment just before (its still
+      was being taken). The recording's own drawn arrow dips and rings then. */
+  pressed?: number;
   /** A still of the screen just before the press, taken by the recording (no cursor in it): the screen the press
       was made on, which the replay shows while the video's own frames are blank. */
   still?: string;

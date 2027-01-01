@@ -428,6 +428,8 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
       }
       const press = act as StepAct;
       if (pre?.still) press.still = pre.still;
+      // When the press itself landed (the recording's own arrow presses and rings then), when it was later than `t`.
+      if (pre) { const landed = now() - agoOf(a); if (landed > press.t + 20) press.pressed = Math.round(landed); }
       if (place("acts", press) && press.kind !== "type") lastAct = press;
     });
     await context.addInitScript(ACT_SCRIPT);
@@ -745,7 +747,8 @@ export async function encodeFrames(framesDir: string, frames: { file: string; t:
   const W = Math.max(2, Math.floor((first?.width ?? 1280) / 2) * 2), H = Math.max(2, Math.floor((first?.height ?? 720) / 2) * 2);
   const args = ["-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", list,
     "-vf", `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=white,fps=15,format=yuv420p`,
-    "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-movflags", "+faststart", outFile];
+    // No B-frames: a small thing moving fast (the drawn arrow gliding) came out of them as a faded double of itself.
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-bf", "0", "-movflags", "+faststart", outFile];
   await new Promise<void>((ok, no) => {
     const p = spawn(ffmpegBin(), args, { stdio: ["ignore", "ignore", "pipe"] });
     let err = "";

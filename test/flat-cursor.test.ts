@@ -78,5 +78,6 @@ test("flat position expression stays shallow at 200 moves (ffmpeg's parser stops
 test("the installed testreel is the patched one", () => {
   let d = path.dirname(require.resolve("testreel"));
   while (!fs.existsSync(path.join(d, "package.json"))) d = path.dirname(d);
-  assert.ok(fs.readFileSync(path.join(d, "dist", "index.js"), "utf8").includes("/*retake:flat-cursor-v2*/"), "run: node scripts/patch-testreel.mjs");
+  const src = fs.readFileSync(path.join(d, "dist", "index.js"), "utf8");
+  for (const mark of ["/*retake:flat-cursor-v2*/", "/*retake:gold-cursor-v1*/"]) assert.ok(src.includes(mark), `${mark} — run: node scripts/patch-testreel.mjs`);
 });

@@ -51,3 +51,27 @@ test("a paced page types, waits for the cursor, and still ends with exactly the 
     await browser.close();
   }
 });
+
+test("a paced press lands near the lower right of what it presses, where Gold's tip leaves the words readable", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    humanPace(page);
+    await page.setContent(`<!doctype html><body style="margin:0">
+      <button id="send" style="position:absolute;left:40px;top:40px;width:140px;height:40px">Send invoice</button>
+      <input id="tick" type="checkbox" style="position:absolute;left:40px;top:120px">
+      <script>window.at = {}; addEventListener('click', (e) => { window.at[e.target.id] = [e.clientX, e.clientY]; }, true);</script></body>`);
+    await page.getByRole("button", { name: "Send invoice" }).click();
+    await page.check("#tick");
+    const at = await page.evaluate(() => (window as unknown as { at: Record<string, [number, number]> }).at);
+    assert.ok(Math.abs(at.send[0] - (40 + 140 - 12)) <= 1.5 && Math.abs(at.send[1] - (40 + 0.78 * 40)) <= 1.5, `pressed at ${at.send}`);
+    const box = await page.locator("#tick").boundingBox();
+    assert.ok(box && Math.abs(at.tick[0] - (box.x + box.width / 2)) <= 1.5, "a checkbox: at its middle");
+    // A caller's own position still wins.
+    await page.click("#send", { position: { x: 5, y: 5 } });
+    const again = await page.evaluate(() => (window as unknown as { at: Record<string, [number, number]> }).at.send);
+    assert.deepEqual(again.map(Math.round), [47, 47], "its own point, from inside the 2 px border");
+  } finally {
+    await browser.close();
+  }
+});

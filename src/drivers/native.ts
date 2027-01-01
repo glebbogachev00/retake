@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import { expandEnv, resolve, type Manifest, type Step } from "../manifest.js";
 import { NATIVE_ROLES, parseNativeTarget, type NativeTarget } from "../native-target.js";
 import type { CuaSession } from "./cua.js";
+import { aimPoint } from "../cursor.js";
 
 export type El = { role: string; label?: string; value?: string; frame?: { x: number; y: number; w: number; h: number }; element_token: string; actions?: string[] };
 export type Snapshot = { elements: El[]; window: { x: number; y: number; width: number; height: number }; shot: { width: number } };
@@ -164,13 +165,15 @@ export async function perform(ctx: Ctx, step: Step): Promise<void> {
       if ((e.actions ?? []).includes("AXPress")) await s.call("click", { ...base, element_token: e.element_token });
       else {
         // Not every control can be "pressed" (a text area only offers its
-        // menu): a real click at its centre, in the screenshot's pixels.
+        // menu): a real click, in the screenshot's pixels, near its lower
+        // right, where the drawn arrow shows it (src/cursor.ts aimPoint).
         if (!e.frame) throw new Error(`${step.selector} cannot be pressed and has no position to click`);
         // The screenshot's scale is fixed for the take: measured once, it
         // spares every later click a slow read with the screen grab.
         if (!ctx.shotScale || !ctx.win) { const snap = await snapshot(s, w, { shot: true }); ctx.shotScale = snap.shot.width / snap.window.width; ctx.win = snap.window; }
         const k = ctx.shotScale, at = ctx.win;
-        await s.call("click", { ...base, x: Math.round((e.frame.x + e.frame.w / 2 - at.x) * k), y: Math.round((e.frame.y + e.frame.h / 2 - at.y) * k) });
+        const pt = aimPoint({ x: e.frame.x, y: e.frame.y, width: e.frame.w, height: e.frame.h });
+        await s.call("click", { ...base, x: Math.round((pt.x - at.x) * k), y: Math.round((pt.y - at.y) * k) });
       }
       ctx.last = e;
       return;

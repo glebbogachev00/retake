@@ -20,7 +20,7 @@ const require = createRequire(import.meta.url);
 const say = (l: string) => process.stderr.write(l + "\n");
 
 /** The marks the patch leaves. All present → patched. */
-const MARKS = ["/*retake:flat-cursor-v2*/", "/*retake:coordinate-scale*/"];
+const MARKS = ["/*retake:flat-cursor-v2*/", "/*retake:coordinate-scale*/", "/*retake:gold-cursor-v1*/"];
 
 export function recorderPatched(): boolean | null {
   try {

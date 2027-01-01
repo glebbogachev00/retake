@@ -24,6 +24,7 @@ import type { Take } from "../record.js";
 import { refuseAddress } from "./gate.js";
 import type { GivenRun } from "./store.js";
 import { withScheme } from "../watch/spaces.js";
+import { GOLD } from "../cursor.js";
 
 /** The most steps a run may have, and the longest its recording may be, in seconds. */
 export const RUN_STEPS = 12;
@@ -203,8 +204,8 @@ export function runManifest(run: CheckedRun): Manifest {
     layout: "none",
     captions: false,
     camera: "static",
-    // Retake's press ring (src/ui/motion.js, ringColor #dda547, as testreel reads a colour): amber, small enough to stay on what was pressed
-    cursor: { size: Math.round(32 * s), idleHide: false, rippleColor: "rgba(221, 165, 71, 0.9)", rippleSize: Math.round(48 * s) },
+    // Gold, as everywhere (src/cursor.ts): its arrow at the size the window shows it, its own ring and dip on each press
+    cursor: { size: Math.round(GOLD.box * s), idleHide: false },
     maxSeconds: RUN_SECONDS,
     onFail: "stop",
     keepInTab: true,
