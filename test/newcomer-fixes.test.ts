@@ -541,3 +541,35 @@ test("a blank white frame is never shown; a real error page the browser got is",
   fs.writeFileSync(path.join(dir, "white.png"), white);
   assert.equal(plainPicture(path.join(dir, "white.png")), true);
 });
+
+/* A stranger's first look (2 Jan) hit three words: "Opened /bookings" in a step, a "Local Qwen voice" card and a
+   "Checks" line on Show that did not say what it was. Each said the way a person says it, at its source. */
+test("a page is named as a person names it, the same in the footage, Watch the run and the fix page", async () => {
+  const { pageName, PAGE_NAME_JS } = await import("../src/watch/page-name.js");
+  const { placeWords } = await import("../src/watch/fix-share.js");
+  const { SAY_SCRIPT } = await import("../src/watch/page-scripts.js");
+  const cases: [string, string | undefined, string][] = [
+    ["http://a.test/bookings", undefined, "Bookings"], ["http://a.test/", undefined, "the home page"],
+    ["http://a.test/my-rooms/42", undefined, "My rooms"], ["http://a.test/rooms/3f2a9c1e-aaaa-bbbb", undefined, "Rooms"],
+    ["http://a.test/userSettings?tab=2", undefined, "User settings"], ["http://a.test/index.html", undefined, "the home page"],
+    ["https://www.b.test/help", "http://a.test/", "Help on b.test"], ["https://b.test/", "http://a.test/x", "b.test"],
+  ];
+  for (const [u, from, want] of cases) { assert.equal(pageName(u, from), want, u); assert.equal(placeWords(u, from), want); }
+  // Watch the run carries the rule word for word; the footage's script has it too.
+  const html = read("watch.html");
+  const inPage = /\/\* page-name \*\/([\s\S]*?)\/\* \/page-name \*\//.exec(html);
+  assert.ok(inPage, "watch.html carries pageName");
+  assert.equal(inPage![1], PAGE_NAME_JS, "watch.html's pageName is page-name.ts's, word for word");
+  assert.ok(SAY_SCRIPT.includes(PAGE_NAME_JS), "the footage says the same names");
+  assert.doesNotMatch(html, /'Opened ' \+ place\(a\.url, from\)[^;]*\/cart/);
+});
+
+test("no engine names or tool words on the voice cards or Show's checks line", () => {
+  const chat = read("chat.html");
+  assert.doesNotMatch(chat, /Qwen|Local and light|local, compact/);
+  assert.match(chat, /A voice that runs on your Mac/);
+  assert.match(chat, /<span class="rhead">Extra checks<\/span>/);
+  assert.match(chat, /Your coding agent runs these when you ask it to/);
+  const voice = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "voice.ts"), "utf8");
+  assert.doesNotMatch(voice, /note: "Local \((Kokoro|Qwen3)\)/);
+});

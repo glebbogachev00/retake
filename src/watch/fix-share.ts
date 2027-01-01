@@ -30,6 +30,7 @@ import { compareSnapshots, keyOf, maskEmails, normLine, textDiff, type Snapshot,
 import { baselineDir, listJourneys, loadPicture, problemOf, readBaseline, readRuns, readSnapshots, type RunRecord } from "./journey-store.js";
 import { readFlagsIn, readJson, readMeta, readSteps, safeId, type StepRecord } from "./session.js";
 import { journeyMeta } from "./spaces.js";
+import { pageName } from "./page-name.js";
 import { listProjects } from "./projects.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -470,18 +471,11 @@ export function actsOn(s: StepRecord & { acts?: StepAct[] }, all: StepRecord[], 
     .slice(0, 8);
 }
 
-/** Where a page went, said short: its path (with the site, when it left the one before), never a whole address. */
-export function placeWords(url: string, from?: string): string {
-  try {
-    const u = new URL(url);
-    let p = decodeURIComponent(u.pathname + u.search) || "/";
-    if (from) { try { if (new URL(from).host !== u.host) p = u.host + (p === "/" ? "" : p); } catch { /* the path alone */ } }
-    return p.length > 44 ? `${p.slice(0, 43)}…` : p;
-  } catch { return "the next page"; }
-}
+/** Where a page went, said the way a person names it (page-name.ts): "Bookings", "the home page", "Help on b.test". */
+export function placeWords(url: string, from?: string): string { return pageName(url, from); }
 
-/** The page arriving during a step, as Watch recorded it, in words: "Refreshed", "Opened /cart", "Back to /cart",
-    "New tab · /help". A new page that is where the step already was (the first page of the run, or the same
+/** The page arriving during a step, as Watch recorded it, in words: "Refreshed", "Opened Cart", "Back to Cart",
+    "New tab · Help". A new page that is where the step already was (the first page of the run, or the same
     address again) says nothing: only a real move is said. */
 export function wentOf(s: StepRecord, all: StepRecord[]): { kind: "reload" | "nav" | "back" | "tab"; words: string }[] {
   const prev = all[all.indexOf(s) - 1];

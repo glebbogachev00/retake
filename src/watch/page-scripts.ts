@@ -15,6 +15,7 @@
  */
 import fs from "node:fs";
 import { ARROW_PNG as ARROW_FILE, GOLD } from "../cursor.js";
+import { PAGE_NAME_JS } from "./page-name.js";
 
 /** Installs the mask machinery once per document, then applies `ops` in
     order. Each call to mask()/unmask() adds one more init script carrying
@@ -254,7 +255,9 @@ export const SAY_SCRIPT = `(() => {
     requestAnimationFrame(() => requestAnimationFrame(() => set(v, { opacity: "0" })));
     setTimeout(() => v.remove(), 700);
   });
-  const where = (u) => { try { const x = new URL(u, location.href); const p = decodeURIComponent(x.pathname + x.search); return (p.length > 44 ? p.slice(0, 43) + "…" : p) || "/"; } catch (e) { return "the next page"; } };
+  // Where it went, the way a person names the page (page-name.ts): "Bookings", not "/bookings".
+  ${PAGE_NAME_JS}
+  const where = (u) => { try { return pageName(new URL(u, location.href).href); } catch (e) { return "the next page"; } };
   let seen = false;
   try { seen = sessionStorage.getItem("__retakeSeen") === "1"; sessionStorage.setItem("__retakeSeen", "1"); } catch (e) { /* no storage here: not said */ }
   let how = null, cueTop = null;

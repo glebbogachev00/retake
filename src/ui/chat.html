@@ -636,9 +636,9 @@
         <div class="efoot"><span class="say" id="editSay">Change a line or the ends, then make the new video.</span><span class="sp"></span><button class="rt-btn go" id="editMake" type="button" disabled>Make the new video</button></div>
       </section>
       <details class="review" id="review" style="display:none">
-        <summary><span class="tri" aria-hidden="true">▶</span><span class="rhead">Checks</span><span class="marks" id="checkMarks"></span></summary>
+        <summary><span class="tri" aria-hidden="true">▶</span><span class="rhead">Extra checks</span><span class="marks" id="checkMarks"></span></summary>
         <div class="body">
-          <span class="rhint">Optional checks against this recording. It is complete without them.</span>
+          <span class="rhint">Your coding agent runs these when you ask it to: whether the video looks right, a look at every frame, and whether its steps add up. The video is complete without them.</span>
           <div class="checked" id="checked"></div>
           <div class="flagged" id="flagged" style="display:none">
             <div class="fhead">
@@ -692,10 +692,10 @@
               <span class="vicon" aria-hidden="true">∞</span><b>Edge</b><small>Online. Small install, many voices, and fast generation. Your script goes to Microsoft's service.</small><span class="tag">Tap to hear</span>
             </button>
             <button class="voice-card" type="button" data-voice="aiden" data-sample="aiden" role="radio" aria-checked="false">
-              <span class="vicon" aria-hidden="true">A</span><b>Aiden</b><small>Local Qwen voice. The most natural one, and the biggest: about 2.4 GB, once. Runs on your Mac, so your script never leaves it.</small><span class="tag">Tap to hear</span>
+              <span class="vicon" aria-hidden="true">A</span><b>Aiden</b><small>A voice that runs on your Mac. The most natural one, and the biggest: about 2.4 GB, once. Your script never leaves your Mac.</small><span class="tag">Tap to hear</span>
             </button>
             <button class="voice-card" type="button" data-voice="kokoro" data-sample="kokoro" role="radio" aria-checked="false">
-              <span class="vicon" aria-hidden="true">K</span><b>Kokoro</b><small>Local and light: about 0.9 GB once, many voices. Runs on your Mac, so your script never leaves it.</small><span class="tag">Tap to hear</span>
+              <span class="vicon" aria-hidden="true">K</span><b>Kokoro</b><small>A lighter voice that runs on your Mac: about 0.9 GB, once, with many voices. Your script never leaves your Mac.</small><span class="tag">Tap to hear</span>
             </button>
           </div>
           <div class="voice-demo" id="voice-demo"><video id="voice-demo-video" controls playsinline preload="metadata"></video><div class="voice-demo-off" id="voice-demo-off" hidden><p></p><button class="rt-btn" type="button" id="voice-demo-retry">Try again</button></div><small id="voice-demo-label"></small></div>
@@ -759,7 +759,7 @@ const ONBOARD_KEY = 'retake:first-demo';
 const ONBOARD_RETRY_KEY = 'retake:retry-first-demo';
 const ONBOARD_AUTOSTART_KEY = 'retake:autostart-first-demo';
 const ONBOARD_SIGNED_KEY = 'retake:signed-in-for-draft';
-const VOICE_NAMES = { silent:'No voiceover', edge:'Edge online voice', aiden:'Aiden · local Qwen', kokoro:'Kokoro · local, compact' };
+const VOICE_NAMES = { silent:'No voiceover', edge:'Edge online voice', aiden:'Aiden · runs on your Mac', kokoro:'Kokoro · runs on your Mac, lighter' };
 let onboardingStep = 1;
 let onboardingState = { url:'', app:'', describe:'', voice:'silent', consent:false };
 let onboardingSubmitted = false;
@@ -1670,9 +1670,9 @@ async function pin(name) {
 // answering an older recording is dimmed rather than counted.
 // In plain words: what each optional check looks at, never the tool's name.
 const CHECKS = [
-  ['verify', 'looked right', 'the questions written on the scenes, put to the picture'],
-  ['sweep',  'every frame',  'every frame, against the ten ways a picture goes wrong'],
-  ['sense',  'adds up',      'whether what went in matches what came out'],
+  ['verify', 'looks right', 'the questions written on the scenes, put to the picture'],
+  ['sweep',  'every frame looked at',  'every frame, against the ten ways a picture goes wrong'],
+  ['sense',  'steps add up',      'whether what went in matches what came out'],
   ['fixed',  'what you flagged', 'the things you flagged'],
 ];
 function drawChecked(checks, take) {
@@ -1689,7 +1689,7 @@ function drawChecked(checks, take) {
   $('checkMarks').innerHTML = ran.map(([key, label, title]) => {
     const r = checks[key], mark = r.ok === false ? '✗' : r.ok === true ? '✓' : '';
     return `<span class="${r.ok === false ? 'bad' : 'ran'}" title="${esc(title)}">${label}${mark ? ` <b>${mark}</b>` : ''}</span>`;
-  }).join('') + (not.length ? `<span class="none">optional, not run yet: ${not.map(([, label]) => label).join(', ')}</span>` : '');
+  }).join('') + (not.length ? `<span class="none">not run yet: ${not.map(([, label]) => label).join(', ')}</span>` : '');
   box.innerHTML = CHECKS.map(([key, label, title]) => {
     const r = checks && checks[key];
     if (!r) return `<span class="c none" title="${esc(title)} — not run on this take. Optional; the recording is complete without it.">${label} <b>—</b></span>`;

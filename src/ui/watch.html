@@ -2420,10 +2420,29 @@ function closeup(C, room = 720) {
     of the frame, laid over where the picture really is inside its box. On a phone a gentle camera follows
     each press (about 1.35×), and the stop zooms further onto the problem; the box is drawn only once the
     camera has settled, in its coordinates, so it never jumps. */
-/** The page arriving during a step, in words, from what the run recorded (`pages`): "Refreshed", "Opened /cart",
-    "Back to /cart", "New tab · /help". A new page where the step already was says nothing (fix-share.ts wentOf). */
+/** A page named the way a person names it: src/watch/page-name.ts, word for word (newcomer-fixes.test.ts checks). */
+/* page-name */function pageName(url, from) {
+  try {
+    const x = new URL(url);
+    let site = '';
+    try { if (from && new URL(from).host !== x.host) site = x.host.replace(/^www\./, ''); } catch (e) { /* the path alone */ }
+    const parts = decodeURIComponent(x.pathname).split('/').filter(Boolean);
+    // the last part that reads as a word: not an id, a number or a long code
+    const word = (s) => /[a-z]/i.test(s) && !/^[0-9a-f-]{8,}$/i.test(s) && !/^\d+$/.test(s);
+    let part = '';
+    for (let i = parts.length - 1; i >= 0; i--) if (word(parts[i])) { part = parts[i]; break; }
+    let name = part.replace(/\.(html?|php|aspx?)$/i, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_+.]+/g, ' ').trim().toLowerCase();
+    if (name === 'index' || name === 'home') name = '';
+    name = name ? name[0].toUpperCase() + name.slice(1) : '';
+    if (name.length > 40) name = name.slice(0, 39) + '…';
+    if (site) return name ? name + ' on ' + site : site;
+    return name || 'the home page';
+  } catch (e) { return 'the next page'; }
+}/* /page-name */
+/** The page arriving during a step, in words, from what the run recorded (`pages`): "Refreshed", "Opened Cart",
+    "Back to Cart", "New tab · Help". A new page where the step already was says nothing (fix-share.ts wentOf). */
 function wentWords(y, prev) {
-  const place = (u, from) => { try { const x = new URL(u); let p = decodeURIComponent(x.pathname + x.search) || '/'; try { if (from && new URL(from).host !== x.host) p = x.host + (p === '/' ? '' : p); } catch (e) {} return p.length > 44 ? p.slice(0, 43) + '…' : p; } catch (e) { return 'the next page'; } };
+  const place = pageName;
   const page = u => String(u || '').replace(/#.*$/, '');
   let from = prev ? prev.url : '';
   const out = [];

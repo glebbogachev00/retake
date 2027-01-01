@@ -46,7 +46,7 @@ test("a watched run records typing and every page arriving, and the footage says
     await page.click("#go");
     await page.waitForURL("**/b");
     await page.waitForFunction(() => document.querySelector('[data-retake="cursor"] span'));
-    assert.deepEqual(await said(page), ["Opened /b"], "a new page says where it went");
+    assert.deepEqual(await said(page), ["Opened B"], "a new page says where it went");
     await w.result(true, "B");
     await w.step("Type a name and a password", "Typed");
     await page.fill("#name", "Maya Chen");
@@ -62,7 +62,7 @@ test("a watched run records typing and every page arriving, and the footage says
     await w.step("Back", "A");
     await page.goBack();
     await page.waitForFunction(() => Array.from(document.querySelectorAll('[data-retake="cursor"] span')).some((e) => (e.textContent || "").startsWith("Back to")));
-    assert.deepEqual(await said(page), ["Back to /a"]);
+    assert.deepEqual(await said(page), ["Back to A"]);
     await w.result(true, "back");
     const { dir } = await w.end();
     const steps = JSON.parse(fs.readFileSync(path.join(dir, "steps.json"), "utf8")) as StepRecord[];
@@ -83,7 +83,7 @@ test("a watched run records typing and every page arriving, and the footage says
     const length = (+d![1] * 3600 + +d![2] * 60 + +d![3]) * 1000, back = steps[4].pages![0].t;
     assert.ok(length - back >= 1600, `the video holds ${Math.round(length - back)} ms after Back is said`);
     // In words, as a review says them; only real moves.
-    assert.deepEqual(steps.map((s) => wentOf(s, steps).map((x) => x.words)), [[], ["Opened /b"], [], ["Refreshed"], ["Back to /a"]]);
+    assert.deepEqual(steps.map((s) => wentOf(s, steps).map((x) => x.words)), [[], ["Opened B"], [], ["Refreshed"], ["Back to A"]]);
   } finally { await browser.close(); app.close(); }
 });
 

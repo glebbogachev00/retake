@@ -198,9 +198,9 @@ test("a demo's screen: the recording first, Edit and Download beside it, the opt
     assert.ok(await p.locator("#checked").isHidden());
     // In plain words, never the tools' names: what ran, with its mark, and what did not.
     const marks = await p.locator("#checkMarks").innerText();
-    assert.match(marks, /looked right ✓/);
-    assert.match(marks, /every frame/);
-    assert.match(marks, /optional, not run yet: adds up/);
+    assert.match(marks, /looks right ✓/);
+    assert.match(marks, /every frame looked at/);
+    assert.match(marks, /not run yet: steps add up/);
     assert.doesNotMatch(marks, /\b(verify|sweep|sense|fixed)\b/);
     assert.ok(await p.locator("#stills").isHidden(), "the frames are behind Edit");
     await p.locator("#review summary").click();
@@ -427,7 +427,7 @@ test("a first-time user can describe one demo and make an honest narration choic
   assert.ok(await p.locator("#onboarding").isVisible(), "an empty library should open the first-run flow");
   assert.equal(await p.locator("[data-voice]").count(), 4, "silent, Edge, Aiden, and Kokoro should be visible choices");
   assert.match(await p.locator("[data-voice=aiden]").innerText(), /about 2\.4 GB, once/i);
-  assert.match(await p.locator("[data-voice=kokoro]").innerText(), /about 0\.9 GB once/i);
+  assert.match(await p.locator("[data-voice=kokoro]").innerText(), /about 0\.9 GB, once/i);
   // A local voice is spoken on this Mac, which the card says plainly.
   assert.match(await p.locator("[data-voice=kokoro]").innerText(), /never leaves/i);
   assert.match(await p.locator("[data-voice=edge]").innerText(), /online/i);
