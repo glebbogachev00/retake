@@ -8,7 +8,8 @@
  * Its look lives in assets/cursor-arrow.svg, drawn at 4x into assets/cursor-arrow.png (scripts/make-cursor.mjs):
  * 32 × 32 CSS pixels, square so a video recorder can scale it by one number, its tip at (2.3, 2.3).
  *
- * It aims at the lower right of what it presses, so the tip never sits on the label it is pressing (AIM).
+ * It aims at the lower right of what it presses, so the tip never sits on the label it is pressing (AIM); a video,
+ * at its middle, so the press plays it rather than landing on its player's bar.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -94,13 +95,16 @@ export function aimPoint(b: { x: number; y: number; width: number; height: numbe
  * something inside it that is not a control of its own), so it never misses and never presses a button nested in a
  * card's corner. Failing that it comes in towards the centre, and at the centre it is what it always was. Text fields
  * are aimed the same way: the caret lands after a value that does not reach that far (typing adds to the end, as a
- * person's would), and `clear` still selects all of it. Returns shares of the element's box.
+ * person's would), and `clear` still selects all of it. A video is pressed at its middle: the strip along its bottom
+ * is its player's own bar (pause, sound, full screen), and a press in the middle plays it. Returns shares of the
+ * element's box.
  *
  * scripts/patch-testreel.mjs carries a copy of this function, word for word (test/cursor.test.ts holds them equal).
  */
 export const AIM_SCRIPT = `(el) => {
   const r = el.getBoundingClientRect(), W = r.width, H = r.height;
   if (!(W > 0 && H > 0) || (W < 24 && H < 24)) return [0.5, 0.5];
+  if (el.tagName === "VIDEO") return [0.5, 0.5];
   const axis = (s, f) => s < 24 ? 0.5 : (s - Math.min(12, Math.max(Math.min(8, s * 0.25), s * (1 - f)))) / s;
   const ax = axis(W, 0.78), ay = axis(H, 0.78);
   const OWN = "a[href],button,input,select,textarea,summary,label,[role=button],[role=link],[role=checkbox],[role=radio],[role=switch],[role=tab],[role=menuitem],[role=option],[contenteditable=''],[contenteditable=true]";

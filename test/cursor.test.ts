@@ -58,6 +58,26 @@ test("in a page, the aim reaches the element itself, never a control nested in i
   } finally { await browser.close(); }
 });
 
+test("a video is pressed at its middle, off its player's bar, and the press plays it", { timeout: 60_000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gold-video-"));
+  const clip = path.join(dir, "v.webm");
+  const made = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=25:duration=3", "-c:v", "libvpx", "-b:v", "200k", clip]);
+  assert.equal(made.status, 0, String(made.stderr));
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+    await page.route("http://screening.test/**", (r) => r.request().url().endsWith(".webm")
+      ? r.fulfill({ body: fs.readFileSync(clip), contentType: "video/webm" })
+      : r.fulfill({ body: `<body style="margin:0"><video id="v" src="/v.webm" controls muted playsinline loop style="position:absolute;left:40px;top:40px;width:640px;height:360px"></video></body>`, contentType: "text/html" }));
+    await page.goto("http://screening.test/");
+    await page.waitForFunction(() => (document.getElementById("v") as HTMLVideoElement).readyState >= 2);
+    const f = await page.$eval("#v", new Function("return " + AIM_SCRIPT)() as (el: Element) => [number, number]);
+    assert.deepEqual(f, [0.5, 0.5], "its middle, never the lower right where its bar is");
+    await page.mouse.click(40 + f[0] * 640, 40 + f[1] * 360);
+    await page.waitForFunction(() => !(document.getElementById("v") as HTMLVideoElement).paused, null, { timeout: 5000 });
+  } finally { await browser.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("the look handed to the recorder: Gold's arrow, tip and ring at the video's size, the manifest's ring still honoured", () => {
   const L = goldLook(64);
   assert.equal(L.image, ARROW_PNG);

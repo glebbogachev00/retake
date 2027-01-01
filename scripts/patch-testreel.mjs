@@ -183,6 +183,7 @@ console.log(`patch-testreel: dist/index.js — ${patchFile(path.join(dir, "dist"
   const AIM = `(el) => {
   const r = el.getBoundingClientRect(), W = r.width, H = r.height;
   if (!(W > 0 && H > 0) || (W < 24 && H < 24)) return [0.5, 0.5];
+  if (el.tagName === "VIDEO") return [0.5, 0.5];
   const axis = (s, f) => s < 24 ? 0.5 : (s - Math.min(12, Math.max(Math.min(8, s * 0.25), s * (1 - f)))) / s;
   const ax = axis(W, 0.78), ay = axis(H, 0.78);
   const OWN = "a[href],button,input,select,textarea,summary,label,[role=button],[role=link],[role=checkbox],[role=radio],[role=switch],[role=tab],[role=menuitem],[role=option],[contenteditable=''],[contenteditable=true]";
@@ -234,7 +235,14 @@ return{filterGraph:f.join(";"),extraInputArgs:I.extraInputArgs}}
   ];
   try {
     let src = fs.readFileSync(dist, "utf8");
-    if (src.includes(GOLD_MARK)) console.log("patch-testreel: Gold already drawn");
+    if (src.includes(GOLD_MARK)) {
+      // Drawn by an earlier Retake: only where it presses may have changed since (AIM above), brought up to date.
+      const a = src.indexOf("const __rtkAimFn="), b = src.indexOf(";\nasync function __rtkAim(", a);
+      if (a >= 0 && b > a && src.slice(a + "const __rtkAimFn=".length, b) !== AIM) {
+        fs.writeFileSync(dist, src.slice(0, a) + "const __rtkAimFn=" + AIM + src.slice(b));
+        console.log("patch-testreel: Gold already drawn; where it presses brought up to date");
+      } else console.log("patch-testreel: Gold already drawn");
+    }
     else {
       const missing = EDITS.filter(([from]) => src.split(from).length - 1 !== 1).map(([from]) => from.slice(0, 40));
       // The recorder's own calls (click, type, hover): the point aimed at when Retake asks.
