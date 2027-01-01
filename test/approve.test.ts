@@ -515,7 +515,9 @@ test("the agent's tools are there, say when to use them, and are named in what a
   assert.match(tools, /short: z\.string\(\)\.optional\(\)\.describe\("give it: 1–3 words/);
   assert.match(add, /Every item needs at least one picture/);
   assert.match(add, /the default is a still: give `\{ url, width \}`/);
-  assert.match(add, /A video only where the change is motion or behaviour a still can't show/);
+  assert.match(add, /A change a person clicks through \(a flow[^)]*\) gets a recorded run: give `\{ run: \{ url, steps, show \} \}`/);
+  assert.match(add, /Only for the 2–3 flows a release touches; everything else stays a still/);
+  assert.match(add, /A video by path only where the change is motion a still can't show/);
   assert.match(add, /wording or setting change included/i);
   assert.match(add, /Screening/);
   assert.match(add, /Never use this for a question that blocks you right now: that is `ask`/);
