@@ -13,6 +13,7 @@
  * left exactly as Playwright made it.
  */
 import type { Frame, Page } from "playwright";
+import { AIM_SCRIPT } from "../cursor.js";
 
 /** How long the cursor is given to arrive before a press (its glide is .45s), so the recording shows it get there. */
 export const ARRIVE_MS = 560;
@@ -38,6 +39,11 @@ type AnyFn = (this: Frame, ...a: any[]) => Promise<any>;   // eslint-disable-lin
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** In the page: AIM_SCRIPT's point on an element as Playwright's `position` (from its padding box), or null at its centre. */
+const AIM_POSITION = new Function(`return (el) => { const f = (${AIM_SCRIPT})(el); if (f[0] === 0.5 && f[1] === 0.5) return null;
+  const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+  return { x: f[0] * r.width - parseFloat(cs.borderLeftWidth || "0"), y: f[1] * r.height - parseFloat(cs.borderTopWidth || "0") }; }`)() as (el: Element) => { x: number; y: number } | null;
+
 /** Text fields a person types into. Anything else (dates, colours, files) is filled as before. */
 const TYPED = new Set(["", "text", "email", "password", "search", "tel", "url", "number"]);
 
@@ -54,11 +60,27 @@ export function humanPace(page: Page): void {
   };
   const mine = (f: Frame) => { try { return paced.has(f.page()); } catch { return false; } };
 
-  /** Move the mouse onto the element and give the cursor time to get there. Never fails the action. */
-  const arrive = async (f: Frame, selector: string, o: Opts) => {
+  /** Where to press the element: near its lower right, where the drawn tip leaves its words readable (src/cursor.ts
+      AIM_SCRIPT, which keeps only a point that reaches the element itself), as Playwright's `position` (from the
+      element's padding box). Nothing (its centre, as before) when it cannot be worked out, or the caller chose. */
+  const aimAt = async (f: Frame, selector: string, o: Opts): Promise<{ x: number; y: number } | undefined> => {
+    if (o?.force || o?.position) return undefined;
+    let h: Awaited<ReturnType<Frame["waitForSelector"]>> = null;
+    try {
+      h = await orig.waitForSelector.call(f, selector, { strict: o?.strict, state: "visible", timeout: Math.min(Number(o?.timeout ?? 5000) || 5000, 5000) });
+      if (!h) return undefined;
+      await h.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => {});
+      const pos = await h.evaluate(AIM_POSITION) as { x: number; y: number } | null;
+      return pos && Number.isFinite(pos.x) && Number.isFinite(pos.y) ? pos : undefined;
+    } catch { return undefined; }
+    finally { await h?.dispose().catch(() => {}); }
+  };
+
+  /** Move the mouse onto the element (at `position`) and give the cursor time to get there. Never fails the action. */
+  const arrive = async (f: Frame, selector: string, o: Opts, position?: { x: number; y: number }) => {
     if (o?.force) return;
     try {
-      await orig.hover.call(f, selector, { strict: o?.strict, timeout: Math.min(Number(o?.timeout ?? 5000) || 5000, 5000) });
+      await orig.hover.call(f, selector, { strict: o?.strict, timeout: Math.min(Number(o?.timeout ?? 5000) || 5000, 5000), ...(position ? { position } : {}) });
       await sleep(ARRIVE_MS);
     } catch { /* the action itself will say what is wrong */ }
     try { await pressHooks.get(f.page())?.(); } catch { /* the press goes ahead without its still */ }
@@ -68,16 +90,21 @@ export function humanPace(page: Page): void {
     const real = orig[name];
     if (!real) continue;
     proto[name] = async function (this: Frame, selector: string, o?: Opts) {
-      if (mine(this)) await arrive(this, selector, o);
-      return real.call(this, selector, o);
+      if (!mine(this)) return real.call(this, selector, o);
+      const position = await aimAt(this, selector, o);
+      await arrive(this, selector, o, position ?? (o?.position as { x: number; y: number } | undefined));
+      return real.call(this, selector, position ? { ...o, position } : o);
     };
   }
   for (const name of ["setChecked", "selectOption"] as const) {
     const real = orig[name];
     if (!real) continue;
     proto[name] = async function (this: Frame, selector: string, value: unknown, o?: Opts) {
-      if (mine(this)) await arrive(this, selector, o);
-      return real.call(this, selector, value, o);
+      if (!mine(this)) return real.call(this, selector, value, o);
+      // A checkbox is pressed where the arrow shows it; a list is chosen from, not pressed at a point.
+      const position = name === "setChecked" ? await aimAt(this, selector, o) : undefined;
+      await arrive(this, selector, o, position);
+      return real.call(this, selector, value, position ? { ...o, position } : o);
     };
   }
 
@@ -93,8 +120,9 @@ export function humanPace(page: Page): void {
       }) : null;
       await h?.dispose().catch(() => {});
       if (kind !== null && TYPED.has(kind)) {
-        await arrive(this, selector, o);
-        await orig.click.call(this, selector, { strict: o?.strict, timeout: o?.timeout });
+        const position = await aimAt(this, selector, o);
+        await arrive(this, selector, o, position);
+        await orig.click.call(this, selector, { strict: o?.strict, timeout: o?.timeout, ...(position ? { position } : {}) });
         await orig.fill.call(this, selector, "", o);
         await orig.type.call(this, selector, value, { strict: o?.strict, timeout: o?.timeout, delay: keyDelay(value.length) });
         typed = true;

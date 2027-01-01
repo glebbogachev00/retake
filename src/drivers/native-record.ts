@@ -8,19 +8,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { resolve, type Manifest } from "../manifest.js";
 import type { RecordOptions, Take, TimelineEntry } from "../record.js";
 import { ffmpegBin, videoDuration } from "../media-bin.js";
 import { NATIVE_TAKE } from "../paths.js";
+import { ARROW_PNG, GOLD, aimPoint, dipWindows, goldDipFilters, goldLook, goldRingFilters, hotAt } from "../cursor.js";
 import { CuaSession } from "./cua.js";
 import { recordWindow } from "./capture.js";
 import { requireReady } from "./native-doctor.js";
 import { openApp, perform, snapshot, type Ctx } from "./native.js";
 
-const CURSOR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "assets", "cursor-arrow.png");
-/** Where the arrow's tip sits in the image (2,2 pt, drawn at 2x). */
-const HOT = { x: 4, y: 4 };
+/** Gold (src/cursor.ts) at a Retina window's 2x: 64 px square, its tip at (4.6, 4.6). */
+const SIZE = GOLD.box * 2;
+export const HOT = hotAt(SIZE);
 const GLIDE = 0.6;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const sec = (x: number) => Math.round(x * 1000) / 1000;
@@ -30,7 +30,7 @@ export type Click = { t: number; x: number; y: number };
 /** The arrow's position over time as two ffmpeg expressions: still until
     GLIDE seconds before each click, then an eased glide onto it. Built flat
     (a sum of windows) rather than nested: ffmpeg stops at 98 nesting levels. */
-export function cursorPath(clicks: Click[], start: { x: number; y: number }): { x: string; y: string; from: number } {
+export function cursorPath(clicks: Click[], start: { x: number; y: number }, hot: { x: number; y: number } = HOT): { x: string; y: string; from: number } {
   const pts = [{ t: Math.max(0, (clicks[0]?.t ?? 0) - GLIDE), ...start }, ...clicks];
   const axis = (k: "x" | "y") => {
     const parts: string[] = [];
@@ -44,9 +44,22 @@ export function cursorPath(clicks: Click[], start: { x: number; y: number }): { 
     }
     const last = pts[pts.length - 1];
     parts.push(`gte(t,${last.t.toFixed(3)})*${last[k]}`);
-    return `(${parts.join("+")})-${HOT[k]}`;
+    return `(${parts.join("+")})-${+hot[k].toFixed(2)}`;
   };
   return { x: axis("x"), y: axis("y"), from: pts[0].t };
+}
+
+/** The whole pointer over the window's video (input 0) from the arrow (input 1): the ring under it at each press, the
+    arrow gliding (hidden while it dips), the arrow dipping on top. */
+export function pointerGraph(clicks: Click[], start: { x: number; y: number }): string {
+  const p = cursorPath(clicks, start), look = goldLook(SIZE), presses = clicks.map((c) => ({ t: c.t, x: c.x, y: c.y }));
+  return [
+    `[1:v]scale=${SIZE}:${SIZE}:flags=lanczos,split=2[arrow][arrow_dip]`,
+    ...(look.ring ? goldRingFilters(look.ring, presses, "0:v", "ringed") : ["[0:v]copy[ringed]"]),
+    `[ringed][arrow]overlay=x='${p.x}':y='${p.y}':enable='gte(t,${p.from.toFixed(3)})*(1-(${dipWindows(look, presses)}))':eval=frame[glided]`,
+    ...goldDipFilters(look, SIZE, presses, "arrow_dip", "glided", "pressed"),
+    "[pressed]format=yuv420p",
+  ].join(";");
 }
 
 /** What the recorder borrows from record.ts, handed in rather than imported:
@@ -95,7 +108,9 @@ export async function recordNative(m: Manifest, opts: RecordOptions, { describe,
           await perform(ctx, st);
           if (st.action === "click" && ctx.last?.frame && ctx.win) {
             win = ctx.win;
-            clicks.push({ t: entry.start, x: Math.round((ctx.last.frame.x + ctx.last.frame.w / 2 - ctx.win.x) * w.scale), y: Math.round((ctx.last.frame.y + ctx.last.frame.h / 2 - ctx.win.y) * w.scale) });
+            // Where it pressed: near the control's lower right (src/cursor.ts), as native.ts clicks it.
+            const f = ctx.last.frame, at = aimPoint({ x: f.x, y: f.y, width: f.w, height: f.h });
+            clicks.push({ t: entry.start, x: Math.round((at.x - ctx.win.x) * w.scale), y: Math.round((at.y - ctx.win.y) * w.scale) });
           }
           if (st.pauseAfter) await sleep(st.pauseAfter);
         } catch (e) {
@@ -115,13 +130,12 @@ export async function recordNative(m: Manifest, opts: RecordOptions, { describe,
   } finally { await s.close(); }
   if (!fs.existsSync(raw)) throw new Error("the window recorder wrote no video");
 
-  // The pointer: a Mac arrow drawn on from the click points.
+  // The pointer: Gold, drawn on from the click points, with its ring and dip on each press.
   let video = raw, partial: string | undefined;
   const out = path.join(opts.outDir, NATIVE_TAKE);
   if (clicks.length) {
-    const p = cursorPath(clicks, { x: Math.round(q.viewport.width / 2), y: Math.round(q.viewport.height / 2) });
-    const r = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-y", "-i", raw, "-i", CURSOR, "-filter_complex",
-      `[0:v][1:v]overlay=x='${p.x}':y='${p.y}':enable='gte(t,${p.from.toFixed(3)})':eval=frame,format=yuv420p`, "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-an", out], { encoding: "utf8" });
+    const r = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-y", "-i", raw, "-i", ARROW_PNG, "-filter_complex",
+      pointerGraph(clicks, { x: Math.round(q.viewport.width / 2), y: Math.round(q.viewport.height / 2) }), "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-an", out], { encoding: "utf8" });
     if (r.status === 0) { video = out; fs.rmSync(raw, { force: true }); }
     else partial = `the pointer could not be drawn on (${(r.stderr || "ffmpeg failed").trim().split("\n").pop()}); the video has no cursor`;
   } else { fs.renameSync(raw, out); video = out; }

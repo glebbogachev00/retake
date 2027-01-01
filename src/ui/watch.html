@@ -2456,6 +2456,8 @@ function markLayer(stage, media) {
     const k = Math.min(W / w, H / h);
     return { x: (W - w * k) / 2, y: (H - h * k) / 2, w: w * k, h: h * k };
   };
+  /** The arrow at the picture's own scale (RetakeMotion's --rm-scale): the size it is on the page, as the footage draws it. */
+  const fit = () => { const [w] = size(), f = frame(); if (w && f.w) L.style.setProperty('--rm-scale', String(Math.max(0.5, Math.min(1, (f.w * cam.k) / w)))); };
   /** A point of the frame (shares) on the screen, through the camera. */
   const at = (x, y) => { const f = frame(); return [(f.x + x * f.w) * cam.k + cam.tx, (f.y + y * f.h) * cam.k + cam.ty]; };
   const rect = b => { const [x0, y0] = at(b.x, b.y), [x1, y1] = at(b.x + b.width, b.y + b.height); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
@@ -2559,6 +2561,7 @@ function markLayer(stage, media) {
       if (narrow()) { const W = stage.clientWidth, H = stage.clientHeight, [px, py] = at(a.x, a.y); if (cam.k !== 1.35 || px < W * 0.2 || px > W * 0.8 || py < H * 0.2 || py > H * 0.8) look(a.x, a.y, 1.35); }
       const t = moTok = MO.begin({ keep: true });
       unmark();
+      fit();
       const [x, y] = at(a.x, a.y);
       if (o.handoff) { MO.put(MO.single, { left: x, top: y }, { now: true }); return; }
       quiet((o.after ? MO.wait(o.after, t, { hold: true }) : Promise.resolve()).then(() => {
@@ -2582,6 +2585,7 @@ function markLayer(stage, media) {
       // On the token the picture was shown with (halt), so the words of its arrival go on beside it.
       const t = moTok;
       unmark();
+      fit();
       const box = (b) => { const r = rect(b); return { left: r.x, top: r.y, width: r.w, height: r.h }; };
       quiet((async () => {
         if (o.after) await MO.wait(o.after, t, { hold: true });
@@ -2886,7 +2890,8 @@ async function runPage() {
           video.pause(); beat = setTimeout(() => { beat = null; st.classList.remove('beat'); if (at === i && !stopped && !pendingStop && auto !== false) video.play().catch(() => {}); }, 900);
         }
       }
-      if (coverFor && ((ms >= Math.max(coverFor.t + 150, typeof coverFor.painted === 'number' ? coverFor.painted : 0) && layer.drawn()) || ms >= endOf(coverFor))) { coverFor = null; layer.uncover(); layer.unpress({ now: true }); }
+      // The still stays until the recording's own press (`pressed`) and its ring have played under it: one ring, not two.
+      if (coverFor && ((ms >= Math.max(coverFor.t + 150, typeof coverFor.painted === 'number' ? coverFor.painted : 0, (typeof coverFor.pressed === 'number' ? coverFor.pressed : coverFor.t) + 700) && layer.drawn()) || ms >= endOf(coverFor))) { coverFor = null; layer.uncover(); layer.unpress({ now: true }); }
       if (pendingStop && stopAt !== null && ms >= stopAt * 1000 - 120) stopHere();
     };
     // A video that cannot keep up (three frames late by more than a quarter of a second while it plays) is not

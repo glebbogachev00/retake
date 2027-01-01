@@ -140,7 +140,10 @@ test("a review's replay: typing appears key by key beside a parked arrow; a relo
     const cue = await page.$eval(".rm-say", (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; });
     assert.equal(cue[0], 400, "at the top centre of the window");
     await page.waitForFunction("log.includes('swap')", null, { timeout: 4000 });
-    assert.deepEqual(await page.evaluate(`[Math.round(parseFloat(S.single.style.left)), Math.round(parseFloat(S.single.style.top)), S.single.classList.contains('click')]`), [cue[0], cue[1], true], "pressed on the pill");
+    // Near its lower right, as every press is, so "Refresh" stays readable (RetakeMotion.aim).
+    const pill = await page.$eval(".rm-say", (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+    const [px, py, clicked] = await page.evaluate(`[parseFloat(S.single.style.left), parseFloat(S.single.style.top), S.single.classList.contains('click')]`) as [number, number, boolean];
+    assert.ok(clicked && px > cue[0] && px < pill[2] && py > cue[1] - 2 && py < pill[3], `pressed on the pill, near its lower right (${px}, ${py} in ${pill})`);
     assert.equal(await page.locator(".rm-dip").count(), 1, "the page dips as it comes in");
     assert.equal(await page.locator(".rm-say").count(), 1, "the same pill, now saying it");
     assert.equal(await page.textContent(".rm-say span"), "Refreshed");

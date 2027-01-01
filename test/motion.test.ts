@@ -1,6 +1,6 @@
 /* Retake's motion (src/ui/motion.js): one set of timings for every replay that shows a person what a run
    did, the Fix review, Watch's replay and Vandal's ledger. The numbers are the practice exercises' (Gleb's
-   pick, 30 Dec 2026), held in one place; the arrow is assets/cursor-arrow.png, never a yellow one; pause
+   pick, 30 Dec 2026), held in one place; the arrow is Gold (assets/cursor-arrow.png, picked 1 Jan 2027); pause
    holds both arrows where they are and resume goes on from there; a new demonstration cancels the last;
    and with reduced motion everything lands in its final state with no travel, ring or fade. */
 import "../src/browser-home.js";
@@ -20,25 +20,31 @@ test("the timings: one place, the exercises' numbers", () => {
   const { T, css } = load();
   assert.equal(T.glide, 650); assert.equal(T.glideEase, "cubic-bezier(.3,.7,.2,1)");
   assert.equal(T.settle, 135);
-  assert.deepEqual([T.press, T.pressScale, T.pressOrigin], [340, 0.84, "12% 8%"]);
-  assert.deepEqual([T.ring, T.ringSize, T.ringStroke, T.ringColor, T.ringFrom, T.ringTo], [550, 32, 2, "#dda547", 0.3, 1.15]);
+  // Gold's press, as the round drew it: the dip to 86% at 35%, at the tip; a bold ring that holds for 300 of 640 ms.
+  assert.deepEqual([T.press, T.pressScale, T.pressAt, T.pressOrigin], [340, 0.86, 0.35, "7.1875% 7.1875%"]);
+  assert.deepEqual([T.ring, T.ringSize, T.ringStroke, T.ringColor, T.ringFrom, T.ringTo, T.ringOpacity, T.ringHold], [640, 38, 4, "#e8b04b", 0.3, 1.15, 1, 300]);
+  assert.equal(T.lookColor, "#dda547", "the focus brackets keep the amber they were picked in");
   assert.deepEqual([T.outlineAfter, T.nextAfter], [245, 145]);
   assert.deepEqual([T.splitHold, T.splitGlide, T.splitAfter], [120, 510, 85]);
   assert.deepEqual([T.read, T.readHold], [500, 460]);
   assert.deepEqual({ ...T.fade }, { tabs: 210, versions: 255, ledger: 245, frames: 230 });
   assert.deepEqual([T.fadeEase, T.framesEase, T.heightExtra, T.heightEase], ["cubic-bezier(.35,0,.25,1)", "ease", 55, "cubic-bezier(.32,0,.22,1)"]);
-  assert.deepEqual({ ...T.arrow }, { wide: 26, narrow: 22, phone: 21 });
+  assert.deepEqual({ ...T.arrow }, { wide: 32, narrow: 27, phone: 26 });
+  assert.deepEqual([...T.hotspot], [2.3 / 32, 2.3 / 32], "the tip at (2.3, 2.3) of the 32 px box");
   assert.deepEqual({ ...T.breakpoints }, { narrow: 740, phone: 370 });
   assert.ok(Object.isFrozen(T), "nothing changes them at run time");
   const c = css();
-  for (const want of [".scursor{position:absolute;left:0;top:0;width:26px", "transform:translate(-3px,-2px)", "width:32px;height:32px", "border:2px solid #dda547",
-    "@keyframes rm-down{0%,100%{transform:scale(1)}35%{transform:scale(0.84)}}", "rm-down 340ms ease;transform-origin:12% 8%", "rm-ring 550ms ease-out",
-    "scale(0.3)", "scale(1.15)", "@media(max-width:740px){.scursor{width:22px}}", "@media(max-width:370px){.scursor{width:21px}}", "pointer-events:none!important"])
+  for (const want of [".scursor{position:absolute;left:0;top:0;width:calc(32px * var(--rm-scale,1))", "transform:translate(-7.1875%,-7.1875%)", "width:calc(38px * var(--rm-scale,1));height:calc(38px * var(--rm-scale,1))", "border:calc(4px * var(--rm-scale,1)) solid #e8b04b",
+    "box-shadow:0 0 0 calc(1px * var(--rm-scale,1)) rgba(37,39,32,.28),inset 0 0 0 calc(1px * var(--rm-scale,1)) rgba(37,39,32,.28)", "z-index:-1",
+    "@keyframes rm-down{0%,100%{transform:scale(1)}35%{transform:scale(0.86)}}", "rm-down 340ms linear;transform-origin:7.1875% 7.1875%",
+    "rm-ring 640ms cubic-bezier(.5,1,.89,1),rm-ring-fade 640ms linear", "@keyframes rm-ring-fade{0%,46.875%{opacity:1}100%{opacity:0}}",
+    "scale(0.3)", "scale(1.15)", "@media(max-width:740px){.scursor{width:calc(27px * var(--rm-scale,1))}}", "@media(max-width:370px){.scursor{width:calc(26px * var(--rm-scale,1))}}", "pointer-events:none!important",
+    ".acted,.rm-focus{--rm-c:#dda547", "pointer-events:none;background:none;animation:none}"])
     assert.ok(c.includes(want), `the look carries ${want}`);
   assert.match(c, /@media\(prefers-reduced-motion:reduce\)\{[^@]*animation:none!important/, "reduced motion: no ring, no dip");
 });
 
-test("every replay takes its motion from the module, and no pointer is yellow", () => {
+test("every replay takes its motion from the module, and draws only Gold", () => {
   const watch = fs.readFileSync(path.join(UI, "watch.html"), "utf8");
   const share = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "watch", "fix-share.ts"), "utf8");
   const vandal = fs.readFileSync(path.join(UI, "vandal.js"), "utf8");
@@ -50,11 +56,14 @@ test("every replay takes its motion from the module, and no pointer is yellow", 
   for (const [name, src] of [["watch.html", watch], ["fix-share.ts", share], ["vandal.js", vandal]] as const) {
     assert.doesNotMatch(src, /\.scursor\s*\{|\.mk-cur\b|@keyframes (ring|mkring)\b/, `${name} keeps no cursor look of its own`);
     assert.doesNotMatch(src, /cubic-bezier\(\.3,\.7,\.2,1\)/, `${name} copies no glide`);
-    assert.doesNotMatch(src, /#E8A33D/i, `${name} draws no yellow pointer`);
+    assert.doesNotMatch(src, /#E8A33D/i, `${name} draws no pointer of its own colour`);
   }
-  // The arrow is the drawn one: dark, with a white edge, as assets/cursor-arrow.png has it.
+  // The arrow is Gold, drawn from assets/cursor-arrow.svg: square, 32 CSS px at 4×.
   const png = fs.readFileSync(path.join(import.meta.dirname, "..", "assets", "cursor-arrow.png"));
-  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [52, 60], "52 × 60: 26 CSS px wide at 2×");
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [128, 128], "128 × 128: 32 CSS px square at 4×");
+  const svg = fs.readFileSync(path.join(import.meta.dirname, "..", "assets", "cursor-arrow.svg"), "utf8");
+  for (const want of ['stop-color="#f1c263"', 'stop-color="#d99a2b"', 'stroke="#252720" stroke-width="1.9"', 'd="M2 2V21.2L6.9 16.7L10.1 23.9L13.4 22.5L10.3 15.5H16.9Z"'])
+    assert.ok(svg.includes(want), `Gold as picked: ${want}`);
 });
 
 /** A stage with two windows side by side (or stacked), the module loaded from its file. */
