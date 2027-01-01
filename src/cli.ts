@@ -970,7 +970,7 @@ program
     say("");
     say(`The Retake window: ${win} (Watch ${win}/watch, Show ${win}/demos). It keeps running on its own.`);
     say("For you, the agent: Retake's MCP tools load at the start of the next session. In this one, the `retake` command does the same, so carry on; nobody needs to restart anything now.");
-    say("Starting the person's app from an agent needs RETAKE_ALLOW_START=1 in the env above.");
+    say("Start every command with `retake` itself (no variables or other commands in front), so one allow covers it.");
   });
 
 program
