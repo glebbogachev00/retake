@@ -404,6 +404,8 @@
   .upcard .uk { font-size:var(--small); color:var(--muted); }
   .upcard .ut { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color .16s ease; }
   .upcard .uc:hover .ut { color:var(--amber-ink); }
+  .upcard .uc.last { cursor:default; }
+  .upcard .uc.last:hover .ut { color:inherit; }
   .upcard .ua { flex:none; font-size:var(--small); color:var(--muted); padding:8px 4px; transition:color .16s ease; }
   .upcard .ua:hover { color:var(--ink); }
   .chapter .gh { display:block; padding-bottom:10px; }
@@ -2797,7 +2799,8 @@ async function runPage() {
   const upcard = i => {
     const n = R[i + 1];
     return n ? `<div class="upcard"><button class="uc" id="upnext" type="button">${pv(n.pic) || tile('night')}<span class="ux"><span class="uk">Up next · ${i + 2} of ${R.length}</span><span class="ut">${esc(n.short || n.title)}</span></span></button><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`
-      : `<div class="upcard"><a class="uc" href="/watch">${tile('back')}<span class="ux"><span class="uk">The last test</span><span class="ut">Back to ${esc(word.toLowerCase())}</span></span></a><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`;
+      // The last one says so and goes nowhere: the way back is the link at the top, as on every Watch page, never twice.
+      : `<div class="upcard"><div class="uc last">${tile('night')}<span class="ux"><span class="uk">The last test</span><span class="ut">The run ends after this one</span></span></div><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`;
   };
   const resultOf = (x, steps) => {
     if (isDown(J, x)) return ['down', `Not checked: ${downWhy(J)}`];
@@ -2812,7 +2815,8 @@ async function runPage() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (video) video.pause();
     history.replaceState(null, '', '#end');
-    $('trybtns').hidden = true; $('trysent').textContent = '';
+    // Its one way home is its button: the link at the top would say the same a second time.
+    $('trybtns').hidden = true; $('rback').hidden = true; $('trysent').textContent = '';
     $('runbody').innerHTML = `<section class="theend"><h1 class="title">That’s the run.</h1><a class="rt-btn go" href="/watch">Back to ${esc(word.toLowerCase())}</a></section>`;
   }
   /** A test that broke or looks different: its replay stops on it, and never goes on past it by itself. */
@@ -2837,7 +2841,7 @@ async function runPage() {
     $('trybtns').hidden = false;
     // Back names where it goes; when the test ran is said in words under its name ("Ran last night at 00:20"),
     // never as a bare time beside the player's own clock (0:08), where the two read as two lengths (2 Jan review).
-    $('rback').textContent = `‹ ${word}`;
+    $('rback').textContent = `‹ ${word}`; $('rback').hidden = false;
     const tn = x.tryNext ? R.findIndex(y => y.name === x.tryNext) : -1;
     const tnb = $('trynext'); tnb.hidden = true; tnb.title = tn >= 0 ? `Next test: ${R[tn].title}` : '';
     $('trysent').textContent = '';

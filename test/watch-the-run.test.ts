@@ -361,9 +361,14 @@ test("Watch the run plays one test after another: at the end Next names the next
   await page.waitForFunction(`document.querySelector("#steps .nm").textContent === "Sign in"`, null, { timeout: 5_000 });
   assert.equal(new URL(page.url()).hash, "#2");
   assert.equal(await page.textContent(".upcard .uk"), "The last test", "never a count that reads as a ranking; true while it plays and after");
+  // One way back, at the top as on every Watch page: the last card is not a second one (2 Jan review).
+  assert.equal(await page.locator('#runbody a[href="/watch"]').count(), 0, "no second link back under the video");
+  assert.equal(await page.isVisible("#rback"), true);
+  assert.equal(await page.textContent(".upcard .ut"), "The run ends after this one");
   await page.waitForSelector(".theend", { timeout: 10_000 });
   assert.equal((await page.textContent(".theend h1"))!.trim(), "That’s the run.");
   assert.equal(await page.getAttribute(".theend a", "href"), "/watch", "a way home");
+  assert.equal(await page.isVisible("#rback"), false, "and only the one: its button");
   assert.equal(new URL(page.url()).hash, "#end");
   assert.deepEqual(JSON.parse(await page.evaluate(`localStorage.getItem("retake-watched")`) as string), ["s0", "s1"], "each test seen to its end is marked watched");
   await page.close();
