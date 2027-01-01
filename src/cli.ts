@@ -1089,7 +1089,7 @@ program
       const { hasLoginNow } = await import("./logins.js");
       while (Date.now() < until) {
         // Read the store fresh each time: the window saves it from another process.
-        if (hasLoginNow(site)) { say(`✓ saved. ${loginNames(site).join(", ")} now sign in to ${siteOf(full)}; run the demo or test again.`); return; }
+        if (hasLoginNow(site)) { say(`✓ a test account is saved for ${siteOf(full)}. Watch's signIn() and a demo's auth.setup (Retake fills in the names ${loginNames(site).join(" and ")}) sign in with it now: run the demo or test again.`); return; }
         await new Promise((ok) => setTimeout(ok, 2000));
       }
       say(`Nothing was saved for ${site} in ${secs} s. The form is still at ${f.link}.`);
@@ -1114,6 +1114,16 @@ program
     if (!user || !password) { say("nothing saved — it needs both a username and a password"); process.exitCode = 1; return; }
     saveLogin(site, { user, password, totp: totp || undefined });
     say(`✓ saved. Every demo of ${site} signs in with ${loginNames(site).join(", ")} inside auth.setup (secret: true).`);
+  });
+
+program
+  .command("ports")
+  .description("the local ports something is listening on, and what answers there: is the app already running, and where")
+  .action(async () => {
+    const { listeningPorts } = await import("./appserver.js");
+    const ps = listeningPorts();
+    if (!ps.length) { say("Nothing is listening on any local port."); return; }
+    say(`Listening: ${ps.map((p) => ":" + p).join(", ")}`);
   });
 
 program

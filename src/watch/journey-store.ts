@@ -317,7 +317,7 @@ export function problemOf(reason: string): { broke: string; todo: string | null;
   const now = /^No login saved for (\S+?)(?: \(the “[^”]+” account\))?: save one in the Retake window/.exec(r);
   if (now) return { broke: `There is no saved sign-in for ${now[1]}.`, todo, signIn: `${/^(localhost|127\.|\[::1\]|0\.0\.0\.0|10\.|192\.168\.)/.test(now[1]) ? "http" : "https"}://${now[1]}`, command: null };
   // Runs kept from before: "no saved login for <site> — run `retake login <url>` once…".
-  const login = /^no saved login(?: “[^”]+”)? for (\S+) — run `retake login (\S+)/.exec(r);
+  const login = /^no saved login(?: “[^”]+”)? for (\S+) — run `retake login ([^\s`]+)/.exec(r);
   if (login) return { broke: `There is no saved sign-in for ${login[1]}.`, todo, signIn: login[2], command: null };
   return { broke: plainWords(r), todo: null, signIn: null, command: null };
 }

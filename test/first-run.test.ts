@@ -75,7 +75,7 @@ test("a first run makes the workspace quietly and opens the window it started", 
   const said: string[] = [];
   let inited = "";
   // A stand-in window: answers like Retake's for a moment, then closes.
-  const fake = `const port=+process.argv.at(-1);require("http").createServer((q,r)=>{r.setHeader("x-retake-version","test");r.end("ok")}).listen(port,"127.0.0.1");setTimeout(()=>process.exit(0),1500);`;
+  const fake = `const port=+process.argv[process.argv.indexOf("--port")+1];require("http").createServer((q,r)=>{r.setHeader("x-retake-version","test");r.end("ok")}).listen(port,"127.0.0.1");setTimeout(()=>process.exit(0),1500);`;
   process.env.RETAKE_NO_OPEN = "1";
   await firstRun("https://app.example.com/", {
     init: (root) => { inited = root; },
@@ -97,7 +97,7 @@ test("a first run with no browser fetches only the one recording needs, and says
   const said: string[] = [];
   let installs = 0;
   process.env.RETAKE_NO_OPEN = "1";
-  const fake = `const port=+process.argv.at(-1);require("http").createServer((q,r)=>{r.setHeader("x-retake-version","test");r.end("ok")}).listen(port,"127.0.0.1");setTimeout(()=>process.exit(0),800);`;
+  const fake = `const port=+process.argv[process.argv.indexOf("--port")+1];require("http").createServer((q,r)=>{r.setHeader("x-retake-version","test");r.end("ok")}).listen(port,"127.0.0.1");setTimeout(()=>process.exit(0),800);`;
   await firstRun(null, {
     init: () => {},
     cli: { command: process.execPath, args: ["-e", fake, "--"] },

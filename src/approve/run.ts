@@ -21,7 +21,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { Manifest, Step } from "../manifest.js";
 import type { Take } from "../record.js";
-import { refuseAddress } from "./gate.js";
+import { refuseAddress } from "./address.js";
 import type { GivenRun } from "./store.js";
 import { withScheme } from "../watch/spaces.js";
 import { GOLD } from "../cursor.js";

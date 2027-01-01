@@ -42,16 +42,8 @@ export type Shooter = (o: { url: string; width: number; height: number; out: str
 /** Asks the model one question about some pictures; its raw answer. Injected in tests. */
 export type Reader = (prompt: string, images: string[]) => Promise<string>;
 
-/** Why Retake will not open this address, in one sentence, or null. Nothing here can be overridden: a person who
-    wants a remote app pictured says it is a test space, the one question Watch already asks. */
-export function refuseAddress(root: string, url: string): string | null {
-  const origin = originOf(url);
-  if (!origin) return `"${url}" is not a web address Retake can open (http or https).`;
-  let host = "";
-  try { host = new URL(origin).hostname; } catch { /* checked below */ }
-  if (!isLocalHost(host) && !isTestSpace(root, origin)) return `${hostName(origin)} is not on this computer and not marked as a test space, so Retake won't open it. Give an address on this computer, or a picture.`;
-  return null;
-}
+import { refuseAddress } from "./address.js";
+export { refuseAddress };
 
 /** The address as Retake opens it: with its scheme, as Watch reads one. */
 const fullUrl = (url: string) => { const t = url.trim(); return /^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : `${isLocalHost(t.replace(/[/?#:].*$/, "")) ? "http" : "https"}://${t}`; };
