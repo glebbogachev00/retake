@@ -53,3 +53,19 @@ test("the words that send someone to record a video give Show's own address", ()
   const readme = fs.readFileSync("README.md", "utf8");
   assert.doesNotMatch(readme, /give them the link: http:\/\/localhost:4310\./);
 });
+
+test("the site's Terminal tab is written for someone who is not a developer; the Prompt tab is word for word the one gate-tested", () => {
+  const js = fs.readFileSync("site/landing.js", "utf8");
+  const cli = /cli: \{ label: '([^']*)', code: '([^']*)', hint: '([^']*)' \}/.exec(js);
+  assert.ok(cli, "the Terminal tab's label, command and hint");
+  assert.equal(cli[2], "npx retake-demos@latest", "one command, kept");
+  const words = cli[1] + " " + cli[3];
+  for (const jargon of [/npx/, /Node\.js/, /\b\d\d or newer/, /MCP/, /CLI/]) assert.doesNotMatch(words, jargon, `no ${jargon} around the command`);
+  const PROMPT = "Set up Retake in this project with npm (https://github.com/glebbogachev00/retake says how) and open its local UI. Tell me in two lines what it can do here: test a flow while I watch, or record a demo video. If I haven’t said which one or my app’s address, find them in this project and ask only what you can’t find. If my app has a login, say so first and I’ll save a test account in the Retake window. For a test, suggest the flows to check and let me pick. For a video, pick the app’s main flow unless I named one, dry-run it, record a silent preview, and show me the video and local review link. Wait for my review before making corrections or adding narration. If your sandbox blocks the network or this computer’s ports, ask me once to allow them. Keep secrets out of chat. Do not commit or deploy anything.";
+  assert.ok(js.includes(`prompt: { label: 'Paste this into your coding agent', code: '${PROMPT}',`), "landing.js: the Prompt tab unchanged");
+  assert.ok(fs.readFileSync("site/index.html", "utf8").includes(`<pre id="setup-code">${PROMPT}</pre>`), "index.html: the Prompt tab unchanged");
+  for (const f of ["site/index.html", "site/layout-b/index.html"]) {
+    const tabs = /<div role="tablist" aria-label="Setup method">([\s\S]*?)<\/div>/.exec(fs.readFileSync(f, "utf8"))![1];
+    assert.doesNotMatch(tabs, />MCP</, `${f}: the tabs say what they are in plain words`);
+  }
+});

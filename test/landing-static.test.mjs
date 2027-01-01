@@ -30,10 +30,10 @@ test('setup prompt and interactive enhancement use the same initial copy',async(
   const initial=html.match(/<pre id="setup-code">([^<]+)<\/pre>/)[1];
   assert.ok(js.includes(`code: '${initial}'`));
   // Every copy of the box (the homepage and Version B) opens on the same words and names its tabs the same:
-  // Prompt, Terminal (what a person pastes the command into, never "CLI") and MCP.
+  // Prompt, Terminal (what a person pastes the command into, never "CLI") and Agent tools (never "MCP").
   const b=await fs.readFile(path.join(root,'layout-b','index.html'),'utf8');
   for(const page of [html,b]){
-    assert.deepEqual([...page.matchAll(/data-setup="[a-z]+">([^<]+)<\/button>/g)].map(m=>m[1]),['Prompt','Terminal','MCP']);
+    assert.deepEqual([...page.matchAll(/data-setup="[a-z]+">([^<]+)<\/button>/g)].map(m=>m[1]),['Prompt','Terminal','Agent tools']);
     assert.equal(page.match(/<pre id="setup-code">([^<]+)<\/pre>/)[1],initial);
     assert.ok(js.includes(`hint: '${page.match(/id="setup-hint">([^<]+)<\/p>/)[1]}'`));
   }
