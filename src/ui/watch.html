@@ -948,7 +948,8 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
   .col > .fhead + .card { text-align:center; }
   .col > .fhead + .card .btns { justify-content:center; }
   .act > * { margin-left:auto; margin-right:auto; }
-  .add { width:min(600px, calc(100% - 2 * var(--col-gap))); }
+  .add { width:min(820px, calc(100% - 2 * var(--col-gap))); }
+  .add > p.sub, .fhead .kind, .col > .head .check { text-wrap:balance; }
   .add > .rt-label, .add > .display, .add > p.sub { text-align:center; }
 }
 </style>
@@ -3802,14 +3803,14 @@ async function sessions() {
     const specs = [result, `<span class="u">${s.steps} step${s.steps === 1 ? '' : 's'}</span>`, s.flags ? `<span class="chg">${s.flags} flagged</span>` : '', `<span>${hm(s.startedAt)}</span>`].join('');
     return `<a class="rt-frame${s.failed && !s.live ? ' fail' : ''}" href="/watch/${esc(s.id)}"><span class="rt-pic">${pv(s.pic, '', kind) || tile(kind)}</span><span class="rt-name">${esc(s.title)}</span><span class="rt-specs">${specs}</span></a>`;
   };
-  const part = (title, list) => {
+  // One label per day and nothing over it (no "This week" above "Wednesday"): the days say when by themselves.
+  const part = (list) => {
     if (!list.length) return '';
-    let h = `<section class="grp"><h2 class="gh"><span>${title}</span><span class="gx"></span></h2>`, day = null;
+    let h = `<section class="grp">`, day = null;
     for (const s of list) { const k = dayKey(s.startedAt); if (k !== day) { if (day) h += '</div>'; day = k; h += `<div class="day" id="d-${k}">${esc(dayWord(s.startedAt))}</div><div class="rt-film pair">`; } h += frame(s); }
     return h + (day ? '</div>' : '') + '</section>';
   };
-  const week = all.filter(s => daysAgo(s.startedAt) < 7), older = all.filter(s => daysAgo(s.startedAt) >= 7);
-  paint(`<div class="col"><div class="head"><h1 class="title">Sessions</h1><span class="check">Newest first</span></div>${part('This week', week)}${part('Earlier', older)}</div>`);
+  paint(`<div class="col"><div class="head"><h1 class="title">Sessions</h1><span class="check">Newest first</span></div>${part(all)}</div>`);
   // Opened at a day (from an earlier run): that day at the top, once.
   if (!sessionsScrolled && location.hash) { sessionsScrolled = true; const el = document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView({ block: 'start' }); }
   setTimeout(sessions, 5000);

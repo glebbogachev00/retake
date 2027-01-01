@@ -23,7 +23,7 @@
   /* The rail as a timeline (Gleb, 31 Dec: "a line that connects dots and names above it"): one stop per item, its
      short name above its dot, a line running through the dots; the dot fills with the item's draft verdict, the
      stop you are on is ringed, and Send is the last stop once every item has a verdict. */
-  .place { position:relative; display:flex; align-items:flex-end; gap:0; width:min(100%, calc(var(--stops, 4) * 118px)); margin:0 0 24px; padding:6px 0 8px; overflow-x:auto; scrollbar-width:none; }
+  .place { position:relative; display:flex; align-items:flex-end; gap:0; width:min(100%, calc(var(--stops, 4) * 118px)); margin:0 auto 24px; padding:6px 0 8px; overflow-x:auto; scrollbar-width:none; }
   .place::-webkit-scrollbar { display:none; }
   .place::before, .place::after { content:""; position:absolute; bottom:13.5px; height:2px; border-radius:2px; pointer-events:none; }
   /* the line runs from the middle of the first stop to the middle of the last; the amber part is how far along you are */
@@ -31,7 +31,9 @@
   .place::after { left:calc(100% / var(--stops) / 2); width:calc((100% - 100% / var(--stops)) * var(--fill)); background:var(--amber); transition:width .3s cubic-bezier(.3,.7,.2,1); }
   @media (prefers-reduced-motion: reduce) { .place::after { transition:none; } }
   .place button { position:relative; flex:1 1 0; min-width:64px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:9px; padding:0 4px; border:0; background:none; color:var(--muted); font-size:12.5px; line-height:1.25; cursor:pointer; transition:color .2s; }
-  .place button .nm { order:-1; text-align:center; text-wrap:balance; min-height:2.5em; display:flex; align-items:flex-end; }
+  /* with few stops the rail sits centred as a group (his ask, 1 Jan); with more than fit, from the left as before.
+     Each name on one line, all on one baseline: a long one ends in … and says itself in full on hover (its title). */
+  .place button .nm { order:-1; text-align:center; display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .place button .dot { width:13px; height:13px; border-width:2px; background:var(--paper); }
   .place button:hover { color:var(--ink); }
   .place button[aria-current="true"] { color:var(--ink); font-weight:650; }

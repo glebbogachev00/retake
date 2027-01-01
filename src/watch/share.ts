@@ -402,7 +402,8 @@ ${brandCss()}
   * { box-sizing:border-box; } html, body { margin:0; }
   body { background:var(--paper); color:var(--ink); font:15px/1.55 var(--sans); -webkit-font-smoothing:antialiased; }
   a { color:inherit; text-decoration:none; } button { font:inherit; color:inherit; }
-  .wrap { width:min(1080px, calc(100% - 40px)); margin-inline:auto; }
+  /* one column with the header's (brand.css): its edges are the header's, the footer's logo under the header's */
+  .wrap { width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); margin-inline:auto; }
   .rt-top { position:static; }
   .rt-top .by { font-size:13px; color:var(--muted); }
   .intro { padding:40px 0 26px; display:grid; gap:10px; }
