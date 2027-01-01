@@ -28,6 +28,7 @@
 import { BROWSERS, BROWSER_SIZES, PART_NAMES, browserPart, installChromium, launchChromium } from "./browser-home.js";
 import { bundledFfmpeg, recorderPatched } from "./self-repair.js";
 import { stateDir } from "./busy.js";
+import { watchRoot } from "./watch/root.js";
 import { buildShare, describeComments, serveShares, shareReport, shareRoot, shareServerUp, shareUrl, SHARE_PORT } from "./share.js";
 import fs from "node:fs";
 import os from "node:os";
@@ -2202,24 +2203,7 @@ const watchCmd = program
     });
   });
 
-/** The workspace a Watch command works in: RETAKE_ROOT; this folder, or the nearest one above it, that
-    holds watch/; else the last one a Watch command used. An agent's shell drifts (into a clone, a scratch
-    folder), and a share or a run from there said "is not a project, a journey or a session". */
-function watchRoot(): string {
-  const last = path.join(stateDir(), "last-watch-workspace");
-  const keep = (r: string) => { if (!process.env.NODE_TEST_CONTEXT) { try { fs.mkdirSync(path.dirname(last), { recursive: true }); fs.writeFileSync(last, r + "\n"); } catch { /* only a convenience */ } } return r; };
-  if (process.env.RETAKE_ROOT) return path.resolve(process.env.RETAKE_ROOT.replace(/^~/, os.homedir()));
-  for (let d = process.cwd(); ; d = path.dirname(d)) {
-    if (fs.existsSync(path.join(d, "watch")) && fs.statSync(path.join(d, "watch")).isDirectory()) return keep(d);
-    if (path.dirname(d) === d) break;
-  }
-  try {
-    const r = fs.readFileSync(last, "utf8").trim();
-    if (r && fs.existsSync(path.join(r, "watch"))) { process.stderr.write(`(the Watch workspace at ${r.replace(os.homedir(), "~")}: this folder has no watch/)\n`); return r; }
-  } catch { /* none yet */ }
-  return process.cwd();
-}
-
+/** The workspace a Watch command works in: src/watch/root.ts. */
 const watchOut = (root: string) => process.env.RETAKE_OUT?.trim() ? path.resolve(process.env.RETAKE_OUT.replace(/^~/, process.env.HOME ?? "")) : path.join(root, "outputs");
 
 watchCmd

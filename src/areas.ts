@@ -21,6 +21,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Command } from "commander";
+import { watchRoot } from "./watch/root.js";
 
 export const SENTENCE = "Retake: video recording for your coding agent — demos of your app, and testing you can watch.";
 
@@ -149,7 +150,7 @@ function watchLists(watch: Command): void {
     .action(async () => {
       const { readMeta, readSteps, readFlagsIn, safeId } = await import("./watch/session.js");
       const { shortDate } = await import("./watch/journey-store.js");
-      const dir = path.join(outRoot(process.cwd()), "watch");
+      const dir = path.join(outRoot(watchRoot()), "watch");
       let ids: string[] = [];
       try { ids = fs.readdirSync(dir).filter(safeId); } catch { /* none yet */ }
       const all = ids.map((id) => {
@@ -172,7 +173,7 @@ function watchLists(watch: Command): void {
     .description("each journey in watch/, with how its last run went (the same as `retake watch`)")
     .action(async () => {
       const { journeyStates, summaryLine } = await import("./watch/journey-store.js");
-      const all = journeyStates(process.cwd());
+      const all = journeyStates(watchRoot());
       if (!all.length) { say("no journeys yet — a journey is a script at watch/<name>.mjs in this workspace"); return; }
       const s = summaryLine(all.map((j) => j.last));
       if (s) say(s);
