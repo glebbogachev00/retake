@@ -2482,17 +2482,27 @@ function markLayer(stage, media) {
   /** A point of the frame (shares) on the screen, through the camera. */
   const at = (x, y) => { const f = frame(); return [(f.x + x * f.w) * cam.k + cam.tx, (f.y + y * f.h) * cam.k + cam.ty]; };
   const rect = b => { const [x0, y0] = at(b.x, b.y), [x1, y1] = at(b.x + b.width, b.y + b.height); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
-  /** Point the camera at a part of the frame (shares), at a zoom; never past the picture's edges. */
+  /** Point the camera at a part of the frame (shares), at a zoom; never past the picture's edges. Held to the
+      picture, not to the stage: a picture that is still narrower (or shorter) than the stage once zoomed stays whole
+      that way, so a phone's tall recording never loses its left edge; one that is wider always fills it. */
   const look = (cx, cy, k) => {
     const W = stage.clientWidth, H = stage.clientHeight, f = frame();
     k = Math.max(1, k);
     const px = f.x + cx * f.w, py = f.y + cy * f.h;
-    const tx = Math.min(0, Math.max(W - W * k, W / 2 - px * k)), ty = Math.min(0, Math.max(H - H * k, H / 2 - py * k));
+    const held = (lo, len, S, want) => { const a = -lo * k, b = S - (lo + len) * k; return Math.min(Math.max(a, b), Math.max(Math.min(a, b), want)); };
+    const tx = held(f.x, f.w, W, W / 2 - px * k), ty = held(f.y, f.h, H, H / 2 - py * k);
     cam = { k, tx, ty };
     media.style.transformOrigin = '0 0';
     media.style.transform = k === 1 ? '' : `translate(${tx}px, ${ty}px) scale(${k})`;
     if (coverEl) { coverEl.style.transformOrigin = '0 0'; coverEl.style.transform = media.style.transform; }
     stage.classList.toggle('mk-zoomed', k > 1);
+  };
+  /** Where the camera looks for a press on a phone: a little in (1.35×) on what it pressed, less when that is wide, so
+      the thing pressed always fits whole with room round it; on the press itself when it has no box. */
+  const pressView = (a) => {
+    const W = stage.clientWidth, H = stage.clientHeight, f = frame(), b = a && a.box && a.box.width > 0 && a.box.height > 0 ? a.box : null;
+    if (!b) return [a ? a.x : 0.5, a ? a.y : 0.3, 1.35];
+    return [b.x + b.width / 2, b.y + b.height / 2, Math.max(1, Math.min(1.35, (W * 0.84) / (b.width * f.w), (H * 0.8) / (b.height * f.h)))];
   };
   let coverEl = null, sampler = null;
   const clearMarks = () => { L.querySelectorAll('.mk-box, .mk-dim, .mk-say').forEach(e => e.remove()); (stage.parentElement || stage).querySelectorAll('.mk-foot').forEach(e => e.remove()); };
@@ -2579,7 +2589,12 @@ function markLayer(stage, media) {
         screen without it covers the video, and never moves: there is never a second arrow on the footage. */
     press(a, o = {}) {
       // A press already well inside the frame moves nothing: the camera does not chase every click.
-      if (narrow()) { const W = stage.clientWidth, H = stage.clientHeight, [px, py] = at(a.x, a.y); if (cam.k !== 1.35 || px < W * 0.2 || px > W * 0.8 || py < H * 0.2 || py > H * 0.8) look(a.x, a.y, 1.35); }
+      // The whole press in view: the camera goes to it when any of what it pressed would be cut off.
+      if (narrow()) {
+        const W = stage.clientWidth, H = stage.clientHeight, v = pressView(a), [px, py] = at(a.x, a.y), r = a.box && a.box.width > 0 ? rect(a.box) : null;
+        const cut = r ? r.x < 8 || r.y < 8 || r.x + r.w > W - 8 || r.y + r.h > H - 8 : false;
+        if (Math.abs(cam.k - v[2]) > 0.01 || cut || px < W * 0.2 || px > W * 0.8 || py < H * 0.2 || py > H * 0.8) look(...v);
+      }
       const t = moTok = MO.begin({ keep: true });
       unmark();
       fit();
@@ -2684,7 +2699,7 @@ function markLayer(stage, media) {
         show (else the top of the page), so nothing pans before the video plays. */
     follow(first) {
       stage.classList.add('mk-instant');
-      if (narrow()) look(first ? first.x : 0.5, first ? first.y : 0.3, 1.35); else look(0.5, 0.5, 1);
+      if (narrow()) look(...pressView(first)); else look(0.5, 0.5, 1);
       void media.offsetWidth;
       requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove('mk-instant')));
     },
