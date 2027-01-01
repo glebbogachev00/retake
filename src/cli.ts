@@ -1058,7 +1058,7 @@ program
 
 program
   .command("login")
-  .description("save a site's demo login once — kept in your Keychain — so every demo of that site signs in by itself")
+  .description("save a site's demo login once — kept on this computer — so every demo of that site signs in by itself")
   .argument("<url>", "the app, e.g. https://app.example.com or localhost:3000")
   .option("--by-hand", "sign in yourself in a real window instead (codes, SSO, captcha) and keep that session")
   .option("--forget", "remove the saved login for this site")
@@ -1066,7 +1066,7 @@ program
   .option("--wait [seconds]", "for an agent: open the window's sign-in form if nothing is saved, and wait until the person has saved it there (default 600 s)")
   .option("--stdin", "for CI and tests only: read the username, password and key as lines from stdin. Never for an agent, and never with a password read from a file")
   .action(async (url: string, o: { byHand?: boolean; forget?: boolean; as?: string; wait?: string | boolean; stdin?: boolean }) => {
-    const { forgetLogin, hasLogin, loginKey, loginNames, loginStoreName, saveLogin, siteOf } = await import("./logins.js");
+    const { forgetLogin, hasLogin, loginKey, loginNames, loginStoreWords, saveLogin, siteOf } = await import("./logins.js");
     const full = /^[a-z]+:\/\//i.test(url) ? url : (/^(localhost|127\.|\[::1\])/.test(url) ? "http://" : "https://") + url;
     const site = loginKey(siteOf(full), o.as);
     if (o.forget) { say(forgetLogin(site) ? `✓ forgot the login for ${site}` : `no login was saved for ${site}`); return; }
@@ -1108,7 +1108,7 @@ program
       say(`✓ session kept → ${path.relative(process.cwd(), kept)}. Demos of ${site} start signed in with auth.storageState: ${path.relative(process.cwd(), kept)}`);
       process.exit(0);
     }
-    say(`Saving a login for ${site} in ${loginStoreName()}. It is never sent anywhere and never shown to an agent. Use a demo account: the result is a video.`);
+    say(`Saving a login for ${site} in ${loginStoreWords()}. It is never sent anywhere and never shown to an agent. Use a demo account: the result is a video.`);
     const user = await promptLine("Username or email: ", false);
     const password = await promptLine("Password (hidden): ", true);
     const totp = await promptLine("Authenticator key, if it asks for a code (Enter to skip, hidden): ", true);

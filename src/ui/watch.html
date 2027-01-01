@@ -3487,7 +3487,7 @@ async function follow(jobId) {
 }
 
 /** Where a sign-in is kept, in words: the Keychain by its name, a file never by its path. */
-const storeWords = st => !st ? 'this computer' : /[\/\\]/.test(st) ? 'a file on this Mac that only you can read' : st;
+const storeWords = st => !st ? 'this computer' : /[\/\\]/.test(st) ? 'a file on this computer that only you can read' : st;
 /** The sign-in form: the window's own login form, for a test account. */
 const signInForm = (id, extra = '') => `<form id="${id}" class="fields" autocomplete="on">
     <input id="lu" class="field" type="email" autocomplete="username" placeholder="Username or email" aria-label="Username or email">

@@ -25,7 +25,7 @@ import { FETCH_STOPPED, ONE_MORE_DOWNLOAD, browserPart, fetchProgress, stopFetch
 import { plainError } from "../plain-error.js";
 const RAW_ERROR = /net::ERR_|\b(?:page|locator|frame)\.\w+: |Timeout \d+ms exceeded|strict mode violation|ECONNREFUSED|ENOTFOUND/;
 import "../self-repair.js";
-import { hasLogin, loginStoreName, saveLogin, siteOf } from "../logins.js";
+import { hasLogin, loginStoreWords, saveLogin, siteOf } from "../logins.js";
 import { openHandSignIn, sessionAgeHours, sessionPathFor, type HandSignIn } from "../signin.js";
 import http from "node:http";
 import fs from "node:fs";
@@ -505,7 +505,7 @@ type SecretRequest = { id: string; names: string[]; why: string; filled: boolean
     agent, which is waiting on the person — Watch's "Needs you", and the one Mac notification. */
 type LoginRequest = { id: string; url: string; site: string; why: string; filled: false | "login" | "session"; at: number; asker: "agent" | "window" };
 const loginRequests = new Map<string, LoginRequest>();
-const openLoginRequests = () => [...loginRequests.values()].filter((r) => !r.filled).map(({ id, url, site, why, at, asker }) => ({ id, url, site, why, at, asker, store: loginStoreName() }));
+const openLoginRequests = () => [...loginRequests.values()].filter((r) => !r.filled).map(({ id, url, site, why, at, asker }) => ({ id, url, site, why, at, asker, store: loginStoreWords() }));
 /** "Needs you" reaches the person even with the window behind others: one notification per ask.
     Never from a test run, nor with RETAKE_NO_NOTIFY set. */
 function notifyNeedsYou(site: string): void {
@@ -1168,7 +1168,7 @@ export function serve(port: number) {
           try { saveLogin(r.site, { user: str(b.user), password: str(b.password), totp: str(b.totp) || undefined }); }
           catch (e) { return json(res, 500, { error: String((e as Error).message ?? e) }); }
           done("login");
-          return json(res, 200, { ok: true, where: loginStoreName() });
+          return json(res, 200, { ok: true, where: loginStoreWords() });
         }
         if (mlog[2] === "by-hand") {
           if (!handSignIns.has(r.id)) {

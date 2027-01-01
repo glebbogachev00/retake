@@ -86,7 +86,7 @@ const keychain: Store = {
 };
 
 const secretService: Store = {
-  where: "your system keyring",
+  where: "this computer's keyring",
   get(site, field) {
     const r = spawnSync("secret-tool", ["lookup", "app", "retake", "site", site, "field", field], { encoding: "utf8" });
     return r.status === 0 && r.stdout ? r.stdout.replace(/\n$/, "") : undefined;
@@ -123,13 +123,20 @@ function fileStore(file: string): Store {
 
 /** The keyring first; when it refuses (a Keychain prompt denied, a keyring that is locked or missing), the
     private file instead, said as such. Reads look in both, so a login saved either way is found. */
-export function withFallback(primary: Store, file: Store): Store {
-  let fell = false;
+export function withFallback(primary: Store, file: Store, marker?: string): Store {
+  // Once the keyring has refused on this account, logins go to the private file from then on, and every form
+  // says so before anything is typed: the marker keeps that across windows and sessions.
+  let fell = !!marker && fs.existsSync(marker);
   return {
     get where() { return fell ? file.where : primary.where; },
     get(site, field) { return primary.get(site, field) ?? file.get(site, field); },
     set(site, field, value) {
-      if (!fell) { try { primary.set(site, field, value); return; } catch { fell = true; } }
+      if (!fell) {
+        try { primary.set(site, field, value); return; } catch {
+          fell = true;
+          if (marker) try { fs.mkdirSync(path.dirname(marker), { recursive: true, mode: 0o700 }); fs.writeFileSync(marker, new Date().toISOString() + "\n", { mode: 0o600 }); } catch { /* said in this process only */ }
+        }
+      }
       file.set(site, field, value);
     },
     remove(site, field) { primary.remove(site, field); file.remove(site, field); },
@@ -143,14 +150,20 @@ function store(): Store {
   if (process.env.RETAKE_LOGIN_FILE) return fileStore(process.env.RETAKE_LOGIN_FILE);
   if (chosen) return chosen;
   const file = fileStore(path.join(configDir(), "logins.json"));
-  if (process.platform === "darwin" && has("security")) chosen = withFallback(keychain, file);
-  else if (process.platform === "linux" && has("secret-tool") && process.env.DBUS_SESSION_BUS_ADDRESS) chosen = withFallback(secretService, file);
+  const marker = path.join(configDir(), "keyring-refused");
+  // A Mac account with no default Keychain (a new or moved account) would ask to make one, or refuse: the file.
+  if (process.platform === "darwin" && has("security") && spawnSync("security", ["default-keychain"], { encoding: "utf8", timeout: 5000 }).status === 0) chosen = withFallback(keychain, file, marker);
+  else if (process.platform === "linux" && has("secret-tool") && process.env.DBUS_SESSION_BUS_ADDRESS) chosen = withFallback(secretService, file, marker);
   else chosen = file;
   return chosen;
 }
 
-/** Where a saved login is kept, in words a person reads. */
+/** Where a saved login is kept, as a store names it. */
 export const loginStoreName = () => store().where;
+/** Where a saved login is kept, in words a person reads: the Keychain or keyring by its name, the private file
+    never by its path. */
+export const storeWords = (where: string | null | undefined) => !where ? "this computer" : /[\/\\]/.test(where) ? "a file on this computer that only you can read" : where;
+export const loginStoreWords = () => storeWords(loginStoreName());
 
 // ---------- which sites have one (names only, never values) ----------
 

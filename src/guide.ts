@@ -244,7 +244,7 @@ export const TOPICS: { id: string; name: string; words: string[]; text: string[]
   {
     id: "sign-in", name: "Sign-in", words: ["sign in", "sign-in", "signin", "login", "logins", "log in", "password", "credentials", "account", "two-factor", "2fa", "sso", "secrets", "token", "api key"],
     text: [
-      "When a test or demo needs a login, a form opens in the window: \"Sign in to <site>\". Type a test account there. It is kept in your Mac's Keychain, never in a file your agent can read, and never sent anywhere.",
+      "When a test or demo needs a login, a form opens in the window: \"Sign in to <site>\". Type a test account there. It is kept on this computer (in the Keychain on a Mac, the keyring on Linux, else a file only you can read), never shown to your agent, and never sent anywhere.",
       "An authenticator code: choose \"It asks for a code\" and paste the setup key. SMS codes, SSO, captchas: choose \"Sign in by hand\", sign in once in a real browser, and Retake keeps the session, not the password.",
       "Your agent calls `login` with the site's address (or runs `retake login <url>`; Retake opens the form itself) and never sees the values; other values (API tokens) go through `secrets` the same way. Never paste a password into chat, and an agent never reads one from a README or a file.",
       "`retake logins` lists the saved sites; `retake login <url> --forget` removes one.",
@@ -279,7 +279,7 @@ export const TOPICS: { id: string; name: string; words: string[]; text: string[]
     id: "privacy", name: "Your data", words: ["privacy", "private", "data", "what data", "leaves my machine", "leave my machine", "upload", "cloud", "send anything", "telemetry", "tracking", "security", "safe", "my data", "what happens to my data"],
     text: [
       "Recording, videos, tests, replays and the window all run on your computer. Retake has no account and sends no usage data.",
-      "Logins stay in your Mac's Keychain; your agent never sees them, and masked parts of a test never appear in its pictures or video.",
+      "Logins stay on this computer (the Keychain on a Mac); your agent never sees them, and masked parts of a test never appear in its pictures or video.",
       "What does leave, and only when used: drafts, test suggestions and the checks where Retake looks at a screenshot to judge it send screenshots and page text to the AI model Retake uses. By default that is your own signed-in Claude Code or Codex; another model (Groq, Mistral, or one on your own computer) only if you choose one.",
       "Microsoft's online voices, if you pick one for narration, send the narration text to Microsoft; the local voices send nothing. Retake also downloads its browser and voices once, and checks npm for a newer version once a day.",
       "Share pages open only on this computer. Use test accounts and made-up data: a video is something you may publish.",

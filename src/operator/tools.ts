@@ -13,7 +13,7 @@
  */
 import "../browser-home.js";
 import "../self-repair.js";
-import { hasLogin, hasLoginNow, loginStoreName, readLogin, siteOf } from "../logins.js";
+import { hasLogin, hasLoginNow, loginStoreName, loginStoreWords, readLogin, siteOf } from "../logins.js";
 import { sessionAgeHours, sessionPathFor } from "../signin.js";
 import fs from "node:fs";
 import os from "node:os";
@@ -333,7 +333,7 @@ server.registerTool("secrets", {
 server.registerTool("login", {
   description: [
     "Get a demo signed in to a site WITHOUT ever seeing the credentials. Call it the moment a demo needs a login (read_project found sign-in fields, scout found a password field, or they said so), with the app's URL.",
-    "A login is saved once per site — in the person's Keychain — and reused by every demo of that site, in every workspace. If one is saved (or they signed in by hand recently), this answers at once with the exact manifest lines to use.",
+    "A login is saved once per site — on this computer, in the person's Keychain on a Mac — and reused by every demo of that site, in every workspace. If one is saved (or they signed in by hand recently), this answers at once with the exact manifest lines to use.",
     "If not, a form opens in the Retake window and this returns what to tell the person — ALWAYS relay it in full, with the link. They either save a username and password (and an authenticator key, if the site asks for a code) or sign in by hand in a real browser window (SSO, captcha, SMS codes). When they say done, call login again with the same URL.",
     "Never ask for a password in chat, never put a literal credential in a manifest. Prefer this over `secrets` for any sign-in; `secrets` is for other values, like API tokens.",
   ].join(" "),
@@ -397,7 +397,7 @@ server.registerTool("login", {
       if (!r.ok) throw new Error(String(r.status));
       openInBrowser(link);
       await tell(`Waiting for you: sign in to ${site} — a form is open in the window.`);
-      return text(`A form is now open in the Retake window. Tell the person this, including the link: “Open ${link} — Retake needs to sign in to ${site}. Save a demo account's login there (it is kept in your ${loginStoreName().replace(/^your /, "")}, never sent to me), or choose Sign in by hand if it uses SSO or a code from your phone. Tell me when it's done.” When they say done, call login again with the same URL.`);
+      return text(`A form is now open in the Retake window. Tell the person this, including the link: “Open ${link} — Retake needs to sign in to ${site}. Save a demo account's login there (it is kept in ${loginStoreWords()}, never sent to me), or choose Sign in by hand if it uses SSO or a code from your phone. Tell me when it's done.” When they say done, call login again with the same URL.`);
     } catch { /* fall through to the terminal route */ }
   }
   return text(`The Retake window could not be started here. Start it yourself with \`retake ui\` (it keeps running on its own), then call login again with the same URL: the form opens there. Never ask the person to type a password anywhere else.`);
@@ -1014,7 +1014,7 @@ server.registerTool("watch_suggest", {
   if (s.signIn && !hasLogin(siteOf(s.origin))) {
     // The window's own form, opened by Retake (the window started first if it is not running): never a terminal.
     const f = await openSignInForm(ROOT, s.signIn.url, { area: "watch", why: "This app needs a sign-in to see what is behind it. Use a test account." });
-    lines.push(`This app needs a sign-in. Tell the person, with the link: “Open ${f.link} and save a test account for ${hostName(s.origin)} there (it stays in your Keychain, never in chat). Tell me when it's done.” Then call watch_suggest again to see what is behind it.`, "");
+    lines.push(`This app needs a sign-in. Tell the person, with the link: “Open ${f.link} and save a test account for ${hostName(s.origin)} there (it stays on this computer, never in chat). Tell me when it's done.” Then call watch_suggest again to see what is behind it.`, "");
   } else if (x.signInError) lines.push(`The saved sign-in did not work (${x.signInError}); only the pages before it were seen.`, "");
   said(s.proposals.length ? `Found ${s.proposals.length === 1 ? "1 test" : `${s.proposals.length} tests`} worth writing for ${hostName(s.origin)}` : `Found nothing worth testing at ${hostName(s.origin)}`);
   if (!s.proposals.length) return text([...lines, `Nothing worth watching was found at ${hostName(s.origin)}.`].join("\n"));

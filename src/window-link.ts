@@ -120,7 +120,7 @@ export async function openSignInForm(root: string, url: string, o: { why?: strin
     const site = siteOf(full);
     const pending = (await fetch(`${base}/api/logins/pending`, { headers }).then((r) => r.json()).catch(() => [])) as { site: string }[];
     const already = Array.isArray(pending) && pending.some((r) => r.site === site);
-    const r = await fetch(`${base}/api/logins/request`, { method: "POST", headers, body: JSON.stringify({ url: new URL(full).origin, why: o.why ?? "A test account for this app: it stays in your Keychain, never in chat." }) });
+    const r = await fetch(`${base}/api/logins/request`, { method: "POST", headers, body: JSON.stringify({ url: new URL(full).origin, why: o.why ?? "A test account for this app: it stays on this computer, never in chat." }) });
     if (!r.ok) return { link, opened: false };
     if (!already) openInBrowser(link);
     return { link, opened: true };

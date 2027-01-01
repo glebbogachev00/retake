@@ -2164,7 +2164,7 @@ function askLogin(r) {
   // What is happening and what to do next, whatever the agent said: the page is behind a sign-in; a test account, once.
   const whyLine = `${(r.why || `The page this demo records is behind a sign-in.`).trim().replace(/([^.!?])$/, '$1.')} Give Retake a test account for it once, and it signs in by itself every time it records.`;
   // Where it is kept, in words: the Keychain by its name, a file never by its path.
-  const kept = !r.store ? 'this computer' : /[\/\\]/.test(r.store) ? 'a file on this Mac that only you can read' : r.store;
+  const kept = !r.store ? 'this computer' : /[\/\\]/.test(r.store) ? 'a file on this computer that only you can read' : r.store;
   const veil = document.createElement('div');
   veil.className = 'veil';
   veil.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle" style="width:min(92vw,440px)">

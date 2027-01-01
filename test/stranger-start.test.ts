@@ -52,7 +52,7 @@ test("the Show sign-in dialog says what is happening and what to do next, and wh
   const src = /function askLogin\(r\) \{[\s\S]*?\n\}/.exec(chat)![0];
   assert.match(src, /Give Retake a test account for it once, and it signs in by itself every time it records\./, "the next move, whatever the agent said");
   assert.match(src, /Next, a browser window opens at \$\{r\.site\} for you to sign in\./, "the wait says what comes after it");
-  assert.match(src, /a file on this Mac that only you can read/, "a file is never named by its path");
+  assert.match(src, /a file on this computer that only you can read/, "a file is never named by its path");
 });
 
 test("a Keychain that refuses a sign-in is not a dead end: it is kept in the private file, and found again", async () => {
@@ -66,6 +66,30 @@ test("a Keychain that refuses a sign-in is not a dead end: it is kept in the pri
   s.set("localhost:4391", "password", "secret");
   assert.equal(s.get("localhost:4391", "password"), "secret");
   assert.match(s.where, /readable by you only/, "it says where it went");
+});
+
+test("the sign-in form says where the login really goes: the keyring by its name, the private file once it has fallen back, there from then on", async () => {
+  const { withFallback, storeWords } = await import("../src/logins.js");
+  const os = await import("node:os");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "retake-where-"));
+  const marker = path.join(dir, "keyring-refused");
+  const kept = new Map<string, string>();
+  const refusing = { where: "this computer's keyring", get: () => undefined, set: () => { throw new Error("no keyring"); }, remove: () => {} };
+  const file = { where: path.join(dir, "logins.json") + " (readable by you only)", get: (s: string, f: string) => kept.get(s + f), set: (s: string, f: string, v: string) => { kept.set(s + f, v); }, remove: () => {} };
+  try {
+    assert.equal(storeWords(withFallback(refusing, file, marker).where), "this computer's keyring", "Linux: the keyring, never a Keychain");
+    withFallback(refusing, file, marker).set("localhost:4391", "user", "demo@fernleaf.test");
+    // A new window, after the keyring refused once: the form says the file before anything is typed.
+    assert.equal(storeWords(withFallback(refusing, file, marker).where), "a file on this computer that only you can read");
+    assert.equal(storeWords("your Mac's Keychain"), "your Mac's Keychain");
+    assert.equal(storeWords(null), "this computer");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  // No request for a sign-in names the Keychain: where it goes is the form's to say, from the store itself.
+  for (const f of ["src/window-link.ts", "src/operator/tools.ts", "src/ui/watch.html", "src/ui/chat.html"]) {
+    const src = fs.readFileSync(path.join(import.meta.dirname, "..", f), "utf8");
+    assert.doesNotMatch(src, /stays in your Keychain/, f);
+    assert.doesNotMatch(src, /a file on this Mac/, f);
+  }
 });
 
 test("a one-step test that fills a form plays its own presses for the client, never its sign-in", async () => {
