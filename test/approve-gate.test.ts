@@ -12,7 +12,8 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { chromium } from "playwright";
 import { describeDecisions, getItem, isWaiting, keptStill, listItems, sendDecisions } from "../src/approve/store.js";
-import { firstLook, firstLookPrompt, layOut, refuseAddress, type Shooter } from "../src/approve/gate.js";
+import { firstLook, firstLookPrompt, layOut, readingOf, refuseAddress, type Shooter } from "../src/approve/gate.js";
+import { ffmpegBin } from "../src/media-bin.js";
 import { lineTitle, lineWhat, releaseStatus, reviewRelease, statusSentence } from "../src/approve/release.js";
 import { encodePng, decodePng } from "../src/watch/compare.js";
 import { markSpace } from "../src/watch/spaces.js";
@@ -417,4 +418,27 @@ test("only the Retake the person runs offers to switch the agents to it; a workt
   assert.equal(await notice({ switchable: true, version: "0.1.0", noUpdate: true }), null, "a test or sample window never offers it");
   assert.equal(await notice({ switchable: true, version: VERSION, noUpdate: true, skill: "old" }), null, "nor the skill");
   assert.equal((await notice({ switchable: true, version: VERSION, skill: "old" }))?.id, "skill");
+});
+
+test("a first-time look that runs long is cut where a sentence or a word ends, never mid-word", () => {
+  const screen = "A testing interface displaying five different header layout variants for version 0.24.2, with side-by-side previews of booking application screens";
+  const would = "Click through the numbered tabs to compare how each header style (One menu, Tab menu, Quiet line, Area row, Area bar) looks in the actual interface, and check the test results shown in each preview before choosing one of them";
+  const r = readingOf(screen, would);
+  assert.ok(r.length <= 320, String(r.length));
+  assert.match(r, /(\.|…)$/, r);
+  assert.doesNotMatch(r, /resu…?$/, "never a word cut in two");
+  assert.equal(readingOf("A list", "pick one"), "A list. Pick one.");
+});
+
+test("a video laid out by path opens on its first frame with something on it, not the blank page a replay starts on", { timeout: 60_000 }, async () => {
+  const root = workspace();
+  const v = path.join(root, "replay.mp4");
+  // Two seconds of a white page, then the app.
+  const made = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=white:size=640x400:rate=25:duration=2", "-f", "lavfi", "-i", "testsrc=size=640x400:rate=25:duration=4", "-filter_complex", "[0:v][1:v]concat=n=2:v=1[v]", "-map", "[v]", "-pix_fmt", "yuv420p", v]);
+  assert.equal(made.status, 0, String(made.stderr));
+  const { item } = await layOut(root, { title: "A replay", what: "x", media: [{ path: v }] });
+  const poster = path.join(root, "approve", item.id, item.media[0].poster!);
+  const raw = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-i", poster, "-vf", "scale=16:10", "-f", "rawvideo", "-pix_fmt", "gray", "-"]).stdout;
+  const mean = raw.reduce((a, b) => a + b, 0) / raw.length;
+  assert.ok(mean < 230, `the poster is the app, not the white page (mean ${mean.toFixed(0)})`);
 });

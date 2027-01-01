@@ -279,7 +279,7 @@ export const TOPICS: { id: string; name: string; words: string[]; text: string[]
     id: "privacy", name: "Your data", words: ["privacy", "private", "data", "what data", "leaves my machine", "leave my machine", "upload", "cloud", "send anything", "telemetry", "tracking", "security", "safe", "my data", "what happens to my data"],
     text: [
       "Recording, videos, tests, replays and the window all run on your computer. Retake has no account and sends no usage data.",
-      "Logins stay on this computer (the Keychain on a Mac); your agent never sees them, and masked parts of a test never appear in its pictures or video.",
+      "Logins stay on this computer: in the Keychain on a Mac, the keyring on Linux, else in a file only you can read (the sign-in form says which); your agent never sees them, and masked parts of a test never appear in its pictures or video.",
       "What does leave, and only when used: drafts, test suggestions and the checks where Retake looks at a screenshot to judge it send screenshots and page text to the AI model Retake uses. By default that is your own signed-in Claude Code or Codex; another model (Groq, Mistral, or one on your own computer) only if you choose one.",
       "Microsoft's online voices, if you pick one for narration, send the narration text to Microsoft; the local voices send nothing. Retake also downloads its browser and voices once, and checks npm for a newer version once a day.",
       "Share pages open only on this computer. Use test accounts and made-up data: a video is something you may publish.",

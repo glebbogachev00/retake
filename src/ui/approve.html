@@ -240,11 +240,13 @@
      and the caption at the foot, both fixed (2 Jan: a laptop still fitted to a phone's width is too small to read). */
   .viewer.pan { display:block; overflow:auto; padding:64px 0 76px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
   .viewer.pan img { max-width:none; max-height:none; border-radius:0; box-shadow:none; }
-  .viewer.pan .vcap { position:fixed; left:0; right:0; bottom:0; margin:0; padding:12px 16px calc(14px + env(safe-area-inset-bottom)); background:rgba(12,12,10,.94); }
+  .viewer.pan .vcap { position:fixed; left:0; right:0; bottom:0; z-index:2; margin:0; padding:12px 16px calc(14px + env(safe-area-inset-bottom)); background:#0c0c0a; }
+  /* the band Close sits on stays at the top however far the still is dragged */
+  .viewer.pan::before { content:""; position:fixed; left:0; right:0; top:0; height:64px; z-index:1; background:#0c0c0a; }
   .viewer.pan .vcap .n { white-space:nowrap; }
   .viewer.pan .vcap .drag { display:block; margin:4px 0 0; }
   .viewer.pan .vcap .drag[hidden] { display:none; }
-  .viewer.pan .vclose { position:fixed; top:12px; right:12px; min-height:44px; padding:0 18px; font-size:15px; z-index:1; }
+  .viewer.pan .vclose { position:fixed; top:10px; right:12px; min-height:44px; padding:0 18px; font-size:15px; z-index:2; }
   .slcap .full { display:none; flex:none; padding:0; border:0; background:none; color:var(--amber-ink); font:inherit; cursor:pointer; }
   @media (max-width: 760px) { .slcap .full:not([hidden]) { display:inline; } }
 
@@ -265,6 +267,9 @@
   .slide figure { flex:none; height:100%; max-width:100%; min-width:0; display:flex; align-items:center; justify-content:center; border:0; border-radius:0; box-shadow:none; background:none; overflow:visible; }
   .slide figure.page:not(.still) { width:100%; }
   .slide figure a.pic { height:100%; max-width:100%; display:flex; align-items:center; }
+  /* A picture of another shape than the stage is shown whole, on the stage's ground: never cut off (only a page far
+     taller than a screen shows its top). */
+  .slide figure.wide:not(.tall) img, .slide figure.wide video { object-fit:contain !important; object-position:center !important; }
   .slide figure img, .slide figure video, .media.n1 .slide figure img { display:block; height:100%; width:auto; max-width:100%; max-height:none; object-fit:contain; background:none; }
   .slide figure.tall img, .media.n1 .slide figure.tall img { aspect-ratio:var(--ar); object-fit:cover; object-position:top; height:100%; }
   .slide figure iframe { height:100%; }
@@ -272,13 +277,21 @@
   .sl { position:absolute; top:50%; z-index:2; width:44px; height:44px; margin-top:-22px; display:grid; place-items:center; border-radius:50%; border:1px solid var(--line-dark); background:var(--panel); color:var(--ink); font-size:24px; line-height:1; cursor:pointer; box-shadow:var(--shadow-sm); }
   .sl:hover { border-color:var(--ink); }
   .sl:focus-visible { outline:2px solid var(--amber-ink); outline-offset:2px; }
-  .sl.prev { left:14px; } .sl.next { right:14px; }
+  .sl.prev, .sl.next { left:auto; right:auto; }
   .slcap { display:flex; align-items:baseline; gap:12px; padding:10px 2px 0; color:var(--muted); font-size:13.5px; }
   .slcap .sltext { flex:1; min-width:0; display:flex; gap:12px; align-items:baseline; overflow-wrap:anywhere; }
   .slcap .sltext span { flex:1; min-width:0; }
   .slcap a { color:var(--amber-ink); text-decoration:none; white-space:nowrap; }
   .slcount { flex:none; font:500 12px/1.6 var(--mono); letter-spacing:.04em; color:var(--muted); }
-  @media (max-width: 760px) { .sl { width:38px; height:38px; margin-top:-19px; } .sl.prev { left:8px; } .sl.next { right:8px; } }
+  /* The arrows never sit on a picture: beside the stage where the column has room for them (placeArrows), else in
+     the caption row under it, with the count between them (a phone, or a stage as wide as the column). */
+  .slider { position:relative; }
+  .slcap .sltext { order:0; } .slcap .full { order:1; } .slcap .slcount { order:3; } .slcap .sl.prev { order:2; } .slcap .sl.next { order:4; }
+  .slider.row .slcap { flex-wrap:wrap; align-items:center; row-gap:8px; }
+  .slider.row .slcap .sl { position:static; margin:0; width:38px; height:38px; font-size:21px; box-shadow:none; }
+  .slider.row .slcap .sl.prev { order:0; } .slider.row .slcap .slcount { order:1; } .slider.row .slcap .sl.next { order:2; }
+  .slider.row .slcap .full { order:3; margin-left:auto; }
+  .slider.row .slcap .sltext { order:4; flex-basis:100%; }
 
   /* ---------- one column (brand.css): the page starts at the header's left edge ---------- */
   main { box-sizing:border-box; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); max-width:none; padding-left:0; padding-right:0; }
@@ -420,8 +433,9 @@ function mediaHtml(media, cls) {
   const n = media.length, figs = media.map(fig);
   const capOf = h => (/<figcaption>([\s\S]*?)<\/figcaption>/.exec(h) || [])[1] || '';
   return `<div class="slider" data-n="${n}" data-at="0"><div class="stage">${figs.map((h, i) => `<div class="slide${i ? '' : ' on'}" data-i="${i}" data-cap="${esc(capOf(h))}">${h}</div>`).join('')}`
+    + `</div><div class="slcap"><span class="sltext">${capOf(figs[0])}</span><button class="full" type="button"${/class="pic"/.test(figs[0]) ? '' : ' hidden'}>Full size</button>${n > 1 ? `<span class="slcount">1 / ${n}</span>` : ''}`
     + (n > 1 ? `<button class="sl prev" type="button" aria-label="Previous picture"><span aria-hidden="true">‹</span></button><button class="sl next" type="button" aria-label="Next picture"><span aria-hidden="true">›</span></button>` : '')
-    + `</div><div class="slcap"><span class="sltext">${capOf(figs[0])}</span><button class="full" type="button"${/class="pic"/.test(figs[0]) ? '' : ' hidden'}>Full size</button>${n > 1 ? `<span class="slcount">1 / ${n}</span>` : ''}</div></div>`;
+    + `</div></div>`;
   return `<div class="media ${media.length === 1 ? 'n1' : media.length === 2 ? 'n2' : 'many'}${cls ? ' ' + cls : ''}">${media.map(fig).join('')}</div>`;
 }
 
@@ -604,14 +618,22 @@ function decidedHtml() {
     Scrolled to the pictures, that is the stage's own middle, as it always was. */
 function placeArrows() {
   const top = document.querySelector('.rt-top'), bar = document.getElementById('bar');
-  for (const st of app.querySelectorAll('.slider .stage')) {
-    const sl = st.querySelectorAll(':scope > .sl');
-    if (!sl.length) continue;
-    const r = st.getBoundingClientRect(), half = sl[0].offsetHeight / 2 || 22, room = 10;
+  for (const sl of app.querySelectorAll('.slider')) {
+    const st = sl.querySelector('.stage'), arrows = sl.querySelectorAll('.slcap .sl');
+    if (!st || !arrows.length) continue;
+    const r = st.getBoundingClientRect(), o = sl.getBoundingClientRect(), size = 44, gap = 12;
+    // Beside the stage, when the column has room for an arrow and its gap on both sides; else under it.
+    const side = innerWidth > 760 && r.left - o.left >= size + gap && o.right - r.right >= size + gap;
+    sl.classList.toggle('row', !side);
+    if (!side) { for (const b of arrows) { b.style.top = ''; b.style.left = ''; } continue; }
+    const half = size / 2, room = 10;
     const lo = Math.max(r.top, top ? top.getBoundingClientRect().bottom : 0), hi = Math.min(r.bottom, bar ? bar.getBoundingClientRect().top : innerHeight);
     const y = hi - lo >= 2 * (half + room) ? (lo + hi) / 2 - r.top : r.height / 2;
-    const at = Math.round(Math.max(half + room, Math.min(r.height - half - room, y)));
-    for (const b of sl) b.style.top = at + 'px';
+    const at = Math.round(r.top - o.top + Math.max(half + room, Math.min(r.height - half - room, y)));
+    for (const b of arrows) {
+      b.style.top = at + 'px';
+      b.style.left = Math.round(b.classList.contains('prev') ? r.left - o.left - gap - size : r.right - o.left + gap) + 'px';
+    }
   }
 }
 addEventListener('scroll', () => requestAnimationFrame(placeArrows), { passive: true });
@@ -785,7 +807,10 @@ function showPic(i) {
   const a = pics[picAt], cap = (a.closest('figure')?.querySelector('figcaption span')?.textContent || '').trim();
   viewer.classList.remove('pan');
   viewer.querySelector('img').src = a.getAttribute('href');
-  viewer.querySelector('.vcap').innerHTML = esc(cap) + (pics.length > 1 ? `<span class="n">${picAt + 1} / ${pics.length}</span>` : '') + '<span class="n drag" hidden>Drag to see all of it</span>';
+  // Its place is counted as the slider counts it, videos included, so the two never disagree.
+  const slide = a.closest('.slide'), all = slide ? slide.parentElement.querySelectorAll(':scope > .slide').length : pics.length;
+  const at = slide ? Number(slide.dataset.i) + 1 : picAt + 1;
+  viewer.querySelector('.vcap').innerHTML = esc(cap) + (all > 1 ? `<span class="n">${at} / ${all}</span>` : '') + '<span class="n drag" hidden>Drag to see all of it</span>';
   if (viewer.querySelector('img').complete) sizePic();
 }
 function openPic(a) {

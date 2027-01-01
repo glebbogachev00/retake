@@ -75,12 +75,20 @@ function browserShooter(): { shoot: Shooter; close: () => Promise<void> } {
   };
 }
 
-/** A video's first frame, for the page to show until it is played. Null when it cannot be made. */
-function posterOf(video: string, out: string): string | null {
+/** A video's first frame with something on it, for the page to show until it is played: a replay that opens on a
+    blank page (the browser before the app has drawn) would stand in as a white box. Frames a moment apart are tried
+    in order and the first that holds about as much as the fullest of them is kept. Null when none can be made. */
+export function posterOf(video: string, out: string): string | null {
   try {
     const { ffmpegBin } = require_media();
-    const r = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-y", "-ss", "0.3", "-i", video, "-frames:v", "1", "-vf", "scale='min(1440,iw)':-2", "-q:v", "4", out], { timeout: 30_000 });
-    return r.status === 0 && fs.existsSync(out) ? out : null;
+    const at = (t: number, file: string) => spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-y", "-ss", String(t), "-i", video, "-frames:v", "1", "-vf", "scale='min(1440,iw)':-2", "-q:v", "4", file], { timeout: 30_000 }).status === 0 && fs.existsSync(file) && fs.statSync(file).size > 0;
+    const tries = [0.3, 1, 2, 3, 4.5, 6].map((t, i) => ({ t, file: `${out}.${i}.jpg` })).filter((x) => at(x.t, x.file));
+    if (!tries.length) return null;
+    const sizes = tries.map((x) => fs.statSync(x.file).size), most = Math.max(...sizes);
+    const pick = tries[sizes.findIndex((n) => n >= most * 0.6)];
+    fs.renameSync(pick.file, out);
+    for (const x of tries) fs.rmSync(x.file, { force: true });
+    return out;
   } catch { return null; }
 }
 let mediaBin: typeof import("../media-bin.js") | null = null;
@@ -266,6 +274,16 @@ async function claudeReader(): Promise<Reader | null> {
 }
 
 /** Two short lines, as the page shows them: each its own sentence. */
+/** The reading as it is shown: its two sentences, and when that runs long, cut where a sentence ends, else where a
+    word does, with an ellipsis: never mid-word ("…and check the test resu"). */
+export function readingOf(screen: string, wouldDo: string, max = 320): string {
+  const all = [sentence(screen), sentence(wouldDo)].filter(Boolean).join(" ");
+  if (all.length <= max) return all;
+  const cut = all.slice(0, max);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  if (end > max / 2) return cut.slice(0, end + 1);
+  return cut.slice(0, cut.lastIndexOf(" ")).replace(/[\s,;:–—-]+$/, "") + "…";
+}
 const sentence = (s: string) => { const t = s.replace(/\s+/g, " ").trim().replace(/^\d\.\s*/, ""); return t ? t[0].toUpperCase() + t.slice(1).replace(/([^.!?])$/, "$1.") : ""; };
 
 /**
@@ -287,7 +305,7 @@ export async function firstLook(root: string, id: string, o: { read?: Reader } =
     const { readJson } = await import("../ext/judge.js");
     const r = readJson(await read(firstLookPrompt(it.what), images), isReading);
     if (!r) return done({ state: "none", why: "the model gave no reading" });
-    const reading = [sentence(r.screen), sentence(r.would_do)].filter(Boolean).join(" ").slice(0, 320);
+    const reading = readingOf(r.screen, r.would_do);
     return done({ state: "read", reading, unclear: r.contradicts === true });
   } catch (e) {
     return done({ state: "none", why: String((e as Error).message).split("\n")[0].slice(0, 140) });
