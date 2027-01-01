@@ -445,6 +445,21 @@ test("a first-time user can describe one demo and make an honest narration choic
   assert.deepEqual(kept, { name: "example", style: "mobile" }, "Looks right keeps the brand and the chosen shape as the product's routine");
   await p.locator("#onboard-describe").fill("Show how a visitor creates their first project");
   await p.locator("#onboard-next").click();
+  // Samples come from the website the first time. Offline, the box says so in plain words, with Try again,
+  // and the voice is chosen anyway.
+  await p.route("**/voice-samples/edge.mp4*", (r) => r.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
+  await p.locator("[data-voice=edge]").click();
+  await p.locator("#voice-demo-off").waitFor({ state: "visible" });
+  // The browser's own note of the failed request we made fail: expected here, and only here.
+  const offline = errs.findIndex((e) => /status of 503/.test(e));
+  if (offline >= 0) errs.splice(offline, 1);
+  assert.equal(await p.locator("#voice-demo-off p").innerText(), "This sample couldn’t load. Check the internet connection, then try again. You can still choose this voice.");
+  assert.ok(await p.locator("[data-voice=edge]").evaluate((e) => e.classList.contains("selected")), "the voice is chosen even when its sample cannot load");
+  assert.equal(await p.locator("#voice-demo-video").isVisible(), false);
+  await p.unroute("**/voice-samples/edge.mp4*");
+  await p.locator("#voice-demo-retry").click();
+  assert.match(await p.locator("#voice-demo-video").getAttribute("src") || "", /^\/voice-samples\/edge\.mp4\?try=1$/, "Try again asks for it again");
+  assert.equal(await p.locator("#voice-demo-off").isVisible(), false);
   await p.locator("[data-voice=aiden]").click();
   assert.ok(await p.locator("#voice-demo").isVisible(), "the chosen voice should play on the Capture example before commitment");
   assert.match(await p.locator("#voice-demo-video").getAttribute("src") || "", /^\/voice-samples\/aiden\.mp4$/);

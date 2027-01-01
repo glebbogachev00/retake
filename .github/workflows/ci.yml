@@ -41,15 +41,18 @@ jobs:
           npm run site:test:browser
       - run: npm run build
       # A fresh install now starts empty and hands the first manifest to the
-      # onboarding operator. Package the agent contract and the voice previews
-      # that onboarding promises instead of an obsolete starter manifest.
+      # onboarding operator. Package the agent contract, not an obsolete starter
+      # manifest. The voice previews are fetched from the website on first use
+      # (site/voice-samples/), so they stay out of the package.
       - name: the package contains what it promises
         run: |
           npm pack --dry-run 2>&1 | tee /tmp/pack.txt
-          for f in skill/SKILL.md AGENTS.md assets/voice-samples/aiden.mp4 assets/voice-samples/edge.mp4 assets/voice-samples/kokoro.mp4; do
+          for f in skill/SKILL.md AGENTS.md; do
             grep -q "$f" /tmp/pack.txt || { echo "missing from the tarball: $f"; exit 1; }
           done
           ! grep -q "demos/example.yaml" /tmp/pack.txt
+          ! grep -q "voice-samples" /tmp/pack.txt
+          ls site/voice-samples/aiden-*.mp4 site/voice-samples/edge-*.mp4 site/voice-samples/kokoro-*.mp4
       - name: retake init leaves a workspace ready for onboarding
         run: |
           d=$(mktemp -d); cd "$d"

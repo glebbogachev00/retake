@@ -376,6 +376,9 @@
   .voice-demo.show { display:block; }
   .voice-demo video { display:block; width:100%; aspect-ratio:16/9; border-radius:10px; background:#000; }
   .voice-demo small { display:block; margin:7px 2px 0; color:var(--muted); font-size:12px; }
+  .voice-demo-off { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; aspect-ratio:16/9; padding:24px; border-radius:10px; background:var(--paper); text-align:center; }
+  .voice-demo-off[hidden] { display:none; }
+  .voice-demo-off p { margin:0; max-width:34ch; line-height:1.5; }
   .voice-consent { display:none; margin-top:12px; padding:12px 14px; border:1px solid var(--rule); border-radius:12px; background:var(--paper); color:var(--muted); font-size:12.5px; text-align:left; }
   .voice-consent.show { display:flex; gap:9px; align-items:flex-start; }
   .voice-consent input { margin-top:3px; accent-color:var(--ink); }
@@ -687,7 +690,7 @@
               <span class="vicon" aria-hidden="true">K</span><b>Kokoro</b><small>Local and light: about 0.9 GB once, many voices. Runs on your Mac, so your script never leaves it.</small><span class="tag">Tap to hear</span>
             </button>
           </div>
-          <div class="voice-demo" id="voice-demo"><video id="voice-demo-video" controls playsinline preload="metadata"></video><small id="voice-demo-label"></small></div>
+          <div class="voice-demo" id="voice-demo"><video id="voice-demo-video" controls playsinline preload="metadata"></video><div class="voice-demo-off" id="voice-demo-off" hidden><p></p><button class="btn" type="button" id="voice-demo-retry">Try again</button></div><small id="voice-demo-label"></small></div>
           <label class="voice-consent" id="voice-consent"><input type="checkbox" /><span id="voice-consent-copy"></span></label>
         </div>
 
@@ -898,6 +901,24 @@ function showOnboarding() {
     if (onboardingStep === 5) setTimeout(() => $('onboard-submit').click(), 60);
   }
 }
+// A sample comes from the website the first time it is played. When it cannot, the
+// box says so in its place, with Try again; the voice is chosen either way.
+let sampleTries = 0;
+function playSample(sample, voice, again) {
+  const video = $('voice-demo-video'), off = $('voice-demo-off');
+  off.hidden = true; video.style.display = '';
+  video.onerror = () => {
+    if (!video.getAttribute('src')) return;
+    video.pause(); video.style.display = 'none';
+    off.querySelector('p').textContent = VOICE_SAMPLE_OFFLINE;
+    off.hidden = false;
+  };
+  video.src = `/voice-samples/${sample}.mp4` + (again ? `?try=${++sampleTries}` : '');
+  $('voice-demo-label').textContent = `${VOICE_NAMES[voice]} on the same Capture demo`;
+  $('voice-demo').classList.add('show');
+  video.play().catch(() => {});
+}
+const VOICE_SAMPLE_OFFLINE = 'This sample couldn’t load. Check the internet connection, then try again. You can still choose this voice.';
 // The wizard's own controls, wired again whenever its card is put back for another demo.
 function wireOnboarding() {
 for (const card of document.querySelectorAll('[data-voice]')) card.onclick = () => {
@@ -913,11 +934,9 @@ for (const card of document.querySelectorAll('[data-voice]')) card.onclick = () 
     video.removeAttribute('src');
     return;
   }
-  video.src = `/voice-samples/${sample}.mp4`;
-  $('voice-demo-label').textContent = `${VOICE_NAMES[card.dataset.voice]} on the same Capture demo`;
-  demo.classList.add('show');
-  video.play().catch(() => {});
+  playSample(sample, card.dataset.voice);
 };
+$('voice-demo-retry').onclick = () => { const c = document.querySelector('[data-voice].selected[data-sample]'); if (c) playSample(c.dataset.sample, c.dataset.voice, true); };
 $('onboard-url').oninput = (e) => { onboardingState.url = e.target.value; onboardingState.app = ''; renderOnboarding(); };
 $('onboard-describe').oninput = (e) => { onboardingState.describe = e.target.value; renderOnboarding(); };
 $('voice-consent').querySelector('input').onchange = (e) => { onboardingState.consent = e.target.checked; renderOnboarding(); };

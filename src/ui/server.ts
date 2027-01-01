@@ -59,6 +59,7 @@ import { STYLES, VOICES, RoutineSchema, environmentFor, readRoutines, rememberNa
 import { loadEnvSpec } from "../recording-env.js";
 import { describeSchedule, readSchedule, scheduleLoaded } from "../schedule.js";
 import { synthesize, voiceCachePath, LOCAL_VOICE, localModelReady } from "../voice.js";
+import { SAMPLE_OFFLINE, SampleError, voiceSample as fetchSample, type SampleName } from "../voice-samples.js";
 import type { watchRoutes } from "./watch-routes.js";
 import { prototypeRoutes } from "./prototype-tab.js";
 import { approveRoutes } from "./approve-routes.js";
@@ -733,8 +734,10 @@ export function serve(port: number) {
       }
       const voiceSample = /^\/voice-samples\/(edge|aiden|kokoro)\.mp4$/.exec(p);
       if (voiceSample && (req.method === "GET" || req.method === "HEAD")) {
-        const f = path.join(PKG_ROOT, "assets", "voice-samples", `${voiceSample[1]}.mp4`);
-        if (!fs.existsSync(f)) return json(res, 404, { error: "voice sample not found" });
+        // Not in the package: the first press fetches it from the website, checked, and keeps it.
+        let f: string;
+        try { f = await fetchSample(voiceSample[1] as SampleName); }
+        catch (e) { return json(res, 503, { error: e instanceof SampleError ? e.message : SAMPLE_OFFLINE }); }
         res.writeHead(200, { "content-type": "video/mp4", "content-length": fs.statSync(f).size, "cache-control": "public, max-age=86400" });
         if (req.method === "HEAD") return res.end();
         return stream(f, res);
@@ -902,10 +905,11 @@ export function serve(port: number) {
         const id = voiceId(voice);
         // A local voice is never downloaded just to be previewed (and Aiden is
         // ~30s to speak even when present, which would hold this whole window
-        // up): play the sample that ships with Retake instead.
+        // up): play its recorded sample instead, fetched from the website the first time.
         if (LOCAL_VOICE.test(id) && (id.startsWith("qwen:") || !localModelReady(id))) {
-          const f = path.join(PKG_ROOT, "assets", "voice-samples", id.startsWith("qwen:") ? "aiden.mp4" : "kokoro.mp4");
-          if (!fs.existsSync(f)) return json(res, 404, { error: "no sample for this voice yet" });
+          let f: string;
+          try { f = await fetchSample(id.startsWith("qwen:") ? "aiden" : "kokoro"); }
+          catch (e) { return json(res, 503, { error: e instanceof SampleError ? e.message : SAMPLE_OFFLINE }); }
           res.writeHead(200, { "content-type": "video/mp4", "content-length": fs.statSync(f).size, "cache-control": "no-store" });
           return stream(f, res);
         }
