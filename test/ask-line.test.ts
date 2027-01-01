@@ -51,7 +51,7 @@ test("each prompt leads the agent to the right area and its first tool (src/guid
     test: "Test larkspur.test with Retake: suggest the flows to check and let me pick.",
     start: "Find how Larkspur starts in ~/larkspur and tell Retake how to start it for its tests.",
     vandal: "Run Retake's Vandal on Larkspur and show me the receipt.",
-    prototype: "Use Retake Prototype: make three working versions of a screen of my app (minimal, balanced and maximal), each with every control working, and write its prototype file in prototype/. The screen: ",
+    prototype: "Make three working versions of a screen of my app with Retake Prototype: minimal, balanced and maximal. The screen: ",
   });
   const area = (id: string) => AREAS.find((a) => a.id === id)!;
   const lands = (prompt: string, id: string, tool: string) => {

@@ -37,7 +37,7 @@
     if (!S) {
       return { ...base, phase: 'idle', headline: `Let Vandal loose on ${name}.`,
         line: 'It does what people really do: presses twice, reloads, goes Back, types 540 characters. It keeps only what breaks.',
-        small: 'Only on this computer or a test space. Never a test that e-mails real people.',
+        small: 'Only on this computer or a test space. Never a test that e\u2011mails real people.',
         move: base.busy ? { kind: 'wait', words: 'Vandal is loose on another project' } : { kind: 'start', words: 'Let Vandal loose' } };
     }
     const attempts = S.attempts || [];

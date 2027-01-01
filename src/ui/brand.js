@@ -283,9 +283,9 @@ window.retakeAsk = (function () {
     /** Vandal. */
     vandal: (project) => `Run Retake's Vandal on ${project || 'my app'} and show me the receipt.`,
     /** Prototype's New prototype: the person finishes the sentence in the agent. */
-    prototype: () => 'Use Retake Prototype: make three working versions of a screen of my app (minimal, balanced and maximal), each with every control working, and write its prototype file in prototype/. The screen: ',
+    prototype: () => 'Make three working versions of a screen of my app with Retake Prototype: minimal, balanced and maximal. The screen: ',
   };
-  const html = (words, o = {}) => `<p class="rt-ask${o.cls ? ' ' + esc(o.cls) : ''}"${o.id ? ` id="${esc(o.id)}"` : ''}><span class="rt-ask-lead">${esc(o.lead || 'Or ask your coding agent:')}</span> <code class="rt-ask-words">${esc(words)}</code> <button type="button" class="rt-ask-copy">Copy</button></p>`;
+  const html = (words, o = {}) => `<p class="rt-ask${o.cls ? ' ' + esc(o.cls) : ''}"${o.id ? ` id="${esc(o.id)}"` : ''}><span class="rt-ask-lead">${esc(o.lead || 'Or ask your coding agent:')}</span> <span class="rt-ask-pair"><code class="rt-ask-words">${esc(words)}</code> <button type="button" class="rt-ask-copy">Copy</button></span></p>`;
   const set = (line, words) => {
     const c = line && line.querySelector('.rt-ask-words');
     if (!c || c.textContent === words) return;

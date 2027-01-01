@@ -30,7 +30,7 @@
   .ohead > div { flex:1; min-width:0; }
   h1 { font-size:40px; line-height:1.1; letter-spacing:-.035em; font-weight:680; }
   .sub { margin-top:10px; font-size:17px; color:var(--muted); }
-  .ask { margin:-12px 0 28px; max-width:760px; }
+  .ask { margin:-12px 0 28px; max-width:600px; }
   .ask .rt-ask { margin:0; }
   .openGrid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:22px; }
   .card { display:flex; flex-direction:column; gap:16px; padding:14px; border:1px solid var(--line-dark); border-radius:16px; background:var(--panel); min-width:0; }
@@ -255,7 +255,7 @@
   html .card .name, html .keptCard .name { font-family:var(--mono); text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
 
   /* a centred top, as on every page with one (1 Jan): the count, its line and New prototype; the cards stay as they are */
-  @media (min-width: 761px) { #overview .ohead { align-items:center; text-align:center; } #overview .ohead .sub { text-wrap:balance; } .hubFoot, .earlier { text-align:center; } }
+  @media (min-width: 761px) { #overview .ask { margin-inline:auto; text-align:center; text-wrap:balance; } #overview .ohead { align-items:center; text-align:center; } #overview .ohead .sub { text-wrap:balance; } .hubFoot, .earlier { text-align:center; } }
 </style>
 </head>
 <body>

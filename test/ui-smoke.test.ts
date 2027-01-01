@@ -260,9 +260,11 @@ test("Show: while a demo records, the ring leaves New demo; the agent's line fol
     await p.route("**/api/running", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ running: [{ demo: "example", phase: "recording", step: 2, of: 5, label: "Open the page" }] }) }));
     await p.waitForFunction(() => document.getElementById("newDemo")!.classList.contains("calm"), null, { timeout: 6000 });
     assert.equal(await p.locator("#newDemo").evaluate((e) => getComputedStyle(e).boxShadow), "none", "no amber ring while something records");
+    assert.equal(await p.textContent("#vidState"), "Last take", "the take under it is the one before: never \"Recording complete\" beside a recording going on");
     await p.unroute("**/api/running");
     await p.route("**/api/running", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ running: [] }) }));
     await p.waitForFunction(() => !document.getElementById("newDemo")!.classList.contains("calm"), null, { timeout: 6000 });
+    assert.equal(await p.textContent("#vidState"), "Recording complete", "its own words again once nothing records");
     // New demo: the agent's way in, quietly under the card, with the address once it is typed.
     await p.locator("#newDemo").click();
     assert.equal(await p.locator("#newDemo").evaluate((e) => getComputedStyle(e).boxShadow), "none", "the wizard open: its Continue is the one move, not New demo");
