@@ -330,7 +330,7 @@
   .home .tcard video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center top; background:var(--paper); }
   .home .tcard .tbody { display:flex; flex-direction:column; gap:4px; flex:1; min-width:0; padding:0 2px 2px; }
   .home .tcard .tt { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .home .tcard .tab { font-size:var(--small); color:var(--muted); line-height:1.4; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; min-height:1.4em; }
+  .home .tcard .tab { font-size:var(--small); color:var(--muted); line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:2.8em; }
   .home .tcard .tab:empty { display:none; }
   .home .tcard .tmeta { display:flex; align-items:baseline; gap:8px; margin-top:auto; padding-top:4px; font-size:var(--small); color:var(--muted); min-width:0; }
   .home .tcard .tmeta .m { font-size:var(--small); color:var(--muted); }
@@ -2790,7 +2790,7 @@ async function runPage() {
       const ms = video.currentTime * 1000; let s = null; for (const y of steps) if (y.t <= ms + 1) s = y;
       if (s && folded.includes(s)) s = folded[0];
       const cap = $('runcap');
-      if (cap) { const done = s && s.tEnd != null && ms >= s.tEnd - 1; const w = !s ? '' : folded.includes(s) ? 'Signing in' : !done && said(s) !== stepWords(s.intent) ? `Checking that ${said(s).replace(/^[A-Z](?![A-Z])/, c => c.toLowerCase())}` : `${said(s)}${done ? (s.result === 'fail' ? ' · broke' : ' ✓') : ''}`; if (cap.textContent !== w) cap.textContent = w; }
+      if (cap) { const done = s && s.tEnd != null && ms >= s.tEnd - 1; const w = !s ? '' : folded.includes(s) ? 'Signing in' : !done && said(s) !== stepWords(s.intent) ? `${stepWords(s.intent)}, expecting ${said(s).replace(/^[A-Z](?![A-Z])/, c => c.toLowerCase())}` : `${said(s)}${done ? (s.result === 'fail' ? ' · broke' : ' ✓') : ''}`; if (cap.textContent !== w) cap.textContent = w; }
       $('rsteps').querySelectorAll('.row.step').forEach(r => {
         r.classList.toggle('playing', !!s && +r.dataset.n === s.n);
         r.classList.toggle('ahead', r.dataset.end != null && video.currentTime < Number(r.dataset.end) - 0.1 && !video.ended);

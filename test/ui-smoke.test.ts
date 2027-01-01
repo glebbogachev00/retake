@@ -200,7 +200,7 @@ test("a demo's screen: the recording first, Edit and Download beside it, the opt
     const marks = await p.locator("#checkMarks").innerText();
     assert.match(marks, /looked right ✓/);
     assert.match(marks, /every frame/);
-    assert.match(marks, /not run: adds up/);
+    assert.match(marks, /optional, not run yet: adds up/);
     assert.doesNotMatch(marks, /\b(verify|sweep|sense|fixed)\b/);
     assert.ok(await p.locator("#stills").isHidden(), "the frames are behind Edit");
     await p.locator("#review summary").click();

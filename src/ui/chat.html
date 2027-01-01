@@ -365,7 +365,8 @@
   .ob-actions button:disabled { opacity:.42; cursor:not-allowed; }
   .voice-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .voice-card { min-height:126px; text-align:left; border:1px solid var(--rule2); border-radius:15px; padding:16px; background:var(--panel); cursor:pointer; transition:border-color .12s, box-shadow .12s, transform .12s; }
-  .voice-card:hover { border-color:var(--ink); transform:translateY(-1px); }
+  /* hover is a light fill, never the dark edge of a choice: only the chosen card looks chosen */
+  .voice-card:hover { background:color-mix(in srgb, var(--ink) 3.5%, var(--panel)); transform:translateY(-1px); }
   .voice-card.selected { border-color:var(--ink); box-shadow:0 0 0 3px var(--amber); }
   .voice-card .vicon { display:inline-grid; place-items:center; width:28px; height:28px; margin-bottom:10px; border-radius:9px; background:var(--paper); color:var(--ink); font:600 15px/1 ui-monospace,Menlo,monospace; }
   .voice-card b, .voice-card small { display:block; }
@@ -439,7 +440,7 @@
     .ob-lead { margin-bottom:20px; }
     .voice-grid { grid-template-columns:1fr; }
     .voice-card { min-height:0; padding:14px; }
-    .ob-actions { position:sticky; bottom:0; padding-top:10px; background:linear-gradient(transparent,var(--card) 24%); }
+    .ob-actions { position:sticky; bottom:0; padding:10px 0 4px; background:var(--card); box-shadow:0 -14px 14px -14px rgba(24,28,24,.22); }
   }
   /* The routine panel. These settings decided what every recording looked and
      sounded like while living only in a JSON file and an agent's tool call —
@@ -1097,7 +1098,7 @@ function finishOnboardingOperator(data) {
   }
   if (data?.signIn) {
     const agent = data.signIn === 'codex' ? 'Codex' : 'Claude Code';
-    card.innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">↻</div><h2>Sign in to ${agent}</h2><p class="ob-lead">Your first draft is made by ${agent}, and it isn’t signed in on this Mac. Sign in on its own page — Retake never sees your password — and the draft starts again.</p><p class="ob-operator-status" data-signin-status></p><button class="ob-retry" data-signin type="button">Sign in to ${agent}</button><p><button class="linkish" data-signin-back type="button">Back</button></p></div>`;
+    card.innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">↻</div><h2>${agent} isn’t signed in yet</h2><p class="ob-lead">Your first draft is made by ${agent}, and it isn’t signed in on this Mac. Sign in on its own page — Retake never sees your password — and the draft starts again.</p><p class="ob-operator-status" data-signin-status></p><button class="ob-retry" data-signin type="button">Sign in to ${agent}</button><p><button class="linkish" data-signin-back type="button">Back</button></p></div>`;
     // A way out: back to what was being made, every answer kept.
     card.querySelector('[data-signin-back]').onclick = () => retry(false);
     const btn = card.querySelector('[data-signin]');
@@ -1677,7 +1678,7 @@ function drawChecked(checks, take) {
   $('checkMarks').innerHTML = ran.map(([key, label, title]) => {
     const r = checks[key], mark = r.ok === false ? '✗' : r.ok === true ? '✓' : '';
     return `<span class="${r.ok === false ? 'bad' : 'ran'}" title="${esc(title)}">${label}${mark ? ` <b>${mark}</b>` : ''}</span>`;
-  }).join('') + (not.length ? `<span class="none">not run: ${not.map(([, label]) => label).join(', ')}</span>` : '');
+  }).join('') + (not.length ? `<span class="none">optional, not run yet: ${not.map(([, label]) => label).join(', ')}</span>` : '');
   box.innerHTML = CHECKS.map(([key, label, title]) => {
     const r = checks && checks[key];
     if (!r) return `<span class="c none" title="${esc(title)} — not run on this take. Optional; the recording is complete without it.">${label} <b>—</b></span>`;
