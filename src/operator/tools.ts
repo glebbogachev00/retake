@@ -40,7 +40,7 @@ import { describePlan, describeTrials, planDestroy, refuseToRun, tryCandidates }
 import { applyToManifest, describe as describeRoutine, environmentFor, manifestFor, pick as pickRoutine, readRoutines } from "../routine.js";
 import { scout, draftManifest, suggestIdeas, pickProvider, loadDotenv, EDIT_SHAPES, type Edit } from "../describe.js";
 import { digest } from "../digest.js";
-import { buildShare, describeComments, ensureShareServer, shareReport, shareRoot, shareUrl } from "../share.js";
+import { buildShare, describeComments, ensureShareServer, ensureShareServerOnItsOwn, shareReport, shareRoot, shareUrl } from "../share.js";
 import { startApp as reallyStartApp, listeningPorts as ports, waitForUrl as waitUrl } from "../appserver.js";
 import { applyEdits, receiptsFor } from "../edits.js";
 import { SECRET_NAME, missingSecrets, readEnvFile } from "../env.js";
@@ -1181,7 +1181,7 @@ let SHARE_SERVER: Promise<number> | null = null;
 server.registerTool("share", { description: "Makes ONE shareable page of finished demo videos (for Watch runs, `watch_share`): the videos in watching order, one at a time with a Next button, each with its notes, its scenes and whether every step worked. Use it when the person asks for a share link, a link for a client, a link to send someone, or to send several takes together — after the takes are rendered and they have watched them. Pass the demos in watching order. A sentence the video cannot say (what this take proves, what to look for) goes in the manifest's top-level or scene `notes:` first: page only, no re-render. Returns the link, which opens on this Mac only: tell the person exactly what the result says about reaching it from elsewhere, and never call it public or client-ready. The page holds only the videos, posters and notes.", inputSchema: { demos: z.array(z.string()).min(1).describe("demo names, in watching order"), name: z.string().optional().describe("the share's name and address; default: the first demo's"), title: z.string().optional().describe("the page heading; default: the demo's title, or \"N recordings\""), by: z.string().optional().describe("adds \"Shared with you by …\" — only if the person asked for it") }, annotations: RETAKE_WRITE }, async ({ demos, name, title, by }) => {
   try {
     const s = buildShare({ outRoot: OUT, demosDir: DEMOS, demos, name, title, by });
-    SHARE_SERVER ??= ensureShareServer(shareRoot(OUT)).catch((e) => { SHARE_SERVER = null; throw e; });
+    SHARE_SERVER ??= (process.env.NODE_TEST_CONTEXT ? ensureShareServer(shareRoot(OUT)) : ensureShareServerOnItsOwn(OUT, ROOT)).catch((e) => { SHARE_SERVER = null; throw e; });
     const port = await SHARE_SERVER;
     return text(shareReport(s, shareUrl(s.name, port), port).join("\n"));
   } catch (e) {
@@ -1198,7 +1198,7 @@ server.registerTool("watch_share", { description: "Makes ONE page to send someon
     }
     const { buildWatchShare, watchShareReport } = await import("../watch/share.js");
     const s = buildWatchShare({ root: ROOT, outRoot: OUT, what, notes: notes === true, name, by });
-    SHARE_SERVER ??= ensureShareServer(shareRoot(OUT)).catch((e) => { SHARE_SERVER = null; throw e; });
+    SHARE_SERVER ??= (process.env.NODE_TEST_CONTEXT ? ensureShareServer(shareRoot(OUT)) : ensureShareServerOnItsOwn(OUT, ROOT)).catch((e) => { SHARE_SERVER = null; throw e; });
     const port = await SHARE_SERVER;
     return text(watchShareReport(s, shareUrl(s.name, port), port, { notes: notes === true }).join("\n"));
   } catch (e) {

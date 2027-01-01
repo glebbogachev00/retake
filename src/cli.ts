@@ -1474,6 +1474,24 @@ function cleanRaw(outDir: string, take: Take, finalMp4?: string) {
 
 const DEMOS_DIR = () => path.resolve("demos");
 
+/** Serve the share pages so they outlive this command: in a terminal, here until Ctrl-C; under an agent (no
+    terminal), on their own, so the link the agent gives still opens after its session ends. True when they are
+    being served on their own. */
+async function serveSharesHere(outRoot: string, port: number): Promise<boolean> {
+  fs.mkdirSync(shareRoot(outRoot), { recursive: true });
+  if (process.stdout.isTTY || process.env.NODE_TEST_CONTEXT || process.env.RETAKE_SHARE_FOREGROUND) { await serveShares(shareRoot(outRoot), port); return false; }
+  const { spawn } = await import("node:child_process");
+  const logFile = path.join(process.cwd(), ".retake", "shares.log");
+  fs.mkdirSync(path.dirname(logFile), { recursive: true });
+  const fd = fs.openSync(logFile, "a");
+  const cli = entry("cli");
+  const child = spawn(cli.command, [...cli.args, "demo", "share", "--serve", "--port", String(port), "-o", outRoot], { cwd: process.cwd(), env: { ...process.env, RETAKE_SHARE_FOREGROUND: "1" }, stdio: ["ignore", fd, fd], detached: true });
+  child.unref(); fs.closeSync(fd);
+  for (let i = 0; i < 50 && !(await shareServerUp(port)); i++) await new Promise((ok) => setTimeout(ok, 200));
+  if (!(await shareServerUp(port))) throw new Error(`the share pages did not start on port ${port} (see ${logFile})`);
+  return true;
+}
+
 /* ───────────────────────── the recording environment ────────────────────────
    Six takes in one session were lost to the environment, not the recorder.
    Declaring it is cheap; discovering it from a frame is not. */
@@ -2143,9 +2161,8 @@ program
     }
     if (opts.serve) {
       if (await shareServerUp(port)) { say(`· shares are already being served on port ${port}`); return; }
-      fs.mkdirSync(shareRoot(outRoot), { recursive: true });
-      await serveShares(shareRoot(outRoot), port);
-      say(`▶ serving ${path.relative(process.cwd(), shareRoot(outRoot))} on http://localhost:${port}/<share>/ — Ctrl-C to stop`);
+      const own = await serveSharesHere(outRoot, port);
+      say(own ? `▶ serving ${path.relative(process.cwd(), shareRoot(outRoot)) || shareRoot(outRoot)} on http://localhost:${port}/<share>/, on its own: it keeps running after this` : `▶ serving ${path.relative(process.cwd(), shareRoot(outRoot))} on http://localhost:${port}/<share>/ — Ctrl-C to stop`);
     }
   });
 
@@ -2398,8 +2415,8 @@ watchCmd
       for (const l of fixShareReport(s, { notes: opts.notes })) say(l);
       if (opts.serve) {
         if (await shareServerUp(port)) { say(`· shares are already being served on port ${port}: ${shareUrl(s.name, port)}`); return; }
-        await serveShares(shareRoot(outRoot), port);
-        say(`▶ on this Mac only: ${shareUrl(s.name, port)} — Ctrl-C to stop`);
+        const own = await serveSharesHere(outRoot, port);
+        say(`▶ on this Mac only: ${shareUrl(s.name, port)}${own ? ", served on its own: it keeps running after this" : " — Ctrl-C to stop"}`);
       }
       return;
     }
@@ -2407,8 +2424,8 @@ watchCmd
     for (const l of watchShareReport(s, shareUrl(s.name, port), port, { notes: opts.notes })) say(l);
     if (opts.serve) {
       if (await shareServerUp(port)) { say(`· shares are already being served on port ${port}`); return; }
-      await serveShares(shareRoot(outRoot), port);
-      say(`▶ serving ${path.relative(process.cwd(), shareRoot(outRoot))} on http://localhost:${port}/<share>/ — Ctrl-C to stop`);
+      const own = await serveSharesHere(outRoot, port);
+      say(own ? `▶ serving on http://localhost:${port}/<share>/, on its own: it keeps running after this` : `▶ serving ${path.relative(process.cwd(), shareRoot(outRoot))} on http://localhost:${port}/<share>/ — Ctrl-C to stop`);
     } else if (!(await shareServerUp(port))) say(`  Nothing is serving it yet: retake watch share ${what} --serve${port === SHARE_PORT ? "" : ` --port ${port}`}`);
   });
 

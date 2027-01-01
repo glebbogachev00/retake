@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { loadManifest } from "./manifest.js";
 import { videoDuration } from "./media-bin.js";
 import type { Take } from "./record.js";
@@ -201,6 +201,25 @@ export async function ensureShareServer(root: string): Promise<number> {
     try { await serveShares(root, port); return port; } catch { /* taken: try the next */ }
   }
   throw new Error(`ports ${SHARE_PORT}-${SHARE_PORT + 9} are all taken; run \`retake demo share --serve --port <free port>\` yourself`);
+}
+
+/** The same, but a new server is started on its own (detached), so the link outlives the process that asked:
+    an agent's MCP server ends with its session. `outRoot` is the output root the shares are kept under. */
+export async function ensureShareServerOnItsOwn(outRoot: string, cwd: string): Promise<number> {
+  const { entry } = await import("./paths.js");
+  const { portFree } = await import("./window-link.js");
+  for (let port = SHARE_PORT; port < SHARE_PORT + 10; port++) {
+    if (await shareServerUp(port)) return port;
+    if (!(await portFree(port))) continue;
+    const logFile = path.join(cwd, ".retake", "shares.log");
+    fs.mkdirSync(path.dirname(logFile), { recursive: true });
+    const fd = fs.openSync(logFile, "a");
+    const cli = entry("cli");
+    const child = spawn(cli.command, [...cli.args, "demo", "share", "--serve", "--port", String(port), "-o", outRoot], { cwd, env: { ...process.env, RETAKE_SHARE_FOREGROUND: "1" }, stdio: ["ignore", fd, fd], detached: true });
+    child.unref(); fs.closeSync(fd);
+    for (let i = 0; i < 50; i++) { if (await shareServerUp(port)) return port; await new Promise((ok) => setTimeout(ok, 200)); }
+  }
+  return ensureShareServer(shareRoot(outRoot));
 }
 
 export const shareUrl = (name: string, port = SHARE_PORT) => `http://localhost:${port}/${name}/`;
