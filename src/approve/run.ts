@@ -118,12 +118,52 @@ function markScript(): string {
 })()`;
 }
 
-/** Where the arrow rests before the run and after it, low in the right-hand corner, so it is seen coming in to what it
-    presses and leaves what changed readable at the end. An invisible spot Retake puts in the page. */
+/** Where the arrow rests before the run and after it: an invisible spot Retake puts in the page and moves. Before,
+    a short way off the first thing pressed, so its travel there shows; after, just beside the last thing pressed, clear
+    of what changed, so the pressed thing reads again and the pointer never goes back the way it came. */
 const REST = "#retake-rest";
-const REST_SCRIPT = `(() => { if (document.getElementById('retake-rest')) return; const d = document.createElement('div'); d.id = 'retake-rest';
-  d.style.cssText = 'position:fixed;right:64px;top:82%;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
-  document.documentElement.append(d); })()`;
+const restScript = (x: number, y: number) => `(() => { let d = document.getElementById('retake-rest');
+  if (!d) { d = document.createElement('div'); d.id = 'retake-rest'; document.documentElement.append(d); }
+  d.style.cssText = 'position:fixed;left:${Math.round(x) - 1}px;top:${Math.round(y) - 1}px;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1'; })()`;
+
+type Box = { x: number; y: number; width: number; height: number };
+/** The arrow's own size on the page, from its tip: what must stay clear of what changed. */
+const ARROW = { w: 24, h: 34 };
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+
+/** Where the arrow starts: down and to the right of the first thing pressed, inside the window. */
+export function startRest(first: Box | null, W: number, H: number): { x: number; y: number } {
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  if (!first) return { x: Math.round(W * 0.6), y: Math.round(H * 0.55) };
+  return { x: clamp(first.x + first.width / 2 + 160, 40, W - 60), y: clamp(first.y + first.height / 2 + 110, H * 0.15, H * 0.8) };
+}
+
+/** Where the arrow ends: just above, right of, left of or below the last thing pressed, the first of those whose arrow
+    stays clear of it and of what changed (`show`) and inside the window; null when none does (it stays put). */
+export function endRest(last: Box, show: Box | null, W: number, H: number): { x: number; y: number } | null {
+  const gap = 8, cx = last.x + last.width / 2, cy = last.y + last.height / 2;
+  const spots = [
+    { x: cx, y: last.y - ARROW.h - gap },
+    { x: last.x + last.width + gap, y: cy - ARROW.h / 2 },
+    { x: last.x - ARROW.w - gap, y: cy - ARROW.h / 2 },
+    { x: cx, y: last.y + last.height + gap },
+  ];
+  const room = show ? { x: show.x - 10, y: show.y - 10, width: show.width + 20, height: show.height + 20 } : null;
+  for (const p of spots) {
+    const body = { x: p.x, y: p.y, width: ARROW.w, height: ARROW.h };
+    if (p.x < 8 || p.y < H * 0.13 || p.x + ARROW.w > W - 8 || p.y + ARROW.h > H * 0.87) continue;
+    if (overlaps(body, last) || (room && overlaps(body, room))) continue;
+    return { x: Math.round(p.x), y: Math.round(p.y) };
+  }
+  return null;
+}
+
+/** The selector a step acts on, when it acts on one. */
+const targetOf = (st: Step): string | null => {
+  if ((st.action === "click" || st.action === "type" || st.action === "fill" || st.action === "hover" || st.action === "select" || st.action === "upload") && st.selector) return st.selector;
+  if ((st.action === "click" || st.action === "hover") && typeof st.at === "string") return st.at;
+  return null;
+};
 
 /** One change over the whole page, taken away two frames later. */
 const REPAINT = `new Promise((done) => { const d = document.createElement('div');
@@ -230,7 +270,21 @@ export const recordRun: Runner = async (_root, run, dir) => {
         // something on the page changes (seen: two seconds of a small page on grey). One change over all of it,
         // before the arrow's first rest, and the video starts after that rest.
         if (i === 0) await page.evaluate(REPAINT).catch(() => {});
-        if (i === 0 || i === plan.rest) await page.evaluate(REST_SCRIPT);
+        const vp = page.viewportSize() ?? { width: run.width, height: run.height };
+        const box = async (sel: string | null) => (sel ? await page.locator(sel).first().boundingBox({ timeout: 2000 }).catch(() => null) : null);
+        if (i === 0) {
+          const first = run.steps.map(targetOf).find(Boolean) ?? null;
+          const p = startRest(await box(first), vp.width, vp.height);
+          await page.evaluate(restScript(p.x, p.y));
+        }
+        if (i === plan.rest) {
+          const lastSel = [...run.steps].reverse().map(targetOf).find(Boolean) ?? null;
+          const last = await box(lastSel);
+          // Nowhere clear beside it: the arrow stays where it is (the spot is put under it). Nothing pressed on this
+          // page (it went to another): where an arrow starts.
+          const p = last ? endRest(last, run.show ? await box(run.show) : null, vp.width, vp.height) ?? { x: last.x + last.width / 2, y: last.y + last.height / 2 } : startRest(null, vp.width, vp.height);
+          await page.evaluate(restScript(p.x, p.y));
+        }
         if (i !== plan.mark) return;
         const it = page.locator(run.show!).first();
         await it.waitFor({ state: "visible", timeout: STEP_TIMEOUT_MS });
@@ -254,11 +308,11 @@ export const recordRun: Runner = async (_root, run, dir) => {
   return { video, poster: p.status === 0 && fs.existsSync(poster) ? poster : null, title, seconds: Math.round(seconds * 10) / 10 };
 };
 
-/** The run's caption: the agent's, else where it ran, always saying it is the run. */
+/** The run's caption: the agent's, else where it ran, always saying it is a recording of the run. */
 export function runCaption(caption: string | undefined, made: MadeRun, run: CheckedRun): string {
   const c = caption?.trim();
-  if (c) return /^the run\b/i.test(c) ? c : `The run: ${c}`;
+  if (c) return /^(the |recorded )?run\b/i.test(c) ? c : `Recorded run: ${c}`;
   let host = run.url;
   try { host = new URL(run.url).host; } catch { /* as given */ }
-  return `The run: ${made.title || host}, on ${run.width < 600 ? "a phone" : "a laptop"}`;
+  return `Recorded run: ${made.title || host}, on ${run.width < 600 ? "a phone" : "a laptop"}`;
 }

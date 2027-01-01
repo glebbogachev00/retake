@@ -69,7 +69,7 @@ check, under **See it**), and what fails goes back to the agent (`approvals`), n
    `scroll`, `keyboard`, `wait`; never `evaluate` or `stub`: a run shows what a person does to the app as it is).
    `show` is a selector for where the change lands: at the end it gets Retake's green change outline, the same room
    on every side, and the last frame holds 1.5 s. A run is at most 12 steps and 25 seconds, one per item, 1440 × 900
-   by default (390 × 844 for a phone, at twice the pixels). Its caption starts "The run:". A run that fails (a step
+   by default (390 × 844 for a phone, at twice the pixels). Its caption starts "Recorded run:". The arrow starts a short way off the first thing pressed and ends just beside the last, clear of what changed. A run that fails (a step
    not found, the app not up, too long) is never added: the item is refused and the answer says which step failed
    and why. Only for the 2–3 flows a release touches; everything else stays a still. The code:
    `src/approve/run.ts`.

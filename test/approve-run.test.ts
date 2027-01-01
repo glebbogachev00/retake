@@ -13,7 +13,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { getItem, listItems, readNewItem } from "../src/approve/store.js";
 import { layOut, type Shooter } from "../src/approve/gate.js";
-import { checkRun, runCaption, runFailure, runManifest, RUN_SECONDS, RUN_STEPS, type Runner } from "../src/approve/run.js";
+import { checkRun, endRest, runCaption, runFailure, runManifest, startRest, RUN_SECONDS, RUN_STEPS, type Runner } from "../src/approve/run.js";
 import { encodePng, decodePng } from "../src/watch/compare.js";
 import { markSpace } from "../src/watch/spaces.js";
 import { ffmpegBin, probe } from "../src/media-bin.js";
@@ -93,8 +93,19 @@ test("what went wrong with a run, in plain words: the step that failed, what it 
   assert.match(runFailure(run, take([ok(0), ok(1), ok(2), ok(3), { index: 4, ok: false, error: "locator.waitFor: Timeout 5000ms exceeded." }]))!, /^The run worked, but what it was to show \(#saved\) was not on the page at the end/);
   assert.match(runFailure(run, take([ok(0), ok(1)], { ok: false, partial: "stopped: the take passed 25s (the maxSeconds cap) at step 1 of 6" }))!, /^The run took longer than 25 seconds, so it was stopped after step 1 of 2\./);
   assert.equal(runFailure(run, take([ok(0), ok(1), ok(2), ok(3), ok(4), ok(5)])), "The run made no video.");
-  assert.equal(runCaption(undefined, { video: "", poster: null, title: "Guests", seconds: 3 }, run), "The run: Guests, on a laptop");
-  assert.equal(runCaption("adding a guest", { video: "", poster: null, title: "", seconds: 3 }, run), "The run: adding a guest");
+  assert.equal(runCaption(undefined, { video: "", poster: null, title: "Guests", seconds: 3 }, run), "Recorded run: Guests, on a laptop");
+  assert.equal(runCaption("adding a guest", { video: "", poster: null, title: "", seconds: 3 }, run), "Recorded run: adding a guest");
+});
+
+test("the arrow starts a short way off the first thing pressed, and ends just beside the last, clear of what changed", () => {
+  const chip = { x: 699, y: 170, width: 42, height: 36 }, list = { x: 248, y: 220, width: 943, height: 356 };
+  assert.deepEqual(startRest(chip, 1440, 900), { x: 880, y: 298 }, "down and to the right of it, inside the window");
+  assert.deepEqual(startRest(null, 1440, 900), { x: 864, y: 495 });
+  assert.deepEqual(endRest(chip, list, 1440, 900), { x: 720, y: 128 }, "above the chip: right of it or left of it would touch the list");
+  assert.deepEqual(endRest(chip, null, 1440, 900), { x: 720, y: 128 });
+  const save = { x: 600, y: 150, width: 120, height: 40 };
+  assert.deepEqual(endRest(save, { x: 0, y: 100, width: 1440, height: 40 }, 1440, 900), { x: 728, y: 153 }, "above is too near the top: to its right");
+  assert.equal(endRest({ x: 0, y: 0, width: 1440, height: 900 }, null, 1440, 900), null, "nowhere clear: it stays");
 });
 
 // ---------- laid out, or refused ----------
@@ -107,7 +118,7 @@ test("a run is laid out after the item's stills, as a video with its first frame
     media: [{ run: { url: "127.0.0.1:4999/guests", steps: [click("#add"), { action: "type", selector: "#name", text: "Ada" }, click("#save")], show: "#saved" } }, { url: "127.0.0.1:4999/guests", width: 1440 }, { url: "127.0.0.1:4999/guests", width: 390 }],
   }, { shoot, run: fakeRunner(calls) });
   assert.deepEqual(calls, ["http://127.0.0.1:4999/guests 3"]);
-  assert.deepEqual(item.media.map((m) => m.caption), ["Guests, on a laptop", "Guests, on a phone", "The run: Guests · Larkspur, on a laptop"], "the run comes after the stills");
+  assert.deepEqual(item.media.map((m) => m.caption), ["Guests, on a laptop", "Guests, on a phone", "Recorded run: Guests · Larkspur, on a laptop"], "the run comes after the stills");
   const run = item.media[2];
   assert.equal(run.file, "run.mp4");
   assert.ok(run.poster && fs.existsSync(path.join(root, "approve", item.id, run.poster)), "its first frame is in the item");
@@ -158,7 +169,7 @@ test("a real run: Retake records a tiny page on this computer, outlines what cha
       title: "Guests: add one", what: "A guest can be added from the list.",
       media: [{ url, width: 1440 }, { run: { url, steps: [click("#name"), { action: "type", selector: "#name", text: "Ada" }, click("#save"), { action: "waitFor", selector: "#saved" }], show: "#saved" } }],
     });
-    assert.deepEqual(item.media.map((m) => m.caption), ["Guests · Larkspur, on a laptop", "The run: Guests · Larkspur, on a laptop"]);
+    assert.deepEqual(item.media.map((m) => m.caption), ["Guests · Larkspur, on a laptop", "Recorded run: Guests · Larkspur, on a laptop"]);
     assert.equal(getItem(root, item.id)!.looksOff, undefined);
     const video = path.join(root, "approve", item.id, item.media[1].file);
     const p = probe(video);
