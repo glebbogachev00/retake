@@ -63,6 +63,9 @@
     /** Retake's one highlight: four amber corner brackets, like a camera's focus frame, that lock onto what to look
         at: in from this far outside, over this long, on the glide's curve. Corners this long, at most a third of a side. */
     focus: Object.freeze({ from: 8, ms: 160, corner: 12, stroke: 2 }),
+    /** How a change is marked on a picture (a question to Gleb, 1 Jan): the focus brackets as they are, or one of four
+        others, minimal to maximal. One switch for every change mark (.rm-mark); ?mark= or localStorage retake.mark try one. */
+    mark: 'brackets',
     /** The arrow's width: desktop, at 740 px and below, at 370 px and below. */
     arrow: Object.freeze({ wide: 26, narrow: 22, phone: 21 }),
     breakpoints: Object.freeze({ narrow: 740, phone: 370 }),
@@ -72,6 +75,40 @@
 
   const CANCEL = 'retake-motion:cancel';
   const px = (n) => `${n}px`;
+
+  /** The change mark in use: ?mark= or localStorage["retake.mark"] to try one, else T.mark. */
+  const MARKS = ['brackets', 'spotlight', 'outline', 'wash', 'callout'];
+  function markStyle() {
+    try {
+      const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('mark') : null;
+      if (q && MARKS.includes(q)) return q;
+      const l = typeof localStorage !== 'undefined' ? localStorage.getItem('retake.mark') : null;
+      if (l && MARKS.includes(l)) return l;
+    } catch (e) { /* no page */ }
+    return T.mark;
+  }
+  /** A change mark's look. Every one wraps the whole changed thing with a little room; green where it is new or fixed,
+      red where it broke or is missing, amber for look here. A word (data-word) rides on it where the look has one. */
+  function markCss(m) {
+    if (m === 'brackets') return '';
+    const base = '.rm-focus.rm-mark{background-image:none!important;animation:none!important;margin:-6px;padding:6px;border-radius:8px;--rm-tag-ink:#151512}'
+      + '.rm-focus.rm-mark.broke,.rm-focus.rm-mark.pass,.rm-focus.rm-mark.fail{--rm-tag-ink:#fff}'
+      + '.rm-mark::after{position:absolute;white-space:nowrap;pointer-events:none;font:650 11px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em}'
+      + '.rm-mark:not([data-word])::after,.rm-mark[data-word=""]::after{display:none}'
+      // the fix page's own tint under its main bracket belongs to the brackets' look
+      + '.bracket.rm-mark.main{background-color:transparent}'
+      // a row that is missing has no box of its own: the mark is the slot where it would be, with no room added
+      + '.rm-focus.rm-mark.gap{margin:0;padding:0}';
+    const tag = 'content:attr(data-word);top:-10px;left:10px;padding:1px 7px;border-radius:4px;background:var(--rm-c);color:var(--rm-tag-ink)';
+    if (m === 'spotlight') return base + `.rm-focus.rm-mark{border-radius:12px;box-shadow:0 0 0 1.5px var(--rm-c),0 0 0 9999px rgba(10,10,8,.55)}.rm-mark::after{${tag}}`;
+    if (m === 'outline') return base + `.rm-focus.rm-mark{box-shadow:0 0 0 2px var(--rm-c)}.rm-mark::after{${tag}}`;
+    if (m === 'wash') return base + '.rm-focus.rm-mark{border-radius:4px;background-color:color-mix(in srgb,var(--rm-c) 17%,transparent)!important;box-shadow:inset 3px 0 0 var(--rm-c)}.rm-mark::after{display:none}';
+    // callout: a numbered dot just outside the top left corner, its line in the caption
+    // (numbered only where there is a word: the quiet marks round the main change carry no number)
+    return base + ':has(> .rm-mark){counter-reset:rm-n}.rm-focus.rm-mark{box-shadow:none}.rm-focus.rm-mark:not([data-word=""]){counter-increment:rm-n}'
+      + '.rm-mark::after,.rm-mark:not([data-word])::after{display:grid;place-items:center;content:counter(rm-n);left:4px;top:-12px;width:22px;height:22px;border-radius:50%;background:var(--rm-c);color:var(--rm-tag-ink);font-size:12px;box-shadow:0 0 0 2px rgba(255,255,255,.9)}'
+      + '.rm-mark[data-word=""]::after{display:none}';
+  }
 
   /** The look of the arrows, the ring, the outline and a fading part, from T. */
   function css() {
@@ -89,7 +126,7 @@
 .acted{position:absolute;pointer-events:none;z-index:4}
 .acted,.rm-focus{--rm-c:${T.ringColor};--rm-k:min(${T.focus.corner}px,34%);--rm-t:${T.focus.stroke}px;pointer-events:none;box-sizing:content-box;border:0!important;border-radius:0;background-image:linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c));background-repeat:no-repeat;background-size:var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k),var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k),var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k),var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k);background-position:0 0,0 0,100% 0,100% 0,100% 100%,100% 100%,0 100%,0 100%;animation:rm-focus ${T.focus.ms}ms ${T.glideEase} backwards}
 .acted.broke,.rm-focus.broke{--rm-c:${T.brokeColor}}
-.rm-focus.small{--rm-k:min(6px,34%);--rm-t:1.5px}
+.rm-focus.small{--rm-k:min(6px,34%);--rm-t:1.5px}${markCss(markStyle())}
 @keyframes rm-focus{from{margin:-${T.focus.from}px;padding:${T.focus.from}px;opacity:0}to{margin:0;padding:0;opacity:1}}
 .rm-say{position:absolute;z-index:7;display:flex;align-items:center;gap:6px;padding:6px 12px 6px 9px;border-radius:999px;background:rgba(29,28,26,.92);color:#fff;font:600 12.5px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,.2);pointer-events:none;transform:translate(-50%,-3px);opacity:0;transition:opacity ${T.say.out}ms ease,transform ${T.say.out}ms ease}
 .rm-say.cue{pointer-events:none}.rm-say.pressed{box-shadow:0 0 0 2px ${T.ringColor},0 0 0 5px rgba(221,165,71,.18),0 2px 10px rgba(0,0,0,.2)}.rm-say.on{opacity:1;transform:translate(-50%,0);transition:opacity ${T.say.in}ms ease,transform ${T.say.in}ms ease}
@@ -119,7 +156,7 @@
     try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
   }
 
-  const api = { T, CANCEL, css, install, reduced, stage, ghost, swap, rectIn, glyph, arrow: '/cursor-arrow.png' };
+  const api = { T, CANCEL, css, install, reduced, markStyle, stage, ghost, swap, rectIn, glyph, arrow: '/cursor-arrow.png' };
 
   /** The small drawings beside what a step did: a reload, a new page, back, a new tab (24 × 24, stroked). */
   const GLYPH = { reload: 'M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7', nav: 'M5 12h14M13 6l6 6-6 6', back: 'M19 12H5M11 6l-6 6 6 6', tab: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5' };

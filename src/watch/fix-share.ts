@@ -853,6 +853,7 @@ const slots = V.before ? ['before', 'after'] : ['after'];
 const last = V.steps.length - 1;
 // The arrows and the clock they move on (RetakeMotion, inlined above): one comes in, splits into one per window.
 const MT = RetakeMotion.T;
+const MARK = RetakeMotion.markStyle ? RetakeMotion.markStyle() : 'brackets';
 const MO = RetakeMotion.stage($('stage'), { single: $('splitCursor'), sides: slots.map((k) => $(k + 'Cursor')) });
 const ICON = {
   play: '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M5.5 3a.7.7 0 0 1 1.05-.61l11 7a.72.72 0 0 1 0 1.22l-11 7a.7.7 0 0 1-1.05-.61z"/></svg>',
@@ -894,7 +895,8 @@ function rail(i) {
   stops.forEach((b, k) => { if (k === i) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); b.classList.toggle('past', !poster && k < i); });
   lines.forEach((l, k) => l.style.setProperty('--fill', !poster && k < i ? '1' : '0'));
   $('stepName').textContent = 'Step ' + (i + 1) + ' · ' + V.steps[i].name;
-  $('caption').textContent = captionOf(i);
+  // A numbered mark (the callout) has its line here: "1 · …".
+  $('caption').textContent = (MARK === 'callout' && ['before', 'after'].some((k) => { const x = (V.steps[i] || {})[k]; return x && x.marks && x.marks.length; }) ? '1 · ' : '') + captionOf(i);
   if (timer === null) clock(startOf(i), false);
 }
 // The one line under both windows: what this step showed, before the fix and after it, in the runs' own words.
@@ -978,14 +980,18 @@ function frames(i) {
       for (const m of d.marks || []) {
         const e = document.createElement('span');
         // What changed: Retake's focus brackets (RetakeMotion's .rm-focus), amber, green where it now passes, red where it broke.
-        e.className = (m.gap ? 'ghost ' : 'bracket rm-focus ') + (d.tone || 'changed') + (m.main ? ' main' : '') + (!m.gap && d.tone === 'fail' ? ' broke' : '');
+        // The one change mark (RetakeMotion's .rm-mark); with the brackets, a missing row keeps its dashed ghost.
+        const ghostly = m.gap && MARK === 'brackets';
+        e.className = (ghostly ? 'ghost ' : 'bracket rm-focus rm-mark ') + (m.gap ? 'fail broke gap' : d.tone || 'changed') + (m.main ? ' main' : '') + (!m.gap && d.tone === 'fail' ? ' broke' : '');
+        // The word rides only on the main change: the rows around it are marked, quietly, without one.
+        e.dataset.word = !m.main ? '' : m.gap ? 'Missing' : d.tone === 'pass' ? (m.added ? 'New' : 'Fixed') : d.tone === 'fail' ? 'Broke' : 'Changed';
         const z = d.spot && d.spot.zoom;
         if (z && m.width) e.style.setProperty('--at', Math.max(1, (z.x - m.x) * 100) + '%');
-        if (m.gap) { const t = document.createElement('span'); t.className = 'gaplabel'; t.textContent = 'Missing here'; e.appendChild(t); }
+        if (ghostly) { const t = document.createElement('span'); t.className = 'gaplabel'; t.textContent = 'Missing here'; e.appendChild(t); }
         // "Added" beside the row when there is room to its right, so it never sits over the row above it.
         // "Added" in the margin beside the row, right or else left, so it never covers a line; only a row wider
         // than the page leaves no margin, and then it sits inside the row's own right end.
-        else if (m.main && m.added && d.tone === 'pass') { const t = document.createElement('span'); const vr = CAMF.tx + CAMF.f * (m.x + m.width), vl = CAMF.tx + CAMF.f * m.x; t.className = 'addlabel ' + (vr < 0.9 ? 'right' : vl > 0.1 ? 'left' : 'none'); if (t.className.endsWith('none')) t.hidden = true; t.textContent = 'Added'; e.appendChild(t); }
+        else if (MARK === 'brackets' && m.main && m.added && d.tone === 'pass') { const t = document.createElement('span'); const vr = CAMF.tx + CAMF.f * (m.x + m.width), vl = CAMF.tx + CAMF.f * m.x; t.className = 'addlabel ' + (vr < 0.9 ? 'right' : vl > 0.1 ? 'left' : 'none'); if (t.className.endsWith('none')) t.hidden = true; t.textContent = 'Added'; e.appendChild(t); }
         Object.assign(e.style, { left: m.x * 100 + '%', top: m.y * 100 + '%', width: m.width * 100 + '%', height: m.height * 100 + '%' });
         marks.appendChild(e);
       }

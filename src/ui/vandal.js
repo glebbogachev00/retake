@@ -116,7 +116,7 @@
     const shape = c.width && c.height ? ` style="aspect-ratio:${c.width} / ${c.height}"` : '';
     return `<span class="${['vd-frm', f && 'framed'].filter(Boolean).join(' ')}"${shape}><img class="vd-still" alt="" src="${src}"${c.width ? ` width="${Math.round(c.width / 2)}" height="${Math.round(c.height / 2)}"` : ''}${fit}>`
       // The click: corner brackets snap around what was pressed, on the moment (Balanced, the brand board's pick).
-      + made + (wh ? `<i class="vd-where rm-focus broke" style="${at(wh)}" aria-hidden="true"></i>` : '') + (p ? `<i class="vd-press rm-focus" style="${at(p)}" aria-hidden="true"></i>` : '') + '</span>';
+      + made + (wh ? `<i class="vd-where rm-focus rm-mark broke" data-word="Broke" style="${at(wh)}" aria-hidden="true"></i>` : '') + (p ? `<i class="vd-press rm-focus rm-mark" data-word="Pressed" style="${at(p)}" aria-hidden="true"></i>` : '') + '</span>';
   }
   /** A finding's pictures: with the seconds before it kept, "Before" and "When it broke" side by side at one
       height, so the difference shows without playing anything; else its one screenshot. Clicking, or Enter,
@@ -126,7 +126,9 @@
     // Before and When it broke for what broke; Worth a look keeps its one screenshot.
     const before = c.status === 'broke' ? beforeOf(M, c) : null;
     const cap = captions(c);
-    const one = (w, pic, line) => `<span class="vd-one"><span class="vd-lab">${w}</span>${pic}${line ? `<span class="vd-cap">${line}</span>` : ''}</span>`;
+    // A numbered mark (the callout) has its line under its picture: "1 · …".
+    const n1 = (line) => (line && motion() && motion().markStyle && motion().markStyle() === 'callout' ? '1 · ' : '') + (line || '');
+    const one = (w, pic, line) => `<span class="vd-one"><span class="vd-lab">${w}</span>${pic}${line ? `<span class="vd-cap">${n1(line)}</span>` : ''}</span>`;
     const body = before
       ? `<span class="vd-two">${one('Before', still(M, c, before, { press: true, box: c.beforeStill ? c.beforePress : c.press }), cap.before)}${one('When it broke', still(M, c, file(M, c.still), { marks: true, press: !c.where }), cap.broke)}</span>`
       : `<span class="vd-one">${still(M, c, file(M, c.still), { marks: true, press: true })}${cap.single ? `<span class="vd-cap">${cap.single}</span>` : ''}</span>`;
@@ -517,10 +519,10 @@
   function openViewer(M, c, from) {
     if (document.querySelector('.vd-view')) return;
     const frames = c.live && c.live.frames ? c.live.frames.map((f) => [file(M, f.file), f.t]) : [];
-    const bracket = (x) => x ? `<i class="vd-press rm-focus" style="${at(x)}" aria-hidden="true"></i>` : '';
+    const bracket = (x) => x ? `<i class="vd-press rm-focus rm-mark" data-word="Pressed" style="${at(x)}" aria-hidden="true"></i>` : '';
     const brackets = bracket(c.press), beforeSrc = c.status === 'broke' ? beforeOf(M, c) : null;
     const marks = (c.made || []).map((b) => `<i class="vd-made" style="${at(b)}" aria-hidden="true"></i>`).join('')
-      + (c.where ? `<i class="vd-where rm-focus broke" style="${at(c.where)}" aria-hidden="true"></i>` : brackets);
+      + (c.where ? `<i class="vd-where rm-focus rm-mark broke" data-word="Broke" style="${at(c.where)}" aria-hidden="true"></i>` : brackets);
     const cap = captions(c), capLine = (x) => x ? `<p class="vd-cap">${x}</p>` : '';
     const ar = c.width && c.height ? c.width / c.height : 1.6;
     const pic = (src, alt, extra) => `<div class="vd-view-pic" style="aspect-ratio:${ar.toFixed(4)}"><img class="vd-still" alt="${escH(alt)}" src="${src}">${extra || ''}</div>`;
