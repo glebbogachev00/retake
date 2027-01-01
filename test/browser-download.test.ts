@@ -11,7 +11,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import type { Browser } from "playwright";
-import { BROWSER_SIZES, FIRST_DOWNLOAD, installArgs, launchChromium, ONE_MORE_DOWNLOAD, PART_NAMES, partFor, type BrowserPart } from "../src/browser-home.js";
+import { BROWSER_SIZES, FIRST_DOWNLOAD, installArgs, launchChromium, ONE_MORE_DOWNLOAD, PART_NAMES, partFor, playwrightSaid, type BrowserPart } from "../src/browser-home.js";
 
 const require = createRequire(import.meta.url);
 
@@ -97,4 +97,15 @@ test("every line about the download quotes the same measured sizes", () => {
     const text = fs.readFileSync(path.join(root, f), "utf8");
     assert.doesNotMatch(text, /550 MB|~150 MB|npx playwright install chromium/, f);
   }
+});
+
+test("run from npx, the download never shows Playwright's boxed advice to type npm commands; a failure's reason still comes through", () => {
+  // What Playwright 1.62 prints when its installer runs from npx's cache (`npx retake-demos@latest`), then a failure.
+  const box = ["╔═══════════════════════════════════════════════════════════════════════════════╗", "║ WARNING: It looks like you are running 'npx playwright install' without first ║",
+    "║ installing your project's dependencies.                                       ║", "║     npm install                                                               ║", "║     npx playwright install                                                    ║",
+    "╚═══════════════════════════════════════════════════════════════════════════════╝"].join("\n");
+  assert.equal(playwrightSaid(box + "\n"), "", "the warning alone says nothing");
+  assert.equal(playwrightSaid(box + "\nError: getaddrinfo ENOTFOUND cdn.playwright.dev\n"), "Error: getaddrinfo ENOTFOUND cdn.playwright.dev");
+  const src = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "browser-home.ts"), "utf8");
+  assert.doesNotMatch(src, /installArgs\(part\)\], \{ stdio: \["ignore", "ignore", "inherit"\]/, "the installer's own words are never passed straight to the terminal");
 });

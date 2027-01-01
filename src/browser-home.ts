@@ -87,12 +87,22 @@ export function browserPart(part: BrowserPart): string | null {
   } catch { return null; }
 }
 
-/** Fetch one part and wait for it (the terminal: install, the first run). */
+/** What Playwright's installer said that is worth passing on: its reason when it failed. Its boxed
+    advice is for its own users — run from npx's cache (`npx retake-demos@latest`) it warns that
+    `npx playwright install` was run "without first installing your project's dependencies" and lists
+    npm commands to type, none of which a person using Retake should run. */
+export function playwrightSaid(stderr: string): string {
+  return stderr.split("\n").filter((l) => !/^\s*[╔║╚]/.test(l)).map((l) => l.trim()).filter(Boolean).join("\n");
+}
+
+/** Fetch one part and wait for it (the terminal: install, the first run). Playwright's own words are
+    passed on only when it fails, without its boxed advice. */
 export function installChromium(say: (l: string) => void = (l) => process.stderr.write(l + "\n"), part: BrowserPart = "shell"): boolean {
   const cli = playwrightCli();
   if (!cli) return false;
   say(part === "shell" ? FIRST_DOWNLOAD : ONE_MORE_DOWNLOAD);
-  const r = spawnSync(process.execPath, [cli, ...installArgs(part)], { stdio: ["ignore", "ignore", "inherit"], env: process.env });
+  const r = spawnSync(process.execPath, [cli, ...installArgs(part)], { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", env: process.env });
+  if (r.status !== 0) { const why = playwrightSaid(r.stderr ?? ""); if (why) process.stderr.write(why + "\n"); }
   return r.status === 0;
 }
 
