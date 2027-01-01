@@ -13,7 +13,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { getItem, listItems, readNewItem } from "../src/approve/store.js";
 import { layOut, type Shooter } from "../src/approve/gate.js";
-import { checkRun, endRest, endScript, runCaption, runFailure, runManifest, startRest, RUN_SECONDS, RUN_STEPS, type Runner } from "../src/approve/run.js";
+import { checkRun, endRest, endScript, wideRest, runCaption, runFailure, runManifest, startRest, RUN_SECONDS, RUN_STEPS, type Runner } from "../src/approve/run.js";
 import { encodePng, decodePng } from "../src/watch/compare.js";
 import { markSpace } from "../src/watch/spaces.js";
 import { ffmpegBin, probe } from "../src/media-bin.js";
@@ -215,4 +215,20 @@ test("a real run: Retake records a tiny page on this computer, outlines what cha
     await assert.rejects(layOut(root, { title: "Guests: remove one", what: "x", media: [{ run: { url, steps: [click("#remove")] } }] }), /Step 1 of the run \(click #remove\) did not work: “#remove” didn’t appear within 5 seconds\./);
     assert.equal(listItems(root).length, 1);
   } finally { server.close(); }
+});
+
+test("when the last thing pressed went with the press (a dialog's Cancel), the arrow rests on the nearest empty space, not on the words in its place", { timeout: 60_000 }, async () => {
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.setContent(`<body style="margin:0;font:16px sans-serif"><div style="position:absolute;left:520px;top:300px;width:400px;height:300px;background:#fff">
+      <p style="margin:20px">Saved in a file on this computer that only you can read, for every demo of this site. Never sent to the agent or anywhere else.</p></div></body>`);
+    const near = { x: 864, y: 495 };
+    const at = (await page.evaluate(endScript(wideRest(near, null, 1440, 900)))) as { x: number; y: number } | null;
+    assert.ok(at, "somewhere clear");
+    const onText = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x + 4, y + 10); return e?.tagName === "P"; }, [at!.x, at!.y]);
+    assert.equal(onText, false, JSON.stringify(at));
+    assert.ok(Math.hypot(at!.x - near.x, at!.y - near.y) < 420, "and near where it was");
+  } finally { await browser.close(); }
 });

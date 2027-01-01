@@ -186,6 +186,18 @@ export function endRest(last: Box, show: Box | null, W: number, H: number): { x:
   return out;
 }
 
+/** When nowhere beside the last thing pressed is clear (or it is gone: pressing it closed it), places across the window
+    nearest first, every 36 px, clear of the outline's room: the page takes the first on empty space (endScript). */
+export function wideRest(near: { x: number; y: number }, show: Box | null, W: number, H: number): { x: number; y: number }[] {
+  const room = show ? { x: show.x - 16, y: show.y - 16, width: show.width + 32, height: show.height + 32 } : null;
+  const out: { x: number; y: number }[] = [];
+  for (let y = Math.ceil(H * 0.13); y + ARROW.h <= H * 0.87; y += 36) for (let x = 8; x + ARROW.w <= W - 8; x += 36) {
+    if (room && overlaps({ x, y, width: ARROW.w, height: ARROW.h }, room)) continue;
+    out.push({ x, y });
+  }
+  return out.sort((a, b) => Math.hypot(a.x - near.x, a.y - near.y) - Math.hypot(b.x - near.x, b.y - near.y));
+}
+
 /** The selector a step acts on, when it acts on one. */
 const targetOf = (st: Step): string | null => {
   if ((st.action === "click" || st.action === "type" || st.action === "fill" || st.action === "hover" || st.action === "select" || st.action === "upload") && st.selector) return st.selector;
@@ -308,9 +320,14 @@ export const recordRun: Runner = async (_root, run, dir) => {
           const last = await box(lastSel);
           // Nowhere clear beside it: the arrow stays where it is (the spot is put under it). Nothing pressed on this
           // page (it went to another): where an arrow starts.
-          const spots = last ? endRest(last, run.show ? await box(run.show) : null, vp.width, vp.height) : [];
+          const shown = run.show ? await box(run.show) : null;
+          const spots = last ? endRest(last, shown, vp.width, vp.height) : [];
           const clear = spots.length ? ((await page.evaluate(endScript(spots)).catch(() => null)) as { x: number; y: number } | null) : null;
-          const p = last ? clear ?? spots[0] ?? { x: last.x + last.width / 2, y: last.y + last.height / 2 } : startRest(null, vp.width, vp.height)[0];
+          // Nothing clear beside it, or it went with the press (a dialog's Cancel): the nearest empty space anywhere,
+          // never the words that took its place.
+          const near = last ? { x: last.x + last.width / 2, y: last.y + last.height / 2 } : startRest(null, vp.width, vp.height)[0];
+          const wide = clear ? null : ((await page.evaluate(endScript(wideRest(near, shown, vp.width, vp.height))).catch(() => null)) as { x: number; y: number } | null);
+          const p = clear ?? wide ?? spots[0] ?? near;
           await page.evaluate(restScript(p.x, p.y));
         }
         if (i !== plan.mark) return;
