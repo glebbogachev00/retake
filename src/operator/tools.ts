@@ -427,7 +427,7 @@ server.registerTool("style", {
 });
 
 server.registerTool("env", {
-  description: "Checks that the running app is what demos/environment.yaml says it is: the screens you need are there and, the one that matters, real data has NOT leaked into the demo copy. Call it before the first take of a session. It only looks; bringing the app up or restarting it is the person's `retake demo env up`, because it starts processes and rewrites their state.",
+  description: "Checks that the running app is what demos/environment.yaml says it is: the screens you need are there and, the one that matters, real data has NOT leaked into the demo copy. Call it before the first take of a session. It only looks. Bringing the app up clean is `retake demo env up` (it restarts the app and clears what the file names): run it yourself before the first take when the flow creates records, so the dry runs' records are not on screen; ask first when it is the person's own running server.",
   inputSchema: {},
   annotations: READ_ONLY,
 }, async () => {

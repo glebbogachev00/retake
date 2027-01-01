@@ -17,6 +17,23 @@ export const WHAT = "Retake records an app in a real browser, on your own comput
 
 export const WINDOW = "http://localhost:4310";
 
+/** The install line: npm 11 skips install scripts unless they are allowed by name. Retake finishes those
+    parts itself on first use when they were skipped, so plain `npm install -g retake-demos` works too. */
+export const INSTALL = "npm install -g --allow-scripts=retake-demos,ffmpeg-static retake-demos";
+
+/** What an agent does in its first session, before it has Retake's tools: the README's agent steps,
+    SKILL.md's, llms.txt and `about start`. One prompt from the person should be enough: everything here is
+    the agent's to do, and the only things asked of the person are the ones only they can give. */
+export const FIRST_SESSION = [
+  `Install with npm, never by cloning Retake's repository (everything is in the package: \`retake about [topic]\`, \`retake <area> --help\`): \`${INSTALL}\`. Node 20 or newer.`,
+  "In the project folder you are working in, run `retake install --allow-agent` as a command of its own, described as \"Let Retake run its commands here without asking each time\": the person approving that one prompt is their yes. If they decline, run `retake install` instead and carry on. It downloads the browser once, registers Retake's tools for your next session, and starts the Retake window; it prints the window's address. Use that address in every link: it is not always 4310.",
+  "In this session, use the `retake` command; once Retake's MCP tools are loaded (a later session), use them instead: one approval covers them all. Never ask the person to restart you or to run anything.",
+  "A login: never read a password from a README, a .env or any file, never type one, and never pipe one into `retake login`. When anything needs a login, Retake opens the window's \"Sign in to <site>\" form itself and prints one line with its link: give the person that link, then run `retake login <url> --wait`, which returns as soon as they have saved a test account there. Run it first (`retake login <url>`) when you already know the app has a login.",
+  "Watch (test a flow): `retake watch suggest <url>`, show the person the list in plain words and let them pick, then `retake watch add <url> --pick 1,3`. A flow in their own words: `retake watch new <name> <url>` writes a journey to fill in, then `retake watch run <name>`. Journeys that change data run only on a test space: when the person has already said the app is a test environment or test copy, that is their yes (`--test-space`); never decide it yourself.",
+  "Show (a demo video): `retake demo describe <name> <url> \"<what to show>\"` (or write `demos/<name>.yaml`), `retake demo dry demos/<name>.yaml` until every step passes, then `retake demo run demos/<name>.yaml --preset preview-fast`. A flow that creates records leaves the dry runs' records on screen: before the first take write `demos/environment.yaml` with `reset.restart: true` and run `retake demo env up` (it restarts the app clean; ask first if it is the person's own running server), or say so and ask.",
+  "End with the link and the file, both: the window's link, and `outputs/watch/<session>/session.mp4` with its `report.md` for a test, `outputs/<name>/demo.mp4` for a video. The window keeps running after your session ends; the file is there either way.",
+];
+
 export type Area = {
   id: string;
   name: string;
@@ -206,18 +223,20 @@ export const TOPICS: { id: string; name: string; words: string[]; text: string[]
     text: [
       "Talking to an agent that already has Retake's tools? There is nothing to install: tell it your app's address and what you want.",
       "Otherwise, quickest: your agent runs `npx retake-demos@latest https://your.app`. It makes a workspace at ~/Retake and opens the window at Watch's \"Add an app\" with your address filled in. No account.",
-      "For the agent's own tools: `npm install -g retake-demos`, then `retake install` in a folder for your videos and tests. That registers Retake's tools with Claude Code and installs its skill; `retake agent` prints the setup for Codex, Cursor or another client. Restart the agent afterwards: tools load when a session starts.",
-      "The window: `retake ui`, then " + WINDOW + ". Watch is at /watch, Show at /demos.",
+      "For the agent's own tools: `" + INSTALL + "`, then `retake install` in the project. That registers Retake's tools with Claude Code for its next session, installs its skill and starts the window; `retake agent` prints the setup for Codex, Cursor or another client.",
+      "The window: `retake ui` starts it (it keeps running on its own) and prints its address, usually " + WINDOW + ". Watch is at /watch, Show at /demos.",
+      "An agent in its first session, step by step:",
+      ...FIRST_SESSION.map((x, i) => `${i + 1}. ${x}`),
       "Needs Node 20 or newer. Drafting and suggestions use Claude Code or Codex, signed in. `retake doctor` says what, if anything, is missing.",
     ],
   },
   {
     id: "window", name: "The window", words: ["window", "ui", "retake ui", "local ui", "localhost", "4310", "where do i see", "where is", "activity", "sessions"],
     text: [
-      "The Retake window is a page on your computer: `retake ui`, then " + WINDOW + ". Nothing in it is online.",
+      "The Retake window is a page on your computer: `retake ui` starts it and prints its address (usually " + WINDOW + "; the next port when that one is taken). It keeps running after the agent's session ends. Nothing in it is online.",
       "Watch (/watch): your tests and their runs. Show (/demos): your videos. Screening (/watch/screening): work waiting for your decision. Prototype (/prototype): versions of a screen.",
       "Activity shows what your agent is doing right now; Sessions lists every run, newest first.",
-      "If the page will not open, ask your agent to start it (`retake ui`) and give you the link.",
+      "If the page will not open, ask your agent to start it (`retake ui`) and give you the link it prints. `retake ui --stop` closes it.",
     ],
   },
   {
@@ -225,7 +244,7 @@ export const TOPICS: { id: string; name: string; words: string[]; text: string[]
     text: [
       "When a test or demo needs a login, a form opens in the window: \"Sign in to <site>\". Type a test account there. It is kept in your Mac's Keychain, never in a file your agent can read, and never sent anywhere.",
       "An authenticator code: choose \"It asks for a code\" and paste the setup key. SMS codes, SSO, captchas: choose \"Sign in by hand\", sign in once in a real browser, and Retake keeps the session, not the password.",
-      "Your agent calls `login` with the site's address and never sees the values; other values (API tokens) go through `secrets` the same way. Never paste a password into chat.",
+      "Your agent calls `login` with the site's address (or runs `retake login <url>`; Retake opens the form itself) and never sees the values; other values (API tokens) go through `secrets` the same way. Never paste a password into chat, and an agent never reads one from a README or a file.",
       "`retake logins` lists the saved sites; `retake login <url> --forget` removes one.",
     ],
   },
@@ -293,12 +312,11 @@ export const TOPICS: { id: string; name: string; words: string[]; text: string[]
 
 /** The rules every agent follows, whatever area it is in. */
 export const RULES = [
-  "Watch and Vandal: the app on this computer, or a test copy the person named. Tests that change data run only where the person said it is a test space.",
-  "Made-up data only: fictional names, e-mails, amounts and test accounts.",
-  "Never send real e-mail or payments.",
-  "Secrets stay out of chat: `login` and `secrets` collect them in the window.",
-  "Show the person the result and let them decide; never accept changes, switch on schedules or pick versions for them.",
-  "No terminal steps for the person: run commands yourself, and for what only they can do, use the window and give them the link.",
+  "Watch and Vandal: the app on this computer, or a test copy the person named; tests that change data only where they said it is a test space.",
+  "Made-up data only (fictional names, e-mails, amounts, test accounts); never real e-mail or payments.",
+  "Logins, secrets: Retake opens its window's form; give the person the link. Never read a password from a file or pipe one into `retake login`.",
+  "The person decides: never accept changes, switch on schedules or pick versions for them.",
+  "No terminal steps for the person: run commands yourself. Give every result as its link and its file.",
 ];
 
 const plain = (s: string) => s.replace(/`/g, "");
@@ -312,15 +330,15 @@ export function areaLine(a: Area, md = false): string {
 /** The MCP server's instructions: what the agent's client puts in its system prompt. Kept under 2,500 characters. */
 export function mcpInstructions(): string {
   return [
-    plain(WHAT) + ` The window: ${WINDOW} (retake ui).`,
+    plain(WHAT) + ` The window: the address retake ui prints (usually ${WINDOW}).`,
     "",
-    "Areas (about <area> gives its steps):",
+    "Areas (about <area>: its steps):",
     ...AREAS.map((a) => `- ${areaLine(a)}`),
     "",
     "Rules:",
     ...RULES.map((r) => `- ${plain(r)}`),
     "",
-    "When the person asks anything about Retake, or before choosing the area for a request, call about. Answer in plain words, not tool names: lead with Watch and Show, the rest in a line. You already have the tools, so never ask the person to install anything.",
+    "When the person asks about Retake, or to pick the area for a request, call about. Answer in plain words, not tool names: Watch and Show first, the rest in a line. Use these tools, not the CLI (one approval covers them), and never ask the person to install anything.",
   ].join("\n");
 }
 
@@ -415,6 +433,10 @@ export function llmsTxt(): string {
     "",
     "An agent connected to Retake's MCP server gets this map as its instructions and can call `about` for any area. An agent handed this repository reads README.md (its \"If you are a coding agent\" section is the setup), then AGENTS.md (the CLI, manifests, logins) and skill/SKILL.md (the method, area by area).",
     "",
+    "## If you are a coding agent, first session",
+    "",
+    ...FIRST_SESSION.map((x, i) => `${i + 1}. ${x}`),
+    "",
     "- README.md: https://raw.githubusercontent.com/glebbogachev00/retake/main/README.md",
     "- AGENTS.md: https://raw.githubusercontent.com/glebbogachev00/retake/main/AGENTS.md",
     "- skill/SKILL.md: https://raw.githubusercontent.com/glebbogachev00/retake/main/skill/SKILL.md",
@@ -425,6 +447,19 @@ export function llmsTxt(): string {
 
 export const MAP_START = "<!-- retake-map: written by `npm run guide` from src/guide.ts; edit it there -->";
 export const MAP_END = "<!-- /retake-map -->";
+
+export const STEPS_START = "<!-- retake-first-session: written by `npm run guide` from src/guide.ts; edit it there -->";
+export const STEPS_END = "<!-- /retake-first-session -->";
+/** The first session's steps, in Markdown. */
+export const stepsMarkdown = () => FIRST_SESSION.map((x, i) => `${i + 1}. ${x}`).join("\n");
+/** The files that carry the first session's steps between their markers. */
+export const STEPS_FILES = ["README.md", "skill/SKILL.md"];
+/** A document with its first-session steps replaced by today's; unchanged when it has no markers. */
+export function withSteps(doc: string): string {
+  const a = doc.indexOf(STEPS_START), b = doc.indexOf(STEPS_END);
+  if (a < 0 || b < a) return doc;
+  return doc.slice(0, a) + STEPS_START + "\n" + stepsMarkdown() + "\n" + doc.slice(b);
+}
 
 /** The files that carry the map between the two markers. llms.txt is written whole. */
 export const MAP_FILES = ["README.md", "AGENTS.md", "skill/SKILL.md"];

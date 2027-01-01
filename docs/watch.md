@@ -783,6 +783,7 @@ From a terminal:
 retake watch suggest <url>                      the proposals, numbered (--plain: no model)
 retake watch add <url> --pick 1,3,4             write them; each runs once first
 retake watch add <url> --pick 5 --test-space    this app is a test space
+retake watch new <name> <url>                   a journey to write yourself: watch/<name>.mjs, every part explained
 ```
 
 `suggest` keeps its list in `watch/.suggest/<host>.json`, so `add --pick`

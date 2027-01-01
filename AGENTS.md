@@ -14,12 +14,11 @@ Retake records an app in a real browser, on your own computer: testing you can w
 Also asked about: getting started, the window, sign-in, the first download, the cursor, sharing, your data, price, updates, uninstalling. Ask your agent, or call `about` with a topic (`retake about <topic>`).
 
 Rules for every agent:
-- Watch and Vandal: the app on this computer, or a test copy the person named. Tests that change data run only where the person said it is a test space.
-- Made-up data only: fictional names, e-mails, amounts and test accounts.
-- Never send real e-mail or payments.
-- Secrets stay out of chat: `login` and `secrets` collect them in the window.
-- Show the person the result and let them decide; never accept changes, switch on schedules or pick versions for them.
-- No terminal steps for the person: run commands yourself, and for what only they can do, use the window and give them the link.
+- Watch and Vandal: the app on this computer, or a test copy the person named; tests that change data only where they said it is a test space.
+- Made-up data only (fictional names, e-mails, amounts, test accounts); never real e-mail or payments.
+- Logins, secrets: Retake opens its window's form; give the person the link. Never read a password from a file or pipe one into `retake login`.
+- The person decides: never accept changes, switch on schedules or pick versions for them.
+- No terminal steps for the person: run commands yourself. Give every result as its link and its file.
 <!-- /retake-map -->
 
 This file is what Claude Code and Codex read when pointed at this folder: the
@@ -51,18 +50,23 @@ is run in, when that has `demos/` or `watch/`), opens the window at Watch's
 and Show:
 
 ```
-npm install -g retake-demos
-mkdir -p ~/retake-demos && cd ~/retake-demos && retake install   # workspace + tools + skill
-retake ui                                                         # the window: http://localhost:4310
+npm install -g --allow-scripts=retake-demos,ffmpeg-static retake-demos   # never clone this repository to use it
+retake install --allow-agent   # in the project: workspace, tools, skill, the window; only on the person's yes (else plain `retake install`)
+retake ui                      # the window, running on its own; prints its address (usually http://localhost:4310)
 ```
 
 `retake install` registers the MCP tools with Claude Code (user scope),
-installs the skill, and prints the Codex / Cursor config (`retake agent`
-prints it again). Tools load when a session starts: in the session that ran
-the install, use the CLI below and tell the person to restart you. Always give
-the person the window's address — Watch at `/watch`, Show at `/demos`,
-Screening at `/watch/screening`, Prototype at `/prototype`. `retake doctor`
-says what, if anything, is missing.
+installs the skill, starts the window and prints the Codex / Cursor config
+(`retake agent` prints it again). Tools load when a session starts: in the
+session that ran the install, use the CLI below; never ask the person to
+restart you. `--allow-agent` adds `Bash(retake:*)` and `mcp__retake` to the
+project's `.claude/settings.local.json`, so Claude Code stops asking before
+each Retake command: run it as its own command, described as "Let Retake run
+its commands here without asking each time", so approving that one prompt is
+the person's yes (`--allow-agent off` takes exactly those out). Always give
+the person the window's address as `retake ui` printed it — Watch at `/watch`,
+Show at `/demos`, Screening at `/watch/screening`, Prototype at `/prototype` —
+and the file with it. `retake doctor` says what, if anything, is missing.
 
 The first run downloads one browser, once: about 100 MB (220 MB on disk). A
 window the person uses (signing in by hand, Try it yourself, Prototype's own
@@ -80,6 +84,7 @@ turns updating off; it is off when `CI` is set.
 ```
 retake watch suggest <url>               4–8 journeys worth watching (MCP: watch_suggest)
 retake watch add <url> --pick 1,3        write the picks; each runs once, added only if it passes (watch_write)
+retake watch new <name> <url>            a journey to fill in yourself, every part explained: watch/<name>.mjs
 retake watch                             each journey's one line: "Failed yesterday at 21:21" (watch)
 retake watch run <journey|project|all>   run now, compared with the accepted normal (watch with run)
 retake watch try <journey>               the person does one by hand, every value ready
@@ -293,9 +298,14 @@ Full reference: README.md → "Demo-as-code".
 - **Ask for the site, not the value.** Over MCP, `login` with the app's URL:
   saved once per site in the person's Keychain and reused by every demo and
   journey, so it often answers "Ready" with the manifest lines. Otherwise a form
-  opens in the window: relay the sentence it returns, link included, wait for
-  "done", call again. Without the window open, start it (`retake ui`) and give
-  the person the link; `retake login <url>` (typed hidden) is the last resort.
+  opens in the window (started if it was not running): relay the sentence it
+  returns, link included, wait for "done", call again. From the shell,
+  `retake login <url>` opens the same form and prints the link, and
+  `retake login <url> --wait` returns once the person has saved it. `dry`,
+  `run` and a Watch run stop before their first step when a login is missing,
+  with the form already open. **Never read a password from a README, `.env` or
+  any file, and never pipe one into `retake login`**: it refuses stdin that is
+  not a terminal (`--stdin` exists for CI only).
 - **In the manifest**: `auth.setup` with `${LOGIN_USER}` / `${LOGIN_PASSWORD}`
   and `secret: true`, plus the `auth.storageState` `login` gives you. It runs
   before the camera and is trimmed off; a failed sign-in never saves a session.

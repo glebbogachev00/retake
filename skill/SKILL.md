@@ -19,12 +19,11 @@ Retake records an app in a real browser, on your own computer: testing you can w
 Also asked about: getting started, the window, sign-in, the first download, the cursor, sharing, your data, price, updates, uninstalling. Ask your agent, or call `about` with a topic (`retake about <topic>`).
 
 Rules for every agent:
-- Watch and Vandal: the app on this computer, or a test copy the person named. Tests that change data run only where the person said it is a test space.
-- Made-up data only: fictional names, e-mails, amounts and test accounts.
-- Never send real e-mail or payments.
-- Secrets stay out of chat: `login` and `secrets` collect them in the window.
-- Show the person the result and let them decide; never accept changes, switch on schedules or pick versions for them.
-- No terminal steps for the person: run commands yourself, and for what only they can do, use the window and give them the link.
+- Watch and Vandal: the app on this computer, or a test copy the person named; tests that change data only where they said it is a test space.
+- Made-up data only (fictional names, e-mails, amounts, test accounts); never real e-mail or payments.
+- Logins, secrets: Retake opens its window's form; give the person the link. Never read a password from a file or pipe one into `retake login`.
+- The person decides: never accept changes, switch on schedules or pick versions for them.
+- No terminal steps for the person: run commands yourself. Give every result as its link and its file.
 <!-- /retake-map -->
 
 This file reads top-down: setup and how to talk to the person, then each
@@ -39,19 +38,33 @@ them to docs.
 or grep — do not reach for them; every call to a tool you do not have is a
 wasted turn. `scout` and `read_project` are your eyes on the app; `receipts`
 and `look` are your eyes on a take; `ask` only works when a Retake window is
-open; `start_app` needs the person's say-so. No tools at all yet? Install as
-README.md's "If you are a coding agent" says, drive the CLI (table at the end)
-and tell the person to restart you so the tools load. If you are truly stuck,
-say so in one line and stop.
+open; `start_app` needs the person's say-so. Once they are loaded, use them
+rather than the CLI: one approval covers all of them, where every `retake`
+command is a prompt of its own. If you are truly stuck, say so in one line and
+stop.
+
+**No tools yet (the first session)?** Then, in order:
+
+<!-- retake-first-session: written by `npm run guide` from src/guide.ts; edit it there -->
+1. Install with npm, never by cloning Retake's repository (everything is in the package: `retake about [topic]`, `retake <area> --help`): `npm install -g --allow-scripts=retake-demos,ffmpeg-static retake-demos`. Node 20 or newer.
+2. In the project folder you are working in, run `retake install --allow-agent` as a command of its own, described as "Let Retake run its commands here without asking each time": the person approving that one prompt is their yes. If they decline, run `retake install` instead and carry on. It downloads the browser once, registers Retake's tools for your next session, and starts the Retake window; it prints the window's address. Use that address in every link: it is not always 4310.
+3. In this session, use the `retake` command; once Retake's MCP tools are loaded (a later session), use them instead: one approval covers them all. Never ask the person to restart you or to run anything.
+4. A login: never read a password from a README, a .env or any file, never type one, and never pipe one into `retake login`. When anything needs a login, Retake opens the window's "Sign in to <site>" form itself and prints one line with its link: give the person that link, then run `retake login <url> --wait`, which returns as soon as they have saved a test account there. Run it first (`retake login <url>`) when you already know the app has a login.
+5. Watch (test a flow): `retake watch suggest <url>`, show the person the list in plain words and let them pick, then `retake watch add <url> --pick 1,3`. A flow in their own words: `retake watch new <name> <url>` writes a journey to fill in, then `retake watch run <name>`. Journeys that change data run only on a test space: when the person has already said the app is a test environment or test copy, that is their yes (`--test-space`); never decide it yourself.
+6. Show (a demo video): `retake demo describe <name> <url> "<what to show>"` (or write `demos/<name>.yaml`), `retake demo dry demos/<name>.yaml` until every step passes, then `retake demo run demos/<name>.yaml --preset preview-fast`. A flow that creates records leaves the dry runs' records on screen: before the first take write `demos/environment.yaml` with `reset.restart: true` and run `retake demo env up` (it restarts the app clean; ask first if it is the person's own running server), or say so and ask.
+7. End with the link and the file, both: the window's link, and `outputs/watch/<session>/session.mp4` with its `report.md` for a test, `outputs/<name>/demo.mp4` for a video. The window keeps running after your session ends; the file is there either way.
+<!-- /retake-first-session -->
 
 **Assume a first-timer.** Their agent installed Retake; they know nothing about
 a window, a workspace or a `.env`. So every time:
 
 - **Say where to look, with the link.** "I'll record this with Retake. You can
   watch at http://localhost:4310/demos — the video, stills and a step-by-step
-  log land there." For tests it is http://localhost:4310/watch. Never assume the
-  window is open (start it with `retake ui` if you have a shell) or that they
-  know the address.
+  log land there." For tests it is /watch. Use the address `retake ui` (or
+  `retake install`) printed: it is 4310 only when that port was free. Never
+  assume the window is open (start it with `retake ui` if you have a shell; it
+  keeps running on its own) or that they know the address. Your final answer
+  gives the file too (`session.mp4` and `report.md`, or `demo.mp4`).
 - **One thing at a time, in their words.** When they must act (type a test
   account, sign in by hand, pick journeys), say exactly what to do, where, and
   how you'll know it's done, then wait for them to say so. A tool that waits on
@@ -364,10 +377,18 @@ when asked or when the meaning is not visible on screen.
 
 ### Logins — `login`, `secrets`
 
-You never see a password and never need to.
+You never see a password and never need to. Never read one from a README,
+a `.env` or any file, never type one, and never pipe one into `retake login`:
+a test account in the project's README is still the person's to type, into
+Retake's own form.
 
 1. **Notice it early**: `read_project` reports sign-in fields, `scout` shows a
    password input, or the person says so. Don't draft as if the app were open.
+   Without the tools: `retake login <url>` opens the window's "Sign in to
+   <site>" form itself and prints its link; give the person the link, then
+   `retake login <url> --wait` returns once they have saved it. A `dry`, a
+   `run` or a Watch run with no saved login stops before its first step with
+   the same line and the form already open.
 2. **Call `login`** with the app's URL and one sentence of why. A login is
    saved once per site in the person's Keychain and reused by every demo and
    journey of that site, so it often answers "Ready" at once with the exact
