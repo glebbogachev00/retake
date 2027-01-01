@@ -2540,9 +2540,18 @@ function markLayer(stage, media) {
     if (coverEl) { coverEl.style.transformOrigin = '0 0'; coverEl.style.transform = media.style.transform; }
     stage.classList.toggle('mk-zoomed', k > 1);
   };
-  /** Where the camera looks for a press on a phone: a little in (1.35×) on what it pressed, less when that is wide or
-      near an edge of the picture, so the thing pressed always fits whole with what is round it; on the press itself
-      when it has no box. */
+  /** What a press keeps in view on a phone: the thing pressed and what names it (its label, or the heading of its part
+      of the page, as the recording saw it: `near`); a recording that did not say keeps the line just above it. */
+  const seenOf = (a) => {
+    const b = a && a.box && a.box.width > 0 && a.box.height > 0 ? a.box : null;
+    if (!b) return null;
+    const n = a.near && a.near.width > 0 && a.near.height > 0 ? a.near : { x: b.x, y: Math.max(0, b.y - 0.1), width: b.width, height: 0 };
+    const x0 = Math.min(b.x, n.x), y0 = Math.min(b.y, n.y), x1 = Math.max(b.x + b.width, n.x + n.width), y1 = Math.max(b.y + b.height, n.y + n.height);
+    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+  };
+  /** Where the camera looks for a press on a phone: a little in (at most 1.35×), framed on what it pressed together
+      with what names it (seenOf), and less when the two would not fit whole with room round them, or the control is
+      near an edge of the picture; on the press itself when it has no box. */
   const pressView = (a) => {
     const W = stage.clientWidth, H = stage.clientHeight, f = frame(), b = a && a.box && a.box.width > 0 && a.box.height > 0 ? a.box : null;
     // Near an edge of the picture the camera cannot centre it, so a zoom there only cuts away what is round it
@@ -2551,7 +2560,10 @@ function markLayer(stage, media) {
     const edge = (d) => Math.max(0, Math.min(1, (d - 0.08) / 0.12));
     if (!b) { const x = a ? a.x : 0.5, y = a ? a.y : 0.3; return [x, y, 1 + 0.35 * edge(Math.min(near(x, x), near(y, y)))]; }
     const room = edge(Math.min(near(b.x, b.x + b.width), near(b.y, b.y + b.height)));
-    return [b.x + b.width / 2, b.y + b.height / 2, Math.max(1, Math.min(1 + 0.35 * room, (W * 0.84) / (b.width * f.w), (H * 0.8) / (b.height * f.h)))];
+    // A card in the middle of the page was zoomed on alone, cutting off the page's heading and search field above it
+    // while the empty foot of the page stayed in view (2 Jan review): the heading comes into the frame with it.
+    const u = seenOf(a);
+    return [u.x + u.width / 2, u.y + u.height / 2, Math.max(1, Math.min(1 + 0.35 * room, (W * 0.84) / (u.width * f.w), (H * 0.8) / (u.height * f.h)))];
   };
   let coverEl = null, sampler = null;
   const clearMarks = () => { L.querySelectorAll('.mk-box, .mk-dim, .mk-say').forEach(e => e.remove()); (stage.parentElement || stage).querySelectorAll('.mk-foot').forEach(e => e.remove()); };
@@ -2638,9 +2650,9 @@ function markLayer(stage, media) {
         screen without it covers the video, and never moves: there is never a second arrow on the footage. */
     press(a, o = {}) {
       // A press already well inside the frame moves nothing: the camera does not chase every click.
-      // The whole press in view: the camera goes to it when any of what it pressed would be cut off.
+      // The whole press in view: the camera goes to it when any of what it pressed, or what names it, would be cut off.
       if (narrow()) {
-        const W = stage.clientWidth, H = stage.clientHeight, v = pressView(a), [px, py] = at(a.x, a.y), r = a.box && a.box.width > 0 ? rect(a.box) : null;
+        const W = stage.clientWidth, H = stage.clientHeight, v = pressView(a), [px, py] = at(a.x, a.y), u = seenOf(a), r = u ? rect(u) : null;
         const cut = r ? r.x < 8 || r.y < 8 || r.x + r.w > W - 8 || r.y + r.h > H - 8 : false;
         if (Math.abs(cam.k - v[2]) > 0.01 || cut || px < W * 0.2 || px > W * 0.8 || py < H * 0.2 || py > H * 0.8) look(...v);
       }

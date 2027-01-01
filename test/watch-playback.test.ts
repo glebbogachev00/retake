@@ -606,4 +606,49 @@ test("on a phone the zoom on a press keeps the whole press in view: a tall recor
     assert.ok(e.k < 1.01, `no zoom on a press at the edge (${JSON.stringify(e)})`);
     await w.close();
   }
+  {
+    // A card in the middle of the picture, under the page's heading (2 Jan review): zoomed on alone, 1.35× cut the
+    // heading off while the empty foot of the page stayed in view. The heading the recording named stays in frame.
+    const box = { x: 0.4, y: 0.5, width: 0.2, height: 0.2 }, near = { x: 0.06, y: 0.16, width: 0.3, height: 0.07 };
+    const steps = [{ n: 1, intent: "Open", result: "pass", note: "", t: 0, tEnd: 800 },
+      { n: 2, intent: "Open the card", result: "pass", note: "", t: 1000, tEnd: 5500, acts: [{ kind: "click", x: 0.5, y: 0.6, url: "http://x/", t: 1200, box, near }] }];
+    const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps } } });
+    await w.pg.goto("http://p.test/watch/run#1");
+    await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1`);
+    await w.pg.waitForTimeout(2500);
+    const seen = await w.pg.evaluate(`(() => { const v = document.getElementById("vid"), s = document.getElementById("stage").getBoundingClientRect();
+      const k = Math.min(s.width / v.videoWidth, s.height / v.videoHeight), fx = (s.width - v.videoWidth * k) / 2, fy = (s.height - v.videoHeight * k) / 2;
+      const m = new DOMMatrix(getComputedStyle(v).transform), fw = v.videoWidth * k, fh = v.videoHeight * k;
+      const on = (b) => ({ l: (fx + b.x * fw) * m.a + m.e, t: (fy + b.y * fh) * m.d + m.f, r: (fx + (b.x + b.width) * fw) * m.a + m.e, b: (fy + (b.y + b.height) * fh) * m.d + m.f });
+      return { W: s.width, H: s.height, k: m.a, head: on(${JSON.stringify(near)}), card: on(${JSON.stringify(box)}) }; })()`) as { W: number; H: number; k: number; head: Record<string, number>; card: Record<string, number> };
+    const inside = (r: Record<string, number>) => r.l >= -0.5 && r.t >= -0.5 && r.r <= seen.W + 0.5 && r.b <= seen.H + 0.5;
+    assert.ok(seen.k > 1.01, `it still eases in on the card (${JSON.stringify(seen)})`);
+    assert.ok(inside(seen.head), `the heading above the card stays in frame (${JSON.stringify(seen)})`);
+    assert.ok(inside(seen.card), `and the card itself (${JSON.stringify(seen)})`);
+    await w.close();
+  }
+});
+
+test("a press is sent with what names the control: its label, else its part of the page's heading, never a card's beside it", { timeout: 30_000 }, async () => {
+  const { ACT_SCRIPT } = await import("../src/watch.js");
+  const pg = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await pg.setContent(`<body style="margin:0;font:16px sans-serif"><main style="padding:40px"><h1 style="margin:0 0 20px">Rooms</h1>
+    <label for="q" style="display:block">Find a room</label><input id="q" style="width:240px;margin-bottom:24px">
+    <div class="grid" style="display:grid;grid-template-columns:repeat(3,200px);gap:16px">
+      ${["Oak", "Elm", "Ash", "Fir", "Yew", "Bay"].map((n) => `<a class="card" id="c-${n}" href="#" style="display:block;height:110px;border:1px solid #ccc"><h3 style="margin:8px">${n}</h3></a>`).join("")}
+      <div class="card" style="height:110px;border:1px solid #ccc"><h3 style="margin:8px">Pine</h3><button id="book">Book</button></div>
+    </div></main></body>`);
+  await pg.evaluate(`window.__sent = []; window.__retakeAct = (a) => window.__sent.push(a);`);
+  await pg.evaluate(ACT_SCRIPT);
+  const text = (sel: string) => pg.evaluate(`(() => { const g = document.createRange(); g.selectNodeContents(document.querySelector(${JSON.stringify(sel)})); const b = g.getBoundingClientRect();
+    return { x: b.left / innerWidth, y: b.top / innerHeight, width: b.width / innerWidth, height: b.height / innerHeight }; })()`) as Promise<{ x: number; y: number; width: number; height: number }>;
+  const near = async (sel: string) => { await pg.click(sel); return (await pg.evaluate(`window.__sent.at(-1).near`)) as { x: number; y: number } | undefined; };
+  const close = (a: { x: number; y: number } | undefined, b: { x: number; y: number }, what: string) => assert.ok(a && Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01, `${what}: ${JSON.stringify(a)} vs ${JSON.stringify(b)}`);
+  // A card in the second row: the page's heading, not the title of the card above it.
+  close(await near("#c-Fir"), await text("h1"), "a card is named by its part of the page's heading");
+  // A field: its own label.
+  close(await near("#q"), await text("label"), "a field is named by its label");
+  // A button inside a card: that card's own title.
+  close(await near("#book"), await text(".card:last-child h3"), "a button in a card is named by the card's title");
+  await pg.close();
 });

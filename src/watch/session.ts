@@ -61,7 +61,11 @@ export type StepRecord = {
 /** x, y and box are in the viewport at the moment of the press; scroll is how far the page was scrolled then. */
 /** `type`: text typed into a field (its box is the field's), with what the field then showed; a secret field
     (a password, a sign-in field, a masked one) keeps only that something was typed. */
-export type StepAct = { kind: "click" | "choose" | "type"; x: number; y: number; box?: { x: number; y: number; width: number; height: number }; scroll?: { x: number; y: number }; url: string; t: number;
+export type StepAct = { kind: "click" | "choose" | "type"; x: number; y: number; box?: { x: number; y: number; width: number; height: number };
+  /** What names the control pressed, as shares of the viewport: its own label, else the heading of the part of the
+      page it sits in. A replay's camera keeps it in view with the control. */
+  near?: { x: number; y: number; width: number; height: number };
+  scroll?: { x: number; y: number }; url: string; t: number;
   /** When the press opened a new page: the moment that page first drew, on the video's clock. Until then the
       video shows a blank page. */
   painted?: number;

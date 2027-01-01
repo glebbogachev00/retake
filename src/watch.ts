@@ -175,20 +175,48 @@ export const SIGN_IN_FIELDS = ['input[type="password"]', 'input[type="email"]', 
     can show it: text typed into a field (`type`, sent when the typing stops, with how long ago it began; never the
     text of a password, a sign-in field or a masked one), and the page itself arriving (`reload`, or `nav` with how:
     a link or address, back or forward), sent the moment it starts with how long ago the navigation began. Nothing
-    Retake draws (`data-retake`) is ever sent as the page's. */
-const ACT_SCRIPT = `(() => {
+    Retake draws (`data-retake`) is ever sent as the page's. A press also sends what names the control (`near`): its
+    own label, else the heading of the part of the page it sits in, so a replay's camera keeps the two in view together. */
+export const ACT_SCRIPT = `(() => {
   if (window.top !== window || window.__retakeActs) return;
   window.__retakeActs = true;
   const CONTROL = "a,button,input,select,textarea,label,summary,[role=button],[role=link],[role=tab],[role=option],[role=menuitem],[role=checkbox],[role=radio]";
   const ours = (el) => !!(el && el.closest && el.closest("[data-retake]"));
   const boxOf = (t) => { const r = t.getBoundingClientRect(), vw = innerWidth || 1, vh = innerHeight || 1; return r.width && r.height ? { x: r.left / vw, y: r.top / vh, width: r.width / vw, height: r.height / vh } : null; };
   const scroll = () => ({ x: scrollX / (innerWidth || 1), y: scrollY / (innerHeight || 1) });
+  // What names a control: its own label, else the nearest heading above it in the part of the page it sits in,
+  // never the title of a card or row beside it (a peer: the same tag and class as its own). Only one in view.
+  const HEADS = "h1,h2,h3,h4,h5,h6,[role=heading],legend";
+  const textBox = (e) => { try { const g = document.createRange(); g.selectNodeContents(e); const b = g.getBoundingClientRect(); if (b.width && b.height) return b; } catch (x) {} return e.getBoundingClientRect(); };
+  const share = (b) => { const vw = innerWidth || 1, vh = innerHeight || 1; return { x: b.left / vw, y: b.top / vh, width: b.width / vw, height: b.height / vh }; };
+  const nearOf = (t) => {
+    try {
+      const r = t.getBoundingClientRect(), vh = innerHeight || 1;
+      const inView = (b) => b.width > 0 && b.height > 0 && b.top >= 0 && b.bottom <= vh;
+      const lab = t.labels && t.labels[0];
+      if (lab && !lab.contains(t) && !ours(lab)) { const b = textBox(lab); if (inView(b) && Math.abs(b.top - r.top) < vh * 0.3) return share(b); }
+      for (let c = t, p = t.parentElement, i = 0; p && p !== document.documentElement && i < 12; c = p, p = p.parentElement, i++) {
+        let best = null, gap = Infinity;
+        for (const h of p.querySelectorAll(HEADS)) {
+          if (ours(h) || c.contains(h) || h.contains(t)) continue;
+          let hc = h; while (hc.parentElement && hc.parentElement !== p) hc = hc.parentElement;
+          if (hc !== h && hc.tagName === c.tagName && hc.className === c.className) continue;
+          const b = textBox(h);
+          if (!inView(b) || b.bottom > r.top + 2) continue;
+          if (r.top - b.bottom < gap) { gap = r.top - b.bottom; best = b; }
+        }
+        if (best) return gap < vh * 0.45 ? share(best) : null;
+      }
+    } catch (e) {}
+    return null;
+  };
   const send = (kind, el, x, y) => {
     try {
       if (!window.__retakeAct || !el || !el.getBoundingClientRect || ours(el)) return;
       const t = (el.closest && el.closest(CONTROL)) || el, r = t.getBoundingClientRect(), vw = innerWidth || 1, vh = innerHeight || 1;
       if (x == null) { x = r.left + r.width / 2; y = r.top + r.height / 2; }
-      window.__retakeAct({ kind, x: x / vw, y: y / vh, box: boxOf(t), scroll: scroll(), url: location.href });
+      const near = nearOf(t);
+      window.__retakeAct({ kind, x: x / vw, y: y / vh, box: boxOf(t), ...(near ? { near } : {}), scroll: scroll(), url: location.href });
     } catch (e) {}
   };
   addEventListener("pointerdown", (e) => { if (e.isTrusted) send("click", e.target, e.clientX, e.clientY); }, true);
@@ -244,13 +272,14 @@ function cleanAct(a: unknown, t: number): StepAct | PageAct | null {
   if (o.kind !== "click" && o.kind !== "choose" && o.kind !== "type") return null;
   const x = n(o.x), y = n(o.y);
   if (x === null || y === null) return null;
-  const b = o.box, box = b && n(b.x) !== null && n(b.y) !== null && n(b.width) !== null && n(b.height) !== null ? { x: n(b.x)!, y: n(b.y)!, width: n(b.width)!, height: n(b.height)! } : null;
+  const boxed = (b: StepAct["box"] | undefined) => b && n(b.x) !== null && n(b.y) !== null && n(b.width) !== null && n(b.height) !== null ? { x: n(b.x)!, y: n(b.y)!, width: n(b.width)!, height: n(b.height)! } : null;
+  const box = boxed(o.box), near = o.kind === "type" ? null : boxed(o.near);
   // Scrolled by more than a screen is normal on a long page: any finite, non-negative share.
   const sv = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1000 ? Math.round(v * 10000) / 10000 : null;
   const sc = o.scroll && sv(o.scroll.x) !== null && sv(o.scroll.y) !== null ? { x: sv(o.scroll.x)!, y: sv(o.scroll.y)! } : null;
   // What was typed, as the field showed it; a secret field keeps only that something was typed.
   const typed = o.kind === "type" ? (o.secret === true ? { secret: true as const, text: "" } : { text: typeof o.text === "string" ? o.text.slice(0, 120) : "" }) : {};
-  return { kind: o.kind as StepAct["kind"], x, y, ...(box ? { box } : {}), ...(sc ? { scroll: sc } : {}), ...typed, url: o.url.slice(0, 2000), t: Math.round(t) };
+  return { kind: o.kind as StepAct["kind"], x, y, ...(box ? { box } : {}), ...(near ? { near } : {}), ...(sc ? { scroll: sc } : {}), ...typed, url: o.url.slice(0, 2000), t: Math.round(t) };
 }
 
 /** How long ago, in the page, the act it sent began (typing, a navigation), in ms; 0 when it did not say. */
