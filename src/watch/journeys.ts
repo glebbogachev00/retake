@@ -143,10 +143,18 @@ const TEXT_SCRIPT = `(() => {
   const filled = (el) => { const c = rgb(getComputedStyle(el).backgroundColor); if (!c || c.a < 0.6) return false; const p = behind(el); return Math.abs(c.r - p.r) + Math.abs(c.g - p.g) + Math.abs(c.b - p.b) > 120; };
   const groups = []; const GROUP = 'table, [role=table], [role=grid], ul, ol, dl, [role=list], [role=listbox], form, fieldset, dialog, [role=dialog]';
   const groupOf = (el) => { const g = el && el.closest(GROUP); if (!g) return -1; let i = groups.indexOf(g); if (i < 0) { groups.push(g); i = groups.length - 1; } return i; };
+  // The row a line sits in (its list item or table row, else the nearest drawn block no taller than a row), and the
+  // card round that row: what a change mark wraps, with its own corners, and keeps inside.
+  const drawnBox = (e) => { const st = getComputedStyle(e); if (st.borderTopWidth !== '0px' || st.borderLeftWidth !== '0px' || st.boxShadow !== 'none') return true; const c = rgb(st.backgroundColor); if (!c || c.a < 0.5) return false; const p = behind(e); return Math.abs(c.r - p.r) + Math.abs(c.g - p.g) + Math.abs(c.b - p.b) > 6; };
+  const ROWS = 'li, tr, [role=row], [role=listitem], [role=option]';
+  const rowOf = (el) => { if (!el) return null; const li = el.closest(ROWS); if (li && li !== document.body) return li; for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) { const b = e.getBoundingClientRect(); if (b.height > 140) break; if (drawnBox(e)) return e; } return null; };
+  const cardOf = (row) => { const rb = row.getBoundingClientRect(); for (let e = row.parentElement; e && e !== document.body; e = e.parentElement) { const b = e.getBoundingClientRect(); if (b.width * b.height > innerWidth * innerHeight * 0.85) break; if (drawnBox(e) && (b.height > rb.height + 2 || b.width > rb.width + 2)) return e; } return null; };
+  const boxOf = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height, r: parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0 }; };
   const where = boxes.map((x, i) => {
     const el = firsts[i], a = acts[i], tag = tagOf(el), group = groupOf(el);
     const o = x.box ? { x: x.box.l, y: x.box.t, width: x.box.r - x.box.l, height: x.box.b - x.box.t, menu: x.menu } : { menu: x.menu };
     o.tag = tag; if (group >= 0) o.group = group;
+    try { const row = x.box && rowOf(el); if (row) { o.row = boxOf(row); const card = cardOf(row); if (card) o.card = boxOf(card); } } catch {}
     try { if (a && filled(a)) o.filled = true; } catch {}
     return o;
   });
@@ -261,7 +269,8 @@ async function captureMade(page: Page, dir: string, n: number, settleMasks: () =
   } catch { return {}; }
 }
 
-type Where = { x?: number; y?: number; width?: number; height?: number; menu: number; tag?: string; group?: number; filled?: true };
+type RowBox = { x: number; y: number; width: number; height: number; r: number };
+type Where = { x?: number; y?: number; width?: number; height?: number; menu: number; tag?: string; group?: number; filled?: true; row?: RowBox; card?: RowBox };
 type Read = { lines: string[]; where: Where[]; groups?: SnapshotGroup[]; fieldAt?: number; menus: { x: number; y: number; width: number; height: number; nav: boolean }[]; vw: number; vh: number };
 const UNMARK_MENUS = `(() => { for (const m of document.querySelectorAll('[data-retake-menu]')) m.removeAttribute('data-retake-menu'); })()`;
 
@@ -297,6 +306,9 @@ async function captureNow(page: Page, dir: string, n: number, settleMasks: () =>
         ...(m && w.width !== undefined && !inView(w) ? { inMenu: { x: w.x! - m.x, y: w.y! - m.y, width: w.width!, height: w.height! } } : {}),
         // What the line is and the table, list or form it sits in: what Watch spots in the interface reads these.
         ...(w.tag ? { tag: w.tag } : {}), ...(w.group !== undefined && w.group >= 0 ? { group: w.group } : {}), ...(w.filled ? { filled: true as const } : {}),
+        // The row it sits in and that row's card, as shares of the picture, with their corner radius in CSS pixels.
+        ...(inView(w) && w.row ? { row: { x: w.row.x / read!.vw, y: w.row.y / read!.vh, width: w.row.width / read!.vw, height: w.row.height / read!.vh, r: w.row.r } } : {}),
+        ...(inView(w) && w.card ? { card: { x: w.card.x / read!.vw, y: w.card.y / read!.vh, width: w.card.width / read!.vw, height: w.card.height / read!.vh, r: w.card.r } } : {}),
       };
     });
     const outside = new Set(read.where.filter((w) => w.menu >= 0 && !inView(w)).map((w) => w.menu));

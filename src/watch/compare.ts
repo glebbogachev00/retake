@@ -278,6 +278,10 @@ export type SnapshotItem = {
   group?: number;
   /** A button or link drawn filled: what reads as a main action. */
   filled?: true;
+  /** The row the line sits in (its list item, table row or nearest drawn block) and that row's card, as shares of the
+      picture, with their corner radius in CSS pixels: what a change mark wraps and stays inside. Older snapshots have none. */
+  row?: { x: number; y: number; width: number; height: number; r: number };
+  card?: { x: number; y: number; width: number; height: number; r: number };
 };
 export type SnapshotGroup = { kind: "table" | "list" | "form" | "dialog"; head: string | null };
 export type MenuShot = { menu: number; shot: string; width: number; height: number };

@@ -212,31 +212,44 @@
         px = g.getImageData(0, 0, c.width, c.height).data;
       } catch (e) { px = null; }
     }
+    // Plain: no more than one line of pixels with contrast in it (a row's divider or a card's edge is a line; text is
+    // many lines of them).
     const plain = (r) => {
       if (!px) return true;
       const x0 = Math.max(0, Math.floor(r.x)), y0 = Math.max(0, Math.floor(r.y)), x1 = Math.min(Math.round(W) - 1, Math.ceil(r.x + r.w)), y1 = Math.min(Math.round(H) - 1, Math.ceil(r.y + r.h));
-      let lo = 255, hi = 0;
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = (y * Math.round(W) + x) * 4; const l = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]; if (l < lo) lo = l; if (l > hi) hi = l; }
-      return hi - lo < 22;
+      // a line of pixels with contrast is a divider (plain) when its odd pixels run most of the way across, else text
+      const n = x1 - x0 + 1;
+      for (let y = y0; y <= y1; y++) {
+        const ls = [];
+        for (let x = x0; x <= x1; x++) { const i = (y * Math.round(W) + x) * 4; ls.push(0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]); }
+        const sorted = [...ls].sort((p, q) => p - q), mid = sorted[sorted.length >> 1];
+        const odd = ls.filter((l) => Math.abs(l - mid) >= 14).length;
+        if (odd && odd < 0.7 * n) return false;
+      }
+      return true;
     };
     // Within the picture, and within the part of it that shows (a close-up shows only some of it).
     const V0 = o.visible || { x: 0, y: 0, w: W, h: H };
     const inside = (r) => r.x >= Math.max(0, V0.x) && r.y >= Math.max(0, V0.y) && r.x + r.w <= Math.min(W, V0.x + V0.w) && r.y + r.h <= Math.min(H, V0.y + V0.h);
     const free = (r) => inside(r) && !texts.some((t) => meets(r, t)) && plain(r);
     const gap = el.classList.contains('gap');
-    const want = (innerWidth < 600 ? 4 : 6) / S, least = 2 / S;
+    const want = 4 / S, least = 2 / S, clear = 4 / S;
     const room = { t: want, r: want, b: want, l: want };
     if (gap) room.t = room.r = room.b = room.l = 0;
     else {
-      // Each side: the strip it would add must be plain and in the picture; else less, down to 2px.
-      const strip = { t: (d) => ({ x: T.x - d, y: T.y - d, w: T.w + 2 * d, h: d }), b: (d) => ({ x: T.x - d, y: T.y + T.h, w: T.w + 2 * d, h: d }),
-        l: (d) => ({ x: T.x - d, y: T.y, w: d, h: T.h }), r: (d) => ({ x: T.x + T.w, y: T.y, w: d, h: T.h }) };
+      // Each side: the strip it would add, and 4px beyond it, must be plain and in the picture; else less, down to 2px.
+      const strip = { t: (d) => ({ x: T.x - d, y: T.y - d - clear, w: T.w + 2 * d, h: d + clear }), b: (d) => ({ x: T.x - d, y: T.y + T.h, w: T.w + 2 * d, h: d + clear }),
+        l: (d) => ({ x: T.x - d - clear, y: T.y, w: d + clear, h: T.h }), r: (d) => ({ x: T.x + T.w, y: T.y, w: d + clear, h: T.h }) };
       // At its container's edge (a row as wide as its card) a side gets no room, so the outline stays inside the card.
       for (const k of ['t', 'r', 'b', 'l']) { let d = want; while (d > least && !free(strip[k](d))) d -= 1 / S; room[k] = Math.max(least, d); if ((k === 'l' || k === 'r') && room[k] <= least && !free(strip[k](least))) room[k] = 0; }
+      // Never out of its card (the list the row is in): no more room on a side than there is to the card's edge.
+      if (o.clamp) { const c = o.clamp; room.t = Math.max(0, Math.min(room.t, T.y - c.y)); room.l = Math.max(0, Math.min(room.l, T.x - c.x)); room.r = Math.max(0, Math.min(room.r, c.x + c.w - (T.x + T.w))); room.b = Math.max(0, Math.min(room.b, c.y + c.h - (T.y + T.h))); }
     }
     el.style.margin = `-${room.t}px -${room.r}px -${room.b}px -${room.l}px`;
     el.style.padding = `${room.t}px ${room.r}px ${room.b}px ${room.l}px`;
-    el.style.setProperty('--rm-r', `${Math.max(3 / S, Math.min(10 / S, Math.min(room.t, room.l) + 4 / S, T.h / 2))}px`);
+    // Its corners: the target's own radius and the room round it (a square row gets 4px), when the page said it.
+    const rr = o.radius !== undefined ? o.radius / S + Math.min(room.t, room.l) : Math.min(10 / S, Math.min(room.t, room.l) + 4 / S);
+    el.style.setProperty('--rm-r', `${Math.max(2 / S, Math.min(rr, (T.h + room.t + room.b) / 2))}px`);
     el.style.setProperty('--rm-w', `${(innerWidth < 600 ? 1.5 : 2) / S}px`);
     el.style.setProperty('--rm-s', String(1 / S));
     el.dataset.tag = '';
@@ -244,9 +257,12 @@
     if (style === 'outline') return word;
     if (gap) return '';
     const P = { x: T.x - room.l, y: T.y - room.t, w: T.w + room.l + room.r, h: T.h + room.t + room.b };
-    const tw = Math.round(word.length * 6.8 + 18) / S, th = 19 / S, g = 3 / S;
-    const spots = [{ x: P.x + P.w / 2 - tw / 2, y: P.y - th - g, w: tw, h: th }, { x: P.x + P.w + g, y: P.y - th / 2, w: tw, h: th }, { x: P.x - tw - g, y: P.y - th / 2, w: tw, h: th },
-      { x: P.x + P.w - tw, y: P.y - th - g, w: tw, h: th }, { x: P.x, y: P.y - th - g, w: tw, h: th }];
+    // The tag on the outline's top edge, straddling the line, 12px in from its left corner; where that would cover
+    // text, lifted above the edge, still touching the line; where that would too, the word goes in the caption.
+    const tw = Math.round(word.length * 6.8 + 18) / S, th = 19 / S, x0 = P.x + 12 / S;
+    // (12px in first; if text is there, further along the same edge, the first place it covers none)
+    const xs = []; for (let x = x0; x <= P.x + P.w - tw - 12 / S; x += 8 / S) xs.push(x);
+    const spots = [...xs.map((x) => ({ x, y: P.y - th / 2, w: tw, h: th })), ...xs.map((x) => ({ x, y: P.y - th, w: tw, h: th }))];
     const at = spots.find((r) => free(r));
     if (at) { el.style.setProperty('--tx', `${at.x - P.x}px`); el.style.setProperty('--ty', `${at.y - P.y}px`); return ''; }
     el.dataset.tag = 'off'; return word;

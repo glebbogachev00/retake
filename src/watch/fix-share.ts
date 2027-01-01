@@ -51,6 +51,9 @@ export type Mark = Box & {
   main?: true;
   /** Something new after the fix (the row a data test made, or a row the before run lacks): labelled "Added". */
   added?: boolean;
+  /** The mark is the row's own box, recorded with the page (its colour bar and all): no room added here. Its corner
+      radius in CSS pixels, and the card it sits in, so the mark drawn on it stays inside the card. */
+  exact?: true; r?: number; card?: Box & { r?: number };
 };
 /** What the moment of difference brings forward: the part kept bright while the rest dims, and
     the part both windows zoom onto. */
@@ -72,6 +75,8 @@ export type FixSide =
       marks: Mark[];
       /** The picture's lines of text, as shares of it: a mark's room, word and number keep clear of them. */
       texts: [number, number, number, number][];
+      /** The page's width in CSS pixels when the picture was taken (a recorded corner radius is in those). */
+      vw: number | null;
       /** Where the moment of difference is on this picture, when this step is it. */
       spot: Spot | null;
       /** What the step touched on the screen before it (the previous step's picture), as Watch
@@ -223,6 +228,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
       pic, ratio: snap?.width && snap.height ? snap.width / snap.height : null,
       notes: flagsOf(run).filter((f) => f.step === s.n).map((f) => maskEmails(f.note.trim())),
       marks, spot,
+      vw: snap?.view?.width ?? null,
       texts: (snap?.items ?? []).flatMap((it) => (it.box ? [[+it.box.x.toFixed(4), +it.box.y.toFixed(4), +it.box.width.toFixed(4), +it.box.height.toFixed(4)] as [number, number, number, number]] : [])),
       acts: actsOn(s, all, snaps, run.dir),
       went: wentOf(s, all),
@@ -565,12 +571,16 @@ export function changeMarks(b: Snapshot, a: Snapshot, change: StepChange): { bef
     }
     return { got, only };
   };
+  // Each changed line's row, as the page recorded it (its list item or table row, colour bar and all), else the line.
   const rows = (s: Snapshot, got: Set<number>) => {
-    const boxes = [...got].map((i) => s.items![i].box!).sort((x, y) => x.y - y.y);
-    const out: Box[] = [];
+    const boxes: Mark[] = [...got].map((i) => { const it = s.items![i]; return it.row ? { x: it.row.x, y: it.row.y, width: it.row.width, height: it.row.height, exact: true as const, r: it.row.r, ...(it.card ? { card: { x: it.card.x, y: it.card.y, width: it.card.width, height: it.card.height, r: it.card.r } } : {}) } : { ...it.box! }; })
+      .sort((x, y) => x.y - y.y);
+    const out: Mark[] = [];
     for (const x of boxes) {
       const last = out.at(-1);
-      if (last && x.y <= last.y + last.height + 0.02) {
+      // The same row twice (two lines of one row) is one; lines touching, one block.
+      if (last && x.exact && last.exact && Math.abs(x.y - last.y) < 0.002 && Math.abs(x.height - last.height) < 0.002) continue;
+      if (last && !x.exact && !last.exact && x.y <= last.y + last.height + 0.02) {
         const r = Math.max(last.x + last.width, x.x + x.width), bt = Math.max(last.y + last.height, x.y + x.height);
         last.x = Math.min(last.x, x.x); last.y = Math.min(last.y, x.y); last.width = r - last.x; last.height = bt - last.y;
       } else out.push({ ...x });
@@ -581,8 +591,8 @@ export function changeMarks(b: Snapshot, a: Snapshot, change: StepChange): { bef
   const gotA = pa.got, gotB = pb.got;
   const rowsA = rows(a, gotA), rowsB = rows(b, gotB);
   const others = (s: Snapshot, got: Set<number>) => s.items!.map((it, i) => (got.has(i) ? null : it.box)).filter((x): x is Box => !!x);
-  const after: Mark[] = rowsA.map((r) => pad(r, a, others(a, gotA)));
-  const before: Mark[] = rowsB.map((r) => pad(r, b, others(b, gotB)));
+  const after: Mark[] = rowsA.map((r) => (r.exact ? r : pad(r, a, others(a, gotA))));
+  const before: Mark[] = rowsB.map((r) => (r.exact ? r : pad(r, b, others(b, gotB))));
   const area = (x: Box) => x.width * x.height;
   // The change the step is about: the biggest that is new after the fix, else the biggest gone from before.
   const mainA = rowsA.length ? rowsA.indexOf([...rowsA].sort((x, y) => area(y) - area(x))[0]) : -1;
@@ -611,7 +621,7 @@ export function changeMarks(b: Snapshot, a: Snapshot, change: StepChange): { bef
     const vh = b.view?.height || b.height || 625, edge = 3 / vh;
     const top = ab.y + ab.height + edge, bottom = r.y - edge;
     if (bottom - top < 6 / vh) return;
-    const ghost: Mark = { x: after[k].x, y: top, width: after[k].width, height: bottom - top, gap: true };
+    const ghost: Mark = { x: after[k].x, y: top, width: after[k].width, height: bottom - top, gap: true, ...(after[k].card ? { card: after[k].card } : {}), ...(after[k].r !== undefined ? { r: after[k].r } : {}) };
     // One mark per place: a slot already marked (a line the before run shows there instead, or another
     // row's ghost) is not marked twice, or two "Missing here" labels would sit on top of each other.
     const meets = (m: Box) => m.x < ghost.x + ghost.width && m.x + m.width > ghost.x && m.y < ghost.y + ghost.height && m.y + m.height > ghost.y;
@@ -995,7 +1005,20 @@ function frames(i) {
         pic.style.clipPath = 'inset(0 0 ' + ((1 - cut) * 100).toFixed(3) + '% 0)';
         pic.dataset.cut = String(cut); pic.dataset.push = String(rowH);
       } else { if (lower) lower.hidden = true; pic.style.clipPath = ''; delete pic.dataset.cut; delete pic.dataset.push; }
-      for (const m0 of d.marks || []) {
+      // One mark per side (the change the step is about), unless the brackets: the rows round it are not marked.
+      const shownMarks = MARK === 'brackets' ? (d.marks || []) : (d.marks || []).filter((m) => m.main);
+      // Where the rows were pushed apart, the gap is filled with the page's own colours: the card's inside its card, the
+      // page's outside it, so it reads as the page, not a seam.
+      marks.querySelectorAll('.rm-fill').forEach((x) => x.remove());
+      if (gapM && gapM.card) {
+        const cut = gapM.y + gapM.height / 2, c = gapM.card;
+        const paint = (x, w, at) => { const f = document.createElement('span'); f.className = 'rm-fill'; f.style.cssText = 'position:absolute;pointer-events:none;left:' + x * 100 + '%;width:' + w * 100 + '%;top:' + cut * 100 + '%;height:' + rowH * 100 + '%;background:' + at; marks.appendChild(f); return f; };
+        const col = (fx, fy) => { try { const cv = document.createElement('canvas'); cv.width = pic.naturalWidth; cv.height = pic.naturalHeight; const g = cv.getContext('2d'); g.drawImage(pic, 0, 0); const v = g.getImageData(Math.round(fx * cv.width), Math.round(fy * cv.height), 1, 1).data; return 'rgb(' + v[0] + ',' + v[1] + ',' + v[2] + ')'; } catch (e) { return 'transparent'; } };
+        paint(0, 1, col(Math.max(0.002, c.x / 2), cut));
+        const inCard = paint(c.x, c.width, col(c.x + 0.01, cut));
+        inCard.style.borderLeft = inCard.style.borderRight = '1px solid ' + col(c.x + 0.0005, cut);
+      }
+      for (const m0 of shownMarks) {
         // Under a missing row's place, everything is a row lower; the place itself is a row tall.
         const m = !gapM ? m0 : m0 === gapM ? { ...m0, y: gapM.y + gapM.height / 2, height: rowH } : m0.y >= gapM.y + gapM.height / 2 ? { ...m0, y: m0.y + rowH } : m0;
         const e = document.createElement('span');
@@ -1016,11 +1039,14 @@ function frames(i) {
         marks.appendChild(e);
         // Its room, word and number keep clear of the picture's other text; a word with no room goes in the caption.
         // Its room and its word read the picture itself: nothing of it is put where the picture has text.
-        const sayLost = (w) => { const c = $('caption'); if (!new RegExp('(^|· )' + w + '( ·| —)').test(c.textContent)) c.textContent = w + (c.textContent.includes(' — ') ? ' · ' : ' — ') + c.textContent; };
+        const sayLost = (w) => { const c = $('caption'); if (!new RegExp('(^|· )' + w + '( ·| —)').test(c.textContent)) c.textContent = c.textContent.includes(' — ') ? w + ' · ' + c.textContent : w + ' — ' + s.name + '.'; };
         // The part of the picture the camera shows, in the picture's own layout: a word put outside it would not be seen.
         const zw = marks.clientWidth, zh = marks.clientHeight, ab = marks.closest('.appbody');
         const visible = ab && zw && zh ? { x: -CAMF.tx * zw / CAMF.f, y: -(CAMF.ty || 0) * zh / CAMF.f, w: ab.clientWidth / CAMF.f, h: ab.clientHeight / CAMF.f } : null;
-        if (!ghostly && RetakeMotion.placeMark) { const w = RetakeMotion.placeMark(e, { texts: gapM ? [] : d.texts || [], img: gapM ? null : pic, scale: CAMF.f, onLost: sayLost, ...(visible ? { visible } : {}) }); if (w) lost.add(w); }
+        // Its own corners and its card, as the page recorded them, at the size the picture is shown.
+        const k2 = zw && d.vw ? zw / d.vw : 1;
+        const clamp = m.card ? { x: m.card.x * zw, y: m.card.y * zh, w: m.card.width * zw, h: m.card.height * zh } : null;
+        if (!ghostly && RetakeMotion.placeMark) { const w = RetakeMotion.placeMark(e, { texts: gapM ? [] : d.texts || [], img: gapM ? null : pic, scale: CAMF.f, onLost: sayLost, ...(visible ? { visible } : {}), ...(m.r !== undefined ? { radius: m.r * k2 * CAMF.f } : {}), ...(clamp ? { clamp } : {}) }); if (w) lost.add(w); }
       }
     } else {
       absent.textContent = d && d.absent ? d.absent : 'No picture was kept of this step.';
@@ -1032,7 +1058,8 @@ function frames(i) {
     said.push((k === 'before' ? 'Before the fix: ' : V.before ? 'After the fix: ' : '') + (d ? (d.absent || d.line) : ''));
   }
   // A mark's word with no room on its picture is said in the caption, before the line.
-  if (lost.size) $('caption').textContent = [...lost].join(' · ') + ' — ' + $('caption').textContent.replace(/^[^—]* — /, '');
+  // (then short: the words and the step, so it never wraps to lines on a phone)
+  if (lost.size) $('caption').textContent = [...lost].join(' · ') + ' — ' + s.name + '.';
   $('announce').textContent = 'Step ' + (i + 1) + ', ' + s.name + '. ' + said.join(' ');
   // The address keeps the step, so a link can point at one; it never adds to Back.
   try { const h = '#step-' + (i + 1); if (location.hash !== h) history.replaceState(null, '', h); } catch (e) {}
@@ -1050,7 +1077,8 @@ function camera() {
   // (within the screen): one shape and one scale for the whole page, decided here and never again.
   let f = box ? Math.max(1, Math.min(ZOOM, 0.94 / box.width)) : 1;
   // On a phone, close enough for the app's words to read (about 9px): what changed, from its left edge.
-  if (phone && box && ab) { const nat = $('afterPic').naturalWidth || $('beforePic').naturalWidth || 0; const vw = nat > 1600 ? nat / 2 : nat || 1280; f = Math.max(f, Math.min(3, 9 / (12.5 * ab.clientWidth / vw))); }
+  // …but never so close that the mark loses its 12px of room on each side: the whole of what changed stays in view.
+  if (phone && box && ab) { const nat = $('afterPic').naturalWidth || $('beforePic').naturalWidth || 0; const vw = nat > 1600 ? nat / 2 : nat || 1280; const fit = (1 - 24 / Math.max(1, ab.clientWidth)) / Math.max(0.05, box.width); f = Math.max(1, Math.min(3, 9 / (12.5 * ab.clientWidth / vw), fit)); }
   const tall = box ? Math.min(1, Math.max(V.extent || 1, (box.height + 0.02) * f)) : (V.extent || 1);
   for (const k of slots) $(k + 'Shell').querySelector('.appbody').style.setProperty('--frame', String(ratio / Math.min(1, box ? (box.height + 0.02) * f : tall)));
   // The screen may cap the frame's height: the scale gives way rather than cut what matters off.
@@ -1059,14 +1087,14 @@ function camera() {
   const E = W && H ? Math.min(1, (H * ratio) / W) : 1;
   let t = '';
   if (box && f > 1.001) {
-    const cx = phone ? box.x + Math.min(box.width, 0.96 / f) / 2 - 0.02 / f : box.x + box.width / 2, cy = box.y + box.height / 2;
+    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
     const tx = Math.max(1 - f, Math.min(0, 0.5 - f * cx)), ty = Math.max(E - f, Math.min(0, E / 2 - f * cy));
     t = 'translate(' + tx * 100 + '%,' + ty * 100 + '%) scale(' + f + ')';
   } else if (box) {
     const ty = Math.max(E - 1, Math.min(0, E / 2 - (box.y + box.height / 2)));
     if (ty < -0.001) t = 'translate(0,' + ty * 100 + '%)';
   }
-  CAMF = box && f > 1.001 ? { f, tx: Math.max(1 - f, Math.min(0, 0.5 - f * (phone ? box.x + Math.min(box.width, 0.96 / f) / 2 - 0.02 / f : box.x + box.width / 2))), ty: Math.max(E - f, Math.min(0, E / 2 - f * (box.y + box.height / 2))) } : { f: 1, tx: 0, ty: box ? Math.max(E - 1, Math.min(0, E / 2 - (box.y + box.height / 2))) : 0 };
+  CAMF = box && f > 1.001 ? { f, tx: Math.max(1 - f, Math.min(0, 0.5 - f * (box.x + box.width / 2))), ty: Math.max(E - f, Math.min(0, E / 2 - f * (box.y + box.height / 2))) } : { f: 1, tx: 0, ty: box ? Math.max(E - 1, Math.min(0, E / 2 - (box.y + box.height / 2))) : 0 };
   for (const k of slots) { const z = $(k + 'Zoom'); z.classList.add('instant'); z.style.transform = t; }
   if (RATIO) frames(step);
   if (timer === null) restNext();
@@ -1092,7 +1120,11 @@ FIXED = V.camera || null;
 // What changed, over every step: the phone's close-up.
 const PHONEBOX = (() => { const bs = []; for (const st of V.steps) for (const k of ['before', 'after']) { const d = st[k]; if (d && d.marks) for (const m of d.marks) if (m.main) bs.push(m); }
   if (!bs.length) return null; const x0 = Math.min(...bs.map((b) => b.x)), y0 = Math.min(...bs.map((b) => b.y)), x1 = Math.max(...bs.map((b) => b.x + b.width)), y1 = Math.max(...bs.map((b) => b.y + b.height));
-  return { x: Math.max(0, x0 - 0.02), y: Math.max(0, y0 - 0.06), width: Math.min(1, x1 + 0.02) - Math.max(0, x0 - 0.02), height: Math.min(1, y1 + 0.06) - Math.max(0, y0 - 0.06) }; })();
+  // A little above and below, then out to whole lines of text, so the close-up never ends mid-line.
+  let t = Math.max(0, y0 - 0.06), b = Math.min(1, y1 + 0.06);
+  const lines = []; for (const st of V.steps) for (const k of ['before', 'after']) { const d = st[k]; if (d && d.texts) lines.push(...d.texts); }
+  for (const l of lines) { if (l[1] < t && l[1] + l[3] > t) t = l[1] - 0.004; if (l[1] < b && l[1] + l[3] > b) b = l[1] + l[3] + 0.004; }
+  return { x: Math.max(0, x0 - 0.02), y: Math.max(0, t), width: Math.min(1, x1 + 0.02) - Math.max(0, x0 - 0.02), height: Math.min(1, b) - Math.max(0, t) }; })();
 // The moment of difference: the rest of each picture recedes, the change stays bright, and both
 // windows come in onto the changed row's start. Any other step: no dimming.
 function spot(i, on, instant) {

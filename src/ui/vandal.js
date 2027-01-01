@@ -116,7 +116,7 @@
     const shape = c.width && c.height ? ` style="aspect-ratio:${c.width} / ${c.height}"` : '';
     return `<span class="${['vd-frm', f && 'framed'].filter(Boolean).join(' ')}"${shape}><img class="vd-still" alt="" src="${src}"${c.width ? ` width="${Math.round(c.width / 2)}" height="${Math.round(c.height / 2)}"` : ''}${fit}>`
       // The click: corner brackets snap around what was pressed, on the moment (Balanced, the brand board's pick).
-      + made + (wh ? `<i class="vd-where rm-focus rm-mark broke" data-word="Broke" style="${at(wh)}" aria-hidden="true"></i>` : '') + (p ? `<i class="vd-press rm-focus rm-mark" data-word="Pressed" style="${at(p)}" aria-hidden="true"></i>` : '') + '</span>';
+      + made + (wh ? `<i class="vd-where rm-focus rm-mark broke" data-word="Broke"${wh.r ? ` data-r="${wh.r}"` : ''} style="${at(wh)}" aria-hidden="true"></i>` : '') + (p ? `<i class="vd-press rm-focus rm-mark rm-quiet" data-word="Pressed" style="${at(p)}" aria-hidden="true"></i>` : '') + '</span>';
   }
   /** A finding's pictures: with the seconds before it kept, "Before" and "When it broke" side by side at one
       height, so the difference shows without playing anything; else its one screenshot. Clicking, or Enter,
@@ -352,16 +352,37 @@
       load();
     };
     /** Each change mark's room, word and number kept clear of what it sits over (RetakeMotion.placeMark). */
-    /** On a phone each marked picture is shown close, on what it marks, so the app's words read (about 9px). */
+    /** On a phone each marked picture is shown close on what it marks (the app's words about 9px), the whole mark
+        in view with 12px of room, its edges moved out to plain columns and rows so no word or line is cut. */
     function closeUp(frm, img) {
       const marks = [...frm.querySelectorAll('.rm-mark')];
       if (innerWidth >= 600 || !marks.length || !img.naturalWidth) return null;
       const pc = (v) => (parseFloat(v) || 0) / 100;
       const bs = marks.map((e) => { const o = e.dataset.at ? JSON.parse(e.dataset.at) : { x: pc(e.style.left), y: pc(e.style.top), w: pc(e.style.width), h: pc(e.style.height) }; e.dataset.at = JSON.stringify(o); return o; });
       const x0 = Math.min(...bs.map((b) => b.x)), y0 = Math.min(...bs.map((b) => b.y)), x1 = Math.max(...bs.map((b) => b.x + b.w)), y1 = Math.max(...bs.map((b) => b.y + b.h));
-      const f = Math.max(1, Math.min(3, 9 / (13 * frm.clientWidth / (img.naturalWidth / 2)), 0.9 / (x1 - x0), 0.9 / (y1 - y0)));
+      const W = frm.clientWidth, room = 12 / W;
+      // The picture's pixels, to find plain columns and rows to end on.
+      let px = null, NW = img.naturalWidth, NH = img.naturalHeight;
+      try { const c = document.createElement('canvas'); c.width = NW; c.height = NH; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); px = g.getImageData(0, 0, NW, NH).data; } catch (e) { px = null; }
+      const lum = (x, y) => { const i = (y * NW + x) * 4; return 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]; };
+      const plainCol = (fx, fy0, fy1) => { if (!px) return true; const x = Math.max(0, Math.min(NW - 1, Math.round(fx * NW))); let lo = 255, hi = 0; for (let y = Math.max(0, Math.round(fy0 * NH)); y < Math.min(NH, Math.round(fy1 * NH)); y += 2) { const l = lum(x, y); lo = Math.min(lo, l); hi = Math.max(hi, l); } return hi - lo < 18; };
+      const plainRow = (fy, fx0, fx1) => { if (!px) return true; const y = Math.max(0, Math.min(NH - 1, Math.round(fy * NH))); let lo = 255, hi = 0; for (let x = Math.max(0, Math.round(fx0 * NW)); x < Math.min(NW, Math.round(fx1 * NW)); x += 2) { const l = lum(x, y); lo = Math.min(lo, l); hi = Math.max(hi, l); } return hi - lo < 18; };
+      // What to show: the mark with its room, as close as reads, then out to plain edges; one zoom, the frame's shape.
+      const read = 9 / (13 * W / (NW / 2));
+      let f = Math.max(1, Math.min(3, read, (1 - 2 * room) / Math.max(0.02, x1 - x0), (1 - 2 * room) / Math.max(0.02, y1 - y0)));
+      let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      for (let pass = 0; pass < 3; pass++) {
+        let L = cx - 0.5 / f, R = cx + 0.5 / f, T = cy - 0.5 / f, B = cy + 0.5 / f;
+        const step = 2 / NW;
+        while (L > 0 && !plainCol(L, T, B)) L -= step;
+        while (R < 1 && !plainCol(R, T, B)) R += step;
+        while (T > 0 && !plainRow(T, L, R)) T -= 2 / NH;
+        while (B < 1 && !plainRow(B, L, R)) B += 2 / NH;
+        const span = Math.min(1, Math.max(R - L, B - T));
+        f = Math.max(1, Math.min(f, 1 / span)); cx = (L + R) / 2; cy = (T + B) / 2;
+      }
       const cl = (v, lo) => Math.max(lo, Math.min(0, v));
-      const tx = cl(0.5 - f * (x0 + x1) / 2, 1 - f), ty = cl(0.5 - f * (y0 + y1) / 2, 1 - f);
+      const tx = cl(0.5 - f * cx, 1 - f), ty = cl(0.5 - f * cy, 1 - f);
       img.style.transformOrigin = '0 0'; img.style.transform = `translate(${tx * 100}%, ${ty * 100}%) scale(${f})`;
       marks.forEach((e, i) => { const b = bs[i]; Object.assign(e.style, { left: (tx + f * b.x) * 100 + '%', top: (ty + f * b.y) * 100 + '%', width: f * b.w * 100 + '%', height: f * b.h * 100 + '%' }); });
       return { f, tx, ty };
@@ -370,7 +391,12 @@
       const Mo = motion(); if (!Mo || !Mo.placeMark) return;
       root.querySelectorAll('.vd-frm').forEach((frm) => {
         const img = frm.querySelector('img'); if (!img || !frm.querySelector('.rm-mark')) return;
-        const go = () => { const view = closeUp(frm, img); frm.querySelectorAll('.rm-mark').forEach((e) => Mo.placeMark(e, { img, ...(view ? { view } : {}) })); };
+        const go = () => {
+          const view = closeUp(frm, img);
+          // A recorded corner radius (CSS pixels of the page) at the size the picture is shown, close-up and all.
+          const k = img.naturalWidth ? frm.clientWidth / (img.naturalWidth / 2) * (view ? view.f : 1) : 1;
+          frm.querySelectorAll('.rm-mark').forEach((e) => Mo.placeMark(e, { img, ...(view ? { view } : {}), ...(e.dataset.r ? { radius: Number(e.dataset.r) * k } : {}) }));
+        };
         if (img.complete && img.naturalWidth) go(); else img.addEventListener('load', go, { once: true });
       });
     }
@@ -541,10 +567,10 @@
   function openViewer(M, c, from) {
     if (document.querySelector('.vd-view')) return;
     const frames = c.live && c.live.frames ? c.live.frames.map((f) => [file(M, f.file), f.t]) : [];
-    const bracket = (x) => x ? `<i class="vd-press rm-focus rm-mark" data-word="Pressed" style="${at(x)}" aria-hidden="true"></i>` : '';
+    const bracket = (x) => x ? `<i class="vd-press rm-focus rm-mark rm-quiet" data-word="Pressed" style="${at(x)}" aria-hidden="true"></i>` : '';
     const brackets = bracket(c.press), beforeSrc = c.status === 'broke' ? beforeOf(M, c) : null;
     const marks = (c.made || []).map((b) => `<i class="vd-made" style="${at(b)}" aria-hidden="true"></i>`).join('')
-      + (c.where ? `<i class="vd-where rm-focus rm-mark broke" data-word="Broke" style="${at(c.where)}" aria-hidden="true"></i>` : brackets);
+      + (c.where ? `<i class="vd-where rm-focus rm-mark broke" data-word="Broke"${c.where.r ? ` data-r="${c.where.r}"` : ''} style="${at(c.where)}" aria-hidden="true"></i>` : brackets);
     const cap = captions(c), capLine = (x) => x ? `<p class="vd-cap">${x}</p>` : '';
     const ar = c.width && c.height ? c.width / c.height : 1.6;
     const pic = (src, alt, extra) => `<div class="vd-view-pic" style="aspect-ratio:${ar.toFixed(4)}"><img class="vd-still" alt="${escH(alt)}" src="${src}">${extra || ''}</div>`;
