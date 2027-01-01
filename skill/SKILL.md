@@ -127,7 +127,8 @@ person saved — never a value in a file; with none saved it stops and the
 window's form, or `login`, gets one. `w.mask(selector)` hides secrets and
 anything that changes by itself; masked parts never count as a change. Name
 each step by what it does, never by a value that changes every run ("Open the
-new invoice", not "Open INV-1044"). A
+new invoice", not "Open INV-1044"); read a row with `page.innerText` (it keeps
+the gaps a person sees; `textContent` runs a table's cells together). A
 journey that changes data says `export const changesData = true` and what it
 makes, by its exact text: `export const makes = ["Test entry"]` (those rows
 are hidden from every capture on that app; don't fold or mask the list

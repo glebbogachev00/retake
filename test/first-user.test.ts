@@ -64,6 +64,9 @@ test("`retake watch new` writes a journey that runs as it is, and is listed in w
     assert.equal(file, path.join(root, "watch", "create-invoice.mjs"));
     const src = fs.readFileSync(file, "utf8");
     for (const part of ["export const url", "export const changesData", "export const makes", "signIn", "w.step(", "w.result(", "w.beat()", "w.mask(", "w.ignore(", "retake watch run create-invoice"]) assert.ok(src.includes(part), part);
+    // The two slips that made a first user's first run fail on a working app, or "changed" on every rerun.
+    assert.match(src, /innerText keeps the gaps/, "a row is read as a person reads it, not with its cells run together");
+    assert.match(src, /never by a value that changes every run/);
     assert.throws(() => writeSkeleton(root, "create-invoice", url), /already there/);
     // Its first line is what the window shows on the test's card: a sentence, never a command.
     const { aboutOf } = await import("../src/ui/watch-routes.js");

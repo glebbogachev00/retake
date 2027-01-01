@@ -48,6 +48,9 @@ export default async function (page, w, { signIn }) {
   // await page.fill("#customer", "Northwind Bakery (fictional)");
   // await page.click("button[type=submit]");
   // const ok = await page.isVisible("text=Saved");
+  // What a row or a cell says, as a person reads it: innerText keeps the gaps ("Payment  $30.00");
+  // textContent runs a table's cells together ("Payment$30.00"), and a check against it fails on a working app.
+  // const row = await page.innerText("#payments tr");
   await w.result(true, "What was seen");             // false, with a note, when it did not happen
 }
 `;
