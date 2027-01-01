@@ -135,6 +135,8 @@
   .pin.away { display:none !important; }
   /* The library's one dark button: make another demo. */
   .newdemo { width:calc(100% - 8px); margin:2px 4px 12px; }
+  /* Show's main moves at the window's one size (Watch's: 46px, 14px words) */
+  .newdemo, #editMake { min-height:46px; padding:11px 20px; font-size:14px; border-radius:8px; }
   /* The wizard open beside the library: New demo is the thing already chosen, and the wizard's Continue is the one move. */
   .newdemo:disabled { box-shadow:none; }
   /* A dialog open over the page: its own buttons are the move, so nothing behind it keeps the ring. */
@@ -567,6 +569,12 @@
   /* the first-run card: on the plate's edge, its step in monospace capitals, its one move ringed */
   .ob-card { border:1.5px solid var(--plate-edge); border-radius:6px; box-shadow:none; }
   .ob-actions .primary:not(:disabled) { box-shadow:0 0 0 3px var(--card), 0 0 0 5.5px var(--amber); }
+  /* The one move at the window's one size (Watch's main buttons, 2 Jan review: 52px and full width here, 46px there):
+     first, at its words' width; Back and Cancel after it, quiet, as Watch's Cancel is. */
+  .ob-actions { align-items:center; gap:12px 22px; flex-wrap:wrap; }
+  .ob-actions button { min-height:46px; padding:11px 20px; font-size:14px; border-radius:8px; }
+  .ob-actions .primary { flex:0 0 auto; order:-1; font-size:14px; }
+  .ob-actions button:not(.primary) { min-height:0; padding:6px 0; border:0; background:none; color:var(--ink); }
   .ob-card h2 { font-weight:700; letter-spacing:-.035em; }
   .ob-progress span { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
 
