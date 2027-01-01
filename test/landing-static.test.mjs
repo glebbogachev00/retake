@@ -26,9 +26,17 @@ test('every referenced local page and media file exists',async()=>{
   assert.ok(refs.length>10);
   for(const ref of refs){const pathname=new URL(ref,'http://localhost').pathname;let file=path.join(root,pathname);if(pathname.endsWith('/'))file=path.join(file,'index.html');else if(!path.extname(file))file+='.html';const stat=await fs.stat(file);assert.ok(stat.isFile()&&stat.size>0,`Missing asset ${ref}`);}
 });
-test('setup prompt and interactive enhancement use the same initial copy',()=>{
+test('setup prompt and interactive enhancement use the same initial copy',async()=>{
   const initial=html.match(/<pre id="setup-code">([^<]+)<\/pre>/)[1];
   assert.ok(js.includes(`code: '${initial}'`));
+  // Every copy of the box (the homepage and Version B) opens on the same words and names its tabs the same:
+  // Prompt, Terminal (what a person pastes the command into, never "CLI") and MCP.
+  const b=await fs.readFile(path.join(root,'layout-b','index.html'),'utf8');
+  for(const page of [html,b]){
+    assert.deepEqual([...page.matchAll(/data-setup="[a-z]+">([^<]+)<\/button>/g)].map(m=>m[1]),['Prompt','Terminal','MCP']);
+    assert.equal(page.match(/<pre id="setup-code">([^<]+)<\/pre>/)[1],initial);
+    assert.ok(js.includes(`hint: '${page.match(/id="setup-hint">([^<]+)<\/p>/)[1]}'`));
+  }
   assert.match(js,/navigator\.clipboard\.writeText\(setup\[currentSetup\]\.code\)/);
   assert.match(js,/video\.pause\(\)/);
   assert.match(js,/video\.load\(\)/);
