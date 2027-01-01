@@ -2107,6 +2107,7 @@ function askLogin(r) {
       </div>
       <p style="margin:14px 0 0;font-size:13px"><span data-code-wrap><button type="button" class="linkish" data-code>It asks for a code</button> · </span><button type="button" class="linkish" data-hand>Sign in by hand instead</button></p>
     </form>
+    <p id="loginFetch" hidden></p>
     <div id="loginHand" hidden>
       <p>A browser window opened at <b>${esc(r.site)}</b>. Sign in there — codes, SSO, anything it asks. When you can see the signed-in app, press Done.</p>
       <div class="row" style="margin-top:16px">
@@ -2122,11 +2123,14 @@ function askLogin(r) {
   $q('[data-code]').onclick = () => { $q('#loginCode').hidden = false; $q('[data-code-wrap]').remove(); $q('#loginTotp').focus(); };
   $q('[data-hand]').onclick = async () => {
     say('Opening a browser…');
+    // The first window waits on its one download: said while it comes, in place of the form.
+    const b = await api('/api/browser?for=signin').catch(() => null);
+    if (b && b.note) { $q('#loginForm').hidden = true; $q('#loginFetch').hidden = false; $q('#loginFetch').textContent = b.note; }
     try {
       await api(`/api/logins/${r.id}/by-hand`, { method: 'POST', body: '{}' });
-      $q('#loginForm').hidden = true; $q('#loginHand').hidden = false; say(`Sign in to ${r.site}`);
+      $q('#loginFetch').hidden = true; $q('#loginForm').hidden = true; $q('#loginHand').hidden = false; say(`Sign in to ${r.site}`);
       $q('[data-keep]').focus();
-    } catch (err) { say('Could not open a browser: ' + err.message); }
+    } catch (err) { $q('#loginFetch').hidden = true; $q('#loginForm').hidden = false; say('Could not open a browser: ' + err.message); }
   };
   $q('[data-hand-cancel]').onclick = async () => {
     await api(`/api/logins/${r.id}/cancel`, { method: 'POST', body: '{}' }).catch(() => {});

@@ -386,7 +386,7 @@ function drawOverview() {
   $('say').innerHTML = keep(open.length === 0 ? 'No prototypes to try.' : open.length === 1 ? '1 prototype to try.' : `${open.length} prototypes to try.`);
   $('sub').textContent = open.length === 0 ? 'Ask your agent for versions of a screen; they open here.'
     : sample ? 'Test a screen with sample data or compare its layouts.' : 'Test a screen live or compare its layouts.';
-  const status = (r) => data.open === r.file ? '<span class="why">Open in its own window. Press Done there when you have tried them.</span>'
+  const status = (r) => data.open === r.file ? `<span class="why">${data.fetching ? esc(data.fetching) : 'Open in its own window. Press Done there when you have tried them.'}</span>`
     : !r.url && !isSample(r) ? `<span class="why">Nothing is running at ${esc(hostOf(r.away))}.</span>` : '';
   const canLive = (r) => isSample(r) || (!!r.url && !data.open);
   $('waiting').hidden = !all.some((r) => r.problem || !decided(r));

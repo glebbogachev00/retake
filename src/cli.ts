@@ -25,7 +25,7 @@
  * Run from a clone, the `.ts` source goes through tsx (`npm run retake -- …`);
  * installed from npm, dist/cli.js is the `retake` binary. Same file.
  */
-import { BROWSERS, chromiumPath, installChromium, launchChromium } from "./browser-home.js";
+import { BROWSERS, BROWSER_SIZES, PART_NAMES, TRY_WINDOWS, browserPart, installChromium, launchChromium } from "./browser-home.js";
 import { bundledFfmpeg, recorderPatched } from "./self-repair.js";
 import { buildShare, describeComments, serveShares, shareReport, shareRoot, shareServerUp, shareUrl, SHARE_PORT } from "./share.js";
 import fs from "node:fs";
@@ -89,7 +89,7 @@ program.parseAsync = async (argv?: readonly string[], o?: Parameters<typeof pars
     await firstRun(address, {
       init: (root) => initWorkspace(root, () => {}),
       cli: entry("cli"),
-      browser: { present: () => !!chromiumPath(), install: installChromium },
+      browser: { present: () => !!browserPart("shell"), install: (l) => installChromium(l, "shell") },
       say,
       // The window's usual port is 4310; RETAKE_PORT starts the search elsewhere.
       port: Number(process.env.RETAKE_PORT) || undefined,
@@ -802,8 +802,10 @@ program
     const no = (l: string) => { bad++; say(`✗ ${l}`); };
     const major = Number(process.versions.node.split(".")[0]);
     (major >= 20 ? ok : no)(`node ${process.versions.node}${major < 20 ? " — Retake needs 20 or newer" : ""}`);
-    const chrome = chromiumPath();
-    chrome ? ok(`chromium ${chrome}`) : say(`· chromium not downloaded yet — the first recording fetches it into ${BROWSERS} (or run: retake install)`);
+    // The browser comes in two parts, each fetched the first time it is needed.
+    const shell = browserPart("shell"), full = browserPart("full");
+    shell ? ok(`${PART_NAMES.shell}: ${shell}`) : say(`· ${PART_NAMES.shell} is not downloaded yet: the first recording fetches it, about ${BROWSER_SIZES.shell.download} MB (${BROWSER_SIZES.shell.disk} MB on disk), into ${BROWSERS}. Or run: retake install`);
+    full ? ok(`${PART_NAMES.full}: ${full}`) : say(`· ${PART_NAMES.full} is not downloaded yet: it comes the first time a window opens for you, about ${BROWSER_SIZES.full.download} MB (${BROWSER_SIZES.full.disk} MB on disk)`);
     try {
       const require = createRequire(import.meta.url);
       const ff = require("ffmpeg-static") as string;
@@ -897,7 +899,7 @@ program
 
 program
   .command("install")
-  .description("set up this folder as the workspace, download Chromium, register the tools with Claude Code (and print the Codex config)")
+  .description("set up this folder as the workspace, download the browser, register the tools with Claude Code (and print the Codex config)")
   .option("--ui <url>", "the Retake window agents report into", "http://localhost:4310")
   .action(async (o: { ui: string }) => {
     const os = await import("node:os");
@@ -907,8 +909,11 @@ program
     // 2. the browser
     if (bundledFfmpeg()) say("✓ ffmpeg present");
     else say("✗ could not get ffmpeg — install it once (brew install ffmpeg) and try again");
-    if (chromiumPath()) say("✓ chromium present");
-    else if (!installChromium(say)) say("✗ could not download Chromium — run `npx playwright install chromium` and try again");
+    // Only the part recording needs; the browser you sign in with comes the first time a window opens.
+    if (browserPart("shell")) say(`✓ ${PART_NAMES.shell} present`);
+    else if (installChromium(say, "shell")) say(`✓ ${PART_NAMES.shell} downloaded`);
+    else say("✗ could not download the browser. Check the internet connection, then run retake install again");
+    if (!browserPart("full")) say(`· ${PART_NAMES.full} comes the first time a window opens for you: about ${BROWSER_SIZES.full.download} MB, once`);
     // 3. the tools, registered with Claude Code for every project
     const server = mcpServer(o.ui);
     // Running install again (an upgrade, a new workspace) finds the tools
@@ -1080,7 +1085,7 @@ program
     const { resolve, expandEnv } = await import("./manifest.js");
     const q = resolve(manifest);
     const statePath = path.resolve(dir, expandEnv(manifest.auth.storageState));
-    const browser = await launchChromium({ headless: false });
+    const browser = await launchChromium({ headless: false }, { what: TRY_WINDOWS.signin });
     const context = await browser.newContext({ viewport: q.viewport });
     const page = await context.newPage();
     await page.goto(manifest.url, { waitUntil: "domcontentloaded" }).catch(() => {});

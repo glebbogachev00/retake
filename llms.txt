@@ -4,6 +4,8 @@
 
 Retake has two areas: Watch (`retake watch`, testing you can watch: your agent runs your app's key flows and says what broke or looks unclear) and Demos (`retake demo`, product walkthrough videos from a short YAML manifest). Shared commands stay top-level: install, ui, login, logins, doctor, tidy. The old top-level names (`retake run`) still work; write the new ones.
 
+The first run downloads one browser, once: about 100 MB (220 MB on disk). A window the person uses (signing in by hand, Try it yourself) adds the full browser, about 190 MB (380 MB on disk), the first time one opens. Voice samples download the first time one is played.
+
 Finished work goes to the person in Screening (`to_approve`, or `retake screening add`): each item a still Retake takes itself, and the 2–3 changes of a release that a person clicks through also a short run Retake records (`{ run: { url, steps, show } }`). They keep it or ask for a retake.
 
 An agent that was handed this repository should read README.md first — its "If you are a coding agent" section is the setup sequence — then AGENTS.md (the CLI loop, manifests, logins, what trips agents up) and skill/SKILL.md (the method Claude Code loads as a skill).

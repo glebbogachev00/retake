@@ -30,7 +30,7 @@ The steps are saved as a small text file (a YAML manifest), so when a button mov
 
 Someone pasted this link and wants demos recorded. Do this, in order, and say what you are doing as you go — assume they have never seen Retake:
 
-1. `npm install -g retake-demos` (Node 20+; ffmpeg is bundled, Chromium downloads once).
+1. `npm install -g retake-demos` (Node 20+; ffmpeg is bundled, and the browser downloads once: about 100 MB, 220 MB on disk).
 2. Make a workspace and set up from inside it: `mkdir -p ~/retake-demos && cd ~/retake-demos && retake install`. This creates `demos/` and `outputs/`, registers Retake's tools with Claude Code and installs its skill, and prints the config for Codex/Cursor — apply it if that is what you are.
 3. **Your tools arrive at your next session.** For this one, drive Retake from the CLI exactly as [`AGENTS.md`](AGENTS.md) describes (`validate → dry → run → check`). Tell the person: "Restart me after this and I'll have Retake's tools directly."
 4. Start the window for them — `retake ui` in the workspace — and give them the link: http://localhost:4310/demos. That is where the video, stills and proof log appear.
@@ -49,7 +49,7 @@ No setup first. Retake makes a workspace at `~/Retake`, opens its window at Watc
 
 ## Install
 
-Needs Node 20+, and for the window's first draft, Claude Code or Codex installed and signed in. ffmpeg ships with the package; Chromium is downloaded once.
+Needs Node 20+, and for the window's first draft, Claude Code or Codex installed and signed in. ffmpeg ships with the package. The browser is downloaded once, the first time it is needed: about 100 MB (220 MB on disk). Signing in by hand adds the browser you sign in with, about 190 MB, the first time a window opens for you.
 
 ```bash
 npm install -g retake-demos
@@ -57,7 +57,7 @@ mkdir my-demos && cd my-demos
 retake install
 ```
 
-`retake install` makes the folder a workspace (`demos/`, `outputs/`, `.env`, and the `.gitignore` lines), downloads Chromium, registers the tools with Claude Code, installs its *recording-product-demos* skill, and prints the config for Codex. Restart your agent afterwards because agents load tools at the start of a session.
+`retake install` makes the folder a workspace (`demos/`, `outputs/`, `.env`, and the `.gitignore` lines), downloads the browser Retake records with (about 100 MB), registers the tools with Claude Code, installs its *recording-product-demos* skill, and prints the config for Codex. Restart your agent afterwards because agents load tools at the start of a session.
 
 Start `retake ui` and open http://localhost:4310/demos. On an empty workspace, Retake asks only for:
 
@@ -430,8 +430,7 @@ Recording and the cursor come from [testreel](https://github.com/greentfrapp/tes
 
 ```bash
 git clone https://github.com/glebbogachev00/retake && cd retake
-npm install                      # also builds dist/
-npx playwright install chromium
+npm install                      # also builds dist/; the browser downloads itself when first needed
 npm run retake -- demo run demos/todo-basics.yaml --preset draft   # a public app, no setup
 npm test && npm run typecheck
 ```

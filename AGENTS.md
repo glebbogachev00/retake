@@ -45,6 +45,12 @@ app" with the address filled in, and starts looking around the app. No YAML,
 no account. `npx retake-demos@latest` alone opens "Add an app" and asks for the
 address. For the agent tools and the Show area, install as below.
 
+The first run downloads one browser, once: about 100 MB (220 MB on disk).
+Everything Retake does by itself runs on it. A window the person uses
+(signing in by hand, Try it yourself, Prototype's own window) needs the full
+browser, one more download of about 190 MB (380 MB on disk), fetched the
+first time one opens. `retake doctor` lists both parts.
+
 ```
 npm install -g retake-demos
 mkdir -p ~/retake-demos && cd ~/retake-demos && retake install   # workspace + tools + skill
@@ -553,7 +559,9 @@ Most real demos start behind a sign-in. The agent never sees a password:
   an authenticator key.
 - **SMS, SSO, captcha:** a script cannot; a person can, once. The same form
   has "Sign in by hand" (or `retake login <url> --by-hand`): a real window
-  opens, they sign in, press Done, and the session is kept. Leave
+  opens, they sign in, press Done, and the session is kept. The first such
+  window (this, Try it yourself, or Prototype's own window) downloads the
+  browser they use it in, once, about 190 MB; the window says so meanwhile. Leave
   `auth.setup` empty; a take with no fresh session and no setup refuses to
   run rather than record logged out.
 - **Other values** (API tokens, keys) still go through `secrets` into the

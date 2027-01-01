@@ -702,7 +702,9 @@ You will never see a password, and you never need to. The whole method:
 5. **SMS codes, SSO, captchas, anything only a human can do:** do not try.
    The same form offers "Sign in by hand": a real browser window opens, they
    sign in, Retake keeps the session. `login` then answers with
-   `auth.storageState` and no setup.
+   `auth.storageState` and no setup. The first window downloads the browser
+   they sign in with, once (about 190 MB), and the window says so while it
+   comes; tell them it is coming.
 6. **Firebase-style apps** keep the session in IndexedDB, which a saved
    session cannot restore: put the login under plain `setup` instead, so it
    runs every take (still before the camera, still trimmed).

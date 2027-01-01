@@ -7,13 +7,20 @@
     see. So Retake keeps its browser where no other project looks, and fetches
     it again by itself if it is ever missing.
 
+    It comes in two parts, fetched when each is first needed. Everything
+    Retake does on its own (recording, Watch, Screening's pictures) runs
+    headless, and that needs only the headless shell: the first download. The
+    full browser is only for a window a person uses, such as signing in by
+    hand, so it is fetched the first time one opens. Installs from before 0.24.1
+    already hold both, and nothing is fetched again.
+
     Import this module before anything that loads playwright: Playwright reads
     where its browsers are once, when it loads. An explicit
     PLAYWRIGHT_BROWSERS_PATH (CI sets one) is left alone. */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import type { Browser, LaunchOptions } from "playwright";
 
@@ -23,13 +30,58 @@ function cacheHome(): string {
   return process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache");
 }
 
+/** Retake's own cache folder: the browser, and the voice samples fetched on first use. */
+export const RETAKE_CACHE = process.env.RETAKE_CACHE_DIR || path.join(cacheHome(), "retake");
 export const BROWSERS = process.env.PLAYWRIGHT_BROWSERS_PATH || path.join(cacheHome(), "retake", "browsers");
 process.env.PLAYWRIGHT_BROWSERS_PATH = BROWSERS;
 
 const require = createRequire(import.meta.url);
 
-/** The browser Retake's Playwright wants, if it is on disk. */
-export function chromiumPath(): string | null {
+/** The two parts of the browser. `shell`: the headless shell every unattended
+    launch uses. `full`: the browser with a window, for the person. */
+export type BrowserPart = "shell" | "full";
+
+/** What each part costs, in MB, measured on macOS (Apple silicon) with
+    Playwright 1.62.1 / Chrome 151 in a fresh folder: the shell downloads 99 MB
+    and takes 217 MB on disk, with ffmpeg (1 MB, 3 MB) beside it; the full
+    browser downloads 187 MB and takes 376 MB. Every message quotes these. */
+export const BROWSER_SIZES = { shell: { download: 100, disk: 220 }, full: { download: 190, disk: 380 } } as const;
+
+/** Said once, before the first download. */
+export const FIRST_DOWNLOAD = `Getting a browser ready: a one-time download of about ${BROWSER_SIZES.shell.download} MB (${BROWSER_SIZES.shell.disk} MB on disk). It takes a minute or so.`;
+
+/** Said once, the first time a window the person uses opens. */
+export const oneMoreDownload = (what = "the browser that opens in a window") =>
+  `One more download, once: ${what}, about ${BROWSER_SIZES.full.download} MB. It opens by itself when that is done.`;
+
+/** The windows a person uses, as the one-more-download line names them. */
+export const TRY_WINDOWS = { signin: "the browser you sign in with", try: "the browser you try tests in", versions: "the browser you try versions in" } as const;
+
+/** What each part is called by the person reading doctor. */
+export const PART_NAMES: Record<BrowserPart, string> = { shell: "the browser Retake records with", full: TRY_WINDOWS.signin };
+
+/** Playwright's install, for one part only. */
+export const installArgs = (part: BrowserPart) => ["install", part === "shell" ? "--only-shell" : "--no-shell", "chromium"];
+
+function playwrightCli(): string | null {
+  try { return path.join(path.dirname(require.resolve("playwright/package.json")), "cli.js"); } catch { return null; }
+}
+
+/** Playwright's own list of where each browser lives, from the copy Retake runs. */
+function registry(): { findExecutable(name: string): { executablePath(): string | undefined } | undefined } | null {
+  try {
+    const fromPlaywright = createRequire(require.resolve("playwright/package.json"));
+    return (fromPlaywright("playwright-core/lib/coreBundle") as { registry: { registry: ReturnType<typeof registry> } }).registry.registry;
+  } catch { return null; }
+}
+
+/** Where a part's program is, if it is on disk. */
+export function browserPart(part: BrowserPart): string | null {
+  try {
+    const p = registry()?.findExecutable(part === "shell" ? "chromium-headless-shell" : "chromium")?.executablePath();
+    if (p) return fs.existsSync(p) ? p : null;
+  } catch { /* the list below */ }
+  if (part === "shell") return null;
   try {
     const { chromium } = require("playwright") as typeof import("playwright");
     const p = chromium.executablePath();
@@ -37,24 +89,69 @@ export function chromiumPath(): string | null {
   } catch { return null; }
 }
 
-/** `npx playwright install chromium`, from wherever playwright actually is. */
-export function installChromium(say: (l: string) => void = (l) => process.stderr.write(l + "\n")): boolean {
-  let cli: string;
-  try { cli = path.join(path.dirname(require.resolve("playwright/package.json")), "cli.js"); } catch { return false; }
-  say("… downloading Retake's browser (one time, ~150 MB)");
-  const r = spawnSync(process.execPath, [cli, "install", "chromium"], { stdio: ["ignore", "ignore", "inherit"], env: process.env });
+/** Fetch one part and wait for it (the terminal: install, the first run). */
+export function installChromium(say: (l: string) => void = (l) => process.stderr.write(l + "\n"), part: BrowserPart = "shell"): boolean {
+  const cli = playwrightCli();
+  if (!cli) return false;
+  say(part === "shell" ? FIRST_DOWNLOAD : oneMoreDownload());
+  const r = spawnSync(process.execPath, [cli, ...installArgs(part)], { stdio: ["ignore", "ignore", "inherit"], env: process.env });
   return r.status === 0;
 }
 
+const fetching = new Map<BrowserPart, Promise<boolean>>();
+/** Fetch one part without holding anything else up (the window's server keeps answering). One fetch at a time per part. */
+export function installPart(part: BrowserPart): Promise<boolean> {
+  const cli = playwrightCli();
+  if (!cli) return Promise.resolve(false);
+  let p = fetching.get(part);
+  if (!p) {
+    p = new Promise<boolean>((done) => {
+      const child = spawn(process.execPath, [cli, ...installArgs(part)], { stdio: "ignore", env: process.env });
+      child.once("error", () => done(false));
+      child.once("exit", (code) => done(code === 0));
+    }).finally(() => fetching.delete(part));
+    fetching.set(part, p);
+  }
+  return p;
+}
+
+/** The part a launch needs: a window the person sees needs the full browser. */
+export const partFor = (options?: LaunchOptions): BrowserPart => (options?.headless === false ? "full" : "shell");
+
 const missing = (e: unknown) => /Executable doesn't exist|playwright install/i.test(String((e as Error)?.message ?? e));
 
-/** chromium.launch, but a missing browser is fetched once instead of stopping the take. */
-export async function launchChromium(options?: LaunchOptions): Promise<Browser> {
-  const { chromium } = await import("playwright");
+export type LaunchDeps = {
+  launch: (options?: LaunchOptions) => Promise<Browser>;
+  present: (part: BrowserPart) => boolean;
+  install: (part: BrowserPart) => Promise<boolean>;
+  say: (l: string) => void;
+};
+
+const couldNotFetch = (part: BrowserPart) => new Error(`Retake could not download ${part === "shell" ? "its browser" : PART_NAMES.full}. Check the internet connection and try again.`);
+
+/** chromium.launch, but the part it needs is fetched first when it is missing, once,
+    instead of stopping the take. `what` names the window in the one line said before
+    the full browser downloads ("the browser you sign in with"). */
+export async function launchChromium(options?: LaunchOptions, how: { what?: string; deps?: Partial<LaunchDeps> } = {}): Promise<Browser> {
+  const d: LaunchDeps = {
+    launch: async (o) => (await import("playwright")).chromium.launch(o),
+    present: (part) => !!browserPart(part),
+    install: installPart,
+    say: (l) => process.stderr.write(l + "\n"),
+    ...how.deps,
+  };
+  const part = partFor(options);
+  // A browser channel (Chrome itself) is not Retake's to fetch.
+  if (!options?.channel && !d.present(part)) {
+    d.say(part === "shell" ? FIRST_DOWNLOAD : oneMoreDownload(how.what));
+    if (!(await d.install(part))) throw couldNotFetch(part);
+  }
   try {
-    return await chromium.launch(options);
+    return await d.launch(options);
   } catch (e) {
-    if (!missing(e) || !installChromium()) throw e;
-    return chromium.launch(options);
+    // On disk but not whole (a download cut short): fetched again, once.
+    if (!missing(e) || options?.channel) throw e;
+    if (!(await d.install(part))) throw couldNotFetch(part);
+    return d.launch(options);
   }
 }

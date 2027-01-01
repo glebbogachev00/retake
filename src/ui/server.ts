@@ -21,7 +21,7 @@
  *   GET  /api/take/:name            outputs/<name>/take.json (+ proof-log text)
  *   GET  /out/:name/<file>          artifacts (mp4/gif/png/md)
  */
-import "../browser-home.js";
+import { TRY_WINDOWS, browserPart, oneMoreDownload } from "../browser-home.js";
 import "../self-repair.js";
 import { hasLogin, loginStoreName, saveLogin, siteOf } from "../logins.js";
 import { openHandSignIn, sessionAgeHours, sessionPathFor, type HandSignIn } from "../signin.js";
@@ -1129,6 +1129,14 @@ export function serve(port: number) {
         return json(res, 200, { id: r.id });
       }
       if (p === "/api/logins/pending" && req.method === "GET") return json(res, 200, openLoginRequests());
+      // A window the person uses needs the full browser, which is fetched the first time one opens:
+      // the window asks first, so it can say so while it waits instead of sitting on "Opening a browser".
+      if (p === "/api/browser" && req.method === "GET") {
+        const use = url.searchParams.get("for") ?? "";
+        const what = use in TRY_WINDOWS ? TRY_WINDOWS[use as keyof typeof TRY_WINDOWS] : undefined;
+        const ready = !!browserPart("full");
+        return json(res, 200, { ready, note: ready ? null : oneMoreDownload(what) });
+      }
       const mlog = /^\/api\/logins\/(l[a-z0-9]+)(?:\/(save|by-hand|keep|cancel))?$/.exec(p);
       if (mlog) {
         const r = loginRequests.get(mlog[1]);
@@ -1154,7 +1162,7 @@ export function serve(port: number) {
         if (mlog[2] === "by-hand") {
           if (!handSignIns.has(r.id)) {
             try { handSignIns.set(r.id, await openHandSignIn(r.url, sessionPathFor(ROOT, r.url))); }
-            catch (e) { return json(res, 500, { error: `could not open a browser: ${String((e as Error).message ?? e)}` }); }
+            catch (e) { return json(res, 500, { error: String((e as Error).message ?? e) }); }
           }
           return json(res, 200, { ok: true });
         }

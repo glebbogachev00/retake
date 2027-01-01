@@ -22,6 +22,7 @@ import { switcherScript } from "../prototype/switcher.js";
 import { recordReview } from "../prototype/open.js";
 import { readMeta, readSteps, safeId } from "../watch/session.js";
 import { fixSpelling } from "./spelling.js";
+import { TRY_WINDOWS, browserPart, oneMoreDownload } from "../browser-home.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -652,6 +653,8 @@ export function prototypeRoutes(deps: Deps) {
         const sample = { file: "sample", screen: SAMPLE.screen, task: SAMPLE_TASK, url: "/prototype/sample", sample: true,
           versions: SAMPLE.versions.map((v) => ({ id: v.id, name: v.id === "current" ? "Current" : v.name, idea: v.idea, try: v.try, card: "", still: null, ...(v.spectrum ? { spectrum: v.spectrum } : {}) })) };
         json(res, 200, { screens: screens.map((x) => ({ ...x, verdict: spelt(x.verdict) })), earlier: earlier.map((r) => ({ ...r, verdict: spelt(r.verdict) })), open: open(), shooting: !!shooting, sample,
+          // The versions' own window waits on its one download, the first time: said instead of "Open in its own window".
+          fetching: open() && !browserPart("full") ? oneMoreDownload(TRY_WINDOWS.versions) : null,
           notes: Object.fromEntries([...pending].map(([f, m]) => [f, Object.fromEntries(m)])) });
         return true;
       }

@@ -61,3 +61,30 @@ test("a first run makes the workspace quietly and opens the window it started", 
   assert.equal(said.length, 2, "nothing else is said");
   fs.rmSync(tmp, { recursive: true, force: true });
 });
+
+test("a first run with no browser fetches only the one recording needs, and says its size once", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "retake-fr-"));
+  const said: string[] = [];
+  let installs = 0;
+  process.env.RETAKE_NO_OPEN = "1";
+  const fake = `const port=+process.argv.at(-1);require("http").createServer((q,r)=>{r.setHeader("x-retake-version","test");r.end("ok")}).listen(port,"127.0.0.1");setTimeout(()=>process.exit(0),800);`;
+  await firstRun(null, {
+    init: () => {},
+    cli: { command: process.execPath, args: ["-e", fake, "--"] },
+    browser: { present: () => false, install: () => { installs++; return true; } },
+    say: (l) => said.push(l),
+    port: 47820 + Math.floor(Math.random() * 100),
+  }, path.join(tmp, "x"), path.join(tmp, "Retake"));
+  assert.equal(installs, 1);
+  assert.equal(said[0], "Getting a browser ready: a one-time download of about 100 MB (220 MB on disk). It takes a minute or so. The window opens when it is done.");
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+test("a failed first download says what to do in plain words, with no other command", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "retake-fr-"));
+  await assert.rejects(firstRun(null, {
+    init: () => {}, cli: { command: process.execPath, args: [] },
+    browser: { present: () => false, install: () => false }, say: () => {},
+  }, path.join(tmp, "x"), path.join(tmp, "Retake")), /^Error: Retake could not download its browser\. Check the internet connection, then run the same command again\.$/);
+  fs.rmSync(tmp, { recursive: true, force: true });
+});

@@ -91,6 +91,7 @@ import { adoptStart, projectOrigin, readAttempt, readStart, rememberStart, start
 import { startOffer } from "../appserver.js";
 import { foldCalls, readCalls } from "../activity-log.js";
 import { getItem, mediaPath } from "../approve/store.js";
+import { TRY_WINDOWS, browserPart, oneMoreDownload } from "../browser-home.js";
 
 /** Vandal's last run in a project, read off disk (its own module is a plug-in this one does not load). */
 const vandalRootOf = (out: string, project: string) => path.join(out, "vandal", project);
@@ -1043,7 +1044,9 @@ export function watchRoutes(deps: WatchDeps) {
       // nothing to press or type was done by Retake, and is never said to be done by them.
       const saved = list().filter((x) => Date.parse(x.startedAt) >= tryingSince - 1000 && !!x.endedAt && TRIED_RE.test(x.title));
       const byRetake = (n: string) => { const s = saved.find((x) => x.journey === n || x.title.replace(TRIED_RE, "") === titleOf(n)); return s ? s.title.endsWith(TRIED_BY_RETAKE) : null; };
-      return json(res, 200, { open, now: open && tryingNow ? { name: tryingNow, title: titleOf(tryingNow), step } : null, tried: tried.map((n) => ({ name: n, title: titleOf(n), byRetake: open ? null : byRetake(n) })) });
+      // The first window a person tries a test in waits on one download: the line says so meanwhile.
+      const fetching = open && !browserPart("full") ? oneMoreDownload(TRY_WINDOWS.try) : null;
+      return json(res, 200, { open, fetching, now: open && tryingNow ? { name: tryingNow, title: titleOf(tryingNow), step } : null, tried: tried.map((n) => ({ name: n, title: titleOf(n), byRetake: open ? null : byRetake(n) })) });
     }
     const mjr = /^\/api\/watch\/journeys\/([a-z0-9-]+)(\/accept|\/try)?$/.exec(p);
     if (mjr) {
