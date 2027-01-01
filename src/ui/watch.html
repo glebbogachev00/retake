@@ -574,6 +574,9 @@
   .add { max-width:600px; margin:18vh auto 0; padding:0 24px 96px; }
   .add .display { margin:0 0 10px; }
   .add p.sub { margin:0 0 22px; color:var(--muted); }
+  .add p.agentway { margin:28px auto 0; max-width:600px; color:var(--muted); font-size:var(--small); line-height:1.7; }
+  .add p.agentway code { display:inline-block; max-width:100%; margin-top:4px; padding:3px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); font:12.5px var(--mono, ui-monospace, Menlo, monospace); }
+  .add p.agentway .rt-quiet { padding:2px 4px; font-size:inherit; }
   .add form { display:flex; gap:10px; }
   /* The sign-in form is a column: each field the width of the form, so a whole e-mail address shows. */
   .add form.fields { display:grid; max-width:520px; }
@@ -3435,7 +3438,13 @@ async function addApp() {
       <p class="sub">The app’s address. Retake looks around it and suggests what to watch.</p>
       <form id="f"><input id="u" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="app.example.com" aria-label="The app’s address"><button class="rt-btn go" type="submit">Look around</button></form>
       <p class="err" id="err"></p>
+      ${J.journeys.length ? '' : `<p class="agentway">Or ask your coding agent: <code id="askline">Test my app with Retake.</code> <button class="rt-quiet" type="button" id="askcopy">Copy</button></p>`}
     </section>`;
+  // The other way in, on the first run only: the same start, asked of the person's own coding agent.
+  document.getElementById('askcopy')?.addEventListener('click', async (e) => {
+    try { await navigator.clipboard.writeText(document.getElementById('askline').textContent); e.currentTarget.textContent = 'Copied'; }
+    catch { e.currentTarget.textContent = 'Select and copy it'; }
+  });
   const u = document.getElementById('u');
   u.focus();
   const form = document.getElementById('f');
