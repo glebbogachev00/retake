@@ -13,7 +13,9 @@ export const journeyName = (name: string) => {
 };
 
 export function skeleton(title: string, url: string): string {
-  return `// ${title}: a Watch journey. Run it with \`retake watch run ${journeyName(title)}\`.
+  return `// ${title}: checks ${title.replace(/^./, (c) => c.toLowerCase())} from start to end.
+// The line above is this test's description on its card in the Retake window: replace it with what the test
+// checks, in one sentence a person reads. Run it with \`retake watch run ${journeyName(title)}\`.
 // Each w.step says what the person does and what they should see; each w.result says whether they did.
 // The first run that passes becomes the normal; every later run is compared with it, step by step.
 

@@ -65,6 +65,9 @@ test("`retake watch new` writes a journey that runs as it is, and is listed in w
     const src = fs.readFileSync(file, "utf8");
     for (const part of ["export const url", "export const changesData", "export const makes", "signIn", "w.step(", "w.result(", "w.beat()", "w.mask(", "w.ignore(", "retake watch run create-invoice"]) assert.ok(src.includes(part), part);
     assert.throws(() => writeSkeleton(root, "create-invoice", url), /already there/);
+    // Its first line is what the window shows on the test's card: a sentence, never a command.
+    const { aboutOf } = await import("../src/ui/watch-routes.js");
+    assert.equal(aboutOf(file), "Checks create invoice from start to end.");
     const r = await runJourney({ root, name: "create-invoice", file, out: path.join(root, "outputs"), ui: false });
     assert.equal(r.status, "unchanged", r.error ?? "");
     const help = spawnSync(process.execPath, [cli, "watch", "--help"], { encoding: "utf8" }).stdout;
@@ -80,6 +83,24 @@ test("`retake watch new` writes a journey that runs as it is, and is listed in w
     const ran = await run(["watch", "run", "create-invoice", "--test-space"]);
     assert.doesNotMatch(ran.stdout, /skipped/, ran.stdout + ran.stderr);
     assert.equal(ran.status, 0, ran.stdout + ran.stderr);
+  } finally { server.close(); }
+});
+
+test("`retake demo new` writes a demo that validates and dry-runs as it is", { timeout: 120_000 }, async () => {
+  const server = http.createServer((_, res) => { res.setHeader("content-type", "text/html"); res.end("<!doctype html><title>x</title><h1>Hello</h1>"); });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", () => ok()));
+  const url = `http://127.0.0.1:${(server.address() as net.AddressInfo).port}`;
+  const root = tmp("retake-demo-new-");
+  try {
+    const { writeDemoSkeleton } = await import("../src/demo-skeleton.js");
+    const file = writeDemoSkeleton(root, "First invoice", url);
+    assert.equal(file, path.join(root, "demos", "first-invoice.yaml"));
+    assert.throws(() => writeDemoSkeleton(root, "first-invoice", url), /already there/);
+    const { loadManifest } = await import("../src/manifest.js");
+    const { manifest } = loadManifest(file);
+    const { dryRun } = await import("../src/dryrun.js");
+    const r = await dryRun(manifest, path.dirname(file), () => {}, { outRoot: path.join(root, "outputs") });
+    assert.equal(r.ok, true, r.lines.join("\n"));
   } finally { server.close(); }
 });
 
