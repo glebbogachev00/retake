@@ -63,13 +63,15 @@ function page(extra: boolean) {
 }
 
 /** Vandal's pictures: a card with a text box (where it broke) over a green banner whose outlined button is the press,
-    10px of banner above and below it (a tight parent). `pressed`: the Before picture, with the banner; else the one where it broke. */
-function vandalPic(pressed: boolean) {
+    10px of banner above and below it (a tight parent), or `tight`: 3px, less room than the ring and its clear space need.
+    `pressed`: a picture with the banner; else the one where it broke. */
+function vandalPic(pressed: boolean, tight = false) {
   const W = 640, H = 400, data = new Uint8Array(W * H * 4);
   const fill = (x: number, y: number, w: number, h: number, c: [number, number, number]) => { for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) data.set([...c, 255], (yy * W + xx) * 4); };
   fill(0, 0, W, H, [238, 239, 232]);
   fill(120, 40, 400, 120, [200, 200, 196]); fill(121, 41, 398, 118, [250, 250, 246]);
-  if (pressed) { fill(120, 196, 400, 44, [47, 93, 63]); fill(440, 206, 70, 24, [165, 184, 168]); fill(441, 207, 68, 22, [47, 93, 63]); fill(460, 214, 30, 8, [240, 240, 240]); }
+  if (pressed && tight) { fill(120, 203, 400, 30, [47, 93, 63]); fill(440, 206, 70, 24, [165, 184, 168]); fill(441, 207, 68, 22, [47, 93, 63]); fill(460, 214, 30, 8, [240, 240, 240]); }
+  else if (pressed) { fill(120, 196, 400, 44, [47, 93, 63]); fill(440, 206, 70, 24, [165, 184, 168]); fill(441, 207, 68, 22, [47, 93, 63]); fill(460, 214, 30, 8, [240, 240, 240]); }
   return encodePng({ width: W, height: H, data });
 }
 const share = (x: number, y: number, w: number, h: number) => ({ x: x / 640, y: y / 400, width: w / 640, height: h / 400 });
@@ -106,11 +108,16 @@ function workspace() {
   fs.mkdirSync(path.join(vd, run, "01-reload-midway"), { recursive: true });
   fs.writeFileSync(path.join(vd, run, "01-reload-midway", "still@2x.png"), vandalPic(false));
   fs.writeFileSync(path.join(vd, run, "01-reload-midway", "before@2x.png"), vandalPic(true));
+  // and the same finding on two tests: said once; its pictures press a button in a banner tighter than the ring
+  for (const k of ["02-impatient", "03-impatient"]) { fs.mkdirSync(path.join(vd, run, k), { recursive: true }); fs.writeFileSync(path.join(vd, run, k, "still@2x.png"), vandalPic(true, true)); }
+  const early = "Every press went through before the page was ready: check nothing went early.";
+  const look = (n: number, journey: string, title: string) => ({ n, journey, title, shape: "impatient", words: "Pressing everything before the page says it’s ready", verdict: "look", note: early, moment: "end", at,
+    still: `${run}/0${n}-impatient/still@2x.png`, width: 640, height: 400, press: share(440, 206, 70, 24), pressFrom: "last" });
   const at = "2027-01-01T09:00:00.000Z";
-  fs.writeFileSync(path.join(vd, "state.json"), JSON.stringify({ project: "shop", name: "Shop", run, startedAt: at, endedAt: at, phase: "done", now: null, next: [], tally: { held: 0, broke: 1, look: 0 }, skipped: [], notTried: [],
+  fs.writeFileSync(path.join(vd, "state.json"), JSON.stringify({ project: "shop", name: "Shop", run, startedAt: at, endedAt: at, phase: "done", now: null, next: [], tally: { held: 0, broke: 1, look: 2 }, skipped: [], notTried: [],
     attempts: [{ n: 1, journey: "book", title: "Book a room", shape: "reload-midway", words: "Reloading while “Undo” is still thinking", verdict: "broke", note: "After the reload, step 1 broke. It promised “It is listed” and showed this: The words should be back in the box.", moment: "fail", at,
       still: `${run}/01-reload-midway/still@2x.png`, width: 640, height: 400, beforeStill: `${run}/01-reload-midway/before@2x.png`,
-      beforePress: share(440, 206, 70, 24), where: { ...share(120, 40, 400, 120), r: 0 } }] }));
+      beforePress: share(440, 206, 70, 24), where: { ...share(120, 40, 400, 120), r: 0 } }, look(2, "book", "Book a room"), look(3, "cancel", "Cancel a booking")] }));
   // Activity: one line of what the agent did.
   fs.mkdirSync(path.join(root, "outputs", "activity"), { recursive: true });
   fs.writeFileSync(path.join(root, "outputs", "activity", "agent.jsonl"), JSON.stringify({ e: "start", id: "a1", at: "2027-01-01T09:00:00.000Z", tool: "watch", what: "Running Watch", project: "shop" }) + "\n" + JSON.stringify({ e: "end", id: "a1", at: "2027-01-01T09:00:20.000Z", ok: true, line: "Ran Book a room: it passed" }) + "\n");
@@ -152,7 +159,10 @@ test("every page keeps to one column, no text is squeezed, no dead gaps, the rai
         await p.goto(`${U}/watch/vandal?project=shop`); await sleep(2500);
         const f = (await p.evaluate(`(${MARK_FAULTS})()`)) as string[];
         const n = await p.evaluate(() => document.querySelectorAll(".vd-card .rm-mark").length);
-        if (n < 2) faults.push(`Vandal at ${w}: its two marks are not drawn (${n})`);
+        if (n < 4) faults.push(`Vandal at ${w}: its four marks are not drawn (${n})`);
+        // the same finding on two tests is said once
+        const heads = await p.evaluate(() => [...document.querySelectorAll(".vd-card-h")].map((e) => e.textContent));
+        if (heads.filter((h) => /went through before the page was ready/.test(h || "")).length !== 1) faults.push(`Vandal at ${w}: the same finding is not said once: ${JSON.stringify(heads)}`);
         faults.push(...f.map((x) => `Vandal marks at ${w} ${scheme}: ${x}`));
         await p.close();
       }

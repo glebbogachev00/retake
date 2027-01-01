@@ -162,8 +162,8 @@
   /** Places a change mark on its picture: the same room on every side of its target, 4px clear as it looks on the screen,
       drawn outward whatever is next to it (clipped only by the picture), its corners the target's own radius plus
       that room. With `fit` and the picture (`img`, and `view` when it is shown zoomed), the mark is read off the
-      picture itself: its target's edges snapped to what is drawn there, and where the target sits in a tight parent
-      (a button in a banner) the room shrinks, the same on every side, so the ring stays wholly inside that parent.
+      picture itself: where the target sits in a tight parent (a button in a banner) the room shrinks, the same on
+      every side, so the ring stays wholly inside that parent, coming in over the target's own edge when it must.
       Gives back its word for the caption ('' for a quiet mark). */
   function placeMark(el, o) {
     o = o || {};
@@ -192,42 +192,47 @@
       const at = (x, y) => (x < 0 || y < 0 || x >= Wi || y >= Hi ? -1 : lum[y * Wi + x]);
       // a line across the middle of a side: [from, to) along it, at `k` across
       const span = (a0, a1) => { const m = (a1 - a0) * 0.15; return [Math.round(a0 + m), Math.round(a1 - m)]; };
+      // its edges where the target is drawn: the outermost step from a screen pixel or two outside where the page said
+      // it was to 3px inside, so a box a pixel off is centred on what it marks, and a parent's edge further out is
+      // never taken for the target's own
       const stepAt = (horiz, k, a0, a1, dir) => {
-        const [p, q] = span(a0, a1); if (q - p < 4) return false;
+        const [p, z] = span(a0, a1); if (z - p < 4) return false;
         let hit = 0;
-        for (let t = p; t < q; t++) { const u = horiz ? at(t, k) : at(k, t), v = horiz ? at(t, k - dir) : at(k - dir, t); if (u < 0 || v < 0) return false; if (Math.abs(u - v) >= 10) hit++; }
-        return hit >= 0.8 * (q - p);
+        for (let u = p; u < z; u++) { const v = horiz ? at(u, k) : at(k, u), w = horiz ? at(u, k - dir) : at(k - dir, u); if (v < 0 || w < 0) return false; if (Math.abs(v - w) >= 10) hit++; }
+        return hit >= 0.8 * (z - p);
       };
-      // 1. its edges, where the target is drawn: the outermost step within 3px of where the page said it was
       let t = Math.round(T.y * q), b = Math.round((T.y + T.h) * q), l = Math.round(T.x * q), r = Math.round((T.x + T.w) * q);
       const s3 = 3 * q;
-      for (let y = t - s3; y <= t + s3; y++) if (stepAt(true, y, l, r, 1)) { t = y; break; }
-      for (let y = b + s3; y >= b - s3; y--) if (stepAt(true, y - 1, l, r, -1)) { b = y; break; }
-      for (let x = l - s3; x <= l + s3; x++) if (stepAt(false, x, t, b, 1)) { l = x; break; }
-      for (let x = r + s3; x >= r - s3; x--) if (stepAt(false, x - 1, t, b, -1)) { r = x; break; }
+      for (let y = t - q; y <= t + s3; y++) if (stepAt(true, y, l, r, 1)) { t = y; break; }
+      for (let y = b + q; y >= b - s3; y--) if (stepAt(true, y - 1, l, r, -1)) { b = y; break; }
+      for (let x = l - q; x <= l + s3; x++) if (stepAt(false, x, t, b, 1)) { l = x; break; }
+      for (let x = r + q; x >= r - s3; x--) if (stepAt(false, x - 1, t, b, -1)) { r = x; break; }
       if (r - l > 3 * q && b - t > 3 * q) {
         T.x = l / q; T.y = t / q; T.w = (r - l) / q; T.h = (b - t) / q;
         Object.assign(el.style, { left: (T.x / W) * 100 + '%', top: (T.y / H) * 100 + '%', width: (T.w / W) * 100 + '%', height: (T.h / H) * 100 + '%' });
       }
-      // 2. the plain room round it: lines outside each side the colour of the first one, up to what it wants
-      const plainOut = (horiz, k0, dir, a0, a1) => {
-        const [p, q] = span(a0, a1), base = [];
-        for (let u = p; u < q; u++) base.push(horiz ? at(u, k0) : at(k0, u));
-        if (base.some((v) => v < 0)) return 0;
-        let n = 1;
-        for (let k = k0 + dir; Math.abs(k - k0) < Math.ceil(d * q) + 2 * q; k += dir, n++) {
+      // the room round it: how many lines out from each edge the first step in brightness comes (the edge of what it
+      // sits in), the lines on its own edge (its border, smoothed across a pixel or so) left out, up to what it wants
+      const roomOut = (line, a0, a1) => {
+        const [p, z] = span(a0, a1);
+        if (z - p < 4) return Infinity;
+        for (let k = q + 1; k < Math.ceil(d * q) + 3 * q; k++) {
           let odd = 0;
-          for (let u = p; u < q; u++) { const v = horiz ? at(u, k) : at(k, u); if (v < 0) return n; if (Math.abs(v - base[u - p]) >= 14) odd++; }
-          if (odd > 0.2 * (q - p)) return n;
+          for (let u = p; u < z; u++) { const v = line(k, u), w = line(k + 1, u); if (v < 0 || w < 0) return k; if (Math.abs(v - w) >= 14) odd++; }
+          if (odd > 0.2 * (z - p)) return k;
         }
-        return n;
+        return Infinity;
       };
-      const room = [plainOut(true, t - 1, -1, l, r), plainOut(false, r, 1, t, b), plainOut(true, b, 1, l, r), plainOut(false, l - 1, -1, t, b)];
+      const room = [
+        roomOut((k, u) => at(u, t - k), l, r), roomOut((k, u) => at(r - 1 + k, u), t, b),
+        roomOut((k, u) => at(u, b - 1 + k), l, r), roomOut((k, u) => at(l - k, u), t, b)];
       for (let i = 0; i < 4; i++) room[i] = Math.floor(room[i] / q * 2) / 2;
       el.dataset.room = room.join(' ');
-      // a line of the parent left showing outside the ring, so it reads as inside it
+      // a line of the parent left showing outside the ring, so it reads as inside it; in a parent tighter than the
+      // ring itself the ring comes in over the target's own edge rather than cross the parent's (none at all: it is
+      // drawn on the target's edge, inside it)
       const fits = Math.min(...room) - 1;
-      if (fits < d) d = Math.max((ring + 0.5) / S, fits);
+      if (fits < d) d = Math.max(0, fits);
     }
     el.style.margin = `-${d}px`;
     el.style.padding = `${d}px`;

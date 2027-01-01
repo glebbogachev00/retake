@@ -99,7 +99,7 @@ export const MARK_FAULTS = String.raw`() => {
     // that parent's edge
     const ring = parseFloat(st.getPropertyValue('--rm-w')) || 2, zoom = r.width / (e.offsetWidth || r.width);
     if (!e.classList.contains('gap')) {
-      const room = (e.dataset.room || '').split(' ').map(Number).filter((n) => Number.isFinite(n));
+      const room = (e.dataset.room || '').split(' ').map(Number).filter((n) => !Number.isNaN(n));
       const tight = room.length === 4 && Math.min(...room) - 1 < 4 + ring;
       if (Math.max(...pads) - Math.min(...pads) > 1) out.push('a mark with uneven room: ' + pads.map((p) => p.toFixed(1)).join(' '));
       if (tight) { const k = [0, 1, 2, 3].find((i) => pads[i] > room[i] - 0.5); if (k !== undefined) out.push('a ring crosses its parent\u2019s edge: ' + pads[k].toFixed(1) + 'px of room where ' + room[k] + ' fits'); }

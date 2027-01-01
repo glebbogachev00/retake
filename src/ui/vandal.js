@@ -219,12 +219,16 @@
     const anyBroke = R.lines.some((l) => l.status === 'broke');
     const head = `<header class="vd-head"><span class="vd-verdict${anyBroke ? ' broke' : ''}" aria-hidden="true">${anyBroke ? 'Broke' : 'All held'}</span><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1>`
       + `<p class="vd-sub">${escH(M.closer || '')}${M.stopped ? ' Stopped before the end.' : ''}</p>${plate(M)}${moves(M)}</header>`;
+    // The same finding on another test is said once: the next card says it is the same, its test under it.
+    const said = new Set();
     const card = (c, size) => {
+      const heading = said.has(c.status + '|' + c.headline) ? 'The same, in another test.' : c.headline;
+      said.add(c.status + '|' + c.headline);
       const pic = c.status === 'fixed' ? '' : liveShot(M, c);
       const pair = /class="vd-shot[^"]*pair/.test(pic);
       const two = c.before ? `<dl class="vd-ba"><div><dt>Before the fix</dt><dd>${escH(c.before)}</dd></div><div><dt>After the fix</dt><dd>${escH(c.after)}</dd></div></dl>` : '';
       return `<article class="vd-card ${size} ${c.status}${pic ? '' : ' bare'}${pair && size === 'big' ? ' wide' : ''}" id="vd-n-${c.n}" data-n="${c.n}">${pic ? `<div class="vd-pic">${pic}</div>` : ''}`
-        + `<div class="vd-txt">${stamp(c.again ? 'still' : c.status)}<h3 class="vd-card-h">${escH(c.headline)}</h3>`
+        + `<div class="vd-txt">${stamp(c.again ? 'still' : c.status)}<h3 class="vd-card-h">${escH(heading)}</h3>`
         + `<p class="vd-did">${escH(c.words)}.</p>${two}<p class="rt-label vd-test">${escH(c.title)}</p></div></article>`;
     };
     const of = (st) => R.lines.filter((c) => c.status === st);

@@ -717,3 +717,16 @@ test("the project screen offers Vandal only when nothing needs you", () => {
   assert.ok(line, "the quiet link is on the project screen");
   assert.match(line!, /!need\b/, "while something is broken or different, fixing it is the one next move");
 });
+
+test("the same finding on two tests is said once: the second card says it is the same, its own test under it", () => {
+  const early = "Every press went through before the page was ready: check nothing went early.";
+  const st = stateOf([
+    attempt(1, "impatient", "look", { journey: "undo-a-capture", title: "Undo a capture", note: early }),
+    attempt(2, "impatient", "look", { journey: "search-the-board", title: "Search the board", note: early }),
+  ]);
+  const V = vandalPage();
+  const html = V.view(V.model({ project: "shop", state: st, receipt: receiptView(st) }));
+  const heads = [...html.matchAll(/<h3 class="vd-card-h">([^<]*)<\/h3>/g)].map((m) => m[1]);
+  assert.deepEqual(heads, [early, "The same, in another test."]);
+  assert.match(html, /The same, in another test\.<\/h3>[^]*?<p class="rt-label vd-test">Search the board<\/p>/, "the second card still names its test");
+});
