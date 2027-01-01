@@ -21,7 +21,7 @@ export const title = ${JSON.stringify(title)};
 export const url = ${JSON.stringify(url)};          // the app; signIn() and \`url\` below use it
 
 // Does this journey create, change or delete anything? Then say so: it runs only on an app the person
-// called a test space (\`retake watch add … --test-space\`, or the window's question), and what it makes
+// called a test space (their own words, then \`retake watch run <name> --test-space\`, or the window's question), and what it makes
 // is left out of every comparison, so the rows it adds are never "changed" on the next run.
 export const changesData = false;
 export const makes = [];                             // e.g. ["Northwind Bakery (fictional)"]: the exact text it types

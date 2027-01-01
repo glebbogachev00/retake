@@ -2187,8 +2187,9 @@ watchCmd
   .argument("<journey>", "a journey's name (watch/<name>.mjs), a project (watch/<project>/), or all")
   .option("--headed", "show the browser", false)
   .option("--scheduled", "started by `retake watch schedule`: one notification, and only when something changed or failed", false)
+  .option("--test-space", "the person said this app is a test space (a test environment with made-up data): journeys that change data may run on it. Only on their word", false)
   .description("run journeys under Watch, compare each with its last accepted run, and keep the result")
-  .action(async (which: string, opts: { headed: boolean; scheduled: boolean }) => {
+  .action(async (which: string, opts: { headed: boolean; scheduled: boolean; testSpace: boolean }) => {
     const { listJourneys, pickJourneys, nightlyNotice } = await import("./watch/journey-store.js");
     const { runBatch } = await import("./watch/auto.js");
     const { takeRunLock } = await import("./watch/deploys.js");
@@ -2200,6 +2201,12 @@ watchCmd
     const projects = listProjects(root);
     try { chosen = pickJourneys(listJourneys(root), which, (j) => projectOfJourney(projects, j.name)?.id ?? ""); }
     catch (e) { if (opts.scheduled) notify("Retake Watch — the nightly run stopped", (e as Error).message.slice(0, 220)); throw e; }
+    // The person's word that the app is a test space, given on the command line: kept for the app, as the window keeps it.
+    if (opts.testSpace && !opts.scheduled) {
+      const { markSpace, originOf } = await import("./watch/spaces.js");
+      const { journeyOrigin } = await import("./watch/deploys.js");
+      for (const j of chosen) { const o = journeyOrigin(root, j); if (o && originOf(o)) markSpace(root, originOf(o)!, true); }
+    }
     // The nightly run waits for a run a new version started, rather than racing it.
     let release = opts.scheduled ? takeRunLock(root) : null;
     for (let i = 0; opts.scheduled && !release && i < 180; i++) { await new Promise((ok) => setTimeout(ok, 10_000)); release = takeRunLock(root); }
@@ -2212,7 +2219,8 @@ watchCmd
       apps = await prepareApps({ root, journeys: chosen, say, starting: (s) => writeProgress(root, s ? { pid: process.pid, startedAt, total: s.total, done: 0, current: null, names: [], starting: s } : null) });
       // A judge, when one is set up, looks at the screens that changed for what Watch spots in the interface.
       const { spotLooker } = await import("./ext/spot-look.js");
-      const { runs } = await runBatch({ root, out: watchOut(root), journeys: chosen, trigger: opts.scheduled ? "nightly" : "hand", scheduled: opts.scheduled, headed: opts.headed, log: say, asked: !opts.scheduled && which !== "all", look: spotLooker().looker, down: apps.down });
+      const { runs, skipped } = await runBatch({ root, out: watchOut(root), journeys: chosen, trigger: opts.scheduled ? "nightly" : "hand", scheduled: opts.scheduled, headed: opts.headed, log: say, asked: !opts.scheduled && which !== "all", look: spotLooker().looker, down: apps.down });
+      if (!opts.scheduled && skipped.some((x) => /not marked as a test space/.test(x.why))) say("  If the person already said this app is a test space (a test environment with made-up data), that is their yes: run it again with --test-space. Never decide it yourself.");
       if (runs.some((r) => r.status === "failed")) process.exitCode = 2;
       else if (runs.some((r) => r.status === "changed")) process.exitCode = 3;
       if (opts.scheduled) {
