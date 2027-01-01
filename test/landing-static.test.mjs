@@ -15,6 +15,12 @@ test('page has one headline, descriptive metadata, and no duplicate IDs',()=>{
   assert.equal(new Set(ids).size,ids.length);
   for(const id of [...html.matchAll(/\baria-(?:controls|labelledby|describedby)="([^"]+)"/g)].flatMap(m=>m[1].split(' '))) assert.ok(ids.includes(id),`Missing ARIA target: ${id}`);
 });
+test('modern browsers pick the tile-free SVG favicon, the .ico only where SVG is not read',()=>{
+  // sizes="any" on the .ico makes Chrome keep it over the SVG; 32x32 leaves the SVG the one a modern browser takes.
+  assert.match(html,/<link rel="icon" type="image\/svg\+xml" href="\/favicon\.svg">/);
+  assert.match(html,/<link rel="icon" href="\/favicon\.ico" sizes="32x32">/);
+  assert.doesNotMatch(html,/favicon\.ico"[^>]*sizes="any"/);
+});
 test('every referenced local page and media file exists',async()=>{
   const refs=[...new Set([...`${html}\n${js}`.matchAll(/["'](\/[a-zA-Z0-9][^"'\s<>]*)["']/g)].map(m=>m[1]))];
   assert.ok(refs.length>10);
