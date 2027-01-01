@@ -236,6 +236,17 @@
   .viewer .vcap .n { margin-left:10px; color:#8f8e85; font:500 11px/1.6 var(--mono); letter-spacing:.08em; }
   .viewer .vclose { position:absolute; top:14px; right:18px; min-height:36px; padding:0 14px; border-radius:8px; border:1px solid #46463e; background:#1c1c18; color:#f2f1e9; font-weight:600; font-size:14px; cursor:pointer; }
   @media (prefers-reduced-motion: reduce) { .viewer { animation:none; } }
+  /* On a phone, a laptop's still opens at its own size, to read: dragged round in the viewer, Close always at the top
+     and the caption at the foot, both fixed (2 Jan: a laptop still fitted to a phone's width is too small to read). */
+  .viewer.pan { display:block; overflow:auto; padding:64px 0 76px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .viewer.pan img { max-width:none; max-height:none; border-radius:0; box-shadow:none; }
+  .viewer.pan .vcap { position:fixed; left:0; right:0; bottom:0; margin:0; padding:12px 16px calc(14px + env(safe-area-inset-bottom)); background:rgba(12,12,10,.94); }
+  .viewer.pan .vcap .n { white-space:nowrap; }
+  .viewer.pan .vcap .drag { display:block; margin:4px 0 0; }
+  .viewer.pan .vcap .drag[hidden] { display:none; }
+  .viewer.pan .vclose { position:fixed; top:12px; right:12px; min-height:44px; padding:0 18px; font-size:15px; z-index:1; }
+  .slcap .full { display:none; flex:none; padding:0; border:0; background:none; color:var(--amber-ink); font:inherit; cursor:pointer; }
+  @media (max-width: 760px) { .slcap .full:not([hidden]) { display:inline; } }
 
   /* ---------- the pictures: one at a time, in a stage the width of the column ---------- */
   .slider { margin-top:24px; }
@@ -410,7 +421,7 @@ function mediaHtml(media, cls) {
   const capOf = h => (/<figcaption>([\s\S]*?)<\/figcaption>/.exec(h) || [])[1] || '';
   return `<div class="slider" data-n="${n}" data-at="0"><div class="stage">${figs.map((h, i) => `<div class="slide${i ? '' : ' on'}" data-i="${i}" data-cap="${esc(capOf(h))}">${h}</div>`).join('')}`
     + (n > 1 ? `<button class="sl prev" type="button" aria-label="Previous picture"><span aria-hidden="true">‹</span></button><button class="sl next" type="button" aria-label="Next picture"><span aria-hidden="true">›</span></button>` : '')
-    + `</div><div class="slcap"><span class="sltext">${capOf(figs[0])}</span>${n > 1 ? `<span class="slcount">1 / ${n}</span>` : ''}</div></div>`;
+    + `</div><div class="slcap"><span class="sltext">${capOf(figs[0])}</span><button class="full" type="button"${/class="pic"/.test(figs[0]) ? '' : ' hidden'}>Full size</button>${n > 1 ? `<span class="slcount">1 / ${n}</span>` : ''}</div></div>`;
   return `<div class="media ${media.length === 1 ? 'n1' : media.length === 2 ? 'n2' : 'many'}${cls ? ' ' + cls : ''}">${media.map(fig).join('')}</div>`;
 }
 
@@ -747,11 +758,25 @@ viewer.className = 'viewer'; viewer.hidden = true; viewer.setAttribute('role', '
 viewer.innerHTML = '<button class="vclose" type="button">Close</button><img alt=""><p class="vcap"></p>';
 document.body.appendChild(viewer);
 let pics = [], picAt = 0, picFrom = null;
+/** On a phone, a picture much wider than the screen (a laptop's still) is shown at its own size, to read, and dragged
+    round; anything else fits the screen, as on a laptop. A still taken at twice the pixels is shown at half. */
+function sizePic() {
+  const img = viewer.querySelector('img'), w = img.naturalWidth;
+  const pan = innerWidth <= 760 && w > innerWidth * 1.6;
+  viewer.classList.toggle('pan', pan);
+  img.style.width = pan ? Math.round(w > 2000 ? w / 2 : w) + 'px' : '';
+  const hint = viewer.querySelector('.vcap .drag'); if (hint) hint.hidden = !pan;
+  // It opens on the middle of the picture, at its top: where a page's own column is.
+  if (pan) requestAnimationFrame(() => viewer.scrollTo((viewer.scrollWidth - viewer.clientWidth) / 2, 0));
+}
+viewer.querySelector('img').addEventListener('load', sizePic);
 function showPic(i) {
   picAt = (i + pics.length) % pics.length;
   const a = pics[picAt], cap = (a.closest('figure')?.querySelector('figcaption span')?.textContent || '').trim();
+  viewer.classList.remove('pan');
   viewer.querySelector('img').src = a.getAttribute('href');
-  viewer.querySelector('.vcap').innerHTML = esc(cap) + (pics.length > 1 ? `<span class="n">${picAt + 1} / ${pics.length}</span>` : '');
+  viewer.querySelector('.vcap').innerHTML = esc(cap) + (pics.length > 1 ? `<span class="n">${picAt + 1} / ${pics.length}</span>` : '') + '<span class="n drag" hidden>Drag to see all of it</span>';
+  if (viewer.querySelector('img').complete) sizePic();
 }
 function openPic(a) {
   pics = [...app.querySelectorAll('#item a.pic')]; if (!pics.length) pics = [a];
@@ -767,6 +792,8 @@ function closePic(fromHistory) {
   if (picFrom) picFrom.focus({ preventScroll: true });
 }
 document.addEventListener('click', e => {
+  const f = e.target.closest && e.target.closest('.slcap .full');
+  if (f) { const on = f.closest('.slider').querySelector('.slide.on a.pic'); if (on) openPic(on); return; }
   const a = e.target.closest && e.target.closest('a.pic');
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
   e.preventDefault(); openPic(a);
@@ -793,7 +820,7 @@ addEventListener('keydown', e => {
   if (key === 'k') { e.preventDefault(); choose('approved'); }
   else if (key === 'r') { e.preventDefault(); choose('change'); }
   else if (key === 'l') { e.preventDefault(); choose('later'); }
-  else if (it.ask && /^[1-4]$/.test(key) && it.ask.choices[Number(key) - 1]) { e.preventDefault(); choose('approved', it.ask.choices[Number(key) - 1]); }
+  else if (it.ask && /^[1-6]$/.test(key) && it.ask.choices[Number(key) - 1]) { e.preventDefault(); choose('approved', it.ask.choices[Number(key) - 1]); }
 });
 
 async function load(quiet) {
@@ -859,6 +886,7 @@ function slideTo(sl, at) {
   sl.dataset.at = String(i);
   const t = sl.querySelector('.sltext'); if (t) t.innerHTML = slides[i].dataset.cap || '';
   const c = sl.querySelector('.slcount'); if (c) c.textContent = `${i + 1} / ${n}`;
+  const full = sl.querySelector('.slcap .full'); if (full) full.hidden = !slides[i].querySelector('a.pic');
   for (const v of sl.querySelectorAll('video')) if (!slides[i].contains(v)) v.pause();
   fit();
 }

@@ -270,6 +270,22 @@ test("every page keeps to one column, no text is squeezed, no dead gaps, the rai
       }
       await p.close();
     }
+    // Screening on a phone: a laptop's still opens at its own size, to read, Close in view the whole time, and Close
+    // brings the item back (2 Jan: laptop stills fitted to a phone's width were too small to read).
+    {
+      const p = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      await p.goto(`${U}/watch/screening`); await p.waitForSelector(".slider .slcap .full"); await sleep(1200);
+      await p.locator(".slcap .full").first().tap(); await sleep(800);
+      const v = await p.evaluate(() => { const v = document.querySelector(".viewer") as HTMLElement, i = v.querySelector("img")!, c = v.querySelector(".vclose")!.getBoundingClientRect();
+        return { open: !v.hidden, pan: v.classList.contains("pan"), w: i.getBoundingClientRect().width, natural: i.naturalWidth, close: c.top >= 0 && c.bottom <= innerHeight && c.right <= innerWidth && c.height >= 40 }; });
+      if (!v.open || !v.pan || v.w < v.natural) faults.push(`Screening at 390: a laptop still does not open at its own size (${JSON.stringify(v)})`);
+      await p.evaluate(() => document.querySelector(".viewer")!.scrollBy(300, 200)); await sleep(200);
+      const still = await p.evaluate(() => { const c = document.querySelector(".viewer .vclose")!.getBoundingClientRect(); return c.top >= 0 && c.bottom <= innerHeight && c.right <= innerWidth; });
+      if (!v.close || !still) faults.push("Screening at 390: the way back (Close) is not in view while the still is looked round");
+      await p.locator(".viewer .vclose").tap(); await sleep(400);
+      if (!(await p.evaluate(() => (document.querySelector(".viewer") as HTMLElement).hidden))) faults.push("Screening at 390: Close does not bring the item back");
+      await p.close();
+    }
     assert.deepEqual(faults, [], faults.join("\n"));
   } finally {
     await browser.close();
