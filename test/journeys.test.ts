@@ -12,7 +12,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import {
-  CHANGED_BLOCKS, compareSnapshots, decodePng, describeChange, encodePng, matchSteps, pictureDiff, textDiff, verdict,
+  CHANGED_BLOCKS, compareSnapshots, decodePng, describeChange, encodePng, looseKeyOf, matchSteps, pictureDiff, textDiff, valuesThatMoved, verdict,
   type Picture, type Snapshot,
 } from "../src/watch/compare.js";
 import {
@@ -89,6 +89,22 @@ test("steps are matched by what they do, so a step added in the middle changes o
   const { pairs } = matchSteps([snap(1, "A"), snap(2, "A")], [snap(1, "A")]);
   assert.equal(pairs.length, 2, "the second A is missing, not matched twice");
   assert.deepEqual(compareSnapshots([snap(1, "A"), snap(2, "B")], [snap(1, "A")], () => null).map((c) => c.kinds), [["missing"]]);
+});
+
+test("a step whose name holds a value that changes by itself (an invoice number, an id, a date) is the same step", () => {
+  const before = [snap(1, "Open the invoices"), snap(2, "Create invoice INV-1043", { text: ["Invoice INV-1043 created", "Total $100.00"] }), snap(3, "Open INV-1043 of 2 Jan 2027, id a3f9-77c2"), snap(4, "Close")];
+  const after = [snap(1, "Open the invoices"), snap(2, "Create invoice INV-1044", { text: ["Invoice INV-1044 created", "Total $100.00"] }), snap(3, "Open INV-1044 of 3 Jan 2027, id b81e-0c4d"), snap(4, "Close")];
+  assert.deepEqual(matchSteps(before, after).pairs.map(([b, a]) => [b?.n, a?.n]), [[1, 1], [2, 2], [3, 3], [4, 4]]);
+  assert.deepEqual(compareSnapshots(before, after, () => null), [], "not new and missing, and the number on its own page moved with its name");
+  assert.deepEqual(valuesThatMoved("Create invoice INV-1043", "Create invoice INV-1044"), [["INV-1043", "INV-1044"]]);
+  assert.deepEqual(valuesThatMoved("Create invoice", "Delete invoice"), [], "other words: another step");
+  // Exact words first: two steps that differ only in a number keep their own partners.
+  const twice = matchSteps([snap(1, "Add item 1"), snap(2, "Add item 2")], [snap(1, "Add item 2"), snap(2, "Add item 1")]);
+  assert.deepEqual(twice.pairs.map(([b, a]) => [b?.intent, a?.intent]), [["Add item 2", "Add item 2"], ["Add item 1", "Add item 1"]]);
+  // A real change on that page is still one.
+  const real = compareSnapshots([snap(1, "Open INV-1043", { text: ["Invoice INV-1043", "Paid"] })], [snap(1, "Open INV-1044", { text: ["Invoice INV-1044", "Overdue"] })], () => null);
+  assert.deepEqual(real.map((c) => c.text), [{ added: ["Overdue"], removed: ["Paid"] }]);
+  assert.equal(looseKeyOf({ scenario: null, intent: "Open INV-1043" }), looseKeyOf({ scenario: null, intent: "Open INV-2001" }));
 });
 
 test("a step changes when its verdict, its text or its picture does", () => {

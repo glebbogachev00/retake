@@ -30,7 +30,7 @@ import { totp } from "../manifest.js";
 import { NO_CURSOR, startWatch, type Watch, type WatchInternal } from "../watch.js";
 import { readWindow } from "../ui/guard.js";
 import { DEFAULT_WINDOW, noLoginLine, signInPage } from "../window-link.js";
-import { compareSnapshots, countsOnly, keyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotGroup, type SnapshotItem } from "./compare.js";
+import { compareSnapshots, countsOnly, looseKey, looseKeyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotGroup, type SnapshotItem } from "./compare.js";
 import { acceptRun, adoptWaiting, baselineDir, journeysDir, listJourneys, loadPicture, pruneQuietRuns, readBaseline, readSnapshots, TRIED_BY_HAND, triedTitle, writeRun, type RunRecord } from "./journey-store.js";
 import { readJson, readMeta, readSteps, writeJson, writeMeta, writeReport } from "./session.js";
 import { gate, journeyMeta, originOf, withScheme } from "./spaces.js";
@@ -630,11 +630,11 @@ export async function runJourney(o: {
     const adopted = new Set(adoptWaiting(o.root, o.name, dir, after));
     const baseline = readBaseline(o.root, o.name);
     const bdir = baselineDir(o.root, o.name);
-    const waiting = new Set(baseline?.waiting ?? []);
+    const waiting = new Set((baseline?.waiting ?? []).map(looseKey));
     const changes = baseline
       ? compareSnapshots(baseline.steps, after, (s, side) => loadPicture(side === "before" ? bdir : dir, s))
         // A step still waiting for its first pass is not "new": its failure is the verdict's business.
-        .filter((c) => !(c.kinds.length === 1 && c.kinds[0] === "new" && waiting.has(keyOf(c))))
+        .filter((c) => !(c.kinds.length === 1 && c.kinds[0] === "new" && waiting.has(looseKeyOf(c))))
         // Counts that move with the data this app's own tests add (a total, "3 orders") are not a change.
         .map((c) => made.length && c.kinds.includes("text") && countsOnly(c.text) ? { ...c, kinds: c.kinds.filter((k) => k !== "text"), text: undefined } : c)
         .filter((c) => c.kinds.length)

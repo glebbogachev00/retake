@@ -346,18 +346,58 @@ function linesAt(s: Snapshot, lines: string[]): Rect[] {
     in the middle must not make every later step "change". */
 export const keyOf = (s: Pick<Snapshot, "scenario" | "intent">) => `${s.scenario ?? ""}\u0000${normLine(s.intent)}`;
 
-export function matchSteps(before: Snapshot[], after: Snapshot[]): { pairs: [Snapshot | null, Snapshot | null][] } {
-  const pool = new Map<string, Snapshot[]>();
-  for (const s of before) { const k = keyOf(s); pool.set(k, [...(pool.get(k) ?? []), s]); }
-  const used = new Set<Snapshot>();
-  const pairs: [Snapshot | null, Snapshot | null][] = [];
-  for (const s of after) {
-    const b = pool.get(keyOf(s))?.shift() ?? null;
+/** A value that changes by itself from run to run: any word with a digit in it (an invoice number "INV-1044",
+    an id "a3f9-77c2", a date "2027-01-02" or "2 Jan", a time "14:05", an amount "$1,240.50"), and the names of
+    months and days. */
+const VALUE = /[\p{L}\p{N}_#$€£-]*\p{N}[\p{L}\p{N}_.,:/#-]*|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\b/giu;
+/** A step's key with its changing values set aside: "Open INV-1044" and "Open INV-1045" are one step. */
+export const looseKey = (key: string) => key.replace(VALUE, "#");
+export const looseKeyOf = (s: Pick<Snapshot, "scenario" | "intent">) => looseKey(keyOf(s));
+
+/** Pairs each step of this run with the same step of the accepted run: first by its exact words, then, for
+    the steps left over, by its words with their changing values set aside (a new invoice number in a step's
+    name every run is the same step), in the order they ran. */
+export function matchSteps<S extends Pick<Snapshot, "scenario" | "intent">>(before: S[], after: S[]): { pairs: [S | null, S | null][] } {
+  const pools = (key: (s: S) => string, from: S[]) => { const m = new Map<string, S[]>(); for (const s of from) m.set(key(s), [...(m.get(key(s)) ?? []), s]); return m; };
+  const exact = pools(keyOf, before);
+  const used = new Set<S>();
+  const found = after.map((s) => { const b = exact.get(keyOf(s))?.shift() ?? null; if (b) used.add(b); return b; });
+  const loose = pools(looseKeyOf, before.filter((s) => !used.has(s)));
+  const pairs: [S | null, S | null][] = after.map((s, i) => {
+    const b = found[i] ?? loose.get(looseKeyOf(s))?.shift() ?? null;
     if (b) used.add(b);
-    pairs.push([b, s]);
-  }
+    return [b, s];
+  });
   for (const s of before) if (!used.has(s)) pairs.push([s, null]);
   return { pairs };
+}
+
+/** The values a step's name changed between two runs, in order: "Open INV-1044" then "Open INV-1045" gives
+    [["INV-1044", "INV-1045"]]. Empty when the names are the same or differ in more than their values. */
+export function valuesThatMoved(before: string, after: string): [string, string][] {
+  const b = normLine(before), a = normLine(after);
+  if (b === a || looseKey(b) !== looseKey(a)) return [];
+  const vb = b.match(VALUE) ?? [], va = a.match(VALUE) ?? [];
+  if (vb.length !== va.length) return [];
+  return vb.map((v, i) => [v, va[i]] as [string, string]).filter(([x, y]) => x !== y);
+}
+
+/** `xs` with one of each of `ys` taken out. */
+const without = (xs: string[], ys: string[]) => { const left = [...ys]; return xs.filter((x) => { const i = left.indexOf(x); if (i < 0) return true; left.splice(i, 1); return false; }); };
+
+/** The lines of a text change that differ only by the values a step's own name changed in ("Invoice INV-1044"
+    now "Invoice INV-1045", where the step was "Open INV-1044" and is now "Open INV-1045"): the same line. */
+export function movedWithName(t: { added: string[]; removed: string[] }, moved: [string, string][]): { added: string[]; removed: string[] } {
+  if (!moved.length) return { added: [], removed: [] };
+  const back = (l: string) => moved.reduce((x, [b, a]) => x.split(a).join(b), l);
+  const left = [...t.removed];
+  const out = { added: [] as string[], removed: [] as string[] };
+  for (const l of t.added) {
+    const i = left.indexOf(back(l));
+    if (i < 0 || back(l) === l) continue;
+    out.added.push(l); out.removed.push(left[i]); left.splice(i, 1);
+  }
+  return out;
 }
 
 /**
@@ -374,7 +414,11 @@ export function compareSnapshots(before: Snapshot[], after: Snapshot[], load: (s
     else if (!a) change.kinds.push("missing");
     else {
       if (b.result !== a.result) { change.kinds.push("result"); change.result = { before: b.result, after: a.result }; }
-      const td = textDiff(b.text, a.text);
+      const full = textDiff(b.text, a.text);
+      // A step whose name holds a value that changes by itself (a new invoice number every run) shows that
+      // value on its page too: those lines are the same line, in its words and its picture.
+      const moved = movedWithName(full, valuesThatMoved(b.intent, a.intent));
+      const td = moved.added.length ? { added: without(full.added, moved.added), removed: without(full.removed, moved.removed) } : full;
       // The list only grew (or shrank) by the rows the app's own tests make: the same page, as far as this
       // step goes. Its picture moved with those rows, so it is not compared either.
       const dataApp = b.made !== undefined && a.made !== undefined;
@@ -387,7 +431,7 @@ export function compareSnapshots(before: Snapshot[], after: Snapshot[], load: (s
       const pb = grew ? null : load(b, "before"), pa = grew ? null : load(a, "after");
       if (grew) { /* nothing else to compare */ }
       else if (pb && pa) {
-        const pd = pictureDiff(pb, pa, [...b.masks, ...a.masks, ...(counts ? [...linesAt(b, td.removed), ...linesAt(a, td.added)] : [])]);
+        const pd = pictureDiff(pb, pa, [...b.masks, ...a.masks, ...(counts ? [...linesAt(b, td.removed), ...linesAt(a, td.added)] : []), ...linesAt(b, moved.removed), ...linesAt(a, moved.added)]);
         if (pd.changed) { change.kinds.push("picture"); change.picture = { changedBlocks: pd.changedBlocks, box: pd.box }; }
       } else if (!!pb !== !!pa) { change.kinds.push("picture"); change.picture = { changedBlocks: 0, box: null }; }
     }

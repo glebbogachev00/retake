@@ -17,6 +17,7 @@ export function skeleton(title: string, url: string): string {
 // The line above is this test's description on its card in the Retake window: replace it with what the test
 // checks, in one sentence a person reads. Run it with \`retake watch run ${journeyName(title)}\`.
 // Each w.step says what the person does and what they should see; each w.result says whether they did.
+// Name a step by what it does, never by a value that changes every run: "Open the new invoice", not "Open INV-1044".
 // The first run that passes becomes the normal; every later run is compared with it, step by step.
 
 export const title = ${JSON.stringify(title)};

@@ -47,6 +47,9 @@ function app() {
   const server = http.createServer((req, res) => {
     const u = new URL(req.url ?? "/", "http://x");
     res.setHeader("content-type", "text/html; charset=utf-8");
+    // Each invoice's own page, headed with its number.
+    const one = /^\/invoice\/(INV-\d+)$/.exec(u.pathname);
+    if (one && rows.includes(one[1])) return res.end(page(`<h2>Invoice ${one[1]}</h2><p>Northwind Bakery (fictional)</p><p>$100.00 outstanding</p>`));
     if (u.pathname === "/new" && req.method === "POST") { rows.push(`INV-${1001 + rows.length}`); res.writeHead(303, { location: `/?created=${String(rows.length).repeat(4)}-${rows.at(-1)}` }); return res.end(); }
     // The number climbs every run: "Invoice INV-1002 created." where the last run said INV-1001.
     const notice = u.searchParams.get("created") ? `<h2 class="notice" style="font-size:44px">Invoice ${u.searchParams.get("created")} created.</h2>` : "";
@@ -95,6 +98,46 @@ test("a journey that makes one row per run, run twice: the second run is not cha
     const real = await go();
     assert.equal(real.status, "changed", "a line the app really added is still a change");
     assert.ok(real.changes.some((c) => c.text?.added.includes("Payments are paused")), JSON.stringify(real.changes));
+  } finally {
+    s.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** The journey names its steps with the invoice it just made: a new number in two step names every run. */
+const NAMED = (url: string) => `
+export const url = ${JSON.stringify(url)};
+export const changesData = true;
+export const makes = ['Northwind Bakery (fictional)'];
+export default async function (page, w) {
+  await w.step("Open the invoices", "The list opens");
+  await page.goto(url);
+  await w.result(await page.isVisible("#new"), "Open");
+  await w.step("Create an invoice", "It is listed");
+  await page.click("#new");
+  await page.waitForSelector("tbody tr");
+  const number = (await page.textContent("tbody tr:last-child td")).trim();
+  await w.result(true, "Listed");
+  await w.step("Open invoice " + number, "Its page shows " + number);
+  await page.goto(url + "/invoice/" + number);
+  await w.result(await page.isVisible("text=Invoice " + number), "Opened");
+}
+`;
+
+test("a journey whose step names hold the new invoice number, run and run again: unchanged", { timeout: 240_000 }, async () => {
+  const s = await app();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "retake-named-"));
+  fs.mkdirSync(path.join(root, "watch"));
+  const file = path.join(root, "watch", "invoice.mjs");
+  fs.writeFileSync(file, NAMED(s.url));
+  markSpace(root, s.url, true);
+  const go = () => runJourney({ root, name: "invoice", file, out: path.join(root, "outputs"), ui: false });
+  try {
+    const first = await go();
+    assert.equal(first.status, "unchanged", first.error ?? "");
+    const second = await go();
+    assert.deepEqual(s.rows, ["INV-1001", "INV-1002"], "each run made its own invoice");
+    assert.equal(second.status, "unchanged", JSON.stringify(second.changes));
   } finally {
     s.close();
     fs.rmSync(root, { recursive: true, force: true });

@@ -26,7 +26,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { brandCss, markFavicon, wordmark } from "../brand.js";
 import { shareRoot } from "../share.js";
-import { compareSnapshots, keyOf, maskEmails, normLine, textDiff, type Snapshot, type StepChange } from "./compare.js";
+import { compareSnapshots, keyOf, looseKeyOf, maskEmails, matchSteps, normLine, textDiff, type Snapshot, type StepChange } from "./compare.js";
 import { baselineDir, listJourneys, loadPicture, problemOf, readBaseline, readRuns, readSnapshots, type RunRecord } from "./journey-store.js";
 import { cutAtWord, readFlagsIn, readJson, readMeta, readSteps, safeId, type StepRecord } from "./session.js";
 import { journeyMeta } from "./spaces.js";
@@ -205,10 +205,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   const plainForClient = (t: string) => made.reduce((w, v) => w.split(quoted(v)).join("the test entry"), t);
 
   // Steps are matched by what they say they do, as Watch matches a run with its normal.
-  const pool = new Map<string, StepRecord[]>();
-  for (const s of bSteps) pool.set(keyOf(s), [...(pool.get(keyOf(s)) ?? []), s]);
-  const pairs: [StepRecord | null, StepRecord | null][] = aSteps.map((s) => [pool.get(keyOf(s))?.shift() ?? null, s]);
-  for (const s of bSteps) if (!pairs.some(([x]) => x === s)) pairs.push([s, null]);
+  const { pairs } = matchSteps(bSteps, aSteps);
 
   const side = (run: FixRun, s: StepRecord, all: StepRecord[], snaps: Snapshot[], changed: boolean, label: "before" | "after", looks = false, marks: Mark[] = [], spot: Spot | null = null): FixSide => {
     const snap = snapOf(snaps, s.n);
@@ -358,7 +355,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   if (base) steps.forEach((st, i) => {
     const a = pairs[i][1], side = st.after;
     if (!a || a.result === "pass" || !("n" in side)) return;
-    const sa = snapOf(aSnaps, a.n), sb = base.steps.find((x) => keyOf(x) === keyOf(a) && x.result === "pass");
+    const sa = snapOf(aSnaps, a.n), sb = base.steps.find((x) => keyOf(x) === keyOf(a) && x.result === "pass") ?? base.steps.find((x) => looseKeyOf(x) === looseKeyOf(a) && x.result === "pass");
     if (!sa || !sb) return;
     const ch = compareSnapshots([sa], [sb], (x, w) => loadPicture(w === "before" ? after.dir : baselineDir(o.root!, o.journey), x))[0];
     if (!ch) return;

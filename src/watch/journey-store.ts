@@ -19,7 +19,7 @@
 import { plainError } from "../plain-error.js";
 import fs from "node:fs";
 import path from "node:path";
-import { decodePng, describeChange, keyOf, maskEmails, matchSteps, shownText, type JourneyStatus, type Snapshot, type StepChange } from "./compare.js";
+import { decodePng, describeChange, keyOf, looseKey, looseKeyOf, maskEmails, matchSteps, shownText, type JourneyStatus, type Snapshot, type StepChange } from "./compare.js";
 import { readFlagsIn, readJson, writeJson } from "./session.js";
 
 export const JOURNEY_EXT = /\.(mjs|js)$/;
@@ -176,8 +176,9 @@ export function adoptWaiting(root: string, name: string, sessionDir: string, aft
   const taken: string[] = [];
   const dir = baselineDir(root, name);
   for (const s of after) {
-    const k = keyOf(s);
-    if (s.result !== "pass" || !b.waiting.includes(k) || b.steps.some((x) => keyOf(x) === k)) continue;
+    // Matched as a run is matched with its normal: a changing value in the step's name is the same step.
+    const k: string | undefined = b.waiting.find((w) => w === keyOf(s)) ?? b.waiting.find((w) => looseKey(w) === looseKeyOf(s));
+    if (s.result !== "pass" || !k || b.steps.some((x) => keyOf(x) === keyOf(s))) continue;
     let shot: string | null = null;
     if (s.shot && fs.existsSync(path.join(sessionDir, s.shot))) {
       shot = `snapshots/adopted-${String(s.n).padStart(2, "0")}-${Date.now().toString(36)}.png`;

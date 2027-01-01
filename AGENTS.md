@@ -99,9 +99,11 @@ retake watch sessions                    every session, newest first
 - **Journeys** are `watch/<name>.mjs`: `export default async (page, w, { signIn,
   url }) => {…}`, `export const url = "https://…"`, `w.step(intent, expect)`
   before each move and `w.result(ok, note)` after, `w.mask(selector)` for
-  secrets and anything that changes by itself. `signIn()` uses the login saved
-  for the site (`signIn(url, { as: "staff" })` for a second account saved with
-  `retake login <url> --as staff`); never a value in a file. A failure names
+  secrets and anything that changes by itself. Name steps by what they do,
+  never by a value that changes every run ("Open the new invoice", not "Open
+  INV-1044"). `signIn()` uses the login saved for the site (`signIn(url, { as:
+  "staff" })` for a second account saved with `retake login <url> --as
+  staff`); never a value in a file. A failure names
   its step ("failed at step 2: Open Licences — No table").
 - **Data journeys** say `export const changesData = true` and
   `export const makes = ["Test entry"]` (the exact text they create; those rows
