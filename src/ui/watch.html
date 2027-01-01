@@ -574,9 +574,7 @@
   .add { max-width:600px; margin:18vh auto 0; padding:0 24px 96px; }
   .add .display { margin:0 0 10px; }
   .add p.sub { margin:0 0 22px; color:var(--muted); }
-  .add p.agentway { margin:28px auto 0; max-width:600px; color:var(--muted); font-size:var(--small); line-height:1.7; }
-  .add p.agentway code { display:inline-block; max-width:100%; margin-top:4px; padding:3px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); font:12.5px var(--mono, ui-monospace, Menlo, monospace); }
-  .add p.agentway .rt-quiet { padding:2px 4px; font-size:inherit; }
+  .add .rt-ask { margin:28px auto 0; max-width:600px; }
   .add form { display:flex; gap:10px; }
   /* The sign-in form is a column: each field the width of the form, so a whole e-mail address shows. */
   .add form.fields { display:grid; max-width:520px; }
@@ -2143,13 +2141,15 @@ function homeCard(J, R, S, seen, word) {
     const O = J.outage, st = O.start || {}, app = J.appName || 'the app';
     // While a run goes (its app being started, then each test): the sentence stays, the run's own line says the rest.
     if (J.checking || J.starting || HS.starting) return `<section class="card loud" data-part="card"><p class="ct">${esc(O.broke)}</p><p class="said" id="said"></p></section>`;
-    let cw, btns;
+    let cw, btns, ask = '';
     if (st.can && st.known && st.failed) {
       cw = `Retake tried to start it, but ${st.failed.why || 'it did not start'}.`;
       btns = checkAgainBtn(J, 'rt-btn go', 'Try starting it again') + (st.failed.log ? '<button class="rt-quiet" type="button" id="startlog" aria-expanded="false">See its log</button>' : '');
     } else if (st.can && !st.known) {
       cw = `Retake doesn’t know how to start ${app} yet.`;
       btns = `<button class="rt-btn go" type="button" id="findhow">Find out how</button>`;
+      // The other way in: the person's coding agent finds how it starts and tells Retake (start_app keeps it).
+      ask = retakeAsk.html(retakeAsk.say.start(app, st.dir ? st.dir.replace(/^\/Users\/[^/]+/, '~') : ''), { id: 'askstart' });
     } else if (st.can) {
       cw = 'Retake starts it before checking, and stops it after.';
       btns = checkAgainBtn(J, 'rt-btn go', 'Start it and check');
@@ -2158,7 +2158,7 @@ function homeCard(J, R, S, seen, word) {
       btns = checkAgainBtn(J, 'rt-btn go');
     }
     return `<section class="card loud down" data-part="card"><p class="ct">${esc(O.broke)}</p><p class="cw" id="downline">${esc(cw)}</p>
-      <div class="btns" id="downbtns">${btns}</div><p class="said" id="said"></p><div id="more"></div></section>`;
+      <div class="btns" id="downbtns">${btns}</div><p class="said" id="said"></p><div id="more"></div>${ask}</section>`;
   }
   if (S.broke.length) {
     const i = R.findIndex(x => x.name === S.broke[0]), x = R[i] || {};
@@ -2258,13 +2258,16 @@ function findHow(J) {
   if (line) line.textContent = `Where is ${app}’s code? Retake looks in its folder for how it starts.`;
   more.innerHTML = `<form class="how" id="howf"><div class="howrow"><input id="howdir" type="text" spellcheck="false" autocomplete="off" placeholder="~/Documents/${esc(app.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}" aria-label="The folder ${esc(app)}’s code is in" value="${esc(st.dir || '')}"><button class="rt-quiet" type="button" id="howpick">Choose…</button></div><div class="btns"><button class="rt-btn go" type="submit" id="howlook">Look in it</button><button class="rt-quiet" type="button" id="howcancel">Cancel</button></div><p class="err" id="howerr"></p></form>`;
   const $ = s => document.getElementById(s), dir = $('howdir'), err = $('howerr');
+  // The agent's line follows the folder as it is typed or chosen.
+  const askFolder = () => retakeAsk.set($('askstart'), retakeAsk.say.start(app, dir.value.trim().replace(/^\/Users\/[^/]+/, '~')));
+  dir.addEventListener('input', askFolder); askFolder();
   const back = () => { holdHome = false; lastHtml = null; drawHome(); };
   $('howcancel').onclick = back;
   $('howpick').onclick = async () => {
     const b = $('howpick'); b.disabled = true;
     const r = await api('/api/watch/start/choose', {}).catch(() => null);
     b.disabled = false;
-    if (r && r.dir) { dir.value = r.dir; $('howf').requestSubmit(); } else dir.focus();
+    if (r && r.dir) { dir.value = r.dir; askFolder(); $('howf').requestSubmit(); } else dir.focus();
   };
   $('howf').onsubmit = async e => {
     e.preventDefault();
@@ -2274,6 +2277,8 @@ function findHow(J) {
     $('howlook').disabled = false;
     if (!r || r.error) { err.textContent = (r && r.error) || 'Retake couldn’t look in that folder.'; return; }
     if (line) line.textContent = `Found it, in ${app}’s own scripts. Retake keeps it, and starts ${app} this way before every check.`;
+    // Found: nothing left to ask an agent.
+    $('askstart')?.remove();
     more.innerHTML = `<div class="how found"><p class="howcmd"><code>${esc(r.command)}</code> <span class="small">in ${esc(r.dir.replace(/^\/Users\/[^/]+/, '~'))}</span></p><div class="btns"><button class="rt-btn go" type="button" id="howstart">Start it</button><button class="rt-quiet" type="button" id="howother">Another folder</button></div><p class="err" id="howerr"></p></div>`;
     $('howother').onclick = () => findHow(J);
     $('howstart').onclick = async () => {
@@ -3471,14 +3476,11 @@ async function addApp() {
       <p class="sub">The app’s address. Retake looks around it and suggests what to watch.</p>
       <form id="f"><input id="u" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="app.example.com" aria-label="The app’s address"><button class="rt-btn go" type="submit">Look around</button></form>
       <p class="err" id="err"></p>
-      ${J.journeys.length ? '' : `<p class="agentway">Or ask your coding agent: <code id="askline">Test my app with Retake.</code> <button class="rt-quiet" type="button" id="askcopy">Copy</button></p>`}
+      ${retakeAsk.html(retakeAsk.say.test(given || ''), { id: 'askapp' })}
     </section>`;
-  // The other way in, on the first run only: the same start, asked of the person's own coding agent.
-  document.getElementById('askcopy')?.addEventListener('click', async (e) => {
-    try { await navigator.clipboard.writeText(document.getElementById('askline').textContent); e.currentTarget.textContent = 'Copied'; }
-    catch { e.currentTarget.textContent = 'Select and copy it'; }
-  });
+  // The other way in: the same start, asked of the person's own coding agent, with the address as it is typed.
   const u = document.getElementById('u');
+  u.addEventListener('input', () => retakeAsk.set(document.getElementById('askapp'), retakeAsk.say.test(u.value)));
   u.focus();
   const form = document.getElementById('f');
   form.onsubmit = async e => {

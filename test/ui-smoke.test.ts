@@ -23,7 +23,7 @@ import os from "node:os";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 
-const PORT = 4403;
+const PORT = Number(process.env.UI_SMOKE_PORT) || 4403;
 let ui: ChildProcess, browser: Browser, token = "", OUT = "", ROOT = "";
 
 /**
@@ -250,6 +250,33 @@ test("New demo opens the first-recording wizard beside the library, on the app b
     assert.ok(await p.locator("#onboarding").isHidden());
   });
   assert.deepEqual(errs, []);
+});
+
+test("Show: while a demo records, the ring leaves New demo; the agent's line follows the address typed; on a phone Back and Continue cover no words", async () => {
+  // A recording going on, as the window hears it.
+  const { errs } = await visit(1440, async (p) => {
+    await p.locator("#vidState").waitFor({ state: "visible" });
+    assert.equal(await p.locator("#newDemo").evaluate((e) => e.classList.contains("calm")), false, "nothing records: New demo is the one move");
+    await p.route("**/api/running", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ running: [{ demo: "example", phase: "recording", step: 2, of: 5, label: "Open the page" }] }) }));
+    await p.waitForFunction(() => document.getElementById("newDemo")!.classList.contains("calm"), null, { timeout: 6000 });
+    assert.equal(await p.locator("#newDemo").evaluate((e) => getComputedStyle(e).boxShadow), "none", "no amber ring while something records");
+    await p.unroute("**/api/running");
+    await p.route("**/api/running", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ running: [] }) }));
+    await p.waitForFunction(() => !document.getElementById("newDemo")!.classList.contains("calm"), null, { timeout: 6000 });
+    // New demo: the agent's way in, quietly under the card, with the address once it is typed.
+    await p.locator("#newDemo").click();
+    assert.equal(await p.locator("#newDemo").evaluate((e) => getComputedStyle(e).boxShadow), "none", "the wizard open: its Continue is the one move, not New demo");
+    await p.locator("#onboard-url").fill("https://larkspur.test/");
+    assert.equal(await p.textContent("#ob-agentway .rt-ask-words"), "Record a short demo of larkspur.test with Retake.");
+    assert.equal(await p.textContent("#ob-agentway .rt-ask-lead"), "Or ask your coding agent:");
+  });
+  assert.deepEqual(errs, []);
+  const phone = await browser.newPage({ viewport: { width: 390, height: 700 } });
+  await phone.goto(`http://127.0.0.1:${PORT}/demos`, { waitUntil: "domcontentloaded" });
+  await phone.locator("#newDemo").click();
+  await phone.locator("#onboarding").waitFor({ state: "visible" });
+  assert.equal(await phone.locator(".ob-actions").evaluate((e) => getComputedStyle(e).position), "static", "Back and Continue come after the step's words, never held over them");
+  await phone.close();
 });
 
 test("take API exposes fast-path state and render-only artifacts advance its stamp", async () => {

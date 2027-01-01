@@ -430,11 +430,9 @@
   .ob-operator-question button, .ob-retry { min-height:42px; border:1px solid var(--ink); border-radius:11px; padding:0 15px; color:var(--on-ink); background:var(--ink); font-weight:600; cursor:pointer; }
   .ob-operator-question button.secondary { color:var(--ink); background:var(--panel); }
   .ob-operator-result { margin-top:18px; }
-  .ob-next { margin:18px auto 0; max-width:520px; color:var(--muted); font-size:13px; line-height:1.6; }
-  .ob-agentway { text-align:center; }
+  /* The agent's way in (brand.css .rt-ask): centred under the card, as wide as the card's words. */
+  .ob-agentway .rt-ask, .ob-success .rt-ask { margin:18px auto 0; max-width:520px; text-align:center; }
   .ob-agentway[hidden] { display:none; }
-  .ob-next code { display:inline-block; margin-top:4px; padding:3px 8px; border-radius:7px; background:var(--panel); border:1px solid var(--rule); color:var(--ink); font:12.5px ui-monospace,Menlo,monospace; }
-  .ob-copy { border:1px solid var(--rule2); border-radius:8px; background:var(--panel); padding:3px 9px; font:inherit; font-size:12px; cursor:pointer; }
   .ob-operator-result.bad { color:var(--bad); }
   @media (max-width:700px) {
     .wrap.onboarding-only { padding:14px 12px 36px; }
@@ -726,8 +724,8 @@
           <button class="primary" id="onboard-submit" type="button" style="display:none">Make first draft</button>
         </div>
       </div>
-      <!-- The other way in: the same first demo, asked of the person's own coding agent. Step 1 only. -->
-      <p class="ob-next ob-agentway" id="ob-agentway">Or ask your coding agent: <code data-agent-ask>Record a demo of my app with Retake.</code> <button type="button" class="ob-copy" data-copy-agent>Copy</button></p>
+      <!-- The other way in: the same demo, asked of the person's own coding agent (brand.js, retakeAsk). Step 1 only. -->
+      <div class="ob-agentway" id="ob-agentway"></div>
     </section>
     </div>
     <aside class="lib" id="lib" style="display:none">
@@ -853,18 +851,18 @@ function syncOnboarding() {
   if (onboardingStep === 4) onboardingState.consent = consent.checked;
   saveOnboarding();
 }
-// "Or ask your coding agent": the line copies itself, or says how when the clipboard is refused.
-document.querySelector('[data-copy-agent]')?.addEventListener('click', async (e) => {
-  const btn = e.currentTarget;
-  try { await navigator.clipboard.writeText(document.querySelector('[data-agent-ask]').textContent); btn.textContent = 'Copied'; }
-  catch { btn.textContent = 'Select and copy it'; }
-});
+// "Or ask your coding agent" (brand.js, retakeAsk): the same demo, with the address once one is typed.
+$('ob-agentway').innerHTML = retakeAsk.html(retakeAsk.say.demo(''));
+// The card is drawn afresh for each new demo, so the line listens on the page, not on one copy of the field.
+const askDemo = () => retakeAsk.set($('ob-agentway').querySelector('.rt-ask'), retakeAsk.say.demo($('onboard-url') ? $('onboard-url').value : ''));
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'onboard-url') askDemo(); });
 function renderOnboarding() {
   document.querySelectorAll('.ob-step').forEach((el) => el.classList.toggle('on', Number(el.dataset.step) === onboardingStep));
   document.querySelectorAll('.ob-progress i').forEach((el, i) => el.classList.toggle('on', i + 1 === onboardingStep));
   document.querySelector('.ob-progress').setAttribute('aria-label', `Step ${onboardingStep} of 5`);
   document.querySelector('.ob-progress span').textContent = `Step ${onboardingStep} of 5`;
   $('ob-agentway').hidden = onboardingStep !== 1;
+  askDemo();
   $('onboard-back').style.display = onboardingStep > 1 ? '' : 'none';
   // Another demo, from the library: a way back to it where Back is not.
   $('onboard-cancel').style.display = demos.length && onboardingStep === 1 ? '' : 'none';
@@ -1078,12 +1076,7 @@ function finishOnboardingOperator(data) {
   if (ok) {
     localStorage.removeItem(ONBOARD_KEY);
     sessionStorage.removeItem(ONBOARD_SIGNED_KEY);
-    card.innerHTML = `<div class="ob-success" data-operator-done><div class="ob-icon" aria-hidden="true">✓</div><h2>Your first draft is ready</h2><p class="ob-lead">${esc(data.summary || 'Open it from the library.')}</p><button class="ob-retry" type="button" data-open-first>Open first draft</button>${onboardingState.voice && onboardingState.voice !== 'silent' ? `<p class="ob-next">To add a voiceover, tell your coding agent: <code data-next-ask>Add a voiceover to my Retake demo “${esc(data.demo)}”, using the voice in my Retake routine.</code> <button type="button" class="ob-copy" data-copy-next>Copy</button></p>` : ''}</div>`;
-    const copyNext = card.querySelector('[data-copy-next]');
-    if (copyNext) copyNext.onclick = async () => {
-      try { await navigator.clipboard.writeText(card.querySelector('[data-next-ask]').textContent); copyNext.textContent = 'Copied'; }
-      catch { copyNext.textContent = 'Select and copy it'; }
-    };
+    card.innerHTML = `<div class="ob-success" data-operator-done><div class="ob-icon" aria-hidden="true">✓</div><h2>Your first draft is ready</h2><p class="ob-lead">${esc(data.summary || 'Open it from the library.')}</p><button class="ob-retry" type="button" data-open-first>Open first draft</button>${onboardingState.voice && onboardingState.voice !== 'silent' ? retakeAsk.html(`Add a voiceover to my Retake demo “${data.demo}”, using the voice in my Retake routine.`, { lead: 'To add a voiceover, tell your coding agent:' }) : ''}</div>`;
     card.querySelector('[data-open-first]').onclick = async () => {
       onboardingSubmitted = false;
       creating = false;

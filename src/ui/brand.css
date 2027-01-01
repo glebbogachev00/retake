@@ -348,3 +348,13 @@ body .rt-top, body nav.subnav, body .rt-tabs:not([hidden]), body .rt-self { padd
 nav.subnav, .rt-tabs:not([hidden]) { position:relative; }
 .rt-top::after, nav.subnav::after, .rt-tabs:not([hidden])::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:1px; pointer-events:none;
   background:linear-gradient(90deg, transparent, var(--line-dark) 14%, var(--line-dark) 86%, transparent); }
+
+/* ---------- "Or ask your coding agent": one quiet line beside a main action (brand.js, retakeAsk) ----------
+   The same on every page. Never louder than the button it sits by: the page's small size, muted, the words to paste
+   in a fine box, Copy a plain underlined word. */
+.rt-ask { margin:16px 0 0; color:var(--muted); font:400 13px/1.75 var(--sans); overflow-wrap:anywhere; text-wrap:balance; }
+.rt-ask .rt-ask-words { padding:2px 7px; border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--ink); font:12.5px/1.75 var(--mono); user-select:all; }
+.rt-ask .rt-ask-copy { display:inline; min-height:0; margin:0 0 0 2px; padding:2px 4px; border:0; background:none; color:var(--muted); font:600 13px/1.2 var(--sans); text-decoration:underline; text-decoration-color:var(--line-dark); text-underline-offset:3px; cursor:pointer; white-space:nowrap; }
+.rt-ask .rt-ask-copy:hover { color:var(--ink); text-decoration-color:currentColor; }
+.rt-ask .rt-ask-copy:focus-visible { outline:2px solid var(--amber-ink); outline-offset:2px; border-radius:3px; }
+

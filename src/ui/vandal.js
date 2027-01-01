@@ -162,7 +162,9 @@
   const ledgerRows = (M) => (M.landed || []).map((x) => `<li class="vd-row" data-n="${x.n}"><span class="vd-w">${escH(x.words)}</span>${stamp(x.verdict)}</li>`).join('');
   const nowLine = (M, cls) => `<p class="vd-now ${cls || ''}" data-typed="${escH(M.now.words)}">${escH(M.now.words)}…</p>${M.wait ? `<p class="vd-small vd-wait">${escH(M.wait)}</p>` : ''}`;
   const tallyOf = (M, cls) => `<p class="vd-tally ${cls || ''}" aria-live="polite">${escH(M.tallyLine || (M.retrying ? 'Trying again' : 'Nothing back yet'))}</p>`;
-  const idle = (M) => `<section class="vd-idle"><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1>${M.line ? `<p class="vd-line">${escH(M.line)}</p>` : ''}<div class="vd-moves">${moveBtn(M)}</div>${M.small ? `<p class="vd-small">${escH(M.small)}</p>` : ''}</section>`;
+  // Beside Let Vandal loose, the other way in: the person's coding agent runs it (brand.js, retakeAsk).
+  const askLine = (M) => M.move && M.move.kind === 'start' && window.retakeAsk ? window.retakeAsk.html(window.retakeAsk.say.vandal(M.name), { id: 'askvandal' }) : '';
+  const idle = (M) => `<section class="vd-idle"><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1>${M.line ? `<p class="vd-line">${escH(M.line)}</p>` : ''}<div class="vd-moves">${moveBtn(M)}</div>${M.small ? `<p class="vd-small">${escH(M.small)}</p>` : ''}${askLine(M)}</section>`;
   const refused = (M) => `<section class="vd-idle"><p class="rt-label">Vandal</p><h1 class="vd-h">${escH(M.headline)}</h1><p class="vd-line">${escH(M.line)}</p><div class="vd-moves">${moveBtn(M)}</div>${leftLine(M)}</section>`;
 
   /** Each kind of try in plain words, in the order Vandal tries them. */

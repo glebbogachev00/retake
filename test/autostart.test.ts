@@ -256,12 +256,16 @@ test("the window: Retake doesn't know how to start it yet: Find out how asks for
   await w.pg.waitForSelector(".rt-plate");
   assert.equal(await w.pg.textContent("#downline"), "Retake doesn’t know how to start Larkspur yet.");
   assert.deepEqual(await texts(w.pg, ".rt-btn.go"), ["Find out how"]);
+  // The other way in, quietly under it: the person's coding agent finds how it starts and tells Retake.
+  assert.deepEqual(await texts(w.pg, ".ins .card .rt-ask"), ["Or ask your coding agent: Find how Larkspur starts and tell Retake how to start it for its tests. Copy"]);
   await w.pg.click("#findhow");
   await w.pg.waitForSelector("#howdir");
   assert.deepEqual(await texts(w.pg, ".ins .card .rt-btn.go"), ["Look in it"], "one move at a time");
   await w.pg.fill("#howdir", "~/larkspur");
+  assert.deepEqual(await texts(w.pg, "#askstart .rt-ask-words"), ["Find how Larkspur starts in ~/larkspur and tell Retake how to start it for its tests."], "with the folder, as it is typed");
   await w.pg.click("#howlook");
   await w.pg.waitForSelector("#howstart");
+  assert.equal(await w.pg.locator(".rt-ask").count(), 0, "found: nothing left to ask an agent");
   assert.equal(await w.pg.textContent(".howcmd code"), "npm run dev");
   assert.match((await w.pg.textContent("#downline"))!, /Retake keeps it, and starts Larkspur this way before every check/);
   await w.pg.click("#howstart");

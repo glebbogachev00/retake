@@ -319,8 +319,8 @@ test("the window: the tab on every page, the same header on every tab, the open 
       assert.equal(kept[0][2], "“the first one is still the only good looking one”", "his words, spelt as he meant them");
       // New prototype: what to ask an agent, with Copy.
       await page.locator("#newBtn").click();
-      assert.match(await page.locator("#askLine").textContent() ?? "", /Retake Prototype/);
-      assert.ok(await page.locator("#copyAsk").isVisible());
+      assert.match(await page.locator("#ask .rt-ask-words").textContent() ?? "", /Retake Prototype/);
+      assert.ok(await page.locator("#ask .rt-ask-copy").isVisible(), "the same line as every page's agent way in");
       // Other rounds: the entries about no file here, one line each, behind one link.
       assert.ok(await page.locator("#old").isHidden());
       await page.locator("#earlierBtn").click();
