@@ -57,7 +57,7 @@ import { STYLES, VOICES, RoutineSchema, applyToManifest, environmentFor, compare
 import { SECRET_NAME, writeEnvFile } from "./env.js";
 import { captureMatchesTake, notePreviewCapture, notePreviewRender, readPreviewReceipt } from "./preview.js";
 import { SENTENCE, organise, withAliases } from "./areas.js";
-import { asAddress, firstRun, openBrowser, viaNpx } from "./first-run.js";
+import { firstRun, frontDoorLine, openBrowser } from "./first-run.js";
 import { atStart } from "./update.js";
 
 // The manifest may reference ${VARS}; load .env before any command reads one.
@@ -84,9 +84,10 @@ program.parseAsync = async (argv?: readonly string[], o?: Parameters<typeof pars
   atStart(line);
   // The front door: an address (`retake https://your.app`), or `npx retake-demos@latest`
   // alone, opens the window at Watch's "Add an app" — no workspace needed first.
-  const address = line.length === 3 ? asAddress(line[2]) : null;
-  if (address || (line.length === 2 && viaNpx())) {
-    await firstRun(address, {
+  // Never in a test run: a test's bare `retake` under npx would open a real window.
+  const door = frontDoorLine(line);
+  if (door) {
+    await firstRun(door.address, {
       init: (root) => initWorkspace(root, () => {}),
       cli: entry("cli"),
       browser: { present: () => !!browserPart("shell"), install: (l) => installChromium(l, "shell") },

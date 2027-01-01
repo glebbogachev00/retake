@@ -41,8 +41,21 @@ export const isWorkspace = (dir: string) => ["demos", "watch"].some((d) => fs.ex
 /** This folder when it is a workspace; otherwise ~/Retake. */
 export const workspaceFor = (cwd: string, home = HOME_WORKSPACE) => (isWorkspace(cwd) ? cwd : home);
 
-/** Started as `npx retake-demos@latest`: npm says so. (`retake` alone prints the help.) */
-export const viaNpx = (env: NodeJS.ProcessEnv = process.env) => env.npm_command === "exec";
+/** A test run (node --test sets NODE_TEST_CONTEXT in every test file and whatever it starts). Started under
+ *  `npx tsx --test` or `npm exec`, a test's `retake` with no arguments looked like `npx retake-demos` and
+ *  opened a real window on 4310, with a browser tab on the person's screen. */
+export const inTestRun = (env: NodeJS.ProcessEnv = process.env) => !!env.NODE_TEST_CONTEXT;
+
+/** Started as `npx retake-demos@latest`: npm says so. (`retake` alone prints the help.) Never in a test run. */
+export const viaNpx = (env: NodeJS.ProcessEnv = process.env) => env.npm_command === "exec" && !inTestRun(env);
+
+/** Does this command line go through the front door (open the window at Add an app)? An address alone, or
+ *  nothing under npx; never in a test run, where it would open a real window. */
+export const frontDoorLine = (line: readonly string[], env: NodeJS.ProcessEnv = process.env): { address: string | null } | null => {
+  if (inTestRun(env)) return null;
+  const address = line.length === 3 ? asAddress(line[2]) : null;
+  return address || (line.length === 2 && viaNpx(env)) ? { address } : null;
+};
 
 /** Where the window opens. */
 export const addAppPath = (address: string | null) => "/watch/add" + (address ? "?url=" + encodeURIComponent(address) : "");

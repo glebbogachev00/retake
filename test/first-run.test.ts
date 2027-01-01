@@ -8,7 +8,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { addAppPath, asAddress, firstRun, isWorkspace, viaNpx, workspaceFor } from "../src/first-run.js";
+import { spawnSync } from "node:child_process";
+import net from "node:net";
+import { addAppPath, asAddress, firstRun, frontDoorLine, isWorkspace, viaNpx, workspaceFor } from "../src/first-run.js";
 
 test("an address is told apart from a command, a flag or a file", () => {
   assert.equal(asAddress("https://app.example.com/x"), "https://app.example.com/x");
@@ -36,6 +38,34 @@ test("the window opens at Add an app, with the address when there is one", () =>
   assert.equal(viaNpx({ npm_command: "exec" }), true);
   assert.equal(viaNpx({ npm_command: "run-script" }), false);
   assert.equal(viaNpx({}), false);
+});
+
+test("a test run never counts as the front door, however it was started", () => {
+  assert.deepEqual(frontDoorLine(["node", "retake"], { npm_command: "exec" }), { address: null });
+  assert.deepEqual(frontDoorLine(["node", "retake", "https://a.example/"], {}), { address: "https://a.example/" });
+  for (const ctx of ["child", "child-v8"]) {
+    assert.equal(viaNpx({ npm_command: "exec", NODE_TEST_CONTEXT: ctx }), false);
+    assert.equal(frontDoorLine(["node", "retake"], { npm_command: "exec", NODE_TEST_CONTEXT: ctx }), null);
+    assert.equal(frontDoorLine(["node", "retake", "https://a.example/"], { NODE_TEST_CONTEXT: ctx }), null);
+  }
+});
+
+test("`retake` with nothing, from a test under npx, prints the help and opens no window", async () => {
+  // A free port for the window it must NOT open.
+  const port = await new Promise<number>((done) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as net.AddressInfo).port; s.close(() => done(p)); }); });
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "retake-fr-home-"));
+  const tsx = path.resolve("node_modules/.bin/tsx");
+  const env = { ...process.env, npm_command: "exec", HOME: home, RETAKE_PORT: String(port), RETAKE_NO_UPDATE: "1", RETAKE_MODEL: "none" };
+  assert.ok(env.NODE_TEST_CONTEXT, "node --test sets this for the test and all it starts");
+  for (const args of [[], ["https://app.example.com"]]) {
+    const r = spawnSync(tsx, [path.resolve("src/cli.ts"), ...args], { cwd: home, env, encoding: "utf8", timeout: 60_000 });
+    assert.notEqual(r.signal, "SIGTERM", "it returned on its own, with no window to keep open");
+    assert.doesNotMatch(r.stdout + r.stderr, /Retake is open at/);
+    assert.equal(fs.existsSync(path.join(home, "Retake")), false, "no workspace was made");
+  }
+  const free = await new Promise<boolean>((done) => { const s = net.createServer().once("error", () => done(false)).listen(port, "127.0.0.1", () => s.close(() => done(true))); });
+  assert.ok(free, "nothing is listening where the window would be");
+  fs.rmSync(home, { recursive: true, force: true });
 });
 
 test("a first run makes the workspace quietly and opens the window it started", async () => {
