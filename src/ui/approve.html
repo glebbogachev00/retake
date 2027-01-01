@@ -798,8 +798,8 @@ function sizePic() {
   viewer.classList.toggle('pan', pan);
   img.style.width = pan ? Math.round(w > 2000 ? w / 2 : w) + 'px' : '';
   const hint = viewer.querySelector('.vcap .drag'); if (hint) hint.hidden = !pan;
-  // It opens on the middle of the picture, at its top: where a page's own column is.
-  if (pan) requestAnimationFrame(() => viewer.scrollTo((viewer.scrollWidth - viewer.clientWidth) / 2, 0));
+  // It opens at the picture's top left, where a line of it starts.
+  if (pan) requestAnimationFrame(() => viewer.scrollTo(0, 0));
 }
 viewer.querySelector('img').addEventListener('load', sizePic);
 function showPic(i) {
