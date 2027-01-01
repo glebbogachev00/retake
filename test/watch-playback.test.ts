@@ -541,7 +541,7 @@ test("the problem's mark waits for a frame that shows the step's result; a video
 test("on a phone the camera starts where the first press will be, set at once: nothing pans before the video plays", { timeout: 60_000 }, async () => {
   const steps = [
     { n: 1, intent: "Sign in", result: "pass", note: "", t: 0, tEnd: 1500 },
-    { n: 2, intent: "Open Rooms", result: "pass", note: "", t: 2500, tEnd: 6000, acts: [{ kind: "click", x: 0.8, y: 0.1, url: "http://x/today", t: 4500 }] },
+    { n: 2, intent: "Open Rooms", result: "pass", note: "", t: 2500, tEnd: 6000, acts: [{ kind: "click", x: 0.75, y: 0.35, url: "http://x/today", t: 4500 }] },
   ];
   const J = { project: "p", projects: [], journeys: [{ name: "a" }], run: [row("a", { session: "s1" })], story: story(), status: "" };
   const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps } } });
@@ -573,7 +573,7 @@ test("on a phone the zoom on a press keeps the whole press in view: a tall recor
     return { left: fx * m.a + m.e, right: (fx + v.videoWidth * k) * m.a + m.e, w: s.width, fx, fw: v.videoWidth * k, k: m.a, e: m.e }; })()`) as Promise<{ left: number; right: number; w: number; fx: number; fw: number; k: number; e: number }>;
   const J = { project: "p", projects: [], journeys: [{ name: "a" }], run: [row("a", { session: "s1" })], story: story(), status: "" };
   {
-    const w = await windowOn(J, { width: 390, video: tall, sessions: { s1: { video: "v.webm", steps: at(0.92) } } });
+    const w = await windowOn(J, { width: 390, video: tall, sessions: { s1: { video: "v.webm", steps: at(0.72) } } });
     await w.pg.goto("http://p.test/watch/run#1");
     await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1 && /scale/.test(document.getElementById("vid").style.transform)`);
     await w.pg.waitForTimeout(2500);
@@ -592,6 +592,18 @@ test("on a phone the zoom on a press keeps the whole press in view: a tall recor
     const e = await edges(w.pg);
     const l = e.fx * e.k + e.e + box.x * e.fw * e.k, rr = l + box.width * e.fw * e.k;
     assert.ok(l >= 0 && rr <= e.w, `the whole field is in view: ${l.toFixed(1)}–${rr.toFixed(1)} of ${e.w}`);
+    await w.close();
+  }
+  {
+    // A small card pressed at the picture's left edge (2 Jan review): a zoom there could not centre it and would only
+    // cut away what is round it, so the camera stays out and the whole picture, with its heading, stays in view.
+    const box = { x: 0.043, y: 0.53, width: 0.195, height: 0.2 };
+    const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps: at(0.12, box) } } });
+    await w.pg.goto("http://p.test/watch/run#1");
+    await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1`);
+    await w.pg.waitForTimeout(2500);
+    const e = await edges(w.pg);
+    assert.ok(e.k < 1.01, `no zoom on a press at the edge (${JSON.stringify(e)})`);
     await w.close();
   }
 });
