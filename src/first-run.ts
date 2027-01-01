@@ -121,7 +121,7 @@ export async function firstRun(address: string | null, deps: FirstRunDeps, cwd =
     if (at === "free") break;
   }
 
-  const child = spawn(deps.cli.command, [...deps.cli.args, "ui", "--port", String(port)], {
+  const child = spawn(deps.cli.command, [...deps.cli.args, "ui", "--port", String(port), "--foreground"], {
     cwd: root, env: { ...process.env, RETAKE_ROOT: root }, stdio: ["ignore", "ignore", "inherit"],
   });
   for (let i = 0; i < 150 && (await retakeWindowAt(port)) !== "retake"; i++) {

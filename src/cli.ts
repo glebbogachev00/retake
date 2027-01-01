@@ -1049,11 +1049,40 @@ program
   .option("--by-hand", "sign in yourself in a real window instead (codes, SSO, captcha) and keep that session")
   .option("--forget", "remove the saved login for this site")
   .option("--as <name>", "one of several test accounts on the same site, e.g. --as staff (journeys sign in with signIn(url, { as: \"staff\" }))")
-  .action(async (url: string, o: { byHand?: boolean; forget?: boolean; as?: string }) => {
-    const { forgetLogin, loginKey, loginNames, loginStoreName, saveLogin, siteOf } = await import("./logins.js");
+  .option("--wait [seconds]", "for an agent: open the window's sign-in form if nothing is saved, and wait until the person has saved it there (default 600 s)")
+  .option("--stdin", "for CI and tests only: read the username, password and key as lines from stdin. Never for an agent, and never with a password read from a file")
+  .action(async (url: string, o: { byHand?: boolean; forget?: boolean; as?: string; wait?: string | boolean; stdin?: boolean }) => {
+    const { forgetLogin, hasLogin, loginKey, loginNames, loginStoreName, saveLogin, siteOf } = await import("./logins.js");
     const full = /^[a-z]+:\/\//i.test(url) ? url : (/^(localhost|127\.|\[::1\])/.test(url) ? "http://" : "https://") + url;
     const site = loginKey(siteOf(full), o.as);
     if (o.forget) { say(forgetLogin(site) ? `✓ forgot the login for ${site}` : `no login was saved for ${site}`); return; }
+    // Not a terminal (an agent's shell, a pipe): nothing is read from stdin. A password an agent pipes in has
+    // passed through the agent, which is what a saved login exists to prevent. The window's form takes it instead.
+    if (!o.byHand && !o.stdin && (o.wait !== undefined || !process.stdin.isTTY)) {
+      if (o.as && hasLogin(site)) { say(`✓ a login “${o.as}” is saved for ${siteOf(full)}. Journeys sign in with signIn(url, { as: "${o.as}" }).`); return; }
+      if (!o.as && hasLogin(site)) { say(`✓ a login is saved for ${site}. Every demo of it signs in with ${loginNames(site).join(", ")} inside auth.setup (secret: true).`); return; }
+      const { noLoginLine, openSignInForm } = await import("./window-link.js");
+      const root = path.resolve((process.env.RETAKE_ROOT || process.cwd()).replace(/^~/, os.homedir()));
+      const f = await openSignInForm(root, full, { area: fs.existsSync(path.join(root, "watch")) && !fs.existsSync(path.join(root, "demos")) ? "watch" : "demos" });
+      if (o.wait === undefined) {
+        say(noLoginLine(site, f.link));
+        say(`(This is not a terminal, so nothing is read here: ${f.opened ? "the form is open in the Retake window" : "start the window with `retake ui`"}. Give the person that link. \`retake login ${full}${o.as ? ` --as ${o.as}` : ""} --wait\` waits until it is saved. A person at a terminal can run \`retake login ${full}\` there instead.)`);
+        process.exitCode = 2;
+        return;
+      }
+      const secs = typeof o.wait === "string" && Number(o.wait) > 0 ? Number(o.wait) : 600;
+      say(`Waiting for a login for ${site}: the person saves it in the Retake window (${f.link}).`);
+      const until = Date.now() + secs * 1000;
+      const { hasLoginNow } = await import("./logins.js");
+      while (Date.now() < until) {
+        // Read the store fresh each time: the window saves it from another process.
+        if (hasLoginNow(site)) { say(`✓ saved. ${loginNames(site).join(", ")} now sign in to ${siteOf(full)}; run the demo or test again.`); return; }
+        await new Promise((ok) => setTimeout(ok, 2000));
+      }
+      say(`Nothing was saved for ${site} in ${secs} s. The form is still at ${f.link}.`);
+      process.exitCode = 2;
+      return;
+    }
     if (o.byHand) {
       const { openHandSignIn, sessionPathFor } = await import("./signin.js");
       const statePath = sessionPathFor(process.cwd(), full);
@@ -1350,10 +1379,39 @@ program
 
 program
   .command("ui")
-  .option("-p, --port <port>", "port", "4310")
-  .action(async (opts: { port: string }) => {
+  .description("the Retake window: started once per workspace, kept running on its own, reused when it is already open")
+  .option("-p, --port <port>", "port (default 4310, or the next free one)")
+  .option("--detach", "start it on its own and return: it keeps running after this shell ends (the default when this is not a terminal, as under an agent)")
+  .option("--foreground", "run it here, attached, until Ctrl-C")
+  .option("--stop", "close this workspace's window")
+  .action(async (opts: { port?: string; detach?: boolean; foreground?: boolean; stop?: boolean }) => {
+    const { ensureWindow, portFree, stopWindow, windowAnswers, DEFAULT_PORT } = await import("./window-link.js");
+    const { readWindow } = await import("./ui/guard.js");
+    const root = path.resolve((process.env.RETAKE_ROOT || process.cwd()).replace(/^~/, os.homedir()));
+    if (opts.stop) { say(stopWindow(root) ? "✓ the Retake window for this workspace is closed" : "no Retake window is running for this workspace"); return; }
+    // This workspace's window is already open: reuse it rather than start a second one on another port.
+    const running = readWindow(root);
+    if (running && (await windowAnswers(running))) {
+      if (opts.foreground) throw new Error(`the Retake window for this workspace is already running at ${running} (\`retake ui --stop\` closes it)`);
+      say(`retake ui → ${running} (already running for this workspace)`);
+      return;
+    }
+    const asked = opts.port !== undefined ? Number(opts.port) : undefined;
+    if (asked !== undefined && (!Number.isInteger(asked) || asked < 1 || asked > 65535)) throw new Error("--port is a port number");
+    // An agent's shell is not a terminal: a window started as its child ends with the agent's session, and
+    // every link it gave stops working. So there it starts on its own, unless told to stay.
+    const detach = !opts.foreground && (opts.detach || (!process.stdout.isTTY && !process.env.NODE_TEST_CONTEXT));
+    if (detach) {
+      const w = await ensureWindow(root, { port: asked ?? DEFAULT_PORT, strictPort: asked !== undefined });
+      if (!w) throw new Error("the window is not started from a test run");
+      say(`retake ui → ${w.url}`);
+      say(`  Watch ${w.url}/watch · Show ${w.url}/demos. It keeps running on its own; \`retake ui --stop\` closes it.`);
+      return;
+    }
+    let port = asked ?? DEFAULT_PORT;
+    if (asked === undefined) { while (port < DEFAULT_PORT + 10 && !(await portFree(port))) port++; }
     const { serve } = await import("./ui/server.js");
-    serve(Number(opts.port));
+    serve(port);
   });
 
 program.command("list").description("the demos in ./demos, with their titles").action(() => {
@@ -2429,7 +2487,10 @@ watchCmd
     const root = process.cwd();
     const { suggestion: s, exploration: x } = await suggest(root, url, { model: !opts.plain, log: (l) => process.stderr.write(`  ${l}\n`) });
     if (s.signIn && !hasLogin(siteOf(s.origin))) {
-      say(`This app needs a sign-in. Use a test account: \`retake login ${s.origin}\`, then suggest again to see what is behind it.`);
+      // The person's one step, in the window: the form opens there by itself.
+      const { openSignInForm } = await import("./window-link.js");
+      const f = await openSignInForm(root, s.origin, { area: "watch", why: "Watch needs a test account to see what is behind the sign-in." });
+      say(`This app needs a sign-in. The person saves a test account in the Retake window (${f.link}); then suggest again to see what is behind it. (\`retake login ${s.origin} --wait\` waits until it is saved.)`);
     } else if (x.signInError) say(`The sign-in did not work (${x.signInError}), so only the pages before it were seen.`);
     if (!s.proposals.length) { say(`Nothing worth watching was found at ${hostName(s.origin)} — it may need a sign-in, or be one page.`); return; }
     const alreadyWatchedNow = (p: { title: string }) => alreadyWatchedFn(root, s.origin, p);

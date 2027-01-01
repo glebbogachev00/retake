@@ -29,6 +29,7 @@ import { loginKey, readLogin, siteOf } from "../logins.js";
 import { totp } from "../manifest.js";
 import { NO_CURSOR, startWatch, type Watch, type WatchInternal } from "../watch.js";
 import { readWindow } from "../ui/guard.js";
+import { DEFAULT_WINDOW, noLoginLine, signInPage } from "../window-link.js";
 import { compareSnapshots, countsOnly, keyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotGroup, type SnapshotItem } from "./compare.js";
 import { acceptRun, adoptWaiting, baselineDir, journeysDir, listJourneys, loadPicture, pruneQuietRuns, readBaseline, readSnapshots, TRIED_BY_HAND, triedTitle, writeRun, type RunRecord } from "./journey-store.js";
 import { readJson, readSteps, writeJson } from "./session.js";
@@ -79,8 +80,9 @@ export type JourneyModule = {
 
 /** No login is saved for the site a journey signs in to. */
 export class MissingLogin extends Error {
-  constructor(readonly site: string, readonly url: string, readonly as?: string) {
-    super(`no saved login${as ? ` “${as}”` : ""} for ${site} — run \`retake login ${url}${as ? ` --as ${as}` : ""}\` once, with the test account's e-mail, password and authenticator key`);
+  /** `link`: where the window shows the sign-in form for it. */
+  constructor(readonly site: string, readonly url: string, readonly as?: string, link?: string) {
+    super(noLoginLine(as ? `${site} (the “${as}” account)` : site, link ?? (process.env.RETAKE_UI?.replace(/\/$/, "") || DEFAULT_WINDOW) + signInPage("watch")));
   }
 }
 
@@ -423,13 +425,13 @@ async function settle(page: Page) {
  * with the selectors of the fields (a journey masks them there). Used by the
  * journey kit, and by exploring an app to suggest journeys.
  */
-export async function signInOn(page: Page, url: string | undefined, o: SignInOptions = {}, hooks: { beforeTyping?: (sels: string[]) => Promise<void>; secrets?: Set<string> } = {}): Promise<void> {
+export async function signInOn(page: Page, url: string | undefined, o: SignInOptions = {}, hooks: { beforeTyping?: (sels: string[]) => Promise<void>; secrets?: Set<string>; loginLink?: string } = {}): Promise<void> {
   const target = url ?? page.url();
   const full = withScheme(target);
   const site = siteOf(full);
   const saved = loginKey(site, o.as);
   const user = readLogin(saved, "user"), password = readLogin(saved, "password"), key = readLogin(saved, "totp");
-  if (!user || !password) throw new MissingLogin(site, new URL(full).origin, o.as);
+  if (!user || !password) throw new MissingLogin(site, new URL(full).origin, o.as, hooks.loginLink);
   for (const v of [user, password, key]) if (v) hooks.secrets?.add(v);
   const userSel = o.user ?? USER_SEL, passSel = o.password ?? PASS_SEL, codeSel = o.code ?? CODE_SEL;
   // Hidden before anything is typed: the stream, the video, the pictures and the compared text.
@@ -478,12 +480,12 @@ export async function signInOn(page: Page, url: string | undefined, o: SignInOpt
   throw new Error("the sign-in took more than ten screens — stopped");
 }
 
-function makeKit(page: Page, w: Watch, phone: boolean, secrets: Set<string>, appUrl: string | null): JourneyKit {
+function makeKit(page: Page, w: Watch, phone: boolean, secrets: Set<string>, appUrl: string | null, loginLink?: string): JourneyKit {
   return {
     phone,
     url: appUrl,
     // With no address given: the journey's own app, else wherever the page is.
-    signIn: (url, o = {}) => signInOn(page, url ?? appUrl ?? undefined, o, { secrets, beforeTyping: (sels) => w.mask(sels) }),
+    signIn: (url, o = {}) => signInOn(page, url ?? appUrl ?? undefined, o, { secrets, loginLink, beforeTyping: (sels) => w.mask(sels) }),
   };
 }
 
@@ -494,6 +496,24 @@ const scrub = (s: string, secrets: Set<string>) => {
 };
 
 // ---------- the run ----------
+
+/** The first sign-in a journey's code asks for that has no saved login, found before it runs: each
+    `signIn()`, `signIn("<address>")` and `signIn(…, { as: "<name>" })` it spells out. A sign-in it
+    builds at run time (an address in a variable) is left to the run itself. */
+export function missingJourneyLogin(src: string, url: string | null): { site: string; url: string; as?: string } | null {
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+  for (const call of code.matchAll(/\bsignIn\(([^()]*)\)/g)) {
+    const args = call[1].trim();
+    const lit = /^(["'`])([^"'`$]+)\1/.exec(args);
+    const target = lit ? lit[2] : /^(\{|url\b|kit\.url\b|undefined\b|$)/.test(args) ? url : null;
+    if (!target || !/^https?:\/\//i.test(target)) continue;
+    const as = /\bas\s*:\s*(["'`])([^"'`]+)\1/.exec(args)?.[2];
+    let key: string;
+    try { key = loginKey(siteOf(target), as); } catch { continue; }
+    if (!readLogin(key, "user") || !readLogin(key, "password")) return { site: siteOf(target), url: new URL(target).origin, ...(as ? { as } : {}) };
+  }
+  return null;
+}
 
 /** Everything the data journeys of this journey's app say they make. */
 export function madeOnApp(root: string, j: { name: string; file: string }): string[] {
@@ -543,6 +563,15 @@ export async function runJourney(o: {
   const phone = viewport.width <= 480;
   const title = String(mod.title ?? o.name).trim() || o.name;
 
+  // A sign-in with no saved login: the window's form opens now, before the browser, so the person can save
+  // it while the run stops at that sign-in (at once, nothing typed) with the one line that says where.
+  const missing = missingJourneyLogin(fs.readFileSync(o.file, "utf8"), typeof mod.url === "string" ? mod.url : null);
+  let loginLink: string | undefined;
+  if (missing) {
+    const { openSignInForm } = await import("../window-link.js");
+    loginLink = (await openSignInForm(o.root, missing.url, { area: "watch", why: `The test “${title}” signs in first. Use a test account.` })).link;
+  }
+
   const browser = await launchChromium({ headless: !o.headed });
   const secrets = new Set<string>();
   let rec: RunRecord;
@@ -561,7 +590,7 @@ export async function runJourney(o: {
     try {
       let timer: NodeJS.Timeout | undefined;
       const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`the journey took longer than ${JOURNEY_TIMEOUT_MS / 60_000} minutes`)), JOURNEY_TIMEOUT_MS); });
-      try { await Promise.race([mod.default(page, t.w, makeKit(page, t.w, phone, secrets, typeof mod.url === "string" && /^https?:\/\//i.test(mod.url) ? mod.url : null)), late]); } finally { clearTimeout(timer); }
+      try { await Promise.race([mod.default(page, t.w, makeKit(page, t.w, phone, secrets, typeof mod.url === "string" && /^https?:\/\//i.test(mod.url) ? mod.url : null, loginLink)), late]); } finally { clearTimeout(timer); }
       if (t.open()) await t.w.result(true, "");
     } catch (e) {
       error = scrub((e as Error)?.message ?? String(e), secrets);

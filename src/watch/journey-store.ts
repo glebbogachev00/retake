@@ -312,8 +312,13 @@ export function summaryLine(lasts: (RunRecord | null)[], now = new Date(), word 
     the site and the one thing that fixes it. */
 export function problemOf(reason: string): { broke: string; todo: string | null; signIn: string | null; command: string | null } {
   const r = reason.trim();
-  const login = /^no saved login for (\S+) — run `(retake login (\S+))`/.exec(r);
-  if (login) return { broke: `There is no saved sign-in for ${login[1]}.`, todo: "Save the test account’s sign-in once. Every test on that site uses it from then on.", signIn: login[3], command: login[2] };
+  const todo = "Save the test account’s sign-in once, in the window. Every test on that site uses it from then on.";
+  // Today's words: "No login saved for <site>: save one in the Retake window (<link>), then run this again."
+  const now = /^No login saved for (\S+?)(?: \(the “[^”]+” account\))?: save one in the Retake window/.exec(r);
+  if (now) return { broke: `There is no saved sign-in for ${now[1]}.`, todo, signIn: `${/^(localhost|127\.|\[::1\]|0\.0\.0\.0|10\.|192\.168\.)/.test(now[1]) ? "http" : "https"}://${now[1]}`, command: null };
+  // Runs kept from before: "no saved login for <site> — run `retake login <url>` once…".
+  const login = /^no saved login(?: “[^”]+”)? for (\S+) — run `retake login (\S+)/.exec(r);
+  if (login) return { broke: `There is no saved sign-in for ${login[1]}.`, todo, signIn: login[2], command: null };
   return { broke: plainWords(r), todo: null, signIn: null, command: null };
 }
 

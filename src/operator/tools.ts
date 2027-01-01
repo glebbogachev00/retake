@@ -13,7 +13,7 @@
  */
 import "../browser-home.js";
 import "../self-repair.js";
-import { hasLogin, loginStoreName, readLogin, siteOf } from "../logins.js";
+import { hasLogin, hasLoginNow, loginStoreName, readLogin, siteOf } from "../logins.js";
 import { sessionAgeHours, sessionPathFor } from "../signin.js";
 import fs from "node:fs";
 import os from "node:os";
@@ -50,6 +50,7 @@ import { PKG_ROOT, VERSION, isDemoFile } from "../paths.js";
 import { maybeCheckLater, mcpVersionNote, versionAt } from "../update.js";
 import { healthLines, shellType, findDefinition } from "../update-health.js";
 import { readWindow } from "../ui/guard.js";
+import { DEFAULT_WINDOW, ensureWindow, openInBrowser, openSignInForm } from "../window-link.js";
 import { about, mcpInstructions, AREAS, TOPICS } from "../guide.js";
 import { dropped, progressNow, said, startCall, withCall, wordsFor, demoTitle, humanName } from "../activity-log.js";
 
@@ -57,7 +58,10 @@ const ROOT = process.env.RETAKE_ROOT || process.cwd();
 const DEMOS = path.join(ROOT, "demos");
 const OUT = process.env.RETAKE_OUT ? path.resolve(process.env.RETAKE_OUT.replace(/^~/, os.homedir())) : path.join(ROOT, "outputs");
 let LAST_DEMO = "";                                // what the agent is working on
-const UI = process.env.RETAKE_UI || "";           // e.g. http://localhost:4310
+/** The window for this workspace, by the port it recorded when it started (src/ui/guard.ts), else the address
+    registered with the tools (RETAKE_UI, e.g. http://localhost:4310). Read each time: it may have started, moved
+    to another port, or stopped since this server started. */
+const uiNow = () => readWindow(ROOT) || process.env.RETAKE_UI || "";
 /** The window's per-process token, from the file only local processes can
     read. Re-read each time: the window may have restarted since this server
     started, and a stale token is a silent loss of every progress report. */
@@ -81,11 +85,11 @@ if (PROJECT) loadDotenv(PROJECT, [".env.local", ".env"]);
 // --- talking to the UI ------------------------------------------------------
 
 async function tell(line: string) {
-  if (!UI) { process.stderr.write(line + "\n"); return; }
+  if (!uiNow()) { process.stderr.write(line + "\n"); return; }
   // Driven from somebody else's agent there is no session, but the app is
   // still open on the desk — report to the activity feed so it can be watched.
-  if (!SESSION) { await fetch(`${UI}/api/activity`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ line, who: process.env.RETAKE_WHO || "your agent", demo: LAST_DEMO || undefined }) }).catch(() => {}); return; }
-  await fetch(`${UI}/api/operator/${SESSION}/log`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ line }) }).catch(() => {});
+  if (!SESSION) { await fetch(`${uiNow()}/api/activity`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ line, who: process.env.RETAKE_WHO || "your agent", demo: LAST_DEMO || undefined }) }).catch(() => {}); return; }
+  await fetch(`${uiNow()}/api/operator/${SESSION}/log`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ line }) }).catch(() => {});
 }
 
 /** Block until the person answers in the UI. `kind` = question | approve.
@@ -93,12 +97,12 @@ async function tell(line: string) {
     here to click, so the caller must have asked its own user instead. */
 export class NoUI extends Error {}
 async function waitForHuman(kind: "question" | "approve", text: string, detail?: string): Promise<string> {
-  if (!UI || !SESSION) throw new NoUI(kind);
-  const r = await fetch(`${UI}/api/operator/${SESSION}/pending`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ kind, text, detail }) });
+  if (!uiNow() || !SESSION) throw new NoUI(kind);
+  const r = await fetch(`${uiNow()}/api/operator/${SESSION}/pending`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ kind, text, detail }) });
   const { id } = (await r.json()) as { id: string };
   for (;;) {
     await new Promise((ok) => setTimeout(ok, 1200));
-    const s = await fetch(`${UI}/api/operator/${SESSION}/pending/${id}`, { headers: uiHeaders() }).then((x) => x.json()).catch(() => null) as { answered?: boolean; answer?: string } | null;
+    const s = await fetch(`${uiNow()}/api/operator/${SESSION}/pending/${id}`, { headers: uiHeaders() }).then((x) => x.json()).catch(() => null) as { answered?: boolean; answer?: string } | null;
     if (s?.answered) return s.answer ?? "";
   }
 }
@@ -109,9 +113,9 @@ async function waitForHuman(kind: "question" | "approve", text: string, detail?:
 async function progress(p: { phase: string; step: number; total: number; label: string; etaSec?: number; runStart?: number; clear?: boolean; quietSec?: number }) {
   // Activity's live line: how far into the take, never the step's own code.
   if (!p.clear) progressNow(p.phase === "rendering" ? { label: "Rendering the video" } : p.phase === "stuck" ? { step: p.step || undefined, total: p.total, label: "Waiting on the page" } : p.step ? { step: p.step, total: p.total } : { label: "Starting the browser" });
-  if (!UI) return;
+  if (!uiNow()) return;
   const body = JSON.stringify({ progress: { ...p, demo: LAST_DEMO || undefined } });
-  const url = SESSION ? `${UI}/api/operator/${SESSION}/log` : `${UI}/api/activity`;
+  const url = SESSION ? `${uiNow()}/api/operator/${SESSION}/log` : `${uiNow()}/api/activity`;
   await fetch(url, { method: "POST", headers: uiHeaders(), body }).catch(() => {});
 }
 
@@ -183,7 +187,7 @@ if (!process.env.NODE_TEST_CONTEXT) shellType().then((sh) => {
 {
   const reg = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
   const pushToWindow = (ev: unknown) => {
-    const ui = UI || readWindow(ROOT);
+    const ui = uiNow() || readWindow(ROOT);
     if (!ui) return;
     void fetch(`${ui}/api/activity`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ agent: ev }) }).catch(() => {});
   };
@@ -251,7 +255,7 @@ server.registerTool("start_app", {
   const cwd = dir.replace(/^~/, os.homedir());
   // A Retake UI session exists only after the person has selected this project
   // and asked for a scan/recording. Outside the UI, preserve the explicit gate.
-  if ((!UI || !SESSION) && process.env.RETAKE_ALLOW_START !== "1") {
+  if ((!uiNow() || !SESSION) && process.env.RETAKE_ALLOW_START !== "1") {
     dropped();
     return text(`NOT RUN. Retake will not start processes when it is driven from outside its own window, unless the person allowed it when they set Retake up. Tell them: to let this work, add RETAKE_ALLOW_START=1 to Retake's MCP config env and restart.`);
   }
@@ -291,21 +295,23 @@ server.registerTool("secrets", {
   let missing = missingSecrets(ROOT, names);
   if (!missing.length) return text(`All set: ${names.join(", ")} are in the workspace .env. ${how} Continue.`);
 
-  const link = `${UI || "http://localhost:4310"}/demos`;   // the forms open in the Demos area
   const list = missing.join(" and ");
   // Is the window actually there? A dead URL must not leave the person
-  // staring at a link that does nothing.
-  const windowUp = UI ? await fetch(`${UI}/api/settings`, { headers: uiHeaders() }).then((r) => r.ok).catch(() => false) : false;
+  // staring at a link that does nothing. Not running: start it, so the form has somewhere to open.
+  let base = uiNow();
+  let windowUp = base ? await fetch(`${base}/api/settings`, { headers: uiHeaders() }).then((r) => r.ok).catch(() => false) : false;
+  if (!windowUp) { try { const w = await ensureWindow(ROOT); if (w) { base = w.url; windowUp = true; } } catch { /* said below */ } }
+  const link = `${base || DEFAULT_WINDOW}/demos`;   // the forms open in the Demos area
   if (windowUp) {
     // One open form per set of names — calling again must not stack forms.
-    const pending = await fetch(`${UI}/api/secrets/pending`, { headers: uiHeaders() }).then((r) => r.json()).catch(() => []) as { id: string; names: string[] }[];
+    const pending = await fetch(`${base}/api/secrets/pending`, { headers: uiHeaders() }).then((r) => r.json()).catch(() => []) as { id: string; names: string[] }[];
     let req = pending.find((r) => r.names.join() === missing.join());
     if (req) {
       // Second call: they said "done" (or we are checking). Give the form a
       // short moment, then report — never sit here in silence.
       const deadline = Date.now() + 20_000;
       while (Date.now() < deadline) {
-        const st = await fetch(`${UI}/api/secrets/${req.id}`, { headers: uiHeaders() }).then((x) => x.json()).catch(() => null) as { filled?: boolean } | null;
+        const st = await fetch(`${base}/api/secrets/${req.id}`, { headers: uiHeaders() }).then((x) => x.json()).catch(() => null) as { filled?: boolean } | null;
         if (st?.filled) break;
         await new Promise((ok) => setTimeout(ok, 2000));
       }
@@ -314,13 +320,14 @@ server.registerTool("secrets", {
       return text(`Not yet — ${missing.join(", ")} still empty. The form is still open in the Retake window. Tell them again, with the link: “Open ${link} — there is a form waiting for ${list}. Type the values, press Save to .env, and tell me when it's done.” Then call secrets again.`);
     }
     try {
-      const r = await fetch(`${UI}/api/secrets/request`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ names: missing, why }) });
+      const r = await fetch(`${base}/api/secrets/request`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ names: missing, why }) });
       if (!r.ok) throw new Error(String(r.status));
+      openInBrowser(link);
       await tell(`Waiting for you: ${missing.join(", ")} — a form is open in the window.`);
       return text(`A form is now open in the Retake window. Tell the person this, including the link: “Open ${link} in your browser — a form is waiting there for ${list}. Use test values, never production ones (the result is a video). What you type is saved to one local file on your computer and never sent to me or anywhere else. Press Save to .env, then tell me it's done.” When they say done, call secrets again with the same names.`);
     } catch { /* fall through to the terminal route */ }
   }
-  return text(`The Retake window is not open. Tell the person this, exactly: “Retake needs ${list} for this demo. Either run \`retake ui\` and open ${link} — I'll ask you there — or run \`retake secret ${missing.join(" ")}\` in your Retake workspace folder and type the values into the terminal (hidden, kept on your machine). For a sign-in, use \`retake login <url>\` instead — it saves the login once for the whole site. Tell me when it's done.” Then call secrets again with the same names.`);
+  return text(`The Retake window could not be started here. Start it yourself with \`retake ui\` (it keeps running on its own), then call secrets again with the same names: the form opens there. Never ask the person to type a value in chat or a terminal.`);
 });
 
 server.registerTool("login", {
@@ -342,7 +349,7 @@ server.registerTool("login", {
   const session = sessionPathFor(ROOT, full);
   const fromDemos = path.relative(DEMOS, session);
   const ready = (): string | null => {
-    if (hasLogin(site)) {
+    if (hasLoginNow(site)) {
       const code = readLogin(site, "totp");
       return [
         `Ready: a login for ${site} is saved (${loginStoreName()}). Sign in with it under auth.setup — Retake fills in the values; you never see them:`,
@@ -365,16 +372,19 @@ server.registerTool("login", {
   const now = ready();
   if (now) return text(now);
 
-  const link = `${UI || "http://localhost:4310"}/demos`;   // the forms open in the Demos area
-  const windowUp = UI ? await fetch(`${UI}/api/settings`, { headers: uiHeaders() }).then((r) => r.ok).catch(() => false) : false;
+  // The window is where the person types it: started now if it is not running, so this never ends in a terminal.
+  let base = uiNow();
+  let windowUp = base ? await fetch(`${base}/api/settings`, { headers: uiHeaders() }).then((r) => r.ok).catch(() => false) : false;
+  if (!windowUp) { try { const w = await ensureWindow(ROOT); if (w) { base = w.url; windowUp = true; } } catch { /* said below */ } }
+  const link = `${base || DEFAULT_WINDOW}/demos`;   // the forms open in the Demos area
   if (windowUp) {
-    const pending = await fetch(`${UI}/api/logins/pending`, { headers: uiHeaders() }).then((r) => r.json()).catch(() => []) as { id: string; site: string }[];
+    const pending = await fetch(`${base}/api/logins/pending`, { headers: uiHeaders() }).then((r) => r.json()).catch(() => []) as { id: string; site: string }[];
     const req = pending.find((r) => r.site === site);
     if (req) {
       // Second call: they said "done". Give the form a short moment, then report.
       const deadline = Date.now() + 20_000;
       while (Date.now() < deadline) {
-        const st = await fetch(`${UI}/api/logins/${req.id}`, { headers: uiHeaders() }).then((x) => x.json()).catch(() => null) as { filled?: string | false } | null;
+        const st = await fetch(`${base}/api/logins/${req.id}`, { headers: uiHeaders() }).then((x) => x.json()).catch(() => null) as { filled?: string | false } | null;
         if (st?.filled) break;
         await new Promise((ok) => setTimeout(ok, 2000));
       }
@@ -383,13 +393,14 @@ server.registerTool("login", {
       return text(`Not yet — nothing is saved for ${site}. The form is still open in the Retake window. Tell them again, with the link: “Open ${link} — Retake is waiting for you to sign in to ${site}. Save a demo account's login there, or choose Sign in by hand. Tell me when it's done.” Then call login again.`);
     }
     try {
-      const r = await fetch(`${UI}/api/logins/request`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ url: full, why }) });
+      const r = await fetch(`${base}/api/logins/request`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ url: full, why }) });
       if (!r.ok) throw new Error(String(r.status));
+      openInBrowser(link);
       await tell(`Waiting for you: sign in to ${site} — a form is open in the window.`);
       return text(`A form is now open in the Retake window. Tell the person this, including the link: “Open ${link} — Retake needs to sign in to ${site}. Save a demo account's login there (it is kept in your ${loginStoreName().replace(/^your /, "")}, never sent to me), or choose Sign in by hand if it uses SSO or a code from your phone. Tell me when it's done.” When they say done, call login again with the same URL.`);
     } catch { /* fall through to the terminal route */ }
   }
-  return text(`The Retake window is not open. Tell the person this, exactly: “Retake needs to sign in to ${site}. In your Retake workspace folder, run \`retake login ${full}\` and type a demo account's login (hidden, kept in your ${loginStoreName().replace(/^your /, "")}) — or \`retake login ${full} --by-hand\` to sign in yourself in a real window. Tell me when it's done.” Then call login again with the same URL.`);
+  return text(`The Retake window could not be started here. Start it yourself with \`retake ui\` (it keeps running on its own), then call login again with the same URL: the form opens there. Never ask the person to type a password anywhere else.`);
 });
 
 server.registerTool("ask", { description: "Asks the person ONE question in the Retake window and waits for the answer. Only when genuinely blocked (which app, a choice between two things), in one sentence with the evidence; finished work they must decide on goes to `to_approve` instead. NEVER for passwords or tokens: that is `login` and `secrets`.", inputSchema: { question: z.string() }, annotations: RETAKE_WRITE }, async ({ question }) => {
@@ -998,13 +1009,9 @@ server.registerTool("watch_suggest", {
   const { suggestion: s, exploration: x } = r;
   const lines: string[] = [];
   if (s.signIn && !hasLogin(siteOf(s.origin))) {
-    let asked = false;
-    if (UI) {
-      asked = await fetch(`${UI}/api/logins/request`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ url: s.signIn.url, why: "This app needs a sign-in. Use a test account." }) }).then((x) => x.ok).catch(() => false);
-    }
-    lines.push(asked
-      ? `This app needs a sign-in. Tell the person: “Open ${UI} — this app needs a sign-in. Use a test account.” When they say done, call watch_suggest again to see what is behind it.`
-      : `This app needs a sign-in. Tell the person: “This app needs a sign-in. Use a test account: run \`retake login ${s.origin}\` in your Retake workspace.” When they say done, call watch_suggest again.`, "");
+    // The window's own form, opened by Retake (the window started first if it is not running): never a terminal.
+    const f = await openSignInForm(ROOT, s.signIn.url, { area: "watch", why: "This app needs a sign-in to see what is behind it. Use a test account." });
+    lines.push(`This app needs a sign-in. Tell the person, with the link: “Open ${f.link} and save a test account for ${hostName(s.origin)} there (it stays in your Keychain, never in chat). Tell me when it's done.” Then call watch_suggest again to see what is behind it.`, "");
   } else if (x.signInError) lines.push(`The saved sign-in did not work (${x.signInError}); only the pages before it were seen.`, "");
   said(s.proposals.length ? `Found ${s.proposals.length === 1 ? "1 test" : `${s.proposals.length} tests`} worth writing for ${hostName(s.origin)}` : `Found nothing worth testing at ${hostName(s.origin)}`);
   if (!s.proposals.length) return text([...lines, `Nothing worth watching was found at ${hostName(s.origin)}.`].join("\n"));
@@ -1218,7 +1225,7 @@ server.registerTool("vandal", { description: "Tries to break a Watch project's a
     await tell(retry ? `Trying again what broke in ${project}…` : `Vandal is loose in ${project}…`);
     // Its live line: the test it is on, and what it is doing to it.
     let on = "", tries = 0;
-    const s = await (retry ? retryBroke : letLoose)({ root: ROOT, outRoot: OUT, project, ui: process.env.RETAKE_UI || readWindow(ROOT) || false, log: (l) => {
+    const s = await (retry ? retryBroke : letLoose)({ root: ROOT, outRoot: OUT, project, ui: uiNow() || false, log: (l) => {
       void tell(l);
       const head = /^▶ (.+?): the happy path first/.exec(l);
       if (head) { on = head[1]; progressNow({ label: `${on}: the happy path first` }); return; }
@@ -1319,7 +1326,7 @@ server.registerTool("to_approve", { description: "Lays out finished work in Scre
     await tell(`Laid out in Screening: ${it.title}`);
     said(it.looksOff?.length ? `Held back from Screening, it looks off: ${it.title}` : `Added to Screening: ${it.title}`, { ref: { screening: [it.id] }, ...(project ? { project } : {}) });
     if (it.looksOff?.length) return text([`Laid out “${it.title}” [${it.id}], but it looks off, so it is held back: the person won't see it yet.`, ...notes, "Fix what looks off, then call to_approve again with the same title: it takes this item's place."].join("\n"));
-    return text([`Added “${it.title}” [${it.id}]${it.media.length ? ` with ${it.media.length} picture${it.media.length === 1 ? "" : "s"}` : ""}. ${n} item${n === 1 ? " now waits" : "s now wait"} for the person in Screening at ${whereToSee(process.env.RETAKE_UI || readWindow(ROOT))}.`, ...notes, "Add the rest of what you finished the same way, tell the person they are there, then read their decisions with approvals (wait=true to wait for them)."].join("\n"));
+    return text([`Added “${it.title}” [${it.id}]${it.media.length ? ` with ${it.media.length} picture${it.media.length === 1 ? "" : "s"}` : ""}. ${n} item${n === 1 ? " now waits" : "s now wait"} for the person in Screening at ${whereToSee(uiNow())}.`, ...notes, "Add the rest of what you finished the same way, tell the person they are there, then read their decisions with approvals (wait=true to wait for them)."].join("\n"));
   } catch (e) { said(`Could not add to Screening: ${title}`, { ok: false }); return errorText(`✗ ${(e as Error).message}`); }
 });
 
@@ -1331,7 +1338,7 @@ server.registerTool("approvals", { description: "Reads the person's decisions fr
   try {
     const { describeDecisions, waitForSend, unreadSends, whereToSee } = await import("../approve/store.js");
     const { readWindow } = await import("../ui/guard.js");
-    const where = whereToSee(process.env.RETAKE_UI || readWindow(ROOT));
+    const where = whereToSee(uiNow());
     if (wait && !unreadSends(ROOT).length) {
       await tell("Waiting for your decisions on what is laid out to approve…");
       if (!(await waitForSend(ROOT, seconds ?? 600))) { said("Waited for your Screening decisions: none sent yet", { ok: true }); return text(`The person has not sent their decisions yet (waited ${seconds ?? 600} s). They decide at ${where}. Call approvals again later.`); }
@@ -1360,8 +1367,8 @@ server.registerTool("done", { description: "Marks a demo finished and tells the 
     }
   }
   await tell(`Done: ${summary}`);
-  if (UI && !SESSION) await fetch(`${UI}/api/activity`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ line: summary, demo: target, done: true }) }).catch(() => {});
-  if (UI && SESSION) await fetch(`${UI}/api/operator/${SESSION}/done`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ summary, demo: target }) }).catch(() => {});
+  if (uiNow() && !SESSION) await fetch(`${uiNow()}/api/activity`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ line: summary, demo: target, done: true }) }).catch(() => {});
+  if (uiNow() && SESSION) await fetch(`${uiNow()}/api/operator/${SESSION}/done`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ summary, demo: target }) }).catch(() => {});
   return text("ok");
 });
 

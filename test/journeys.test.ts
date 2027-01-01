@@ -149,8 +149,12 @@ test("a missing sign-in says what broke and what to do, without the raw sentence
   const p = problemOf("no saved login for portal.example.com — run `retake login https://portal.example.com` once, with the test account's e-mail, password and authenticator key");
   assert.equal(p.broke, "There is no saved sign-in for portal.example.com.");
   assert.equal(p.signIn, "https://portal.example.com");
-  assert.equal(p.command, "retake login https://portal.example.com");
+  assert.equal(p.command, null, "the fix is the window's form, never a terminal line");
   assert.ok(p.todo && !p.todo.includes("`"));
+  // Today's wording, with the window's link.
+  const q = problemOf("No login saved for localhost:4871: save one in the Retake window (http://localhost:4311/watch/activity), then run this again.");
+  assert.equal(q.broke, "There is no saved sign-in for localhost:4871.");
+  assert.equal(q.signIn, "http://localhost:4871");
   assert.deepEqual(problemOf("The heading reads “Person not found”"), { broke: "The heading reads “Person not found”", todo: null, signIn: null, command: null });
 });
 
@@ -376,7 +380,7 @@ export default async function (page, w, { signIn }) {
   try {
     const none = await go();
     assert.equal(none.status, "failed");
-    assert.match(none.error ?? "", /no saved login for 127\.0\.0\.1:\d+ — run `retake login http:\/\/127\.0\.0\.1:\d+`/);
+    assert.match(none.error ?? "", /^No login saved for 127\.0\.0\.1:\d+: save one in the Retake window \(http:\/\/localhost:\d+\/watch\/activity\), then run this again\.$/);
     saveLogin(new URL(s.url).host, { user: "test@example.com", password: "pa55-word-xyz", totp: "JBSWY3DPEHPK3PXP" });
     const ok = await go();
     assert.equal(ok.status, "unchanged", ok.error ?? "");

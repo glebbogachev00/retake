@@ -22,6 +22,7 @@ import { execFileSync, execSync, spawn } from "node:child_process";
 import YAML from "yaml";
 import type { BrowserContext, Page } from "playwright";
 import { recordPage, moveCursorToPoint, type PageRecorder } from "testreel";
+import { requireLogins } from "./login-preflight.js";
 import { expandEnv, signInAt, resolve, usesCamera, type Manifest, type Point, type Resolved, type Seed, type Step, type Stub } from "./manifest.js";
 import { ffmpegBin, videoDuration } from "./media-bin.js";
 import { goldLook } from "./cursor.js";
@@ -632,7 +633,10 @@ async function acquireNamedLock(outRoot: string, name: string, log: (l: string) 
 export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
   if (m.app) return (await import("./drivers/native-record.js")).recordNative(m, opts, { describe, captureHash, runFileOrCommandSeed });
   // ${LOGIN_*} reads the login saved for this demo's own site.
-  signInAt(m.url.includes("${") ? (() => { try { return expandEnv(m.url); } catch { return m.url; } })() : m.url);
+  const signInUrl = (m.url.includes("${") ? (() => { try { return expandEnv(m.url); } catch { return m.url; } })() : m.url);
+  signInAt(signInUrl);
+  // A login it needs and nobody saved: stop now, with the window's form open, not after every step has timed out.
+  await requireLogins(m, opts.manifestDir, signInUrl, authState(m, opts.manifestDir).fresh);
   let releaseNamed: (() => void) | null = null;
   const log = opts.log ?? noop;
   const startedAt = new Date().toISOString();
