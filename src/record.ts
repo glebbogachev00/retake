@@ -1460,18 +1460,30 @@ async function moveCursorVia(page: Page, via: Point[] | undefined, target: { x: 
 /** testreel clicks and types at *screen* coordinates and never scrolls first,
     so anything below the fold gets a click on empty air. Bring it into view
     ourselves — centred, so the viewer sees the target and the cursor lands on it. */
-async function bringIntoView(page: Page, selector: string, timeout: number) {
+export async function bringIntoView(page: Page, selector: string, timeout: number) {
   const loc = page.locator(selector).first();
   await loc.waitFor({ state: "visible", timeout });
   const box = await loc.boundingBox();
   const vh = page.viewportSize()?.height ?? 800;
   // Off-screen is obvious; the subtler case is a target hugging the bottom
-  // edge — visible, but cramped against the caption band and half-cut in
-  // the video. Keep a safe zone top and bottom and centre anything inside it.
-  const safe = vh * 0.12;
+  // edge — visible, but cramped against the frame's edge and half-cut in
+  // the video. Keep a margin top and bottom, and move only as far as that
+  // needs: centring it threw the top of the page out of frame, and with it the
+  // app's own notice of what the last press did (2 Jan: "Payment recorded" cut
+  // off at the top of a first user's video). Taller than the zone: its top at the zone.
+  const safe = vh * 0.06;
   if (box && (box.y < safe || box.y + box.height > vh - safe)) {
-    await loc.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "smooth" }));
+    const by = box.y < safe || box.height > vh - 2 * safe ? box.y - safe : box.y + box.height - (vh - safe);
+    await loc.evaluate((el, dy) => {
+      // The nearest thing that scrolls: a panel of its own, else the page.
+      let n: HTMLElement | null = el.parentElement;
+      while (n && n !== document.body && !(n.scrollHeight > n.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(n).overflowY))) n = n.parentElement;
+      (n && n !== document.body ? n : window).scrollBy({ top: dy, behavior: "smooth" });
+    }, Math.round(by));
     await page.waitForTimeout(450);
+    // A page that could not move that way (a fixed layout): the browser's own, centred, as before.
+    const after = await loc.boundingBox();
+    if (after && (after.y + after.height > vh || after.y < 0)) { await loc.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "smooth" })); await page.waitForTimeout(450); }
   }
 }
 
