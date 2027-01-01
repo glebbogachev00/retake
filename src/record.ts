@@ -492,6 +492,9 @@ export type RecordOptions = {
       is. The MCP run tool threw the log away entirely, which is why the
       window said "Recording…" and then nothing at all for sixteen minutes. */
   onProgress?: (p: { phase: "setup" | "recording" | "done" | "stuck"; step: number; total: number; label: string; quietSec?: number }) => void;
+  /** Called with the page just before each step is performed, inside that step: what it throws fails the step.
+      Screening's recorded runs use it to find what a step acts on with Playwright's own selectors. */
+  beforeStep?: (page: Page, step: Step, index: number) => Promise<void>;
 
 };
 
@@ -953,6 +956,7 @@ export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
       }
       ctx.where = followCamera && !fastForward ? {} : undefined;
       try {
+        if (opts.beforeStep) await opts.beforeStep(page, step, i);
         await runStep(rec, page, step, m, ctx);
         if (ctx.where?.box) {
           const b = ctx.where.box, k = q.scale; // page px → video px, as resolveCamera does

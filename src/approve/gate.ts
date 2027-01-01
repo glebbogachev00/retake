@@ -27,6 +27,7 @@ import { addItem, checkWords, getItem, keptStill, markOf, mediaKind, patchItem, 
 import { decodePng, pictureDiff } from "../watch/compare.js";
 import { LAYOUT_FAULTS, MARK_FAULTS } from "./layout.js";
 import { hostName, isLocalHost, isTestSpace, originOf } from "../watch/spaces.js";
+import type { CheckedRun, Runner } from "./run.js";
 
 /** The width a still is taken at on a phone. */
 export const PHONE = 390;
@@ -78,7 +79,7 @@ function browserShooter(): { shoot: Shooter; close: () => Promise<void> } {
   };
   return {
     shoot: ({ url, width, height, out, scheme }) => take(url, width, height, out, scheme),
-    close: async () => { if (browser) await (await browser).close().catch(() => {}); },
+    close: async () => { const open = browser; browser = null; if (open) await (await open).close().catch(() => {}); },
   };
 }
 
@@ -118,14 +119,24 @@ const looking = (read?: Reader) => !!read || process.env.RETAKE_MODEL !== "none"
  * and each still from an address put against the one the person kept. The first-time look is left `pending`:
  * start it with `firstLook` (it never holds the agent up). Returns the item and what to tell the agent.
  */
-export async function layOut(root: string, input: AgentItem, o: { now?: Date; shoot?: Shooter; read?: Reader } = {}): Promise<{ item: Item; notes: string[] }> {
+export async function layOut(root: string, input: AgentItem, o: { now?: Date; shoot?: Shooter; read?: Reader; run?: Runner } = {}): Promise<{ item: Item; notes: string[] }> {
   checkWords(input);
   const given = input.media ?? [];
   if (!given.length) throw new Error("Add at least one picture: an address for Retake to take a still of ({ url, width }), a screenshot, or a video where the change moves. A wording change is shown as a still of where the new words read.");
   if (given.length > 8) throw new Error("At most 8 media files per item. Split it into more items, one per decision.");
+  // A recorded run is checked first, before anything is opened: its refusals are instant.
+  const { checkRun, recordRun, runCaption } = await import("./run.js");
+  const runs = new Map<number, CheckedRun>();
+  for (const [i, m] of given.entries()) {
+    if (!m.run) continue;
+    if (m.url || m.path) throw new Error("Give each piece of media one of a url, a path or a run, not two.");
+    runs.set(i, checkRun(root, m.run));
+  }
+  if (runs.size > 1) throw new Error("One run per item: it shows the one flow the item changes. Lay out another flow as its own item.");
   for (const m of given) {
+    if (m.run) continue;
     if (m.url && m.path) throw new Error("Give each piece of media a path or a url, not both.");
-    if (!m.url && !m.path) throw new Error("Each piece of media needs a path on this disk or a url to take a still of.");
+    if (!m.url && !m.path) throw new Error("Each piece of media needs a path on this disk, a url to take a still of, or a run to record.");
     if (m.url) { const no = refuseAddress(root, fullUrl(m.url)); if (no) throw new Error(no); }
     if (m.path && !fs.existsSync(path.resolve(m.path))) throw new Error(`No file at ${m.path}. Give the path of a video, a picture or an HTML page that exists, or a url to take a still of.`);
     if (m.width !== undefined && (!Number.isFinite(m.width) || m.width < 320 || m.width > 2560)) throw new Error("`width` is the screen width to take the still at, 320 to 2560 (390 for a phone, 1440 for a laptop).");
@@ -136,8 +147,11 @@ export async function layOut(root: string, input: AgentItem, o: { now?: Date; sh
   await loadMedia();
   try {
     const media: NewMedia[] = [];
+    const recorded: NewMedia[] = [];
+    const ran: string[] = [];
     const off: string[] = [];
     for (const [i, m] of given.entries()) {
+      if (runs.has(i)) continue;
       if (m.url) {
         const url = fullUrl(m.url), width = Math.round(m.width ?? LAPTOP), height = Math.round(m.height ?? (width < 600 ? 844 : 900));
         const scheme = m.scheme === "dark" || m.scheme === "light" ? m.scheme : undefined;
@@ -182,9 +196,19 @@ export async function layOut(root: string, input: AgentItem, o: { now?: Date; sh
       media.push(entry);
     }
     const firstLook: FirstLook = looking(o.read) ? { state: "pending" } : { state: "none", why: "first-time looks are off here (RETAKE_MODEL=none)" };
+    // The run, after the stills: recorded last, so an app that is not up fails on its cheap still first, and with the
+    // stills' browser closed, so two are never open at once.
+    for (const [i, run] of runs) {
+      await b.close();
+      const dir = fs.mkdtempSync(path.join(tmp, "run-"));
+      const made = await (o.run ?? recordRun)(root, run, dir);
+      recorded.push({ path: made.video, caption: runCaption(given[i].caption, made, run), ...(made.poster ? { poster: made.poster } : {}) });
+      ran.push(`Recorded the run of ${run.url}: ${run.steps.length} step${run.steps.length === 1 ? "" : "s"}, ${made.seconds} s${run.show ? `, ending on ${run.show} outlined` : ""}. It plays after the stills.`);
+    }
+    media.push(...recorded);
     const looksOff = [...new Set(off)];
     const item = addItem(root, { ...input, media, firstLook, ...(looksOff.length ? { looksOff } : {}) }, o.now);
-    const notes: string[] = [];
+    const notes: string[] = [...ran];
     if (looksOff.length) notes.push(`Held back: the person won't see it until it is laid out again. Looks off: ${looksOff.slice(0, 6).join("; ")}${looksOff.length > 6 ? `; and ${looksOff.length - 6} more` : ""}. Fix the page, then lay it out again with the same title.`);
     for (const c of item.changes ?? []) {
       const m = item.media.find((x) => x.file === c.file);

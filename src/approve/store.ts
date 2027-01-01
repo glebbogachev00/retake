@@ -520,7 +520,10 @@ export function describeDecisions(root: string, o: { all?: boolean; where?: stri
 /** `mark`: what to look at, as a box in the picture: for an address, in the page's own pixels at that width (x, y, w, h);
     for a file, in the picture's own pixels; either as parts of it (all from 0 to 1). */
 export type GivenMark = { x: number; y: number; w: number; h: number; kind?: "look" | "broke" };
-export type GivenMedia = { path?: string; url?: string; width?: number; height?: number; scheme?: "light" | "dark"; caption?: string; mark?: GivenMark };
+/** `run`: a flow for Retake to record (src/approve/run.ts): where it starts, the steps a person takes, and where the
+    change lands (`show`, outlined at the end). */
+export type GivenRun = { url: string; steps: unknown[]; width?: number; height?: number; show?: string };
+export type GivenMedia = { path?: string; url?: string; width?: number; height?: number; scheme?: "light" | "dark"; caption?: string; mark?: GivenMark; run?: GivenRun };
 /** A mark as stored: four parts of the picture, each from 0 to 1, and its kind. */
 export function markOf(m: unknown): Mark | null {
   const x = m as Record<string, unknown> | null;
@@ -540,8 +543,9 @@ export function readNewItem(file: string): GivenItem {
   try { raw = JSON.parse(fs.readFileSync(f, "utf8")) as Record<string, unknown>; } catch (e) { throw new Error(`${file} is not JSON: ${(e as Error).message}`); }
   const base = path.dirname(f);
   const media = Array.isArray(raw.media) ? raw.media.map((m): GivenMedia => {
-    const x = (typeof m === "string" ? (/^https?:\/\//i.test(m) ? { url: m } : { path: m }) : m) as { path?: string; file?: string; url?: string; width?: number; height?: number; scheme?: string; caption?: string; mark?: GivenMark };
+    const x = (typeof m === "string" ? (/^https?:\/\//i.test(m) ? { url: m } : { path: m }) : m) as { path?: string; file?: string; url?: string; width?: number; height?: number; scheme?: string; caption?: string; mark?: GivenMark; run?: GivenRun };
     const mark = x.mark && typeof x.mark === "object" ? { mark: x.mark } : {};
+    if (x.run && typeof x.run === "object") return { run: x.run, caption: x.caption };
     if (x.url) return { url: String(x.url), ...(x.width ? { width: Number(x.width) } : {}), ...(x.height ? { height: Number(x.height) } : {}), ...(x.scheme === "dark" || x.scheme === "light" ? { scheme: x.scheme } : {}), caption: x.caption, ...mark };
     const p = x.path ?? x.file ?? "";
     return { path: p ? path.resolve(base, p) : "", caption: x.caption, ...mark };

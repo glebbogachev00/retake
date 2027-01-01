@@ -2481,8 +2481,8 @@ const approveCmd = program
 
 approveCmd
   .command("add")
-  .argument("<item.json>", "{ title, short?, what, look: [..], media: [{ url, width? } | { path }, caption?], ask?: { question, choices }, project?, release? }; media paths are relative to the file")
-  .description("lay out one finished item in Screening: a still is taken of each url, files are copied into the workspace")
+  .argument("<item.json>", "{ title, short?, what, look: [..], media: [{ url, width? } | { run: { url, steps, show? } } | { path }, caption?], ask?: { question, choices }, project?, release? }; media paths are relative to the file")
+  .description("lay out one finished item in Screening: a still is taken of each url, a run is recorded, files are copied into the workspace")
   .action(async (file: string) => {
     const { readNewItem, listItems, isWaiting, whereToSee } = await import("./approve/store.js");
     const { layOut } = await import("./approve/gate.js");
@@ -2546,7 +2546,10 @@ releaseCmd
     const r = reviewRelease(root, { file: notesFile(root, opts.notes), version });
     say(`▶ ${r.version} · Screening before release: ${r.lines} line${r.lines === 1 ? "" : "s"}${r.already.length ? `, ${r.already.length} laid out before` : ""}.`);
     for (const i of r.added) say(`  ○ ${i.title} — ${i.what}`);
-    if (r.added.length) say(`  Each waits for a still: lay it out with to_approve (or retake screening add), giving release "${r.version}" and the title exactly as here.`);
+    if (r.added.length) {
+      say(`  Each waits for a still: lay it out with to_approve (or retake screening add), giving release "${r.version}" and the title exactly as here.`);
+      say(`  The 2–3 lines that change a flow (something a person clicks through) also get a recorded run: { run: { url, steps, show } }, after the stills. Everything else stays a still.`);
+    }
   });
 
 releaseCmd

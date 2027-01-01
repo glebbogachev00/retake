@@ -1,0 +1,234 @@
+/**
+ * A recorded run in a Screening item: a change a person clicks through is shown working, beside its stills.
+ *
+ * The owner agreed it on 1 Jan: each release, the two or three items that change a FLOW (something a person clicks
+ * through, not just how a page looks) carry a short recording of that flow, so he sees it working and decides in the
+ * same Keep / Retake screen. No live watching.
+ *
+ * An agent gives `{ run: { url, steps, width?, height?, show? }, caption? }` as a piece of media. Retake opens the
+ * address (the same rule as a still: only an address on this computer or a Watch test space), does the steps with its
+ * own recorder (record.ts), so every click and every word typed is shown the way Retake always shows them, and makes
+ * an MP4 and its first frame. `show` names where the change lands: at the end it gets Retake's change outline (the
+ * green `.rm-mark` of src/ui/motion.js, placed by `placeMark`, the same room on every side) and the last frame holds.
+ * Steps are the demo manifest's own (src/manifest.ts), so an agent writes what it already knows.
+ *
+ * Runs are short: at most RUN_STEPS steps and RUN_SECONDS of recording. One that fails (a step not found, the app not
+ * up, too long) is never added as a broken video: it throws, in plain words, and nothing is laid out.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { Manifest, Step } from "../manifest.js";
+import type { Take } from "../record.js";
+import { refuseAddress } from "./gate.js";
+import type { GivenRun } from "./store.js";
+import { withScheme } from "../watch/spaces.js";
+
+/** The most steps a run may have, and the longest its recording may be, in seconds. */
+export const RUN_STEPS = 12;
+export const RUN_SECONDS = 25;
+/** How long the last frame holds, with the outline on what changed. */
+export const RUN_HOLD_MS = 1500;
+/** How long a step waits for what it acts on, unless it says: short, so a missing one fails inside the cap. */
+const STEP_TIMEOUT_MS = 5000;
+
+/** What an agent gives (store.ts). */
+export type { GivenRun };
+/** The same, checked: the address with its scheme, each step read as a manifest step. */
+export type CheckedRun = { url: string; steps: Step[]; width: number; height: number; show?: string };
+/** What a recording made: the MP4, its first frame, the page's title, how long it is. */
+export type MadeRun = { video: string; poster: string | null; title: string; seconds: number };
+/** Records a run into `dir`. Injected in tests. */
+export type Runner = (root: string, run: CheckedRun, dir: string) => Promise<MadeRun>;
+
+/** Steps a run never takes: a run shows what a person does to the app as it is. */
+const NOT_A_PERSON: Record<string, string> = {
+  evaluate: "runs a script in the page",
+  stub: "changes what the app answers",
+};
+
+const shown = (s: unknown) => { try { return JSON.stringify(s).slice(0, 80); } catch { return String(s); } };
+
+/** A run, checked before anything is opened. Throws with what to fix, in a sentence. */
+export function checkRun(root: string, given: GivenRun): CheckedRun {
+  const g = (given ?? {}) as Partial<GivenRun>;
+  if (!g.url || typeof g.url !== "string") throw new Error("A run needs `url`: the address it starts at, on this computer or a Watch test space.");
+  const url = withScheme(g.url);
+  const no = refuseAddress(root, url);
+  if (no) throw new Error(no);
+  if (!Array.isArray(g.steps) || !g.steps.length) throw new Error('A run needs its `steps`: what a person does, in order, like { "action": "click", "selector": "#save" }.');
+  if (g.steps.length > RUN_STEPS) throw new Error(`A run is short: at most ${RUN_STEPS} steps, and this one has ${g.steps.length}. Show one flow; split a longer one into two items, or show the rest as stills.`);
+  const steps = g.steps.map((raw, i) => {
+    const n = i + 1;
+    const action = raw && typeof raw === "object" ? String((raw as { action?: unknown }).action ?? "") : "";
+    if (NOT_A_PERSON[action]) throw new Error(`Step ${n} of the run ${NOT_A_PERSON[action]} (${action}). A run shows what a person does, so it only clicks, types, picks, scrolls and waits.`);
+    const r = Step.safeParse(raw);
+    if (!r.success) {
+      const issue = r.error.issues[0];
+      const where = issue?.path?.length ? ` (${issue.path.join(".")})` : "";
+      throw new Error(`Step ${n} of the run is not a step Retake knows${where}: ${issue?.message ?? "unreadable"}. Steps are a demo's own, like { "action": "click", "selector": "#save" } or { "action": "type", "selector": "#name", "text": "Ada" }. Given: ${shown(raw)}`);
+    }
+    const st = r.data;
+    if (st.action === "navigate") {
+      let to = st.url;
+      try { to = new URL(st.url, url).href; } catch { /* checked below */ }
+      const off = refuseAddress(root, to);
+      if (off) throw new Error(`Step ${n} of the run goes to ${st.url}: ${off}`);
+      return { ...st, url: to };
+    }
+    return st;
+  });
+  const width = g.width === undefined ? 1440 : Number(g.width);
+  if (!Number.isFinite(width) || width < 320 || width > 2560) throw new Error("A run's `width` is the screen width, 320 to 2560 (390 for a phone, 1440 for a laptop).");
+  const height = g.height === undefined ? (width < 600 ? 844 : 900) : Number(g.height);
+  if (!Number.isFinite(height) || height < 320 || height > 2000) throw new Error("A run's `height` is the screen height, 320 to 2000 (844 on a phone, 900 on a laptop).");
+  const show = g.show === undefined ? undefined : String(g.show).trim();
+  if (g.show !== undefined && !show) throw new Error("A run's `show` is a selector for where the change lands, like \"#saved\". Leave it out for no outline.");
+  return { url, steps, width: Math.round(width), height: Math.round(height), ...(show ? { show } : {}) };
+}
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+/** Retake's motion (src/ui/motion.js), the file the window loads, put into the recorded page for its outline. */
+const motionSource = () => fs.readFileSync(path.join(HERE, "..", "ui", "motion.js"), "utf8");
+
+/** The outline on what changed, drawn in the recorded page: the element Retake tagged is brought into view when it is
+    not, then outlined in green with the same room on every side (placeMark), over everything, touching nothing. */
+function markScript(): string {
+  return `(async () => {
+  if (!window.RetakeMotion) { ${motionSource()} }
+  const M = window.RetakeMotion;
+  const el = document.querySelector('[data-retake-show]');
+  if (!el) throw new Error('what to show is gone from the page');
+  el.removeAttribute('data-retake-show');
+  const W = document.documentElement.clientWidth, H = innerHeight;
+  const seen = (r) => r.top >= 12 && r.bottom <= H - 12 && r.left >= 0 && r.right <= W;
+  if (!seen(el.getBoundingClientRect())) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); await new Promise((ok) => setTimeout(ok, 800)); }
+  const r = el.getBoundingClientRect();
+  M.install(document);
+  const host = document.createElement('div');
+  host.setAttribute('data-retake-mark', '');
+  host.style.cssText = 'position:fixed;left:0;top:0;width:' + W + 'px;height:' + H + 'px;margin:0;padding:0;border:0;pointer-events:none;z-index:2147483647';
+  const mk = document.createElement('div');
+  mk.className = 'rm-focus rm-mark pass';
+  Object.assign(mk.style, { position: 'absolute', left: (r.left / W * 100) + '%', top: (r.top / H * 100) + '%', width: (r.width / W * 100) + '%', height: (r.height / H * 100) + '%' });
+  host.append(mk);
+  document.documentElement.append(host);
+  M.placeMark(mk, { radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 4 });
+})()`;
+}
+
+/** The manifest Retake records a run from: the agent's steps, then the outline and the hold. */
+export function runManifest(run: CheckedRun): Manifest {
+  const s = run.width < 600 ? 2 : 1;
+  const steps: unknown[] = run.steps.map((st) => ({ timeout: STEP_TIMEOUT_MS, ...st }));
+  if (run.show) steps.push({ action: "evaluate", script: markScript() });
+  steps.push({ action: "wait", ms: RUN_HOLD_MS });
+  return Manifest.parse({
+    name: "screening-run",
+    url: run.url,
+    preset: "proof-fast",
+    viewport: { width: run.width * s, height: run.height * s },
+    scale: s,
+    fps: 24,
+    layout: "none",
+    captions: false,
+    camera: "static",
+    cursor: { size: Math.round(32 * s), idleHideMs: 2500 },
+    maxSeconds: RUN_SECONDS,
+    onFail: "stop",
+    keepInTab: true,
+    outputs: { stills: false, thumbnail: false },
+    steps,
+  });
+}
+
+/** A Playwright error, as a person reads it. */
+function plainError(e: string, step?: Step): string {
+  const first = e.split("\n")[0].replace(/^\w+(\.\w+)*:\s*/, "").trim();
+  const target = step && "selector" in step && step.selector ? step.selector : step && "to" in step && typeof step.to === "string" ? step.to : "";
+  const t = /Timeout (\d+)ms exceeded/.exec(first);
+  if (t) return target ? `nothing matching ${target} was on the page within ${Math.round(Number(t[1]) / 1000)} seconds` : `it did not finish within ${Math.round(Number(t[1]) / 1000)} seconds`;
+  if (/strict mode violation/.test(first)) return `${target || "its selector"} matches more than one thing on the page; make it match one`;
+  return first.slice(0, 160);
+}
+
+const describeStep = (st: Step) => {
+  const target = "selector" in st && st.selector ? ` ${st.selector}` : "";
+  if (st.action === "type" || st.action === "fill") return `${st.action}${target}`;
+  if (st.action === "navigate") return `go to ${st.url}`;
+  return `${st.action}${target}`;
+};
+
+/** What went wrong with a recorded run, in a sentence, or null when it worked. */
+export function runFailure(run: CheckedRun, take: Take): string | null {
+  const n = run.steps.length;
+  const bad = take.timeline.find((e) => !e.ok);
+  if (bad) {
+    if (bad.index >= n) return `The run worked, but what it was to show (${run.show}) was not on the page at the end: ${plainError(bad.error ?? "", undefined)}. Give \`show\` a selector for where the change lands.`;
+    const st = run.steps[bad.index];
+    return `Step ${bad.index + 1} of the run (${describeStep(st)}) did not work: ${plainError(bad.error ?? "", st)}.`;
+  }
+  if (take.partial && /maxSeconds/.test(take.partial)) {
+    const at = take.timeline.length;
+    return `The run took longer than ${RUN_SECONDS} seconds, so it was stopped after step ${Math.min(at, n)} of ${n}. A run is one short flow: fewer steps, or shorter waits.`;
+  }
+  if (take.partial && /^run aborted/.test(take.partial)) return `The run stopped: ${plainError(take.partial.replace(/^run aborted:\s*/, ""))}.`;
+  if (!take.ok) return "The run did not finish.";
+  if (!take.video || !fs.existsSync(take.video)) return "The run made no video.";
+  return null;
+}
+
+/** Is anything answering at the address? The cheap check before a browser is opened. */
+async function answers(url: string): Promise<boolean> {
+  try {
+    const r = await fetch(url, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(5000) });
+    await r.body?.cancel().catch(() => {});
+    return true;
+  } catch { return false; }
+}
+
+/** Records a run for real: Retake's recorder, then one clean MP4 and its first frame. Throws in plain words. */
+export const recordRun: Runner = async (_root, run, dir) => {
+  if (!(await answers(run.url))) throw new Error(`Nothing answers at ${run.url}. Is the app running? The run was not recorded.`);
+  const { record } = await import("../record.js");
+  const { ffmpegBin } = await import("../media-bin.js");
+  const m = runManifest(run);
+  const out = path.join(dir, "take");
+  const markAt = run.show ? run.steps.length : -1;
+  let title = "";
+  let take: Take;
+  try {
+    take = await record(m, {
+      outDir: out, manifestDir: dir, headed: false, skipSeed: true, log: () => {},
+      beforeStep: async (page, _st, i) => {
+        if (i === 0) title = (await page.title().catch(() => "")).trim();
+        if (i !== markAt) return;
+        const it = page.locator(run.show!).first();
+        await it.waitFor({ state: "visible", timeout: STEP_TIMEOUT_MS });
+        await it.evaluate((el) => el.setAttribute("data-retake-show", "1"));
+      },
+    });
+  } catch (e) {
+    throw new Error(`The run could not be recorded: ${plainError(String((e as Error).message))}.`);
+  }
+  const failed = runFailure(run, take);
+  if (failed) throw new Error(failed);
+  const from = Math.max(0, take.trimBefore), seconds = Math.max(0.5, take.duration - from);
+  const video = path.join(dir, "run.mp4");
+  const enc = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-y", "-ss", from.toFixed(3), "-t", seconds.toFixed(3), "-i", take.video!, "-an",
+    "-vf", "fps=24,scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1", "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-movflags", "+faststart", video], { timeout: 120_000 });
+  if (enc.status !== 0 || !fs.existsSync(video)) throw new Error("The run was recorded, but its video could not be made.");
+  const poster = path.join(dir, "run-poster.jpg");
+  const p = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-y", "-i", video, "-frames:v", "1", "-vf", "scale='min(1440,iw)':-2", "-q:v", "3", poster], { timeout: 30_000 });
+  return { video, poster: p.status === 0 && fs.existsSync(poster) ? poster : null, title, seconds: Math.round(seconds * 10) / 10 };
+};
+
+/** The run's caption: the agent's, else where it ran, always saying it is the run. */
+export function runCaption(caption: string | undefined, made: MadeRun, run: CheckedRun): string {
+  const c = caption?.trim();
+  if (c) return /^the run\b/i.test(c) ? c : `The run: ${c}`;
+  let host = run.url;
+  try { host = new URL(run.url).host; } catch { /* as given */ }
+  return `The run: ${made.title || host}, on ${run.width < 600 ? "a phone" : "a laptop"}`;
+}
