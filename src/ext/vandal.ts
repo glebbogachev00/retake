@@ -754,7 +754,18 @@ async function attempt(o: {
       // at the end, what the page check found broken (the text that came back shorter).
       let where: Box | undefined = m === "end" ? endWhere ?? undefined : undefined;
       if (m === "fail" && h.look && vp) {
-        const bb = await page.locator(h.look).first().boundingBox({ timeout: 500 } as never).catch(() => null);
+        // What broke for the person: the card the checked thing sits in (its box with its buttons), when there is one.
+        const bb = await page.locator(h.look).first().evaluate((el: Element) => {
+          const r0 = el.getBoundingClientRect();
+          let best = { x: r0.x, y: r0.y, width: r0.width, height: r0.height };
+          for (let e = el.parentElement, i = 0; e && i < 6; e = e.parentElement, i++) {
+            const r = e.getBoundingClientRect(), st = getComputedStyle(e);
+            if (r.width * r.height > 5 * r0.width * r0.height || r.width * r.height > innerWidth * innerHeight * 0.6) break;
+            const drawn = st.borderTopWidth !== "0px" || (st.backgroundColor !== "rgba(0, 0, 0, 0)" && st.backgroundColor !== "transparent") || st.boxShadow !== "none";
+            if (drawn) { best = { x: r.x, y: r.y, width: r.width, height: r.height }; break; }
+          }
+          return best;
+        }, undefined, { timeout: 500 } as never).catch(() => null);
         if (bb && bb.width > 0 && bb.height > 0 && bb.x >= 0 && bb.y >= 0 && bb.x + bb.width <= vp.width && bb.y + bb.height <= vp.height && bb.width * bb.height < vp.width * vp.height * 0.6)
           where = { x: bb.x / vp.width, y: bb.y / vp.height, width: bb.width / vp.width, height: bb.height / vp.height };
       }

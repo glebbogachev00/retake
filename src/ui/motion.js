@@ -94,20 +94,22 @@
     const base = '.rm-focus.rm-mark{background-image:none!important;animation:none!important;margin:-6px;padding:6px;border-radius:8px;--rm-tag-ink:#151512}'
       + '.rm-focus.rm-mark.broke,.rm-focus.rm-mark.pass,.rm-focus.rm-mark.fail{--rm-tag-ink:#fff}'
       + '.rm-mark::after{position:absolute;white-space:nowrap;pointer-events:none;font:650 11px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em}'
-      + '.rm-mark:not([data-word])::after,.rm-mark[data-word=""]::after{display:none}'
+      + '.rm-mark:not([data-word])::after,.rm-mark[data-word=""]::after,.rm-mark[data-tag="off"]::after{display:none}'
       // the fix page's own tint under its main bracket belongs to the brackets' look
       + '.bracket.rm-mark.main{background-color:transparent}'
       // a row that is missing has no box of its own: the mark is the slot where it would be, with no room added
       + '.rm-focus.rm-mark.gap{margin:0;padding:0}';
-    const tag = 'content:attr(data-word);top:-10px;left:10px;padding:1px 7px;border-radius:4px;background:var(--rm-c);color:var(--rm-tag-ink)';
-    if (m === 'spotlight') return base + `.rm-focus.rm-mark{border-radius:12px;box-shadow:0 0 0 1.5px var(--rm-c),0 0 0 9999px rgba(10,10,8,.55)}.rm-mark::after{${tag}}`;
-    if (m === 'outline') return base + `.rm-focus.rm-mark{box-shadow:0 0 0 2px var(--rm-c)}.rm-mark::after{${tag}}`;
+    const tag = 'content:attr(data-word);left:var(--tx,10px);top:var(--ty,-24px);padding:1px 7px;border-radius:4px;background:var(--rm-c);color:var(--rm-tag-ink)';
+    // the main change lit, the rest of the picture under a 35% veil; a quiet mark beside it outlined, no veil of its own
+    if (m === 'spotlight') return base + `.rm-focus.rm-mark{border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--rm-c)}.rm-focus.rm-mark:not(.rm-quiet){box-shadow:inset 0 0 0 1.5px var(--rm-c),0 0 0 9999px rgba(10,10,8,.35)}.rm-mark::after{${tag}}`;
+    // (every stroke drawn inside the mark's room, so the room is all it takes up)
+    if (m === 'outline') return base + `.rm-focus.rm-mark{box-shadow:inset 0 0 0 2px var(--rm-c)}.rm-mark::after{${tag}}`;
     if (m === 'wash') return base + '.rm-focus.rm-mark{border-radius:4px;background-color:color-mix(in srgb,var(--rm-c) 17%,transparent)!important;box-shadow:inset 3px 0 0 var(--rm-c)}.rm-mark::after{display:none}';
     // callout: a numbered dot just outside the top left corner, its line in the caption
     // (numbered only where there is a word: the quiet marks round the main change carry no number)
-    return base + ':has(> .rm-mark){counter-reset:rm-n}.rm-focus.rm-mark{box-shadow:none}.rm-focus.rm-mark:not([data-word=""]){counter-increment:rm-n}'
-      + '.rm-mark::after,.rm-mark:not([data-word])::after{display:grid;place-items:center;content:counter(rm-n);left:4px;top:-12px;width:22px;height:22px;border-radius:50%;background:var(--rm-c);color:var(--rm-tag-ink);font-size:12px;box-shadow:0 0 0 2px rgba(255,255,255,.9)}'
-      + '.rm-mark[data-word=""]::after{display:none}';
+    return base + ':has(> .rm-mark){counter-reset:rm-n}.rm-focus.rm-mark{box-shadow:none}.rm-focus.rm-mark:not(.rm-quiet){counter-increment:rm-n}'
+      + '.rm-mark::after,.rm-mark:not([data-word])::after,.rm-mark[data-word=""]::after{display:grid;place-items:center;content:counter(rm-n);left:var(--tx,-24px);top:var(--ty,2px);width:18px;height:18px;border-radius:50%;background:var(--rm-c);color:var(--rm-tag-ink);font-size:11px;box-shadow:0 0 0 1.5px rgba(255,255,255,.9)}'
+      + '.rm-mark.rm-quiet::after,.rm-mark[data-tag="off"]::after{display:none}';
   }
 
   /** The look of the arrows, the ring, the outline and a fading part, from T. */
@@ -156,7 +158,7 @@
     try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
   }
 
-  const api = { T, CANCEL, css, install, reduced, markStyle, stage, ghost, swap, rectIn, glyph, arrow: '/cursor-arrow.png' };
+  const api = { T, CANCEL, css, install, reduced, markStyle, placeMark, stage, ghost, swap, rectIn, glyph, arrow: '/cursor-arrow.png' };
 
   /** The small drawings beside what a step did: a reload, a new page, back, a new tab (24 × 24, stroked). */
   const GLYPH = { reload: 'M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7', nav: 'M5 12h14M13 6l6 6-6 6', back: 'M19 12H5M11 6l-6 6 6 6', tab: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5' };
@@ -180,6 +182,65 @@
   }
 
   /** An element's box in a layer's own coordinates, through any frame it sits in. */
+  /** Places a change mark so nothing of it covers text (1 Jan): its room shrinks, side by side, to stay clear of the
+      picture's other text (down to 2px); its word sits outside it, in a gutter with a gap, where there is room, else
+      it is handed back for the caption; a number sits in the margin beside it. `texts` are the picture's text boxes as
+      shares of it ([x, y, w, h]); without them nothing can be checked, so no word is drawn on the picture. */
+  function placeMark(el, o) {
+    o = o || {};
+    const style = markStyle();
+    const word = el.dataset.word || '';
+    if (style === 'brackets') return '';
+    const box = el.offsetParent || el.parentElement;
+    const W = box ? box.clientWidth : 0, H = box ? box.clientHeight : 0;
+    if (!W || !H) { if ((o.tries || 0) < 20) requestAnimationFrame(() => placeMark(el, { ...o, tries: (o.tries || 0) + 1 })); return ''; }
+    const pc = (v) => (parseFloat(v) || 0) / 100;
+    const T = { x: pc(el.style.left) * W, y: pc(el.style.top) * H, w: pc(el.style.width) * W, h: pc(el.style.height) * H };
+    const known = Array.isArray(o.texts);
+    const meets = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    // The picture's text that is not the mark's own (a line mostly inside the marked thing is its own).
+    const others = (known ? o.texts : []).map((t) => ({ x: t[0] * W, y: t[1] * H, w: t[2] * W, h: t[3] * H }))
+      .filter((t) => t.w > 0 && t.h > 0 && over(t, T) < 0.5 * t.w * t.h);
+    const hits = (r) => others.some((t) => meets(r, t));
+    // Room on each side: 6px, less where it would reach another line, never under 2px (none for a missing row's slot).
+    const gap = el.classList.contains('gap');
+    const room = { t: 6, r: 6, b: 6, l: 6 };
+    if (gap) room.t = room.r = room.b = room.l = 0;
+    else for (const t of others) {
+      const xs = t.x < T.x + T.w && t.x + t.w > T.x, ys = t.y < T.y + T.h && t.y + t.h > T.y;
+      if (xs && t.y + t.h <= T.y + 1) room.t = Math.max(2, Math.min(room.t, T.y - (t.y + t.h) - 1));
+      if (xs && t.y >= T.y + T.h - 1) room.b = Math.max(2, Math.min(room.b, t.y - (T.y + T.h) - 1));
+      if (ys && t.x + t.w <= T.x + 1) room.l = Math.max(2, Math.min(room.l, T.x - (t.x + t.w) - 1));
+      if (ys && t.x >= T.x + T.w - 1) room.r = Math.max(2, Math.min(room.r, t.x - (T.x + T.w) - 1));
+    }
+    el.style.margin = `-${room.t}px -${room.r}px -${room.b}px -${room.l}px`;
+    el.style.padding = `${room.t}px ${room.r}px ${room.b}px ${room.l}px`;
+    const P = { x: T.x - room.l, y: T.y - room.t, w: T.w + room.l + room.r, h: T.h + room.t + room.b };
+    const inside = (r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H;
+    const put = (cands) => cands.find((r) => inside(r) && !hits(r) && !meets(r, P));
+    el.dataset.tag = '';
+    if (style === 'callout') {
+      if (el.classList.contains('rm-quiet')) return '';
+      // the number in the margin beside the thing, as far left as the picture allows; never on a line of text
+      const d = 18, y = P.y + Math.max(0, Math.min(P.h / 2 - d / 2, 6));
+      // with no text to check against, the picture's own left edge, beside the thing (an app's margin is bare there)
+      const spots = known ? [{ x: Math.max(1, P.x - d - 4), y, w: d, h: d }, { x: Math.min(W - d - 1, P.x + P.w + 4), y, w: d, h: d }] : [{ x: 4, y, w: d, h: d }];
+      const at = spots.find((r) => inside(r) && !hits(r));
+      if (at) { el.style.setProperty('--tx', `${at.x - P.x}px`); el.style.setProperty('--ty', `${at.y - P.y}px`); return ''; }
+      el.dataset.tag = 'off'; return word;
+    }
+    if (style === 'wash') return word;   // its word is always the caption's
+    if (!word) return '';
+    if (el.classList.contains('rm-quiet')) return '';
+    if (!known) { el.dataset.tag = 'off'; return word; }
+    const tw = Math.round(word.length * 6.6 + 16), th = 18, g = 4;
+    const at = put([{ x: P.x, y: P.y - th - g, w: tw, h: th }, { x: P.x + P.w - tw, y: P.y - th - g, w: tw, h: th }, { x: P.x + P.w + g, y: P.y + P.h / 2 - th / 2, w: tw, h: th },
+      { x: P.x - tw - g, y: P.y + P.h / 2 - th / 2, w: tw, h: th }, { x: P.x, y: P.y + P.h + g, w: tw, h: th }]);
+    if (at) { el.style.setProperty('--tx', `${at.x - P.x}px`); el.style.setProperty('--ty', `${at.y - P.y}px`); return ''; }
+    el.dataset.tag = 'off'; return word;
+  }
+
   function rectIn(layer, el) {
     const r = el.getBoundingClientRect(), L = layer.getBoundingClientRect();
     let x = { left: r.left, top: r.top, width: r.width, height: r.height };

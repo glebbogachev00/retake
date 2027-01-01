@@ -353,7 +353,10 @@
       if (r && r.error) { b.disabled = false; say('move', r.error); }
       load();
     };
+    /** Each change mark's room, word and number kept clear of what it sits over (RetakeMotion.placeMark). */
+    function placeMarks() { const Mo = motion(); if (Mo && Mo.placeMark) root.querySelectorAll('.rm-mark').forEach((e) => Mo.placeMark(e, {})); }
     function wire() {
+      placeMarks();
       root.querySelectorAll('[data-move]').forEach((b) => b.onclick = async () => {
         const k = b.dataset.move;
         if (k === 'start' || k === 'again') start(b, false);

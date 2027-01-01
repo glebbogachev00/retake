@@ -70,6 +70,8 @@ export type FixSide =
       pic: string | null; ratio: number | null; notes: string[];
       /** What changed, marked on this run's own picture, from this run's own lines. */
       marks: Mark[];
+      /** The picture's lines of text, as shares of it: a mark's room, word and number keep clear of them. */
+      texts: [number, number, number, number][];
       /** Where the moment of difference is on this picture, when this step is it. */
       spot: Spot | null;
       /** What the step touched on the screen before it (the previous step's picture), as Watch
@@ -221,6 +223,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
       pic, ratio: snap?.width && snap.height ? snap.width / snap.height : null,
       notes: flagsOf(run).filter((f) => f.step === s.n).map((f) => maskEmails(f.note.trim())),
       marks, spot,
+      texts: (snap?.items ?? []).flatMap((it) => (it.box ? [[+it.box.x.toFixed(4), +it.box.y.toFixed(4), +it.box.width.toFixed(4), +it.box.height.toFixed(4)] as [number, number, number, number]] : [])),
       acts: actsOn(s, all, snaps, run.dir),
       went: wentOf(s, all),
       walk: actsOn(s, all, snaps, run.dir).length ? [] : walkOf(s, run.dir, (from, as) => o.copy(from, as), label),
@@ -949,7 +952,7 @@ function picture(k, d, soft, tok) {
 }
 // The rest of a window for a step: its words, its marks, or why there is nothing.
 function frames(i) {
-  const s = V.steps[i], said = [];
+  const s = V.steps[i], said = [], lost = new Set();
   // Each frame is as tall as the pages' content, the empty page under it cropped.
   const shown = slots.map((x) => s[x]).find((x) => x && x.ratio);
   if (shown && !RATIO) { RATIO = shown.ratio; camera(); }
@@ -982,7 +985,7 @@ function frames(i) {
         // What changed: Retake's focus brackets (RetakeMotion's .rm-focus), amber, green where it now passes, red where it broke.
         // The one change mark (RetakeMotion's .rm-mark); with the brackets, a missing row keeps its dashed ghost.
         const ghostly = m.gap && MARK === 'brackets';
-        e.className = (ghostly ? 'ghost ' : 'bracket rm-focus rm-mark ') + (m.gap ? 'fail broke gap' : d.tone || 'changed') + (m.main ? ' main' : '') + (!m.gap && d.tone === 'fail' ? ' broke' : '');
+        e.className = (ghostly ? 'ghost ' : 'bracket rm-focus rm-mark ') + (m.gap ? 'fail broke gap' : d.tone || 'changed') + (m.main ? ' main' : ' rm-quiet') + (!m.gap && d.tone === 'fail' ? ' broke' : '');
         // The word rides only on the main change: the rows around it are marked, quietly, without one.
         e.dataset.word = !m.main ? '' : m.gap ? 'Missing' : d.tone === 'pass' ? (m.added ? 'New' : 'Fixed') : d.tone === 'fail' ? 'Broke' : 'Changed';
         const z = d.spot && d.spot.zoom;
@@ -994,6 +997,8 @@ function frames(i) {
         else if (MARK === 'brackets' && m.main && m.added && d.tone === 'pass') { const t = document.createElement('span'); const vr = CAMF.tx + CAMF.f * (m.x + m.width), vl = CAMF.tx + CAMF.f * m.x; t.className = 'addlabel ' + (vr < 0.9 ? 'right' : vl > 0.1 ? 'left' : 'none'); if (t.className.endsWith('none')) t.hidden = true; t.textContent = 'Added'; e.appendChild(t); }
         Object.assign(e.style, { left: m.x * 100 + '%', top: m.y * 100 + '%', width: m.width * 100 + '%', height: m.height * 100 + '%' });
         marks.appendChild(e);
+        // Its room, word and number keep clear of the picture's other text; a word with no room goes in the caption.
+        if (!ghostly && RetakeMotion.placeMark) { const w = RetakeMotion.placeMark(e, { texts: d.texts || [] }); if (w) lost.add(w); }
       }
     } else {
       absent.textContent = d && d.absent ? d.absent : 'No picture was kept of this step.';
@@ -1004,6 +1009,8 @@ function frames(i) {
     if (d && d.notes) for (const t of d.notes) { const li = document.createElement('li'); li.textContent = 'Note: ' + t; notes.appendChild(li); }
     said.push((k === 'before' ? 'Before the fix: ' : V.before ? 'After the fix: ' : '') + (d ? (d.absent || d.line) : ''));
   }
+  // A mark's word with no room on its picture is said in the caption, before the line.
+  if (lost.size && MARK !== 'callout') $('caption').textContent = [...lost].join(' · ') + ' — ' + $('caption').textContent.replace(/^[^—]* — /, '');
   $('announce').textContent = 'Step ' + (i + 1) + ', ' + s.name + '. ' + said.join(' ');
   // The address keeps the step, so a link can point at one; it never adds to Back.
   try { const h = '#step-' + (i + 1); if (location.hash !== h) history.replaceState(null, '', h); } catch (e) {}
@@ -1312,7 +1319,8 @@ const PAGE_CSS = `
 button,textarea{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation;border:0;background:none;padding:0}
 button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--amber-ink);outline-offset:3px}button:disabled{cursor:default;opacity:.42}button:active:not(:disabled){transform:translateY(1px)}
 figure,h1,h2,p{margin:0}svg{flex:none;display:block}p{text-wrap:pretty}h1{text-wrap:balance}a{color:inherit}
-body{--wrap:1000px;--ctrl:44px}@media(min-width:1440px){body{--wrap:1280px}}
+/* one column with the header's (brand.css): 1200 wide, 24px from the edges under it */
+body{--wrap:1200px;--ctrl:44px}
 .rt-top{height:66px;position:relative;gap:23px;padding:0 max(28px,calc((100% - var(--wrap))/2))}.rt-brand{font-size:20px;gap:9px}
 .watch{font-size:14px;font-weight:550;border-bottom:2px solid var(--amber);display:flex;align-items:center;margin-bottom:-1px;padding-top:2px}
 .nav{display:flex;align-items:center;gap:7px;position:relative}.nav .rt-label{font-size:10px;color:var(--muted)}
@@ -1321,7 +1329,7 @@ body{--wrap:1000px;--ctrl:44px}@media(min-width:1440px){body{--wrap:1280px}}
 .menu{position:absolute;right:-4px;top:calc(100% + 4px);background:var(--panel);padding:6px;border:1px solid var(--line-dark);border-radius:10px;box-shadow:var(--shadow);min-width:184px;z-index:50}
 .menu button{width:100%;height:42px;display:flex;align-items:center;justify-content:flex-start;gap:10px;text-align:left;padding:0 12px;font-size:14px;font-weight:480;white-space:nowrap;border-radius:5px}
 .menu button:hover{background:var(--soft)}.menu svg{color:var(--muted)}.menu .rt-theme{border:0;color:var(--ink);font-family:var(--sans);display:flex}.menu .rt-theme:after{content:attr(aria-label)}
-main{margin:0 auto;width:min(var(--wrap),calc(100% - 56px));padding:clamp(18px,3.2vh,44px) 0 22px}
+main{margin:0 auto;width:min(var(--wrap),calc(100% - 48px));padding:clamp(18px,3.2vh,44px) 0 22px}
 .intro{margin-bottom:18px}.intro h1{font-size:clamp(36px,4.35vw,48px);font-weight:640;letter-spacing:-.052em;line-height:1.09;overflow-wrap:anywhere}
 /* a centred top, as in the window (1 Jan): the headline and its line; the player and the runs stay as they are */
 @media(min-width:761px){.intro{text-align:center}.intro .sub{margin-left:auto;margin-right:auto}}
