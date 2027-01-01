@@ -203,8 +203,8 @@ export function runManifest(run: CheckedRun): Manifest {
     layout: "none",
     captions: false,
     camera: "static",
-    // Retake's press ring (src/ui/motion.js, ringColor): amber, small enough to stay on what was pressed
-    cursor: { size: Math.round(32 * s), idleHide: false, rippleColor: "#dda547", rippleSize: Math.round(64 * s) },
+    // Retake's press ring (src/ui/motion.js, ringColor #dda547, as testreel reads a colour): amber, small enough to stay on what was pressed
+    cursor: { size: Math.round(32 * s), idleHide: false, rippleColor: "rgba(221, 165, 71, 0.9)", rippleSize: Math.round(64 * s) },
     maxSeconds: RUN_SECONDS,
     onFail: "stop",
     keepInTab: true,
