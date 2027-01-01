@@ -2311,7 +2311,7 @@ watchCmd
       const { writeThenLoose } = await import("./ext/vandal-link.js");
       let stop = false;
       for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { stop = true; });
-      const l = await writeThenLoose({ root, outRoot: watchOut(root), url: opts.link, ui: process.env.RETAKE_UI || readWindow(root) || false, log: say, stopped: () => stop });
+      const l = await writeThenLoose({ root, outRoot: watchOut(root), url: opts.link, ui: readWindow(root) || process.env.RETAKE_UI || false, log: say, stopped: () => stop });
       const s = l.project ? readState(watchOut(root), l.project) : null;
       if (s) for (const x of describeState(s, watchOut(root))) say(x);
       if (l.phase === "nothing" || l.phase === "failed") process.exitCode = 1;
@@ -2329,7 +2329,7 @@ watchCmd
     }
     let stop = false;
     for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { stop = true; });
-    const s = await (opts.retry ? retryBroke : letLoose)({ root, outRoot: watchOut(root), project, ui: process.env.RETAKE_UI || readWindow(root) || false, log: say, stopped: () => stop });
+    const s = await (opts.retry ? retryBroke : letLoose)({ root, outRoot: watchOut(root), project, ui: readWindow(root) || process.env.RETAKE_UI || false, log: say, stopped: () => stop });
     for (const l of describeState(s, watchOut(root))) say(l);
     if (s.phase === "refused" || s.phase === "failed") process.exitCode = 1;
     else if (s.tally.broke) process.exitCode = 2;

@@ -602,7 +602,7 @@ export async function runJourney(o: {
     const context = await browser.newContext({ viewport, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone });
     const page = await context.newPage();
     // The window running for this workspace, wherever it listens.
-    const ui = o.ui !== undefined ? o.ui : process.env.RETAKE_UI || readWindow(o.root) || undefined;
+    const ui = o.ui !== undefined ? o.ui : readWindow(o.root) || process.env.RETAKE_UI || undefined;
     const watch = await startWatch(page, { title, ui, out: o.out });
     // What this journey itself makes: its newest one is pictured as the person saw it, for a client.
     const own = Array.isArray(mod.makes) ? (mod.makes as unknown[]).filter((v): v is string => typeof v === "string" && !!v.trim()) : [];
@@ -768,7 +768,7 @@ export async function tryJourneys(o: TryOptions): Promise<TryRecord[]> {
     page.on("framenavigated", (f) => { if (f === page.mainFrame()) { const og = originOf(f.url()); if (og) origins.add(og); } });
     o.onStart?.({ name: j.name, title });
     const secrets = new Set<string>();
-    const ui = o.ui !== undefined ? o.ui : process.env.RETAKE_UI || readWindow(o.root) || undefined;
+    const ui = o.ui !== undefined ? o.ui : readWindow(o.root) || process.env.RETAKE_UI || undefined;
     const watch = await startWatch(page, { title: `${title}${TRIED_BY_HAND}`, ui, out: o.out, byHand: true });
     const t0 = Date.now();
     // The test's file goes with every note, so whoever fixes it knows where it lives.

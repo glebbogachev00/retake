@@ -268,7 +268,7 @@ export async function startWatch(page: Page, opts: WatchOptions): Promise<WatchI
 
   // ---- where it goes, and whether anybody is watching ----
   // The window: as said, else $RETAKE_UI, else the one running for this workspace, else the usual port.
-  const uiBase = opts.ui === false ? null : String(opts.ui || process.env.RETAKE_UI || readWindow(process.env.RETAKE_ROOT || process.cwd()) || "http://localhost:4310").replace(/\/+$/, "");
+  const uiBase = opts.ui === false ? null : String(opts.ui || readWindow(process.env.RETAKE_ROOT || process.cwd()) || process.env.RETAKE_UI || "http://localhost:4310").replace(/\/+$/, "");
   const link = uiBase ? new WindowLink(uiBase) : null;
   const where = link ? await link.connect() : null;
   const outRoot = path.resolve(opts.out ?? process.env.RETAKE_OUT ?? where?.out ?? (process.env.RETAKE_ROOT ? path.join(process.env.RETAKE_ROOT, "outputs") : path.join(PKG_ROOT, "outputs")));
