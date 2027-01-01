@@ -567,6 +567,7 @@
   ol.steps li.here { font-weight:600; }
   ol.steps li.here .srow::before { content:""; position:absolute; left:0; top:9px; bottom:9px; width:3px; border-radius:2px; background:var(--amber); }
   ol.steps li .n { color:var(--muted); display:block; font-weight:400; font-size:var(--small); }
+  ol.steps li.notrun { color:var(--muted); }
   ol.steps li[data-t] { cursor:pointer; }
   ol.steps li[data-t] .srow:hover { background:var(--fill); }
 
@@ -3971,6 +3972,8 @@ function session(id) {
       const notes = fl.filter(f => f.note || f.fixStatus).map(f => `<span class="n">${f.note ? '“' + esc(f.note) + '”' : 'Unclear'}${f.fixStatus ? ' · ' + esc(f.fixStatus) : ''}</span>`).join('');
       out += `<li class="${cls}${here && here.n === s.n ? ' here' : ''}" ${mode === 'replay' ? `data-t="${s.t / 1000}"` : ''}>${head}<span class="srow"><span class="m">${m}</span><span>${esc(stepWords(s.intent))}${notes}</span></span></li>`;
     }
+    // The rest of the test, never reached: a step before it failed, so these were not checked this time.
+    for (const s of (S.notRun || [])) out += `<li class="notrun"><span class="srow"><span class="m">–</span><span>${esc(stepWords(s.intent))}<span class="n">Not run: a step before it failed</span></span></span></li>`;
     const el = $('steps');
     if (el.innerHTML !== out) el.innerHTML = out;
   }

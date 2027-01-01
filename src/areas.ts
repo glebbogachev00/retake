@@ -33,13 +33,13 @@ export const DEMO_GROUPS: [heading: string, names: string[]][] = [
 export const DEMO_AREA = new Set(DEMO_GROUPS.flatMap(([, names]) => names));
 
 /** The Watch commands, in the order `retake watch --help` lists them. */
-export const WATCH_ORDER = ["suggest", "add", "run", "try", "share", "accept", "sessions", "spot", "prototype", "journeys", "check", "schedule"];
+export const WATCH_ORDER = ["suggest", "add", "new", "run", "try", "share", "accept", "sessions", "spot", "prototype", "journeys", "check", "schedule"];
 
 /** What a person types, the only commands `--help` lists in each area; every other one still works, is an
     MCP tool where it was, and is listed by `--help --all`. */
 export const PERSON_USES: Record<"watch" | "demo", string[]> = {
   demo: ["describe", "run", "render", "share"],
-  watch: ["suggest", "add", "run", "try", "accept", "share", "sessions", "prototype", "spot"],
+  watch: ["suggest", "add", "new", "run", "try", "accept", "share", "sessions", "prototype", "spot"],
 };
 /** `--help --all`: every command, plumbing included. */
 const wantsAll = (argv: string[] = process.argv) => argv.includes("--all");

@@ -32,7 +32,7 @@ import { readWindow } from "../ui/guard.js";
 import { DEFAULT_WINDOW, noLoginLine, signInPage } from "../window-link.js";
 import { compareSnapshots, countsOnly, keyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotGroup, type SnapshotItem } from "./compare.js";
 import { acceptRun, adoptWaiting, baselineDir, journeysDir, listJourneys, loadPicture, pruneQuietRuns, readBaseline, readSnapshots, TRIED_BY_HAND, triedTitle, writeRun, type RunRecord } from "./journey-store.js";
-import { readJson, readSteps, writeJson } from "./session.js";
+import { readJson, readMeta, readSteps, writeJson, writeMeta, writeReport } from "./session.js";
 import { gate, journeyMeta, originOf, withScheme } from "./spaces.js";
 import { journeyOrigin } from "./deploys.js";
 
@@ -640,6 +640,13 @@ export async function runJourney(o: {
         .filter((c) => c.kinds.length)
       : [];
     const status = verdict({ error, steps: after, changes });
+    // The steps of the normal that never ran because one before them failed: said as not run, in the
+    // report and the replay, rather than left out as if the journey had ended there.
+    const notRun = status === "failed" && baseline ? changes.filter((c) => c.kinds.includes("missing")).map((c) => ({ n: c.n, intent: c.intent })) : [];
+    if (notRun.length) {
+      const meta = readMeta(dir);
+      if (meta) { writeMeta(dir, { ...meta, notRun }); writeReport(dir); }
+    }
     rec = { journey: o.name, title, at: startedAt, session, dir, status, scheduled: !!o.scheduled, error, steps: after.length, changes };
     if (adopted.size) rec.adopted = adopted.size;
     // The first run is the normal until a person says otherwise: all of it when
