@@ -790,6 +790,18 @@ viewer.className = 'viewer'; viewer.hidden = true; viewer.setAttribute('role', '
 viewer.innerHTML = '<button class="vclose" type="button">Close</button><img alt=""><p class="vcap"></p>';
 document.body.appendChild(viewer);
 let pics = [], picAt = 0, picFrom = null;
+/** Where a picture's content starts from the left: the first column, in its top half, that differs from its ground
+    (the colour of its top-left corner). 0 when it cannot be read. */
+function contentLeft(img) {
+  try {
+    const w = Math.min(480, img.naturalWidth), k = w / img.naturalWidth, h = Math.max(1, Math.round(img.naturalHeight * k / 2));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h * 2);
+    const d = g.getImageData(0, 0, w, h).data, bg = [d[0], d[1], d[2]];
+    for (let x = 0; x < w; x++) for (let y = 0; y < h; y += 2) { const o = (y * w + x) * 4; if (Math.abs(d[o] - bg[0]) + Math.abs(d[o + 1] - bg[1]) + Math.abs(d[o + 2] - bg[2]) > 40) return x / k; }
+  } catch (e) {}
+  return 0;
+}
 /** On a phone, a picture much wider than the screen (a laptop's still) is shown at its own size, to read, and dragged
     round; anything else fits the screen, as on a laptop. A still taken at twice the pixels is shown at half. */
 function sizePic() {
@@ -798,8 +810,8 @@ function sizePic() {
   viewer.classList.toggle('pan', pan);
   img.style.width = pan ? Math.round(w > 2000 ? w / 2 : w) + 'px' : '';
   const hint = viewer.querySelector('.vcap .drag'); if (hint) hint.hidden = !pan;
-  // It opens at the picture's top left, where a line of it starts.
-  if (pan) requestAnimationFrame(() => viewer.scrollTo(0, 0));
+  // It opens at the top, where the picture's own content starts on the left (a page's column, not its empty margin).
+  if (pan) requestAnimationFrame(() => viewer.scrollTo(Math.max(0, contentLeft(img) * (img.clientWidth / img.naturalWidth) - 16), 0));
 }
 viewer.querySelector('img').addEventListener('load', sizePic);
 function showPic(i) {
