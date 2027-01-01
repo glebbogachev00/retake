@@ -326,6 +326,19 @@ export type StepChange = {
   tEnd: number | null;
 };
 
+/** Where these lines of a step's text are in its picture, in its pixels, a little wider than the words. */
+function linesAt(s: Snapshot, lines: string[]): Rect[] {
+  const want = new Set(lines.map(normLine));
+  const out: Rect[] = [];
+  s.text.forEach((t, i) => {
+    const box = s.items?.[i]?.box;
+    if (!box || !want.has(normLine(t)) || !s.width || !s.height) return;
+    const pad = 6;
+    out.push({ x: box.x * s.width - pad, y: box.y * s.height - pad, width: box.width * s.width + 2 * pad, height: box.height * s.height + 2 * pad });
+  });
+  return out;
+}
+
 /** Steps are matched by what they say they do, not by number: a step added
     in the middle must not make every later step "change". */
 export const keyOf = (s: Pick<Snapshot, "scenario" | "intent">) => `${s.scenario ?? ""}\u0000${normLine(s.intent)}`;
@@ -361,12 +374,17 @@ export function compareSnapshots(before: Snapshot[], after: Snapshot[], load: (s
       const td = textDiff(b.text, a.text);
       // The list only grew (or shrank) by the rows the app's own tests make: the same page, as far as this
       // step goes. Its picture moved with those rows, so it is not compared either.
-      const grew = (td.added.length || td.removed.length) && b.made !== undefined && a.made !== undefined && madeExplains(td, { before: b.made, after: a.made });
-      if (!grew && (td.added.length || td.removed.length)) { change.kinds.push("text"); change.text = { added: td.added.slice(0, 20), removed: td.removed.slice(0, 20) }; }
+      const dataApp = b.made !== undefined && a.made !== undefined;
+      const changedText = !!(td.added.length || td.removed.length);
+      const grew = changedText && dataApp && madeExplains(td, { before: b.made!, after: a.made! });
+      // On an app whose own tests add data, a number that climbs with it (an invoice number, a count) is not a
+      // change, in its words or its picture: the lines that moved only in their digits are left out of both.
+      const counts = changedText && dataApp && !grew && countsOnly(td);
+      if (!grew && !counts && changedText) { change.kinds.push("text"); change.text = { added: td.added.slice(0, 20), removed: td.removed.slice(0, 20) }; }
       const pb = grew ? null : load(b, "before"), pa = grew ? null : load(a, "after");
       if (grew) { /* nothing else to compare */ }
       else if (pb && pa) {
-        const pd = pictureDiff(pb, pa, [...b.masks, ...a.masks]);
+        const pd = pictureDiff(pb, pa, [...b.masks, ...a.masks, ...(counts ? [...linesAt(b, td.removed), ...linesAt(a, td.added)] : [])]);
         if (pd.changed) { change.kinds.push("picture"); change.picture = { changedBlocks: pd.changedBlocks, box: pd.box }; }
       } else if (!!pb !== !!pa) { change.kinds.push("picture"); change.picture = { changedBlocks: 0, box: null }; }
     }

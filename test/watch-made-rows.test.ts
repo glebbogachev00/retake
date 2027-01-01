@@ -1,6 +1,6 @@
 /** A journey that makes a row every run: the rows it says it makes are left out of the comparison, in
     its own words however they are quoted, so a list that only grew by them (from "No invoices yet." to a
-    table, "1 invoice" to "2 invoices") is not a change. A real change on the same page still is. */
+    table, "1 invoice" to "2 invoices", "INV-1001 created" to "INV-1002 created") is not a change. A real change on the same page still is. */
 import "../src/browser-home.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { countsOnly, madeExplains } from "../src/watch/compare.js";
+import { compareSnapshots, countsOnly, madeExplains, type Picture, type Snapshot } from "../src/watch/compare.js";
 import { journeyMeta, markSpace } from "../src/watch/spaces.js";
 import { runJourney } from "../src/watch/journeys.js";
 
@@ -27,6 +27,18 @@ test("a list that only grew by the rows a journey makes is explained; anything e
   assert.equal(madeExplains({ added: ["Server error"], removed: ["No invoices yet."] }, { before: 0, after: 1 }), false);
 });
 
+test("on an app whose tests add data, a number that climbs with it is left out of the words and the picture", () => {
+  const pic = (v: number): Picture => { const p = { width: 200, height: 100, data: new Uint8Array(200 * 100 * 4).fill(255) }; for (let y = 10; y < 40; y++) for (let x = 20; x < 120; x++) { const o = (y * 200 + x) * 4; p.data[o] = p.data[o + 1] = p.data[o + 2] = (x * v) % 2 ? 0 : 255; } return p; };
+  const snap = (text: string, over: Partial<Snapshot> = {}): Snapshot => ({ n: 1, scenario: null, intent: "Create an invoice", result: "pass", url: "", text: [text, "New invoice"], shot: "s.png", masks: [], width: 200, height: 100, t: 0, tEnd: 1,
+    items: [{ box: { x: 0.1, y: 0.1, width: 0.5, height: 0.3 } }, { box: { x: 0.1, y: 0.6, width: 0.3, height: 0.1 } }], ...over });
+  const pics = new Map([["before", pic(1)], ["after", pic(2)]]);
+  const load = (_: Snapshot, side: "before" | "after") => pics.get(side)!;
+  const before = snap("Invoice INV-1001 created."), after = snap("Invoice INV-1002 created.");
+  assert.deepEqual(compareSnapshots([{ ...before, made: 0 }], [{ ...after, made: 0 }], load), [], "a data app, no row of its own on this screen: the climbing number is not a change");
+  const plain = compareSnapshots([before], [after], load);
+  assert.deepEqual(plain[0]?.kinds, ["text", "picture"], "an app with no data tests: it still is");
+});
+
 /** A small invoicing page: an empty state, then a table of invoices and a count. */
 function app() {
   const rows: string[] = [];
@@ -35,11 +47,13 @@ function app() {
   const server = http.createServer((req, res) => {
     const u = new URL(req.url ?? "/", "http://x");
     res.setHeader("content-type", "text/html; charset=utf-8");
-    if (u.pathname === "/new" && req.method === "POST") { rows.push(`INV-${1001 + rows.length}`); res.writeHead(303, { location: "/" }); return res.end(); }
+    if (u.pathname === "/new" && req.method === "POST") { rows.push(`INV-${1001 + rows.length}`); res.writeHead(303, { location: `/?created=${String(rows.length).repeat(4)}-${rows.at(-1)}` }); return res.end(); }
+    // The number climbs every run: "Invoice INV-1002 created." where the last run said INV-1001.
+    const notice = u.searchParams.get("created") ? `<h2 class="notice" style="font-size:44px">Invoice ${u.searchParams.get("created")} created.</h2>` : "";
     const list = rows.length
       ? `<p class="count">${rows.length} invoice${rows.length === 1 ? "" : "s"}</p><table><thead><tr><th>#</th><th>Customer</th><th>Amount</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r}</td><td>Northwind Bakery (fictional)</td><td>$100.00</td></tr>`).join("")}</tbody></table>`
       : `<p class="empty">No invoices yet.</p>`;
-    res.end(page(`<form method="post" action="/new"><button id="new">New invoice</button></form>${list}`));
+    res.end(page(`${notice}<form method="post" action="/new"><button id="new">New invoice</button></form>${list}`));
   });
   return new Promise<{ url: string; rows: string[]; setBanner: (b: string) => void; close: () => void }>((ok) => server.listen(0, "127.0.0.1", () =>
     ok({ url: `http://127.0.0.1:${(server.address() as { port: number }).port}`, rows, setBanner: (b) => { banner = b; }, close: () => server.close() })));
