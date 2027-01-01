@@ -1429,7 +1429,7 @@ const whenShort = iso => !iso ? '' : daysAgo(iso) === 0 ? hm(iso) : daysAgo(iso)
 /** A session's start, from its folder name (…-YYYYMMDD-HHMM). */
 const sessionAt = sid => { const m = /-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(sid || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).toISOString() : null; };
 const clockOf = s => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
-const lenWords = s => { if (!s) return ''; const m = Math.floor(s / 60), r = Math.round(s % 60); return m ? `${m} min${r ? ` ${r} s` : ''}` : `${r} s`; };
+const lenWords = s => { if (!s) return ''; s = Math.round(s); const m = Math.floor(s / 60), r = s % 60; return m ? `${m} min${r ? ` ${r} s` : ''}` : `${r} s`; };
 /** The newest start among a run's tests, and the span it ran over when that was one day. */
 function runSpan(R, startedAt) {
   const at = R.map(x => x.at).filter(Boolean).sort();
@@ -1633,7 +1633,7 @@ function homeParts() {
     // How it went, with its real specs: the result, how long it took, how many steps.
     const nSteps = x.of || x.steps;
     // How long it is: the run's own video, the same clock Watch the run plays it on (not the time to watch it, holds and all).
-    const specs = [lenWords(x.length || x.seconds), nSteps ? `${nSteps} step${nSteps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
+    const specs = [lenWords(x.seconds), nSteps ? `${nSteps} step${nSteps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
     // Stopped by an outage before it could start: the test is fine, its frame is blank. It says so, with no blank picture.
     const down = !now && !wait && stoppedByOutage;
     const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(lastTime)}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : down ? `<span class="s">Not checked: ${esc(downWhy(J))}</span>` : statusOf(x, seen, '', !!nSteps);
@@ -1877,7 +1877,6 @@ window.retakeScreen = Object.freeze({
    plate, which says the run's numbers in one look. The time is said once, on the plate. */
 function dressHome(P) {
   const screen = app, s = screenState(P);
-  const took = (sec) => sec < 60 ? `${Math.round(sec)} s` : `${Math.floor(sec / 60)} min${sec % 60 >= 1 ? ` ${Math.round(sec % 60)} s` : ''}`;
   const el = (tag, cls, html) => { const e = document.createElement(tag); e.className = cls; if (html != null) e.innerHTML = html; return e; };
   // What the last drawing added goes first: the screen's own markup is what the next one starts from.
   screen.querySelectorAll('.rt-stamp, .rt-plate, .rt-checking, .verdict-name, .verdict-line').forEach((e) => e.remove());
@@ -2020,7 +2019,7 @@ function dressHome(P) {
       row++;
       names.appendChild(nm);
     });
-    const foot = el('div', 'rt-plate-foot', going ? '' : [secs ? `Took ${esc(took(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · '));
+    const foot = el('div', 'rt-plate-foot', going ? '' : [secs ? `Took ${esc(lenWords(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · '));
     plate.append(band, read, bar);
     if (row) plate.appendChild(names);
     if (foot.textContent) plate.appendChild(foot);
@@ -3060,7 +3059,7 @@ async function testsPage() {
     h += g.items.map(([x, i]) => {
       const [m, mc] = markOf(x);
       const href = x.session && x.status !== 'skipped' ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
-      return `<a class="rt-frame${mc ? ' ' + mc : ''}" href="${href}" title="${esc(fullLine(x, S))}"><span class="rt-pic">${pv(x.pic) || tile(x.session ? 'night' : 'try')}</span><span class="rt-name">${esc(x.short || x.title)}</span><span class="rt-specs"><span class="${mc}">${m} ${i === cur ? 'Watching' : statusOf(x, seen).replace(/<[^>]+>/g, '')}</span>${x.length || x.seconds ? `<span class="u">${esc(lenWords(x.length || x.seconds))}</span>` : ''}</span></a>`;
+      return `<a class="rt-frame${mc ? ' ' + mc : ''}" href="${href}" title="${esc(fullLine(x, S))}"><span class="rt-pic">${pv(x.pic) || tile(x.session ? 'night' : 'try')}</span><span class="rt-name">${esc(x.short || x.title)}</span><span class="rt-specs"><span class="${mc}">${m} ${i === cur ? 'Watching' : statusOf(x, seen).replace(/<[^>]+>/g, '')}</span>${x.seconds ? `<span class="u">${esc(lenWords(x.seconds))}</span>` : ''}</span></a>`;
     }).join('') + '</div></section>';
   }
   paint(h + '</div>');
