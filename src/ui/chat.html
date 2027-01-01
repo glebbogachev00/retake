@@ -364,10 +364,11 @@
   .ob-actions .primary:hover { background:var(--ink-hover); }
   .ob-actions button:disabled { opacity:.42; cursor:not-allowed; }
   .voice-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .voice-card { min-height:126px; text-align:left; border:1px solid var(--rule2); border-radius:15px; padding:16px; background:var(--panel); cursor:pointer; transition:border-color .12s, box-shadow .12s, transform .12s; }
+  .voice-card { min-height:126px; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; text-align:left; border:1px solid var(--rule2); border-radius:15px; padding:16px; background:var(--panel); cursor:pointer; transition:border-color .12s, box-shadow .12s, transform .12s; }
   /* hover is a light fill, never the dark edge of a choice: only the chosen card looks chosen */
   .voice-card:hover { background:color-mix(in srgb, var(--ink) 3.5%, var(--panel)); transform:translateY(-1px); }
-  .voice-card.selected { border-color:var(--ink); box-shadow:0 0 0 3px var(--amber); }
+  /* chosen: ringed in ink; amber is only for the one move (Continue) */
+  .voice-card.selected { border-color:var(--ink); box-shadow:0 0 0 2px var(--ink); }
   .voice-card .vicon { display:inline-grid; place-items:center; width:28px; height:28px; margin-bottom:10px; border-radius:9px; background:var(--paper); color:var(--ink); font:600 15px/1 ui-monospace,Menlo,monospace; }
   .voice-card b, .voice-card small { display:block; }
   .voice-card b { font-size:15px; }
@@ -659,7 +660,7 @@
         <div class="ob-step on" data-step="1">
           <div class="ob-icon" aria-hidden="true">↗</div>
           <h2>What should Retake record?</h2>
-          <p class="ob-lead">A website’s address (public links and localhost both work), or the name of a Mac app.</p>
+          <p class="ob-lead">A website’s address (one on the internet, or one running on this computer), or the name of a Mac app.</p>
           <label class="ob-label" for="onboard-url">Website or Mac app</label>
           <input class="ob-input" id="onboard-url" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.com  or  TextEdit" />
           <div class="ob-error" id="onboard-error" role="alert"></div>
@@ -689,7 +690,7 @@
               <span class="vicon" aria-hidden="true">×</span><b>No voiceover</b><small>Skip this for now. You can choose a voice later.</small><span class="tag">No setup</span>
             </button>
             <button class="voice-card" type="button" data-voice="edge" data-sample="edge" role="radio" aria-checked="false">
-              <span class="vicon" aria-hidden="true">∞</span><b>Edge</b><small>Online. Small install, many voices, and fast generation. Your script goes to Microsoft's service.</small><span class="tag">Tap to hear</span>
+              <span class="vicon" aria-hidden="true">∞</span><b>Online voices</b><small>Online. Small install, many voices, and fast generation. Your script goes to Microsoft's service.</small><span class="tag">Tap to hear</span>
             </button>
             <button class="voice-card" type="button" data-voice="aiden" data-sample="aiden" role="radio" aria-checked="false">
               <span class="vicon" aria-hidden="true">A</span><b>Aiden</b><small>A voice that runs on your Mac. The most natural one, and the biggest: about 2.4 GB, once. Your script never leaves your Mac.</small><span class="tag">Tap to hear</span>
@@ -759,7 +760,7 @@ const ONBOARD_KEY = 'retake:first-demo';
 const ONBOARD_RETRY_KEY = 'retake:retry-first-demo';
 const ONBOARD_AUTOSTART_KEY = 'retake:autostart-first-demo';
 const ONBOARD_SIGNED_KEY = 'retake:signed-in-for-draft';
-const VOICE_NAMES = { silent:'No voiceover', edge:'Edge online voice', aiden:'Aiden · runs on your Mac', kokoro:'Kokoro · runs on your Mac, lighter' };
+const VOICE_NAMES = { silent:'No voiceover', edge:'Online voices', aiden:'Aiden · runs on your Mac', kokoro:'Kokoro · runs on your Mac, lighter' };
 let onboardingStep = 1;
 let onboardingState = { url:'', app:'', describe:'', voice:'silent', consent:false };
 let onboardingSubmitted = false;

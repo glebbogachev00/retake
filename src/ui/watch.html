@@ -413,7 +413,7 @@
   .chapter .gh .res.chg { color:var(--amber-ink); }
   .chapter .day { padding-top:28px; }
   .row.step { grid-template-columns:22px minmax(0,1fr) auto; grid-template-areas:"m t tl"; position:relative; cursor:pointer; min-height:48px; padding:8px 4px 8px 10px; }
-  .row.step .t { white-space:normal; }
+  .row.step .t { white-space:normal; display:block; -webkit-line-clamp:none; overflow:visible; }
   .row.step .sn { display:block; font-size:var(--small); color:var(--ink); font-weight:400; }
   .row.step .tl { grid-area:tl; font-size:var(--small); color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
   .row.step:hover { background:var(--fill); }

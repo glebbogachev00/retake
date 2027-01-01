@@ -206,8 +206,9 @@ nav.subnav { border-bottom:1.5px solid var(--ink); }
    leader line from what needs you to its name, as a product sheet draws a line from each part to its name. Never a
    table of counts. */
 .rt-plate { border:1.5px solid var(--plate-edge); border-radius:6px; background:var(--panel); overflow:hidden; }
-.rt-plate-band { display:flex; justify-content:space-between; align-items:baseline; gap:12px; padding:9px 16px; background:var(--film); color:var(--film-muted); font:500 11px/1.4 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+.rt-plate-band { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:2px 12px; padding:9px 16px; background:var(--film); color:var(--film-muted); font:500 11px/1.4 var(--mono); letter-spacing:.12em; text-transform:uppercase; }
 .rt-plate-band b { color:var(--film-ink); font-weight:700; }
+.rt-plate-band > span { white-space:nowrap; }
 /* the reading: one big number and what it counts */
 .rt-read { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; padding:18px 16px 4px; }
 .rt-read b { font:800 64px/.9 var(--cond); letter-spacing:-.01em; color:var(--ink); font-variant-numeric:tabular-nums; }
