@@ -27,12 +27,11 @@ Retake records an app in a real browser, on your own computer: testing you can w
 Also asked about: getting started, the window, sign-in, the first download, the cursor, sharing, your data, price, updates, uninstalling. Ask your agent, or call `about` with a topic (`retake about <topic>`).
 
 Rules for every agent:
-- Watch and Vandal: the app on this computer, or a test copy the person named. Tests that change data run only where the person said it is a test space.
-- Made-up data only: fictional names, e-mails, amounts and test accounts.
-- Never send real e-mail or payments.
-- Secrets stay out of chat: `login` and `secrets` collect them in the window.
-- Show the person the result and let them decide; never accept changes, switch on schedules or pick versions for them.
-- No terminal steps for the person: run commands yourself, and for what only they can do, use the window and give them the link.
+- Watch and Vandal: the app on this computer, or a test copy the person named; tests that change data only where they said it is a test space.
+- Made-up data only (fictional names, e-mails, amounts, test accounts); never real e-mail or payments.
+- Logins, secrets: Retake opens its window's form; give the person the link. Never read a password from a file or pipe one into `retake login`.
+- The person decides: never accept changes, switch on schedules or pick versions for them.
+- No terminal steps for the person: run commands yourself. Give every result as its link and its file.
 <!-- /retake-map -->
 
 Works with websites, web apps and Mac apps. Watch is `retake watch`, Show is `retake demo`; `retake install`, `retake ui`, `retake login`, `retake doctor`, `retake tidy` and `retake about` are shared. `retake --help` shows the areas, `retake watch --help` and `retake demo --help` what you type, and `--help --all` every command. The old top-level names (`retake run`, `retake verify`, …) still work. Watch in depth: [docs/watch.md](docs/watch.md).
@@ -45,14 +44,20 @@ The steps are saved as a small text file (a YAML manifest), so when a button mov
 
 ## If you are a coding agent reading this
 
-Someone pasted this link. Do this, in order, and say what you are doing as you go — assume they have never seen Retake:
+Someone pasted this link. Do this, in order, and say what you are doing as you go: assume they have never seen Retake, and ask them only for what only they can give. Which app and what to show or test, when they did not say: find them in the project (its README, its start script, what is running) and ask only what you cannot find. A test account: typed by them into Retake's own form.
 
-1. `npm install -g retake-demos` (Node 20+; ffmpeg is bundled, and the browser downloads once: about 100 MB, 220 MB on disk).
-2. Make a workspace and set up from inside it: `mkdir -p ~/retake-demos && cd ~/retake-demos && retake install`. This creates `demos/` and `outputs/`, registers Retake's tools with Claude Code, installs its skill, and prints the config for Codex/Cursor — apply it if that is what you are.
-3. **Your tools arrive at your next session.** They bring the map above as their instructions, and `about` answers any question about Retake. For this session, `retake about [topic]` gives the same answers, and [`AGENTS.md`](AGENTS.md) is the CLI (`validate → dry → run → check` for a video, `retake watch suggest <url>` for tests). Tell the person: "Restart me after this and I'll have Retake's tools directly."
-4. Start the window for them — `retake ui` in the workspace — and give them the link for what they asked: http://localhost:4310/watch for tests, http://localhost:4310/demos for videos.
-5. If they did not say what they want, ask one question: which app (its address), and whether to test a flow or record a video of it. If the app needs a login, a form opens in the window — you never handle the password yourself.
-6. Read [`skill/SKILL.md`](skill/SKILL.md) once: it is the method, area by area, and it is what Claude Code loads automatically after step 2.
+<!-- retake-first-session: written by `npm run guide` from src/guide.ts; edit it there -->
+1. In Codex, or any agent whose commands run in a sandbox: Retake needs the network (npm, its one browser download) and this computer's ports (its window, the person's app), which a sandbox blocks (`Could not resolve host`, `ENOTFOUND`, `EPERM` on listen). Don't work around it and never describe a run that did not happen: run the same command again with escalated permissions (Codex: `sandbox_permissions: require_escalated`, with the prefix `retake` so the person can allow it once for the session). If escalation is not available (as in `codex exec`), say in one line that Retake needs the network and local ports, and stop.
+2. Install with npm, never by cloning Retake's repository (everything is in the package: `retake about [topic]`, `retake <area> --help`): `npm install -g --allow-scripts=retake-demos,ffmpeg-static retake-demos`. It needs Node 20 or newer; no need to check versions first, the install and `retake doctor` say if anything is missing.
+3. In the project folder you are working in, run `retake install --allow-agent` as a command of its own, described as "Let Retake run its commands here without asking each time": the person approving that one prompt is their yes. If they decline, run `retake install` instead and carry on. It downloads the browser once, registers Retake's tools for your next session, and starts the Retake window; it prints the window's address. Use that address in every link: it is not always 4310.
+4. In this session, use the `retake` command, and Retake's own commands for what it can answer (`retake ports`: whether the app is already running; `retake doctor`: what is missing). The app's address comes from the person's words, else this project's README, package.json or start script: read those before looking around the computer, so one yes covers them; start each command with `retake` itself, nothing in front of it. Once Retake's MCP tools are loaded (a later session), use them instead: one approval covers them all. Never ask the person to restart you or to run anything, and don't start an app that is already running.
+5. A login: never read a password from a README, a .env or any file, never type one, and never pipe one into `retake login`. When anything needs a login, Retake opens the window's "Sign in to <site>" form itself and prints one line with its link: give the person that link, then run `retake login <url> --wait`, which returns as soon as they have saved a test account there. Run it first (`retake login <url>`) when you already know the app has a login.
+6. Watch (test a flow): `retake watch suggest <url>`, show the person the list in plain words and let them pick, then `retake watch add <url> --pick 1,3`. A flow in their own words: `retake watch new <name> <url>` writes a journey to fill in, then `retake watch run <name>`. Journeys that change data run only on a test space: when the person has already said the app is a test environment or test copy, that is their yes (`--test-space` on `watch add` or `watch run`); never decide it yourself.
+7. Show (a demo video): `retake demo new <name> <url>` writes `demos/<name>.yaml` to fill in (`retake demo scout <url>` lists the page's selectors; `retake demo describe <name> <url> "<what to show>"` drafts it when a model is signed in), `retake demo dry demos/<name>.yaml` until every step passes, then `retake demo run demos/<name>.yaml --preset preview-fast`. A flow that creates records leaves the dry runs' records on screen. When you can reset the app (a test copy whose start command you know), write `demos/environment.yaml` with `reset.restart: true` and run `retake demo env up` before the take; when you can't, record anyway and say in one line that the practice records show and how to clear them. Never stop to ask about it.
+8. End with the link and the file, both: the window's link, and `outputs/watch/<session>/session.mp4` with its `report.md` for a test, `outputs/<name>/demo.mp4` for a video. The window keeps running after your session ends; the file is there either way.
+<!-- /retake-first-session -->
+
+[`skill/SKILL.md`](skill/SKILL.md) is the method, area by area; [`AGENTS.md`](AGENTS.md) is every command.
 
 Everything below is for the person; it is accurate for you too.
 
@@ -71,14 +76,15 @@ The first time, it downloads the browser Retake records with (about 100 MB) and 
 Needs Node 20+, and for the window's first draft, Claude Code or Codex installed and signed in. ffmpeg ships with the package. The browser is downloaded once, the first time it is needed: about 100 MB (220 MB on disk). A window that opens for you (signing in by hand, Try it yourself) adds one more download, the browser that opens for you: about 190 MB, the first time.
 
 ```bash
-npm install -g retake-demos
-mkdir my-demos && cd my-demos
-retake install
+npm install -g --allow-scripts=retake-demos,ffmpeg-static retake-demos
+retake install        # in your project, or a folder for your videos and tests
 ```
 
-`retake install` makes the folder a workspace (`demos/`, `outputs/`, `.env`, and the `.gitignore` lines), downloads the browser Retake records with (about 100 MB), registers the tools with Claude Code, installs its *recording-product-demos* skill, and prints the config for Codex. Restart your agent afterwards because agents load tools at the start of a session.
+npm 11 skips install scripts it has not been told to run; `--allow-scripts` names Retake's two. Without it Retake still works: it finishes those parts itself the first time it runs.
 
-Start `retake ui` and open http://localhost:4310/demos. On an empty workspace, Retake asks only for:
+`retake install` makes the folder a workspace (`demos/`, `outputs/`, `.env`, and the `.gitignore` lines), downloads the browser Retake records with (about 100 MB), registers the tools with Claude Code, installs its *recording-product-demos* skill, starts the window and prints the config for Codex. Agents load tools when a session starts, so the tools arrive in your agent's next session; until then it uses the `retake` command. `retake install --allow-agent` also lets Claude Code run Retake's commands in this project without asking each time (only if you want that; `--allow-agent off` undoes it).
+
+`retake ui` starts the window, keeps it running on its own, and prints its address: usually http://localhost:4310/demos. On an empty workspace, Retake asks only for:
 
 1. the website's address (one on the internet, or one running on this computer), or the name of a Mac app;
 2. a look at the colours and logo it read from your site;
@@ -393,7 +399,9 @@ Most real demos start on the far side of a sign-in. You never put a password any
 
 **Save a login once per site.** When the agent sees the app needs a login, a small form appears in the window: *Sign in to app.example.com*. Type a demo account's username and password; Retake keeps them in your Mac's Keychain (the system keyring on Linux), never in a file the agent can read, and never sends them anywhere. Every demo of that site — in any workspace — signs in with it from then on, and signs in again by itself whenever its session runs out.
 
-**Without the window**, the agent relays one line — run it and type the login (hidden):
+Retake opens that form by itself whenever something needs a login that is not saved: a dry run, a take or a Watch run stops before its first step with one line, "No login saved for app.example.com: save one in the Retake window (link), then run this again.", and the form is already open at the link. Your agent never types, reads or pipes the password: `retake login <url>` from its shell opens the same form, and `retake login <url> --wait` waits until you have saved it.
+
+**At a terminal yourself**, you can save one there instead, typed hidden:
 
 ```bash
 retake login https://app.example.com

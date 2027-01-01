@@ -70,7 +70,7 @@ import {
   appendFlag, isSpeed, queueStatus, readFlagsIn, readMeta, readSteps, requestTimelines, runFix, safeId, stepAt, unsent, updateFlag, writeFlagsIn,
   writeFixRequest, writeReport, type FlagRecord, type RequestTimeline, type Speed,
 } from "../watch/session.js";
-import { acceptLast, baselineDir, emptyScreen, journeyNameOk, journeyStates, landedShot, listJourneys, momentOf, problemOf, readBaseline, readLast, readSnapshots, shortDate, summaryLine, TRIED_BY_HAND, TRIED_BY_RETAKE, TRIED_RE, whenWord, type RunRecord } from "../watch/journey-store.js";
+import { acceptLast, baselineDir, emptyScreen, journeyNameOk, journeyStates, landedShot, listJourneys, momentOf, plainWords, problemOf, readBaseline, readLast, readSnapshots, shortDate, summaryLine, TRIED_BY_HAND, TRIED_BY_RETAKE, TRIED_RE, whenWord, type RunRecord } from "../watch/journey-store.js";
 import { describeChange, maskEmails, shownStep } from "../watch/compare.js";
 import { groupName, siteName as siteNameOf } from "../watch/names.js";
 import { listProjects, projectFolder, projectForSite, projectOfJourney } from "../watch/projects.js";
@@ -762,7 +762,10 @@ export function watchRoutes(deps: WatchDeps) {
       live: isLive, speed, waiting: !!l?.waiting, hold: !!l?.hold, next: l?.next ?? 0,
       scenario: l?.scenario ?? null, url: l?.url ?? "",
       // What each step did, expected and saw, as shown: e-mail addresses replaced.
-      steps: steps.map(shownStep), flags,
+      // A failure in the words a person reads; the tool's own words stay in the session's files for agents.
+      steps: steps.map((s) => shownStep(s.result === "fail" && s.note ? { ...s, note: plainWords(s.note) } : s)), flags,
+      // The normal's steps this run never reached, because one before them failed.
+      notRun: (meta?.notRun ?? []).map((s) => ({ n: s.n, intent: maskEmails(s.intent) })),
       fix: { pending: pf ? { sendAt: pf.sendAt, notes: pf.notes } : null, last: lastFix.get(id) ?? null },
       now: Date.now(),
     };

@@ -26,26 +26,26 @@ export const SENTENCE = "Retake: video recording for your coding agent — demos
 
 /** The video commands, in the groups `retake demo --help` shows them in. */
 export const DEMO_GROUPS: [heading: string, names: string[]][] = [
-  ["Make a video:", ["describe", "ideas", "validate", "dry", "run", "render", "check", "stitch", "share", "routine", "like", "env"]],
+  ["Make a video:", ["new", "describe", "ideas", "validate", "dry", "run", "render", "check", "stitch", "share", "routine", "like", "env"]],
   ["Judge a take:", ["verify", "sweep", "sense", "destroy", "calibrate", "flag", "unflag", "fixed", "notes", "intent", "contact"]],
   ["Takes and tools:", ["takes", "restore", "heal", "list", "presets", "golden", "gif", "scout", "build-native"]],
 ];
 export const DEMO_AREA = new Set(DEMO_GROUPS.flatMap(([, names]) => names));
 
 /** The Watch commands, in the order `retake watch --help` lists them. */
-export const WATCH_ORDER = ["suggest", "add", "run", "try", "share", "accept", "sessions", "spot", "prototype", "journeys", "check", "schedule"];
+export const WATCH_ORDER = ["suggest", "add", "new", "run", "try", "share", "accept", "sessions", "spot", "prototype", "journeys", "check", "schedule"];
 
 /** What a person types, the only commands `--help` lists in each area; every other one still works, is an
     MCP tool where it was, and is listed by `--help --all`. */
 export const PERSON_USES: Record<"watch" | "demo", string[]> = {
-  demo: ["describe", "run", "render", "share"],
-  watch: ["suggest", "add", "run", "try", "accept", "share", "sessions", "prototype", "spot"],
+  demo: ["new", "describe", "run", "render", "share"],
+  watch: ["suggest", "add", "new", "run", "try", "accept", "share", "sessions", "prototype", "spot"],
 };
 /** `--help --all`: every command, plumbing included. */
 const wantsAll = (argv: string[] = process.argv) => argv.includes("--all");
 
 /** Shared by both areas: they stay top-level. */
-export const SHARED = ["install", "ui", "login", "logins", "doctor", "update", "tidy", "about"];
+export const SHARED = ["install", "ui", "login", "logins", "ports", "doctor", "update", "tidy", "about"];
 
 /** Plumbing a person rarely types (or an agent must not): top-level, listed nowhere. */
 export const UNLISTED = ["mcp", "init", "agent", "secret", "signin"];

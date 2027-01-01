@@ -173,8 +173,11 @@ const cache = new Map<string, string | undefined>();
 
 export function readLogin(site: string, field: LoginField): string | undefined {
   const key = `${site}\0${field}`;
-  if (!cache.has(key)) cache.set(key, store().get(site, field));
-  return cache.get(key);
+  // Only a value is kept: a login saved since (from the window, another process) is found on the next read.
+  if (cache.has(key)) return cache.get(key);
+  const v = store().get(site, field);
+  if (v !== undefined) cache.set(key, v);
+  return v;
 }
 
 /** Save (or replace) a site's login. Blank fields are left as they were,
@@ -209,6 +212,12 @@ export function forgetLogin(site: string): boolean {
 /** Whether a site has a username and a password saved. */
 export function hasLogin(site: string): boolean {
   return !!readLogin(site, "user") && !!readLogin(site, "password");
+}
+
+/** Whether a site has a login now, read past the cache: another process (the window) may have just saved it. */
+export function hasLoginNow(site: string): boolean {
+  for (const f of FIELDS) cache.delete(`${site}\0${f}`);
+  return hasLogin(site);
 }
 
 /** The ${…} names a saved login answers, for the agent. */

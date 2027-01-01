@@ -28,7 +28,7 @@ import { brandCss, markFavicon, wordmark } from "../brand.js";
 import { shareRoot } from "../share.js";
 import { compareSnapshots, keyOf, maskEmails, normLine, textDiff, type Snapshot, type StepChange } from "./compare.js";
 import { baselineDir, listJourneys, loadPicture, problemOf, readBaseline, readRuns, readSnapshots, type RunRecord } from "./journey-store.js";
-import { readFlagsIn, readJson, readMeta, readSteps, safeId, type StepRecord } from "./session.js";
+import { cutAtWord, readFlagsIn, readJson, readMeta, readSteps, safeId, type StepRecord } from "./session.js";
 import { journeyMeta } from "./spaces.js";
 import { pageName } from "./page-name.js";
 import { listProjects } from "./projects.js";
@@ -692,7 +692,7 @@ function pad(r: Box, s: Snapshot, others: Box[]): Box {
     time so nothing from an earlier page lingers in it. */
 export function buildFixShare(o: { root: string; outRoot: string; journey: string; before?: string; after?: string; name?: string; by?: string; notes?: boolean }): FixShare {
   const runs = fixRuns(o.root, o.outRoot, o.journey, o);
-  const name = o.name ?? `fix-${o.journey}`.slice(0, 64);
+  const name = o.name ?? cutAtWord(`fix-${o.journey}`, 64);
   if (!NAME.test(name)) throw new Error("the share's name must be kebab-case");
   const dir = path.join(shareRoot(o.outRoot), name);
   fs.rmSync(dir, { recursive: true, force: true });

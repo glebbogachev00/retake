@@ -557,7 +557,7 @@ export function serve(port: number) {
       server.close();
       server.closeAllConnections();
       const cli = entry("cli");
-      successor = spawn(cli.command, [...cli.args, "ui", "--port", String(port)], { stdio: "inherit", cwd: process.cwd(), env: process.env });
+      successor = spawn(cli.command, [...cli.args, "ui", "--port", String(port), "--foreground"], { stdio: "inherit", cwd: process.cwd(), env: process.env });
       successor.on("exit", (code) => process.exit(code ?? 0));
     },
   });

@@ -12,6 +12,7 @@ import path from "node:path";
 import { applyPageSetup, authState, dragPoints, gateOnApp, pageGeometry, resolvePoint, scrollPanel, runEvaluateSeed, runFileOrCommandSeed } from "./record.js";
 import type { Page, BrowserContext } from "playwright";
 import { waitForStep } from "./waiting.js";
+import { requireLogins } from "./login-preflight.js";
 import { expandEnv, signInAt, resolve, type Manifest, type Step, type Stub } from "./manifest.js";
 import { assessActionProof, proofMatches, snapshotActionProof, waitForActionProof } from "./action-proof.js";
 
@@ -76,7 +77,10 @@ export function actionFits(action: string, el: ElInfo): string | null {
 export async function dryRun(m: Manifest, manifestDir: string, log: (l: string) => void, opts: { seed?: boolean; outRoot?: string } = {}): Promise<DryResult> {
   if (m.app) return (await import("./drivers/native-dry.js")).dryNative(m, manifestDir, log, opts);
   // ${LOGIN_*} reads the login saved for this demo's own site.
-  signInAt(m.url.includes("${") ? (() => { try { return expandEnv(m.url); } catch { return m.url; } })() : m.url);
+  const signInUrl = (m.url.includes("${") ? (() => { try { return expandEnv(m.url); } catch { return m.url; } })() : m.url);
+  signInAt(signInUrl);
+  // A login it needs and nobody saved: stop now, with the window's form open, not after every step has timed out.
+  await requireLogins(m, manifestDir, signInUrl, authState(m, manifestDir).fresh);
   const q = resolve(m);
   const lines: string[] = [];
   let failures = 0;

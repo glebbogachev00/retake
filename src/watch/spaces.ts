@@ -74,7 +74,13 @@ export function journeyMeta(source: string): { url: string | null; changesData: 
   // What a data journey creates, by its exact text: `export const makes = ["Test entry"]`.
   let makes: string[] = [];
   const m = /export\s+const\s+makes\s*=\s*(\[[^\]]*\])/.exec(source);
-  if (m) { try { makes = (JSON.parse(m[1]) as unknown[]).filter((x): x is string => typeof x === "string" && x.trim().length > 0); } catch { /* not plain JSON: none */ } }
+  // Any quotes a person writes JavaScript with: ["a"], ['a'] or [`a`]. Single quotes used to read as none,
+  // and then every row the journey made counted as a change on the next run.
+  if (m) for (const q of m[1].matchAll(/(["'`])((?:\\.|(?!\1)[^\\])*)\1/g)) {
+    if (q[1] === "`" && q[2].includes("${")) continue;   // built at run time: only the run knows it
+    const v = q[2].replace(/\\(.)/g, "$1");
+    if (v.trim()) makes.push(v);
+  }
   return {
     url: str("url"), changesData: /export\s+const\s+changesData\s*=\s*true\b/.test(source),
     // Runs only when a person asks for it, by name or by its project: never nightly, never on a new version, never in `all`.

@@ -838,7 +838,7 @@ export function expandEnv(s: string): string {
     let v = process.env[k];
     const field = LOGIN_FIELDS[k as keyof typeof LOGIN_FIELDS];
     if ((v === undefined || v.trim() === "") && field && loginSite) v = readLogin(loginSite, field);
-    if ((v === undefined || v.trim() === "") && field) throw new Error(`manifest references \${${k}} but no login is saved${loginSite ? ` for ${loginSite}` : ""} — save one in the Retake window, or run \`retake login ${loginSite ?? "<url>"}\` (a demo account, never a real one)`);
+    if ((v === undefined || v.trim() === "") && field) throw new Error(`No login saved for ${loginSite ?? "this demo's site"}: save one in the Retake window (its "Sign in to ${loginSite ?? "<site>"}" form, a test account), then run this again. (The manifest uses \${${k}}.)`);
     // `APP_USER=` with nothing after it is the template, not a value — a blank
     // login that "succeeds" is worse than a loud stop.
     if (v === undefined || v.trim() === "") throw new Error(`manifest references \${${k}} but it is not set — add it to .env (a demo account, never a real one)`);
