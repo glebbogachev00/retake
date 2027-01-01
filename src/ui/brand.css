@@ -352,3 +352,29 @@ body .rt-top, body nav.subnav, body .rt-tabs:not([hidden]), body .rt-self { padd
 nav.subnav, .rt-tabs:not([hidden]) { position:relative; }
 .rt-top::after, nav.subnav::after, .rt-tabs:not([hidden])::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:1px; pointer-events:none;
   background:linear-gradient(90deg, transparent, var(--line-dark) 14%, var(--line-dark) 86%, transparent); }
+
+/* ---------- "Or ask your coding agent": one quiet line beside a main action (brand.js, retakeAsk) ----------
+   The same on every page. Never louder than the button it sits by: the page's small size, muted, the words to paste
+   in a fine box, Copy a plain underlined word. */
+.rt-ask { margin:16px 0 0; color:var(--muted); font:400 13px/1.75 var(--sans); overflow-wrap:anywhere; }
+/* The words in one whole box (never broken into pieces across lines), Copy always beside it: the two go together. The
+   words in the page's muted ink, on no fill, so the box is never heavier than the button it sits by. */
+.rt-ask .rt-ask-pair { display:inline-flex; align-items:center; gap:8px; max-width:100%; margin-top:4px; vertical-align:middle; }
+.rt-ask .rt-ask-words { flex:0 1 auto; min-width:0; padding:3px 8px; border:1px solid var(--line-dark); border-radius:5px; background:none; color:var(--muted); font:12px/1.6 var(--mono); text-align:left; text-wrap:balance; user-select:all; }
+.rt-ask .rt-ask-copy { flex:none; display:inline; min-height:0; margin:0; padding:2px 4px; border:0; background:none; color:var(--muted); font:600 13px/1.2 var(--sans); text-decoration:underline; text-decoration-color:var(--line-dark); text-underline-offset:3px; cursor:pointer; white-space:nowrap; }
+.rt-ask .rt-ask-copy:hover { color:var(--ink); text-decoration-color:currentColor; }
+.rt-ask .rt-ask-copy:focus-visible { outline:2px solid var(--amber-ink); outline-offset:2px; border-radius:3px; }
+
+/* ---------- the one more download: its line, how far, and Cancel (brand.js, retakeFetch) ---------- */
+.rt-fetch { max-width:46ch; }
+.rt-fetch-words { margin:0; text-wrap:pretty; }
+.rt-fetch-row { display:flex; align-items:center; gap:12px; margin-top:10px; }
+.rt-fetch-bar { position:relative; flex:1; max-width:240px; height:4px; border-radius:2px; background:var(--line-dark); overflow:hidden; }
+.rt-fetch-bar i { position:absolute; left:0; top:0; bottom:0; border-radius:2px; background:var(--ink); transition:width .6s ease; }
+.rt-fetch-n { min-width:4ch; color:var(--muted); font:500 12px/1 var(--mono); letter-spacing:.02em; white-space:nowrap; }
+.rt-fetch .rt-fetch-stop { margin-left:2px; padding:4px 2px; border:0; background:none; color:var(--muted); font:600 13px/1.2 var(--sans); text-decoration:underline; text-decoration-color:var(--line-dark); text-underline-offset:3px; cursor:pointer; }
+.rt-fetch .rt-fetch-stop:hover { color:var(--ink); }
+.rt-fetch .rt-fetch-stop:focus-visible { outline:2px solid var(--amber-ink); outline-offset:2px; border-radius:3px; }
+@media (prefers-reduced-motion: reduce) { .rt-fetch-bar i { transition:none; } }
+/* While a window opens on the download, its button waits, disabled: a move that cannot be made carries no ring. */
+.rt-btn.go:disabled { box-shadow:none; }

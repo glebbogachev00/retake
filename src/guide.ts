@@ -33,7 +33,7 @@ export type Area = {
 export const AREAS: Area[] = [
   {
     id: "watch", name: "Watch",
-    words: ["watch", "test", "testing", "tests", "check", "journey", "journeys", "flow", "flows", "qa", "regression", "broke", "broken", "spotted", "spot", "client page", "fix review", "replay", "nightly", "schedule", "invoicing", "invoice"],
+    words: ["watch", "test", "testing", "tests", "check", "journey", "journeys", "flow", "flows", "qa", "regression", "broke", "broken", "spotted", "spot", "client page", "fix review", "replay", "nightly", "schedule", "invoicing", "invoice", "how to start it", "start command"],
     what: "tests the app's key flows in a real browser, recorded to replay, and says what broke or reads unclear. For \"test / check my app\".",
     first: "`watch_suggest` with its address",
     next: "then `watch_write` with the person's picks; `watch` reruns them",
@@ -55,6 +55,7 @@ export const AREAS: Area[] = [
       wrong: [
         "It needs a sign-in: a form opens in the window. Type a test account there, never in chat, then say done.",
         "Nothing answers at the address: the app is not running. Your agent checks `ports`; starting your app needs your OK.",
+        "Retake doesn't know how to start it (Find out how): your agent finds the command in the app's folder and starts it once with `start_app`; Watch keeps it and starts the app before every later check.",
         "A test fails: it names the step (\"failed at step 2: Open Licences, no table\") with its picture and replay.",
       ],
     },

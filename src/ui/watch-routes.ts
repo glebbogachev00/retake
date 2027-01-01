@@ -92,7 +92,7 @@ import { startOffer } from "../appserver.js";
 import { foldCalls, readCalls } from "../activity-log.js";
 import { getItem, mediaPath } from "../approve/store.js";
 import { plainError } from "../plain-error.js";
-import { ONE_MORE_DOWNLOAD, browserPart } from "../browser-home.js";
+import { ONE_MORE_DOWNLOAD, browserPart, fetchProgress } from "../browser-home.js";
 
 /** Vandal's last run in a project, read off disk (its own module is a plug-in this one does not load). */
 const vandalRootOf = (out: string, project: string) => path.join(out, "vandal", project);
@@ -540,7 +540,9 @@ export function watchRoutes(deps: WatchDeps) {
       const firstRun = r.status === "unchanged" && !!last?.firstRun;
       // It failed before and passes again: since when.
       const fixed = r.status === "unchanged" || r.status === "changed" ? fixedOf(deps.root, n) : null;
-      return { name: n, title: r.title, short: shortOf(n), status: r.status, session: has ? last!.session : null, seconds: has ? Math.round(watchSeconds(last!.dir)) : 0, length: has ? Math.round(videoSeconds(last!.dir)) : 0, chapter: chapters.get(n) ?? null, reason, tryNext,
+      return { name: n, title: r.title, short: shortOf(n), status: r.status, session: has ? last!.session : null, // How long it took: one measurement, its recording's length, read by every number the window shows for it
+        // (its card, its row, "Took" on the run's plate, the time left in a run going now).
+        seconds: has ? Math.round(videoSeconds(last!.dir)) : 0, chapter: chapters.get(n) ?? null, reason, tryNext,
         at: has ? meta?.startedAt ?? last!.at : null, steps: steps.length, of, failAt, pic: has && r.status !== "skipped" ? journeyPic(last) : null,
         video, moment: video && momentMs != null ? Math.max(0, momentMs / 1000 - 1) : null, about, firstRun,
         mark: has && r.status !== "skipped" ? markOf(last, baseOf.get(n) ?? null) : null,
@@ -575,7 +577,8 @@ export function watchRoutes(deps: WatchDeps) {
       (x as typeof x & { lastGood?: Pic | null }).lastGood = pic ? { ...pic, boxes: [], mark: null, more: undefined } : null;
     }
     const order = run.map((x) => ({ name: x.name, href: x.status === "failed" || x.status === "changed" ? `/watch/j/${x.name}` : x.session ? `/watch/${x.session}` : `/watch/j/${x.name}`, loud: x.status === "failed" || x.status === "changed" }));
-    const seconds = run.reduce((a, x) => a + x.seconds, 0);
+    // How long the run takes to watch: each test's recording and the hold at each step's end ("About 2 minutes").
+    const seconds = Math.round(runNames.reduce((a, n) => { const d = lastOf.get(n)?.dir; return a + (d && fs.existsSync(path.join(d, "session.json")) ? watchSeconds(d) : 0); }, 0));
     // What happened, in one sentence; and one close-up of a difference, when one can be shown.
     const story = tellStory(rows.map((r) => ({ name: r.name, title: shortOf(r.name), status: r.status, last: lastOf.get(r.name) ?? null, baseline: baseOf.get(r.name) ?? null })),
       { root: deps.root, sessionDir: (r) => r.last?.dir && fs.existsSync(r.last.dir) ? r.last.dir : null, only });
@@ -1054,7 +1057,7 @@ export function watchRoutes(deps: WatchDeps) {
       const byRetake = (n: string) => { const s = saved.find((x) => x.journey === n || x.title.replace(TRIED_RE, "") === titleOf(n)); return s ? s.title.endsWith(TRIED_BY_RETAKE) : null; };
       // The first window a person tries a test in waits on one download: the line says so meanwhile.
       const fetching = open && !browserPart("full") ? ONE_MORE_DOWNLOAD : null;
-      return json(res, 200, { open, ...(fetching ? { fetching } : {}), now: open && tryingNow ? { name: tryingNow, title: titleOf(tryingNow), step } : null, tried: tried.map((n) => ({ name: n, title: titleOf(n), byRetake: open ? null : byRetake(n) })) });
+      return json(res, 200, { open, ...(fetching ? { fetching, progress: fetchProgress("full") } : {}), now: open && tryingNow ? { name: tryingNow, title: titleOf(tryingNow), step } : null, tried: tried.map((n) => ({ name: n, title: titleOf(n), byRetake: open ? null : byRetake(n) })) });
     }
     const mjr = /^\/api\/watch\/journeys\/([a-z0-9-]+)(\/accept|\/try)?$/.exec(p);
     if (mjr) {

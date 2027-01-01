@@ -135,6 +135,10 @@
   .pin.away { display:none !important; }
   /* The library's one dark button: make another demo. */
   .newdemo { width:calc(100% - 8px); margin:2px 4px 12px; }
+  /* The wizard open beside the library: New demo is the thing already chosen, and the wizard's Continue is the one move. */
+  .newdemo:disabled { box-shadow:none; }
+  /* A dialog open over the page: its own buttons are the move, so nothing behind it keeps the ring. */
+  body:has(.veil) .newdemo { box-shadow:none; }
   .under { display:flex; align-items:baseline; gap:8px; margin-top:16px; flex-wrap:wrap; }
   .vtitle { font-size:15px; font-weight:600; color:var(--ink); }
   .vmeta { font-size:13px; color:var(--muted); }
@@ -355,7 +359,8 @@
   .ob-label { display:block; margin:0 0 7px; color:var(--ink); font-size:13px; font-weight:600; }
   .ob-input, .ob-text { width:100%; border:1px solid var(--rule2); border-radius:14px; background:var(--panel); padding:15px 16px; font:inherit; outline:none; transition:border-color .12s, box-shadow .12s; }
   .ob-text { min-height:116px; resize:vertical; line-height:1.5; }
-  .ob-input:focus, .ob-text:focus { border-color:var(--ink); box-shadow:0 0 0 3px rgba(232,176,75,.28); }
+  /* A field being typed in: an ink edge, never amber: amber is the one move's ring (Continue). */
+  .ob-input:focus, .ob-text:focus { border-color:var(--ink); box-shadow:0 0 0 3px color-mix(in srgb, var(--ink) 10%, transparent); }
   .ob-input::placeholder, .ob-text::placeholder { color:var(--muted); opacity:.78; }
   .ob-error { min-height:22px; margin:7px 2px 0; color:var(--bad); font-size:12.5px; }
   .ob-actions { display:flex; gap:10px; margin-top:14px; }
@@ -429,11 +434,9 @@
   .ob-operator-question button, .ob-retry { min-height:42px; border:1px solid var(--ink); border-radius:11px; padding:0 15px; color:var(--on-ink); background:var(--ink); font-weight:600; cursor:pointer; }
   .ob-operator-question button.secondary { color:var(--ink); background:var(--panel); }
   .ob-operator-result { margin-top:18px; }
-  .ob-next { margin:18px auto 0; max-width:520px; color:var(--muted); font-size:13px; line-height:1.6; }
-  .ob-agentway { text-align:center; }
+  /* The agent's way in (brand.css .rt-ask): centred under the card, as wide as the card's words. */
+  .ob-agentway .rt-ask, .ob-success .rt-ask { margin:18px auto 0; max-width:520px; text-align:center; }
   .ob-agentway[hidden] { display:none; }
-  .ob-next code { display:inline-block; margin-top:4px; padding:3px 8px; border-radius:7px; background:var(--panel); border:1px solid var(--rule); color:var(--ink); font:12.5px ui-monospace,Menlo,monospace; }
-  .ob-copy { border:1px solid var(--rule2); border-radius:8px; background:var(--panel); padding:3px 9px; font:inherit; font-size:12px; cursor:pointer; }
   .ob-operator-result.bad { color:var(--bad); }
   @media (max-width:700px) {
     .wrap.onboarding-only { padding:14px 12px 36px; }
@@ -443,7 +446,9 @@
     .ob-lead { margin-bottom:20px; }
     .voice-grid { grid-template-columns:1fr; }
     .voice-card { min-height:0; padding:14px; }
-    .ob-actions { position:sticky; bottom:0; padding:10px 0 4px; background:var(--card); }
+    /* Back and Continue come after the step's words, never held over them: a bar that stayed at the foot covered
+       the card's text while it scrolled under it. */
+    .ob-actions { position:static; margin-top:18px; }
   }
   /* The routine panel. These settings decided what every recording looked and
      sounded like while living only in a JSON file and an agent's tool call —
@@ -723,8 +728,8 @@
           <button class="primary" id="onboard-submit" type="button" style="display:none">Make first draft</button>
         </div>
       </div>
-      <!-- The other way in: the same first demo, asked of the person's own coding agent. Step 1 only. -->
-      <p class="ob-next ob-agentway" id="ob-agentway">Or ask your coding agent: <code data-agent-ask>Record a demo of my app with Retake.</code> <button type="button" class="ob-copy" data-copy-agent>Copy</button></p>
+      <!-- The other way in: the same demo, asked of the person's own coding agent (brand.js, retakeAsk). Step 1 only. -->
+      <div class="ob-agentway" id="ob-agentway"></div>
     </section>
     </div>
     <aside class="lib" id="lib" style="display:none">
@@ -850,18 +855,18 @@ function syncOnboarding() {
   if (onboardingStep === 4) onboardingState.consent = consent.checked;
   saveOnboarding();
 }
-// "Or ask your coding agent": the line copies itself, or says how when the clipboard is refused.
-document.querySelector('[data-copy-agent]')?.addEventListener('click', async (e) => {
-  const btn = e.currentTarget;
-  try { await navigator.clipboard.writeText(document.querySelector('[data-agent-ask]').textContent); btn.textContent = 'Copied'; }
-  catch { btn.textContent = 'Select and copy it'; }
-});
+// "Or ask your coding agent" (brand.js, retakeAsk): the same demo, with the address once one is typed.
+$('ob-agentway').innerHTML = retakeAsk.html(retakeAsk.say.demo(''));
+// The card is drawn afresh for each new demo, so the line listens on the page, not on one copy of the field.
+const askDemo = () => retakeAsk.set($('ob-agentway').querySelector('.rt-ask'), retakeAsk.say.demo($('onboard-url') ? $('onboard-url').value : ''));
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'onboard-url') askDemo(); });
 function renderOnboarding() {
   document.querySelectorAll('.ob-step').forEach((el) => el.classList.toggle('on', Number(el.dataset.step) === onboardingStep));
   document.querySelectorAll('.ob-progress i').forEach((el, i) => el.classList.toggle('on', i + 1 === onboardingStep));
   document.querySelector('.ob-progress').setAttribute('aria-label', `Step ${onboardingStep} of 5`);
   document.querySelector('.ob-progress span').textContent = `Step ${onboardingStep} of 5`;
   $('ob-agentway').hidden = onboardingStep !== 1;
+  askDemo();
   $('onboard-back').style.display = onboardingStep > 1 ? '' : 'none';
   // Another demo, from the library: a way back to it where Back is not.
   $('onboard-cancel').style.display = demos.length && onboardingStep === 1 ? '' : 'none';
@@ -1075,12 +1080,7 @@ function finishOnboardingOperator(data) {
   if (ok) {
     localStorage.removeItem(ONBOARD_KEY);
     sessionStorage.removeItem(ONBOARD_SIGNED_KEY);
-    card.innerHTML = `<div class="ob-success" data-operator-done><div class="ob-icon" aria-hidden="true">✓</div><h2>Your first draft is ready</h2><p class="ob-lead">${esc(data.summary || 'Open it from the library.')}</p><button class="ob-retry" type="button" data-open-first>Open first draft</button>${onboardingState.voice && onboardingState.voice !== 'silent' ? `<p class="ob-next">To add a voiceover, tell your coding agent: <code data-next-ask>Add a voiceover to my Retake demo “${esc(data.demo)}”, using the voice in my Retake routine.</code> <button type="button" class="ob-copy" data-copy-next>Copy</button></p>` : ''}</div>`;
-    const copyNext = card.querySelector('[data-copy-next]');
-    if (copyNext) copyNext.onclick = async () => {
-      try { await navigator.clipboard.writeText(card.querySelector('[data-next-ask]').textContent); copyNext.textContent = 'Copied'; }
-      catch { copyNext.textContent = 'Select and copy it'; }
-    };
+    card.innerHTML = `<div class="ob-success" data-operator-done><div class="ob-icon" aria-hidden="true">✓</div><h2>Your first draft is ready</h2><p class="ob-lead">${esc(data.summary || 'Open it from the library.')}</p><button class="ob-retry" type="button" data-open-first>Open first draft</button>${onboardingState.voice && onboardingState.voice !== 'silent' ? retakeAsk.html(`Add a voiceover to my Retake demo “${data.demo}”, using the voice in my Retake routine.`, { lead: 'To add a voiceover, tell your coding agent:' }) : ''}</div>`;
     card.querySelector('[data-open-first]').onclick = async () => {
       onboardingSubmitted = false;
       creating = false;
@@ -1621,6 +1621,8 @@ async function pin(name) {
   else if (t.brisk) { stateEl.className = 'vstate part'; stateEl.textContent = 'Brisk take'; stateEl.title = 'All the steps, none of the pacing. For iterating, not for keeping.'; }
   else if (t.partial) { stateEl.className = 'vstate part'; stateEl.textContent = 'Partial'; stateEl.title = t.partial; }
   else { stateEl.className = 'vstate done'; stateEl.textContent = 'Recording complete'; stateEl.title = 'The take is sound: every step passed and the artifacts check out.'; }
+  delete stateEl.dataset.was;
+  lastTakeLabel();
   $('vidMeta').textContent = `${(t.duration - t.trimBefore).toFixed(0)}s · ${t.ok ? 'all steps passed' : failed ? `stopped at step ${failed.index}: ${failed.summary}` : 'some steps failed'}${d.facts ? ` · ${d.facts.width}×${d.facts.height}` : ''}`;
   $('vidMeta').title = failed?.screen ? 'On screen at that moment: ' + failed.screen : '';
   $('vidDl').href = `/out/${name}/demo.mp4${q}`; $('vidDl').setAttribute('download', name + '.mp4');
@@ -1777,6 +1779,14 @@ const PHASE_SHORT = {
   sweeping: 'sweeping', verifying: 'verifying', sensing: 'sensing',
 };
 const RUNNING = new Map();
+/** While the demo on screen records again, what is under it is its last take: said so, never "Recording complete"
+    beside "recording, step 2 of 5". Its own words come back when the new take lands. */
+function lastTakeLabel() {
+  const st = $('vidState');
+  if (!st || !current) return;
+  if (RUNNING.has(current)) { if (!st.dataset.was) { st.dataset.was = st.textContent; st.dataset.wasTitle = st.title; st.dataset.wasClass = st.className; } st.className = 'vstate'; st.textContent = 'Last take'; st.title = 'A new take is recording now. This is the one before it.'; }
+  else if (st.dataset.was) { st.textContent = st.dataset.was; st.title = st.dataset.wasTitle || ''; st.className = st.dataset.wasClass || 'vstate'; delete st.dataset.was; }
+}
 
 async function drawDemos() {
   try { demos = await api('/api/demos'); } catch { return; }
@@ -1789,6 +1799,10 @@ async function drawDemos() {
   $('lib').style.display = has ? '' : 'none';
   // While the wizard is open, it is the thing already chosen.
   $('newDemo').disabled = creating && has;
+  // The one move, ringed: New demo only while nothing records. While a demo is recording, the move is to watch it,
+  // there in the panel above: the ring goes from New demo.
+  $('newDemo').classList.toggle('calm', RUNNING.size > 0);
+  lastTakeLabel();
   document.querySelector('.wrap').classList.toggle('onboarding-only', !has);
   document.body.classList.toggle('rail', has);
   document.body.classList.toggle('first-run', !has);
@@ -2152,7 +2166,7 @@ function askLogin(r) {
       </div>
       <p style="margin:14px 0 0;font-size:13px"><span data-code-wrap><button type="button" class="linkish" data-code>It asks for a code</button> · </span><button type="button" class="linkish" data-hand>Sign in by hand instead</button></p>
     </form>
-    <p id="loginFetch" style="margin-bottom:0" hidden></p>
+    <div id="loginFetch" hidden></div>
     <div id="loginHand" hidden>
       <p>A browser window opened at <b>${esc(r.site)}</b>. Sign in there — codes, SSO, anything it asks. When you can see the signed-in app, press Done.</p>
       <div class="row" style="margin-top:16px">
@@ -2170,13 +2184,27 @@ function askLogin(r) {
     say('Opening a browser…');
     // The first window waits on its one download: said while it comes, in place of the form.
     const b = await api('/api/browser').catch(() => null);
-    // What happens next, said while it waits: a window opens at the site, and the person signs in there.
-    if (b && b.note) { say('Getting the browser ready…'); $q('[data-why]').textContent = `Next, a browser window opens at ${r.site} for you to sign in.`; $q('#loginForm').hidden = true; $q('#loginFetch').hidden = false; $q('#loginFetch').textContent = b.note; }
+    // What happens next, said while it waits: a window opens at the site, and the person signs in there. How far
+    // the download is follows under it, with Cancel.
+    let poll = null, stopped = null;
+    if (b && b.note) {
+      say('Getting the browser ready…'); $q('[data-why]').textContent = `Next, a browser window opens at ${r.site} for you to sign in.`; $q('#loginForm').hidden = true;
+      const f = $q('#loginFetch'); f.hidden = false; f.innerHTML = retakeFetch.html(b.note, b.progress);
+      f.addEventListener('retake:fetch-stopped', (ev) => { stopped = ev.detail.said; }, { once: true });
+      poll = setInterval(async () => { const x = await api('/api/browser').catch(() => null); if (x) retakeFetch.update(f.querySelector('.rt-fetch'), x.progress); }, 1000);
+    }
     try {
       await api(`/api/logins/${r.id}/by-hand`, { method: 'POST', body: '{}' });
+      clearInterval(poll);
       $q('#loginFetch').hidden = true; $q('#loginForm').hidden = true; $q('[data-why]').hidden = true; $q('#loginHand').hidden = false; say(`Sign in to ${r.site}`);
       $q('[data-keep]').focus();
-    } catch (err) { $q('#loginFetch').hidden = true; $q('#loginForm').hidden = false; $q('[data-why]').textContent = whyLine; say('Could not open a browser: ' + err.message); }
+    } catch (err) {
+      clearInterval(poll);
+      $q('#loginFetch').hidden = true; $q('#loginForm').hidden = false;
+      // Stopped by the person: the form again, and the line says the download comes next time. Never "could not".
+      if (stopped || /^Stopped\./.test(err.message)) { $q('[data-why]').textContent = stopped || err.message; say(`Sign in to ${r.site}`); }
+      else { $q('[data-why]').textContent = whyLine; say('Could not open a browser: ' + err.message); }
+    }
   };
   $q('[data-hand-cancel]').onclick = async () => {
     await api(`/api/logins/${r.id}/cancel`, { method: 'POST', body: '{}' }).catch(() => {});

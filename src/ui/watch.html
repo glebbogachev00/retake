@@ -578,9 +578,7 @@
   .add { max-width:600px; margin:18vh auto 0; padding:0 24px 96px; }
   .add .display { margin:0 0 10px; }
   .add p.sub { margin:0 0 22px; color:var(--muted); }
-  .add p.agentway { margin:28px auto 0; max-width:600px; color:var(--muted); font-size:var(--small); line-height:1.7; }
-  .add p.agentway code { display:inline-block; max-width:100%; margin-top:4px; padding:3px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); font:12.5px var(--mono, ui-monospace, Menlo, monospace); }
-  .add p.agentway .rt-quiet { padding:2px 4px; font-size:inherit; }
+  .add .rt-ask { margin:28px auto 0; max-width:600px; }
   .add form { display:flex; gap:10px; }
   /* The sign-in form is a column: each field the width of the form, so a whole e-mail address shows. */
   .add form.fields { display:grid; max-width:520px; }
@@ -964,7 +962,7 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
   .add { width:min(820px, calc(100% - 2 * var(--col-gap))); }
   .add > *, .add > .display, .add > p.sub, .add.vlink > .rt-label { margin-left:auto; margin-right:auto; }
   .add > p.sub, .fhead .kind, .col > .head .check { text-wrap:balance; }
-  .add > .rt-label, .add > .display, .add > p.sub { text-align:center; }
+  .add > .rt-label, .add > .display, .add > p.sub, .add > .rt-ask { text-align:center; }
   /* the list of what is worth watching, and the line under a wait, sit in the same centred column as the title */
   .add > ul.picks, .add > .small { margin-left:auto; margin-right:auto; }
   .add > #waitwho { text-align:center; text-wrap:balance; }
@@ -1439,7 +1437,7 @@ const whenShort = iso => !iso ? '' : daysAgo(iso) === 0 ? hm(iso) : daysAgo(iso)
 /** A session's start, from its folder name (…-YYYYMMDD-HHMM). */
 const sessionAt = sid => { const m = /-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(sid || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).toISOString() : null; };
 const clockOf = s => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
-const lenWords = s => { if (!s) return ''; const m = Math.floor(s / 60), r = Math.round(s % 60); return m ? `${m} min${r ? ` ${r} s` : ''}` : `${r} s`; };
+const lenWords = s => { if (!s) return ''; s = Math.round(s); const m = Math.floor(s / 60), r = s % 60; return m ? `${m} min${r ? ` ${r} s` : ''}` : `${r} s`; };
 /** The newest start among a run's tests, and the span it ran over when that was one day. */
 function runSpan(R, startedAt) {
   const at = R.map(x => x.at).filter(Boolean).sort();
@@ -1663,7 +1661,7 @@ function homeParts() {
     // How it went, with its real specs: the result, how long it took, how many steps.
     const nSteps = x.of || x.steps;
     // How long it is: the run's own video, the same clock Watch the run plays it on (not the time to watch it, holds and all).
-    const specs = [lenWords(x.length || x.seconds), nSteps ? `${nSteps} step${nSteps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
+    const specs = [lenWords(x.seconds), nSteps ? `${nSteps} step${nSteps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
     // Stopped by an outage before it could start: the test is fine, its frame is blank. It says so, with no blank picture.
     const down = !now && !wait && stoppedByOutage;
     const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(lastTime)}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : down ? `<span class="s">Not checked: ${esc(downWhy(J))}</span>` : statusOf(x, seen, '', !!nSteps);
@@ -1907,7 +1905,6 @@ window.retakeScreen = Object.freeze({
    plate, which says the run's numbers in one look. The time is said once, on the plate. */
 function dressHome(P) {
   const screen = app, s = screenState(P);
-  const took = (sec) => sec < 60 ? `${Math.round(sec)} s` : `${Math.floor(sec / 60)} min${sec % 60 >= 1 ? ` ${Math.round(sec % 60)} s` : ''}`;
   const el = (tag, cls, html) => { const e = document.createElement(tag); e.className = cls; if (html != null) e.innerHTML = html; return e; };
   // What the last drawing added goes first: the screen's own markup is what the next one starts from.
   screen.querySelectorAll('.rt-stamp, .rt-plate, .rt-checking, .verdict-name, .verdict-line').forEach((e) => e.remove());
@@ -2050,7 +2047,7 @@ function dressHome(P) {
       row++;
       names.appendChild(nm);
     });
-    const foot = el('div', 'rt-plate-foot', going ? '' : [secs ? `Took ${esc(took(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · '));
+    const foot = el('div', 'rt-plate-foot', going ? '' : [secs ? `Took ${esc(lenWords(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · '));
     plate.append(band, read, bar);
     if (row) plate.appendChild(names);
     if (foot.textContent) plate.appendChild(foot);
@@ -2174,13 +2171,15 @@ function homeCard(J, R, S, seen, word) {
     const O = J.outage, st = O.start || {}, app = J.appName || 'the app';
     // While a run goes (its app being started, then each test): the sentence stays, the run's own line says the rest.
     if (J.checking || J.starting || HS.starting) return `<section class="card loud" data-part="card"><p class="ct">${esc(O.broke)}</p><p class="said" id="said"></p></section>`;
-    let cw, btns;
+    let cw, btns, ask = '';
     if (st.can && st.known && st.failed) {
       cw = `Retake tried to start it, but ${st.failed.why || 'it did not start'}.`;
       btns = checkAgainBtn(J, 'rt-btn go', 'Try starting it again') + (st.failed.log ? '<button class="rt-quiet" type="button" id="startlog" aria-expanded="false">See its log</button>' : '');
     } else if (st.can && !st.known) {
       cw = `Retake doesn’t know how to start ${app} yet.`;
       btns = `<button class="rt-btn go" type="button" id="findhow">Find out how</button>`;
+      // The other way in: the person's coding agent finds how it starts and tells Retake (start_app keeps it).
+      ask = retakeAsk.html(retakeAsk.say.start(app, st.dir ? st.dir.replace(/^\/Users\/[^/]+/, '~') : ''), { id: 'askstart' });
     } else if (st.can) {
       cw = 'Retake starts it before checking, and stops it after.';
       btns = checkAgainBtn(J, 'rt-btn go', 'Start it and check');
@@ -2189,7 +2188,7 @@ function homeCard(J, R, S, seen, word) {
       btns = checkAgainBtn(J, 'rt-btn go');
     }
     return `<section class="card loud down" data-part="card"><p class="ct">${esc(O.broke)}</p><p class="cw" id="downline">${esc(cw)}</p>
-      <div class="btns" id="downbtns">${btns}</div><p class="said" id="said"></p><div id="more"></div></section>`;
+      <div class="btns" id="downbtns">${btns}</div><p class="said" id="said"></p><div id="more"></div>${ask}</section>`;
   }
   if (S.broke.length) {
     const i = R.findIndex(x => x.name === S.broke[0]), x = R[i] || {};
@@ -2289,13 +2288,16 @@ function findHow(J) {
   if (line) line.textContent = `Where is ${app}’s code? Retake looks in its folder for how it starts.`;
   more.innerHTML = `<form class="how" id="howf"><div class="howrow"><input id="howdir" type="text" spellcheck="false" autocomplete="off" placeholder="~/Documents/${esc(app.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}" aria-label="The folder ${esc(app)}’s code is in" value="${esc(st.dir || '')}"><button class="rt-quiet" type="button" id="howpick">Choose…</button></div><div class="btns"><button class="rt-btn go" type="submit" id="howlook">Look in it</button><button class="rt-quiet" type="button" id="howcancel">Cancel</button></div><p class="err" id="howerr"></p></form>`;
   const $ = s => document.getElementById(s), dir = $('howdir'), err = $('howerr');
+  // The agent's line follows the folder as it is typed or chosen.
+  const askFolder = () => retakeAsk.set($('askstart'), retakeAsk.say.start(app, dir.value.trim().replace(/^\/Users\/[^/]+/, '~')));
+  dir.addEventListener('input', askFolder); askFolder();
   const back = () => { holdHome = false; lastHtml = null; drawHome(); };
   $('howcancel').onclick = back;
   $('howpick').onclick = async () => {
     const b = $('howpick'); b.disabled = true;
     const r = await api('/api/watch/start/choose', {}).catch(() => null);
     b.disabled = false;
-    if (r && r.dir) { dir.value = r.dir; $('howf').requestSubmit(); } else dir.focus();
+    if (r && r.dir) { dir.value = r.dir; askFolder(); $('howf').requestSubmit(); } else dir.focus();
   };
   $('howf').onsubmit = async e => {
     e.preventDefault();
@@ -2305,6 +2307,8 @@ function findHow(J) {
     $('howlook').disabled = false;
     if (!r || r.error) { err.textContent = (r && r.error) || 'Retake couldn’t look in that folder.'; return; }
     if (line) line.textContent = `Found it, in ${app}’s own scripts. Retake keeps it, and starts ${app} this way before every check.`;
+    // Found: nothing left to ask an agent.
+    $('askstart')?.remove();
     more.innerHTML = `<div class="how found"><p class="howcmd"><code>${esc(r.command)}</code> <span class="small">in ${esc(r.dir.replace(/^\/Users\/[^/]+/, '~'))}</span></p><div class="btns"><button class="rt-btn go" type="button" id="howstart">Start it</button><button class="rt-quiet" type="button" id="howother">Another folder</button></div><p class="err" id="howerr"></p></div>`;
     $('howother').onclick = () => findHow(J);
     $('howstart').onclick = async () => {
@@ -2513,17 +2517,27 @@ function markLayer(stage, media) {
   /** A point of the frame (shares) on the screen, through the camera. */
   const at = (x, y) => { const f = frame(); return [(f.x + x * f.w) * cam.k + cam.tx, (f.y + y * f.h) * cam.k + cam.ty]; };
   const rect = b => { const [x0, y0] = at(b.x, b.y), [x1, y1] = at(b.x + b.width, b.y + b.height); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
-  /** Point the camera at a part of the frame (shares), at a zoom; never past the picture's edges. */
+  /** Point the camera at a part of the frame (shares), at a zoom; never past the picture's edges. Held to the
+      picture, not to the stage: a picture that is still narrower (or shorter) than the stage once zoomed stays whole
+      that way, so a phone's tall recording never loses its left edge; one that is wider always fills it. */
   const look = (cx, cy, k) => {
     const W = stage.clientWidth, H = stage.clientHeight, f = frame();
     k = Math.max(1, k);
     const px = f.x + cx * f.w, py = f.y + cy * f.h;
-    const tx = Math.min(0, Math.max(W - W * k, W / 2 - px * k)), ty = Math.min(0, Math.max(H - H * k, H / 2 - py * k));
+    const held = (lo, len, S, want) => { const a = -lo * k, b = S - (lo + len) * k; return Math.min(Math.max(a, b), Math.max(Math.min(a, b), want)); };
+    const tx = held(f.x, f.w, W, W / 2 - px * k), ty = held(f.y, f.h, H, H / 2 - py * k);
     cam = { k, tx, ty };
     media.style.transformOrigin = '0 0';
     media.style.transform = k === 1 ? '' : `translate(${tx}px, ${ty}px) scale(${k})`;
     if (coverEl) { coverEl.style.transformOrigin = '0 0'; coverEl.style.transform = media.style.transform; }
     stage.classList.toggle('mk-zoomed', k > 1);
+  };
+  /** Where the camera looks for a press on a phone: a little in (1.35×) on what it pressed, less when that is wide, so
+      the thing pressed always fits whole with room round it; on the press itself when it has no box. */
+  const pressView = (a) => {
+    const W = stage.clientWidth, H = stage.clientHeight, f = frame(), b = a && a.box && a.box.width > 0 && a.box.height > 0 ? a.box : null;
+    if (!b) return [a ? a.x : 0.5, a ? a.y : 0.3, 1.35];
+    return [b.x + b.width / 2, b.y + b.height / 2, Math.max(1, Math.min(1.35, (W * 0.84) / (b.width * f.w), (H * 0.8) / (b.height * f.h)))];
   };
   let coverEl = null, sampler = null;
   const clearMarks = () => { L.querySelectorAll('.mk-box, .mk-dim, .mk-say').forEach(e => e.remove()); (stage.parentElement || stage).querySelectorAll('.mk-foot').forEach(e => e.remove()); };
@@ -2610,7 +2624,12 @@ function markLayer(stage, media) {
         screen without it covers the video, and never moves: there is never a second arrow on the footage. */
     press(a, o = {}) {
       // A press already well inside the frame moves nothing: the camera does not chase every click.
-      if (narrow()) { const W = stage.clientWidth, H = stage.clientHeight, [px, py] = at(a.x, a.y); if (cam.k !== 1.35 || px < W * 0.2 || px > W * 0.8 || py < H * 0.2 || py > H * 0.8) look(a.x, a.y, 1.35); }
+      // The whole press in view: the camera goes to it when any of what it pressed would be cut off.
+      if (narrow()) {
+        const W = stage.clientWidth, H = stage.clientHeight, v = pressView(a), [px, py] = at(a.x, a.y), r = a.box && a.box.width > 0 ? rect(a.box) : null;
+        const cut = r ? r.x < 8 || r.y < 8 || r.x + r.w > W - 8 || r.y + r.h > H - 8 : false;
+        if (Math.abs(cam.k - v[2]) > 0.01 || cut || px < W * 0.2 || px > W * 0.8 || py < H * 0.2 || py > H * 0.8) look(...v);
+      }
       const t = moTok = MO.begin({ keep: true });
       unmark();
       fit();
@@ -2715,7 +2734,7 @@ function markLayer(stage, media) {
         show (else the top of the page), so nothing pans before the video plays. */
     follow(first) {
       stage.classList.add('mk-instant');
-      if (narrow()) look(first ? first.x : 0.5, first ? first.y : 0.3, 1.35); else look(0.5, 0.5, 1);
+      if (narrow()) look(...pressView(first)); else look(0.5, 0.5, 1);
       void media.offsetWidth;
       requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove('mk-instant')));
     },
@@ -3098,7 +3117,7 @@ async function testsPage() {
     h += g.items.map(([x, i]) => {
       const [m, mc] = markOf(x);
       const href = x.session && x.status !== 'skipped' ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
-      return `<a class="rt-frame${mc ? ' ' + mc : ''}" href="${href}" title="${esc(fullLine(x, S))}"><span class="rt-pic">${pv(x.pic) || tile(x.session ? 'night' : 'try')}</span><span class="rt-name">${esc(x.short || x.title)}</span><span class="rt-specs"><span class="${mc}">${m} ${i === cur ? 'Watching' : statusOf(x, seen).replace(/<[^>]+>/g, '')}</span>${x.length || x.seconds ? `<span class="u">${esc(lenWords(x.length || x.seconds))}</span>` : ''}</span></a>`;
+      return `<a class="rt-frame${mc ? ' ' + mc : ''}" href="${href}" title="${esc(fullLine(x, S))}"><span class="rt-pic">${pv(x.pic) || tile(x.session ? 'night' : 'try')}</span><span class="rt-name">${esc(x.short || x.title)}</span><span class="rt-specs"><span class="${mc}">${m} ${i === cur ? 'Watching' : statusOf(x, seen).replace(/<[^>]+>/g, '')}</span>${x.seconds ? `<span class="u">${esc(lenWords(x.seconds))}</span>` : ''}</span></a>`;
     }).join('') + '</div></section>';
   }
   paint(h + '</div>');
@@ -3495,14 +3514,11 @@ async function addApp() {
       <p class="sub">The app’s address. Retake looks around it and suggests what to watch.</p>
       <form id="f"><input id="u" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="app.example.com" aria-label="The app’s address"><button class="rt-btn go" type="submit">Look around</button></form>
       <p class="err" id="err"></p>
-      ${J.journeys.length ? '' : `<p class="agentway">Or ask your coding agent: <code id="askline">Test my app with Retake.</code> <button class="rt-quiet" type="button" id="askcopy">Copy</button></p>`}
+      ${retakeAsk.html(retakeAsk.say.test(given || ''), { id: 'askapp' })}
     </section>`;
-  // The other way in, on the first run only: the same start, asked of the person's own coding agent.
-  document.getElementById('askcopy')?.addEventListener('click', async (e) => {
-    try { await navigator.clipboard.writeText(document.getElementById('askline').textContent); e.currentTarget.textContent = 'Copied'; }
-    catch { e.currentTarget.textContent = 'Select and copy it'; }
-  });
+  // The other way in: the same start, asked of the person's own coding agent, with the address as it is typed.
   const u = document.getElementById('u');
+  u.addEventListener('input', () => retakeAsk.set(document.getElementById('askapp'), retakeAsk.say.test(u.value)));
   u.focus();
   const form = document.getElementById('f');
   form.onsubmit = async e => {
@@ -3844,15 +3860,20 @@ const TRY_WAIT = ['Opening a browser', 'Getting the test ready', 'Signing you in
 function followTry(out, btn) {
   const quote = t => '“' + t + '”';
   const t0 = Date.now();
-  let waiting = true, fetched = 0;
+  let waiting = true, fetched = 0, stopped = null;
   const plain = text => { if (waiting) { clearTimeout(waitTimer); out.classList.remove('wait'); waiting = false; } out.textContent = text; };
+  // Cancel on the download's line: the test does not open this time, and the line says the download comes next time.
+  out.addEventListener('retake:fetch-stopped', (ev) => { stopped = ev.detail.said; }, { once: true });
   const tick = async () => {
     if (!out.isConnected) { clearTimeout(waitTimer); return; }
     const s = await api('/api/watch/try').catch(() => null);
     if (s && s.open) {
       // The first time, the browser it opens is still downloading: that line, instead of the typing.
-      if (s.fetching && waiting) {
-        clearTimeout(waitTimer); out.classList.remove('wait'); out.textContent = s.fetching; fetched = Date.now();
+      if (s.fetching && waiting && !stopped) {
+        // The line once, with how far it is and Cancel; each second after, only how far.
+        const f = out.querySelector('.rt-fetch');
+        if (f) { retakeFetch.update(f, s.progress); setTimeout(tick, 1000); return; }
+        clearTimeout(waitTimer); out.classList.remove('wait'); out.innerHTML = retakeFetch.html(s.fetching, s.progress); fetched = Date.now();
         // No wider than the sentence it sits under.
         out.style.maxWidth = '560px'; out.style.textWrap = 'balance';
         if (getComputedStyle(out).textAlign === 'center') out.style.marginInline = 'auto';
@@ -3866,6 +3887,7 @@ function followTry(out, btn) {
     }
     btn.disabled = false;
     const t = s && s.tried ? s.tried.map(x => quote(x.title)) : [];
+    if (stopped) { plain(stopped); return; }
     if (waiting && s && !s.open) { plain('The test stopped before its first step.'); return; }
     // Only what the person did is "you tried": a test with nothing to press or type, Retake did by itself.
     const and = xs => xs.length === 1 ? xs[0] : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];

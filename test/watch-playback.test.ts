@@ -37,7 +37,7 @@ test.before(async () => {
 test.after(() => browser.close());
 
 /** The window on a made-up answer: J for the project, `sessions` by id, `activity` for Activity. */
-async function windowOn(J: unknown, o: { sessions?: Record<string, unknown>; activity?: unknown; width?: number } = {}) {
+async function windowOn(J: unknown, o: { sessions?: Record<string, unknown>; activity?: unknown; width?: number; video?: string } = {}) {
   const files: Record<string, [string, string | Buffer]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")],
     "/cursor-arrow.png": ["image/png", fs.readFileSync(path.join(import.meta.dirname, "..", "assets", "cursor-arrow.png"))] };
   const ctx = await browser.newContext({ viewport: { width: o.width ?? 1440, height: o.width && o.width < 600 ? 844 : 900 } });
@@ -50,7 +50,7 @@ async function windowOn(J: unknown, o: { sessions?: Record<string, unknown>; act
   await pg.route("http://p.test/**", (route: Route) => {
     const u = new URL(route.request().url());
     if (files[u.pathname]) return route.fulfill({ contentType: files[u.pathname][0], body: files[u.pathname][1] });
-    if (u.pathname.endsWith(".webm")) return route.fulfill({ contentType: "video/webm", body: fs.readFileSync(VIDEO) });
+    if (u.pathname.endsWith(".webm")) return route.fulfill({ contentType: "video/webm", body: fs.readFileSync(o.video ?? VIDEO) });
     if (u.pathname.startsWith("/watch-files/")) return route.fulfill({ contentType: "image/png", body: PNG });
     if (u.pathname.startsWith("/watch")) return route.fulfill({ contentType: "text/html", body: read("watch.html").replace("</head>", `<script>window.__retakeToken="t"</script></head>`) });
     if (route.request().method() === "POST") { posts.push(u.pathname); return route.fulfill({ contentType: "application/json", body: "{}" }); }
@@ -556,4 +556,42 @@ test("on a phone the camera starts where the first press will be, set at once: n
   await w.pg.waitForTimeout(700);
   assert.equal(await w.pg.$eval("#vid", (e) => (e as HTMLElement).style.transform), first, "no pan before the first press");
   await w.close();
+});
+
+test("on a phone the zoom on a press keeps the whole press in view: a tall recording keeps its left edge, a wide field fits whole", { timeout: 60_000 }, async () => {
+  // A phone's recording: taller than the stage's shape, so it sits narrower than the stage, with room either side.
+  const tall = path.join(path.dirname(VIDEO), "tall.webm");
+  const r = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=6:size=200x420:rate=25", "-c:v", "libvpx", "-b:v", "200k", tall]);
+  assert.equal(r.status, 0, String(r.stderr));
+  const at = (x: number, box?: { x: number; y: number; width: number; height: number }) => [
+    { n: 1, intent: "Open", result: "pass", note: "", t: 0, tEnd: 800 },
+    { n: 2, intent: "Press", result: "pass", note: "", t: 1000, tEnd: 5500, acts: [{ kind: "click", x, y: 0.5, url: "http://x/", t: 1200, ...(box ? { box } : {}) }] },
+  ];
+  /** Where the picture and the stage are on the screen, through the camera as it is now. */
+  const edges = (pg: Page) => pg.evaluate(`(() => { const v = document.getElementById("vid"), s = document.getElementById("stage").getBoundingClientRect();
+    const k = Math.min(s.width / v.videoWidth, s.height / v.videoHeight), fx = (s.width - v.videoWidth * k) / 2, m = new DOMMatrix(getComputedStyle(v).transform);
+    return { left: fx * m.a + m.e, right: (fx + v.videoWidth * k) * m.a + m.e, w: s.width, fx, fw: v.videoWidth * k, k: m.a, e: m.e }; })()`) as Promise<{ left: number; right: number; w: number; fx: number; fw: number; k: number; e: number }>;
+  const J = { project: "p", projects: [], journeys: [{ name: "a" }], run: [row("a", { session: "s1" })], story: story(), status: "" };
+  {
+    const w = await windowOn(J, { width: 390, video: tall, sessions: { s1: { video: "v.webm", steps: at(0.92) } } });
+    await w.pg.goto("http://p.test/watch/run#1");
+    await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1 && /scale/.test(document.getElementById("vid").style.transform)`);
+    await w.pg.waitForTimeout(2500);
+    const e = await edges(w.pg);
+    assert.ok(e.left >= -0.5, `the picture's left edge is in view (${JSON.stringify(e)})`);
+    assert.ok(e.right <= e.w + 0.5, `and its right edge (${JSON.stringify(e)})`);
+    await w.close();
+  }
+  {
+    // A wide field pressed on a laptop's recording: it fits whole, with room round it, so the zoom is less.
+    const box = { x: 0.04, y: 0.45, width: 0.9, height: 0.08 };
+    const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps: at(0.9, box) } } });
+    await w.pg.goto("http://p.test/watch/run#1");
+    await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1`);
+    await w.pg.waitForTimeout(2500);
+    const e = await edges(w.pg);
+    const l = e.fx * e.k + e.e + box.x * e.fw * e.k, rr = l + box.width * e.fw * e.k;
+    assert.ok(l >= 0 && rr <= e.w, `the whole field is in view: ${l.toFixed(1)}–${rr.toFixed(1)} of ${e.w}`);
+    await w.close();
+  }
 });

@@ -253,3 +253,4 @@ a.vd-cell:hover { transform: scale(1.08); }
 /* Where it broke and what was pressed: Retake's focus brackets (RetakeMotion's .rm-focus), red and amber, in the same places. */
 .vd-where.rm-focus, .vd-press.rm-focus { margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background-color: transparent; }
 .vd-press.rm-focus { animation: rm-focus .16s cubic-bezier(.3,.7,.2,1) backwards; }
+.vd-idle .rt-ask { max-width: 560px; margin-top: 22px; text-wrap: balance; }

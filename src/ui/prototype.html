@@ -30,8 +30,8 @@
   .ohead > div { flex:1; min-width:0; }
   h1 { font-size:40px; line-height:1.1; letter-spacing:-.035em; font-weight:680; }
   .sub { margin-top:10px; font-size:17px; color:var(--muted); }
-  .ask { margin:-12px 0 28px; padding:16px 18px; border:1px solid var(--line-dark); border-radius:12px; background:var(--panel); display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
-  .ask code { flex:1; min-width:240px; font:13px/1.55 var(--mono); color:var(--ink); overflow-wrap:anywhere; user-select:all; }
+  .ask { margin:-12px 0 28px; max-width:600px; }
+  .ask .rt-ask { margin:0; }
   .openGrid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:22px; }
   .card { display:flex; flex-direction:column; gap:16px; padding:14px; border:1px solid var(--line-dark); border-radius:16px; background:var(--panel); min-width:0; }
   .card .pic { aspect-ratio:1.83; }
@@ -42,6 +42,12 @@
   .card .compare { justify-self:start; margin-top:2px; }
   .card .body:has(.fetch) { flex-wrap:wrap; }
   .card .fetch { width:100%; max-width:46ch; margin:8px 0 0; font-size:14px; line-height:1.55; text-wrap:pretty; }
+  /* the download's line on the card's film: its bar and words in the film's own ink */
+  .card .rt-fetch-bar { background:var(--film-rule); }
+  .card .rt-fetch-bar i { background:var(--film-ink); }
+  .card .rt-fetch-n, .card .rt-fetch-stop { color:var(--film-muted); }
+  .card .rt-fetch-stop { text-decoration-color:var(--film-faint); }
+  .card .rt-fetch-stop:hover { color:var(--film-ink); }
   .card.bad { padding:20px; }
   /* One prototype alone takes the whole width: its picture large, its words beside it. */
   .openGrid > .card:only-child { grid-column:1 / -1; display:grid; grid-template-columns:minmax(0, 1.55fr) minmax(0, 1fr); align-items:center; gap:32px; padding:18px; }
@@ -230,7 +236,6 @@
   .card.bad { padding:30px 20px; }
   .old { background:none; border-top:1px solid var(--ink); border-radius:0; padding:8px 0; }
   .oldr h3 { font-weight:650; }
-  .ask { border:1.5px solid var(--plate-edge); border-radius:6px; }
   /* the review page, its switcher and Test live stay exactly as they were: no ring on its Test live */
   #liveBtn.rt-btn.go { box-shadow:none; }
   @media (max-width: 760px) { .card, .openGrid > .card:only-child, .keptCard { padding:34px 18px; } }
@@ -250,7 +255,7 @@
   html .card .name, html .keptCard .name { font-family:var(--mono); text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
 
   /* a centred top, as on every page with one (1 Jan): the count, its line and New prototype; the cards stay as they are */
-  @media (min-width: 761px) { #overview .ohead { align-items:center; text-align:center; } #overview .ohead .sub { text-wrap:balance; } .hubFoot, .earlier { text-align:center; } }
+  @media (min-width: 761px) { #overview .ask { margin-inline:auto; text-align:center; text-wrap:balance; } #overview .ohead { align-items:center; text-align:center; } #overview .ohead .sub { text-wrap:balance; } .hubFoot, .earlier { text-align:center; } }
 </style>
 </head>
 <body>
@@ -266,7 +271,7 @@
       <div><h1 id="say"></h1><p class="sub" id="sub"></p></div>
       <button class="rt-btn" type="button" id="newBtn" aria-expanded="false">New prototype</button>
     </div>
-    <div class="ask" id="ask" hidden><code id="askLine"></code><button class="rt-btn" type="button" id="copyAsk">Copy what to ask</button></div>
+    <div class="ask" id="ask" hidden></div>
     <div class="openGrid" id="waiting"></div>
     <section id="keptSec" hidden><h2 class="groupTitle">Kept <small id="keptN"></small></h2><div class="keptGrid" id="kept"></div></section>
     <p class="hubFoot" id="hubFoot" hidden></p>
@@ -324,7 +329,9 @@ async function api(u, o) {
 const post = (u, b, keepalive) => api(u, { method: 'POST', body: JSON.stringify(b), keepalive: !!keepalive });
 
 // What to give an agent to get versions of a screen: the person names the screen at the end.
-const ASK = 'Use Retake Prototype: make three working versions of a screen of my app (minimal, balanced and maximal), each with every control working, and write its prototype file in prototype/. The screen: ';
+const ASK = retakeAsk.say.prototype();
+/** A card whose window's download the person stopped, and what its line says then. */
+let stoppedFile = null, stoppedSaid = '';
 const hostOf = (u) => { try { return new URL(u).host; } catch (e) { return u; } };
 // No word left alone on the last line.
 const keep = (s) => esc(s).replace(/ (\S+)$/, '&nbsp;$1');
@@ -399,7 +406,8 @@ function drawOverview() {
       + `<button class="link compare" type="button" data-compare>Compare ${r.versions.length} layouts</button></div>`
       + `<button class="rt-btn go" type="button" data-live${canLive(r) ? '' : ' disabled'}>Test live${LIVE}</button>`
       // The first time, the window Test live opens waits on its one download: said under the button.
-      + (data.open === r.file && data.fetching ? `<p class="why fetch">${esc(data.fetching)}</p>` : '') + `</div></article>`).join('');
+      + (data.open === r.file && data.fetching && stoppedFile !== r.file ? `<div class="why fetch">${retakeFetch.html(data.fetching, data.progress)}</div>`
+        : stoppedFile === r.file ? `<p class="why fetch">${esc(stoppedSaid)}</p>` : '') + `</div></article>`).join('');
   $('keptSec').hidden = !done.length;
   $('keptN').textContent = done.length || '';
   $('kept').innerHTML = done.map((r) => {
@@ -423,11 +431,8 @@ function drawOverview() {
 }
 
 $('newBtn').onclick = () => { const on = $('ask').hidden; $('ask').hidden = !on; $('newBtn').setAttribute('aria-expanded', String(on)); };
-$('askLine').textContent = ASK;
-$('copyAsk').onclick = async () => {
-  try { await navigator.clipboard.writeText(ASK); $('copyAsk').textContent = 'Copied'; }
-  catch (e) { getSelection().selectAllChildren($('askLine')); $('copyAsk').textContent = 'Selected: press ⌘C'; }
-};
+// What to ask an agent for a new round: the shared line (brand.js, retakeAsk), the person finishing the sentence there.
+$('ask').innerHTML = retakeAsk.html(ASK, { lead: 'Ask your coding agent:' });
 
 /** What a round kept, said once, for Other rounds. */
 function kepts(v) { return v ? v.items.filter((i) => !i.whole).map((i) => i.text) : []; }
@@ -613,6 +618,7 @@ addEventListener('pagehide', () => leaveReview(true));
 function startLive(file, from) {
   const r = byFile(file);
   if (!r) return;
+  stoppedFile = null;
   if (!framable(r)) {
     // A screen that cannot be switched here opens in its own window, on that layout, as before.
     post('/api/prototype/try', { file: r.file, version: view.review === file ? view.v : undefined }).catch((e) => { $('hint').textContent = e.message; }).then(() => { last = ''; load(); });
@@ -693,6 +699,10 @@ api('/api/watch/where').then(() => {
 load();
 // A try in its own window ends there: the overview follows it, and what it left (a pick, a note) shows when it does.
 setInterval(() => { if (!view.live) load(); }, 4000);
+// While its window waits on the one download, how far it is follows each second.
+setInterval(() => { if (!view.live && data && data.fetching) load(); }, 1000);
+// Cancel on the download's line: the window does not open this time, and its card says the download comes next time.
+document.addEventListener('retake:fetch-stopped', (ev) => { if (ev.detail.file) { stoppedFile = ev.detail.file; stoppedSaid = ev.detail.said; last = ''; load(); } });
 </script>
 </body>
 </html>

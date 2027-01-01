@@ -21,7 +21,7 @@
  *   GET  /api/take/:name            outputs/<name>/take.json (+ proof-log text)
  *   GET  /out/:name/<file>          artifacts (mp4/gif/png/md)
  */
-import { ONE_MORE_DOWNLOAD, browserPart } from "../browser-home.js";
+import { FETCH_STOPPED, ONE_MORE_DOWNLOAD, browserPart, fetchProgress, stopFetch } from "../browser-home.js";
 import { plainError } from "../plain-error.js";
 const RAW_ERROR = /net::ERR_|\b(?:page|locator|frame)\.\w+: |Timeout \d+ms exceeded|strict mode violation|ECONNREFUSED|ENOTFOUND/;
 import "../self-repair.js";
@@ -1143,8 +1143,11 @@ export function serve(port: number) {
       // the window asks first, so it can say so while it waits instead of sitting on "Opening a browser".
       if (p === "/api/browser" && req.method === "GET") {
         const ready = !!browserPart("full");
-        return json(res, 200, { ready, note: ready ? null : ONE_MORE_DOWNLOAD });
+        // How far the download is, while one goes on (whichever process fetches it): the line shows it, with Cancel.
+        return json(res, 200, { ready, note: ready ? null : ONE_MORE_DOWNLOAD, progress: ready ? null : fetchProgress("full") });
       }
+      // Cancel, beside the line: the download stops cleanly and starts again the next time a window opens.
+      if (p === "/api/browser/stop" && req.method === "POST") return json(res, 200, { stopped: stopFetch("full"), said: FETCH_STOPPED });
       const mlog = /^\/api\/logins\/(l[a-z0-9]+)(?:\/(save|by-hand|keep|cancel))?$/.exec(p);
       if (mlog) {
         const r = loginRequests.get(mlog[1]);

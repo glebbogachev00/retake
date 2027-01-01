@@ -13,7 +13,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { getItem, listItems, readNewItem } from "../src/approve/store.js";
 import { layOut, type Shooter } from "../src/approve/gate.js";
-import { checkRun, endRest, runCaption, runFailure, runManifest, startRest, RUN_SECONDS, RUN_STEPS, type Runner } from "../src/approve/run.js";
+import { checkRun, endRest, endScript, runCaption, runFailure, runManifest, startRest, RUN_SECONDS, RUN_STEPS, type Runner } from "../src/approve/run.js";
 import { encodePng, decodePng } from "../src/watch/compare.js";
 import { markSpace } from "../src/watch/spaces.js";
 import { ffmpegBin, probe } from "../src/media-bin.js";
@@ -101,11 +101,36 @@ test("the arrow starts a short way off the first thing pressed, and ends just be
   const chip = { x: 699, y: 170, width: 42, height: 36 }, list = { x: 248, y: 220, width: 943, height: 356 };
   assert.deepEqual(startRest(chip, 1440, 900).slice(0, 4), [{ x: 880, y: 188 }, { x: 560, y: 188 }, { x: 960, y: 188 }, { x: 880, y: 298 }], "a short way off it, its own line first, inside the window");
   assert.deepEqual(startRest(null, 1440, 900), [{ x: 864, y: 495 }]);
-  assert.deepEqual(endRest(chip, list, 1440, 900), { x: 720, y: 128 }, "above the chip: right of it or left of it would touch the list");
-  assert.deepEqual(endRest(chip, null, 1440, 900), { x: 720, y: 128 });
+  assert.deepEqual(endRest(chip, list, 1440, 900)[0], { x: 720, y: 128 }, "above the chip: right of it or left of it would touch the list");
+  assert.deepEqual(endRest(chip, null, 1440, 900)[0], { x: 720, y: 128 });
   const save = { x: 600, y: 150, width: 120, height: 40 };
-  assert.deepEqual(endRest(save, { x: 0, y: 100, width: 1440, height: 40 }, 1440, 900), { x: 728, y: 153 }, "above is too near the top: to its right");
-  assert.equal(endRest({ x: 0, y: 0, width: 1440, height: 900 }, null, 1440, 900), null, "nowhere clear: it stays");
+  assert.deepEqual(endRest(save, { x: 0, y: 100, width: 1440, height: 40 }, 1440, 900)[0], { x: 660, y: 198 }, "above is too near the top and to its side is by the outline: below it");
+  // More places than the four beside it, best first, for the page to pick the first on empty space; none on the
+  // outline round what changed (its 6 px and room beyond) or on the thing pressed.
+  const spots = endRest(chip, list, 1440, 900);
+  assert.ok(spots.length >= 3, `places further off too: ${spots.length}`);
+  const hit = (p: { x: number; y: number }, b: { x: number; y: number; width: number; height: number }, m: number) => p.x < b.x + b.width + m && p.x + 24 > b.x - m && p.y < b.y + b.height + m && p.y + 34 > b.y - m;
+  assert.ok(spots.every((p) => !hit(p, list, 12) && !hit(p, chip, 0)), "never on the outline or the chip");
+  assert.deepEqual(endRest({ x: 0, y: 0, width: 1440, height: 900 }, null, 1440, 900), [], "nowhere clear: it stays");
+});
+
+test("at the end the arrow rests on empty space: never on the words beside what it pressed, nor on the outline", { timeout: 60_000 }, async () => {
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    // A button with a line of words right above it and right beside it: the nearest places are on text.
+    await page.setContent(`<body style="margin:0;font:16px sans-serif"><p style="position:absolute;left:560px;top:250px;margin:0;width:320px">Words right above the button, a whole line of them</p>
+      <button id="b" style="position:absolute;left:600px;top:300px;width:120px;height:40px">Save</button>
+      <span style="position:absolute;left:730px;top:306px">and words beside it</span><div id="s" style="position:absolute;left:600px;top:420px;width:300px;height:60px;background:#e8f2ea"></div></body>`);
+    const b = (await page.locator("#b").boundingBox())!, s = (await page.locator("#s").boundingBox())!;
+    const spots = endRest(b, s, 1440, 900);
+    const at = (await page.evaluate(endScript(spots))) as { x: number; y: number } | null;
+    assert.ok(at, "somewhere clear");
+    assert.notDeepEqual(at, spots[0], "the nearest place (above) is on the words, so not there");
+    const onText = await page.evaluate(([x, y]) => { for (const dx of [0, 12, 24]) for (const dy of [0, 17, 34]) { const e = document.elementFromPoint(x + dx, y + dy); if (e && e.tagName !== "BODY" && e.tagName !== "HTML") return e.tagName; } return null; }, [at!.x, at!.y]);
+    assert.equal(onText, null, `the arrow's body is on nothing (${JSON.stringify(at)})`);
+  } finally { await browser.close(); }
 });
 
 // ---------- laid out, or refused ----------

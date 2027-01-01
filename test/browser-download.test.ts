@@ -8,10 +8,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import os from "node:os";
+import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import type { Browser } from "playwright";
-import { BROWSER_SIZES, FIRST_DOWNLOAD, installArgs, launchChromium, ONE_MORE_DOWNLOAD, PART_NAMES, partFor, playwrightSaid, type BrowserPart } from "../src/browser-home.js";
+import { BROWSER_SIZES, FETCH_STOPPED, FetchStopped, FIRST_DOWNLOAD, fetchProgress, installArgs, installerSaid, launchChromium, ONE_MORE_DOWNLOAD, PART_NAMES, partFor, playwrightSaid, stopFetch, tidyStopped, writeFetching, type BrowserPart } from "../src/browser-home.js";
 
 const require = createRequire(import.meta.url);
 
@@ -108,4 +109,76 @@ test("run from npx, the download never shows Playwright's boxed advice to type n
   assert.equal(playwrightSaid(box + "\nError: getaddrinfo ENOTFOUND cdn.playwright.dev\n"), "Error: getaddrinfo ENOTFOUND cdn.playwright.dev");
   const src = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "browser-home.ts"), "utf8");
   assert.doesNotMatch(src, /installArgs\(part\)\], \{ stdio: \["ignore", "ignore", "inherit"\]/, "the installer's own words are never passed straight to the terminal");
+});
+
+// ---------- the one more download: how far it is, and Cancel ----------
+
+test("how far the download is comes from Playwright's own steps, the browser's and never FFmpeg's beside it", () => {
+  const f = { total: null as number | null, said: 0 };
+  assert.equal(installerSaid(f, "Downloading Chrome for Testing 151 (playwright chromium v1234) from https://cdn.playwright.dev/…"), false);
+  assert.equal(installerSaid(f, "|                                                                                |   0% of 187.2 MiB"), true);
+  assert.equal(installerSaid(f, "|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                                |  40% of 187.2 MiB"), true);
+  assert.deepEqual(f, { total: Math.round(187.2 * 1024 * 1024), said: 40 });
+  assert.equal(installerSaid(f, "|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 1 MiB"), false, "FFmpeg's megabyte neither sets the size nor says 100");
+  assert.equal(f.said, 40);
+});
+
+/** A download going on, made up in a folder of the test's own: a process standing in for Playwright's installer (in
+    its own group, as Retake starts it), and part of the browser on disk. */
+function goingOn() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "retake-fetch-"));
+  const tmp = path.join(dir, ".tmp-full"), dl = path.join(tmp, "playwright-download-x");
+  fs.mkdirSync(dl, { recursive: true });
+  fs.writeFileSync(path.join(dl, "chromium.zip"), Buffer.alloc(300_000));
+  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { detached: true, stdio: "ignore" });
+  writeFetching({ part: "full", pid: child.pid!, startedAt: new Date().toISOString(), total: 1_000_000, said: 20, tmp }, dir);
+  return { dir, tmp, child };
+}
+
+test("the line shows how far it really is: the bytes on disk against the size Playwright gave, never 100 before it is in place", async () => {
+  const g = goingOn();
+  try {
+    assert.deepEqual(fetchProgress("full", g.dir), { percent: 30, placing: false }, "300 kB of 1 MB");
+    fs.writeFileSync(path.join(g.tmp, "playwright-download-x", "chromium.zip"), Buffer.alloc(1_000_000));
+    assert.deepEqual(fetchProgress("full", g.dir), { percent: 99, placing: true }, "downloaded: being put in place");
+    assert.equal(fetchProgress("shell", g.dir), null, "nothing going on for the other part");
+  } finally { g.child.kill("SIGKILL"); fs.rmSync(g.dir, { recursive: true, force: true }); }
+});
+
+test("Cancel stops the download, whichever process started it, and leaves nothing half done", async () => {
+  const g = goingOn();
+  // A browser it was unpacking, never finished; and a whole one from before, which is never touched.
+  fs.mkdirSync(path.join(g.dir, "chromium-1234", "chrome-mac"), { recursive: true });
+  fs.mkdirSync(path.join(g.dir, "chromium_headless_shell-1234"), { recursive: true });
+  fs.writeFileSync(path.join(g.dir, "chromium_headless_shell-1234", "INSTALLATION_COMPLETE"), "");
+  try {
+    const gone = new Promise<string | null>((ok) => g.child.once("exit", (_c, sig) => ok(sig)));
+    assert.equal(stopFetch("full", g.dir), true);
+    assert.equal(await gone, "SIGTERM", "the installer's whole group is stopped");
+    assert.equal(fetchProgress("full", g.dir), null, "no line goes on after it");
+    assert.equal(stopFetch("full", g.dir), false, "nothing left to stop");
+    // What the process that fetched does when its installer ends stopped.
+    tidyStopped({ part: "full", tmp: g.tmp }, g.dir);
+    assert.equal(fs.existsSync(g.tmp), false, "the partial download is gone");
+    assert.equal(fs.existsSync(path.join(g.dir, "chromium-1234")), false, "the browser it never finished is gone, so next time fetches it whole");
+    assert.ok(fs.existsSync(path.join(g.dir, "chromium_headless_shell-1234")), "a whole browser stays");
+  } finally { g.child.kill("SIGKILL"); fs.rmSync(g.dir, { recursive: true, force: true }); }
+});
+
+test("a download the person stopped opens no window and says it comes next time, never that it failed", async () => {
+  const have = new Set<BrowserPart>(["shell"]);
+  const installed: BrowserPart[] = [], launched: unknown[] = [];
+  const deps = { launch: async (o?: unknown) => { launched.push(o); return {} as Browser; }, present: (p: BrowserPart) => have.has(p), install: async (p: BrowserPart) => { installed.push(p); return "stopped" as const; }, say: () => {} };
+  await assert.rejects(launchChromium({ headless: false }, { deps }), (e: Error) => {
+    assert.ok(e instanceof FetchStopped);
+    assert.equal(e.message, FETCH_STOPPED);
+    assert.match(e.message, /^Stopped\. The download starts again the next time a window opens for you\.$/);
+    return true;
+  });
+  assert.equal(launched.length, 0);
+  // Next time: it is fetched again, and the window opens.
+  deps.install = async (p: BrowserPart) => { installed.push(p); have.add(p); return true as never; };
+  await launchChromium({ headless: false }, { deps });
+  assert.deepEqual(installed, ["full", "full"]);
+  assert.equal(launched.length, 1);
 });

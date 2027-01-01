@@ -23,7 +23,7 @@ import os from "node:os";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 
-const PORT = 4403;
+const PORT = Number(process.env.UI_SMOKE_PORT) || 4403;
 let ui: ChildProcess, browser: Browser, token = "", OUT = "", ROOT = "";
 
 /**
@@ -250,6 +250,61 @@ test("New demo opens the first-recording wizard beside the library, on the app b
     assert.ok(await p.locator("#onboarding").isHidden());
   });
   assert.deepEqual(errs, []);
+});
+
+test("Show: while a demo records, the ring leaves New demo; the agent's line follows the address typed; on a phone Back and Continue cover no words", async () => {
+  // A recording going on, as the window hears it.
+  const { errs } = await visit(1440, async (p) => {
+    await p.locator("#vidState").waitFor({ state: "visible" });
+    assert.equal(await p.locator("#newDemo").evaluate((e) => e.classList.contains("calm")), false, "nothing records: New demo is the one move");
+    await p.route("**/api/running", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ running: [{ demo: "example", phase: "recording", step: 2, of: 5, label: "Open the page" }] }) }));
+    await p.waitForFunction(() => document.getElementById("newDemo")!.classList.contains("calm"), null, { timeout: 6000 });
+    assert.equal(await p.locator("#newDemo").evaluate((e) => getComputedStyle(e).boxShadow), "none", "no amber ring while something records");
+    assert.equal(await p.textContent("#vidState"), "Last take", "the take under it is the one before: never \"Recording complete\" beside a recording going on");
+    await p.unroute("**/api/running");
+    await p.route("**/api/running", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ running: [] }) }));
+    await p.waitForFunction(() => !document.getElementById("newDemo")!.classList.contains("calm"), null, { timeout: 6000 });
+    assert.equal(await p.textContent("#vidState"), "Recording complete", "its own words again once nothing records");
+    // New demo: the agent's way in, quietly under the card, with the address once it is typed.
+    await p.locator("#newDemo").click();
+    assert.equal(await p.locator("#newDemo").evaluate((e) => getComputedStyle(e).boxShadow), "none", "the wizard open: its Continue is the one move, not New demo");
+    await p.locator("#onboard-url").fill("https://larkspur.test/");
+    assert.equal(await p.textContent("#ob-agentway .rt-ask-words"), "Record a short demo of larkspur.test with Retake.");
+    assert.equal(await p.textContent("#ob-agentway .rt-ask-lead"), "Or ask your coding agent:");
+  });
+  assert.deepEqual(errs, []);
+  const phone = await browser.newPage({ viewport: { width: 390, height: 700 } });
+  await phone.goto(`http://127.0.0.1:${PORT}/demos`, { waitUntil: "domcontentloaded" });
+  await phone.locator("#newDemo").click();
+  await phone.locator("#onboarding").waitFor({ state: "visible" });
+  assert.equal(await phone.locator(".ob-actions").evaluate((e) => getComputedStyle(e).position), "static", "Back and Continue come after the step's words, never held over them");
+  await phone.close();
+});
+
+test("signing in by hand waits on the one more download: how far it is, and Cancel, which brings the form back saying it comes next time", async () => {
+  const { errs } = await visit(1440, async (p) => {
+    let percent = 12, stopped = false;
+    let release: () => void = () => {};
+    await p.route("**/api/browser", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ready: false, note: "One more download, once: the browser that opens for you, about 190 MB. It takes a minute or so, then the window opens by itself.", progress: { percent, placing: false } }) }));
+    await p.route("**/api/browser/stop", (r) => { stopped = true; release(); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ stopped: true, said: "Stopped. The download starts again the next time a window opens for you." }) }); });
+    // The window's answer to "by hand" waits while it downloads, and is refused once stopped.
+    await p.route("**/api/logins/lsmoke/by-hand", async (r) => { await new Promise<void>((ok) => { release = ok; }); return r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Stopped. The download starts again the next time a window opens for you." }) }); });
+    await p.evaluate(`askLogin({ id: "lsmoke", site: "larkspur.test", url: "https://larkspur.test/", why: "", asker: "window" })`);
+    await p.locator("[data-hand]").click();
+    await p.locator("#loginFetch .rt-fetch").waitFor({ state: "visible" });
+    assert.equal(await p.textContent("#loginFetch .rt-fetch-n"), "12%");
+    percent = 55;
+    await p.waitForFunction(() => document.querySelector("#loginFetch .rt-fetch-n")?.textContent === "55%", null, { timeout: 5000 });
+    assert.ok(await p.locator("#loginForm").isHidden(), "the form waits while it downloads");
+    await p.locator("#loginFetch .rt-fetch-stop").click();
+    await p.locator("#loginForm").waitFor({ state: "visible" });
+    assert.ok(stopped);
+    assert.equal(await p.textContent("[data-why]"), "Stopped. The download starts again the next time a window opens for you.");
+    assert.equal(await p.textContent("#loginTitle"), "Sign in to larkspur.test", "never \"Could not open a browser\"");
+    assert.ok(await p.locator("#loginFetch").isHidden());
+    await p.locator("[data-no]").click();
+  });
+  assert.deepEqual(errs.filter((e) => !/500 \(Internal Server Error\)/.test(e)), []);
 });
 
 test("take API exposes fast-path state and render-only artifacts advance its stamp", async () => {
