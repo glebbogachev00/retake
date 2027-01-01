@@ -399,8 +399,16 @@ test("the pictures: one at a time in a stage with arrows and where you are; a pa
     assert.equal(await page.locator(".slide.on").count(), 1, "one picture at a time");
     assert.deepEqual(await txt(page, ".slcap .slcount"), ["1 / 2"]);
     assert.equal(await page.locator(".sl.prev, .sl.next").count(), 2, "arrows, as buttons");
-    const stage = await page.evaluate(() => { const s = document.querySelector(".stage")!.getBoundingClientRect(), c = document.querySelector(".sec")!.getBoundingClientRect(); return [Math.round(s.width), Math.round(c.width)]; });
-    assert.ok(Math.abs(stage[0] - stage[1]) <= 2, `the stage is the column's width (${stage})`);
+    // The stage has the picture's shape (2 Jan: a laptop still lost 31px at its foot): the column's width when there
+    // is the room above the choices, otherwise narrower and centred; the whole picture shows either way.
+    const stage = await page.evaluate(() => {
+      const st = document.querySelector(".stage") as HTMLElement, s = st.getBoundingClientRect(), c = document.querySelector(".sec")!.getBoundingClientRect();
+      const img = st.querySelector(".slide.on img")!.getBoundingClientRect(), bar = document.getElementById("bar")!.getBoundingClientRect();
+      return { w: s.width, col: c.width, ar: st.clientWidth / st.clientHeight, mid: (s.left + s.right) / 2 - (c.left + c.right) / 2, cut: img.width * 900 / 1440 - img.height, room: bar.height };
+    });
+    assert.ok(Math.abs(stage.ar - 1.6) < 0.01, `the stage is the picture's shape (${stage.ar.toFixed(3)})`);
+    assert.ok(stage.w <= stage.col + 1 && Math.abs(stage.mid) <= 1, `in the column, centred (${JSON.stringify(stage)})`);
+    assert.ok(Math.abs(stage.cut) <= 1, `nothing of the picture is cut (${stage.cut.toFixed(1)}px)`);
     await page.click(".sl.next");
     assert.deepEqual(await txt(page, ".slcap .slcount"), ["2 / 2"]);
     assert.match((await txt(page, ".slcap .sltext"))[0], /the whole page, on a phone/, "its own caption under the stage");

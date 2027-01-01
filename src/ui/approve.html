@@ -145,6 +145,8 @@
   .shots .x { position:absolute; top:-7px; right:-7px; width:22px; height:22px; border-radius:50%; border:1px solid var(--line-dark); background:var(--panel); color:var(--ink); font-size:13px; line-height:1; cursor:pointer; }
 
   /* ---------- the choices, always in reach at the foot ---------- */
+  /* the page scrolls by keyboard and to a line with room for the sticky header and the choices, so neither covers it */
+  html { scroll-padding-top:72px; scroll-padding-bottom:96px; }
   .bar { position:sticky; bottom:0; z-index:5; margin-top:28px; padding:14px 0 16px; background:var(--paper); border-top:1px solid var(--line); }
   .moves { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .moves .rt-btn { min-height:44px; padding:0 18px; font-size:14px; }
@@ -585,7 +587,27 @@ function fit() {
     // One height for the whole slider, from its first wide picture, so switching never makes the page jump.
     const figs = [...st.querySelectorAll('.slide figure')];
     const wide = figs.map(f => parseFloat(f.style.getPropertyValue('--ar')) || 0).find(a => a >= 1);
-    st.style.height = Math.round(wide ? Math.min(st.clientWidth / wide, innerHeight * 0.8) : innerHeight * 0.7) + 'px';
+    // The stage has the picture's own shape, so nothing of it is cut (2 Jan: a 16:10 run lost 31px at its foot on a
+    // laptop, held to 80% of the window). It is as tall as the room between the header and the choices, less the
+    // lines of what to look at under it, so they are never under the choices; when that is less than the column's
+    // width needs, the stage narrows to the picture's shape, centred.
+    const cap = st.closest('.slider') && st.closest('.slider').querySelector('.slcap');
+    st.style.width = ''; st.style.marginInline = ''; if (cap) { cap.style.width = ''; cap.style.marginInline = ''; }
+    const edge = st.offsetWidth - st.clientWidth;
+    if (wide) {
+      const top = document.querySelector('.rt-top'), bar = document.getElementById('bar');
+      const sec = st.closest('.sec'), look = sec && sec.querySelector('.look'), label = sec && sec.querySelector('.part');
+      const slider = st.closest('.slider'), under = slider ? slider.offsetHeight - st.offsetHeight : 0;   // its caption row
+      const above = label ? st.getBoundingClientRect().top - label.getBoundingClientRect().top + 10 : 56;   // "See it"
+      const room = innerHeight - (top ? top.offsetHeight : 0) - (bar ? bar.offsetHeight : 0) - (look ? look.offsetHeight + 12 : 0) - under - above - 8;
+      const full = st.clientWidth / wide + edge;
+      const h = innerWidth <= 760 ? full : Math.min(full, Math.max(room, innerHeight * 0.4));
+      st.style.height = Math.round(h) + 'px';
+      if (h < full - 0.5) {
+        st.style.width = Math.round((h - edge) * wide + edge) + 'px'; st.style.marginInline = 'auto';
+        if (cap) { cap.style.width = st.style.width; cap.style.marginInline = 'auto'; }   // its caption under it, on its edges
+      }
+    } else st.style.height = Math.round(innerHeight * 0.7) + 'px';
     for (const f of figs) { const a = parseFloat(f.style.getPropertyValue('--ar')) || 0; if (a && a < 1) f.style.setProperty('--phone-ar', String(Math.max(a, 0.46))); }
   }
   const row = app.querySelector('#item .sec .media');
