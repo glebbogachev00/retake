@@ -2,6 +2,17 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.24.3",
+      "date": "2027-01-02",
+      "headline": "A health check you can trust",
+      "notes": [
+        "A health check you can trust: it says first, in one line, whether Retake is ready to test and record. It really tries, opening a page and making a 1-second test video, before it says all is well.",
+        "Each problem says who fixes it: your agent fixes what it safely can by itself, and anything only you can do, like a macOS permission, comes as one plain sentence.",
+        "Nothing about Mac apps unless you record one: the red lines about Mac app recording are gone for everyone who records websites.",
+        "Never stuck waiting: when your agent's sandbox lets the browser start but never open a page, Retake stops waiting after 20 seconds and says so plainly. When something Retake needs is missing, the window says so too, with a button to fix it."
+      ]
+    },
+    {
       "version": "0.24.2",
       "date": "2027-01-02",
       "headline": "Retake follows along",
