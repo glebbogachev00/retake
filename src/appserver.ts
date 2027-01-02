@@ -23,9 +23,11 @@ export type Progress = (line: string) => void;
 const started = new Map<string, { pid: number; url?: string; logFile: string }>();
 export const startedApps = () => [...started.entries()].map(([k, v]) => ({ key: k, ...v }));
 
-export function listeningPorts(): number[] {
+/** Every local port something listens on; with `group`, only those of that process group (a command Retake started
+    and all it spawned), so a server someone else opens meanwhile is never taken for it. */
+export function listeningPorts(group?: number): number[] {
   try {
-    const out = execFileSync("lsof", ["-nP", "-iTCP", "-sTCP:LISTEN"], { encoding: "utf8", timeout: 3000 });
+    const out = execFileSync("lsof", ["-nP", ...(group ? ["-a", "-g", String(group)] : []), "-iTCP", "-sTCP:LISTEN"], { encoding: "utf8", timeout: 3000 });
     const ports = new Set<number>();
     for (const line of out.split("\n")) { const m = /:(\d{4,5})\s+\(LISTEN\)/.exec(line); if (m) ports.add(Number(m[1])); }
     return [...ports].filter((p) => p >= 1024 && p < 65535).sort((a, b) => a - b);
@@ -278,7 +280,8 @@ export async function startApp(opts: { dir: string; command: string; expectUrl?:
     if (port && (await portOpen(port))) break;
     const m = /https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0):(\d{2,5})/.exec(tail());
     if (m && (await portOpen(Number(m[1])))) { port = Number(m[1]); break; }
-    const fresh = listeningPorts().filter((p) => !before.has(p));
+    // A port opened by the command itself: anything else opening a port meanwhile (another app, another check) is not it.
+    const fresh = child.pid ? listeningPorts(child.pid).filter((p) => !before.has(p)) : [];
     if (fresh.length) { port = fresh[0]; break; }
     await new Promise((ok) => setTimeout(ok, 1000));
   }
