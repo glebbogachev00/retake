@@ -133,4 +133,4 @@
   .g-take .player-top .video-format { display: none; }
 }
 .g-zoom { display: block; width: 100%; height: 100%; cursor: zoom-in; }
-.g-hero h1, .g-sec h2 { text-wrap: balance; }
+.g-hero h1, .g-sec h2, .g-hero .lede { text-wrap: balance; }
