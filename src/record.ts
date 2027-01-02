@@ -1457,41 +1457,243 @@ async function moveCursorVia(page: Page, via: Point[] | undefined, target: { x: 
   }
 }
 
-/** testreel clicks and types at *screen* coordinates and never scrolls first,
-    so anything below the fold gets a click on empty air. Bring it into view
-    ourselves — centred, so the viewer sees the target and the cursor lands on it. */
+/**
+ * Show's framing of a press, in the page. testreel clicks and types at *screen*
+ * coordinates and never scrolls first, so anything below the fold would get a
+ * click on empty air: the target is brought into view here, by the nearest
+ * thing that scrolls (a panel of its own, else the page), and by as little as
+ * that needs. What it keeps, in order:
+ *
+ * 1. the control and the row it sits in (its label, the buttons beside it),
+ *    whole, a margin clear of the edges;
+ * 2. the app's own notice of what the last press did ("Payment recorded"),
+ *    when both fit: centring the target once threw it off the top (2 Jan);
+ * 3. no line, control or notice cut in half by the top or bottom edge, when a
+ *    few px more avoid it: a nudge of "only as far as needed" left the app's
+ *    header and its notice sliced at the top.
+ *
+ * When the notice and the row cannot both fit, the row wins, and the notice
+ * goes wholly out rather than half. After a press, `keep` watches the page
+ * settle (a notice added, a row of payments grown) and nudges again if that
+ * pushed the row out, or if the notice can now come in beside it: a first
+ * user's "Mark as paid / Undo / Reopen" row ended the video cut at the bottom.
+ *
+ * A string, not a function: tsx/esbuild's keepNames would inject a `__name`
+ * helper that does not exist inside the page (see PANEL_SCROLL). Installed
+ * once per document as window.__retakeFrame; the target is marked with
+ * data-retake-frame, since Playwright selectors are not CSS.
+ */
+export const FRAME_SCRIPT = `(() => {
+  if (window.__retakeFrame) return;
+  const NOTICE = '[role=status],[role=alert],[aria-live=polite],[aria-live=assertive],output,.toast,.notice,.flash,.alert,.snackbar,.notification';
+  const LANDMARK = 'header,nav,[role=banner],' + NOTICE;
+  const scrollerOf = (el) => {
+    for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      if (/(auto|scroll|overlay)/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1) return n;
+    }
+    return null;
+  };
+  const pinned = (el) => {
+    for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      const p = getComputedStyle(n).position;
+      if (p === 'fixed' || p === 'sticky') return true;
+    }
+    return false;
+  };
+  const shown = (el) => {
+    const r = el.getBoundingClientRect(), st = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && Number(st.opacity) > 0.05;
+  };
+  // The row a control sits in: the ancestors that stay one band high with it
+  // (a label over a field, the buttons beside it, a table row), never the card.
+  const rowOf = (el, room) => {
+    const own = el.getBoundingClientRect();
+    let r = { top: own.top, bottom: own.bottom };
+    let n = el.parentElement;
+    for (let k = 0; n && k < 4 && n !== document.body; k++, n = n.parentElement) {
+      const b = n.getBoundingClientRect();
+      if (b.height > Math.max(own.height * 2.4, own.height + 48) || b.height > room) break;
+      r = { top: Math.min(r.top, b.top), bottom: Math.max(r.bottom, b.bottom) };
+    }
+    return r;
+  };
+  // What an edge must not cut in half: lines of text, controls, rows, and the
+  // app's header and notices (as linesOnScreen, plus those).
+  const blocksNear = (sc, lo, hi, H) => {
+    const out = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
+    for (let n = walk.nextNode(); n && out.length < 800; n = walk.nextNode()) {
+      const own = /^(INPUT|SELECT|TEXTAREA|BUTTON|IMG|LI|TR)$/.test(n.tagName) || n.getAttribute('role') === 'row'
+        || n.matches(LANDMARK) || Array.from(n.childNodes).some((c) => c.nodeType === 3 && (c.textContent || '').trim() !== '');
+      if (!own) continue;
+      const r = n.getBoundingClientRect();
+      if (r.width <= 0 || r.height < 6 || r.height > H / 3 || r.bottom < lo || r.top > hi) continue;
+      if (pinned(n) || scrollerOf(n) !== sc) continue;
+      out.push([r.top, r.bottom]);
+    }
+    return out;
+  };
+  const plan = (el, after) => {
+    const sc = scrollerOf(el), vh = window.innerHeight;
+    const vb = sc ? sc.getBoundingClientRect() : null;
+    const top0 = vb ? Math.max(0, vb.top) : 0, bot0 = vb ? Math.min(vh, vb.bottom) : vh, H = bot0 - top0;
+    const m = Math.round(H * 0.06), g = Math.round(m / 2);
+    const cur = sc ? sc.scrollTop : window.scrollY;
+    const max = sc ? sc.scrollHeight - sc.clientHeight : document.documentElement.scrollHeight - window.innerHeight;
+    const minDy = -cur, maxDy = Math.max(0, max - cur);
+    const r = rowOf(el, H - 2 * m);
+    let lo = r.bottom - (bot0 - m), hi = r.top - (top0 + m);
+    if (lo > hi) lo = hi; // taller than the view: its top at the margin
+    const whole = lo <= 0 && 0 <= hi;
+    const notes = Array.from(document.querySelectorAll(NOTICE)).filter((n) => !n.contains(el) && !el.contains(n) && (n.textContent || '').trim()
+      && shown(n) && !pinned(n) && scrollerOf(n) === sc && n.getBoundingClientRect().height < H / 3);
+    let nt = Infinity, nb = -Infinity;
+    for (const n of notes) { const b = n.getBoundingClientRect(); nt = Math.min(nt, b.top); nb = Math.max(nb, b.bottom); }
+    let a = lo, b = hi, withNote = false;
+    if (notes.length) {
+      const A = Math.max(lo, nb - (bot0 - m)), B = Math.min(hi, nt - (top0 + g));
+      if (A <= B) { a = A; b = B; withNote = true; }
+    }
+    const noteWhole = notes.length > 0 && nt >= top0 && nb <= bot0;
+    if (whole && !(after && withNote && !noteWhole)) return { dy: 0, sc };
+    a = Math.max(a, minDy); b = Math.min(b, maxDy);
+    if (a > b) { const t = Math.min(Math.max(lo, minDy), maxDy); a = t; b = t; }
+    const base = a > 0 ? a : b < 0 ? b : 0;
+    const reach = H * 0.25;
+    const blocks = blocksNear(sc, top0 + Math.min(a, 0) - reach, bot0 + Math.max(b, 0) + reach, H);
+    const cuts = (dy) => {
+      let c = 0;
+      for (const [t, bt] of blocks) for (const e of [top0 + dy, bot0 + dy]) if (t < e + 3 && bt > e - 3) c++; // cut, or touching the edge
+      return c;
+    };
+    const cands = [base];
+    for (const [t, bt] of blocks) cands.push(t - 5 - top0, bt + 5 - top0, bt + 5 - bot0, t - 5 - bot0);
+    let best = base, bestCuts = cuts(base);
+    for (const c of cands) {
+      if (c < a || c > b || Math.abs(c - base) > reach) continue;
+      const k = cuts(c);
+      if (k < bestCuts || (k === bestCuts && Math.abs(c) < Math.abs(best))) { best = c; bestCuts = k; }
+    }
+    return { dy: Math.round(best), sc };
+  };
+  // An eased move the recorder sees, like PANEL_SCROLL's: never the page's own
+  // scroll-behavior, which an app may have set to instant.
+  const move = (sc, dy) => new Promise((done) => {
+    const box = sc || document.scrollingElement || document.documentElement;
+    const from = box.scrollTop, to = from + dy, ms = Math.min(650, 260 + Math.abs(dy) * 0.9);
+    const was = box.style.scrollBehavior;
+    box.style.scrollBehavior = 'auto';
+    const t0 = performance.now();
+    const ease = (k) => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    const tick = (now) => {
+      const k = Math.min((now - t0) / ms, 1);
+      box.scrollTop = from + (to - from) * ease(k);
+      if (k < 1) requestAnimationFrame(tick); else { box.style.scrollBehavior = was; done(ms); }
+    };
+    requestAnimationFrame(tick);
+  });
+  const F = window.__retakeFrame = {
+    plan,
+    stopKeeping: null,
+    async nudge() {
+      const el = document.querySelector('[data-retake-frame]');
+      if (!el) return 0;
+      const p = plan(el, false);
+      if (Math.abs(p.dy) < 2) return 0;
+      await move(p.sc, p.dy);
+      return p.dy;
+    },
+    // After a press: while the page settles, keep the pressed row whole.
+    keep(sel) {
+      F.stop();
+      const href = location.href;
+      let frame = 0, moves = 0, busy = false, again = false, quiet = 0;
+      const find = () => {
+        let el = null;
+        if (sel) { try { el = document.querySelector(sel); } catch (e) { el = null; } }
+        if (!el) { const x = document.querySelector('[data-retake-frame]'); if (x && x.isConnected) el = x; }
+        return el;
+      };
+      // Each change is looked at in the frame it is drawn in, so the camera
+      // starts to follow at once rather than after the row has sat cut.
+      const fire = async () => {
+        frame = 0;
+        if (location.href !== href) return stop();
+        if (busy) { again = true; return; }
+        const el = find();
+        if (!el) return;
+        const p = plan(el, true);
+        if (Math.abs(p.dy) < 2) return;
+        busy = true; await move(p.sc, p.dy); busy = false;
+        if (++moves >= 4) return stop();
+        if (again) { again = false; soon(); }
+      };
+      const soon = () => {
+        if (!frame) frame = requestAnimationFrame(fire);
+        // And once more when it has been still a moment: a second render, a font or a picture arriving.
+        clearTimeout(quiet); quiet = setTimeout(() => { if (!frame) frame = requestAnimationFrame(fire); }, 260);
+      };
+      const ours = (n) => n && n.nodeType === 1 && (n.hasAttribute('data-retake-frame') || /^retake/i.test(n.id || ''));
+      const mo = new MutationObserver((list) => { if (!list.every((r) => ours(r.target))) soon(); });
+      mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+      const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => soon()) : null;
+      if (ro) ro.observe(document.body);
+      soon();
+      let end = setTimeout(() => stop(), 6000);
+      const stop = () => {
+        mo.disconnect(); if (ro) ro.disconnect();
+        if (frame) cancelAnimationFrame(frame);
+        clearTimeout(quiet); clearTimeout(end);
+        if (F.stopKeeping === stop) { F.stopKeeping = null; F.pressed = null; }
+      };
+      F.stopKeeping = stop;
+      // The press has happened: watch a few seconds more from here.
+      F.pressed = () => { clearTimeout(end); end = setTimeout(() => stop(), 4000); soon(); };
+    },
+    pressed: null,
+    stop() { if (F.stopKeeping) F.stopKeeping(); },
+  };
+})()`;
+
+/** Bring the target and its row into view before a press (see FRAME_SCRIPT). */
 export async function bringIntoView(page: Page, selector: string, timeout: number) {
   const loc = page.locator(selector).first();
   await loc.waitFor({ state: "visible", timeout });
-  const box = await loc.boundingBox();
+  await page.evaluate(FRAME_SCRIPT);
+  await page.evaluate(() => document.querySelectorAll("[data-retake-frame]").forEach((n) => n.removeAttribute("data-retake-frame")));
+  await loc.evaluate((el) => el.setAttribute("data-retake-frame", "1"));
+  const moved = (await page.evaluate("window.__retakeFrame.nudge()")) as number;
+  if (moved) await page.waitForTimeout(80);
+  // A page that could not move that way (a fixed layout): the browser's own, centred, as before.
   const vh = page.viewportSize()?.height ?? 800;
-  // Off-screen is obvious; the subtler case is a target hugging the bottom
-  // edge — visible, but cramped against the frame's edge and half-cut in
-  // the video. Keep a margin top and bottom, and move only as far as that
-  // needs: centring it threw the top of the page out of frame, and with it the
-  // app's own notice of what the last press did (2 Jan: "Payment recorded" cut
-  // off at the top of a first user's video). Taller than the zone: its top at the zone.
-  const safe = vh * 0.06;
-  if (box && (box.y < safe || box.y + box.height > vh - safe)) {
-    const by = box.y < safe || box.height > vh - 2 * safe ? box.y - safe : box.y + box.height - (vh - safe);
-    await loc.evaluate((el, dy) => {
-      // The nearest thing that scrolls: a panel of its own, else the page.
-      let n: HTMLElement | null = el.parentElement;
-      while (n && n !== document.body && !(n.scrollHeight > n.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(n).overflowY))) n = n.parentElement;
-      (n && n !== document.body ? n : window).scrollBy({ top: dy, behavior: "smooth" });
-    }, Math.round(by));
-    await page.waitForTimeout(450);
-    // A page that could not move that way (a fixed layout): the browser's own, centred, as before.
-    const after = await loc.boundingBox();
-    if (after && (after.y + after.height > vh || after.y < 0)) { await loc.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "smooth" })); await page.waitForTimeout(450); }
-  }
+  const after = await loc.boundingBox();
+  if (after && (after.y + after.height > vh || after.y < 0)) { await loc.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "smooth" })); await page.waitForTimeout(450); }
+}
+
+/** Around a press: from just before it until the page has settled after it, keep the pressed row whole (see
+    FRAME_SCRIPT). Started before the press, since the app may redraw while the press is still being shown. */
+export async function keepInFrame(page: Page, selector: string) {
+  let css: string | null = selector;
+  try { await page.evaluate((s) => !!document.querySelector(s), selector); } catch { css = null; }
+  await page.evaluate(FRAME_SCRIPT).catch(() => {});
+  await page.evaluate((s) => (window as unknown as { __retakeFrame?: { keep(s: string | null): void } }).__retakeFrame?.keep(s), css).catch(() => {});
+}
+async function pressed(page: Page) {
+  try { await page.evaluate(() => (window as unknown as { __retakeFrame?: { pressed: (() => void) | null } }).__retakeFrame?.pressed?.()); } catch { /* the press left the page */ }
+}
+
+/** A step that moves the view or acts ends the last press's watch, so the two never pull against each other. */
+async function stopKeeping(page: Page) {
+  try { await page.evaluate(() => (window as unknown as { __retakeFrame?: { stop(): void } }).__retakeFrame?.stop()); } catch { /* no page to watch, or it went */ }
 }
 
 export async function runStep(rec: PageRecorder, page: Page, step: Step, m: Manifest, ctx: StepCtx): Promise<void> {
   const timeout = step.timeout ?? 8000;
   if (step.waitFor) await page.waitForSelector(step.waitFor, { timeout });
+  if (!/^(wait|waitFor|scene|callout|screenshot|stub|evaluate)$/.test(step.action)) await stopKeeping(page);
   if ((step.action === "click" || step.action === "type" || step.action === "fill" || step.action === "hover") && "selector" in step && step.selector) {
     await bringIntoView(page, step.selector, timeout);
+    if (step.action === "click" && !step.at && !ctx.fast) await keepInFrame(page, step.selector);
   }
   // Where the step is about to act, for the camera (see StepCtx.where). A
   // short look: a target that is not there yet is simply not followed.
@@ -1702,6 +1904,7 @@ export async function runStep(rec: PageRecorder, page: Page, step: Step, m: Mani
     }
   }
   if (step.action === "click" && !step.at) await verifyProof();
+  if (step.action === "click" && !step.at && step.selector && !ctx.fast) await pressed(page);
   if (pause) await page.waitForTimeout(pause / m.speed);
 }
 
