@@ -15,7 +15,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { chromium, type Browser, type Page } from "playwright";
+import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { loadPrototype } from "../src/prototype/versions.js";
 import { switcherScript } from "../src/prototype/switcher.js";
 import { BASE, CONTROLS, CONTROL_SELECTORS, TEST_LINKS, serveWindow } from "./prototype-window.js";
@@ -81,6 +81,18 @@ async function open(browser: Browser, o: { id: string; working: boolean; width: 
   await page.waitForTimeout(250);   // the concept's own stylesheet and page
   return { page, errors, posts };
 }
+/** Wait until the element has finished fading (or any finite animation or transition of its own), so visibility is
+    judged on where it comes to rest, never mid-fade: under load a check caught a control at opacity 0.05 on its way
+    in. Two frames first, so a transition that scrolling into view just set off has begun; no sleeps. */
+const settled = (el: Locator) => el.evaluate(async (e) => {
+  // (No named functions in here: the runner's helpers around them do not exist in the page.)
+  for (let round = 0; round < 12; round++) {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null))));
+    const moving = e.getAnimations().filter((a) => a.playState === "running" && Number.isFinite(Number(a.effect?.getComputedTiming().endTime ?? Infinity)));
+    if (!moving.length) return;
+    await Promise.all(moving.map((a) => a.finished.catch(() => null)));
+  }
+});
 const swap = (page: Page, id: string) => page.evaluate((v) => { localStorage.setItem("retake.version", v); dispatchEvent(new CustomEvent("retake:version", { detail: v })); }, id);
 
 for (const id of IDS) {
@@ -115,6 +127,7 @@ for (const id of IDS) {
             for (let k = 0; k < n; k++) {
               const el = page.locator(sel).nth(k);
               await el.evaluate((e) => e.scrollIntoView({ block: "center", inline: "nearest" }));
+              await settled(el);
               const hit = await el.evaluate((e) => {
                 const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
                 if (!r.width || !r.height || cs.visibility === "hidden" || Number(cs.opacity) < 0.1) return "it is not visible";
@@ -136,6 +149,7 @@ for (const id of IDS) {
               const own = await el.getAttribute("href");
               if (own !== null && own !== href) { why = `it links to ${own}, not to ${href}`; continue; }
               await el.evaluate((e) => e.scrollIntoView({ block: "center", inline: "nearest" }));
+              await settled(el);
               const hit = await el.evaluate((e) => {
                 const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
                 if (!r.width || !r.height || cs.visibility === "hidden" || Number(cs.opacity) < 0.1) return "it is not visible";
