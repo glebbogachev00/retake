@@ -135,6 +135,14 @@
   @media (min-width: 761px) { .choices { flex-wrap:nowrap; } .choices .rt-btn { flex:1 1 0; min-width:0; justify-content:center; white-space:nowrap; } }
   .choices .rt-btn[aria-pressed="true"] { border-color:var(--pass); background:var(--pass-soft); color:var(--ink); }
   .choices .rt-btn[aria-pressed="true"]::before, .moves .rt-btn[aria-pressed="true"]::before { content:"✓"; font-weight:700; }
+  /* Focus on a choice is where the keyboard is, never a pick: a thin dashed ring off the button, its border and fill
+     untouched (a pick is the solid green border, the fill and the tick). */
+  .choices .rt-btn:focus-visible { outline:1.5px dashed var(--amber-ink); outline-offset:4px; }
+  /* A question over a page: the way to try the versions, first and plain */
+  .try { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .try .rt-btn { min-height:44px; padding:0 20px; font-size:14px; }
+  .try .ext { font-weight:600; }
+  .try + .look { margin-top:14px; }
   .comment { margin-top:22px; max-width:760px; }
   .comment textarea { display:block; width:100%; min-height:88px; padding:11px 12px; border:1px solid var(--line-dark); border-radius:8px; background:var(--panel); color:var(--ink); font:15px/1.45 var(--sans); resize:vertical; }
   .comment textarea:focus { outline:2px solid var(--amber); outline-offset:-1px; border-color:transparent; }
@@ -465,8 +473,9 @@ const when = iso => { const d = new Date(iso); const M = ['Jan', 'Feb', 'Mar', '
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const andList = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
 
-function mediaHtml(media, cls) {
+function mediaHtml(media, cls, noLive) {
   if (!media || !media.length) return '';
+  const live = m => noLive ? '' : `<a href="${esc(m.src)}" target="_blank" rel="noopener">Open it live</a>`;
   const fig = m => {
     const cap = m.caption ? `<span>${esc(m.caption)}</span>` : '<span></span>';
     // A video plays only when pressed: its first frame stands in until then. Only its size is fetched first, so a
@@ -475,8 +484,8 @@ function mediaHtml(media, cls) {
     const mk = m.mark ? ` data-mark="${esc(JSON.stringify(m.mark))}"` : '';
     if (m.kind === 'image') return `<figure><a class="pic" href="${esc(m.src)}" target="_blank" rel="noopener"><img src="${esc(m.src)}" alt="${esc(m.caption || '')}" decoding="async"${mk}></a>${m.caption ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
     // A page an agent made shows as a still of it, quick to judge; the live page is one quiet link away.
-    if (m.still) return `<figure class="page still"><a class="pic" href="${esc(m.still)}" target="_blank" rel="noopener"><img src="${esc(m.still)}" alt="${esc(m.caption || 'The page')}" decoding="async"${mk}></a><figcaption>${cap}<a href="${esc(m.src)}" target="_blank" rel="noopener">Open it live</a></figcaption></figure>`;
-    return `<figure class="page"><iframe src="${esc(m.src)}" sandbox="allow-scripts allow-forms" title="${esc(m.caption || 'The page')}"></iframe><figcaption>${cap}<a href="${esc(m.src)}" target="_blank" rel="noopener">Open it live</a></figcaption></figure>`;
+    if (m.still) return `<figure class="page still"><a class="pic" href="${esc(m.still)}" target="_blank" rel="noopener"><img src="${esc(m.still)}" alt="${esc(m.caption || 'The page')}" decoding="async"${mk}></a><figcaption>${cap}${live(m)}</figcaption></figure>`;
+    return `<figure class="page"><iframe src="${esc(m.src)}" sandbox="allow-scripts allow-forms" title="${esc(m.caption || 'The page')}"></iframe><figcaption>${cap}${live(m)}</figcaption></figure>`;
   };
   // What you kept beside the new one: the two side by side, to compare.
   if (cls === 'kept-pair') return `<div class="media n2 kept-pair">${media.map(fig).join('')}</div>`;
@@ -503,7 +512,7 @@ function checksHtml(it) {
 }
 
 /** A still that changes something kept: the kept one beside the new one; the other media as they are. */
-function seeMedia(it) {
+function seeMedia(it, noLive) {
   const changed = new Map((it.changes || []).map(c => [c.file, c]));
   // One big picture at a time, every picture of the item in the same slider: what you kept, then how it is now.
   const all = [];
@@ -512,7 +521,7 @@ function seeMedia(it) {
     if (c) all.push({ kind: 'image', src: c.kept, caption: `What you kept, ${dayOf(c.approved)}` }, { ...m, caption: `Now${m.caption ? ` · ${m.caption}` : ''}` });
     else all.push(m);
   }
-  return mediaHtml(all);
+  return mediaHtml(all, '', noLive);
 }
 
 // ---- groups: by release, and by app when the queue holds more than one ----
@@ -583,8 +592,14 @@ function itemHtml() {
   if (commenting && notePics === null) notePics = picsOf(it).slice();
   const comment = commenting ? `<section class="comment" id="comment"><label for="note">What should change?</label><textarea id="note" placeholder="Say it the way you would to your agent.">${esc(d.comment || '')}</textarea><p class="hint">Paste or drop a screenshot</p>${noteShots(notePics)}</section>` : '';
   const look = it.look && it.look.length ? `<section class="look"><ul>${it.look.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>` : '';
+  // A question over a page he can use (a round of versions): see it, then decide. The way to try them comes first,
+  // the one main button on the page, with what to look for under it; the choices right under that, where he is
+  // looking when he comes back; then the still of the page as it opens (2 Jan: "Open it live" sat small under the
+  // still, below the choices, and he could not tell what to do to see the versions before being asked to pick one).
+  const live = it.ask && (it.media || []).find(m => m.kind === 'page');
+  const tryIt = live ? `<div class="try" id="try"><a class="rt-btn go" id="tryLive" href="${esc(live.src)}" target="_blank" rel="noopener">Try them live<span class="ext" aria-hidden="true">↗</span><span class="rt-sr"> (opens in a new tab)</span></a></div>${look}` : '';
   // The picture first, so it is in view the moment the item opens; what to look at and what Retake checked under it.
-  const seeIt = look || (it.media && it.media.length) ? `<span class="part">See it</span>${seeMedia(it)}${look}<div class="checks" id="checks">${checksHtml(it)}</div>` : '';
+  const seeIt = look || (it.media && it.media.length) ? `<span class="part">See it</span>${seeMedia(it, !!live)}${live ? '' : look}<div class="checks" id="checks">${checksHtml(it)}</div>` : '';
   const pressed = x => v === x ? ' aria-pressed="true"' : ' aria-pressed="false"';
   const moves = commenting
     ? `<div class="moves"><button class="rt-btn go" type="button" id="saveChange">Retake it with this note<kbd>⌘↵</kbd></button><button class="rt-quiet" type="button" id="cancelChange">Cancel</button></div>`
@@ -593,7 +608,7 @@ function itemHtml() {
   const later = it.decision && it.decision.verdict === 'later' ? `<p class="note-later">Left for later ${esc(when(it.decision.at))}</p>` : '';
   const sec = (label, body, end) => `<section class="sec"><span class="part">${label}${end || ''}</span><div class="body">${body}</div></section>`;
   const head = groupHead(it);
-  return `<article class="fade" id="item" data-id="${esc(it.id)}">${sec('What changed', `<h1>${esc(it.title)}</h1><p class="what">${esc(it.what)}</p>${later}`, head ? `<span class="grp" id="grp">${esc(head)}</span>` : '')}${ask ? sec('Your call', ask) : ''}${comment ? sec('Your note', comment) : ''}${seeIt ? sec('See it', seeIt.replace('<span class="part">See it</span>', '')) : ''}
+  return `<article class="fade" id="item" data-id="${esc(it.id)}">${sec('What changed', `<h1>${esc(it.title)}</h1><p class="what">${esc(it.what)}</p>${later}`, head ? `<span class="grp" id="grp">${esc(head)}</span>` : '')}${tryIt ? sec('See it', tryIt) : ''}${ask ? sec('Your call', ask) : ''}${comment ? sec('Your note', comment) : ''}${seeIt ? sec(live ? 'As it opens' : 'See it', seeIt.replace('<span class="part">See it</span>', '')) : ''}
     <div class="bar" id="bar">${commenting ? '' : `<span class="part">${ask ? 'Or' : 'Your call'}</span>`}${moves}${yours}<p class="said${bad ? ' bad' : ''}" id="said" role="status">${esc(said)}</p></div></article>`;
 }
 
@@ -780,7 +795,14 @@ function choose(v, choice) {
   const it = D.waiting[V.at];
   if (!it) return;
   if (v === 'change') return openChange();
-  if (v === 'approved' && it.ask && !choice) { const b = app.querySelector('[data-approve]'); if (b) { document.getElementById('ask').scrollIntoView({ block: 'start' }); b.focus({ preventScroll: true }); } return; }
+  // Keep on a question asks which: the choices come into view and the line says how, and nothing looks picked (2 Jan:
+  // the first choice took the focus and read as already chosen).
+  if (v === 'approved' && it.ask && !choice) {
+    const q = document.getElementById('ask'); if (q) q.scrollIntoView({ block: 'start' });
+    said = `Keep which? Press 1 to ${it.ask.choices.length}, or click one.`; bad = false;
+    const s = document.getElementById('said'); if (s) { s.textContent = said; s.className = 'said'; }
+    return;
+  }
   setDraft(it, { verdict: v, choice: v === 'approved' ? choice : undefined, comment: undefined });
   advance();
 }

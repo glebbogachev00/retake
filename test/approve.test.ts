@@ -222,13 +222,14 @@ test("the project screen: \"3 to approve\" is the headline and Review the one ma
 
 // ---------- the page ----------
 
-async function serveApprove(root: string) {
-  const routes = approveRoutes({ root, token: "t" });
+/** `deps`: the window's token can be changed under a page that is open, as a restarted window's is. */
+async function serveApprove(root: string, deps = { root, token: "t" }) {
+  const routes = approveRoutes(deps);
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x"), p = url.pathname;
     if (p === "/brand.css" || p === "/brand.js") { res.writeHead(200, { "content-type": p.endsWith(".css") ? "text/css" : "text/javascript" }); return res.end(read(p.slice(1))); }
     if (p.startsWith("/api/")) {
-      const no = checkRequest(req, { token: "t", port: PORT, write: req.method !== "GET", maxBody: MAX_BODY });
+      const no = checkRequest(req, { token: deps.token, port: PORT, write: req.method !== "GET", maxBody: MAX_BODY });
       if (no) { res.writeHead(no.status, { "content-type": "application/json" }); return res.end(JSON.stringify({ error: no.error })); }
       if (await routes.handleApi(req, res, url, p, () => readBodyLimited(req, MAX_BODY))) return;
     } else if (routes.handlePage(req, res, p)) return;
@@ -516,6 +517,106 @@ test("at 390 and 1440, light and dark, nothing spills sideways and the three cho
       assert.ok(note && note.x >= 0 && note.x + note.width <= width, `${tag}: the comment box spills`);
       await page.close();
     }
+  } finally { await browser.close(); await srv.close(); }
+});
+
+/** A round of versions as a question over a page he can use, and a plain picture after it. */
+function round(root: string, made: string) {
+  const t0 = Date.parse("2027-01-02T01:00:00Z");
+  const q = addItem(root, { title: "Which header should Retake use next?", short: "Next header", what: "A round of header versions, each working in the real window.", look: ["Switch between the versions at the top of the live page."],
+    media: [{ path: path.join(made, "page"), caption: "the header round, as it opens", still: path.join(made, "rooms.png") }], ask: { question: "Which header should Retake use next?", choices: ["One menu", "Tab menu", "Quiet line", "Area row", "Area bar"] } }, new Date(t0));
+  const p = addItem(root, { title: "Cleaner screens", short: "Cleaner", what: "Every screen drops the words it did not need.", media: [{ path: path.join(made, "rooms.png") }] }, new Date(t0 + 1000));
+  return [q, p];
+}
+
+test("a question over a page: Try them live comes first as the one main button, the choices right under it, then the still; nothing looks chosen, not even with the keyboard", { timeout: 90_000 }, async () => {
+  const { root, made } = workspace();
+  const [q] = round(root, made);
+  const srv = await serveApprove(root);
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (const [width, height] of [[1440, 900], [390, 844]] as const) for (const scheme of ["light", "dark"] as const) {
+      const tag = `${width} ${scheme}`;
+      const page = await browser.newPage({ viewport: { width, height }, colorScheme: scheme });
+      await page.goto(`${srv.url}/watch/screening#${q.id}`);
+      await page.waitForSelector("#ask");
+      // The way to try them: a button in plain words, to the live page, in a tab of its own.
+      const t = page.locator("#tryLive");
+      assert.equal((await t.textContent())?.replace(/\s+/g, " ").trim(), "Try them live↗ (opens in a new tab)", tag);
+      assert.deepEqual([await t.getAttribute("href"), await t.getAttribute("target")], [`/approve-files/${q.id}/page/index.html`, "_blank"], tag);
+      // See it, then decide: the line, the try button, the choices, then the still.
+      assert.ok(await page.evaluate(`(() => { const o = [".what", "#try", "#ask", ".slider"].map((s) => document.querySelector(s)); return o.every((e, i) => !i || !!(o[i - 1].compareDocumentPosition(e) & 4)); })()`), `${tag}: line, try it, choices, still`);
+      // One main button on the page, and no second, quieter way to the same page.
+      assert.deepEqual(await page.$$eval("#app .rt-btn.go", (es) => es.map((e) => e.id)), ["tryLive"], `${tag}: one main button`);
+      assert.equal(await page.locator("#app a", { hasText: "Open it live" }).count(), 0, `${tag}: the small link is gone`);
+      // On a laptop both are in the first view, above the Keep bar.
+      if (width > 760) {
+        const v = await page.evaluate(`(() => { const bar = document.getElementById("bar").getBoundingClientRect().top; return [document.getElementById("tryLive"), ...document.querySelectorAll("#ask [data-approve]")].every((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= bar; }); })()`);
+        assert.ok(v, `${tag}: the try button and the choices are not all in the first view`);
+      }
+      // Nothing looks chosen: not as it opens, not after Keep (K) asks which, not with the keyboard on a choice.
+      const looks = () => page.evaluate(`[...document.querySelectorAll("#ask [data-approve]")].map((b) => { const c = getComputedStyle(b), t = getComputedStyle(b, "::before").content; return [b.getAttribute("aria-pressed"), c.borderColor, c.backgroundColor, t === "none" || t === "normal" ? "" : t, c.outlineStyle].join(" | "); })`) as Promise<string[]>;
+      const plain = (xs: string[], why: string) => { assert.ok(xs.every((x) => x.startsWith("false | ") && !x.includes("✓")), `${tag} ${why}: ${xs.join(" / ")}`); assert.equal(new Set(xs.map((x) => x.split(" | ").slice(0, 4).join())).size, 1, `${tag} ${why}: one choice looks unlike the others: ${xs.join(" / ")}`); };
+      plain(await looks(), "as it opens");
+      await page.keyboard.press("k");
+      await page.waitForFunction(() => /Keep which\?/.test(document.getElementById("said")?.textContent || ""));
+      plain(await looks(), "after K");
+      assert.equal(await page.evaluate(`!!document.activeElement.closest("#ask")`), false, `${tag}: K put the focus on a choice`);
+      await page.focus("#ask [data-approve='One menu']"); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
+      const focused = await looks();
+      plain(focused, "with the keyboard on the first");
+      assert.match(focused[0], /\| dashed$/, `${tag}: keyboard focus is a dashed ring, not a pick`);
+      // A pick is what looks picked.
+      await page.keyboard.press("2");
+      await page.click(".place button[data-go='0']");
+      await page.waitForSelector("#ask");
+      const picked = await looks();
+      assert.ok(picked[1].startsWith("true | ") && picked[1].includes("✓") && picked.filter((x) => x.startsWith("true")).length === 1, `${tag}: the pick shows: ${picked.join(" / ")}`);
+      await page.evaluate(() => localStorage.clear());
+      await page.close();
+    }
+  } finally { await browser.close(); await srv.close(); }
+});
+
+test("a page open while its window restarts keeps its place: the new token is fetched by itself, pictures asked for meanwhile load, and Send goes through", { timeout: 90_000 }, async () => {
+  const { root, made } = workspace();
+  const [q] = round(root, made);
+  const deps = { root, token: "before" };
+  let srv = await serveApprove(root, deps);
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 560 } });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(`${srv.url}/watch/screening#${q.id}`);
+    await page.waitForSelector("#ask");
+    await page.waitForFunction(() => [...document.querySelectorAll("#app img")].every((i) => (i as HTMLImageElement).naturalWidth > 0));
+    await page.evaluate(() => scrollTo(0, 240));
+    const y = await page.evaluate(() => scrollY);
+    assert.ok(y > 100, "the page scrolls");
+    // The window goes away: the page is looked at again and its picture asked for while nothing answers.
+    await srv.close();
+    await page.evaluate(() => { dispatchEvent(new Event("focus")); const i = document.querySelector("#app img")!; i.setAttribute("src", i.getAttribute("src") + "?while=away"); });
+    await new Promise((ok) => setTimeout(ok, 1200));
+    // It comes back with a token of its own, as a restarted window does.
+    deps.token = "after";
+    srv = await serveApprove(root, deps);
+    await page.waitForFunction(() => (window as unknown as { __retakeToken: string }).__retakeToken === "after", null, { timeout: 20_000 }).catch(() => {});
+    await page.evaluate(() => dispatchEvent(new Event("focus")));
+    await page.waitForFunction(() => [...document.querySelectorAll("#app img")].every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0), null, { timeout: 20_000 });
+    await page.waitForFunction(() => (window as unknown as { __retakeToken: string }).__retakeToken === "after", null, { timeout: 20_000 });
+    assert.equal(await page.textContent("h1"), "Which header should Retake use next?", "the same item");
+    assert.equal(await page.evaluate(() => scrollY), y, "the same place on it");
+    assert.equal(await page.locator("#empty").count(), 0, "never 'Nothing to look at'");
+    // Decided and sent on the new token, with no reload.
+    await page.keyboard.press("3");
+    await page.waitForSelector(".place button[data-go='1'][aria-current='true']");
+    await page.keyboard.press("k");
+    await page.click(".place .send");
+    await page.click("#sendBtn");
+    await page.waitForSelector("#sent");
+    assert.equal(listItems(root).find((i) => i.id === q.id)!.decision!.choice, "Quiet line");
+    assert.deepEqual(errors, []);
   } finally { await browser.close(); await srv.close(); }
 });
 

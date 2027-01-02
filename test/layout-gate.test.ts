@@ -105,6 +105,10 @@ function workspace() {
   addItem(root, { title: "Two pictures", short: "Two", what: "Two pictures: a laptop still and another, one at a time in the slider, with its arrows.", look: ["What to look at"], media: [{ path: pic, caption: "the first" }, { path: pic, caption: "the second" }] }, new Date(Date.UTC(2027, 0, 1, 8, 59)));
   for (const [i, t] of ["A new look", "Every action shown", "Film", "Sessions", "Vandal", "Activity"].entries())
     addItem(root, { title: t, short: t.split(" ")[0], what: `${t}: what changed, in one plain sentence that is long enough to wrap on a phone and show its lines.`, look: ["What to look at"], media: [{ path: pic, caption: `${t}, on a laptop` }] }, new Date(Date.UTC(2027, 0, 1, 9, i)));
+  // A question over a page he can use (a round of versions): Try them live, the choices, then its still.
+  const round = path.join(root, "round"); fs.mkdirSync(round); fs.writeFileSync(path.join(round, "index.html"), "<!doctype html><h1>The round</h1>");
+  addItem(root, { title: "Which header next?", short: "Header", what: "A round of header versions, each working in the real window: five to try, one to keep.", look: ["Switch between the versions at the top of the live page."],
+    media: [{ path: round, caption: "the round, as it opens", still: pic }], ask: { question: "Which header should Retake use next?", choices: ["One menu", "Tab menu", "Quiet line", "Area row", "Area bar"] } }, new Date(Date.UTC(2027, 0, 1, 9, 10)));
   // Vandal: one go, done, that broke once; its Before has the press in a tight banner.
   const vd = path.join(root, "outputs", "vandal", "shop"), run = "20270101-090000";
   fs.mkdirSync(path.join(vd, run, "01-reload-midway"), { recursive: true });
@@ -179,7 +183,7 @@ test("every page keeps to one column, no text is squeezed, no dead gaps, the rai
     const U = `http://localhost:${port}`;
     const pages: [string, string, "wide" | "narrow" | "start only"][] = [
       ["the run's tests", `${U}/watch/tests?project=shop`, "wide"], ["Sessions", `${U}/watch/sessions?project=shop`, "wide"],
-      ["Screening", `${U}/watch/screening`, "wide"], ["Prototype", `${U}/prototype`, "wide"],
+      ["Screening", `${U}/watch/screening`, "wide"], ["Screening's question", `${U}/watch/screening#which-header-next`, "wide"], ["Prototype", `${U}/prototype`, "wide"],
       ["Activity", `${U}/watch/activity?project=shop`, "narrow"], ["Add an app", `${U}/watch/add`, "narrow"], ["Show's first demo", `${U}/demos`, "narrow"], ["Paste a link", `${U}/watch/loose`, "narrow"],
       ["Vandal before a go", `${U}/watch/vandal?project=shop`, "narrow"],
       // cards whose pictures carry marks: merged, at most two, never overlapping; none on a test not checked
