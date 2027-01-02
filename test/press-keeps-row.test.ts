@@ -75,7 +75,7 @@ test("after a press that grows the page above it, the pressed row stays whole in
     const out = path.join(dir, "out");
     fs.mkdirSync(out);
     const take = await record(loadManifest(f).manifest, { outDir: out, manifestDir: dir, headed: false, log: () => {} });
-    assert.ok(take.ok && take.video && fs.existsSync(take.video), "the take was recorded");
+    assert.ok(take.ok && take.video && fs.existsSync(take.video), `the take was recorded: ${take.timeline.filter((e) => !e.ok).map((e) => `${e.summary}: ${e.error}`).join("; ") || take.partial || "no video"}`);
     h = take.quality.height; rowPx = 56 * take.quality.scale;
     // One column right of the buttons, where nothing but the row's own colour is.
     frames = bands(take.video!, 0, Math.round(take.quality.width * 0.9), take.quality.width, h);

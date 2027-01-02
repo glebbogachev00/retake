@@ -1554,8 +1554,9 @@ export const FRAME_SCRIPT = `(() => {
       const A = Math.max(lo, nb - (bot0 - m)), B = Math.min(hi, nt - (top0 + g));
       if (A <= B) { a = A; b = B; withNote = true; }
     }
-    const noteWhole = notes.length > 0 && nt >= top0 && nb <= bot0;
-    if (whole && !(after && withNote && !noteWhole)) return { dy: 0, sc };
+    // Before a press a whole row is left where it is. After one, the view may still move: to bring the notice in
+    // beside the row, or to stop an edge cutting a line or the notice in half (a redraw leaves them where they fall).
+    if (whole && !after) return { dy: 0, sc };
     a = Math.max(a, minDy); b = Math.min(b, maxDy);
     if (a > b) { const t = Math.min(Math.max(lo, minDy), maxDy); a = t; b = t; }
     const base = a > 0 ? a : b < 0 ? b : 0;
@@ -1569,6 +1570,7 @@ export const FRAME_SCRIPT = `(() => {
     const cands = [base];
     for (const [t, bt] of blocks) cands.push(t - 5 - top0, bt + 5 - top0, bt + 5 - bot0, t - 5 - bot0);
     let best = base, bestCuts = cuts(base);
+    if (whole && after && base === 0 && bestCuts === 0) return { dy: 0, sc };
     for (const c of cands) {
       if (c < a || c > b || Math.abs(c - base) > reach) continue;
       const k = cuts(c);
@@ -1614,14 +1616,34 @@ export const FRAME_SCRIPT = `(() => {
         if (!el) { const x = document.querySelector('[data-retake-frame]'); if (x && x.isConnected) el = x; }
         return el;
       };
+      // Where the pressed control stands before the press (the view was just framed for it).
+      const at0 = find(), at = at0 ? at0.getBoundingClientRect().top : null;
+      let anchored = false;
+      // Nothing moves before the press itself: the cursor is still on its way to where the control stands.
+      let armed = false;
+      const arm = () => { if (!armed) { armed = true; soon(); } };
+      for (const t of ['pointerdown', 'mousedown', 'click']) document.addEventListener(t, arm, { capture: true, once: true });
       // Each change is looked at in the frame it is drawn in, so the camera
       // starts to follow at once rather than after the row has sat cut.
       const fire = async () => {
         frame = 0;
+        if (!armed) return;
         if (location.href !== href) return stop();
         if (busy) { again = true; return; }
         const el = find();
         if (!el) return;
+        // Pushed out by the redraw: first held where it stood, in the same frame the redraw is drawn (as the
+        // browser's own scroll anchoring does), so no frame shows it cut; then the eased move to a clean frame.
+        if (at !== null && !anchored) {
+          const sc = scrollerOf(el), vh = window.innerHeight, vb = sc ? sc.getBoundingClientRect() : null;
+          const top0 = vb ? Math.max(0, vb.top) : 0, bot0 = vb ? Math.min(vh, vb.bottom) : vh;
+          const r = rowOf(el, bot0 - top0), d = el.getBoundingClientRect().top - at;
+          if (Math.abs(d) >= 2 && (r.top < top0 || r.bottom > bot0)) {
+            anchored = true;
+            const box = sc || document.scrollingElement || document.documentElement, was = box.style.scrollBehavior;
+            box.style.scrollBehavior = 'auto'; box.scrollTop += d; box.style.scrollBehavior = was;
+          }
+        }
         const p = plan(el, true);
         if (Math.abs(p.dy) < 2) return;
         busy = true; await move(p.sc, p.dy); busy = false;
@@ -1642,13 +1664,14 @@ export const FRAME_SCRIPT = `(() => {
       let end = setTimeout(() => stop(), 6000);
       const stop = () => {
         mo.disconnect(); if (ro) ro.disconnect();
+        for (const t of ['pointerdown', 'mousedown', 'click']) document.removeEventListener(t, arm, { capture: true });
         if (frame) cancelAnimationFrame(frame);
         clearTimeout(quiet); clearTimeout(end);
         if (F.stopKeeping === stop) { F.stopKeeping = null; F.pressed = null; }
       };
       F.stopKeeping = stop;
       // The press has happened: watch a few seconds more from here.
-      F.pressed = () => { clearTimeout(end); end = setTimeout(() => stop(), 4000); soon(); };
+      F.pressed = () => { clearTimeout(end); end = setTimeout(() => stop(), 4000); armed = true; soon(); };
     },
     pressed: null,
     stop() { if (F.stopKeeping) F.stopKeeping(); },
