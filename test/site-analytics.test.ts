@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 
-const PUBLIC = ["site/index.html", "site/rerun-proof.html", "site/layout-b/index.html", "site/docs/index.html", "site/docs/watch.html", "site/compare/index.html"];
+const PUBLIC = ["site/index.html", "site/rerun-proof.html", "site/layout-b/index.html", "site/docs/index.html", "site/docs/watch.html", "site/compare/index.html", "site/guides/index.html", "site/guides/keep-your-demo-up-to-date/index.html", "site/guides/record-a-product-demo-with-claude-code/index.html", "site/guides/test-a-web-app-with-an-ai-agent/index.html"];
 const SEALED = ["site/check-the-fix.html", "site/check-the-limit.html", "site/duechaser.html", "site/reviews/folio-supply.html"];
 
 test("every public page counts visits, in its head, from its own origin, only over https", () => {

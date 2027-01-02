@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test a web app with an AI agent and watch the recording | Retake</title>
+<meta name="description" content="Your coding agent runs a real flow of your web app in a browser and checks every step. Watch the replay in the Retake window, get one line of result, and see on the next run whether anything changed.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Retake">
+<meta property="og:title" content="Test a web app with an AI agent and watch the recording | Retake">
+<meta property="og:description" content="A real flow, checked step by step, with a replay to watch.">
+<meta property="og:url" content="https://www.useretake.app/guides/test-a-web-app-with-an-ai-agent">
+<meta property="og:image" content="https://www.useretake.app/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Test a web app with an AI agent and watch the recording | Retake">
+<meta name="twitter:description" content="A real flow, checked step by step, with a replay to watch.">
+<meta name="twitter:image" content="https://www.useretake.app/og.png">
+<link rel="canonical" href="https://www.useretake.app/guides/test-a-web-app-with-an-ai-agent">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/landing.css">
+<link rel="stylesheet" href="/split.css">
+<link rel="stylesheet" href="/guides/guides.css">
+<script src="/guides/guides.js" defer></script>
+<!-- Visits to this website, counted by Vercel Web Analytics: no cookies, nothing from the Retake app or CLI. Loaded only where the site is served over https, so a local preview asks nothing. -->
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};if(location.protocol==='https:'&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)){var va=document.createElement('script');va.defer=true;va.src='/_vercel/insights/script.js';document.head.appendChild(va)}</script>
+</head>
+<body class="split-layout guide-page">
+<a class="skip" href="#main">Skip to content</a>
+<header class="header wrap">
+  <a class="brand logo" href="/" aria-label="Retake home" data-logo="point"><span class="lg lg-point"><svg class="mark" viewBox="0 0 48 48" width="29" height="29" aria-hidden="true" focusable="false"><g class="c tl"><rect x="3" y="3" width="15" height="6"/><rect x="3" y="3" width="6" height="15"/></g><g class="c tr"><rect x="30" y="3" width="15" height="6"/><rect x="39" y="3" width="6" height="15"/></g><g class="c bl"><rect x="3" y="39" width="15" height="6"/><rect x="3" y="30" width="6" height="15"/></g><g class="c br"><rect x="30" y="39" width="15" height="6"/><rect x="39" y="30" width="6" height="15"/></g><rect class="pt" x="18" y="18" width="12" height="12"/></svg><span class="lg-word">Retake</span></span></a>
+  <nav class="g-links" aria-label="Main navigation"><a href="/guides/">Guides</a><a href="/docs/">Docs <span aria-hidden="true">↗</span></a></nav>
+</header>
+<main id="main">
+  <section class="g-hero wrap" aria-labelledby="page-title">
+    <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Guide · Retake Watch</p>
+    <h1 id="page-title">Test a web app with an AI agent, and watch the recording.</h1>
+    <p class="lede">Your agent runs a real flow of your app in a browser and checks each step. You get a replay to watch, a one-line result, and on the next run, whether anything changed.</p>
+  </section>
+
+  <section class="g-sec wrap" aria-labelledby="test-title">
+    <div class="section-marker"><span>01 / The test</span></div>
+    <div class="g-col">
+      <h2 id="test-title">A part payment must survive Undo.</h2>
+      <p>Ledgerly is a small invoicing app we test with. The test makes a <strong>$100</strong> invoice, records a <strong>$30</strong> payment and marks it paid. Then it presses <strong>Undo</strong>, marks it paid again and presses <strong>Reopen</strong>. Both times, the $30 must still be there, with <strong>$70</strong> outstanding.</p>
+    </div>
+    <div class="g-wide">
+      <figure class="g-take still">
+        <div class="player-top"><span class="player-dots" aria-hidden="true"><i></i><i></i><i></i></span><b>localhost:4310/watch</b><span class="video-format">Retake window</span></div>
+        <div class="video-stage"><a class="g-zoom" target="_blank" rel="noopener" href="/media/guide-watch-passed.jpg" aria-label="Open the full-size picture"><img src="/media/guide-watch-passed.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="Watch in the Retake window for Ledgerly: an All passed stamp, Nothing needs you, Watch the run, and the last run, 1 of 1 passed in 36 seconds, beside the test's film card, $30 partial payment survives Undo and Reopen, passed, 8 steps."></a></div>
+        <figcaption><span>The result, in one line: All passed</span><span class="caption-muted">Still</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="g-sec wrap" aria-labelledby="replay-title">
+    <div class="section-marker"><span>02 / The replay</span></div>
+    <div class="g-col">
+      <h2 id="replay-title">Watch every step it took.</h2>
+      <p>Press <strong>Watch the run</strong> and the window replays the test, step by step, with the cursor on each press. Under the picture, each step says what it expected and what it found.</p>
+    </div>
+    <div class="g-wide">
+      <figure class="g-take still">
+        <div class="player-top"><span class="player-dots" aria-hidden="true"><i></i><i></i><i></i></span><b>localhost:4310/watch</b><span class="video-format">Retake window</span></div>
+        <div class="video-stage"><a class="g-zoom" target="_blank" rel="noopener" href="/media/guide-watch-replay.jpg" aria-label="Open the full-size picture"><img src="/media/guide-watch-replay.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="The replay in the Retake window at the Reopen step: the invoice is reopened and shows $100.00 total, $30.00 paid and $70.00 outstanding, Partially paid, one payment of $30.00. Under it: Reopen, expecting the settlement goes and the $30.00 payment stays; Passed, total $100.00, paid $30.00, outstanding $70.00."></a></div>
+        <figcaption><span>Reopen: the $30 stays, $70 outstanding. Passed.</span><span class="caption-muted">Still</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="g-sec wrap" aria-labelledby="again-title">
+    <div class="section-marker"><span>03 / The next run</span></div>
+    <div class="g-col">
+      <h2 id="again-title">Run it again, and it says what changed.</h2>
+      <p>The first run that passes becomes the normal. Every run after it is compared with that one. These are the real lines from the runs on this page:</p>
+      <div class="g-file">
+        <div class="mini-filebar"><span class="file-dot" aria-hidden="true"></span>retake watch run invoice-undo-reopen<span>4 runs</span></div>
+<pre aria-label="The result line of each run"><span><span class="t"><i class="c">16:42</i>  <b class="k">✓</b> invoice-undo-reopen unchanged — the first run, kept as normal</span></span><span><span class="t"><i class="c">16:43</i>  <b class="k">✓</b> invoice-undo-reopen unchanged</span></span><span><span class="t"><i class="c">16:45</i>  <i class="s">✗ invoice-undo-reopen failed at step 5: Undo</i></span></span><span><span class="t"><i class="c">17:00</i>  <b class="k">✓</b> invoice-undo-reopen unchanged</span></span></pre>
+      </div>
+      <p class="g-note">The run at 16:45 was on a copy of Ledgerly with a bug put in on purpose. The one at 17:00 was back on the good copy.</p>
+    </div>
+  </section>
+
+  <section class="g-sec wrap" aria-labelledby="broke-title">
+    <div class="section-marker"><span>04 / When it breaks</span></div>
+    <div class="g-col">
+      <h2 id="broke-title">Undo wiped the $30. Watch caught it.</h2>
+      <p>In the buggy copy, Undo after Mark as paid deletes every payment, not only the settlement. Watch stopped at step 5 and kept the frame: <strong>Paid $0.00</strong>, <strong>Outstanding $100.00</strong>. The steps after it didn’t run, and it says so.</p>
+    </div>
+    <div class="g-wide">
+      <figure class="g-take still">
+        <div class="player-top"><span class="player-dots" aria-hidden="true"><i></i><i></i><i></i></span><b>localhost:4310/watch</b><span class="video-format">Retake window</span></div>
+        <div class="video-stage"><a class="g-zoom" target="_blank" rel="noopener" href="/media/guide-watch-broke.jpg" aria-label="Open the full-size picture"><img src="/media/guide-watch-broke.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="Watch in the Retake window after the buggy copy: a Broke stamp over the test's name, What this step waits for didn't appear within 15 seconds, Tell your agent and Watch it, 0 of 1 passed; the film card, outlined in red, shows the invoice after Undo with $0.00 paid and $100.00 outstanding, and says Broke at step 5."></a></div>
+        <figcaption><span>Broke at step 5, with the frame that shows it</span><span class="caption-muted">Still</span></figcaption>
+      </figure>
+    </div>
+    <div class="g-col">
+      <p class="g-text">The reason line is general: what the step waited for, $30.00 paid, never appeared. The frame and the step’s own words say the rest. <strong>Tell your agent</strong> saves the failure as a note in your project, and your coding agent reads it the next time it works there.</p>
+    </div>
+  </section>
+
+  <section class="g-sec wrap" aria-labelledby="file-title">
+    <div class="section-marker"><span>05 / The test file</span></div>
+    <div class="g-col">
+      <h2 id="file-title">A Playwright script in your project.</h2>
+      <p>Your agent writes each test to <code>watch/&lt;name&gt;.mjs</code>. Each step says what it does and what should happen, then checks it. This is the Undo step:</p>
+      <div class="g-file">
+        <div class="mini-filebar"><span class="file-dot" aria-hidden="true"></span>watch/invoice-undo-reopen.mjs<span>lines 77–88</span></div>
+<pre style="counter-reset: ln 76" aria-label="Lines 77 to 88 of the test file"><span><span class="t"><i class="c">// The check the whole journey is for, first way back: Undo.</i></span></span><span><span class="t">await w.step('Undo', 'The settlement is taken back and the $30.00 payment is kept: $70.00 outstanding');</span></span><span><span class="t">await page.click('#undo');</span></span><span><span class="t">await settle(page, '$30.00');</span></span><span><span class="t">f = await read(page);</span></span><span><span class="t">let rows = await page.locator('#payments tr').count();</span></span><span><span class="t">let only = (await page.locator('#payments tr').first().innerText()).replace(/\s+/g, ' ').trim();</span></span><span><span class="t">await w.result(</span></span><span><span class="t">  f.paid === '$30.00' &amp;&amp; f.outstanding === '$70.00' &amp;&amp; f.status === 'Partially paid'</span></span><span><span class="t">    &amp;&amp; rows === 1 &amp;&amp; only === 'Payment $30.00',</span></span><span><span class="t">  `${figures(f)} · payments: ${rows} row — ${only}`,</span></span><span><span class="t">);</span></span></pre>
+      </div>
+      <p class="g-note">Sign-in comes from the test account saved in the Retake window, so no password is in the file.</p>
+    </div>
+  </section>
+
+  <section class="g-sec wrap" aria-labelledby="limits-title">
+    <div class="section-marker"><span>06 / What it can’t do yet</span></div>
+    <div class="g-col">
+      <h2 id="limits-title">Honest limits.</h2>
+      <ul class="g-limits">
+        <li><div><strong>Your app on this computer, or a test copy.</strong><span>Watch runs against a local app or a test copy you named, not your live site.</span></div></li>
+        <li><div><strong>Test accounts only.</strong><span>If your app has a login, save a test account in the Retake window. It stays on your computer and never goes into chat.</span></div></li>
+        <li><div><strong>Tests that change data run only in a test space.</strong><span>Before a test adds or changes records, your agent asks whether your app is a test space with made-up data. Only your yes counts.</span></div></li>
+        <li><div><strong>Reading the screens needs your agent signed in.</strong><span>Watch’s look at what reads wrong uses Claude Code or Codex, signed in on your computer. Without it, every step is still checked.</span></div></li>
+        <li><div><strong>The first run downloads a browser.</strong><span>About 100 MB, once.</span></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="g-sec g-try wrap" id="try" aria-labelledby="try-title">
+    <div class="section-marker"><span>07 / Do it yourself</span></div>
+    <div class="g-col">
+      <h2 id="try-title">Paste this, then say what to check.</h2>
+      <p>Open your app’s project in your coding agent and paste the prompt. It sets up Retake, suggests the flows worth testing and lets you pick. You watch in the Retake window, at <code>localhost:4310/watch</code>.</p>
+      <div class="setup-shell">
+        <div class="setup-top"><p class="setup-label">Paste this into your coding agent</p><button class="copy-button" id="copy-setup" type="button"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="6" y="6" width="10" height="11" rx="2"/><path d="M12 6V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg><span>Copy</span></button></div>
+        <div id="setup-panel"><pre id="setup-code">Set up Retake in this project with npm (https://github.com/glebbogachev00/retake says how) and open its local UI. Tell me in two lines what it can do here: test a flow while I watch, or record a demo video. If I haven’t said which one or my app’s address, find them in this project and ask only what you can’t find. If my app has a login, say so first and I’ll save a test account in the Retake window. For a test, suggest the flows to check and let me pick. For a video, pick the app’s main flow unless I named one, dry-run it, record a silent preview, and show me the video and local review link. Wait for my review before making corrections or adding narration. If your sandbox blocks the network or this computer’s ports, ask me once to allow them. Keep secrets out of chat. Do not commit or deploy anything.</pre><p class="setup-hint">When Claude Code asks to run retake, choose “Yes, and don’t ask again”. The first preview is a starting point: watch it and tell your agent what to change.</p></div>
+        <p class="copy-status" id="copy-status" role="status" aria-live="polite" data-copied="Copied. Paste it into your coding agent, in your app’s project, then say which flow to test."></p>
+      </div>
+      <div class="g-ask"><p class="g-text">Or name the flow yourself, for example:</p><code>Test that a part payment survives Undo and Reopen. This is a test copy with made-up data.</code></div>
+    </div>
+  </section>
+</main>
+<footer class="footer wrap"><a class="brand" href="/"><img src="/mark.svg" width="23" height="23" alt=""><span>Retake</span></a><span>Built by <a href="https://x.com/Peaceful_HN">Gleb</a>. Used for real recordings.</span><div><a href="/guides/">Guides</a><a href="/docs/">Docs ↗</a><a href="https://github.com/glebbogachev00/retake">GitHub ↗</a><a href="https://github.com/glebbogachev00/retake/issues">Report a bug ↗</a><a href="https://github.com/glebbogachev00/retake/blob/main/LICENSE">MIT license</a></div></footer>
+</body>
+</html>

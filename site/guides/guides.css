@@ -1,0 +1,136 @@
+/* Guides: one problem per page, in the landing page's look (landing.css for the paper, ink and amber, split.css
+   for the frame, the logo and the section markers). One centred column; a picture may run wider than the text,
+   centred on the same axis. Nothing moves but the logo's lock on load, and that stands still under reduced motion. */
+
+.guide-page main { padding-bottom: 20px; }
+.guide-page .header nav { margin-left: auto; }
+.g-col { width: min(700px, 100%); margin-inline: auto; }
+.g-wide { width: min(1040px, 100%); margin-inline: auto; }
+
+/* ---------- the top: what this page is, in one look ---------- */
+.g-hero { text-align: center; padding: 70px 0 56px; }
+.g-hero .eyebrow { margin-bottom: 18px; }
+.g-hero h1 { font-size: clamp(38px, 4.6vw, 60px); letter-spacing: -2.6px; line-height: 1.08; margin: 0 auto 22px; max-width: 860px; }
+.g-hero .lede { max-width: 600px; margin: 0 auto; }
+
+/* ---------- a section: its marker, then one idea ---------- */
+.g-sec { padding-bottom: 64px; }
+.g-sec .section-marker { margin-bottom: 34px; }
+.g-sec h2 { font-size: clamp(28px, 2.6vw, 36px); letter-spacing: -1.4px; margin-bottom: 14px; }
+.g-sec h2 + p, .g-text { font-size: 15px; line-height: 1.75; color: var(--muted); margin: 0 0 14px; }
+.g-text strong, .g-sec h2 + p strong { color: var(--ink); font-weight: 550; }
+.g-text code, .g-steps code, .g-limits code { font: 12.5px var(--mono); color: var(--ink); background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+.g-col + .g-wide, .g-col + .g-col, .g-wide + .g-col { margin-top: 30px; }
+
+/* ---------- a take: the landing's player, whole, never cropped ---------- */
+.g-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.g-take { margin: 0; border: 1px solid var(--line-dark); border-radius: 8px; overflow: hidden; background: var(--panel); box-shadow: 0 10px 32px -22px #30281940; min-width: 0; }
+.g-take .player-top { font-size: 10px; }
+.g-take .player-top b { font-weight: 600; color: var(--ink); }
+.g-take .video-stage { aspect-ratio: 16 / 9; }
+.g-take video, .g-take img { display: block; width: 100%; height: 100%; object-fit: contain; background: #eeeade; }
+.g-take.still .video-stage { aspect-ratio: 16 / 10; background: #fbfaf7; }
+.g-take.still img { background: #fbfaf7; }
+.g-take figcaption { font-size: 12px; line-height: 1.5; }
+.g-take figcaption .caption-muted { font: 10px var(--mono); white-space: nowrap; }
+.g-play { display: flex; justify-content: center; margin-top: 18px; }
+.g-play .button { gap: 10px; }
+
+/* ---------- the spec plate: the real numbers from the run, ink-headed ---------- */
+.g-plate { border: 1px solid var(--ink); border-radius: 6px; overflow: hidden; background: var(--panel); }
+.g-plate-band { display: flex; justify-content: space-between; gap: 16px; background: var(--ink); color: #f4f2ea; font: 10px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 11px 16px; }
+.g-plate-band span:last-child { color: #c9c6b8; }
+.g-plate dl { margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.g-plate dl > div { padding: 16px; border-left: 1px solid var(--line); }
+.g-plate dl > div:first-child { border-left: 0; }
+.g-plate dt { font: 10px/1.4 var(--mono); color: var(--muted); letter-spacing: .04em; text-transform: uppercase; margin-bottom: 8px; }
+.g-plate dd { margin: 0; font-size: 22px; font-weight: 550; letter-spacing: -.6px; line-height: 1.15; }
+.g-plate dd small { display: block; font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--muted); margin-top: 4px; }
+.g-plate dd.amber { color: var(--accent-ink); }
+
+/* ---------- a file: the landing's file bar, then real lines, large enough to read ---------- */
+.g-file { border: 1px solid var(--line-dark); border-radius: 6px; overflow: hidden; background: var(--panel); }
+.g-file .mini-filebar { font-size: 10px; height: 36px; }
+.g-file pre { margin: 0; padding: 14px 0; font: 12.5px/1.75 var(--mono); color: #53574b; overflow-x: auto; counter-reset: ln; }
+.g-file pre > span { display: block; padding: 0 18px 0 0; }
+.g-file pre > span::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 44px; padding-right: 16px; text-align: right; color: #b3b2a6; font-size: 10px; }
+.g-file pre .k { color: #4e6747; }
+.g-file pre .s { color: var(--accent-ink); }
+.g-file pre .c { color: #9a9b8e; }
+.g-file pre .gap { color: #b3b2a6; }
+.g-note { font-size: 12px; color: var(--muted); margin: 10px 2px 0; line-height: 1.6; }
+
+/* ---------- numbered steps ---------- */
+.g-steps { list-style: none; margin: 0; padding: 0; counter-reset: st; border-top: 1px solid var(--line); }
+.g-steps > li { counter-increment: st; display: grid; grid-template-columns: 44px 1fr; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.g-steps > li::before { content: "0" counter(st); font: 11px/1 var(--mono); color: var(--accent-ink); padding-top: 6px; }
+.g-steps strong { display: block; font-size: 15px; font-weight: 550; letter-spacing: -.2px; margin-bottom: 4px; }
+.g-steps span { display: block; font-size: 14px; line-height: 1.7; color: var(--muted); }
+.g-steps .g-take { grid-column: 1 / -1; margin-top: 18px; }
+
+/* ---------- what it can't do yet: plain, in the same list form ---------- */
+.g-limits { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.g-limits li { display: grid; grid-template-columns: 44px 1fr; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.g-limits li::before { content: "—"; color: var(--muted); font: 13px/1.6 var(--mono); }
+.g-limits strong { display: block; font-size: 15px; font-weight: 550; margin-bottom: 3px; }
+.g-limits span { display: block; font-size: 14px; line-height: 1.7; color: var(--muted); }
+
+/* ---------- the one move at the end: the landing's prompt box ---------- */
+.g-try .setup-shell { box-shadow: 0 10px 32px -22px #30281940; }
+.g-try .setup-top { min-height: 48px; }
+.g-try .setup-top .setup-label { margin: 0; }
+.g-try .copy-button { font-size: 12px; font-weight: 600; color: var(--ink); gap: 8px; }
+.g-try #setup-panel { min-height: 0; padding-top: 20px; }
+.g-try #setup-code { min-height: 0; font-size: 12px; }
+.g-try .copy-status { font-size: 12px; min-height: 30px; padding-top: 2px; }
+.g-ask { margin-top: 22px; }
+.g-ask code { display: block; font: 12.5px/1.7 var(--mono); color: var(--ink); background: var(--panel); border: 1px solid var(--line-dark); border-radius: 6px; padding: 12px 14px; white-space: normal; }
+
+/* ---------- more guides: a quiet list ---------- */
+.g-more { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.g-more li { border-bottom: 1px solid var(--line); }
+.g-more a { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: baseline; padding: 18px 0; }
+.g-more a strong { font-size: 17px; font-weight: 550; letter-spacing: -.3px; }
+.g-more a small { display: block; font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.6; }
+.g-more a > span:last-child { color: var(--accent-ink); font-size: 13px; }
+.g-more a:hover strong { color: var(--accent-ink); }
+
+@media (max-width: 900px) {
+  .g-plate dl { grid-template-columns: 1fr 1fr; }
+  .g-plate dl > div:nth-child(3) { border-left: 0; }
+  .g-plate dl > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+}
+@media (max-width: 760px) {
+  .g-hero { padding: 46px 0 40px; }
+  .g-hero h1 { font-size: 38px; letter-spacing: -1.8px; }
+  .g-pair { grid-template-columns: 1fr; gap: 22px; }
+  .g-sec { padding-bottom: 48px; }
+  .g-sec .section-marker { margin-bottom: 24px; }
+  .g-sec h2 { font-size: 28px; }
+  .g-file pre { font-size: 11.5px; }
+  .g-file pre > span::before { width: auto; padding-right: 0; }
+  .g-plate dd { font-size: 19px; }
+  .g-take figcaption { flex-direction: column; align-items: flex-start; gap: 4px; }
+}
+@media (max-width: 420px) {
+  .g-hero h1 { font-size: 33px; }
+  .g-steps > li, .g-limits li { grid-template-columns: 32px 1fr; }
+}
+
+/* The header keeps its two quiet links at every width. */
+.guide-page .header nav.g-links { display: flex; gap: 26px; font-size: 13px; color: var(--muted); }
+.guide-page .header nav.g-links a:hover { color: var(--ink); }
+@media (max-width: 760px) { .guide-page .header nav.g-links { gap: 18px; font-size: 12px; } }
+.g-link { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+.g-link:hover { color: var(--ink); }
+/* Lines wrap inside their own column, so a long comment is never cut off on a phone: the number, then the line. */
+.g-file pre { overflow-x: visible; }
+.g-file pre > span { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 16px; padding-right: 18px; align-items: baseline; }
+.g-file pre > span::before { width: auto; padding-right: 0; }
+.g-file pre > span > .t { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .g-file pre > span { grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; padding-right: 12px; }
+  .g-take .player-top .video-format { display: none; }
+}
+.g-zoom { display: block; width: 100%; height: 100%; cursor: zoom-in; }
+.g-hero h1, .g-sec h2 { text-wrap: balance; }

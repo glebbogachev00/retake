@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Record a product demo with Claude Code | Retake</title>
+<meta name="description" content="Paste one prompt into Claude Code. It sets up Retake, finds your app’s main flow, dry-runs it, records a silent product demo and shows you where the video is. What happens at each step, with a real take.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Retake">
+<meta property="og:title" content="Record a product demo with Claude Code | Retake">
+<meta property="og:description" content="One prompt. A silent preview of your app’s main flow, ready to review.">
+<meta property="og:url" content="https://www.useretake.app/guides/record-a-product-demo-with-claude-code">
+<meta property="og:image" content="https://www.useretake.app/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Record a product demo with Claude Code | Retake">
+<meta name="twitter:description" content="One prompt. A silent preview of your app’s main flow, ready to review.">
+<meta name="twitter:image" content="https://www.useretake.app/og.png">
+<link rel="canonical" href="https://www.useretake.app/guides/record-a-product-demo-with-claude-code">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/landing.css">
+<link rel="stylesheet" href="/split.css">
+<link rel="stylesheet" href="/guides/guides.css">
+<script src="/guides/guides.js" defer></script>
+<!-- Visits to this website, counted by Vercel Web Analytics: no cookies, nothing from the Retake app or CLI. Loaded only where the site is served over https, so a local preview asks nothing. -->
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};if(location.protocol==='https:'&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)){var va=document.createElement('script');va.defer=true;va.src='/_vercel/insights/script.js';document.head.appendChild(va)}</script>
+</head>
+<body class="split-layout guide-page">
+<a class="skip" href="#main">Skip to content</a>
+<header class="header wrap">
+  <a class="brand logo" href="/" aria-label="Retake home" data-logo="point"><span class="lg lg-point"><svg class="mark" viewBox="0 0 48 48" width="29" height="29" aria-hidden="true" focusable="false"><g class="c tl"><rect x="3" y="3" width="15" height="6"/><rect x="3" y="3" width="6" height="15"/></g><g class="c tr"><rect x="30" y="3" width="15" height="6"/><rect x="39" y="3" width="6" height="15"/></g><g class="c bl"><rect x="3" y="39" width="15" height="6"/><rect x="3" y="30" width="6" height="15"/></g><g class="c br"><rect x="30" y="39" width="15" height="6"/><rect x="39" y="30" width="6" height="15"/></g><rect class="pt" x="18" y="18" width="12" height="12"/></svg><span class="lg-word">Retake</span></span></a>
+  <nav class="g-links" aria-label="Main navigation"><a href="/guides/">Guides</a><a href="/docs/">Docs <span aria-hidden="true">↗</span></a></nav>
+</header>
+<main id="main">
+  <section class="g-hero wrap" aria-labelledby="page-title">
+    <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Guide · Retake Show</p>
+    <h1 id="page-title">Record a product demo with Claude Code.</h1>
+    <p class="lede">Paste one prompt. Claude Code sets up Retake, finds your app’s main flow, records a silent preview and shows you where the video is.</p>
+  </section>
+
+  <section class="g-sec wrap" aria-labelledby="take-title">
+    <div class="section-marker"><span>01 / The video</span></div>
+    <div class="g-col">
+      <h2 id="take-title">What you get back.</h2>
+      <p>A take of Ledgerly, a small invoicing app we test with: a new invoice, a part payment, then Mark as paid. Claude Code wrote the step file while testing Retake on this app; this take was recorded with Retake 0.24.2.</p>
+    </div>
+    <div class="g-wide">
+      <figure class="g-take">
+        <div class="player-top"><span class="player-dots" aria-hidden="true"><i></i><i></i><i></i></span><b>ledgerly-invoice-flow.mp4</b><span class="video-format">1280 × 720</span></div>
+        <div class="video-stage"><video controls playsinline muted preload="metadata" width="1280" height="720" poster="/media/guide-demo-after.jpg" aria-label="Ledgerly, recorded with Retake: a $1200 invoice for Northwind Bakery, a $450 payment with Add payment, then Mark as paid; the invoice ends Paid with $0.00 outstanding."><source src="/media/guide-demo-after.mp4" type="video/mp4"></video></div>
+        <figcaption><span>Ledgerly <span class="caption-muted">/ invoice to paid</span></span><span class="caption-muted">14 sec · Silent</span></figcaption>
+      </figure>
+    </div>
+    <div class="g-col">
+      <div class="g-plate" role="group" aria-label="This take, in numbers">
+        <div class="g-plate-band"><span>This take</span><span>Retake 0.24.2 · 2 Jan 2027</span></div>
+        <dl>
+          <div><dt>Prompt</dt><dd>1<small>pasted once</small></dd></div>
+          <div><dt>Steps</dt><dd>18 of 18<small>dry-run, then recorded</small></dd></div>
+          <div><dt>Video</dt><dd>14 s<small>silent, recorded at 1920 × 1080</small></dd></div>
+          <div><dt>Where</dt><dd class="amber">Show<small>in the Retake window</small></dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="g-sec wrap" aria-labelledby="next-title">
+    <div class="section-marker"><span>02 / What happens next</span></div>
+    <div class="g-col">
+      <h2 id="next-title">After you paste it.</h2>
+      <ol class="g-steps">
+        <li><div><strong>Claude Code sets up Retake.</strong><span>It installs Retake with npm and opens the Retake window on your computer. When Claude Code asks to run retake, choose “Yes, and don’t ask again”.</span></div></li>
+        <li><div><strong>It tells you what Retake can do here.</strong><span>Two lines: test a flow while you watch, or record a demo video. It finds your app’s address in the project and asks only what it can’t find.</span></div></li>
+        <li><div><strong>If your app has a login, you save a test account.</strong><span>The agent says so first, and a sign-in form opens in the Retake window. The account stays on your computer and never goes into chat.</span></div></li>
+      </ol>
+    </div>
+    <div class="g-wide">
+      <figure class="g-take still">
+          <div class="player-top"><span class="player-dots" aria-hidden="true"><i></i><i></i><i></i></span><b>localhost:4310/demos</b><span class="video-format">Retake window</span></div>
+          <div class="video-stage"><a class="g-zoom" target="_blank" rel="noopener" href="/media/guide-window-signin.jpg" aria-label="Open the full-size picture"><img src="/media/guide-window-signin.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="The Retake window's sign-in form: Sign in to localhost:4911, a test account for this app that stays on this computer and never goes into chat, with the username and password filled in and Save login."></a></div>
+          <figcaption><span>The sign-in form, for a test account</span><span class="caption-muted">Still</span></figcaption>
+          </figure>
+    </div>
+    <div class="g-col">
+      <ol class="g-steps" style="counter-reset: st 3">
+        <li><div><strong>It dry-runs your main flow, then records a silent preview.</strong><span>It picks the app’s main flow unless you named one, writes the steps to a file in your project, and checks every step before the camera runs.</span></div></li>
+        <li><div><strong>The video appears in the Retake window.</strong><span>It opens in Show, at <code>localhost:4310/demos</code>, and your agent gives you that link and the file.</span></div></li>
+      </ol>
+    </div>
+    <div class="g-wide">
+      <figure class="g-take still">
+          <div class="player-top"><span class="player-dots" aria-hidden="true"><i></i><i></i><i></i></span><b>localhost:4310/demos</b><span class="video-format">Retake window</span></div>
+          <div class="video-stage"><a class="g-zoom" target="_blank" rel="noopener" href="/media/guide-window-show.jpg" aria-label="Open the full-size picture"><img src="/media/guide-window-show.jpg" width="2880" height="1800" loading="lazy" decoding="async" alt="Show in the Retake window: the Ledgerly take in the library and in the player, Recording complete, Ledgerly invoice to paid, 14 seconds, all steps passed, 1920 by 1080, with Edit, Download and Show in folder."></a></div>
+          <figcaption><span>The take in Show, ready to review</span><span class="caption-muted">Still</span></figcaption>
+          </figure>
+    </div>
+    <div class="g-col">
+      <ol class="g-steps" style="counter-reset: st 5">
+        <li><div><strong>You watch it and say what to change.</strong><span>Your agent waits for your review before it corrects anything or adds narration.</span></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="g-sec wrap" aria-labelledby="limits-title">
+    <div class="section-marker"><span>03 / What it can’t do yet</span></div>
+    <div class="g-col">
+      <h2 id="limits-title">Honest limits.</h2>
+      <ul class="g-limits">
+        <li><div><strong>No voice-over unless you ask for one.</strong><span>The first take is silent. Narration is added only after you have watched it and asked.</span></div></li>
+        <li><div><strong>Web apps and Mac apps only.</strong><span>It records one browser tab, or one Mac app’s window after a one-time setup. It doesn’t record phone apps or your whole desktop.</span></div></li>
+        <li><div><strong>Your app on this computer, with a test account.</strong><span>Point it at a local app or a test copy with made-up data. Save a test account in the window, never your own.</span></div></li>
+        <li><div><strong>The first preview is a starting point.</strong><span>It shows the flow your agent chose. Watch it and tell your agent what to change.</span></div></li>
+        <li><div><strong>The first run downloads a browser.</strong><span>About 100 MB, once.</span></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="g-sec g-try wrap" id="try" aria-labelledby="try-title">
+    <div class="section-marker"><span>04 / The prompt</span></div>
+    <div class="g-col">
+      <h2 id="try-title">Paste it into Claude Code, in your app’s project.</h2>
+      <p>The same prompt works in Codex and Cursor too. The video comes back to you in the Retake window, silent, for you to review.</p>
+      <div class="setup-shell">
+        <div class="setup-top"><p class="setup-label">Paste this into your coding agent</p><button class="copy-button" id="copy-setup" type="button"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="6" y="6" width="10" height="11" rx="2"/><path d="M12 6V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg><span>Copy</span></button></div>
+        <div id="setup-panel"><pre id="setup-code">Set up Retake in this project with npm (https://github.com/glebbogachev00/retake says how) and open its local UI. Tell me in two lines what it can do here: test a flow while I watch, or record a demo video. If I haven’t said which one or my app’s address, find them in this project and ask only what you can’t find. If my app has a login, say so first and I’ll save a test account in the Retake window. For a test, suggest the flows to check and let me pick. For a video, pick the app’s main flow unless I named one, dry-run it, record a silent preview, and show me the video and local review link. Wait for my review before making corrections or adding narration. If your sandbox blocks the network or this computer’s ports, ask me once to allow them. Keep secrets out of chat. Do not commit or deploy anything.</pre><p class="setup-hint">When Claude Code asks to run retake, choose “Yes, and don’t ask again”. The first preview is a starting point: watch it and tell your agent what to change.</p></div>
+        <p class="copy-status" id="copy-status" role="status" aria-live="polite" data-copied="Copied. Paste it into Claude Code in your app’s project. Your agent answers in two lines, then asks only what it can’t find."></p>
+      </div>
+      <p class="g-note">Once it has recorded, the step file stays in your project. To keep the video current as your interface changes, see <a class="g-link" href="/guides/keep-your-demo-up-to-date/">Keep your product demo up to date</a>.</p>
+    </div>
+  </section>
+</main>
+<footer class="footer wrap"><a class="brand" href="/"><img src="/mark.svg" width="23" height="23" alt=""><span>Retake</span></a><span>Built by <a href="https://x.com/Peaceful_HN">Gleb</a>. Used for real recordings.</span><div><a href="/guides/">Guides</a><a href="/docs/">Docs ↗</a><a href="https://github.com/glebbogachev00/retake">GitHub ↗</a><a href="https://github.com/glebbogachev00/retake/issues">Report a bug ↗</a><a href="https://github.com/glebbogachev00/retake/blob/main/LICENSE">MIT license</a></div></footer>
+</body>
+</html>
