@@ -10,6 +10,9 @@
      marks           a change mark is inside its picture with the same room on every side (within 1px): 4px clear
                      inside its ring, less only in a tight parent and then wholly inside it; its outline meets no
                      other line of text, and the caption says what it marks
+     Decided         its list one column with the header; each row's pictures inside their stage, the stage, its
+                     arrows and its caption in the slider's first view, one height per slider, no ring left on an
+                     arrow after a click, no count, what to look at shown, a round's Try them live
 
    at 1440, 1920 and 390, dark. RETAKE_MODEL=none; a window of its own on a free port.
 
@@ -26,11 +29,21 @@ import { chromium, type Page } from "playwright";
 import { encodePng, type Snapshot } from "../src/watch/compare.js";
 import { writeRun, type RunRecord } from "../src/watch/journey-store.js";
 import { writeMeta, writeSteps, type StepRecord } from "../src/watch/session.js";
-import { addItem } from "../src/approve/store.js";
+import { addItem, sendDecisions } from "../src/approve/store.js";
 import { buildFixShare } from "../src/watch/fix-share.js";
 import { LAYOUT_FAULTS as FAULTS, MARK_FAULTS, RAIL_FAULTS } from "../src/approve/layout.js";
 
 const R = path.join(import.meta.dirname, "..");
+/** A list meant to be one column with the item: its edges on the header's own (within 2px) at a laptop's width,
+    inside the column on a phone. Run in the page with the list's selector. */
+const ON_COLUMN = String.raw`(sel) => {
+  const e = document.querySelector(sel), top = document.querySelector('.rt-top');
+  if (!e || !top) return [sel + ' is not on the page'];
+  const cs = getComputedStyle(top), L = parseFloat(cs.paddingLeft), R = innerWidth - parseFloat(cs.paddingRight), r = e.getBoundingClientRect();
+  if (innerWidth > 760 && (Math.abs(r.left - L) > 2 || Math.abs(r.right - R) > 2)) return ['the list is not one column with the header: ' + Math.round(r.left) + '–' + Math.round(r.right) + ', the header ' + Math.round(L) + '–' + Math.round(R) + ' (its middle ' + Math.round((r.left + r.right) / 2) + ', the window’s ' + Math.round(innerWidth / 2) + ')'];
+  if (r.left < L - 2 || r.right > R + 2) return ['the list runs past the column: ' + Math.round(r.left) + '–' + Math.round(r.right)];
+  return [];
+}`;
 const freePort = () => new Promise<number>((ok) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as net.AddressInfo).port; s.close(() => ok(p)); }); });
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -109,6 +122,15 @@ function workspace() {
   const round = path.join(root, "round"); fs.mkdirSync(round); fs.writeFileSync(path.join(round, "index.html"), "<!doctype html><h1>The round</h1>");
   addItem(root, { title: "Which header next?", short: "Header", what: "A round of header versions, each working in the real window: five to try, one to keep.", look: ["Switch between the versions at the top of the live page."],
     media: [{ path: round, caption: "the round, as it opens", still: pic }], ask: { question: "Which header should Retake use next?", choices: ["One menu", "Tab menu", "Quiet line", "Area row", "Area bar"] } }, new Date(Date.UTC(2027, 0, 1, 9, 10)));
+  // Decided: two items already sent. One with pictures of every shape in one slider (a laptop's still, a phone's tall
+  // still 780 × 1688, a wide strip), the other a round of versions over a page; each with what to look at.
+  const still = (w: number, h: number, name: string) => { const d = new Uint8Array(w * h * 4); for (let i = 0; i < d.length; i += 4) { const y = Math.floor(i / 4 / w); d.set(y < 60 ? [40, 40, 50, 255] : [236, 236, 240, 255], i); } const f = path.join(root, name); fs.writeFileSync(f, encodePng({ width: w, height: h, data: d })); return f; };
+  const shapes = addItem(root, { title: "Cleaner screens", short: "Cleaner", what: "Cleaner screens: one outline per change, one main button per screen, and pictures never cut off.", look: ["Watch's first screen: one main button.", "Screening on a phone: its dots in one line."],
+    media: [{ path: still(1440, 900, "laptop.png"), caption: "Watch's first screen" }, { path: still(1440, 900, "laptop2.png"), caption: "Screening on a laptop" }, { path: still(780, 1688, "phone.png"), caption: "Screening on a phone" }, { path: still(1440, 620, "strip.png"), caption: "The site's first strip" }] }, new Date(Date.UTC(2027, 0, 1, 8, 0)));
+  const round2 = path.join(root, "round2"); fs.mkdirSync(round2); fs.writeFileSync(path.join(round2, "index.html"), "<!doctype html><h1>The round</h1>");
+  const asked = addItem(root, { title: "Which header now?", short: "Header now", what: "A round of header versions, each working in the real window: two to try, one to keep.", look: ["Press Try them live and switch between the versions at its top."],
+    media: [{ path: round2, caption: "the round, as it opens", still: still(1440, 900, "round-still.png") }], ask: { question: "Which header should Retake use now?", choices: ["One menu", "Tab menu"] } }, new Date(Date.UTC(2027, 0, 1, 8, 1)));
+  sendDecisions(root, [{ id: shapes.id, verdict: "approved" }, { id: asked.id, verdict: "approved", choice: "Tab menu" }]);
   // Vandal: one go, done, that broke once; its Before has the press in a tight banner.
   const vd = path.join(root, "outputs", "vandal", "shop"), run = "20270101-090000";
   fs.mkdirSync(path.join(vd, run, "01-reload-midway"), { recursive: true });
@@ -169,7 +191,7 @@ function markedProject(root: string, id: string, name: string, down: boolean) {
   }
 }
 
-test("every page keeps to one column, no text is squeezed, no dead gaps, the rail centred, every mark on its mark", { timeout: 300_000 }, async () => {
+test("every page keeps to one column, no text is squeezed, no dead gaps, the rail centred, every mark on its mark", { timeout: 480_000 }, async () => {
   const root = workspace();
   const port = process.env.RETAKE_GATE_PORT ? Number(process.env.RETAKE_GATE_PORT) : await freePort();
   const env = { ...process.env, RETAKE_ROOT: root, RETAKE_MODEL: "none", RETAKE_NO_UPDATE: "1", RETAKE_OPEN: "0", RETAKE_UI: "http://127.0.0.1:9" };
@@ -247,6 +269,8 @@ test("every page keeps to one column, no text is squeezed, no dead gaps, the rai
           const n = await p.evaluate(() => document.querySelectorAll("#place button").length);
           if (n !== mix.length + (mix.every(Boolean) ? 1 : 0)) faults.push(`Screening's rail at ${w} ${scheme}: ${n} stops for ${JSON.stringify(mix)}`);
           faults.push(...f.map((x) => `Screening's rail at ${w} ${scheme}, ${JSON.stringify(mix)} on ${on}: ${x}`));
+          // the list Send sends: one column on the header's edges, never a narrower one stuck left
+          if (on === "send") faults.push(...((await p.evaluate(`(${ON_COLUMN})("#send .lines")`)) as string[]).map((x) => `Screening's Send list at ${w} ${scheme}: ${x}`));
         }
         await p.close();
       }
@@ -271,6 +295,60 @@ test("every page keeps to one column, no text is squeezed, no dead gaps, the rai
           return [...document.querySelectorAll(".slider .sl")].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.bottom > bar.top && r.top < bar.bottom && r.top < innerHeight).map((r) => `${Math.round(r.top)}–${Math.round(r.bottom)} against ${Math.round(bar.top)}`);
         });
         faults.push(...under.map((x) => `Screening at ${w} × ${h}, scrolled ${by}: an arrow under "Your call" (${x})`));
+      }
+      await p.close();
+    }
+    // Decided, at 1440 and 390, light and dark (2 Jan: an 820px list stuck left at 1440; a phone's tall still drawn at
+    // 782 × 1700 in a 350px stage, twice its size on a laptop, the arrows and caption two screens down; the stage's
+    // height jumping from picture to picture; "Open it live" under a round's still; a dark ring left on an arrow
+    // after a click; no "what to look at"; a "1 / 4" count he asked to have gone).
+    for (const [w, h] of [[1440, 900], [390, 844]] as const) for (const scheme of ["light", "dark"] as const) {
+      const tag = `Decided at ${w} ${scheme}`;
+      const p = await browser.newPage({ viewport: { width: w, height: h }, colorScheme: scheme, ...(w < 600 ? { isMobile: true, hasTouch: true } : {}) });
+      await p.goto(`${U}/watch/screening#decided`); await p.waitForSelector("#decided details.dec"); await sleep(600);
+      faults.push(...((await p.evaluate(`(${ON_COLUMN})("#decided .lines")`)) as string[]).map((x) => `${tag}: ${x}`));
+      faults.push(...((await p.evaluate(`(${FAULTS})(${JSON.stringify(w < 600 ? "phone" : "wide")})`)) as string[]).map((x) => `${tag}: ${x}`));
+      for (const id of await p.$$eval("#decided details.dec", (ds) => ds.map((d) => (d as HTMLElement).dataset.id!))) {
+        const row = `#decided details.dec[data-id="${id}"]`, name = `${tag}, “${await p.textContent(`${row} .t`)}”`;
+        await p.click(`${row} > summary`);
+        await p.waitForFunction((r) => [...document.querySelectorAll(`${r} img`)].every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 0), row);
+        await sleep(500);
+        faults.push(...((await p.evaluate(`(${FAULTS})(${JSON.stringify(w < 600 ? "phone" : "wide")})`)) as string[]).map((x) => `${name} open: ${x}`));
+        if (!(await p.locator(`${row} .body .look li`).count())) faults.push(`${name}: what to look at is not shown`);
+        if (await p.locator(`${row} .slcount`).count()) faults.push(`${name}: a "1 / n" count by the arrows`);
+        if (id.startsWith("which-header")) {
+          if ((await p.locator(`${row} .try .rt-btn.go`, { hasText: "Try them live" }).count()) !== 1) faults.push(`${name}: no Try them live`);
+          if (await p.locator(`${row} a`, { hasText: "Open it live" }).count()) faults.push(`${name}: still the small "Open it live" link`);
+        }
+        // Each picture in turn, the slider's top just under the header: the picture inside its stage, the stage,
+        // its arrows and its caption in that first view, and one height for the whole slider.
+        const n = await p.locator(`${row} .slide`).count(), heights: number[] = [];
+        for (let i = 0; i < n; i++) {
+          if (i) { await p.click(`${row} .sl.next`); await sleep(350); }
+          const m = await p.evaluate((r) => {
+            const sl = document.querySelector(`${r} .slider`)!, hb = document.querySelector(".rt-top")!.getBoundingClientRect().bottom;
+            scrollTo(0, sl.getBoundingClientRect().top + scrollY - hb - 8);
+            const st = sl.querySelector(".stage")!.getBoundingClientRect(), pic = sl.querySelector(".slide.on img, .slide.on video")!.getBoundingClientRect();
+            const seen = [st, ...[...sl.querySelectorAll(".slcap .sl, .slcap .sltext")].map((e) => e.getBoundingClientRect())];
+            const out = pic.left < st.left - 1 || pic.right > st.right + 1 || pic.top < st.top - 1 || pic.bottom > st.bottom + 1;
+            return { h: Math.round(st.height), out: out ? `${Math.round(pic.width)} × ${Math.round(pic.height)} at ${Math.round(pic.left)}–${Math.round(pic.right)} in a stage at ${Math.round(st.left)}–${Math.round(st.right)}, ${Math.round(st.height)} tall` : "",
+              off: seen.filter((r) => r.width && (r.top < hb - 1 || r.bottom > innerHeight + 1)).length, foot: Math.round(Math.max(...seen.map((r) => r.bottom))) };
+          }, row);
+          heights.push(m.h);
+          if (m.out) faults.push(`${name}, picture ${i + 1}: past its stage (${m.out})`);
+          if (m.off) faults.push(`${name}, picture ${i + 1}: the stage, its arrows or its caption are not in the first view (down to ${m.foot}px in ${h})`);
+        }
+        if (new Set(heights).size > 1) faults.push(`${name}: the stage's height jumps from picture to picture (${heights.join(", ")})`);
+        // A click on an arrow, the pointer still on it: no ring round it, dark or otherwise (only the keyboard's).
+        if (n > 1 && w > 760) {
+          await p.mouse.move(0, 0); await sleep(150);
+          const b = p.locator(`${row} .sl.next`), rest = await b.evaluate((e) => getComputedStyle(e).borderColor);
+          await b.click(); await sleep(250); await b.hover(); await sleep(150);
+          const after = await b.evaluate((e) => { const c = getComputedStyle(e); return { outline: c.outlineStyle, border: c.borderColor }; });
+          if (after.outline !== "none" || after.border !== rest) faults.push(`${name}: a ring round the arrow after a click (outline ${after.outline}, border ${rest} → ${after.border})`);
+          await p.mouse.move(0, 0);
+        }
+        await p.click(`${row} > summary`); await sleep(200);
       }
       await p.close();
     }

@@ -333,7 +333,7 @@ test("the page: each check is one line under See it, a kept still sits beside th
     // What was kept comes first in the item's one slider, then how it is now: one big picture at a time.
     assert.equal(await page.locator(".kept-pair").count(), 0, "no separate pair: every picture is in the slider");
     assert.deepEqual(await page.$$eval("#item .slide", (x) => x.map((n) => ((n as HTMLElement).dataset.cap || "").replace(/<[^>]+>/g, ""))), ["What you kept, 30 Dec", "Now · Rooms · Larkspur, on a laptop"]);
-    assert.equal(await page.textContent(".slcount"), "1 / 2");
+    assert.equal(await page.locator(".slcount").count(), 0, "no count by the arrows: he asked for it gone");
     // The picture fills the stage's width and is in view without scrolling.
     const st = await page.locator("#item .stage").boundingBox(), img = await page.locator("#item .slide.on img").boundingBox();
     assert.ok(st && img && Math.abs(img.width - st.width) < 4, `the picture fills the stage (${JSON.stringify({ st, img })})`);
