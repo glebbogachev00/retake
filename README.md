@@ -32,6 +32,7 @@ Rules for every agent:
 - Logins, secrets: Retake opens its window's form; give the person the link. Never read a password from a file or pipe one into `retake login`.
 - The person decides: never accept changes, switch on schedules or pick versions for them.
 - No terminal steps for the person: run commands yourself. Give every result as its link and its file.
+- If Retake's browser can't start in your sandbox, ask the person once to run it outside; never work around it.
 <!-- /retake-map -->
 
 Works with websites, web apps and Mac apps. Watch is `retake watch`, Show is `retake demo`; `retake install`, `retake ui`, `retake login`, `retake doctor`, `retake tidy` and `retake about` are shared. `retake --help` shows the areas, `retake watch --help` and `retake demo --help` what you type, and `--help --all` every command. The old top-level names (`retake run`, `retake verify`, …) still work. Watch in depth: [docs/watch.md](docs/watch.md).

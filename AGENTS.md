@@ -19,6 +19,7 @@ Rules for every agent:
 - Logins, secrets: Retake opens its window's form; give the person the link. Never read a password from a file or pipe one into `retake login`.
 - The person decides: never accept changes, switch on schedules or pick versions for them.
 - No terminal steps for the person: run commands yourself. Give every result as its link and its file.
+- If Retake's browser can't start in your sandbox, ask the person once to run it outside; never work around it.
 <!-- /retake-map -->
 
 This file is what Claude Code and Codex read when pointed at this folder: the

@@ -20,6 +20,27 @@ function lookedFor(raw: string): string | null {
   return null;
 }
 
+/** Said when the browser can't start because the agent's sandbox blocks it (2 Jan: inside Codex's sandbox on a
+    Mac, every Retake command that opened the browser crashed, while the same commands ran fine outside it).
+    The sandbox refuses the macOS service Chromium's own processes meet through, so the browser stops as it
+    starts. One sentence for the person and the agent alike; the agent's guide says what to do with it. */
+export const BROWSER_SANDBOXED = "The browser Retake uses can’t start inside your agent’s sandbox. Ask the person once to let Retake’s commands run outside it (in Codex: approve running `retake` without the sandbox, or Full access).";
+
+/** Chromium's own words when a sandbox refuses it, whichever way round (measured with sandbox-exec and a
+    Codex-shaped profile, Chromium 151):
+    - it may not register its service: "FATAL:base/apple/mach_port_rendezvous_mac.cc:159] Check failed:
+      kr == KERN_SUCCESS. bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission
+      denied (1100)", and Playwright says "browserType.launch: Target page, context or browser has been closed";
+    - its helpers may not reach it: "bootstrap_look_up org.chromium.Chromium.MachPortRendezvousServer.<pid>:
+      Permission denied (1100)". */
+const SANDBOXED = /MachPortRendezvousServer[^\n]*Permission denied/i;
+
+/** True when an error (Playwright's whole message, browser logs and all) is the agent's sandbox stopping the browser. */
+export function browserSandboxed(raw: string): boolean {
+  const all = String(raw ?? "");
+  return SANDBOXED.test(all) || all.includes(BROWSER_SANDBOXED.slice(0, 60));
+}
+
 export type PlainErrorContext = {
   /** What the step looked for, in a person's words ("The booking", "“Save”"), when the caller knows it. */
   looked?: string | null;
@@ -35,6 +56,9 @@ export function plainError(raw: string, o: PlainErrorContext = {}): string {
   const looked = o.looked || lookedFor(all);
   const cap = (s: string) => s ? s[0].toUpperCase() + s.slice(1) : s;
   const app = o.app && o.app.trim() ? o.app.trim() : "your app", App = cap(app);
+
+  // The agent's sandbox, before anything else: the browser's own words for it sit under a generic first line
+  if (browserSandboxed(all)) return BROWSER_SANDBOXED;
 
   // The app or the network, said by the app's name, never its address
   if (/net::ERR_CONNECTION_REFUSED|ECONNREFUSED/i.test(r)) return `${App} didn’t answer. It wasn’t running.`;
