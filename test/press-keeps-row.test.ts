@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { chromium } from "playwright";
-import { bringIntoView, record } from "../src/record.js";
+import { FRAME_SCRIPT, bringIntoView, record } from "../src/record.js";
 import { loadManifest } from "../src/manifest.js";
 import { ffmpegBin } from "../src/media-bin.js";
 
@@ -111,5 +111,19 @@ test("before a press, the row comes into view with the app's notice still above 
     const row = (await page.locator("#row").boundingBox())!, notice = (await page.locator("#notice").boundingBox())!;
     assert.ok(row.y >= 0 && row.y + row.height <= 540 - 540 * 0.06 + 1, `the row is whole, clear of the bottom (${row.y}..${row.y + row.height})`);
     assert.ok(notice.y >= 0, `the notice is still whole at the top (${notice.y})`);
+  } finally { await browser.close(); }
+});
+
+test("a scroll to a part of the page lands a few px off where asked when that keeps a line from being cut at an edge", { timeout: 60_000 }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+    // Lines of text 45px apart, each 24px tall, so a 540px view can have both edges in a gap; an edge at 1012 cuts one.
+    await page.setContent(`<body style="margin:0;font:16px/24px system-ui">${Array.from({ length: 80 }, (_, i) => `<p style="position:absolute;top:${i * 45 + 6}px;left:20px;margin:0;height:24px">Line ${i}</p>`).join("")}<div style="height:3400px"></div></body>`);
+    await page.evaluate(FRAME_SCRIPT);
+    const dy = (await page.evaluate("window.__retakeFrame.snap(1012)")) as number;
+    assert.ok(Math.abs(dy - 1012) <= 540 * 0.12, `close to where it was asked (${dy})`);
+    const cut = (edge: number) => Array.from({ length: 80 }, (_, i) => i * 45 + 6).some((t) => t < edge + 3 && t + 24 > edge - 3);
+    assert.ok(!cut(dy) && !cut(dy + 540), `no line cut at the top (${dy}) or the bottom (${dy + 540})`);
   } finally { await browser.close(); }
 });

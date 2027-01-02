@@ -1675,6 +1675,24 @@ export const FRAME_SCRIPT = `(() => {
     },
     pressed: null,
     stop() { if (F.stopKeeping) F.stopKeeping(); },
+    // A scroll of the page to a part of it: where it lands, moved by a few px if that keeps every edge clear of a
+    // line cut in half (an author's "centre it" sliced section text at the top edge of a first user's video).
+    snap(dy0) {
+      const vh = window.innerHeight, cur = window.scrollY;
+      const max = document.documentElement.scrollHeight - vh;
+      const want = Math.min(Math.max(dy0, -cur), Math.max(0, max - cur));
+      const reach = Math.round(vh * 0.12);
+      const blocks = blocksNear(null, want - reach, vh + want + reach, vh);
+      const cuts = (dy) => { let c = 0; for (const [t, bt] of blocks) for (const e of [dy, vh + dy]) if (t < e + 3 && bt > e - 3) c++; return c; };
+      let best = want, bestCuts = cuts(want);
+      if (!bestCuts) return Math.round(want);
+      for (const [t, bt] of blocks) for (const c of [t - 5, bt + 5, bt + 5 - vh, t - 5 - vh]) {
+        if (Math.abs(c - want) > reach || c < -cur || c > max - cur) continue;
+        const k = cuts(c);
+        if (k < bestCuts || (k === bestCuts && Math.abs(c - want) < Math.abs(best - want))) { best = c; bestCuts = k; }
+      }
+      return Math.round(best);
+    },
   };
 })()`;
 
@@ -1836,6 +1854,10 @@ export async function runStep(rec: PageRecorder, page: Page, step: Step, m: Mani
           const vh = page.viewportSize()?.height ?? 800;
           const want = step.align === "top" ? 80 : step.align === "bottom" ? vh - box.height - 80 : (vh - box.height) / 2;
           dy = Math.round(box.y - want);
+          try {
+            await page.evaluate(FRAME_SCRIPT);
+            dy = (await page.evaluate(`window.__retakeFrame.snap(${dy})`)) as number;
+          } catch { /* lands where it was asked to */ }
         }
       }
       // A viewer's eye wants roughly constant pixels per second, not a fixed
