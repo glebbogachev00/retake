@@ -107,8 +107,11 @@ export function follow(calls: Call[], touches: Touch[], o: { since: number; kind
   if (running) {
     const p = running.progress ?? null;
     const needs = running.tool === "login" || running.tool === "secrets" || running.tool === "ask" || (running.tool === "approvals");
+    // A sign-in it waits on: the one button to the form. Show opens it over its own page (again, after Not now);
+    // Watch keeps it in Activity.
+    const signIn = running.tool === "login" ? { href: o.kind === "demo" ? "/demos#sign-in" : "/watch/activity", button: "Sign in" } : {};
     return { ...base, state: needs ? "needs" : "working", say: needs ? "Your agent needs you" : "Your agent is on it", stage: stageOf(running.tool, p?.label),
-      ...(p && p.step && p.total ? { step: p.step, total: p.total } : {}) };
+      ...(p && p.step && p.total ? { step: p.step, total: p.total } : {}), ...signIn };
   }
   // Else the newest thing it did, ended or quick.
   const ended = mine.filter((c) => c.endedAt).sort((a, b) => at(b.endedAt) - at(a.endedAt))[0];

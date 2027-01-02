@@ -286,7 +286,9 @@ window.retakeAsk = (function () {
     prototype: () => 'Make three working versions of a screen of my app with Retake Prototype: minimal, balanced and maximal. The screen: ',
   };
   // o.kind (demo, test, start, vandal, prototype): the page follows the agent once it starts (retakeFollow, below).
-  const html = (words, o = {}) => `<p class="rt-ask${o.cls ? ' ' + esc(o.cls) : ''}"${o.id ? ` id="${esc(o.id)}"` : ''}${o.kind ? ` data-kind="${esc(o.kind)}"` : ''}><span class="rt-ask-lead">${esc(o.lead || 'Or ask your coding agent:')}</span> <span class="rt-ask-pair"><code class="rt-ask-words">${esc(words)}</code> <button type="button" class="rt-ask-copy">Copy</button></span></p>`;
+  // o.place: the card the agent's work takes the place of while it goes ("parent", or a selector); o.own: the words
+  // that bring the card back ("Or do it yourself").
+  const html = (words, o = {}) => `<p class="rt-ask${o.cls ? ' ' + esc(o.cls) : ''}"${o.id ? ` id="${esc(o.id)}"` : ''}${o.kind ? ` data-kind="${esc(o.kind)}"` : ''}${o.place ? ` data-place="${esc(o.place)}"` : ''}${o.own ? ` data-own="${esc(o.own)}"` : ''}><span class="rt-ask-lead">${esc(o.lead || 'Or ask your coding agent:')}</span> <span class="rt-ask-pair"><code class="rt-ask-words">${esc(words)}</code> <button type="button" class="rt-ask-copy">Copy</button></span></p>`;
   const set = (line, words) => {
     const c = line && line.querySelector('.rt-ask-words');
     if (!c || c.textContent === words) return;
@@ -307,72 +309,128 @@ window.retakeAsk = (function () {
   return { html, set, say, bare };
 })();
 
-/* "Or ask your coding agent", followed. Once the words are copied the line says what happens next and waits; as soon
-   as the agent does its first thing through Retake, the line gives way to one sentence ("Your agent is on it"), what
-   it is doing now ("Recording"), how far when Retake knows, and the page's clock; then the result's one button, or
-   what stopped it. The server reads the agent's Activity for the page (/api/agent/follow, src/agent-follow.ts); every
-   line drawn with a kind (retakeAsk.html(words, { kind })) is followed, whatever page draws it.
+/* "Or ask your coding agent", followed. Once the words are copied the page says what happens next and waits; as soon
+   as the agent does its first thing through Retake, it says so ("Your agent is on it"), what it is doing now
+   ("Recording"), how far when Retake knows, and the page's clock; then the result's one button, or what stopped it.
+   The server reads the agent's Activity for the page (/api/agent/follow, src/agent-follow.ts); every line drawn with a
+   kind (retakeAsk.html(words, { kind })) is followed, whatever page draws it.
+   One screen, one thing: a line drawn with a place (retakeAsk.html(words, { kind, place })) gives the agent's work
+   that card's place while it goes, centred in the one column, and the card steps back to one quiet line ("Or do it
+   yourself") that brings it back. Needs you, stopped and done hold the same place, each with its one button.
    The moment is the logo's own focus lock: while it waits, the focus mark stands open and its amber point breathes;
-   when the agent starts, the brackets snap in round the point, once. Reduced motion: it is simply there. */
+   when the agent starts, the brackets close round the point, once. Reduced motion: it is simply there. */
 window.retakeFollow = (function () {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const KEY = 'retake:ask-copied', opened = Date.now();
+  const KEY = 'retake:ask-copied', OWN = 'retake:follow-own', opened = Date.now();
   const copiedAt = (kind) => { try { const t = Number(sessionStorage.getItem(KEY + ':' + kind)); return t && Date.now() - t < 30 * 60e3 ? t : 0; } catch (e) { return 0; } };
   // Since the page opened, or since the words were copied on an earlier page of this visit (a reload keeps following).
   const since = (kind) => Math.min(opened, copiedAt(kind) || opened);
-  const corner = (c, d) => `<g class="c" style="--dx:${d[0]}px;--dy:${d[1]}px">${c}</g>`;
+  // The person chose to do it themselves: the card stays, and the agent's work is one small line under it.
+  const own = (kind) => { try { return !!sessionStorage.getItem(OWN + ':' + kind); } catch (e) { return false; } };
+  const setOwn = (kind, on) => { try { if (on) sessionStorage.setItem(OWN + ':' + kind, '1'); else sessionStorage.removeItem(OWN + ':' + kind); } catch (e) {} };
+  // Each corner stands open along its diagonal while it waits (--sx, --sy: which way), by --open (brand.css).
+  const corner = (c, d) => `<g class="c" style="--sx:${d[0]};--sy:${d[1]}">${c}</g>`;
   const MARK = '<svg class="rt-follow-mark" viewBox="0 0 48 48" width="28" height="28" aria-hidden="true" focusable="false">'
-    + corner('<rect x="3" y="3" width="15" height="6"/><rect x="3" y="3" width="6" height="15"/>', [-5, -5])
-    + corner('<rect x="30" y="3" width="15" height="6"/><rect x="39" y="3" width="6" height="15"/>', [5, -5])
-    + corner('<rect x="3" y="39" width="15" height="6"/><rect x="3" y="30" width="6" height="15"/>', [-5, 5])
-    + corner('<rect x="30" y="39" width="15" height="6"/><rect x="39" y="30" width="6" height="15"/>', [5, 5])
+    + corner('<rect x="3" y="3" width="15" height="6"/><rect x="3" y="3" width="6" height="15"/>', [-1, -1])
+    + corner('<rect x="30" y="3" width="15" height="6"/><rect x="39" y="3" width="6" height="15"/>', [1, -1])
+    + corner('<rect x="3" y="39" width="15" height="6"/><rect x="3" y="30" width="6" height="15"/>', [-1, 1])
+    + corner('<rect x="30" y="39" width="15" height="6"/><rect x="39" y="30" width="6" height="15"/>', [1, 1])
     + '<rect class="a" x="18" y="18" width="12" height="12"/></svg>';
-  const last = new Map();   // kind → { f, at }: the newest answer, and the state drawn before (the lock plays once)
+  const last = new Map();   // kind → { f, drawn }: the newest answer, and the state drawn before (the lock plays once)
   const pad = (n) => String(n).padStart(2, '0');
   const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
   const lines = () => [...document.querySelectorAll('.rt-ask[data-kind]')];
   function block(line) {
-    let b = line.nextElementSibling;
-    if (b && b.classList.contains('rt-follow')) return b;
-    b = document.createElement('div');
+    if (line.__follow && line.__follow.isConnected) return line.__follow;
+    const b = document.createElement('div');
     b.className = 'rt-follow';
+    b.dataset.for = line.dataset.kind;
     b.setAttribute('role', 'status');
-    b.innerHTML = MARK + '<div class="rt-follow-body"><p class="rt-follow-say"></p><p class="rt-follow-stage"><span class="w"></span><span class="n"></span><span class="tc"></span></p>'
-      + '<span class="rt-follow-bar" hidden><i></i></span><p class="rt-follow-err" hidden></p><a class="rt-btn rt-follow-go" hidden></a></div>';
-    if (getComputedStyle(line).textAlign === 'center') b.classList.add('mid');
-    line.after(b);
+    b.innerHTML = MARK + '<div class="rt-follow-body"><p class="rt-follow-say"></p><p class="rt-follow-sub" hidden></p>'
+      + '<p class="rt-ask rt-follow-words" hidden><span class="rt-ask-pair"><code class="rt-ask-words"></code> <button type="button" class="rt-ask-copy">Copy</button></span></p>'
+      + '<p class="rt-follow-stage"><span class="w"></span><span class="n"></span><span class="tc" aria-hidden="true"></span></p>'
+      + '<span class="rt-follow-bar" hidden><i></i></span><p class="rt-follow-err" hidden></p><a class="rt-btn go rt-follow-go" hidden></a>'
+      + '<button type="button" class="rt-btn go rt-follow-mine" hidden></button><i class="rt-follow-gap" aria-hidden="true"></i><button type="button" class="rt-quiet rt-follow-back" hidden></button></div>';
+    line.__follow = b;
     return b;
   }
+  // The card this line's agent work takes the place of, while the way in is on screen (a page that put the line away,
+  // as Show does once its own draft is making, keeps its card), unless the person chose to do it themselves.
+  function placeOf(line) {
+    const p = line.dataset.place, up = line.parentElement;
+    if (!p || own(line.dataset.kind) || !up || !up.getClientRects().length) return null;
+    return p === 'parent' ? up : document.querySelector(p);
+  }
+  function release(line) {
+    const pl = line.__place;
+    line.__place = null;
+    if (!pl) return;
+    pl.classList.remove('rt-following');
+    for (const c of pl.querySelectorAll(':scope > .rt-follow-off')) c.classList.remove('rt-follow-off');
+  }
+  /** Seat the block: first in its place, the place's other parts put away (true when any was), or right after the line. */
+  function seat(line, b, place) {
+    if (line.__place && line.__place !== place) release(line);
+    if (!place) {
+      if (line.nextElementSibling !== b) line.after(b);
+      b.classList.remove('stage');
+      b.classList.toggle('mid', getComputedStyle(line).textAlign === 'center');
+      return false;
+    }
+    if (place.firstElementChild !== b) place.prepend(b);
+    b.classList.add('stage'); b.classList.remove('mid');
+    let hid = false;
+    for (const c of place.children) {
+      if (c === b || c === line || c.contains(line)) continue;
+      c.classList.add('rt-follow-off'); hid = true;
+    }
+    place.classList.add('rt-following');
+    line.__place = place;
+    return hid;
+  }
   const put = (el, text) => { if (el.textContent !== text) el.textContent = text; el.hidden = !text; };
+  const BEFORE = new Set(['idle', 'waiting']);
   function paint(line, f) {
     const kind = line.dataset.kind, before = (last.get(kind) || {}).drawn;
     let state = f.state;
     if (state === 'idle' && (line.dataset.copied || copiedAt(kind))) state = 'waiting';
-    if (state === 'idle') { const b = line.nextElementSibling; if (b && b.classList.contains('rt-follow')) b.remove(); line.hidden = false; last.set(kind, { f, drawn: 'idle' }); return; }
-    const b = block(line);
+    if (state === 'idle') { release(line); if (line.__follow) line.__follow.remove(); line.hidden = false; last.set(kind, { f, drawn: 'idle' }); return; }
+    const b = block(line), place = placeOf(line), hid = seat(line, b, place), stage = !!place;
     // The lock plays when the agent is first heard from on this page, never again on a redraw.
-    if (state !== 'waiting' && before !== undefined && before !== 'working' && before !== 'needs' && before !== 'ready' && before !== 'stopped') { b.classList.remove('lock'); void b.offsetWidth; b.classList.add('lock'); }
+    if (state !== 'waiting' && before !== undefined && BEFORE.has(before)) { b.classList.remove('lock'); void b.offsetWidth; b.classList.add('lock'); }
     b.dataset.state = state;
-    line.hidden = state !== 'waiting';
-    const stage = b.querySelector('.rt-follow-stage'), bar = b.querySelector('.rt-follow-bar'), go = b.querySelector('.rt-follow-go');
+    line.hidden = stage || state !== 'waiting';
+    const q = (c) => b.querySelector(c);
+    const row = q('.rt-follow-stage'), bar = q('.rt-follow-bar'), go = q('.rt-follow-go'), mine = q('.rt-follow-mine'), back = q('.rt-follow-back');
+    const byHand = line.dataset.copied === 'by-hand';
+    const live = state === 'working' || state === 'needs';
+    let say = f.say, sub = '', words = '';
     if (state === 'waiting') {
-      put(b.querySelector('.rt-follow-say'), line.dataset.copied === 'by-hand' ? 'Copy it, then paste it into your coding agent; this page follows along once it starts.' : 'Copied. Paste it into your coding agent; this page follows along once it starts.');
-      put(stage.querySelector('.w'), 'Waiting for your agent'); put(stage.querySelector('.n'), ''); put(stage.querySelector('.tc'), '');
-      stage.hidden = false; bar.hidden = true; b.querySelector('.rt-follow-err').hidden = true; go.hidden = true;
-    } else {
-      put(b.querySelector('.rt-follow-say'), f.say);
-      const live = state === 'working' || state === 'needs';
-      put(stage.querySelector('.w'), f.stage || '');
-      put(stage.querySelector('.n'), live && f.total ? `${pad(f.step)} / ${pad(f.total)}` : '');
-      // The clock runs while the agent works; while it waits on the person, it is theirs to move, not a clock's.
-      put(stage.querySelector('.tc'), state === 'working' && f.startedAt ? clock(Date.now() - f.startedAt) : '');
-      stage.hidden = !live || (!f.stage && !f.startedAt);
-      bar.hidden = !(live && f.total);
-      if (!bar.hidden) bar.firstChild.style.width = Math.min(100, Math.round((f.step / f.total) * 100)) + '%';
-      put(b.querySelector('.rt-follow-err'), state === 'stopped' ? (f.error || 'It did not say why. Ask it what happened.') : '');
-      go.hidden = !(state === 'ready' && f.href);
-      if (!go.hidden) { if (go.getAttribute('href') !== f.href) go.setAttribute('href', f.href); put(go, f.button || 'Open it'); }
-    }
+      const next = byHand ? 'Copy it, then paste it into your coding agent; this page follows along once it starts.' : 'Copied. Paste it into your coding agent; this page follows along once it starts.';
+      if (stage) { say = 'Waiting for your agent'; sub = next; if (byHand) words = (line.querySelector('.rt-ask-words') || {}).textContent || ''; }
+      else say = next;
+    } else if (stage && state === 'needs') sub = f.stage || '';
+    else if (stage && state === 'stopped') sub = f.error || 'It did not say why. Ask it what happened.';
+    put(q('.rt-follow-say'), say);
+    put(q('.rt-follow-sub'), sub);
+    const w = q('.rt-follow-words');
+    if (w.querySelector('.rt-ask-words').textContent !== words) w.querySelector('.rt-ask-words').textContent = words;
+    w.hidden = !words;
+    // What it is doing now, as a slate reads: the stage, how far, the clock. On the stage, needs you says it in words.
+    const slate = state === 'waiting' ? !stage : live && !(stage && state === 'needs');
+    put(row.querySelector('.w'), state === 'waiting' ? 'Waiting for your agent' : slate ? f.stage || '' : '');
+    put(row.querySelector('.n'), live && f.total ? `${pad(f.step)} / ${pad(f.total)}` : '');
+    // The clock runs while the agent works; while it waits on the person, it is theirs to move, not a clock's.
+    put(row.querySelector('.tc'), state === 'working' && f.startedAt ? clock(Date.now() - f.startedAt) : '');
+    row.hidden = !slate || (state !== 'waiting' && !f.stage && !f.startedAt);
+    bar.hidden = !(live && f.total);
+    if (!bar.hidden) bar.firstChild.style.width = Math.min(100, Math.round((f.step / f.total) * 100)) + '%';
+    put(q('.rt-follow-err'), !stage && state === 'stopped' ? (f.error || 'It did not say why. Ask it what happened.') : '');
+    // One button: the result, or the form it waits on; stopped, or done with nowhere to go, the card back.
+    go.hidden = !((state === 'ready' || state === 'needs') && f.href);
+    if (!go.hidden) { if (go.getAttribute('href') !== f.href) go.setAttribute('href', f.href); put(go, f.button || 'Open it'); }
+    put(mine, hid && state === 'stopped' ? 'Do it yourself' : hid && state === 'ready' && go.hidden ? 'Continue' : '');
+    put(back, hid && (state === 'waiting' || live) ? (line.dataset.own || 'Or do it yourself') : '');
     last.set(kind, { f, drawn: state });
     // The page hears each change of state (Show keeps the line in sight while the agent works).
     if (before !== state || b.dataset.told !== state) { b.dataset.told = state; line.dispatchEvent(new CustomEvent('retake:follow', { bubbles: true, detail: { ...f, state } })); }
@@ -386,7 +444,7 @@ window.retakeFollow = (function () {
         const r = await fetch(`/api/agent/follow?kind=${encodeURIComponent(kind)}&since=${since(kind)}`, { headers: { 'x-retake-token': window.__retakeToken || '' } });
         if (r.ok) f = await r.json();
       } catch (e) { /* the window is restarting: the next look */ }
-      if (!f || typeof f.state !== 'string') continue;   // an older window, or no answer: the line stays as it is
+      if (!f) continue;
       for (const l of all) if (l.dataset.kind === kind && l.isConnected) paint(l, f);
     }
   }
@@ -398,9 +456,34 @@ window.retakeFollow = (function () {
     for (const l of lines()) { const s = last.get(l.dataset.kind); if (s && s.f && s.drawn !== 'idle') paint(l, s.f); }
   }, 1000);
   setTimeout(look, 300);
-  // A result on the page already open (/demos#demo=…): the page opens it afresh.
+  // A page that draws its card afresh (Watch's home, Vandal) gets the agent's work back in its place before it is
+  // painted, never a flash of the card it stands in for.
+  let seating = false;
+  new MutationObserver(() => {
+    if (seating) return;
+    seating = true;
+    try { for (const l of lines()) { if (l.__follow && l.__follow.isConnected) continue; const s = last.get(l.dataset.kind); if (s && s.f && s.drawn !== 'idle') paint(l, s.f); } } finally { seating = false; }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  const lineOf = (el) => { const b = el.closest('.rt-follow'); return b && lines().find((l) => l.__follow === b); };
   document.addEventListener('click', (e) => {
-    const a = e.target && e.target.closest ? e.target.closest('.rt-follow-go') : null;
+    const t = e.target && e.target.closest ? e.target : null;
+    if (!t) return;
+    // Or do it yourself: the card comes back, ready to use, and the agent's work is one small line under it.
+    const mineBtn = t.closest('.rt-follow-back, .rt-follow-mine');
+    if (mineBtn) {
+      const line = lineOf(mineBtn);
+      if (!line) return;
+      const pl = line.__place;
+      setOwn(line.dataset.kind, true);
+      release(line);
+      const s = last.get(line.dataset.kind);
+      if (s && s.f) paint(line, s.f);
+      const first = pl && pl.querySelector('input:not([type=hidden]):not([disabled]), textarea, .rt-btn.go, button.primary');
+      if (first && first.getClientRects().length) first.focus({ preventScroll: true });
+      return;
+    }
+    // A result on the page already open (/demos#demo=…): the page opens it afresh.
+    const a = t.closest('.rt-follow-go');
     if (!a) return;
     const to = new URL(a.href, location.href);
     if (to.pathname === location.pathname && to.hash) { e.preventDefault(); location.href = to.href; location.reload(); }
@@ -410,6 +493,7 @@ window.retakeFollow = (function () {
     copied(line, ok = true) {
       if (!line || !line.dataset.kind) return;
       line.dataset.copied = ok ? '1' : 'by-hand';
+      setOwn(line.dataset.kind, false);
       try { sessionStorage.setItem(KEY + ':' + line.dataset.kind, String(Date.now())); } catch (e) {}
       const s = last.get(line.dataset.kind);
       paint(line, s && s.f ? s.f : { state: 'idle' });

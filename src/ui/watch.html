@@ -2039,7 +2039,7 @@ function homeCard(J, R, S, seen, word) {
       cw = `Retake doesn’t know how to start ${app} yet.`;
       btns = `<button class="rt-btn go" type="button" id="findhow">Find out how</button>`;
       // The other way in: the person's coding agent finds how it starts and tells Retake (start_app keeps it).
-      ask = retakeAsk.html(retakeAsk.say.start(app, st.dir ? st.dir.replace(/^\/Users\/[^/]+/, '~') : ''), { id: 'askstart', kind: 'start' });
+      ask = retakeAsk.html(retakeAsk.say.start(app, st.dir ? st.dir.replace(/^\/Users\/[^/]+/, '~') : ''), { id: 'askstart', kind: 'start', place: 'parent' });
     } else if (st.can) {
       cw = 'Retake starts it before checking, and stops it after.';
       btns = checkAgainBtn(J, 'rt-btn go', 'Start it and check');
@@ -3404,7 +3404,7 @@ async function addApp() {
       <p class="sub">The app’s address. Retake looks around it and suggests what to watch.</p>
       <form id="f"><input id="u" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="app.example.com" aria-label="The app’s address"><button class="rt-btn go" type="submit">Look around</button></form>
       <p class="err" id="err"></p>
-      ${retakeAsk.html(retakeAsk.say.test(given || ''), { id: 'askapp', kind: 'test' })}
+      ${retakeAsk.html(retakeAsk.say.test(given || ''), { id: 'askapp', kind: 'test', place: 'parent' })}
     </section>`;
   // The other way in: the same start, asked of the person's own coding agent, with the address as it is typed.
   const u = document.getElementById('u');

@@ -871,7 +871,8 @@ function syncOnboarding() {
   saveOnboarding();
 }
 // "Or ask your coding agent" (brand.js, retakeAsk): the same demo, with the address once one is typed.
-$('ob-agentway').innerHTML = retakeAsk.html(retakeAsk.say.demo(''), { kind: 'demo' });
+// While the agent is on it, its work has the card's place (retakeFollow), and the card is one quiet line under it.
+$('ob-agentway').innerHTML = retakeAsk.html(retakeAsk.say.demo(''), { kind: 'demo', place: '.ob-card' });
 // The card is drawn afresh for each new demo, so the line listens on the page, not on one copy of the field.
 const askDemo = () => retakeAsk.set($('ob-agentway').querySelector('.rt-ask'), retakeAsk.say.demo($('onboard-url') ? $('onboard-url').value : ''));
 document.addEventListener('input', (e) => { if (e.target && e.target.id === 'onboard-url') askDemo(); });
@@ -883,6 +884,15 @@ $('ob-agentway').addEventListener('retake:follow', (e) => {
   document.body.classList.toggle('following', agentOnIt && $('onboarding').style.display !== 'none');
   if (!onboardingSubmitted) $('ob-agentway').hidden = onboardingStep !== 1 && !agentOnIt;
 });
+// The agent waits on a sign-in (retakeFollow's Sign in): the form it asked for opens over this page again, as it did
+// before Not now; nothing reloads.
+document.addEventListener('click', async (e) => {
+  const a = e.target && e.target.closest ? e.target.closest('.rt-follow-go[href="/demos#sign-in"]') : null;
+  if (!a) return;
+  e.preventDefault(); e.stopPropagation();
+  const open = await api('/api/logins/pending').catch(() => []);
+  for (const r of Array.isArray(open) ? open : []) askLogin(r);
+}, true);
 function renderOnboarding() {
   document.querySelectorAll('.ob-step').forEach((el) => el.classList.toggle('on', Number(el.dataset.step) === onboardingStep));
   document.querySelectorAll('.ob-progress i').forEach((el, i) => el.classList.toggle('on', i + 1 === onboardingStep));
