@@ -23,6 +23,7 @@ import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import type { Browser, LaunchOptions } from "playwright";
+import { BROWSER_SANDBOXED, browserSandboxed, plainError } from "./plain-error.js";
 
 function cacheHome(): string {
   if (process.platform === "darwin") return path.join(os.homedir(), "Library", "Caches");
@@ -267,11 +268,50 @@ export async function launchChromium(options?: LaunchOptions, how: { deps?: Part
     await fetched();
   }
   try {
-    return await d.launch(options);
+    return await d.launch(options).catch(sandboxed);
   } catch (e) {
     // On disk but not whole (a download cut short): fetched again, once.
     if (!missing(e) || options?.channel) throw e;
     await fetched();
-    return d.launch(options);
+    return d.launch(options).catch(sandboxed);
   }
+}
+
+/** The browser stopped as it started because the agent's sandbox blocks it (Codex's on a Mac): every command and
+    tool says it in the one plain sentence, never Playwright's stack. Inside Codex's sandbox (it sets CODEX_SANDBOX)
+    a browser that closes as it starts is read the same way, whatever Chromium managed to say. */
+function sandboxed(e: unknown): never {
+  const m = String((e as Error)?.message ?? e);
+  if (browserSandboxed(m) || (process.env.CODEX_SANDBOX && !missing(e) && /has been closed|Browser closed|process did exit/i.test(m))) throw new BrowserSandboxed();
+  throw e;
+}
+
+/** The agent's sandbox stopped the browser. Its message is the sentence a person and an agent read. */
+export class BrowserSandboxed extends Error {
+  constructor() { super(BROWSER_SANDBOXED); this.name = "BrowserSandboxed"; }
+}
+
+/** Does the browser Retake records with really start here: launched, about:blank opened, closed, within a few
+    seconds. `retake doctor` asks this instead of trusting that the file is on disk (2 Jan: doctor said ✓ inside an
+    agent's sandbox where the browser could not start). Never downloads: call it only when the part is on disk. */
+export async function browserStarts(o: { timeoutMs?: number; deps?: Partial<LaunchDeps> } = {}): Promise<{ ok: true } | { ok: false; sandboxed: boolean; why: string }> {
+  const ms = o.timeoutMs ?? 15_000;
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<"late">((done) => { timer = setTimeout(() => done("late"), ms); });
+  const launching = launchChromium({ headless: true, timeout: ms }, { deps: { install: async () => false, say: () => {}, ...o.deps } });
+  const opened = launching.then(async (b) => { const page = await b.newPage(); await page.goto("about:blank"); return "opened" as const; });
+  let r: "opened" | "late" | Error;
+  try { r = await Promise.race([opened, late]); } catch (e) { r = e as Error; }
+  clearTimeout(timer);
+  // Closed whatever happened; a browser that never answers is not waited for.
+  launching.then((b) => Promise.race([b.close(), new Promise((d) => setTimeout(d, 5000).unref?.())])).catch(() => {});
+  opened.catch(() => {});
+  if (r === "opened") return { ok: true };
+  if (r === "late") {
+    const n = Math.max(1, Math.round(ms / 1000));
+    const inCodex = !!process.env.CODEX_SANDBOX;
+    return { ok: false, sandboxed: inCodex, why: inCodex ? BROWSER_SANDBOXED : `It didn’t open a page within ${n} second${n === 1 ? "" : "s"}.` };
+  }
+  const sb = r instanceof BrowserSandboxed || browserSandboxed(r.message);
+  return { ok: false, sandboxed: sb, why: sb ? BROWSER_SANDBOXED : plainError(r.message) };
 }
