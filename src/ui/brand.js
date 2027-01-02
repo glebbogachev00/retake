@@ -138,6 +138,8 @@ window.retakeProject = {
   const closed = (n) => { try { return !!n && !!n.closable && localStorage.getItem('retake.closed.' + n.id) === (n.line || ''); } catch (e) { return false; } };
   const show = (n, said) => {
     if (!said && closed(n)) n = null;
+    // Something Retake needs to record is missing: fixing it is the screen's one move, so the page's own ring rests.
+    document.body.classList.toggle('rt-ill', !!(n && n.id === 'health'));
     if (!n && !said) { bar.hidden = true; bar.innerHTML = ''; return; }
     const text = said ? `<span class="rt-self-said">${esc(said)}</span>${n && n.id !== 'updated' ? ' ' + esc(n.line) : ''}` : esc(n.line);
     let html = `<span class="rt-self-text">${text}</span>`;

@@ -321,6 +321,8 @@ nav.subnav { border-bottom:1.5px solid var(--ink); }
 /* one ring a screen (2 Jan: Show's New demo kept its ring beside the wizard's Continue): a move that can't be taken
    now, such as New demo while its wizard is open, is never the one move. The layout gate counts them. */
 .rt-btn.go:disabled { box-shadow:none; }
+/* While the line under the header says something Retake needs is missing, its button is the one move. */
+body.rt-ill .rt-btn.go:not(.rt-self .rt-btn) { box-shadow:none; }
 
 /* ---------- a label, where one is truly needed: monospace capitals in brackets ---------- */
 .rt-k { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }

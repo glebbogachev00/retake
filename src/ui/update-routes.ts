@@ -78,6 +78,7 @@ export function updateRoutes(deps: { quiet: () => string | null; restart: () => 
     return { check: shell ? await run() : null, shell, at: Date.now() };
   });
   let checked: Checked | null = null;
+  let fixFailed = false;
   let checking: Promise<Checked | null> | null = null;
   const checkNow = () => (checking ??= (busyRuns(dir).length ? Promise.resolve(checked) : realCheck().then((c) => (checked = c)).catch(() => checked)).finally(() => { checking = null; }));
   const healthNotice = async (): Promise<Notice | null> => {
@@ -85,7 +86,8 @@ export function updateRoutes(deps: { quiet: () => string | null; restart: () => 
     const { windowHealth } = await import("../doctor.js");
     const w = windowHealth(checked.shell, checked.check);
     if (!w) return null;
-    return w.fixable ? { id: "health", line: w.line, button: { label: "Fix it", action: "health" }, copy: { label: "Ask your agent to fix it", text: w.prompt } }
+    // Fix it already tried and it is still missing: the next move is the agent's, so that is the one button.
+    return w.fixable && !fixFailed ? { id: "health", line: w.line, button: { label: "Fix it", action: "health" }, copy: { label: "Ask your agent to fix it", text: w.prompt } }
       : { id: "health", line: w.line, copy: { label: "Ask your agent to fix it", text: w.prompt } };
   };
   if (!process.env.NODE_TEST_CONTEXT || deps.check) {
@@ -147,7 +149,9 @@ export function updateRoutes(deps: { quiet: () => string | null; restart: () => 
       const fix = deps.fix ?? (async (c: Checked | null) => { const { fixInWindow } = await import("../doctor.js"); await fixInWindow(c?.check ?? null); });
       try { await fix(checked); } catch { /* checked again below */ }
       await checkNow();
-      return (await healthNotice()) ? { ok: false, message: "Still not fixed." } : { ok: true, message: "Fixed. Ready to test and record." };
+      const still = !!(await healthNotice());
+      fixFailed = still;
+      return still ? { ok: false, message: "Retake couldn’t fix it by itself. Your agent can." } : { ok: true, message: "Fixed. Ready to test and record." };
     }
     if (action === "restart") {
       const why = deps.quiet();

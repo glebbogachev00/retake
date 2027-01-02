@@ -226,7 +226,7 @@ test("the window: nothing extra when all is well; when something is missing, the
   assert.equal(windowHealth(true, OK), null);
   assert.equal(windowHealth(false, null), null, "not downloaded yet is not wrong: the first recording fetches it");
   const rec = windowHealth(true, { browser: { ok: true }, video: { ok: false, why: "boom" } })!;
-  assert.equal(rec.line, "One thing missing: recording. Retake couldn’t make a 1-second test video.");
+  assert.equal(rec.line, "One thing missing: recording. Retake couldn’t make a 1\u2011second test video.");
   assert.equal(rec.fixable, true);
   const sb = windowHealth(true, { browser: { ok: false, sandboxed: true, why: BROWSER_SANDBOXED }, video: null })!;
   assert.equal(sb.fixable, false);
@@ -248,11 +248,17 @@ test("the window: nothing extra when all is well; when something is missing, the
     let n: { notice: { id: string; line: string; button?: { label: string }; copy?: { label: string } } | null } = { notice: null };
     for (let i = 0; i < 50 && !n.notice; i++) { n = await (await fetch(`${base}/api/update`)).json(); if (!n.notice) await new Promise((d) => setTimeout(d, 20)); }
     assert.equal(n.notice?.id, "health");
-    assert.equal(n.notice?.line, "One thing missing: recording. Retake couldn’t make a 1-second test video.");
+    assert.equal(n.notice?.line, "One thing missing: recording. Retake couldn’t make a 1\u2011second test video.");
     assert.equal(n.notice?.button?.label, "Fix it");
     assert.equal(n.notice?.copy?.label, "Ask your agent to fix it");
     const h = await (await fetch(`${base}/api/health`)).json() as { ok: boolean; line: string };
     assert.equal(h.ok, false);
+    // Fix it tried and still missing: the agent's button is the one left.
+    const tried = await (await fetch(`${base}/api/update`, { method: "POST", body: JSON.stringify({ action: "health" }) })).json() as { ok: boolean; message: string; notice: { button?: unknown; copy?: { label: string } } };
+    assert.equal(tried.ok, false);
+    assert.equal(tried.message, "Retake couldn’t fix it by itself. Your agent can.");
+    assert.equal(tried.notice.button, undefined);
+    assert.equal(tried.notice.copy?.label, "Ask your agent to fix it");
     // All well again: nothing is said.
     check = OK;
     const fixed = await (await fetch(`${base}/api/update`, { method: "POST", body: JSON.stringify({ action: "health" }) })).json() as { ok: boolean; message: string; notice: unknown };

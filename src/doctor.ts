@@ -218,7 +218,7 @@ export function windowHealth(shellOnDisk: boolean, r: RealCheck | null): { line:
     if (r.browser.noPage) return said("a browser that opens a page", "The browser Retake records with started but couldn’t open a page.", true);
     return said("a browser that starts", "The browser Retake records with doesn’t start on this computer.", true);
   }
-  if (r.video && !r.video.ok) return said("recording", "Retake couldn’t make a 1-second test video.", true);
+  if (r.video && !r.video.ok) return said("recording", "Retake couldn’t make a 1\u2011second test video.", true);
   return null;
 }
 
