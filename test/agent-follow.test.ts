@@ -320,6 +320,11 @@ test("Or do it yourself brings the card back, ready to type in, with the agent's
     assert.equal(await w.pg.evaluate(() => document.activeElement?.id), "onboard-url", "ready to type in");
     assert.ok(await w.pg.$eval("#ob-agentway .rt-ask + .rt-follow", (b) => !b.classList.contains("stage")), "under the card, as before");
     assert.equal(await w.pg.$$eval(".rt-follow-off", (x) => x.length), 0, "nothing of the card left put away");
+    // It needs the person while the card is theirs: its button is a plain one beside the card's own, never a second ringed one.
+    const login = startCall({ out, root, tool: "login", words: wordsFor("login", { url: "http://localhost:4872" }, { demos: path.join(root, "demos") })! });
+    await w.pg.waitForFunction(() => document.querySelector(".rt-follow")?.getAttribute("data-state") === "needs", null, { timeout: 5000 });
+    assert.deepEqual(await w.pg.$eval(".rt-follow-go", (a) => { const s = getComputedStyle(a); return [(a as HTMLElement).innerText, s.boxShadow, s.backgroundColor === getComputedStyle(document.querySelector("#onboard-next")!).backgroundColor]; }), ["Sign in", "none", false]);
+    login.end(true);
     // Kept on a reload: the person chose.
     await w.pg.reload();
     await w.pg.waitForFunction(() => document.querySelector(".rt-follow")?.getAttribute("data-state") === "working", null, { timeout: 5000 });

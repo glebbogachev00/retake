@@ -407,6 +407,10 @@ nav.subnav, .rt-tabs:not([hidden]) { position:relative; }
 .rt-follow-bar i { position:absolute; left:0; top:0; bottom:0; border-radius:2px; background:var(--ink); transition:width .6s ease; }
 .rt-follow-err { margin:3px 0 0; color:var(--ink); font:400 13px/1.6 var(--sans); text-wrap:pretty; }
 .rt-follow-go, .rt-follow-mine { margin-top:12px; }
+/* Beside the card the person chose to keep, the card's own button stays the one main move: the agent's button is a
+   plain one, without the ring. */
+.rt-follow:not(.stage) .rt-follow-go, .rt-follow:not(.stage) .rt-follow-mine { min-height:32px; padding:6px 12px; margin-top:8px; background:var(--panel); border-color:var(--line-dark); color:var(--ink); box-shadow:none; font-size:12.5px; }
+.rt-follow:not(.stage) .rt-follow-go:hover, .rt-follow:not(.stage) .rt-follow-mine:hover { background:var(--soft); border-color:var(--ink); }
 
 /* The stage: the card's place, the one thing on screen. The mark is large and has room round it; the lock is slow
    enough to be seen (the brackets close over ~half a second, then the point lands), and calm. */
