@@ -402,7 +402,9 @@ test("the pictures: one at a time in a stage with arrows and where you are; a pa
     await page.waitForSelector(".slider .stage");
     await page.waitForFunction(() => [...document.querySelectorAll(".slide img")].every((i) => (i as HTMLImageElement).complete));
     assert.equal(await page.locator(".slide.on").count(), 1, "one picture at a time");
-    assert.deepEqual(await txt(page, ".slcap .slcount"), ["1 / 2"]);
+    // No "1 / 2" by the arrows (Gleb, 31 Dec: "please remove 2 out of 4. It's not needed.").
+    assert.equal(await page.locator(".slcount").count(), 0, "no count by the arrows");
+    assert.equal(await page.getAttribute(".slider", "data-at"), "0");
     assert.equal(await page.locator(".sl.prev, .sl.next").count(), 2, "arrows, as buttons");
     // The stage has the picture's shape (2 Jan: a laptop still lost 31px at its foot): the column's width when there
     // is the room above the choices, otherwise narrower and centred; the whole picture shows either way.
@@ -415,7 +417,7 @@ test("the pictures: one at a time in a stage with arrows and where you are; a pa
     assert.ok(stage.w <= stage.col + 1 && Math.abs(stage.mid) <= 1, `in the column, centred (${JSON.stringify(stage)})`);
     assert.ok(Math.abs(stage.cut) <= 1, `nothing of the picture is cut (${stage.cut.toFixed(1)}px)`);
     await page.click(".sl.next");
-    assert.deepEqual(await txt(page, ".slcap .slcount"), ["2 / 2"]);
+    assert.equal(await page.getAttribute(".slider", "data-at"), "1", "the next picture");
     assert.match((await txt(page, ".slcap .sltext"))[0], /the whole page, on a phone/, "its own caption under the stage");
     const tall = await page.evaluate(() => { const f = document.querySelector(".slide.on figure") as HTMLElement, i = f.querySelector("img")!, r = i.getBoundingClientRect(); return { cls: f.classList.contains("tall"), ar: f.style.getPropertyValue("--ar"), fit: getComputedStyle(i).objectFit, pos: getComputedStyle(i).objectPosition, w: r.width, h: r.height }; });
     assert.deepEqual([tall.cls, tall.ar, tall.fit, tall.pos], [true, "0.46", "cover", "50% 0%"], "laid out as a phone screen, its top part shown");
