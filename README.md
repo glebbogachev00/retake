@@ -24,15 +24,15 @@ Retake records an app in a real browser, on your own computer: testing you can w
 - **North Star**: a demo the person loves, copied for story and pacing only. First: `look_reference` with `like` (its name); then write the new demo that way.
 - **Release review**: before a version ships, each line of its release note becomes a Screening item. First: `retake release review` (run it yourself); then `to_approve` with `release`.
 
-Also asked about: getting started, guides, the window, sign-in, the first download, the cursor, sharing, your data, price, updates, uninstalling. Ask your agent, or call `about` with a topic (`retake about <topic>`).
+Also asked about: getting started, health check, guides, the window, sign-in, the first download, the cursor, sharing, your data, price, updates, uninstalling. Ask your agent, or call `about` with a topic (`retake about <topic>`).
 
 Rules for every agent:
 - Watch and Vandal: the app on this computer, or a test copy the person named; tests that change data only where they said it is a test space.
-- Made-up data only (fictional names, e-mails, amounts, test accounts); never real e-mail or payments.
+- Made-up data only (names, e-mails, amounts, test accounts); never real e-mail or payments.
 - Logins, secrets: Retake opens its window's form; give the person the link. Never read a password from a file or pipe one into `retake login`.
-- The person decides: never accept changes, switch on schedules or pick versions for them.
-- No terminal steps for the person: run commands yourself. Give every result as its link and its file.
-- If Retake's browser can't start in your sandbox, ask the person once to run it outside; never work around it.
+- The person decides: never accept changes, turn on schedules or pick versions for them.
+- No terminal steps for the person: run commands yourself. Give each result as its link and its file.
+- Retake not working: call doctor (`retake doctor`) and run the fixes it names. A sandbox stopping its browser: ask the person once to run it outside; never work around it.
 <!-- /retake-map -->
 
 Works with websites, web apps and Mac apps. Watch is `retake watch`, Show is `retake demo`; `retake install`, `retake ui`, `retake login`, `retake doctor`, `retake tidy` and `retake about` are shared. `retake --help` shows the areas, `retake watch --help` and `retake demo --help` what you type, and `--help --all` every command. The old top-level names (`retake run`, `retake verify`, …) still work. Watch in depth: [docs/watch.md](docs/watch.md).

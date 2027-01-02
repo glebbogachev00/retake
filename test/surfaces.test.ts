@@ -31,7 +31,7 @@ const read = (f: string) => fs.readFileSync(path.join(ROOT, f), "utf8");
  * not do that part.
  */
 const HUMAN_ONLY = new Set([
-  "install", "init", "doctor", "ui", "mcp", "agent", "help",
+  "install", "init", "ui", "mcp", "agent", "help",
   "build-native",                          // compiles a helper on the person's Mac; it then asks macOS for permission
   "signin", "secret", "login", "logins",  // the person types the password, never the agent
   "list", "presets", "validate",         // the agent has read_manifest / write_manifest / the tool list

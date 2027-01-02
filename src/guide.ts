@@ -240,6 +240,15 @@ export const TOPICS: { id: string; name: string; words: string[]; text: string[]
     ],
   },
   {
+    id: "health", name: "Health check", words: ["health", "healthy", "doctor", "retake doctor", "not working", "isn't working", "is not working", "doesn't work", "does not work", "stopped working", "is it working", "check retake", "retake is working", "something wrong", "troubleshoot", "troubleshooting", "can't record", "cannot record", "won't record", "won't start", "error", "errors", "sandbox", "hangs", "stuck"],
+    text: [
+      "Retake's health check says in its first line whether Retake can test and record here: \"Ready to test and record.\", or \"One thing missing: …\". It really tries: the browser opens a page, and a 1-second clip is recorded and encoded, in a few seconds.",
+      "Your agent runs it: the `doctor` tool, or `retake doctor` (`--native` adds what recording a Mac app needs). Each problem says who fixes it. \"Fix: run … yourself\" is for the agent, and `retake doctor --fix` does those; \"For the person: …\" is the one thing only you can do, like a macOS permission.",
+      "In the window: when something Retake needs is missing, a line under the header says so on every page, with Fix it or Ask your agent to fix it. Show's Bug? box shows the health check too. When all is well, nothing extra is shown.",
+      "Inside an agent's sandbox the browser may not start, or start but never open a page: Retake gives up within 20 seconds and says so, and your agent asks you once to let Retake run outside the sandbox.",
+    ],
+  },
+  {
     id: "guides", name: "Guides", words: ["guide", "guides", "tutorial", "tutorials", "step by step", "demo up to date", "keep my demo", "keep the demo", "update the video", "update my demo", "update the demo", "ui changed", "ui changes", "interface changed", "app changed", "app changes", "playwright", "walkthrough videos", "watch the recording"],
     text: [
       "Step-by-step guides on the website, each with a real run on a test app, the prompt to paste and what it can't do yet. Give the person the link that fits:",
@@ -329,11 +338,11 @@ export const TOPICS: { id: string; name: string; words: string[]; text: string[]
 /** The rules every agent follows, whatever area it is in. */
 export const RULES = [
   "Watch and Vandal: the app on this computer, or a test copy the person named; tests that change data only where they said it is a test space.",
-  "Made-up data only (fictional names, e-mails, amounts, test accounts); never real e-mail or payments.",
+  "Made-up data only (names, e-mails, amounts, test accounts); never real e-mail or payments.",
   "Logins, secrets: Retake opens its window's form; give the person the link. Never read a password from a file or pipe one into `retake login`.",
-  "The person decides: never accept changes, switch on schedules or pick versions for them.",
-  "No terminal steps for the person: run commands yourself. Give every result as its link and its file.",
-  "If Retake's browser can't start in your sandbox, ask the person once to run it outside; never work around it.",
+  "The person decides: never accept changes, turn on schedules or pick versions for them.",
+  "No terminal steps for the person: run commands yourself. Give each result as its link and its file.",
+  "Retake not working: call doctor (`retake doctor`) and run the fixes it names. A sandbox stopping its browser: ask the person once to run it outside; never work around it.",
 ];
 
 const plain = (s: string) => s.replace(/`/g, "");
@@ -348,7 +357,7 @@ export function areaLine(a: Area, md = false): string {
 export function mcpInstructions(): string {
   return [
     // Its reader is the coding agent, so "made through your coding agent" is left out: it keeps them under 2,500.
-    plain(WHAT).replace(", made through your coding agent and", ",").replace(/\.$/, "") + `: the address retake ui prints (usually ${WINDOW}).`,
+    plain(WHAT).replace(", made through your coding agent and", ",").replace(/\.$/, "") + `: retake ui prints its address (usually ${WINDOW}).`,
     "",
     "Areas (about <area>: steps):",
     ...AREAS.map((a) => `- ${areaLine(a)}`),
@@ -356,7 +365,7 @@ export function mcpInstructions(): string {
     "Rules:",
     ...RULES.map((r) => `- ${plain(r)}`),
     "",
-    "Asked about Retake or which area fits: call about. Answer in plain words, not tool names: Watch and Show first, the rest in a line. Use these tools, not the CLI; never ask the person to install anything.",
+    "Asked about Retake or an area: call about; answer plainly, Watch and Show first. Use these tools, not the CLI; never ask the person to install anything.",
   ].join("\n");
 }
 

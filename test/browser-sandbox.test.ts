@@ -15,7 +15,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import type { Browser } from "playwright";
-import { BROWSERS, BrowserSandboxed, browserPart, browserStarts, launchChromium, PART_NAMES } from "../src/browser-home.js";
+import { BROWSERS, BrowserSandboxed, browserPart, browserStarts, launchChromium } from "../src/browser-home.js";
 import { BROWSER_SANDBOXED, browserSandboxed, plainError } from "../src/plain-error.js";
 
 const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -42,8 +42,15 @@ const PROFILE = '(version 1)(allow default)(deny mach-register (global-name-rege
 const canSandbox = process.platform === "darwin" && fs.existsSync("/usr/bin/sandbox-exec") && !!browserPart("shell");
 const why = process.platform !== "darwin" ? "sandbox-exec is macOS only" : !browserPart("shell") ? "the browser is not downloaded" : false;
 
+/** PATH without any folder that holds another `retake`, so doctor speaks only of this one. */
+const pathWithoutRetake = () => {
+  // node alone in a folder of its own, then the system's: no other `retake` is on it.
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "retake-node-"));
+  fs.symlinkSync(process.execPath, path.join(bin, "node"));
+  return [bin, "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(path.delimiter);
+};
 const env = (home: string) => {
-  const e: NodeJS.ProcessEnv = { ...process.env, HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, RETAKE_MODEL: "none", RETAKE_NO_UPDATE: "1", RETAKE_OPEN: "0" };
+  const e: NodeJS.ProcessEnv = { ...process.env, PATH: pathWithoutRetake(), HOME: home, PLAYWRIGHT_BROWSERS_PATH: BROWSERS, RETAKE_MODEL: "none", RETAKE_NO_UPDATE: "1", RETAKE_OPEN: "0", RETAKE_REGISTRY: "http://127.0.0.1:9" };
   delete e.CODEX_SANDBOX;
   delete e.NODE_TEST_CONTEXT;
   return e;
@@ -79,8 +86,11 @@ test("the start check says ✓ only when a page really opened", async () => {
   assert.deepEqual(await browserStarts({ deps: deps(async () => { throw new Error(CRASHED); }) }), { ok: false, sandboxed: true, why: BROWSER_SANDBOXED });
   // Started but never opens a page (its helpers refused): it is not waited for.
   const t0 = Date.now();
-  const hung = await browserStarts({ timeoutMs: 300, deps: deps(async () => fakeBrowser(() => new Promise(() => {}))) });
-  assert.deepEqual(hung, { ok: false, sandboxed: false, why: "It didn’t open a page within 1 second." });
+  const hung = await browserStarts({ timeoutMs: 300, deps: { ...deps(async () => fakeBrowser(() => new Promise(() => {}))), sandboxed: () => false } });
+  assert.deepEqual(hung, { ok: false, sandboxed: false, noPage: true, why: "The browser started but couldn’t open a page." });
+  // The same, inside a sandbox it finds: the sandbox's sentence.
+  const boxed = await browserStarts({ timeoutMs: 300, deps: { ...deps(async () => fakeBrowser(() => new Promise(() => {}))), sandboxed: () => true } });
+  assert.deepEqual(boxed, { ok: false, sandboxed: true, why: BROWSER_SANDBOXED });
   assert.ok(Date.now() - t0 < 3000);
 });
 
@@ -111,12 +121,12 @@ test("doctor starts the browser: ✓ outside the sandbox, ✗ with the sentence 
       return { out: r.stdout, code: r.status };
     };
     const outside = doctor(false);
-    assert.match(outside.out, new RegExp(`^✓ ${PART_NAMES.shell} starts: `, "m"), outside.out);
+    assert.match(outside.out, /^✓ Browser: opens a page$/m, outside.out);
     assert.doesNotMatch(outside.out, /sandbox/);
     const inside = doctor(true);
     assert.ok(inside.out.split("\n").includes(`✗ ${BROWSER_SANDBOXED}`), inside.out);
-    assert.doesNotMatch(inside.out, new RegExp(`^✓ ${PART_NAMES.shell}`, "m"), "never ✓ for a browser that cannot start");
-    assert.doesNotMatch(inside.out, new RegExp(`^✓ ${PART_NAMES.full}`, "m"));
+    assert.doesNotMatch(inside.out, /^✓ (The browser|Browser)/m, "never ✓ for a browser that cannot start");
+    assert.equal(inside.out.split("\n")[0], "One thing missing: a browser that can start in this sandbox.");
     assert.equal(inside.code, 1);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

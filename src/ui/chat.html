@@ -1568,6 +1568,7 @@ document.getElementById('gremlinBtn').onclick = async () => {
   const hasDemo = !!current;
   veil.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="width:min(92vw,440px)">
     <h3>Something off?</h3>
+    <p class="grem-health" id="gremHealth" style="margin:0 0 10px;font-size:13px;color:var(--muted)">Retake’s health check: checking…</p>
     <p>Say it however it broke. Retake fills in the boring half — version, demo, and what the last take actually did — you just write the sentence.</p>
     <textarea id="gremText" rows="4" placeholder="It was supposed to… but instead…" style="width:100%;border:1px solid var(--rule2);border-radius:10px;padding:10px 12px;font:inherit;resize:vertical;margin-bottom:10px"></textarea>
     <input id="gremContact" type="text" placeholder="Where can I find you? GitHub or X handle — optional" style="width:100%;border:1px solid var(--rule);border-radius:10px;padding:9px 12px;font-size:13.5px;margin-bottom:10px" />
@@ -1582,6 +1583,21 @@ document.getElementById('gremlinBtn').onclick = async () => {
   const close = () => veil.remove();
   veil.addEventListener('click', (e) => { if (e.target === veil) close(); });
   veil.querySelector('[data-no]').onclick = close;
+  // Retake's own health first (the same check as retake doctor): often what is off is Retake itself.
+  api('/api/health').then((h) => {
+    const el = veil.querySelector('#gremHealth');
+    if (!el) return;
+    if (!h || !h.line) { el.remove(); return; }
+    el.textContent = h.ok ? `Retake’s health check: ${h.line}` : h.line;
+    if (!h.ok) el.style.color = 'var(--ink)';
+    if (h.copy) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.style.cssText = 'margin-left:8px;min-height:28px;padding:3px 10px;font-size:12.5px';
+      b.textContent = h.copy.label;
+      b.onclick = async () => { await navigator.clipboard.writeText(h.copy.text).catch(() => {}); b.textContent = 'Copied. Paste it into your coding agent.'; b.disabled = true; };
+      el.append(b);
+    }
+  }).catch(() => { const el = veil.querySelector('#gremHealth'); if (el) el.remove(); });
   const build = async () => {
     const text = veil.querySelector('#gremText').value.trim() || '(they typed nothing — apparently it was self-explanatory)';
     const contact = veil.querySelector('#gremContact').value.trim();

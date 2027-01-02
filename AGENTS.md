@@ -11,15 +11,15 @@ Retake records an app in a real browser, on your own computer: testing you can w
 - **North Star**: a demo the person loves, copied for story and pacing only. First: `look_reference` with `like` (its name); then write the new demo that way.
 - **Release review**: before a version ships, each line of its release note becomes a Screening item. First: `retake release review` (run it yourself); then `to_approve` with `release`.
 
-Also asked about: getting started, guides, the window, sign-in, the first download, the cursor, sharing, your data, price, updates, uninstalling. Ask your agent, or call `about` with a topic (`retake about <topic>`).
+Also asked about: getting started, health check, guides, the window, sign-in, the first download, the cursor, sharing, your data, price, updates, uninstalling. Ask your agent, or call `about` with a topic (`retake about <topic>`).
 
 Rules for every agent:
 - Watch and Vandal: the app on this computer, or a test copy the person named; tests that change data only where they said it is a test space.
-- Made-up data only (fictional names, e-mails, amounts, test accounts); never real e-mail or payments.
+- Made-up data only (names, e-mails, amounts, test accounts); never real e-mail or payments.
 - Logins, secrets: Retake opens its window's form; give the person the link. Never read a password from a file or pipe one into `retake login`.
-- The person decides: never accept changes, switch on schedules or pick versions for them.
-- No terminal steps for the person: run commands yourself. Give every result as its link and its file.
-- If Retake's browser can't start in your sandbox, ask the person once to run it outside; never work around it.
+- The person decides: never accept changes, turn on schedules or pick versions for them.
+- No terminal steps for the person: run commands yourself. Give each result as its link and its file.
+- Retake not working: call doctor (`retake doctor`) and run the fixes it names. A sandbox stopping its browser: ask the person once to run it outside; never work around it.
 <!-- /retake-map -->
 
 This file is what Claude Code and Codex read when pointed at this folder: the
@@ -67,7 +67,11 @@ its commands here without asking each time", so approving that one prompt is
 the person's yes (`--allow-agent off` takes exactly those out). Always give
 the person the window's address as `retake ui` printed it — Watch at `/watch`,
 Show at `/demos`, Screening at `/watch/screening`, Prototype at `/prototype` —
-and the file with it. `retake doctor` says what, if anything, is missing; `retake ports` lists the local ports something listens on, each with its program and folder and the one in this project marked, so you can see the app is already running before you start it. Open only the person's app (the marked one, or the address they gave); never the pages of the other servers it lists.
+and the file with it. `retake doctor` (MCP: `doctor`) is the health check: its
+first line says whether Retake can test and record here, it really opens a
+page and records a 1-second clip, and each problem says who fixes it ("Fix:
+run `…` yourself" is yours, `--fix` runs those; "For the person: …" is theirs).
+Run it first whenever Retake isn't working. `retake ports` lists the local ports something listens on, each with its program and folder and the one in this project marked, so you can see the app is already running before you start it. Open only the person's app (the marked one, or the address they gave); never the pages of the other servers it lists.
 
 The first run downloads one browser, once: about 100 MB (220 MB on disk). A
 window the person uses (signing in by hand, Try it yourself, Prototype's own
@@ -291,7 +295,8 @@ Full reference: README.md → "Demo-as-code".
 - **Mac apps**: `app: TextEdit` in place of `url:` (`launch: fresh` to restart
   it); targets are `role=button[name="Sign in"]`, listed by `retake demo scout
   --app TextEdit`. `retake doctor --native` (MCP: `native_setup`) lists what
-  this Mac needs; never install or grant anything for the person.
+  this Mac needs: run the fixes marked for you; a macOS permission is the
+  person's, and installing cua-driver needs their yes first.
 - Limits: one tab (`keepInTab` folds popups back in; `false` if a flow truly
   needs a second window, off camera); ~180 cursor moves per take; above ~40
   steps, split. Two runs on one demo at once are refused (a lock).
