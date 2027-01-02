@@ -260,21 +260,32 @@ export async function health(o: { home?: string; env?: NodeJS.ProcessEnv; shell?
   };
 }
 
-/** One plain line for each thing that is wrong. `fix` is what the person can
-    run in their own terminal (`command retake` gets past an alias). */
-export function healthLines(h: Health, home = os.homedir()): { bad: boolean; line: string }[] {
-  const out: { bad: boolean; line: string }[] = [];
+/** One line of `retake doctor`: ✓ (ok), ✗ (bad: something missing, counted in its verdict by `name`), or · (quiet:
+    worth knowing, nothing to do). `fix` says who fixes it: "Fix: run `…` yourself." for what the agent can safely
+    run, "For the person: …" for what only the person can do, never a command for the person. */
+export type Said = { state: "ok" | "bad" | "quiet"; text: string; name?: string; fix?: string };
+
+/** The fix the agent runs itself. */
+export const agentFix = (cmd: string, why?: string) => `Fix: run \`${cmd}\` yourself${why ? `: ${why}` : ""}.`;
+/** What only the person can do, in one plain sentence. */
+export const personFix = (sentence: string) => `For the person: ${sentence}`;
+
+/** One plain line for each thing that is wrong, and who fixes it (`command retake` gets past an alias). A copy
+    elsewhere on the same or a newer version is nothing to fix. */
+export function healthLines(h: Health, home = os.homedir()): { bad: boolean; line: string; name: string; fix: string }[] {
+  const out: { bad: boolean; line: string; name: string; fix: string }[] = [];
   const where = (root: string, v: string | null) => `${v ? `Retake ${v}` : "a Retake"} in ${tilde(root, home)}`;
+  const older = (v: string | null) => !v || newer(VERSION, v);
   if (h.shell.kind === "alias" || h.shell.kind === "function") {
     const what = h.shell.kind === "alias" ? `an alias for “${h.shell.body}”` : "a shell function";
     const at = h.definition ? ` (${tilde(h.definition.file, home)}, line ${h.definition.line})` : "";
-    const fix = h.definition ? "Fix: `command retake doctor --fix` renames it, after asking, and keeps a backup" : "Rename it where it is set; Retake didn't find the line in your shell's usual files";
-    out.push({ bad: true, line: `In your shell, \`retake\` is ${what}${at}, so typing retake never reaches Retake. ${fix}.` });
+    out.push({ bad: true, name: "a working retake command", line: `In your shell, \`retake\` is ${what}${at}, so typing retake never reaches Retake.`,
+      fix: personFix(h.definition ? "press Rename it in the Retake window. A copy of the file is kept first." : "rename it where it is set. Retake didn’t find the line in the shell’s usual files.") });
   }
-  if (h.otherCommand) out.push({ bad: true, line: `\`retake\` in your shell runs ${where(h.otherCommand.root, h.otherCommand.version)}, not this one (${VERSION}).` });
-  if (h.mcp.state === "other") out.push({ bad: true, line: `Your agents' Retake tools run ${where(h.mcp.root, h.mcp.version)}, not this one (${VERSION}). Fix: \`command retake doctor --fix\`.` });
-  if (h.mcp.state === "missing") out.push({ bad: true, line: `Your agents' Retake tools point at ${tilde(h.mcp.file, home)}, which is gone. Fix: \`command retake doctor --fix\`.` });
-  if (h.skill === "old") out.push({ bad: true, line: "Your agents' Retake skill is from an older Retake. Fix: `command retake doctor --fix`." });
+  if (h.otherCommand && older(h.otherCommand.version)) out.push({ bad: true, name: "the newest Retake in your shell", line: `\`retake\` in your shell runs ${where(h.otherCommand.root, h.otherCommand.version)}, older than this one (${VERSION}).`, fix: agentFix("command retake update", "it updates that copy") });
+  if (h.mcp.state === "other" && older(h.mcp.version)) out.push({ bad: true, name: "the newest Retake for your agents' tools", line: `Your agents' Retake tools run ${where(h.mcp.root, h.mcp.version)}, older than this one (${VERSION}).`, fix: agentFix("retake doctor --fix", "it points them at this Retake") });
+  if (h.mcp.state === "missing") out.push({ bad: true, name: "your agents' Retake tools", line: `Your agents' Retake tools point at ${tilde(h.mcp.file, home)}, which is gone.`, fix: agentFix("retake doctor --fix", "it points them at this Retake") });
+  if (h.skill === "old") out.push({ bad: true, name: "your agents' up-to-date skill", line: "Your agents' Retake skill is from an older Retake.", fix: agentFix("retake doctor --fix", "it copies this Retake's skill") });
   return out;
 }
 
@@ -283,7 +294,7 @@ export function healthLines(h: Health, home = os.homedir()): { bad: boolean; lin
 
 /** Doctor's lines about updates. It asks the registry now (doctor is asked
     for), with the same short timeout, and says so plainly when it can't. */
-export async function updateLines(o: { dir?: string; install?: Install; version?: string; registry?: string } = {}): Promise<{ bad: boolean; line: string }[]> {
+export async function updateLines(o: { dir?: string; install?: Install; version?: string; registry?: string } = {}): Promise<Said[]> {
   const dir = o.dir ?? stateDir();
   const install = o.install ?? installKind();
   const version = o.version ?? VERSION;
@@ -292,21 +303,21 @@ export async function updateLines(o: { dir?: string; install?: Install; version?
   if (got) changeState(dir, (x) => { x.checkedAt = new Date().toISOString(); x.latest = got.latest; x.released = got.released; });
   const s = readState(dir);
   const latest = got?.latest ?? s.latest;
-  const out: { bad: boolean; line: string }[] = [];
-  if (off) out.push({ bad: false, line: `· Retake doesn't update itself here: ${off === "ci" ? "CI is set" : "RETAKE_NO_UPDATE is set"}.` });
-  if (!latest) { out.push({ bad: false, line: "· Couldn't reach the npm registry to see whether a newer Retake is out." }); return out; }
-  if (!newer(latest, version)) { out.push({ bad: false, line: `✓ Retake ${version}, the newest` }); return out; }
+  const out: Said[] = [];
+  if (off) out.push({ state: "quiet", text: `Retake doesn't update itself here: ${off === "ci" ? "CI is set" : "RETAKE_NO_UPDATE is set"}.` });
+  if (!latest) { out.push({ state: "quiet", text: `Retake ${version}. Couldn't reach the npm registry to see whether a newer one is out.` }); return out; }
+  if (!newer(latest, version)) { out.push({ state: "ok", text: `Retake ${version}, the newest` }); return out; }
   const n = updatesBehind(version, got?.released ?? s.released ?? [], latest) || 1;
   const behind = `${n} update${n === 1 ? "" : "s"} behind the released version (${latest})`;
   if (install.kind === "global") {
-    if (s.failed && s.failed.to === latest) out.push({ bad: true, line: `✗ Retake couldn't update itself to ${latest}: ${s.failed.why}. Fix: \`command retake update\`` });
-    else out.push({ bad: false, line: `· Retake ${version}; ${latest} is out. It updates itself the next time nothing is running, or now with \`command retake update\`.` });
+    if (s.failed && s.failed.to === latest) out.push({ state: "bad", name: `Retake ${latest}`, text: `Retake couldn't update itself to ${latest}: ${s.failed.why}.`, fix: agentFix("command retake update") });
+    else out.push({ state: "quiet", text: `Retake ${version}; ${latest} is out. It updates itself the next time nothing is running, or run \`command retake update\` yourself now.` });
   } else if (install.kind === "clone") {
-    out.push({ bad: true, line: `✗ This Retake is ${behind}. Fix: \`command retake update\` fast-forwards this copy, only when that is safe.` });
+    out.push({ state: "bad", name: `Retake ${latest}`, text: `This copy of Retake is ${behind}.`, fix: agentFix("command retake update", "it fast-forwards this copy, only when that is safe") });
   } else if (install.kind === "npx") {
-    out.push({ bad: false, line: `· This Retake (${version}) came through npx, and ${latest} is out. \`npx retake-demos@latest\` always starts the newest.` });
+    out.push({ state: "quiet", text: `This Retake (${version}) came through npx, and ${latest} is out. \`npx retake-demos@latest\` always starts the newest.` });
   } else {
-    out.push({ bad: false, line: `· This Retake is ${behind}. It is part of the project in ${tilde(path.resolve(PKG_ROOT, "..", ".."))}; update retake-demos there.` });
+    out.push({ state: "quiet", text: `This Retake is ${behind}. It is part of the project in ${tilde(path.resolve(PKG_ROOT, "..", ".."))}; update retake-demos there.` });
   }
   return out;
 }

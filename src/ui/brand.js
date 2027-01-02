@@ -143,11 +143,19 @@ window.retakeProject = {
     let html = `<span class="rt-self-text">${text}</span>`;
     if (n && n.link) html += `<a class="rt-quiet" href="${esc(n.link.href)}">${esc(n.link.label)}</a>`;
     if (n && n.button) html += `<button type="button" class="rt-btn go" data-act="${esc(n.button.action)}">${esc(n.button.label)}</button>`;
-    if (!n || n.closable || !n.button) html += `<button type="button" class="rt-quiet" data-close aria-label="Close">Close</button>`;
+    // A prompt for the person's agent: the main button when Retake can't fix it itself, else quiet beside Fix it.
+    if (n && n.copy) html += `<button type="button" class="${n.button ? 'rt-quiet' : 'rt-btn go'}" data-copy>${esc(n.copy.label)}</button>`;
+    if (!n || n.closable || (!n.button && !n.copy)) html += `<button type="button" class="rt-quiet" data-close aria-label="Close">Close</button>`;
     bar.innerHTML = html;
     bar.hidden = false;
     const b = bar.querySelector('[data-act]');
     if (b) b.onclick = () => (n.confirm ? confirmFirst(n, b) : act(n.button.action, b));
+    const cp = bar.querySelector('[data-copy]');
+    if (cp) cp.onclick = async () => {
+      let ok = true;
+      try { await navigator.clipboard.writeText(n.copy.text); } catch (e) { ok = false; }
+      show(n, ok ? 'Copied. Paste it into your coding agent.' : 'Couldn\'t copy here. Ask your agent to run Retake\'s health check and fix what it says.');
+    };
     const c = bar.querySelector('[data-close]');
     // Closed stays closed: the same message never comes back in this browser; a different one does.
     if (c) c.onclick = () => { if (n && n.id) { try { localStorage.setItem('retake.closed.' + n.id, n.line || ''); } catch (e) { /* private mode */ } } show(null); };
@@ -165,7 +173,7 @@ window.retakeProject = {
   const act = async (action, b) => {
     b.disabled = true;
     const was = b.textContent;
-    b.textContent = action === 'update' ? 'Updating…' : action === 'restart' ? 'Restarting…' : 'One moment…';
+    b.textContent = action === 'update' ? 'Updating…' : action === 'restart' ? 'Restarting…' : action === 'health' ? 'Fixing…' : 'One moment…';
     let r = null;
     try { r = await fetch('/api/update', { method: 'POST', headers: H, body: JSON.stringify({ action }) }).then(x => x.json()); } catch (e) { r = null; }
     if (!r) { b.disabled = false; b.textContent = was; show(null, 'The window didn\'t answer. Try again.'); return; }
@@ -185,7 +193,10 @@ window.retakeProject = {
     }
     show(null, 'The window didn\'t come back. Start Retake again.');
   };
-  fetch('/api/update', { headers: H }).then(r => (r.ok ? r.json() : null)).then(d => { if (d) show(d.notice); }).catch(() => {});
+  const ask = () => fetch('/api/update', { headers: H }).then(r => (r.ok ? r.json() : null)).then(d => { if (d && (d.notice || bar.hidden)) show(d.notice); }).catch(() => {});
+  ask();
+  // The window checks its health a few seconds after it starts: a page opened before that asks once more.
+  setTimeout(() => { if (bar.hidden) ask(); }, 12000);
 })();
 
 /* Screening, from every page: when anything waits for the person (any project, any release), a small amber

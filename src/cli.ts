@@ -809,70 +809,31 @@ program
 
 program
   .command("doctor")
-  .description("check that everything Retake needs is in place")
+  .description("check that everything Retake needs is in place: one line first, then each part, really tried")
   .option("--native", "also check what recording Mac apps needs", false)
-  .option("--fix", "fix what it found that reaches the wrong Retake (asks before renaming a shell alias)", false)
+  .option("--fix", "fix what the agent may fix itself: the browser, Retake's video parts, the agents' tools and skill (asks before renaming a shell alias)", false)
   .action(async (opts: { native: boolean; fix: boolean }) => {
-    let bad = 0;
-    const ok = (l: string) => say(`✓ ${l}`);
-    const no = (l: string) => { bad++; say(`✗ ${l}`); };
-    const major = Number(process.versions.node.split(".")[0]);
-    (major >= 20 ? ok : no)(`node ${process.versions.node}${major < 20 ? " — Retake needs 20 or newer" : ""}`);
-    // The browser comes in two parts, each fetched the first time it is needed.
-    const shell = browserPart("shell"), full = browserPart("full");
-    // On disk is not enough: it is started for a moment, because an agent's sandbox can stop a browser that is whole.
-    const started = shell ? await browserStarts() : null;
-    if (!shell) say(`· ${PART_NAMES.shell} is not downloaded yet: the first recording fetches it, about ${BROWSER_SIZES.shell.download} MB (${BROWSER_SIZES.shell.disk} MB on disk), into ${BROWSERS}. Or run: retake install`);
-    else if (started?.ok) ok(`${PART_NAMES.shell} starts: ${shell}`);
-    else if (started?.sandboxed) no(started.why);
-    else no(`${PART_NAMES.shell} is on this computer but doesn’t start (${shell}). ${started?.why}`);
-    if (started && !started.ok && started.sandboxed) say(`· ${PART_NAMES.full} can’t start inside the sandbox either`);
-    else full ? ok(`${PART_NAMES.full}: ${full}`) : say(`· ${PART_NAMES.full} is not downloaded yet: it comes the first time a window opens for you, about ${BROWSER_SIZES.full.download} MB (${BROWSER_SIZES.full.disk} MB on disk)`);
-    try {
-      const require = createRequire(import.meta.url);
-      const ff = require("ffmpeg-static") as string;
-      fs.existsSync(ff) ? ok(`ffmpeg ${ff}`) : say("· ffmpeg not downloaded yet — the first render fetches it (or run: retake install)");
-    } catch { no("ffmpeg-static not found — reinstall retake-demos"); }
-    const patched = recorderPatched();
-    if (patched === false) no("Retake's recorder patch is not applied — run any retake command once and it applies itself");
-    const which = (bin: string) => spawnSync("which", [bin], { encoding: "utf8" }).stdout.trim();
-    say(which("gifski") ? `✓ gifski (better GIFs)` : `· gifski not installed — GIFs fall back to ffmpeg (brew install gifski)`);
-    say(which("claude") ? `✓ claude CLI — \`retake install\` can register the tools` : `· claude CLI not found — paste the config from \`retake agent\` into your agent`);
-    say(which("codex") ? `✓ codex CLI` : `· codex CLI not found (fine if you don't use Codex)`);
+    const { doctorReport, describeDoctor, fixWhatItCan } = await import("./doctor.js");
     const root = process.cwd();
-    fs.existsSync(path.join(root, "demos")) ? ok(`workspace ${root}`) : say(`· ${root} is not a workspace yet — run: retake init`);
-    // Mac apps are optional: a person who records websites never needs any
-    // of it, so it is one quiet line until they do.
-    const appDemos = (() => { try { return fs.readdirSync(path.join(root, "demos")).filter((f) => /\.ya?ml$/.test(f) && /^app:/m.test(fs.readFileSync(path.join(root, "demos", f), "utf8"))); } catch { return []; } })();
-    const { findCuaDriver } = await import("./drivers/cua.js");
-    if (opts.native || appDemos.length || findCuaDriver()) {
-      const { nativeDoctor, describeNative } = await import("./drivers/native-doctor.js");
-      const r = nativeDoctor();
+    let rep = await doctorReport({ native: opts.native, root });
+    if (opts.fix && rep.lines.some((l) => l.state === "bad")) {
+      const { health } = await import("./update-health.js");
+      await fixWhatItCan(rep, say, async () => fixHealth(await health()));
       say("");
-      for (const l of describeNative(r)) say(l);
-      if (!r.ready && (opts.native || appDemos.length)) bad++;
-    } else {
-      say("· Mac apps: not set up (optional) — `retake doctor --native` shows what recording one needs");
+      rep = await doctorReport({ native: opts.native, root });
     }
-    // Is this the newest Retake, and does everything reach it: the command in
-    // the person's shell, the agents' tools, the agents' skill.
-    const { updateLines, health, healthLines } = await import("./update-health.js");
-    say("");
-    for (const l of await updateLines()) { if (l.bad) bad++; say(l.line); }
-    const h = await health();
-    const wrong = healthLines(h);
-    for (const l of wrong) { bad++; say(`✗ ${l.line}`); }
-    if (!wrong.length) ok("`retake` in your shell, your agents' tools and their skill all reach this Retake");
-    if (opts.fix) await fixHealth(h);
-    if (bad) process.exitCode = 1;
+    for (const l of describeDoctor(rep)) say(l);
+    if (rep.lines.some((l) => l.state === "bad")) process.exitCode = 1;
   });
 
 /** `retake doctor --fix`: point the agents' tools at this Retake, refresh the
     skill, and rename a shadowing alias only after a yes typed in a terminal. */
 async function fixHealth(h: import("./update-health.js").Health): Promise<void> {
   const { reRegister, refreshSkill, renameDefinition } = await import("./update-health.js");
+  const { newer } = await import("./update.js");
   say("");
-  if (h.mcp.state === "other" || h.mcp.state === "missing") {
+  // Only tools that run an older Retake, or none at all: a copy on the same or a newer version is left alone.
+  if ((h.mcp.state === "other" && (!h.mcp.version || newer(VERSION, h.mcp.version))) || h.mcp.state === "missing") {
     const r = reRegister();
     say(r.ok ? "✓ Your agents' Retake tools now run this Retake. Restart your agent sessions to use them." : `✗ ${r.why}.`);
   }
@@ -882,7 +843,7 @@ async function fixHealth(h: import("./update-health.js").Health): Promise<void> 
     say(`In ${d.file}, line ${d.line}:`);
     say(`  before  ${d.before}`);
     say(`  after   ${d.after}`);
-    if (!process.stdin.isTTY) { say("· Renaming it needs your yes: run `command retake doctor --fix` in your own terminal, or press Rename it in the Retake window."); return; }
+    if (!process.stdin.isTTY) { say("· Renaming it needs the person’s yes. For the person: press Rename it in the Retake window."); return; }
     const yes = /^y(es)?$/i.test(await promptLine("Rename it? A copy of the file is kept first. [y/N] ", false));
     if (!yes) { say("· Left as it was."); return; }
     try {

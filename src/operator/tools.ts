@@ -223,10 +223,30 @@ server.registerTool("read_project", { description: "Reads an app's source folder
   return text(d.text);
 });
 
-server.registerTool("native_setup", { description: "Lists what recording a Mac app needs on this Mac, one line each: ✓, or the one command or setting that fixes it. Call it first when the person names a Mac app (\"TextEdit\") instead of an address, before scout or write_manifest. If anything is missing, do NOT run the fixes yourself: show the person the list, say plainly what each fix does (an install, a macOS permission prompt, turning cua-driver's telemetry off), ask once whether to go ahead, and let them run or approve each one. Then call this again to confirm.", inputSchema: {}, annotations: READ_ONLY }, async () => {
+server.registerTool("doctor", { description: "Retake's health check: call it FIRST when Retake isn't working (a command fails, a recording or test won't start, the browser hangs), or when asked whether Retake is working. It really tries, in a few seconds: the browser opens a page, and a 1-second clip is recorded and encoded. The first line is the verdict (\"Ready to test and record.\", \"One thing missing: …\"); each problem says who fixes it. Lines that say \"Fix: run `…` yourself\" are yours: run them, or call this again with fix=true, which fetches the browser and Retake's video parts again and points your tools and skill at this Retake. Lines that say \"For the person: …\" are theirs: pass them on in those words, never as a command. Inside a sandbox that stops the browser, ask the person once to let Retake run outside it. Mac apps are checked only with native=true or when a demo here records one (native_setup has that list alone).", inputSchema: { native: z.boolean().optional().describe("also check what recording a Mac app needs"), fix: z.boolean().optional().describe("first fix what Retake may fix itself, then check again") }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } }, async ({ native, fix }) => {
+  const { doctorReport, describeDoctor, fixWhatItCan } = await import("../doctor.js");
+  const root = ROOT;
+  let rep = await doctorReport({ native: !!native, root });
+  const said: string[] = [];
+  if (fix && rep.lines.some((l) => l.state === "bad")) {
+    const { health, reRegister, refreshSkill } = await import("../update-health.js");
+    const { newer } = await import("../update.js");
+    await fixWhatItCan(rep, (l) => said.push(l), async () => {
+      const h = await health();
+      if ((h.mcp.state === "other" && (!h.mcp.version || newer(VERSION, h.mcp.version))) || h.mcp.state === "missing") { const r = reRegister(); said.push(r.ok ? "✓ Your agents' Retake tools now run this Retake; they load in your next session." : `✗ ${r.why}.`); }
+      if (h.skill === "old" && refreshSkill()) said.push("✓ Your agents' Retake skill is this Retake's.");
+    });
+    rep = await doctorReport({ native: !!native, root });
+  }
+  const out = describeDoctor(rep);
+  await tell(`Health check: ${out[0]}`);
+  return text([...said, ...(said.length ? [""] : []), ...out].join("\n"));
+});
+
+server.registerTool("native_setup", { description: "Lists what recording a Mac app needs on this Mac, one line each: ✓, or what is missing and who fixes it. Call it first when the person names a Mac app (\"TextEdit\") instead of an address, before scout or write_manifest. A line that says \"Fix: run `…` yourself\" is yours to run (starting cua-driver's service, turning its telemetry off, building the window recorder); installing cua-driver needs the person's yes first, once. A line that says \"For the person: …\" (a macOS permission, a macOS update) is theirs: pass it on in those words. Then call this again to confirm.", inputSchema: {}, annotations: READ_ONLY }, async () => {
   const { nativeDoctor, describeNative } = await import("../drivers/native-doctor.js");
   const r = nativeDoctor();
-  return text(describeNative(r).join("\n") + (r.ready ? "\nReady: an app demo can be scouted, dry-run and recorded." : "\nNot ready: ask the person before setting up anything above."));
+  return text(describeNative(r).join("\n") + (r.ready ? "\nReady: an app demo can be scouted, dry-run and recorded." : "\nNot ready: run the fixes marked for you, pass on the person's, then call this again."));
 });
 
 server.registerTool("scout", { description: "Opens an address in a headless browser and lists what is on it: headings, visible controls with unique selectors, page text. Use it before writing or fixing a demo's steps, and use the selectors it returns verbatim (`read_project` reads the source instead). For a Mac app, pass `app` (its name, e.g. \"TextEdit\", or bundle id) instead of `url`: it opens the app and lists its controls as role=…[name=\"…\"] targets, the only kind an app demo accepts. If Mac app recording is not set up, it says exactly what is missing — tell the person and ask before setting anything up.", inputSchema: { url: z.string().url().optional(), app: z.string().min(1).optional() }, annotations: READ_LIVE_APP }, async ({ url, app }) => {

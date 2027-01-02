@@ -10,6 +10,13 @@
  *        rename    the shell alias (or function) named retake is renamed, after a backup
  *        tools     the agents' MCP tools are pointed at this Retake
  *        skill     the agents' skill is refreshed from this Retake
+ *        health    Retake fetches the browser and its video parts again, then checks again
+ *   GET  /api/health             { ok, line }    the health check's verdict, for the Bug? box
+ *
+ * The health check is doctor's real check (src/doctor.ts): the browser opens a page and a 1-second clip is
+ * recorded and encoded. The window runs it once shortly after it starts and then every few hours, never while a
+ * recording or a run is going. When something is missing it is the first thing the line says; when all is well
+ * nothing extra is shown.
  *
  * Nothing here runs a terminal step for the person, and nothing edits a shell
  * rc file except the rename the person pressed, after seeing the line before
@@ -25,9 +32,11 @@ import { askRegistry, changeState, headlineFor, installGlobal, installKind, mayb
 import { findDefinition, health, refreshSkill, reRegister, renameDefinition, type Health } from "../update-health.js";
 
 export type Notice = {
-  id: "restart" | "failed" | "behind" | "alias" | "tools" | "skill" | "updated";
+  id: "health" | "restart" | "failed" | "behind" | "alias" | "tools" | "skill" | "updated";
   line: string;
   button?: { label: string; action: string };
+  /** A button that copies a prompt for the person's agent. */
+  copy?: { label: string; text: string };
   link?: { label: string; href: string };
   /** Shown before the button does anything: the rc line before and after. */
   confirm?: { file: string; line: number; before: string; after: string };
@@ -52,13 +61,37 @@ export function offersSwitch(root: string, kind: { kind: string } = installKind(
 }
 const tilde = (p: string) => (p.startsWith(os.homedir()) ? "~" + p.slice(os.homedir().length) : p);
 
-export function updateRoutes(deps: { quiet: () => string | null; restart: () => void; dir?: string; switchable?: boolean; health?: Health }) {
+type Checked = { check: import("../doctor.js").RealCheck | null; shell: boolean; at: number };
+
+export function updateRoutes(deps: { quiet: () => string | null; restart: () => void; dir?: string; switchable?: boolean; health?: Health; check?: () => Promise<Checked>; fix?: (c: Checked | null) => Promise<void> }) {
   const dir = deps.dir ?? stateDir();
   const kind = installKind();
   const switchable = deps.switchable ?? offersSwitch(PKG_ROOT, kind);
   let h: Health | null = deps.health ?? null;
   let pulled = false;       // a clone was fast-forwarded by this window (its version may not have changed)
   const look = () => { health().then((x) => { h = x; }).catch(() => {}); };
+  // The health check: doctor's real check, in the window's own process.
+  const realCheck = deps.check ?? (async (): Promise<Checked> => {
+    const { browserPart } = await import("../browser-home.js");
+    const shell = !!browserPart("shell");
+    const { realCheck: run } = await import("../doctor.js");
+    return { check: shell ? await run() : null, shell, at: Date.now() };
+  });
+  let checked: Checked | null = null;
+  let checking: Promise<Checked | null> | null = null;
+  const checkNow = () => (checking ??= (busyRuns(dir).length ? Promise.resolve(checked) : realCheck().then((c) => (checked = c)).catch(() => checked)).finally(() => { checking = null; }));
+  const healthNotice = async (): Promise<Notice | null> => {
+    if (!checked) return null;
+    const { windowHealth } = await import("../doctor.js");
+    const w = windowHealth(checked.shell, checked.check);
+    if (!w) return null;
+    return w.fixable ? { id: "health", line: w.line, button: { label: "Fix it", action: "health" }, copy: { label: "Ask your agent to fix it", text: w.prompt } }
+      : { id: "health", line: w.line, copy: { label: "Ask your agent to fix it", text: w.prompt } };
+  };
+  if (!process.env.NODE_TEST_CONTEXT || deps.check) {
+    setTimeout(() => void checkNow(), deps.check ? 0 : 8000).unref?.();
+    setInterval(() => void checkNow(), 4 * 60 * 60_000).unref();
+  }
   if (!process.env.NODE_TEST_CONTEXT) {
     look();
     setInterval(look, 10 * 60_000).unref();
@@ -67,7 +100,10 @@ export function updateRoutes(deps: { quiet: () => string | null; restart: () => 
     setInterval(() => maybeCheckLater({ dir, install: kind }), 6 * 60 * 60_000).unref();
   }
 
-  function compose(markSeen: boolean): Notice | null {
+  async function compose(markSeen: boolean): Promise<Notice | null> {
+    // Something Retake needs to record is missing: that comes first.
+    const ill = await healthNotice();
+    if (ill) return ill;
     const s = readState(dir);
     const disk = versionAt(PKG_ROOT) ?? VERSION;
     if (newer(disk, VERSION) || pulled) {
@@ -106,6 +142,13 @@ export function updateRoutes(deps: { quiet: () => string | null; restart: () => 
   }
 
   async function act(action: string): Promise<{ ok: boolean; message?: string }> {
+    if (action === "health") {
+      if (busyRuns(dir).length) return { ok: false, message: "A recording or a run is going. Fix it when it has finished." };
+      const fix = deps.fix ?? (async (c: Checked | null) => { const { fixInWindow } = await import("../doctor.js"); await fixInWindow(c?.check ?? null); });
+      try { await fix(checked); } catch { /* checked again below */ }
+      await checkNow();
+      return (await healthNotice()) ? { ok: false, message: "Still not fixed." } : { ok: true, message: "Fixed. Ready to test and record." };
+    }
     if (action === "restart") {
       const why = deps.quiet();
       if (why) return { ok: false, message: why };
@@ -160,13 +203,20 @@ export function updateRoutes(deps: { quiet: () => string | null; restart: () => 
   return {
     /** True when it answered. */
     async handleApi(req: http.IncomingMessage, res: http.ServerResponse, p: string, body: () => Promise<string>, json: (res: http.ServerResponse, code: number, v: unknown) => void): Promise<boolean> {
+      if (p === "/api/health" && req.method === "GET") {
+        // Asked for (the Bug? box): a check older than a few minutes is run again first.
+        if (!checked || Date.now() - checked.at > 5 * 60_000) await checkNow();
+        const ill = await healthNotice();
+        json(res, 200, checked ? { ok: !ill, line: ill ? ill.line : "Ready to test and record.", copy: ill?.copy ?? null } : { ok: null, line: null, copy: null });
+        return true;
+      }
       if (p !== "/api/update") return false;
-      if (req.method === "GET") { json(res, 200, { version: VERSION, notice: compose(true) }); return true; }
+      if (req.method === "GET") { json(res, 200, { version: VERSION, notice: await compose(true) }); return true; }
       if (req.method === "POST") {
         let action = "";
         try { action = String((JSON.parse((await body()) || "{}") as { action?: string }).action ?? ""); } catch { /* empty */ }
         const r = await act(action);
-        json(res, 200, { ...r, version: VERSION, notice: compose(false) });
+        json(res, 200, { ...r, version: VERSION, notice: await compose(false) });
         return true;
       }
       return false;

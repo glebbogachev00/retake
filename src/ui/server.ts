@@ -682,7 +682,7 @@ export function serve(port: number) {
         if (watch && await watch.handleApi(req, res, url, p, () => readBody(req))) return;
         if (p.startsWith("/api/prototype") && await proto.handleApi(req, res, url, p, () => readBody(req))) return;
         if (p.startsWith("/api/approve") && await approve.handleApi(req, res, url, p, () => readBody(req))) return;
-        if (p === "/api/update" && await updates.handleApi(req, res, p, () => readBody(req), json)) return;
+        if ((p === "/api/update" || p === "/api/health") && await updates.handleApi(req, res, p, () => readBody(req), json)) return;
         if (p.startsWith("/api/vandal") && await vandalApi(req, res, url, p)) return;
       } else if (p.startsWith("/vandal-files/") && req.method === "GET") { if (await vandalFile(req, res, p)) return; }
       // The area a page belongs to is remembered, so `/` opens the one used last when a workspace has both.

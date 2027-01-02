@@ -245,18 +245,80 @@ export type LaunchDeps = {
   present: (part: BrowserPart) => boolean;
   install: (part: BrowserPart) => Promise<boolean | "stopped">;
   say: (l: string) => void;
+  /** Is this process inside a sandbox (an agent's)? Asked only when the first page never opened. */
+  sandboxed: () => boolean;
+  /** How long the browser's first page may take to open. */
+  firstPageMs: number;
 };
 
 const couldNotFetch = (part: BrowserPart) => new Error(`Retake could not download ${part === "shell" ? "its browser" : PART_NAMES.full}. Check the internet connection and try again.`);
 
+/** How long opening the browser's first page may take before Retake stops waiting (2 Jan: under a stricter sandbox
+    the browser started and `newPage` never answered, so a command hung for good). Far more than it takes: a page
+    opens in well under a second, and in a few seconds on a busy Mac. */
+export const FIRST_PAGE_MS = 20_000;
+
+/** The browser came up but its first page never opened, and no sandbox was found to blame. */
+export const NO_PAGE = "The browser started but couldn’t open a page.";
+export class BrowserNoPage extends Error {
+  constructor() { super(NO_PAGE); this.name = "BrowserNoPage"; }
+}
+
+/** Is this process inside a macOS sandbox? Codex says so (CODEX_SANDBOX). Otherwise macOS refuses a sandbox inside
+    a sandbox, so a process that may not apply the most open profile there is is inside one (measured 2 Jan:
+    sandbox-exec exits 71, "sandbox_apply: Operation not permitted", under any profile; 0 outside). */
+export function inSandbox(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.CODEX_SANDBOX) return true;
+  if (process.platform !== "darwin" || !fs.existsSync("/usr/bin/sandbox-exec")) return false;
+  const r = spawnSync("/usr/bin/sandbox-exec", ["-p", "(version 1)(allow default)", "/usr/bin/true"], { encoding: "utf8", timeout: 5000 });
+  return r.status !== 0 && /sandbox_apply|Operation not permitted/i.test(r.stderr ?? "");
+}
+
+/** The browser's first page, given a time limit: every way Retake opens one (browser.newPage, or newContext then
+    its newPage) runs out after `ms` instead of hanging, closes the browser, and says why in the plain sentence:
+    the sandbox's when one is found, else NO_PAGE. Once a page has opened the browser works, and later pages are
+    left alone. */
+export function limitFirstPage(b: Browser, ms: number, sandboxed: () => boolean): Browser {
+  let opened = false;
+  const LATE = Symbol("late");
+  const timed = async <T>(opening: Promise<T>): Promise<T> => {
+    if (opened) return opening;
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<typeof LATE>((done) => { timer = setTimeout(() => done(LATE), ms); });
+    try {
+      const r = await Promise.race([opening, late]);
+      if (r === LATE) {
+        opening.catch(() => {});
+        await Promise.race([b.close().catch(() => {}), new Promise((d) => setTimeout(d, 5000).unref?.())]);
+        throw sandboxed() ? new BrowserSandboxed() : new BrowserNoPage();
+      }
+      opened = true;
+      return r as T;
+    } finally { clearTimeout(timer); }
+  };
+  if (typeof b.newPage === "function") { const newPage = b.newPage.bind(b); b.newPage = (o) => timed(newPage(o)); }
+  if (typeof b.newContext === "function") {
+    const newContext = b.newContext.bind(b);
+    b.newContext = async (o) => {
+      const c = await newContext(o);
+      const page = c.newPage.bind(c);
+      c.newPage = () => timed(page());
+      return c;
+    };
+  }
+  return b;
+}
+
 /** chromium.launch, but the part it needs is fetched first when it is missing, once,
-    instead of stopping the take. */
+    instead of stopping the take, and its first page has a time limit (limitFirstPage). */
 export async function launchChromium(options?: LaunchOptions, how: { deps?: Partial<LaunchDeps> } = {}): Promise<Browser> {
   const d: LaunchDeps = {
     launch: async (o) => (await import("playwright")).chromium.launch(o),
     present: (part) => !!browserPart(part),
     install: installPart,
     say: (l) => process.stderr.write(l + "\n"),
+    sandboxed: () => inSandbox(),
+    firstPageMs: Number(process.env.RETAKE_FIRST_PAGE_MS) || FIRST_PAGE_MS,
     ...how.deps,
   };
   const part = partFor(options);
@@ -267,13 +329,14 @@ export async function launchChromium(options?: LaunchOptions, how: { deps?: Part
     d.say(part === "shell" ? FIRST_DOWNLOAD : ONE_MORE_DOWNLOAD);
     await fetched();
   }
+  const limited = (b: Browser) => limitFirstPage(b, d.firstPageMs, d.sandboxed);
   try {
-    return await d.launch(options).catch(sandboxed);
+    return limited(await d.launch(options).catch(sandboxed));
   } catch (e) {
     // On disk but not whole (a download cut short): fetched again, once.
     if (!missing(e) || options?.channel) throw e;
     await fetched();
-    return d.launch(options).catch(sandboxed);
+    return limited(await d.launch(options).catch(sandboxed));
   }
 }
 
@@ -295,23 +358,30 @@ export class BrowserSandboxed extends Error {
     seconds. `retake doctor` asks this instead of trusting that the file is on disk (2 Jan: doctor said ✓ inside an
     agent's sandbox where the browser could not start). Never downloads: call it only when the part is on disk. */
 export async function browserStarts(o: { timeoutMs?: number; deps?: Partial<LaunchDeps> } = {}): Promise<{ ok: true } | { ok: false; sandboxed: boolean; why: string }> {
+  const r = await withBrowser(async (b) => { const page = await b.newPage(); await page.goto("about:blank"); }, o);
+  return r.ok ? { ok: true } : r;
+}
+
+export type Started = { ok: true } | { ok: false; sandboxed: boolean; noPage?: boolean; why: string };
+
+/** Start the headless browser, hand it to `use` once it is up, and close it whatever happens, within `timeoutMs`
+    for starting and the first page. What went wrong is said plainly: the sandbox's sentence, NO_PAGE, or the
+    browser's own words made plain. An error thrown by `use` after the first page opened is passed on as it is. */
+export async function withBrowser<T>(use: (b: Browser) => Promise<T>, o: { timeoutMs?: number; deps?: Partial<LaunchDeps> } = {}): Promise<Started & { value?: T }> {
   const ms = o.timeoutMs ?? 15_000;
+  const isSandboxed = o.deps?.sandboxed ?? (() => inSandbox());
   let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<"late">((done) => { timer = setTimeout(() => done("late"), ms); });
-  const launching = launchChromium({ headless: true, timeout: ms }, { deps: { install: async () => false, say: () => {}, ...o.deps } });
-  const opened = launching.then(async (b) => { const page = await b.newPage(); await page.goto("about:blank"); return "opened" as const; });
-  let r: "opened" | "late" | Error;
-  try { r = await Promise.race([opened, late]); } catch (e) { r = e as Error; }
+  const late = new Promise<"late">((done) => { timer = setTimeout(() => done("late"), ms + 2000); });
+  const launching = launchChromium({ headless: true, timeout: ms }, { deps: { install: async () => false, say: () => {}, firstPageMs: ms, sandboxed: isSandboxed, ...o.deps } });
+  let value: T | undefined;
+  let r: "done" | "late" | Error;
+  try { r = await Promise.race([launching.then(async (b) => { value = await use(b); return "done" as const; }), late]); } catch (e) { r = e as Error; }
   clearTimeout(timer);
   // Closed whatever happened; a browser that never answers is not waited for.
   launching.then((b) => Promise.race([b.close(), new Promise((d) => setTimeout(d, 5000).unref?.())])).catch(() => {});
-  opened.catch(() => {});
-  if (r === "opened") return { ok: true };
-  if (r === "late") {
-    const n = Math.max(1, Math.round(ms / 1000));
-    const inCodex = !!process.env.CODEX_SANDBOX;
-    return { ok: false, sandboxed: inCodex, why: inCodex ? BROWSER_SANDBOXED : `It didn’t open a page within ${n} second${n === 1 ? "" : "s"}.` };
-  }
+  if (r === "done") return { ok: true, value };
+  if (r === "late") { const sb = isSandboxed(); return { ok: false, sandboxed: sb, noPage: !sb, why: sb ? BROWSER_SANDBOXED : NO_PAGE }; }
+  if (r instanceof BrowserNoPage) return { ok: false, sandboxed: false, noPage: true, why: NO_PAGE };
   const sb = r instanceof BrowserSandboxed || browserSandboxed(r.message);
   return { ok: false, sandboxed: sb, why: sb ? BROWSER_SANDBOXED : plainError(r.message) };
 }

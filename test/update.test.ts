@@ -429,7 +429,8 @@ test("an alias that shadows retake is found through the person's own interactive
   assert.equal(h.definition?.line, 2);
   const lines = Hl.healthLines(h, home);
   assert.equal(lines.length, 1);
-  assert.match(lines[0].line, /^In your shell, `retake` is an alias for “cd ~\/Documents\/Retake” \(~\/\.bashrc, line 2\), so typing retake never reaches Retake\. Fix: `command retake doctor --fix`/);
+  assert.equal(lines[0].line, "In your shell, `retake` is an alias for “cd ~/Documents/Retake” (~/.bashrc, line 2), so typing retake never reaches Retake.");
+  assert.equal(lines[0].fix, "For the person: press Rename it in the Retake window. A copy of the file is kept first.");
   // Nothing was edited by looking.
   assert.equal(fs.readFileSync(path.join(home, ".bashrc"), "utf8"), "export X=1\nalias retake='cd ~/Documents/Retake'\n");
   // With no alias: nothing to say.
@@ -459,11 +460,11 @@ test("renaming the alias keeps a backup, changes only that line, and refuses whe
 
 test("doctor names the Retake the agents' tools run when it isn't this one", () => {
   const h: import("../src/update-health.js").Health = { shell: { kind: "file", path: "/x/bin/retake" }, definition: null, otherCommand: { root: "/x/Retake", version: "0.15.0" }, mcp: { state: "other", root: "/x/Retake", version: "0.15.0" }, skill: "old" };
-  const lines = Hl.healthLines(h, "/home").map((l) => l.line);
+  const lines = Hl.healthLines(h, "/home").map((l) => `${l.line} ${l.fix}`);
   assert.deepEqual(lines, [
-    `\`retake\` in your shell runs Retake 0.15.0 in /x/Retake, not this one (${VERSION}).`,
-    `Your agents' Retake tools run Retake 0.15.0 in /x/Retake, not this one (${VERSION}). Fix: \`command retake doctor --fix\`.`,
-    "Your agents' Retake skill is from an older Retake. Fix: `command retake doctor --fix`.",
+    `\`retake\` in your shell runs Retake 0.15.0 in /x/Retake, older than this one (${VERSION}). Fix: run \`command retake update\` yourself: it updates that copy.`,
+    `Your agents' Retake tools run Retake 0.15.0 in /x/Retake, older than this one (${VERSION}). Fix: run \`retake doctor --fix\` yourself: it points them at this Retake.`,
+    "Your agents' Retake skill is from an older Retake. Fix: run `retake doctor --fix` yourself: it copies this Retake's skill.",
   ]);
   // The `retake` file's own Retake is found through its link.
   assert.equal(Hl.rootOfCommand(path.join(PKG_ROOT, "src", "cli.ts")), PKG_ROOT);
