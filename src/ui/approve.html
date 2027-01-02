@@ -343,9 +343,59 @@
 <script src="/motion.js"></script>
 <script src="/brand.js"></script>
 <script>
-const T = window.__retakeToken;
+let T = window.__retakeToken;
 const H = { 'content-type': 'application/json', 'x-retake-token': T };
 const app = document.getElementById('app');
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+
+// ---- the window behind the page can restart (an update, a new build) and come back with a token of its own ----
+// The page never has to be reloaded for it (2 Jan: after a restart every picture came back broken and the page said
+// "reload the page"). The new token is in the page's own HTML, as a reload would get it; only a page on this window
+// can read that, so the page fetches its own address, takes the token and carries on where it was: the same item,
+// the same scroll, the drafts as they were.
+let renewing = null;
+function renewToken() {
+  renewing = renewing || (async () => {
+    const r = await fetch(location.pathname, { cache: 'no-store' });
+    const m = r.ok && /window\.__retakeToken=("(?:[^"\\]|\\.)*")/.exec(await r.text());
+    if (!m) throw new Error('no token');
+    T = JSON.parse(m[1]); window.__retakeToken = T; H['x-retake-token'] = T;
+  })().finally(() => { renewing = null; });
+  return renewing;
+}
+/** fetch with the window's token, renewed when the window has restarted. `down`: also wait while the window is
+    away (up to about a minute): only for reads, so nothing is ever sent twice. */
+async function api(url, opt, down) {
+  let renewed = 0;
+  for (let i = 0; ; i++) {
+    const wait = () => sleep(Math.min(2000, 250 * 2 ** i));
+    let r;
+    try { r = await fetch(url, { ...(opt || {}), headers: H }); }
+    catch (e) { if (!down || i >= 30) throw e; await wait(); continue; }
+    if (r.status !== 401 || renewed >= 2) return r;
+    try { await renewToken(); renewed++; } catch (e) { if (!down || i >= 30) return r; await wait(); }
+  }
+}
+// A picture or video asked for while the window was away is asked for again until it comes, so none is left broken.
+function again(m) {
+  const src = m.getAttribute('src');
+  if (!src || /^(data|blob):/.test(src)) return;
+  const n = Number(m.dataset.again || 0);
+  if (n >= 40) return;
+  m.dataset.again = String(n + 1);
+  setTimeout(() => {
+    if (!m.isConnected || m.getAttribute('src') !== src) return;
+    const u = new URL(src, location.href); u.searchParams.set('again', String(n + 1));
+    m.setAttribute('src', u.pathname + u.search);
+    if (m.tagName === 'VIDEO') m.load();
+  }, Math.min(3000, 300 * 2 ** n));
+}
+document.addEventListener('error', e => { const m = e.target; if (m && (m.tagName === 'IMG' || m.tagName === 'VIDEO')) again(m); }, true);
+// Coming back to the page: anything still broken is asked for again at once.
+const unbroken = () => document.querySelectorAll('img, video').forEach(m => {
+  const broken = m.tagName === 'IMG' ? m.complete && !m.naturalWidth : !!m.error;
+  if (broken && m.getAttribute('src')) { m.dataset.again = '0'; again(m); }
+});
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // How a verdict reads: a change never carries a pick, and later is not a decision.
 // Keep, Retake it, Later: the person's words for the three verdicts (stored as approved, change, later).
@@ -751,7 +801,7 @@ async function send() {
   const laterNames = items.filter(it => verdictOf(it) === 'later').map(it => it.short);
   const decisions = items.map(it => { const d = draftOf(it), pics = picsOf(it); return { id: it.id, verdict: d.verdict, choice: d.verdict === 'approved' ? d.choice : undefined, comment: d.verdict === 'change' ? d.comment : undefined, pictures: d.verdict === 'change' && pics.length ? pics : undefined }; });
   try {
-    const r = await fetch('/api/approve/send', { method: 'POST', headers: H, body: JSON.stringify({ decisions }) });
+    const r = await api('/api/approve/send', { method: 'POST', body: JSON.stringify({ decisions }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'It could not be sent. Try again.');
     dropDrafts(items);
@@ -877,7 +927,9 @@ addEventListener('keydown', e => {
 });
 
 async function load(quiet) {
-  const r = await fetch('/api/approve' + (project ? '?project=' + encodeURIComponent(project) : ''), { headers: H });
+  const r = await api('/api/approve' + (project ? '?project=' + encodeURIComponent(project) : ''), null, true);
+  // An answer that is not the list (the window away, or refusing) changes nothing on screen.
+  if (!r.ok) throw new Error('not loaded');
   const j = await r.json();
   const before = D.waiting.map(x => x.id).join();
   D = { waiting: j.waiting || [], decided: j.decided || [], sent: j.sent || null, project: j.project, projects: j.projects || [] };
@@ -896,6 +948,7 @@ async function load(quiet) {
 
 // Something new laid out while the page is open shows when you come back to it, never mid-sentence.
 addEventListener('focus', async () => {
+  unbroken();
   if (commenting || sending) return;
   const cur = V.kind === 'item' && D.waiting[V.at] ? D.waiting[V.at].id : null;
   if (await load(true).catch(() => false)) {
@@ -908,7 +961,8 @@ addEventListener('focus', async () => {
 setInterval(async () => {
   if (document.hidden || commenting || sending || !D.waiting.some(it => it.firstLook && it.firstLook.state === 'pending')) return;
   try {
-    const r = await fetch('/api/approve' + (project ? '?project=' + encodeURIComponent(project) : ''), { headers: H });
+    const r = await api('/api/approve' + (project ? '?project=' + encodeURIComponent(project) : ''));
+    if (!r.ok) return;
     const j = await r.json();
     const byId = new Map((j.waiting || []).map(x => [x.id, x]));
     D.waiting.forEach(it => { const n = byId.get(it.id); if (n) it.firstLook = n.firstLook; });
