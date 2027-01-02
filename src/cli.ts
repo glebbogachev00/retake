@@ -25,7 +25,7 @@
  * Run from a clone, the `.ts` source goes through tsx (`npm run retake -- …`);
  * installed from npm, dist/cli.js is the `retake` binary. Same file.
  */
-import { BROWSERS, BROWSER_SIZES, PART_NAMES, browserPart, installChromium, launchChromium } from "./browser-home.js";
+import { BROWSERS, BROWSER_SIZES, PART_NAMES, browserPart, browserStarts, installChromium, launchChromium } from "./browser-home.js";
 import { bundledFfmpeg, recorderPatched } from "./self-repair.js";
 import { stateDir } from "./busy.js";
 import { watchRoot } from "./watch/root.js";
@@ -53,7 +53,8 @@ import { checkFlags, flag, unflag } from "./ext/flags.js";
 import { describeOrphans, findOrphans, healOrphans } from "./ext/heal.js";
 import { SHAPES, describePlan, describeTrials, planDestroy, refuseToRun, tryCandidates } from "./ext/destroy.js";
 import { addGolden, assertGoldenApproval, goldenSetStatus, inspectMedia, loadGoldenLedger, scoreGolden, verifyGoldenIntegrity, writeGoldenScorecard, type GoldenRubric } from "./ext/golden.js";
-import { PKG_ROOT, VERSION, entry, isDemoFile } from "./paths.js";
+import { PKG_ROOT, PROJECT_ROOT, VERSION, entry, isDemoFile } from "./paths.js";
+import { followCommands } from "./cli-activity.js";
 import { bringUp, loadEnvSpec, stopEnvironment, verify as verifyEnv } from "./recording-env.js";
 import { STYLES, VOICES, RoutineSchema, applyToManifest, environmentFor, compare as compareRoutine, compareToReference, preflightAgainst, referenceMissing, learnFrom, measure as measureOutputs, readPlan, describe as describeRoutine, pick as pickRoutine, readRoutines, runRoutine, routineFile, starter, voiceId, writeRoutines, type Routine } from "./routine.js";
 import { SECRET_NAME, writeEnvFile } from "./env.js";
@@ -74,6 +75,8 @@ try {
 
 const program = new Command();
 program.name("retake").description(SENTENCE).version(VERSION);
+// What the agent types here shows in the window as it goes, the way its tools do (src/cli-activity.ts).
+followCommands(program, { root: (watch) => (watch ? watchRoot() : PROJECT_ROOT), out: (root) => watchOut(root) });
 // Two areas, `watch` and `demo` (src/areas.ts). The commands below are defined
 // as they always were; just before the line is parsed, the video ones move
 // under `demo`, and an old top-level name (`retake run`) gets `demo` put in
@@ -817,8 +820,14 @@ program
     (major >= 20 ? ok : no)(`node ${process.versions.node}${major < 20 ? " — Retake needs 20 or newer" : ""}`);
     // The browser comes in two parts, each fetched the first time it is needed.
     const shell = browserPart("shell"), full = browserPart("full");
-    shell ? ok(`${PART_NAMES.shell}: ${shell}`) : say(`· ${PART_NAMES.shell} is not downloaded yet: the first recording fetches it, about ${BROWSER_SIZES.shell.download} MB (${BROWSER_SIZES.shell.disk} MB on disk), into ${BROWSERS}. Or run: retake install`);
-    full ? ok(`${PART_NAMES.full}: ${full}`) : say(`· ${PART_NAMES.full} is not downloaded yet: it comes the first time a window opens for you, about ${BROWSER_SIZES.full.download} MB (${BROWSER_SIZES.full.disk} MB on disk)`);
+    // On disk is not enough: it is started for a moment, because an agent's sandbox can stop a browser that is whole.
+    const started = shell ? await browserStarts() : null;
+    if (!shell) say(`· ${PART_NAMES.shell} is not downloaded yet: the first recording fetches it, about ${BROWSER_SIZES.shell.download} MB (${BROWSER_SIZES.shell.disk} MB on disk), into ${BROWSERS}. Or run: retake install`);
+    else if (started?.ok) ok(`${PART_NAMES.shell} starts: ${shell}`);
+    else if (started?.sandboxed) no(started.why);
+    else no(`${PART_NAMES.shell} is on this computer but doesn’t start (${shell}). ${started?.why}`);
+    if (started && !started.ok && started.sandboxed) say(`· ${PART_NAMES.full} can’t start inside the sandbox either`);
+    else full ? ok(`${PART_NAMES.full}: ${full}`) : say(`· ${PART_NAMES.full} is not downloaded yet: it comes the first time a window opens for you, about ${BROWSER_SIZES.full.download} MB (${BROWSER_SIZES.full.disk} MB on disk)`);
     try {
       const require = createRequire(import.meta.url);
       const ff = require("ffmpeg-static") as string;

@@ -179,7 +179,7 @@ test("a browser tool's own error reads in plain words, and anything unknown is k
   assert.equal(problemOf("Page.waitForSelector: Timeout 30000ms exceeded.").broke, "What this step waits for didn’t appear within 30 seconds.");
   assert.equal(problemOf("locator.click: Timeout 5000ms exceeded.\nCall log: …").broke, "What this step waits for didn’t appear within 5 seconds.");
   assert.equal(problemOf("Timeout 1000ms exceeded.").broke, "This step didn’t finish within 1 second.");
-  assert.equal(problemOf("page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:43986/").broke, "Nothing answered at 127.0.0.1:43986. The app wasn’t running.");
+  assert.equal(problemOf("page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:43986/").broke, "Your app didn’t answer. It wasn’t running.");
   assert.equal(problemOf("the journey took longer than 10 minutes").broke, "The whole test took longer than 10 minutes, so it was stopped.");
   for (const kept of ["Only 4 coming up: the new booking is missing.", "The button reads “Book” instead of “Reserve”"]) assert.equal(problemOf(kept).broke, kept);
 });

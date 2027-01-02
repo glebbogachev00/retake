@@ -319,6 +319,7 @@ export const RULES = [
   "Logins, secrets: Retake opens its window's form; give the person the link. Never read a password from a file or pipe one into `retake login`.",
   "The person decides: never accept changes, switch on schedules or pick versions for them.",
   "No terminal steps for the person: run commands yourself. Give every result as its link and its file.",
+  "If Retake's browser can't start in your sandbox, ask the person once to run it outside; never work around it.",
 ];
 
 const plain = (s: string) => s.replace(/`/g, "");
@@ -332,15 +333,16 @@ export function areaLine(a: Area, md = false): string {
 /** The MCP server's instructions: what the agent's client puts in its system prompt. Kept under 2,500 characters. */
 export function mcpInstructions(): string {
   return [
-    plain(WHAT) + ` The window: the address retake ui prints (usually ${WINDOW}).`,
+    // Its reader is the coding agent, so "made through your coding agent" is left out: it keeps them under 2,500.
+    plain(WHAT).replace(", made through your coding agent and", ",").replace(/\.$/, "") + `: the address retake ui prints (usually ${WINDOW}).`,
     "",
-    "Areas (about <area>: its steps):",
+    "Areas (about <area>: steps):",
     ...AREAS.map((a) => `- ${areaLine(a)}`),
     "",
     "Rules:",
     ...RULES.map((r) => `- ${plain(r)}`),
     "",
-    "When the person asks about Retake, or to pick the area for a request, call about. Answer in plain words, not tool names: Watch and Show first, the rest in a line. Use these tools, not the CLI (one approval covers them), and never ask the person to install anything.",
+    "Asked about Retake or which area fits: call about. Answer in plain words, not tool names: Watch and Show first, the rest in a line. Use these tools, not the CLI; never ask the person to install anything.",
   ].join("\n");
 }
 

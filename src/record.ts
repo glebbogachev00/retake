@@ -681,6 +681,10 @@ export async function record(m: Manifest, opts: RecordOptions): Promise<Take> {
     recordVideo: { dir: rawDir, size: geo.video },
     ...(stateFresh && statePath ? { storageState: statePath } : {}),
   });
+  // A Copy button in the app works as it does in the person's own browser, and the take shows its answer ("Copied"),
+  // not the way round a refused clipboard. Only the headless browser: its clipboard is its own, in memory, so the
+  // person's clipboard is never touched (measured 2 Jan: the Mac's pasteboard did not change). Never reading it.
+  if (!opts.headed) await context.grantPermissions(["clipboard-write"]).catch(() => {});
   await applyPageSetup(context, m, q);
 
   // Canned responses live in a map the route handler reads on every request, so

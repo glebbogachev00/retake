@@ -385,6 +385,31 @@ test("the media route refuses paths outside the item's folder, and an agent's pa
   } finally { await srv.close(); }
 });
 
+test("on a phone, the still Retake took at a phone's width comes first; on a laptop, the agent's order", { timeout: 90_000 }, async () => {
+  const { root, made } = workspace();
+  const { encodePng } = await import("../src/watch/compare.js");
+  const pic = (w: number, h: number) => { const d = new Uint8Array(w * h * 4).fill(200); return encodePng({ width: w, height: h, data: d }); };
+  fs.writeFileSync(path.join(made, "rooms-1440.png"), pic(1440, 900));
+  fs.writeFileSync(path.join(made, "rooms-390.png"), pic(390, 844));
+  const it = addItem(root, { title: "Rooms on both", what: "Rooms reads on a laptop and a phone.", media: [{ path: path.join(made, "rooms-1440.png"), caption: "Rooms, on a laptop" }, { path: path.join(made, "rooms-390.png"), caption: "Rooms, on a phone" }] });
+  // As Retake keeps the stills it takes of an address: with the address and the width.
+  const f = path.join(root, "approve", it.id, "item.json"), raw = JSON.parse(fs.readFileSync(f, "utf8"));
+  raw.media[0] = { ...raw.media[0], url: "http://localhost:4872/rooms", width: 1440 };
+  raw.media[1] = { ...raw.media[1], url: "http://localhost:4872/rooms", width: 390 };
+  fs.writeFileSync(f, JSON.stringify(raw));
+  const srv = await serveApprove(root);
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (const [width, first] of [[390, "Rooms, on a phone"], [1440, "Rooms, on a laptop"]] as const) {
+      const page = await browser.newPage({ viewport: { width, height: width < 600 ? 844 : 900 } });
+      await page.goto(`${srv.url}/watch/screening`);
+      await page.waitForSelector(".slider .slide.on img");
+      assert.equal(await page.getAttribute(".slider .slide.on img", "alt"), first, `${width}: ${first} first`);
+      await page.close();
+    }
+  } finally { await browser.close(); await srv.close(); }
+});
+
 test("the pictures: one at a time in a stage with arrows and where you are; a page taller than a screen shows its top; a retake's note takes a pasted screenshot and sends it", { timeout: 90_000 }, async () => {
   const { root, made } = workspace();
   const { encodePng } = await import("../src/watch/compare.js");
@@ -542,10 +567,10 @@ test("a question over a page: Try them live comes first as the one main button, 
       const page = await browser.newPage({ viewport: { width, height }, colorScheme: scheme });
       await page.goto(`${srv.url}/watch/screening#${q.id}`);
       await page.waitForSelector("#ask");
-      // The way to try them: a button in plain words, to the live page, in a tab of its own.
+      // The way to try them: a button in plain words, to the live page, in this same tab (with its bar back).
       const t = page.locator("#tryLive");
-      assert.equal((await t.textContent())?.replace(/\s+/g, " ").trim(), "Try them live↗ (opens in a new tab)", tag);
-      assert.deepEqual([await t.getAttribute("href"), await t.getAttribute("target")], [`/approve-files/${q.id}/page/index.html`, "_blank"], tag);
+      assert.equal((await t.textContent())?.replace(/\s+/g, " ").trim(), "Try them live", tag);
+      assert.deepEqual([await t.getAttribute("href"), await t.getAttribute("target")], [`/approve-files/${q.id}/page/index.html?from=screening`, null], tag);
       // See it, then decide: the line, the try button, the choices, then the still.
       assert.ok(await page.evaluate(`(() => { const o = [".what", "#try", "#ask", ".slider"].map((s) => document.querySelector(s)); return o.every((e, i) => !i || !!(o[i - 1].compareDocumentPosition(e) & 4)); })()`), `${tag}: line, try it, choices, still`);
       // One main button on the page, and no second, quieter way to the same page.
@@ -577,6 +602,93 @@ test("a question over a page: Try them live comes first as the one main button, 
       await page.evaluate(() => localStorage.clear());
       await page.close();
     }
+  } finally { await browser.close(); await srv.close(); }
+});
+
+test("a live page opens in the same tab with a bar back to its item: Back, the bar's or the browser's, lands on that item where he was; the bar covers nothing of the page", { timeout: 120_000 }, async () => {
+  const { root, made } = workspace();
+  // A round of versions with a control at its very top and a page taller than a screen, as a header round is.
+  fs.mkdirSync(path.join(made, "versions"), { recursive: true });
+  fs.writeFileSync(path.join(made, "versions", "index.html"), `<!doctype html><html><head><title>Header round</title><style>body{margin:0;font:16px sans-serif}header{display:flex;gap:8px;padding:8px}</style></head><body><header><button id="v1">One menu</button><button id="v2">Tab menu</button></header><h1>Header round</h1><div style="height:2400px"></div></body></html>`);
+  const t0 = Date.parse("2027-01-02T01:00:00Z");
+  // Another item first, so landing on the first item would be landing on the wrong one.
+  addItem(root, { title: "Cleaner screens", short: "Cleaner", what: "Every screen drops the words it did not need.", look: ["One.", "Two.", "Three."], media: [{ path: path.join(made, "rooms.png") }] }, new Date(t0));
+  const q = addItem(root, { title: "Which header should Retake use next?", short: "Next header", what: "A round of header versions, each working in the real window.", look: ["Switch between the versions at the top of the live page.", "Each keeps the same menu.", "The last one is the quietest."],
+    media: [{ path: path.join(made, "versions"), still: path.join(made, "rooms.png") }], ask: { question: "Which header should Retake use next?", choices: ["One menu", "Tab menu", "Quiet line"] } }, new Date(t0 + 1000));
+  const d = addItem(root, { title: "The mark when your agent stops", short: "Stopped mark", what: "Red or plain.", media: [{ path: path.join(made, "versions"), still: path.join(made, "rooms.png") }], ask: { question: "Which?", choices: ["Red", "Plain"] } }, new Date(t0 + 2000));
+  sendDecisions(root, [{ id: d.id, verdict: "approved", choice: "Red" }]);
+  const srv = await serveApprove(root);
+  const browser = await chromium.launch({ headless: true });
+  const stills = process.env.RETAKE_TEST_STILLS;
+  try {
+    // Raw: the bar only when opened from Screening; the page still runs sandboxed, and its back names the place.
+    const raw = async (q2: string) => { const r = await fetch(`${srv.url}/approve-files/${q.id}/versions/index.html${q2}`); return { csp: r.headers.get("content-security-policy"), body: await r.text() }; };
+    const plain = await raw(""), fromS = await raw("?from=screening");
+    assert.ok(!plain.body.includes("retake-back"), "a page asked for by itself (a still, a frame) carries no bar");
+    assert.equal(fromS.csp, "sandbox allow-scripts allow-forms");
+    assert.match(fromS.body, new RegExp(`<body><style>[^<]*</style><nav id="retake-back" aria-label="Retake"><a href="/watch/screening#${q.id}">`));
+    assert.match(fromS.body, /Back to Screening<\/a><span class="d" aria-hidden="true">·<\/span><span class="t">Next header<\/span>/);
+    assert.match((await (await fetch(`${srv.url}/approve-files/${d.id}/versions/index.html?from=screening`)).text()), /href="\/watch\/screening#decided"/, "a decided item's page leads back to Decided");
+    assert.match((await (await fetch(`${srv.url}/approve-files/${q.id}/${q.media[0].still}?from=screening`)).headers.get("content-type")) ?? "", /image\/png/, "a picture is sent as it is");
+
+    for (const [width, height] of [[1440, 900], [390, 844]] as const) for (const scheme of ["light", "dark"] as const) {
+      const tag = `${width} ${scheme}`;
+      const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme });
+      const page = await ctx.newPage();
+      const errors: string[] = [], popups: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      ctx.on("page", (p) => popups.push(p.url()));
+      await page.goto(`${srv.url}/watch/screening`);
+      await page.waitForSelector("#item");
+      assert.equal(await page.textContent("h1"), "Cleaner screens", `${tag}: it opens on the first`);
+      await page.click(".place button[data-go='1']");
+      await page.waitForSelector("#tryLive");
+      // Where he was: the button in the middle of the screen, the page scrolled down to it when it is taller.
+      await page.evaluate(() => document.getElementById("tryLive")!.scrollIntoView({ block: "center" }));
+      const y = await page.evaluate(() => Math.round(scrollY));
+      if (width < 760) assert.ok(y > 0, `${tag}: the page was scrolled`);
+      await Promise.all([page.waitForURL(/\/approve-files\//), page.click("#tryLive")]);
+      assert.deepEqual(popups, [], `${tag}: no tab of its own`);
+      assert.equal(new URL(page.url()).pathname, `/approve-files/${q.id}/versions/index.html`);
+      // The bar: across the top, in the page's flow, its words, and the page's own controls free under it.
+      const bar = page.locator("#retake-back");
+      assert.equal((await bar.textContent())?.replace(/\s+/g, " ").trim(), "←Back to Screening·Next header", tag);
+      const geo = await page.evaluate(() => {
+        const b = document.getElementById("retake-back")!.getBoundingClientRect(), v = document.getElementById("v1")!.getBoundingClientRect();
+        const hit = document.elementFromPoint(v.left + v.width / 2, v.top + v.height / 2);
+        return { top: b.top, left: b.left, width: b.width, height: b.height, under: v.top >= b.bottom, free: hit?.id === "v1", wide: document.documentElement.scrollWidth <= innerWidth, pos: getComputedStyle(document.getElementById("retake-back")!).position };
+      });
+      assert.deepEqual([geo.top, geo.left, geo.width, geo.under, geo.free, geo.wide, geo.pos], [0, 0, width, true, true, true, "relative"], `${tag}: ${JSON.stringify(geo)}`);
+      assert.ok(geo.height >= 44 && geo.height <= 48, `${tag}: a thin bar, ${geo.height}px`);
+      if (stills) { fs.mkdirSync(stills, { recursive: true }); await page.screenshot({ path: path.join(stills, `live-page-back-bar-${width}-${scheme}.png`) }); }
+      // The bar's Back: the same item, at the same spot.
+      await Promise.all([page.waitForURL(/\/watch\/screening/), page.click("#retake-back a")]);
+      await page.waitForSelector("#item");
+      assert.equal(new URL(page.url()).hash, `#${q.id}`, tag);
+      assert.equal(await page.getAttribute("#item", "data-id"), q.id, `${tag}: back on the item he left`);
+      await page.waitForFunction((want) => Math.abs(scrollY - want) <= 2 || document.documentElement.scrollHeight - innerHeight < want, y);
+      const back = await page.evaluate(() => Math.round(scrollY)), most = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      assert.ok(Math.abs(back - Math.min(y, most)) <= 2, `${tag}: scrolled back to ${back}, was ${y}`);
+      if (stills) await page.screenshot({ path: path.join(stills, `back-in-screening-${width}-${scheme}.png`) });
+      // The browser's Back works as well: to the live page, and Back again from there to the item.
+      await page.click("#tryLive");
+      await page.waitForSelector("#retake-back");
+      await page.goBack();
+      await page.waitForSelector("#item");
+      assert.equal(await page.getAttribute("#item", "data-id"), q.id, `${tag}: the browser's Back lands on the item too`);
+      assert.deepEqual(errors, [], tag);
+      await ctx.close();
+    }
+    // From Decided: the decided page's Try goes the same way, and its bar leads back to Decided.
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${srv.url}/watch/screening#decided`);
+    await page.waitForSelector("details.dec");
+    await page.click(`details.dec[data-id="${d.id}"] summary`);
+    await Promise.all([page.waitForURL(/\/approve-files\//), page.click(`details.dec[data-id="${d.id}"] .try a`)]);
+    await Promise.all([page.waitForURL(/\/watch\/screening/), page.click("#retake-back a")]);
+    await page.waitForSelector("details.dec");
+    assert.equal(new URL(page.url()).hash, "#decided");
+    assert.equal(await page.evaluate((id) => (document.querySelector(`details.dec[data-id="${id}"]`) as HTMLDetailsElement).open, d.id), true, "the row he opened is open again");
   } finally { await browser.close(); await srv.close(); }
 });
 

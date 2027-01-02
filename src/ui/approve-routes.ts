@@ -3,7 +3,8 @@
  * person to decide on one item at a time.
  *
  *   GET  /watch/screening                the page (/watch/approve leads there)
- *   GET  /approve-files/<id>/<file>      an item's media: only files inside approve/<id>/
+ *   GET  /approve-files/<id>/<file>      an item's media: only files inside approve/<id>/; a page opened from
+ *                                        Screening (?from=screening) carries a thin bar back to its item
  *   GET  /api/approve[?project=]         { waiting, decided, sent } for that project's screen
  *   GET  /api/approve/count              { waiting }: how many wait, every project and release
  *   POST /api/approve/send               { decisions: [{ id, verdict, choice?, comment? }] }: the person's Send
@@ -14,7 +15,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { forProject, isWaiting, listItems, mediaKind, mediaPath, readSends, sendDecisions, shortOf, type Draft, type Item } from "../approve/store.js";
+import { forProject, isWaiting, listItems, mediaKind, mediaPath, readItem, readSends, sendDecisions, shortOf, type Draft, type Item } from "../approve/store.js";
 import { listProjects } from "../watch/projects.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -27,6 +28,42 @@ const TYPES: Record<string, string> = {
 };
 
 export type ApproveDeps = { root: string; token: string };
+
+const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** Where Back from an item's live page lands: the item itself while it waits, else the list of decided ones. */
+export const screeningPlace = (i: Item) => `/watch/screening#${isWaiting(i) ? i.id : "decided"}`;
+
+/**
+ * The one way back from a live page opened from Screening (2 Jan: "when I click on Try them live, the motion page,
+ * I cannot go back"): a thin bar in Retake's look across the top, "← Back to Screening" and the item's short name.
+ * It sits in the page's flow, so it pushes the page down and never covers the page's own controls. Its styles are
+ * all its own, scoped to its id, so the page's styles cannot reach it and it reaches nothing of the page's.
+ */
+export function backBar(i: Item): string {
+  const css = "#retake-back{all:initial;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin:0;padding:0 20px;"
+    + "background:#fbfaf7;color:#252720;border-bottom:1.5px solid #252720;font:500 14px/1.3 -apple-system,BlinkMacSystemFont,\"Segoe UI\",Helvetica,Arial,sans-serif;"
+    + "-webkit-font-smoothing:antialiased;position:relative;z-index:2147483647;flex:none;grid-column:1/-1;align-self:stretch}"
+    + "#retake-back a{all:unset;display:inline-flex;align-items:center;gap:7px;min-height:44px;font-weight:650;color:inherit;cursor:pointer;white-space:nowrap}"
+    + "#retake-back a:hover{text-decoration:underline;text-underline-offset:3px}"
+    + "#retake-back a:focus-visible{outline:2px solid #8a601e;outline-offset:2px;border-radius:3px}"
+    + "#retake-back .d{color:#b3b2a7}#retake-back .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#72736b}"
+    + "@media (prefers-color-scheme:dark){#retake-back{background:#151512;color:#ecebe3;border-bottom-color:#ecebe3}#retake-back .d{color:#5e5d55}#retake-back .t{color:#9d9c91}#retake-back a:focus-visible{outline-color:#e6b562}}"
+    + "@media print{#retake-back{display:none}}";
+  return `<style>${css}</style><nav id="retake-back" aria-label="Retake"><a href="${escHtml(screeningPlace(i))}"><span aria-hidden="true">←</span>Back to Screening</a>`
+    + `<span class="d" aria-hidden="true">·</span><span class="t">${escHtml(i.short ?? shortOf(i.title))}</span></nav>`;
+}
+
+/** The page with the bar as the first thing in its body (or first of all, when it has no body tag). */
+export function withBackBar(html: string, i: Item): string {
+  const bar = backBar(i);
+  const body = /<body\b[^>]*>/i.exec(html);
+  if (body) return html.slice(0, body.index + body[0].length) + bar + html.slice(body.index + body[0].length);
+  const head = /<\/head\s*>/i.exec(html);
+  if (head) return html.slice(0, head.index + head[0].length) + bar + html.slice(head.index + head[0].length);
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
+  return doctype ? doctype[0] + bar + html.slice(doctype[0].length) : bar + html;
+}
 
 /** The project the page and Watch's row are about: the one asked for, else the first. */
 function projectOf(root: string, asked: string | null) {
@@ -65,12 +102,18 @@ export function approveRoutes(deps: ApproveDeps) {
     return true;
   };
 
-  function sendFile(f: string, req: http.IncomingMessage, res: http.ServerResponse) {
+  function sendFile(f: string, req: http.IncomingMessage, res: http.ServerResponse, back?: Item | null) {
     const size = fs.statSync(f).size;
     const type = TYPES[path.extname(f).toLowerCase()] ?? "application/octet-stream";
     // A page an agent made runs in a sandbox of its own: it never shares the window's origin (or its token).
     const head: Record<string, string | number> = { "content-type": type, "accept-ranges": "bytes", "cache-control": "no-store", "x-content-type-options": "nosniff" };
     if (/^text\/html|^image\/svg/.test(type)) head["content-security-policy"] = "sandbox allow-scripts allow-forms";
+    // Opened from Screening, in the same tab: the page whole, with the bar back to its item on top.
+    if (back && /^text\/html/.test(type)) {
+      const body = Buffer.from(withBackBar(fs.readFileSync(f, "utf8"), back), "utf8");
+      res.writeHead(200, { ...head, "content-length": body.length });
+      return res.end(req.method === "HEAD" ? undefined : body);
+    }
     const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range ?? "");
     const pipe = (s: fs.ReadStream) => { s.on("error", () => { if (!res.headersSent) res.writeHead(500); res.end(); }); s.pipe(res); };
     if (range && size > 0) {
@@ -97,7 +140,8 @@ export function approveRoutes(deps: ApproveDeps) {
     if (m || p.startsWith("/approve-files/")) {
       const f = m ? mediaPath(deps.root, m[1], m[2]) : null;
       if (!f) return json(res, 404, { error: "not found" });
-      sendFile(f, req, res);
+      const fromScreening = new URL(req.url ?? "/", "http://x").searchParams.get("from") === "screening";
+      sendFile(f, req, res, fromScreening && m ? readItem(deps.root, m[1]) : null);
       return true;
     }
     return false;

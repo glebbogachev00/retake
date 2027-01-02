@@ -12,7 +12,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { chromium, type Browser, type Route } from "playwright";
 import { adoptStart, appAnswers, checkStart, notChecked, plainWhy, prepareApps, readAttempt, readStart, rememberStart, sameApp } from "../src/watch/app-start.js";
-import { portOpen } from "../src/appserver.js";
+import { portOpen, startApp } from "../src/appserver.js";
 import { runBatch } from "../src/watch/auto.js";
 import { outageRun } from "../src/watch/fix-share.js";
 import { readLast } from "../src/watch/journey-store.js";
@@ -165,6 +165,26 @@ test("`retake watch start` tells Retake how a project's app starts, from the fol
   const bad = spawnSync(path.join(REPO, "node_modules", ".bin", "tsx"), [path.join(REPO, "src", "cli.ts"), "watch", "start", "larkspur", "--dir", dir, "--command", "DB_PASSWORD=x npm run dev"], { cwd: root, encoding: "utf8", env: { ...process.env, RETAKE_NO_UPDATE: "1", RETAKE_MODEL: "none" } });
   assert.notEqual(bad.status, 0);
   assert.match(bad.stderr + bad.stdout, /never keeps one/);
+});
+
+test("a start waits for its own app: a server something else opens meanwhile is never taken for it", { timeout: 60_000 }, async () => {
+  // In a full run other test files open servers while this one starts Larkspur; on a person's Mac, any other program
+  // can. Only a port the started command itself opens is its app.
+  assert.equal(await portOpen(PORT), false, `port ${PORT} must be free for this test`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "slow-app-"));
+  fs.writeFileSync(path.join(dir, "slow.mjs"), `import http from "node:http";\nsetTimeout(() => http.createServer((q, s) => s.end("ok")).listen(${PORT}), 2500);\n`);
+  let other: http.Server | null = null;
+  const meanwhile = setTimeout(() => { other = http.createServer((q, s) => s.end("someone else")).listen(0); }, 400);
+  const r = await startApp({ dir, command: "node slow.mjs", expectUrl: `http://localhost:${PORT}`, noRetry: true, seconds: 20 });
+  try {
+    assert.equal(r.ok, true, r.why);
+    assert.equal(r.url, `http://localhost:${PORT}`, "its own port, not the one opened meanwhile");
+  } finally {
+    clearTimeout(meanwhile);
+    if (r.pid) try { process.kill(-r.pid, "SIGTERM"); } catch { /* gone */ }
+    await new Promise<void>((ok) => (other ? (other as http.Server).close(() => ok()) : ok()));
+    for (let i = 0; i < 20 && (await portOpen(PORT)); i++) await new Promise((ok) => setTimeout(ok, 250));
+  }
 });
 
 // ---------- the window ----------

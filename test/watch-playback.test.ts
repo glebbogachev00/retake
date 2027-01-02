@@ -94,7 +94,7 @@ test("Watch it opens on the step that broke, stops there with what is wrong boxe
   await w.pg.click(".pl-pp");
   await w.pg.waitForFunction(`!document.querySelector(".mk-layer.on")`);
   // At the end of a test that broke, it still does not go on by itself.
-  await w.pg.waitForFunction(`document.getElementById("vid").ended`, null, { timeout: 15_000 });
+  await w.pg.waitForFunction(`!!document.getElementById("vid")?.ended`, null, { timeout: 15_000 });
   await w.pg.waitForTimeout(3000);
   assert.equal(new URL(w.pg.url()).hash, "#1", "never past a problem by itself");
   // The folded sign-in plays from the start when pressed.
@@ -547,7 +547,7 @@ test("on a phone the camera starts where the first press will be, set at once: n
   const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps } } });
   await w.pg.goto("http://p.test/watch/run#1");
   await w.pg.waitForSelector("#vid");
-  await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1`);
+  await w.pg.waitForFunction(`(document.getElementById("vid")?.readyState ?? 0) >= 1`);
   const first = await w.pg.$eval("#vid", (e) => (e as HTMLElement).style.transform);
   assert.match(first, /scale\(1\.35\)/);
   // Aimed at the press on the right, not the middle of the page.
@@ -575,7 +575,7 @@ test("on a phone the zoom on a press keeps the whole press in view: a tall recor
   {
     const w = await windowOn(J, { width: 390, video: tall, sessions: { s1: { video: "v.webm", steps: at(0.72) } } });
     await w.pg.goto("http://p.test/watch/run#1");
-    await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1 && /scale/.test(document.getElementById("vid").style.transform)`);
+    await w.pg.waitForFunction(`(document.getElementById("vid")?.readyState ?? 0) >= 1 && /scale/.test(document.getElementById("vid").style.transform)`);
     await w.pg.waitForTimeout(2500);
     const e = await edges(w.pg);
     assert.ok(e.left >= -0.5, `the picture's left edge is in view (${JSON.stringify(e)})`);
@@ -587,7 +587,7 @@ test("on a phone the zoom on a press keeps the whole press in view: a tall recor
     const box = { x: 0.04, y: 0.45, width: 0.9, height: 0.08 };
     const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps: at(0.9, box) } } });
     await w.pg.goto("http://p.test/watch/run#1");
-    await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1`);
+    await w.pg.waitForFunction(`(document.getElementById("vid")?.readyState ?? 0) >= 1`);
     await w.pg.waitForTimeout(2500);
     const e = await edges(w.pg);
     const l = e.fx * e.k + e.e + box.x * e.fw * e.k, rr = l + box.width * e.fw * e.k;
@@ -600,7 +600,7 @@ test("on a phone the zoom on a press keeps the whole press in view: a tall recor
     const box = { x: 0.043, y: 0.53, width: 0.195, height: 0.2 };
     const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps: at(0.12, box) } } });
     await w.pg.goto("http://p.test/watch/run#1");
-    await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1`);
+    await w.pg.waitForFunction(`(document.getElementById("vid")?.readyState ?? 0) >= 1`);
     await w.pg.waitForTimeout(2500);
     const e = await edges(w.pg);
     assert.ok(e.k < 1.01, `no zoom on a press at the edge (${JSON.stringify(e)})`);
@@ -615,7 +615,7 @@ test("on a phone the zoom on a press keeps the whole press in view: a tall recor
       { n: 2, intent: "Open the card", result: "pass", note: "", t: 1000, tEnd: 5500, acts: [{ kind: "click", x: 0.5, y: 0.6, url: "http://x/", t: 1200, box, ...(said ? { near } : {}) }] }];
     const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps } } });
     await w.pg.goto("http://p.test/watch/run#1");
-    await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1`);
+    await w.pg.waitForFunction(`(document.getElementById("vid")?.readyState ?? 0) >= 1`);
     await w.pg.waitForTimeout(2500);
     const seen = await w.pg.evaluate(`(() => { const v = document.getElementById("vid"), s = document.getElementById("stage").getBoundingClientRect();
       const k = Math.min(s.width / v.videoWidth, s.height / v.videoHeight), fx = (s.width - v.videoWidth * k) / 2, fy = (s.height - v.videoHeight * k) / 2;
