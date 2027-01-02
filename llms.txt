@@ -13,7 +13,7 @@ Retake records an app in a real browser, on your own computer: testing you can w
 - **North Star**: a demo the person loves, copied for story and pacing only. First: `look_reference` with `like` (its name); then write the new demo that way.
 - **Release review**: before a version ships, each line of its release note becomes a Screening item. First: `retake release review` (run it yourself); then `to_approve` with `release`.
 
-Also asked about: getting started, the window, sign-in, the first download, the cursor, sharing, your data, price, updates, uninstalling. Ask your agent, or call `about` with a topic (`retake about <topic>`).
+Also asked about: getting started, guides, the window, sign-in, the first download, the cursor, sharing, your data, price, updates, uninstalling. Ask your agent, or call `about` with a topic (`retake about <topic>`).
 
 Rules for every agent:
 - Watch and Vandal: the app on this computer, or a test copy the person named; tests that change data only where they said it is a test space.
@@ -36,6 +36,12 @@ An agent connected to Retake's MCP server gets this map as its instructions and 
 6. Watch (test a flow): `retake watch suggest <url>`, show the person the list in plain words and let them pick, then `retake watch add <url> --pick 1,3`. A flow in their own words: `retake watch new <name> <url>` writes a journey to fill in, then `retake watch run <name>`. Name each step by what it does, never by a value that changes every run (an invoice number, an id, a date): "Open the new invoice", not "Open INV-1044"; `w.mask` what shows it. Journeys that change data run only on a test space: when the person has already said the app is a test environment or test copy, that is their yes (`--test-space` on `watch add` or `watch run`); never decide it yourself.
 7. Show (a demo video): `retake demo new <name> <url>` writes `demos/<name>.yaml` to fill in (`retake demo scout <url>` lists the page's selectors; `retake demo describe <name> <url> "<what to show>"` drafts it when a model is signed in), `retake demo dry demos/<name>.yaml` until every step passes, then `retake demo run demos/<name>.yaml --preset preview-fast`. A flow that creates records leaves the dry runs' records on screen. When you can reset the app (a test copy whose start command you know), write `demos/environment.yaml` with `reset.restart: true` and run `retake demo env up` before the take; when you can't, record anyway and say in one line that the practice records show and how to clear them. Never stop to ask about it.
 8. End with the link and the file, both: the window's link, and `outputs/watch/<session>/session.mp4` with its `report.md` for a test, `outputs/<name>/demo.mp4` for a video. The window keeps running after your session ends; the file is there either way.
+
+## Guides
+
+- Keep your product demo up to date when your app changes: https://www.useretake.app/guides/keep-your-demo-up-to-date
+- Record a product demo with Claude Code: https://www.useretake.app/guides/record-a-product-demo-with-claude-code
+- Test a web app with an AI agent and watch the recording: https://www.useretake.app/guides/test-a-web-app-with-an-ai-agent
 
 - README.md: https://raw.githubusercontent.com/glebbogachev00/retake/main/README.md
 - AGENTS.md: https://raw.githubusercontent.com/glebbogachev00/retake/main/AGENTS.md
