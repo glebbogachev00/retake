@@ -389,7 +389,7 @@ window.retakeFollow = (function () {
     return hid;
   }
   const put = (el, text) => { if (el.textContent !== text) el.textContent = text; el.hidden = !text; };
-  const BEFORE = new Set(['idle', 'waiting']);
+  const BEFORE = new Set(['idle', 'waiting']), STATES = new Set(['idle', 'working', 'needs', 'ready', 'stopped']);
   function paint(line, f) {
     const kind = line.dataset.kind, before = (last.get(kind) || {}).drawn;
     let state = f.state;
@@ -444,7 +444,8 @@ window.retakeFollow = (function () {
         const r = await fetch(`/api/agent/follow?kind=${encodeURIComponent(kind)}&since=${since(kind)}`, { headers: { 'x-retake-token': window.__retakeToken || '' } });
         if (r.ok) f = await r.json();
       } catch (e) { /* the window is restarting: the next look */ }
-      if (!f) continue;
+      // An answer that says nothing about the agent is no answer: the page stays as it is.
+      if (!f || !STATES.has(f.state)) continue;
       for (const l of all) if (l.dataset.kind === kind && l.isConnected) paint(l, f);
     }
   }
@@ -497,6 +498,13 @@ window.retakeFollow = (function () {
       try { sessionStorage.setItem(KEY + ':' + line.dataset.kind, String(Date.now())); } catch (e) {}
       const s = last.get(line.dataset.kind);
       paint(line, s && s.f ? s.f : { state: 'idle' });
+      // Refused the clipboard: the words the person must copy by hand are the ones in sight, selected, with the keys.
+      const b = line.__follow;
+      if (!ok && b && b.classList.contains('stage')) {
+        const code = b.querySelector('.rt-follow-words .rt-ask-words'), keys = line.querySelector('.rt-ask-copy');
+        try { getSelection().selectAllChildren(code); } catch (e) {}
+        if (keys) b.querySelector('.rt-follow-words .rt-ask-copy').textContent = keys.textContent;
+      }
     },
     clock,
   };

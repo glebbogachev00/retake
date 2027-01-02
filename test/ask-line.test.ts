@@ -91,6 +91,9 @@ test("the line is quiet beside its button: smaller, muted, Copy a plain word; re
   await w.pg.click("#askapp .rt-ask-copy");
   await w.pg.waitForFunction(() => /^Selected: press/.test(document.querySelector("#askapp .rt-ask-copy")!.textContent!));
   assert.equal(await w.pg.evaluate(() => getSelection()!.toString()), "Test larkspur.test with Retake: suggest the flows to check and let me pick.");
+  // And they are in sight: the agent's wait has the card's place, so the words to copy are there, selected.
+  assert.equal(await w.pg.evaluate(`(() => { const n = getSelection().anchorNode; const el = n && (n.nodeType === 1 ? n : n.parentElement); return !!el && el.getClientRects().length > 0; })()`), true, "the selection is on screen");
+  assert.match(await w.pg.textContent(".rt-follow-words .rt-ask-copy") ?? "", /^Selected: press/);
   await w.close();
 });
 
