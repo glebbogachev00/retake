@@ -131,6 +131,8 @@
   .ask h2 { font-size:16px; font-weight:650; }
   .choices { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
   .choices .rt-btn { min-height:44px; padding:0 16px; font-size:14px; }
+  /* one even row of choices, however many (up to six): never a lone one wrapped onto a line of its own */
+  @media (min-width: 761px) { .choices { flex-wrap:nowrap; } .choices .rt-btn { flex:1 1 0; min-width:0; justify-content:center; white-space:nowrap; } }
   .choices .rt-btn[aria-pressed="true"] { border-color:var(--pass); background:var(--pass-soft); color:var(--ink); }
   .choices .rt-btn[aria-pressed="true"]::before, .moves .rt-btn[aria-pressed="true"]::before { content:"✓"; font-weight:700; }
   .comment { margin-top:22px; max-width:760px; }
