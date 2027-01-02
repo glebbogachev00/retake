@@ -7,7 +7,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), "retake-logins-"));
 process.env.RETAKE_LOGIN_FILE = path.join(DIR, "logins.json");
@@ -43,7 +43,7 @@ test("${LOGIN_*} fills from the demo's own site; .env still wins; another site s
   try { assert.equal(expandEnv("${LOGIN_PASSWORD}"), "from-env", "an existing .env value is not overridden"); }
   finally { delete process.env.LOGIN_PASSWORD; }
   signInAt("http://localhost:5000/");
-  assert.throws(() => expandEnv("${LOGIN_PASSWORD}"), /no login is saved for localhost:5000 — .*retake login localhost:5000/);
+  assert.throws(() => expandEnv("${LOGIN_PASSWORD}"), /^Error: No login saved for localhost:5000: save one in the Retake window/);
   signInAt(null);
 });
 
@@ -58,13 +58,58 @@ test("forgetting a site removes every field and its line in the list", () => {
 test("`retake login` saves from the terminal; `retake logins` shows sites, never values", () => {
   const env = { ...process.env, RETAKE_LOGIN_FILE: path.join(DIR, "cli.json") };
   const cli = path.resolve("dist/cli.js");
-  const out = execFileSync(process.execPath, [cli, "login", "localhost:4321"], { input: "cli-user\ncli-secret-pw\n\n", env, encoding: "utf8" });
+  const out = execFileSync(process.execPath, [cli, "login", "localhost:4321", "--stdin"], { input: "cli-user\ncli-secret-pw\n\n", env, encoding: "utf8" });
   assert.match(out, /saved\. Every demo of localhost:4321 signs in with \$\{LOGIN_USER\}, \$\{LOGIN_PASSWORD\}/);
   assert.ok(!out.includes("cli-secret-pw"));
   const list = execFileSync(process.execPath, [cli, "logins"], { env, encoding: "utf8" });
   assert.match(list, /localhost:4321 {2}· {2}user, password/);
   assert.ok(!list.includes("cli-user") && !list.includes("cli-secret-pw"));
   assert.match(execFileSync(process.execPath, [cli, "login", "localhost:4321", "--forget"], { env, encoding: "utf8" }), /forgot the login for localhost:4321/);
+});
+
+test("a password piped into `retake login` is refused: it names the window's form, and nothing is saved", () => {
+  const env = { ...process.env, RETAKE_LOGIN_FILE: path.join(DIR, "piped.json"), RETAKE_ROOT: fs.mkdtempSync(path.join(DIR, "ws-piped-")) };
+  const cli = path.resolve("dist/cli.js");
+  const r = spawnSync(process.execPath, [cli, "login", "localhost:4322"], { input: "agent-user\nagent-read-this-from-a-readme\n\n", env, encoding: "utf8" });
+  assert.equal(r.status, 2);
+  assert.match(r.stdout, /^No login saved for localhost:4322: save one in the Retake window \(http:\/\/localhost:\d+\/demos\), then run this again\.$/m);
+  assert.match(r.stdout, /retake login http:\/\/localhost:4322 --wait/);
+  assert.match(r.stdout, /A person at a terminal can run `retake login http:\/\/localhost:4322` there/);
+  assert.ok(!r.stdout.includes("agent-read-this-from-a-readme"));
+  assert.ok(!fs.existsSync(env.RETAKE_LOGIN_FILE), "nothing was saved");
+  // Once it is saved (by the window, here straight into the store), the same command says so and --wait returns at once.
+  fs.writeFileSync(env.RETAKE_LOGIN_FILE, JSON.stringify({ "localhost:4322": { user: "u", password: "p" } }));
+  const w = spawnSync(process.execPath, [cli, "login", "localhost:4322", "--wait", "5"], { env, encoding: "utf8" });
+  assert.equal(w.status, 0, w.stdout + w.stderr);
+  assert.match(w.stdout, /a login is saved for localhost:4322/);
+});
+
+test("a dry run or a take with no saved login stops before the browser, in one line", async () => {
+  const { dryRun } = await import("../src/dryrun.js");
+  const { Manifest } = await import("../src/manifest.js");
+  const m = Manifest.parse({ name: "behind", url: "http://localhost:4977/", setup: [
+    { action: "fill", selector: "#email", text: "${LOGIN_USER}", secret: true },
+    { action: "fill", selector: "#password", text: "${LOGIN_PASSWORD}", secret: true },
+    { action: "click", selector: "button" },
+  ], steps: [{ action: "scene", label: "list" }, { action: "waitFor", selector: "#new" }] });
+  const started = Date.now();
+  await assert.rejects(dryRun(m, path.join(DIR, "demos"), () => {}), /^Error: No login saved for localhost:4977: save one in the Retake window \(http:\/\/localhost:\d+\/demos\), then run this again\.$/);
+  assert.ok(Date.now() - started < 3000, "no step ran, no timeout was waited out");
+  saveLogin("localhost:4977", { user: "demo", password: "pw" });
+  const { missingLogins } = await import("../src/login-preflight.js");
+  assert.deepEqual(missingLogins(m, false), [], "saved: nothing missing");
+  forgetLogin("localhost:4977");
+});
+
+test("a journey's sign-in with no saved login is found before it runs", async () => {
+  const { missingJourneyLogin } = await import("../src/watch/journeys.js");
+  const src = (call: string) => `export const url = "http://localhost:4978";\nexport default async function (page, w, { signIn }) {\n  // await signIn("http://commented.example")\n  await ${call};\n}`;
+  assert.deepEqual(missingJourneyLogin(src("signIn()"), "http://localhost:4978"), { site: "localhost:4978", url: "http://localhost:4978" });
+  assert.deepEqual(missingJourneyLogin(src(`signIn("https://portal.example.org/app", { as: "staff" })`), null), { site: "portal.example.org", url: "https://portal.example.org", as: "staff" });
+  assert.equal(missingJourneyLogin(src("signIn(someVariable)"), "http://localhost:4978"), null, "an address built at run time is left to the run");
+  saveLogin("localhost:4978", { user: "demo", password: "pw" });
+  assert.equal(missingJourneyLogin(src("signIn()"), "http://localhost:4978"), null);
+  forgetLogin("localhost:4978");
 });
 
 test("the window asks per site, saves to the store, and never sends a value back", async () => {
@@ -92,6 +137,11 @@ test("the window asks per site, saves to the store, and never sends a value back
     assert.equal(again.id, id, "one form per site, however often it is asked");
     const pending = await (await fetch(base + "/api/logins/pending", { headers: { "x-retake-token": token } })).json() as { site: string; store: string }[];
     assert.deepEqual(pending.map((p) => p.site), ["localhost:4888"]);
+    // What waits on a sign-in (a test, a demo) goes with it, so the page that answers it can go where its progress shows.
+    await post("/api/logins/request", { url: "http://localhost:4889/", why: "A test signs in first.", area: "watch" });
+    await post("/api/logins/request", { url: "http://localhost:4890/", why: "z", area: "elsewhere" });
+    const withArea = await (await fetch(base + "/api/logins/pending", { headers: { "x-retake-token": token } })).json() as { site: string; area?: string }[];
+    assert.deepEqual(withArea.map((p) => [p.site, p.area ?? null]), [["localhost:4888", null], ["localhost:4889", "watch"], ["localhost:4890", null]]);
 
     assert.equal((await post(`/api/logins/${id}/save`, { user: "demo", password: "" })).status, 400, "both fields, or nothing");
     const saved = await post(`/api/logins/${id}/save`, { user: "demo", password: "window-secret-pw" });
@@ -117,7 +167,7 @@ test("several test accounts on one site: each under its own name, and a journey 
   saveLogin(loginKey("portal.example.com", "staff"), { user: "test-staff@example.com", password: "pw" });
   assert.equal(readLogin("staff@portal.example.com", "user"), "test-staff@example.com");
   assert.equal(readLogin("portal.example.com", "user"), undefined, "the site's own login is a different one");
-  // A missing named login says exactly which line to run.
+  // A missing named login says which account, and that it is saved in the window: never a terminal line.
   const page = { url: () => "about:blank" } as unknown as import("playwright").Page;
-  await assert.rejects(signInOn(page, "https://portal.example.com", { as: "admin" }), (e: unknown) => e instanceof MissingLogin && /retake login https:\/\/portal\.example\.com --as admin/.test((e as Error).message));
+  await assert.rejects(signInOn(page, "https://portal.example.com", { as: "admin" }), (e: unknown) => e instanceof MissingLogin && /^No login saved for portal\.example\.com \(the “admin” account\): save one in the Retake window \(http:\/\/localhost:\d+\/watch\/activity\), then run this again\.$/.test((e as Error).message));
 });

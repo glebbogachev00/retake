@@ -678,7 +678,7 @@ export const signsIn = (p: Proposal) => p.steps.some((s) => s.do === "signIn");
 /** Why a dry run did not pass, in one sentence. */
 export function whyNot(r: Pick<RunRecord, "error" | "status"> & { steps?: number }, failedStep?: { intent: string; note: string } | null): string {
   const e = r.error ?? "";
-  const login = /no saved login for (\S+)/.exec(e);
+  const login = /(?:no saved login|No login saved)(?: “[^”]+”)? for (\S+?)(?=[:\s]|$)/.exec(e);
   if (login) return `It needs a test account for ${login[1]}: save one, then add it again.`;
   if (failedStep) return `It did not pass its first run: “${failedStep.intent}” failed${failedStep.note ? ` (${failedStep.note.replace(/[.\s]+$/, "")})` : ""}.`;
   return `It did not pass its first run${e ? `: ${e.replace(/[.\s]+$/, "")}` : ""}.`;

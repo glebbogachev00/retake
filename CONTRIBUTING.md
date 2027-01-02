@@ -13,7 +13,11 @@ npm run retake -- ui          # the window, at http://localhost:4310
 ```
 
 The browser downloads itself the first time something needs it (into
-Retake's own folder, so another project's Playwright cannot delete it). In
+Retake's own folder, so another project's Playwright cannot delete it): the
+headless shell first (about 100 MB), and the full browser only the first time
+a window opens for a person (about 190 MB). Voice samples come from the
+website the first time one is played (`site/voice-samples/`, pinned by
+sha256 in `src/voice-samples.ts`). In
 the window, paste any public URL to record a first demo.
 
 `npm run retake -- …` runs `src/` through tsx. `node dist/cli.js …` is what the

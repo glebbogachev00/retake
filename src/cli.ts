@@ -25,9 +25,11 @@
  * Run from a clone, the `.ts` source goes through tsx (`npm run retake -- …`);
  * installed from npm, dist/cli.js is the `retake` binary. Same file.
  */
-import { BROWSERS, chromiumPath, installChromium, launchChromium } from "./browser-home.js";
+import { BROWSERS, BROWSER_SIZES, PART_NAMES, browserPart, installChromium, launchChromium } from "./browser-home.js";
 import { bundledFfmpeg, recorderPatched } from "./self-repair.js";
-import { buildShare, describeComments, serveShares, shareReport, shareRoot, shareServerUp, shareUrl, SHARE_PORT } from "./share.js";
+import { stateDir } from "./busy.js";
+import { watchRoot } from "./watch/root.js";
+import { buildShare, describeComments, serveShares, sharePortFor, shareReport, shareRoot, shareServerUp, shareUrl, SHARE_PORT } from "./share.js";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -57,8 +59,9 @@ import { STYLES, VOICES, RoutineSchema, applyToManifest, environmentFor, compare
 import { SECRET_NAME, writeEnvFile } from "./env.js";
 import { captureMatchesTake, notePreviewCapture, notePreviewRender, readPreviewReceipt } from "./preview.js";
 import { SENTENCE, organise, withAliases } from "./areas.js";
-import { asAddress, firstRun, openBrowser, viaNpx } from "./first-run.js";
+import { firstRun, frontDoorLine, openBrowser } from "./first-run.js";
 import { atStart } from "./update.js";
+import { startPort } from "./window-link.js";
 
 // The manifest may reference ${VARS}; load .env before any command reads one.
 // (`describe` and the UI used to do this individually, so a plain `run` from
@@ -84,15 +87,16 @@ program.parseAsync = async (argv?: readonly string[], o?: Parameters<typeof pars
   atStart(line);
   // The front door: an address (`retake https://your.app`), or `npx retake-demos@latest`
   // alone, opens the window at Watch's "Add an app" — no workspace needed first.
-  const address = line.length === 3 ? asAddress(line[2]) : null;
-  if (address || (line.length === 2 && viaNpx())) {
-    await firstRun(address, {
+  // Never in a test run: a test's bare `retake` under npx would open a real window.
+  const door = frontDoorLine(line);
+  if (door) {
+    await firstRun(door.address, {
       init: (root) => initWorkspace(root, () => {}),
       cli: entry("cli"),
-      browser: { present: () => !!chromiumPath(), install: installChromium },
+      browser: { present: () => !!browserPart("shell"), install: (l) => installChromium(l, "shell") },
       say,
-      // The window's usual port is 4310; RETAKE_PORT starts the search elsewhere.
-      port: Number(process.env.RETAKE_PORT) || undefined,
+      // The window's usual port is 4310; RETAKE_PORT starts the search elsewhere (as for every window Retake starts).
+      port: startPort(),
     });
     return program;
   }
@@ -792,6 +796,15 @@ program
   });
 
 program
+  .command("about")
+  .argument("[topic...]", "an area (watch, show, screening, prototype, vandal, north star, release review) or words like price, data, update, uninstall")
+  .description("what Retake is and how to use it: the map, or one area's short guide")
+  .action(async (topic: string[]) => {
+    const { about } = await import("./guide.js");
+    say(about(topic.join(" ")));
+  });
+
+program
   .command("doctor")
   .description("check that everything Retake needs is in place")
   .option("--native", "also check what recording Mac apps needs", false)
@@ -802,8 +815,10 @@ program
     const no = (l: string) => { bad++; say(`✗ ${l}`); };
     const major = Number(process.versions.node.split(".")[0]);
     (major >= 20 ? ok : no)(`node ${process.versions.node}${major < 20 ? " — Retake needs 20 or newer" : ""}`);
-    const chrome = chromiumPath();
-    chrome ? ok(`chromium ${chrome}`) : say(`· chromium not downloaded yet — the first recording fetches it into ${BROWSERS} (or run: retake install)`);
+    // The browser comes in two parts, each fetched the first time it is needed.
+    const shell = browserPart("shell"), full = browserPart("full");
+    shell ? ok(`${PART_NAMES.shell}: ${shell}`) : say(`· ${PART_NAMES.shell} is not downloaded yet: the first recording fetches it, about ${BROWSER_SIZES.shell.download} MB (${BROWSER_SIZES.shell.disk} MB on disk), into ${BROWSERS}. Or run: retake install`);
+    full ? ok(`${PART_NAMES.full}: ${full}`) : say(`· ${PART_NAMES.full} is not downloaded yet: it comes the first time a window opens for you, about ${BROWSER_SIZES.full.download} MB (${BROWSER_SIZES.full.disk} MB on disk)`);
     try {
       const require = createRequire(import.meta.url);
       const ff = require("ffmpeg-static") as string;
@@ -873,7 +888,6 @@ program
   .description("update Retake now: npm for a global install, a safe fast-forward and rebuild for a clone")
   .action(async () => {
     const { askRegistry, installGlobal, installKind, newer, runAfterUpdate } = await import("./update.js");
-    const { stateDir } = await import("./busy.js");
     const k = installKind();
     if (k.kind === "npx") { say("This Retake came through npx. `npx retake-demos@latest` always starts the newest; there is nothing to update."); return; }
     if (k.kind === "other") { say(`This Retake is part of the project in ${path.resolve(PKG_ROOT, "..", "..")}; update retake-demos there.`); return; }
@@ -897,20 +911,35 @@ program
 
 program
   .command("install")
-  .description("set up this folder as the workspace, download Chromium, register the tools with Claude Code (and print the Codex config)")
+  .description("set up this folder as the workspace, download the browser, register the tools with Claude Code (and print the Codex config)")
   .option("--ui <url>", "the Retake window agents report into", "http://localhost:4310")
-  .action(async (o: { ui: string }) => {
+  .option("--allow-agent [on|off]", "only after the person said yes: let Claude Code run Retake's commands and tools in this project without asking each time (adds Bash(retake:*) and mcp__retake to .claude/settings.local.json); off takes exactly those out again")
+  .action(async (o: { ui: string; allowAgent?: string | boolean }) => {
     const os = await import("node:os");
     const { execFileSync } = await import("node:child_process");
+    const allow = o.allowAgent === undefined ? null : o.allowAgent === true || /^(on|yes|true)$/i.test(String(o.allowAgent)) ? true : /^(off|no|false)$/i.test(String(o.allowAgent)) ? false : (() => { throw new Error("--allow-agent is on or off"); })();
+    const allowSay = async (on: boolean) => {
+      const { agentProject, allowAgent } = await import("./allow-agent.js");
+      const r = allowAgent(agentProject(process.cwd()), on);
+      if (on) say(r.added.length ? `✓ Claude Code may now run Retake here without asking: added ${r.added.join(", ")} to ${r.file}. \`retake install --allow-agent off\` takes them out.` : `✓ Claude Code already runs Retake here without asking (${r.file}).`);
+      else say(r.removed.length ? `✓ took ${r.removed.join(", ")} out of ${r.file}: Claude Code asks before each Retake command again.` : `· nothing of Retake's was in ${r.file}.`);
+    };
+    if (allow === false) { await allowSay(false); return; }
     // 1. the workspace: demos/ and outputs/ live where the command was run
     initWorkspace(process.cwd(), say);
     // 2. the browser
     if (bundledFfmpeg()) say("✓ ffmpeg present");
     else say("✗ could not get ffmpeg — install it once (brew install ffmpeg) and try again");
-    if (chromiumPath()) say("✓ chromium present");
-    else if (!installChromium(say)) say("✗ could not download Chromium — run `npx playwright install chromium` and try again");
-    // 3. the tools, registered with Claude Code for every project
-    const server = mcpServer(o.ui);
+    // Only the part recording needs; the browser that opens for you comes the first time a window opens.
+    if (browserPart("shell")) say(`✓ ${PART_NAMES.shell} present`);
+    else if (installChromium(say, "shell")) say(`✓ ${PART_NAMES.shell} downloaded`);
+    else say("✗ could not download the browser. Check the internet connection, then run retake install again");
+    if (!browserPart("full")) say(`· ${PART_NAMES.full} comes the first time a window opens for you: about ${BROWSER_SIZES.full.download} MB, once`);
+    // The window, started now on its own, so every link given from here on opens.
+    let win = o.ui.replace(/\/$/, "");
+    try { const { ensureWindow } = await import("./window-link.js"); const w = await ensureWindow(process.cwd()); if (w) win = w.url; } catch { /* `retake ui` says why */ }
+    // 3. the tools, registered with Claude Code for every project, reporting into that window
+    const server = mcpServer(win);
     // Running install again (an upgrade, a new workspace) finds the tools
     // already registered — replace that registration rather than calling it
     // a failure, so it points at this install and this folder.
@@ -939,10 +968,11 @@ program
     say("");
     say("Codex — add to ~/.codex/config.toml (Codex has no skill store; the tool descriptions carry the method):");
     say(toml(server));
+    if (allow) await allowSay(true);
     say("");
-    say("One thing only you can do: RESTART Claude Code / Codex — they load new tools at the start of a session, not mid-way.");
-    say("Then, in any project: “record a demo of my app showing the sign-up flow”.");
-    say(`Start the window with \`retake ui\` and keep ${o.ui.replace(/\/$/, "")}/demos open to watch. Starting your app from an agent needs RETAKE_ALLOW_START=1 in the env above.`);
+    say(`The Retake window: ${win} (Watch ${win}/watch, Show ${win}/demos). It keeps running on its own.`);
+    say("For you, the agent: Retake's MCP tools load at the start of the next session. In this one, the `retake` command does the same, so carry on; nobody needs to restart anything now.");
+    say("Start every command with `retake` itself (no variables or other commands in front), so one allow covers it.");
   });
 
 program
@@ -1029,16 +1059,46 @@ program
 
 program
   .command("login")
-  .description("save a site's demo login once — kept in your Keychain — so every demo of that site signs in by itself")
+  .description("save a site's test login once — kept on this computer — so every test and demo of that site signs in by itself")
   .argument("<url>", "the app, e.g. https://app.example.com or localhost:3000")
   .option("--by-hand", "sign in yourself in a real window instead (codes, SSO, captcha) and keep that session")
   .option("--forget", "remove the saved login for this site")
   .option("--as <name>", "one of several test accounts on the same site, e.g. --as staff (journeys sign in with signIn(url, { as: \"staff\" }))")
-  .action(async (url: string, o: { byHand?: boolean; forget?: boolean; as?: string }) => {
-    const { forgetLogin, loginKey, loginNames, loginStoreName, saveLogin, siteOf } = await import("./logins.js");
+  .option("--wait [seconds]", "for an agent: open the window's sign-in form if nothing is saved, and wait until the person has saved it there (default 600 s)")
+  .option("--stdin", "for CI and tests only: read the username, password and key as lines from stdin. Never for an agent, and never with a password read from a file")
+  .action(async (url: string, o: { byHand?: boolean; forget?: boolean; as?: string; wait?: string | boolean; stdin?: boolean }) => {
+    const { forgetLogin, hasLogin, loginKey, loginNames, loginStoreWords, saveLogin, siteOf } = await import("./logins.js");
     const full = /^[a-z]+:\/\//i.test(url) ? url : (/^(localhost|127\.|\[::1\])/.test(url) ? "http://" : "https://") + url;
     const site = loginKey(siteOf(full), o.as);
     if (o.forget) { say(forgetLogin(site) ? `✓ forgot the login for ${site}` : `no login was saved for ${site}`); return; }
+    // Not a terminal (an agent's shell, a pipe): nothing is read from stdin. A password an agent pipes in has
+    // passed through the agent, which is what a saved login exists to prevent. The window's form takes it instead.
+    if (!o.byHand && !o.stdin && (o.wait !== undefined || !process.stdin.isTTY)) {
+      if (o.as && hasLogin(site)) { say(`✓ a login “${o.as}” is saved for ${siteOf(full)}. Journeys sign in with signIn(url, { as: "${o.as}" }).`); return; }
+      if (!o.as && hasLogin(site)) { say(`✓ a login is saved for ${site}. Every demo of it signs in with ${loginNames(site).join(", ")} inside auth.setup (secret: true).`); return; }
+      const { noLoginLine, openSignInForm } = await import("./window-link.js");
+      const root = path.resolve((process.env.RETAKE_ROOT || process.cwd()).replace(/^~/, os.homedir()));
+      // Show's page or Watch's, by what the workspace has (a workspace with tests and no demo: Watch's).
+      const f = await openSignInForm(root, full);
+      if (o.wait === undefined) {
+        say(noLoginLine(site, f.link));
+        say(`(This is not a terminal, so nothing is read here: ${f.opened ? "the form is open in the Retake window" : "start the window with `retake ui`"}. Give the person that link. \`retake login ${full}${o.as ? ` --as ${o.as}` : ""} --wait\` waits until it is saved. A person at a terminal can run \`retake login ${full}\` there instead.)`);
+        process.exitCode = 2;
+        return;
+      }
+      const secs = typeof o.wait === "string" && Number(o.wait) > 0 ? Number(o.wait) : 600;
+      say(`Waiting for a login for ${site}: the person saves it in the Retake window (${f.link}).`);
+      const until = Date.now() + secs * 1000;
+      const { hasLoginNow } = await import("./logins.js");
+      while (Date.now() < until) {
+        // Read the store fresh each time: the window saves it from another process.
+        if (hasLoginNow(site)) { say(`✓ a test account is saved for ${siteOf(full)}. Watch's signIn() and a demo's auth.setup (Retake fills in the names ${loginNames(site).join(" and ")}) sign in with it now: run the demo or test again.`); return; }
+        await new Promise((ok) => setTimeout(ok, 2000));
+      }
+      say(`Nothing was saved for ${site} in ${secs} s. The form is still at ${f.link}.`);
+      process.exitCode = 2;
+      return;
+    }
     if (o.byHand) {
       const { openHandSignIn, sessionPathFor } = await import("./signin.js");
       const statePath = sessionPathFor(process.cwd(), full);
@@ -1050,13 +1110,21 @@ program
       say(`✓ session kept → ${path.relative(process.cwd(), kept)}. Demos of ${site} start signed in with auth.storageState: ${path.relative(process.cwd(), kept)}`);
       process.exit(0);
     }
-    say(`Saving a login for ${site} in ${loginStoreName()}. It is never sent anywhere and never shown to an agent. Use a demo account: the result is a video.`);
+    say(`Saving a login for ${site} in ${loginStoreWords()}. It is never sent anywhere and never shown to an agent. Use a test account.`);
     const user = await promptLine("Username or email: ", false);
     const password = await promptLine("Password (hidden): ", true);
     const totp = await promptLine("Authenticator key, if it asks for a code (Enter to skip, hidden): ", true);
     if (!user || !password) { say("nothing saved — it needs both a username and a password"); process.exitCode = 1; return; }
     saveLogin(site, { user, password, totp: totp || undefined });
     say(`✓ saved. Every demo of ${site} signs in with ${loginNames(site).join(", ")} inside auth.setup (secret: true).`);
+  });
+
+program
+  .command("ports")
+  .description("the local ports something is listening on: each one's program and folder, the one in this project marked")
+  .action(async () => {
+    const { describePorts } = await import("./appserver.js");
+    say(describePorts(process.cwd()));
   });
 
 program
@@ -1307,6 +1375,19 @@ program
   });
 
 program
+  .command("new")
+  .description("write demos/<name>.yaml: a demo to start from, every part explained (scenes, waits, the sign-in), silent")
+  .argument("<name>", "the demo's name, e.g. first-invoice")
+  .argument("<url>", "the app's address")
+  .action(async (name: string, url: string) => {
+    const { writeDemoSkeleton } = await import("./demo-skeleton.js");
+    const { withScheme } = await import("./watch/spaces.js");
+    const file = writeDemoSkeleton(process.cwd(), name, withScheme(url));
+    const rel = path.relative(process.cwd(), file);
+    say(`✓ ${rel}: fill in the steps (\`retake demo scout <url>\` lists the page's selectors), then \`retake demo dry ${rel}\` until every step passes.`);
+  });
+
+program
   .command("describe")
   .description("scout a URL and let a model draft the manifest")
   .argument("<name>", "kebab-case demo name")
@@ -1335,10 +1416,40 @@ program
 
 program
   .command("ui")
-  .option("-p, --port <port>", "port", "4310")
-  .action(async (opts: { port: string }) => {
+  .description("the Retake window: started once per workspace, kept running on its own, reused when it is already open")
+  .option("-p, --port <port>", "port (default 4310, or RETAKE_PORT when set, or the next free one)")
+  .option("--detach", "start it on its own and return: it keeps running after this shell ends (the default when this is not a terminal, as under an agent)")
+  .option("--foreground", "run it here, attached, until Ctrl-C")
+  .option("--stop", "close this workspace's window")
+  .action(async (opts: { port?: string; detach?: boolean; foreground?: boolean; stop?: boolean }) => {
+    const { ensureWindow, portFree, startPort, stopWindow, windowAnswers } = await import("./window-link.js");
+    const { readWindow } = await import("./ui/guard.js");
+    const root = path.resolve((process.env.RETAKE_ROOT || process.cwd()).replace(/^~/, os.homedir()));
+    if (opts.stop) { say(stopWindow(root) ? "✓ the Retake window for this workspace is closed" : "no Retake window is running for this workspace"); return; }
+    // This workspace's window is already open: reuse it rather than start a second one on another port.
+    const running = readWindow(root);
+    if (running && (await windowAnswers(running))) {
+      if (opts.foreground) throw new Error(`the Retake window for this workspace is already running at ${running} (\`retake ui --stop\` closes it)`);
+      say(`retake ui → ${running} (already running for this workspace)`);
+      return;
+    }
+    const asked = opts.port !== undefined ? Number(opts.port) : undefined;
+    if (asked !== undefined && (!Number.isInteger(asked) || asked < 1 || asked > 65535)) throw new Error("--port is a port number");
+    // An agent's shell is not a terminal: a window started as its child ends with the agent's session, and
+    // every link it gave stops working. So there it starts on its own, unless told to stay.
+    const detach = !opts.foreground && (opts.detach || (!process.stdout.isTTY && !process.env.NODE_TEST_CONTEXT));
+    if (detach) {
+      const w = await ensureWindow(root, { port: asked ?? startPort(), strictPort: asked !== undefined });
+      if (!w) throw new Error("the window is not started from a test run");
+      say(`retake ui → ${w.url}`);
+      say(`  Watch ${w.url}/watch · Show ${w.url}/demos. It keeps running on its own; \`retake ui --stop\` closes it.`);
+      return;
+    }
+    const from = startPort();
+    let port = asked ?? from;
+    if (asked === undefined) { while (port < from + 10 && !(await portFree(port))) port++; }
     const { serve } = await import("./ui/server.js");
-    serve(Number(opts.port));
+    serve(port);
   });
 
 program.command("list").description("the demos in ./demos, with their titles").action(() => {
@@ -1377,6 +1488,24 @@ function cleanRaw(outDir: string, take: Take, finalMp4?: string) {
    "record these five" comes back five times the same. */
 
 const DEMOS_DIR = () => path.resolve("demos");
+
+/** Serve the share pages so they outlive this command: in a terminal, here until Ctrl-C; under an agent (no
+    terminal), on their own, so the link the agent gives still opens after its session ends. True when they are
+    being served on their own. */
+async function serveSharesHere(outRoot: string, port: number): Promise<boolean> {
+  fs.mkdirSync(shareRoot(outRoot), { recursive: true });
+  if (process.stdout.isTTY || process.env.NODE_TEST_CONTEXT || process.env.RETAKE_SHARE_FOREGROUND) { await serveShares(shareRoot(outRoot), port); return false; }
+  const { spawn } = await import("node:child_process");
+  const logFile = path.join(process.cwd(), ".retake", "shares.log");
+  fs.mkdirSync(path.dirname(logFile), { recursive: true });
+  const fd = fs.openSync(logFile, "a");
+  const cli = entry("cli");
+  const child = spawn(cli.command, [...cli.args, "demo", "share", "--serve", "--port", String(port), "-o", outRoot], { cwd: process.cwd(), env: { ...process.env, RETAKE_SHARE_FOREGROUND: "1" }, stdio: ["ignore", fd, fd], detached: true });
+  child.unref(); fs.closeSync(fd);
+  for (let i = 0; i < 50 && !(await shareServerUp(port, shareRoot(outRoot))); i++) await new Promise((ok) => setTimeout(ok, 200));
+  if (!(await shareServerUp(port, shareRoot(outRoot)))) throw new Error(`the share pages did not start on port ${port} (see ${logFile})`);
+  return true;
+}
 
 /* ───────────────────────── the recording environment ────────────────────────
    Six takes in one session were lost to the environment, not the recorder.
@@ -2037,19 +2166,19 @@ program
   .action(async (demos: string[], opts: { name?: string; title?: string; by?: string; serve: boolean; port: string; out: string; comments?: string }) => {
     const outRoot = path.resolve(process.env.RETAKE_OUT?.trim() ? process.env.RETAKE_OUT.replace(/^~/, process.env.HOME ?? "") : opts.out);
     if (opts.comments) { say(describeComments(shareRoot(outRoot), opts.comments)); return; }
-    const port = Number(opts.port);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port is a port number");
+    if (!Number.isInteger(Number(opts.port)) || Number(opts.port) < 1 || Number(opts.port) > 65535) throw new Error("--port is a port number");
+    // This workspace's shares keep one port: the one serving them, else a free one (another workspace's keeps its own).
+    const port = await sharePortFor(shareRoot(outRoot), Number(opts.port));
     if (!demos.length && !opts.serve) throw new Error("name the demos to share, in watching order: retake demo share <demo> [<demo>...]");
     if (demos.length) {
       const s = buildShare({ outRoot, demosDir: DEMOS_DIR(), demos, name: opts.name, title: opts.title, by: opts.by });
       for (const l of shareReport(s, shareUrl(s.name, port), port)) say(l);
-      if (!opts.serve && !(await shareServerUp(port))) say(`  Nothing is serving it yet: retake demo share --serve${port === SHARE_PORT ? "" : ` --port ${port}`}`);
+      if (!opts.serve && !(await shareServerUp(port, shareRoot(outRoot)))) say(`  Nothing is serving it yet: retake demo share --serve${port === SHARE_PORT ? "" : ` --port ${port}`}`);
     }
     if (opts.serve) {
-      if (await shareServerUp(port)) { say(`· shares are already being served on port ${port}`); return; }
-      fs.mkdirSync(shareRoot(outRoot), { recursive: true });
-      await serveShares(shareRoot(outRoot), port);
-      say(`▶ serving ${path.relative(process.cwd(), shareRoot(outRoot))} on http://localhost:${port}/<share>/ — Ctrl-C to stop`);
+      if (await shareServerUp(port, shareRoot(outRoot))) { say(`· shares are already being served on port ${port}`); return; }
+      const own = await serveSharesHere(outRoot, port);
+      say(own ? `▶ serving ${path.relative(process.cwd(), shareRoot(outRoot)) || shareRoot(outRoot)} on http://localhost:${port}/<share>/, on its own: it keeps running after this` : `▶ serving ${path.relative(process.cwd(), shareRoot(outRoot))} on http://localhost:${port}/<share>/ — Ctrl-C to stop`);
     }
   });
 
@@ -2061,20 +2190,22 @@ const watchCmd = program
   .description("journeys: your app's key flows as scripts in watch/, run under Watch and compared with the last accepted run")
   .action(async () => {
     const { journeyStates, summaryLine } = await import("./watch/journey-store.js");
-    const all = journeyStates(process.cwd());
+    const root = watchRoot();
+    const all = journeyStates(root);
     if (!all.length) { say("no journeys yet — a journey is a script at watch/<name>.mjs in this workspace"); return; }
     const s = summaryLine(all.map((j) => j.last));
     if (s) say(s);
     const { groupByApp } = await import("./watch/deploys.js");
     // As wide as the longest name, so every line starts in the same column.
     const width = Math.max(...all.map((j) => j.name.length));
-    const groups = groupByApp(process.cwd(), all);
+    const groups = groupByApp(root, all);
     groups.forEach((g, i) => {
       if (groups.length > 1 || g.host) say(`${i ? "\n" : ""}${g.host ?? "Other journeys"}`);
       for (const j of g.items) say(`${g.host || groups.length > 1 ? "  " : ""}${j.status === "failed" ? "✗" : j.status === "changed" ? "△" : j.status ? "✓" : "·"} ${j.name.padEnd(width)}  ${j.line}`);
     });
   });
 
+/** The workspace a Watch command works in: src/watch/root.ts. */
 const watchOut = (root: string) => process.env.RETAKE_OUT?.trim() ? path.resolve(process.env.RETAKE_OUT.replace(/^~/, process.env.HOME ?? "")) : path.join(root, "outputs");
 
 watchCmd
@@ -2082,12 +2213,13 @@ watchCmd
   .argument("<journey>", "a journey's name (watch/<name>.mjs), a project (watch/<project>/), or all")
   .option("--headed", "show the browser", false)
   .option("--scheduled", "started by `retake watch schedule`: one notification, and only when something changed or failed", false)
+  .option("--test-space", "the person said this app is a test space (a test environment with made-up data): journeys that change data may run on it. Only on their word", false)
   .description("run journeys under Watch, compare each with its last accepted run, and keep the result")
-  .action(async (which: string, opts: { headed: boolean; scheduled: boolean }) => {
+  .action(async (which: string, opts: { headed: boolean; scheduled: boolean; testSpace: boolean }) => {
     const { listJourneys, pickJourneys, nightlyNotice } = await import("./watch/journey-store.js");
     const { runBatch } = await import("./watch/auto.js");
     const { takeRunLock } = await import("./watch/deploys.js");
-    const root = process.cwd();
+    const root = watchRoot();
     if (opts.scheduled) say(`\n═══ nightly run · ${new Date().toLocaleString()}`);
     const { notify } = await import("./schedule.js");
     let chosen: { name: string; file: string }[];
@@ -2095,6 +2227,12 @@ watchCmd
     const projects = listProjects(root);
     try { chosen = pickJourneys(listJourneys(root), which, (j) => projectOfJourney(projects, j.name)?.id ?? ""); }
     catch (e) { if (opts.scheduled) notify("Retake Watch — the nightly run stopped", (e as Error).message.slice(0, 220)); throw e; }
+    // The person's word that the app is a test space, given on the command line: kept for the app, as the window keeps it.
+    if (opts.testSpace && !opts.scheduled) {
+      const { markSpace, originOf } = await import("./watch/spaces.js");
+      const { journeyOrigin } = await import("./watch/deploys.js");
+      for (const j of chosen) { const o = journeyOrigin(root, j); if (o && originOf(o)) markSpace(root, originOf(o)!, true); }
+    }
     // The nightly run waits for a run a new version started, rather than racing it.
     let release = opts.scheduled ? takeRunLock(root) : null;
     for (let i = 0; opts.scheduled && !release && i < 180; i++) { await new Promise((ok) => setTimeout(ok, 10_000)); release = takeRunLock(root); }
@@ -2107,7 +2245,8 @@ watchCmd
       apps = await prepareApps({ root, journeys: chosen, say, starting: (s) => writeProgress(root, s ? { pid: process.pid, startedAt, total: s.total, done: 0, current: null, names: [], starting: s } : null) });
       // A judge, when one is set up, looks at the screens that changed for what Watch spots in the interface.
       const { spotLooker } = await import("./ext/spot-look.js");
-      const { runs } = await runBatch({ root, out: watchOut(root), journeys: chosen, trigger: opts.scheduled ? "nightly" : "hand", scheduled: opts.scheduled, headed: opts.headed, log: say, asked: !opts.scheduled && which !== "all", look: spotLooker().looker, down: apps.down });
+      const { runs, skipped } = await runBatch({ root, out: watchOut(root), journeys: chosen, trigger: opts.scheduled ? "nightly" : "hand", scheduled: opts.scheduled, headed: opts.headed, log: say, asked: !opts.scheduled && which !== "all", look: spotLooker().looker, down: apps.down });
+      if (!opts.scheduled && skipped.some((x) => /not marked as a test space/.test(x.why))) say("  If the person already said this app is a test space (a test environment with made-up data), that is their yes: run it again with --test-space. Never decide it yourself.");
       if (runs.some((r) => r.status === "failed")) process.exitCode = 2;
       else if (runs.some((r) => r.status === "changed")) process.exitCode = 3;
       if (opts.scheduled) {
@@ -2131,7 +2270,7 @@ watchCmd
     const { listProjects } = await import("./watch/projects.js");
     const { rememberStart, projectOrigin } = await import("./watch/app-start.js");
     const { startOffer } = await import("./appserver.js");
-    const root = process.cwd();
+    const root = watchRoot();
     const p = listProjects(root).find((x) => x.id === which);
     if (!p) throw new Error(`no project called ${which} — ${listProjects(root).map((x) => x.id).join(", ") || "none yet"}`);
     const command = opts.command ?? startOffer(opts.dir)?.command;
@@ -2153,12 +2292,12 @@ watchCmd
     const { letLoose, retryBroke, fixAll, describeState, readState } = await import("./ext/vandal.js");
     const { listProjects } = await import("./watch/projects.js");
     const { readWindow } = await import("./ui/guard.js");
-    const root = process.cwd();
+    const root = watchRoot();
     if (opts.link) {
       const { writeThenLoose } = await import("./ext/vandal-link.js");
       let stop = false;
       for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { stop = true; });
-      const l = await writeThenLoose({ root, outRoot: watchOut(root), url: opts.link, ui: process.env.RETAKE_UI || readWindow(root) || false, log: say, stopped: () => stop });
+      const l = await writeThenLoose({ root, outRoot: watchOut(root), url: opts.link, ui: readWindow(root) || process.env.RETAKE_UI || false, log: say, stopped: () => stop });
       const s = l.project ? readState(watchOut(root), l.project) : null;
       if (s) for (const x of describeState(s, watchOut(root))) say(x);
       if (l.phase === "nothing" || l.phase === "failed") process.exitCode = 1;
@@ -2176,7 +2315,7 @@ watchCmd
     }
     let stop = false;
     for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { stop = true; });
-    const s = await (opts.retry ? retryBroke : letLoose)({ root, outRoot: watchOut(root), project, ui: process.env.RETAKE_UI || readWindow(root) || false, log: say, stopped: () => stop });
+    const s = await (opts.retry ? retryBroke : letLoose)({ root, outRoot: watchOut(root), project, ui: readWindow(root) || process.env.RETAKE_UI || false, log: say, stopped: () => stop });
     for (const l of describeState(s, watchOut(root))) say(l);
     if (s.phase === "refused" || s.phase === "failed") process.exitCode = 1;
     else if (s.tally.broke) process.exitCode = 2;
@@ -2190,7 +2329,7 @@ watchCmd
   .action(async (which: string, opts: { next: boolean }) => {
     const { listJourneys, pickJourneys } = await import("./watch/journey-store.js");
     const { tryJourneys } = await import("./watch/journeys.js");
-    const root = process.cwd();
+    const root = watchRoot();
     const [j] = pickJourneys(listJourneys(root), which);
     if (!j) throw new Error(`no journey called ${which}`);
     let first = true, failed = false;
@@ -2225,7 +2364,7 @@ watchCmd
   .action(async (file: string, url: string | undefined) => {
     const { loadPrototype } = await import("./prototype/versions.js");
     const { openPrototype } = await import("./prototype/open.js");
-    const root = process.cwd();
+    const root = watchRoot();
     const p = loadPrototype(path.resolve(file), url);
     const r = await openPrototype({
       root, out: watchOut(root), prototype: p, log: say,
@@ -2242,8 +2381,9 @@ watchCmd
   .description("accept a journey's last run as normal: later runs are compared with it")
   .action(async (name: string) => {
     const { acceptLast, listJourneys, pickJourneys } = await import("./watch/journey-store.js");
-    const [j] = pickJourneys(listJourneys(process.cwd()), name);
-    const r = acceptLast(process.cwd(), j.name);
+    const root = watchRoot();
+    const [j] = pickJourneys(listJourneys(root), name);
+    const r = acceptLast(root, j.name);
     say(`✓ ${j.name}: the run of ${new Date(r.at).toLocaleString()} is now normal.`);
   });
 
@@ -2262,10 +2402,10 @@ watchCmd
   .description("one page to send someone: each journey's replay, its steps, what changed and what failed, in plain words; with --fix, the run before a fix beside the run after")
   .action(async (what: string, opts: { notes: boolean; fix: boolean; before?: string; after?: string; name?: string; title?: string; by?: string; serve: boolean; port: string }) => {
     const { buildWatchShare, watchShareReport } = await import("./watch/share.js");
-    const root = process.cwd();
-    const port = Number(opts.port);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("--port is a port number");
+    const root = watchRoot();
+    if (!Number.isInteger(Number(opts.port)) || Number(opts.port) < 1 || Number(opts.port) > 65535) throw new Error("--port is a port number");
     const outRoot = watchOut(root);
+    const port = await sharePortFor(shareRoot(outRoot), Number(opts.port));
     if (opts.fix || opts.before || opts.after) {
       // One static folder, opened from disk or put on any host; nothing is served unless asked.
       if (opts.title) throw new Error("--title does not go with --fix: the heading is what the two runs show");
@@ -2273,19 +2413,19 @@ watchCmd
       const s = buildFixShare({ root, outRoot, journey: what, before: opts.before, after: opts.after, name: opts.name, by: opts.by, notes: opts.notes });
       for (const l of fixShareReport(s, { notes: opts.notes })) say(l);
       if (opts.serve) {
-        if (await shareServerUp(port)) { say(`· shares are already being served on port ${port}: ${shareUrl(s.name, port)}`); return; }
-        await serveShares(shareRoot(outRoot), port);
-        say(`▶ on this Mac only: ${shareUrl(s.name, port)} — Ctrl-C to stop`);
+        if (await shareServerUp(port, shareRoot(outRoot))) { say(`· shares are already being served on port ${port}: ${shareUrl(s.name, port)}`); return; }
+        const own = await serveSharesHere(outRoot, port);
+        say(`▶ on this Mac only: ${shareUrl(s.name, port)}${own ? ", served on its own: it keeps running after this" : " — Ctrl-C to stop"}`);
       }
       return;
     }
     const s = buildWatchShare({ root, outRoot, what, name: opts.name, title: opts.title, by: opts.by, notes: opts.notes });
     for (const l of watchShareReport(s, shareUrl(s.name, port), port, { notes: opts.notes })) say(l);
     if (opts.serve) {
-      if (await shareServerUp(port)) { say(`· shares are already being served on port ${port}`); return; }
-      await serveShares(shareRoot(outRoot), port);
-      say(`▶ serving ${path.relative(process.cwd(), shareRoot(outRoot))} on http://localhost:${port}/<share>/ — Ctrl-C to stop`);
-    } else if (!(await shareServerUp(port))) say(`  Nothing is serving it yet: retake watch share ${what} --serve${port === SHARE_PORT ? "" : ` --port ${port}`}`);
+      if (await shareServerUp(port, shareRoot(outRoot))) { say(`· shares are already being served on port ${port}`); return; }
+      const own = await serveSharesHere(outRoot, port);
+      say(own ? `▶ serving on http://localhost:${port}/<share>/, on its own: it keeps running after this` : `▶ serving ${path.relative(process.cwd(), shareRoot(outRoot))} on http://localhost:${port}/<share>/ — Ctrl-C to stop`);
+    } else if (!(await shareServerUp(port, shareRoot(outRoot)))) say(`  Nothing is serving it yet: retake watch share ${what} --serve${port === SHARE_PORT ? "" : ` --port ${port}`}`);
   });
 
 watchCmd
@@ -2298,7 +2438,7 @@ watchCmd
     const { listJourneys, pickJourneys } = await import("./watch/journey-store.js");
     const { listProjects, projectOfJourney } = await import("./watch/projects.js");
     const { latestSteps, lookAt, sendAllSpotted, sentAllLine, spotProject, spotReport } = await import("./watch/spotted.js");
-    const root = process.cwd();
+    const root = watchRoot();
     const projects = listProjects(root);
     const chosen = pickJourneys(listJourneys(root), what, (j) => projectOfJourney(projects, j.name)?.id ?? "");
     const names = chosen.map((j) => j.name);
@@ -2337,7 +2477,7 @@ watchCmd
   .action(async (opts: { scheduled: boolean }) => {
     const { checkForDeploys } = await import("./watch/auto.js");
     const { notify } = await import("./schedule.js");
-    const root = process.cwd();
+    const root = watchRoot();
     // By hand, the terminal is where the person is looking: the same sentence, no notification.
     const { spotLooker } = await import("./ext/spot-look.js");
     const results = await checkForDeploys({ root, out: watchOut(root), scheduled: opts.scheduled, log: say, notify: opts.scheduled ? notify : (_t, b) => say(b), look: spotLooker().looker });
@@ -2364,7 +2504,7 @@ watchCmd
     const { parseWatchSchedule, listJourneys } = await import("./watch/journey-store.js");
     const { installSchedule, removeSchedule, readSchedule, scheduleLoaded, describeSchedule } = await import("./schedule.js");
     const { CHECK_EVERY_MIN, scheduleStatusLine, journeysByOrigin, hostOf, observe, advance, readDeploys, writeDeploys } = await import("./watch/deploys.js");
-    const root = process.cwd();
+    const root = watchRoot();
     const want = parseWatchSchedule(every, opts.at);
     const hosts = () => [...journeysByOrigin(root).keys()].map(hostOf);
     const status = () => {
@@ -2403,6 +2543,20 @@ watchCmd
   });
 
 watchCmd
+  .command("new")
+  .argument("<name>", "the journey's name, e.g. create-invoice")
+  .argument("<url>", "the app's address")
+  .description("write watch/<name>.mjs: a journey to start from, every part explained (steps, results, sign-in, what it makes, masks)")
+  .action(async (name: string, url: string) => {
+    const { writeSkeleton } = await import("./watch/skeleton.js");
+    const { withScheme } = await import("./watch/spaces.js");
+    const root = watchRoot();
+    const file = writeSkeleton(root, name, withScheme(url));
+    const n = path.basename(file, ".mjs");
+    say(`✓ ${path.relative(process.cwd(), file) || file}: fill in the steps, then \`retake watch run ${n}\`. Its first passing run is the normal.`);
+  });
+
+watchCmd
   .command("suggest")
   .argument("<url>", "the app's address")
   .option("--plain", "read the pages only, without asking the drafting model", false)
@@ -2411,10 +2565,13 @@ watchCmd
     const { suggest } = await import("./watch/suggest.js");
     const { spaceAnswer, spaceQuestion, hostName, alreadyWatched: alreadyWatchedFn } = await import("./watch/spaces.js");
     const { hasLogin, siteOf } = await import("./logins.js");
-    const root = process.cwd();
+    const root = watchRoot();
     const { suggestion: s, exploration: x } = await suggest(root, url, { model: !opts.plain, log: (l) => process.stderr.write(`  ${l}\n`) });
     if (s.signIn && !hasLogin(siteOf(s.origin))) {
-      say(`This app needs a sign-in. Use a test account: \`retake login ${s.origin}\`, then suggest again to see what is behind it.`);
+      // The person's one step, in the window: the form opens there by itself.
+      const { openSignInForm } = await import("./window-link.js");
+      const f = await openSignInForm(root, s.origin, { area: "watch", why: "Watch needs a test account to see what is behind the sign-in." });
+      say(`This app needs a sign-in. The person saves a test account in the Retake window (${f.link}); then suggest again to see what is behind it. (\`retake login ${s.origin} --wait\` waits until it is saved.)`);
     } else if (x.signInError) say(`The sign-in did not work (${x.signInError}), so only the pages before it were seen.`);
     if (!s.proposals.length) { say(`Nothing worth watching was found at ${hostName(s.origin)} — it may need a sign-in, or be one page.`); return; }
     const alreadyWatchedNow = (p: { title: string }) => alreadyWatchedFn(root, s.origin, p);
@@ -2441,7 +2598,7 @@ watchCmd
   .action(async (url: string, opts: { pick: string; testSpace: boolean; plain: boolean; project?: string }) => {
     const { readSuggestion, suggest, addJourneys, parsePick } = await import("./watch/suggest.js");
     const { markSpace, spaceAnswer, spaceQuestion } = await import("./watch/spaces.js");
-    const root = process.cwd();
+    const root = watchRoot();
     const s = readSuggestion(root, url) ?? (await suggest(root, url, { model: !opts.plain, log: (l) => process.stderr.write(`  ${l}\n`) })).suggestion;
     const pick = parsePick(opts.pick, s.proposals.length);
     if (opts.testSpace) markSpace(root, s.origin, true);
@@ -2481,8 +2638,8 @@ const approveCmd = program
 
 approveCmd
   .command("add")
-  .argument("<item.json>", "{ title, short?, what, look: [..], media: [{ url, width? } | { path }, caption?], ask?: { question, choices }, project?, release? }; media paths are relative to the file")
-  .description("lay out one finished item in Screening: a still is taken of each url, files are copied into the workspace")
+  .argument("<item.json>", "{ title, short?, what, look: [..], media: [{ url, width? } | { run: { url, steps, show? } } | { path }, caption?], ask?: { question, choices }, project?, release? }; media paths are relative to the file")
+  .description("lay out one finished item in Screening: a still is taken of each url, a run is recorded, files are copied into the workspace")
   .action(async (file: string) => {
     const { readNewItem, listItems, isWaiting, whereToSee } = await import("./approve/store.js");
     const { layOut } = await import("./approve/gate.js");
@@ -2546,7 +2703,10 @@ releaseCmd
     const r = reviewRelease(root, { file: notesFile(root, opts.notes), version });
     say(`▶ ${r.version} · Screening before release: ${r.lines} line${r.lines === 1 ? "" : "s"}${r.already.length ? `, ${r.already.length} laid out before` : ""}.`);
     for (const i of r.added) say(`  ○ ${i.title} — ${i.what}`);
-    if (r.added.length) say(`  Each waits for a still: lay it out with to_approve (or retake screening add), giving release "${r.version}" and the title exactly as here.`);
+    if (r.added.length) {
+      say(`  Each waits for a still: lay it out with to_approve (or retake screening add), giving release "${r.version}" and the title exactly as here.`);
+      say(`  The 2–3 lines that change a flow (something a person clicks through) also get a recorded run: { run: { url, steps, show } }, after the stills. Everything else stays a still.`);
+    }
   });
 
 releaseCmd

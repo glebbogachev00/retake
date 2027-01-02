@@ -2,8 +2,9 @@
  *
  * Every surface that shows a person what a run did (the Fix review, Watch's replay, Vandal's ledger) moves
  * the same way, taken from the practice exercises Gleb picked (30 Dec 2026: "I actually prefer this version
- * to what we currently have"). The arrow glides from where it is to what the step touched, settles, presses
- * (it dips and a thin ring opens out), and the control it pressed is outlined a beat after the press begins.
+ * to what we currently have"). The arrow is Gold (picked 1 Jan 2027, src/cursor.ts), the one pointer Retake draws.
+ * It glides from where it is to what the step touched, settles, presses near its lower right so the words stay
+ * readable (it dips and a bold amber ring opens out under it), and the control it pressed is outlined a beat after.
  * Two windows share one arrow until the seam between them, where it splits into one per window. When a value
  * is read, the arrow moves just below or beside it and holds so it can be read. A screen that changes fades
  * its old content out over the new one, ready underneath; nothing around it moves.
@@ -26,12 +27,19 @@
     glide: 650, glideEase: 'cubic-bezier(.3,.7,.2,1)',
     /** How long it rests on the target before pressing. */
     settle: 135,
-    /** The press: the arrow dips to 84% at 35% of the way, anchored at its tip. */
-    press: 340, pressScale: 0.84, pressOrigin: '12% 8%',
-    /** The ring that opens from the tip as it presses: thin, amber, gone in a little over half a second. */
-    ring: 550, ringSize: 32, ringStroke: 2, ringColor: '#dda547', ringFrom: 0.3, ringTo: 1.15, ringOpacity: 0.9,
-    /** The pressed control is outlined this long after the press begins, and the next state follows this long after. */
-    outlineAfter: 245, nextAfter: 145,
+    /** The press: the arrow dips to 86% at 35% of the way, anchored at its tip. */
+    press: 340, pressScale: 0.86, pressAt: 0.35, pressOrigin: '7.1875% 7.1875%',
+    /** Gold's ring (picked 1 Jan 2027, src/cursor.ts): it opens from the tip as the arrow presses, under the arrow, 38 px
+        across with a bold amber edge and a faint ink rim either side so it reads on white and on dark; it opens on an
+        ease-out, stays fully there for 300 ms, and is gone at 640. */
+    ring: 640, ringSize: 38, ringStroke: 4, ringColor: '#e8b04b', ringFrom: 0.3, ringTo: 1.15, ringOpacity: 1, ringHold: 300,
+    ringEase: 'cubic-bezier(.5,1,.89,1)', ringRim: 'rgba(37,39,32,.28)',
+    /** Retake's amber for where to look (the focus brackets, the pressed Refresh pill), kept as it was picked. */
+    lookColor: '#dda547',
+    /** The focus brackets close in on the pressed control once the press ring has faded (the ring's whole 640 ms),
+        so the two never sit on it together (2 Jan: ring, brackets and the change outline stacked on one button at
+        once); the next state, and any change outline, follows once the brackets have locked, a beat later. */
+    outlineAfter: 640, nextAfter: 300,
     /** An arrow coming in for one window: from up and to the left of the target, after a short beat. */
     enter: Object.freeze([-96, -55]), enterHold: 160,
     /** Split Click: one arrow holds, glides to the seam between the windows, splits there, and both go on. */
@@ -66,11 +74,14 @@
     /** Retake's one highlight: four amber corner brackets, like a camera's focus frame, that lock onto what to look
         at: in from this far outside, over this long, on the glide's curve. Corners this long, at most a third of a side. */
     focus: Object.freeze({ from: 8, ms: 160, corner: 12, stroke: 2 }),
-    /** The arrow's width: desktop, at 740 px and below, at 370 px and below. */
-    arrow: Object.freeze({ wide: 26, narrow: 22, phone: 21 }),
+    /** The arrow's box (assets/cursor-arrow.png, Gold, square): desktop, at 740 px and below, at 370 px and below. */
+    arrow: Object.freeze({ wide: 32, narrow: 27, phone: 26 }),
     breakpoints: Object.freeze({ narrow: 740, phone: 370 }),
-    /** Where the tip of assets/cursor-arrow.png is, from its top left corner. */
-    hotspot: Object.freeze([3, 2]),
+    /** Where the tip of assets/cursor-arrow.png is, as shares of its box (2.3 px of 32). */
+    hotspot: Object.freeze([0.071875, 0.071875]),
+    /** Where a press lands on what it presses: near its lower right, a fifth of the way in from its right and bottom
+        edges but at most 12 px, so the tip sits below and beside the words; a side under 24 px at its middle (src/cursor.ts AIM). */
+    aim: Object.freeze({ x: 0.78, y: 0.78, tiny: 24, edge: 8, far: 12 }),
   });
 
   const CANCEL = 'retake-motion:cancel';
@@ -92,32 +103,33 @@
 
   /** The look of the arrows, the ring, the outline and a fading part, from T. */
   function css() {
-    const ring = T.ringSize;
+    const ring = T.ringSize, pc = (f) => `${+(f * 100).toFixed(4)}%`, hold = +((T.ringHold / T.ring) * 100).toFixed(4);
     return `
-.scursor{position:absolute;left:0;top:0;width:${px(T.arrow.wide)};z-index:8;pointer-events:none!important;opacity:0;transform:translate(${px(-T.hotspot[0])},${px(-T.hotspot[1])});transition:opacity ${T.hide}ms ease}
+.scursor{position:absolute;left:0;top:0;width:calc(${px(T.arrow.wide)} * var(--rm-scale,1));z-index:8;pointer-events:none!important;opacity:0;transform:translate(-${pc(T.hotspot[0])},-${pc(T.hotspot[1])});transition:opacity ${T.hide}ms ease}
 .scursor.on{opacity:1;transition:opacity ${T.show}ms ease}
-.scursor img{display:block;width:100%;height:auto;pointer-events:none;filter:drop-shadow(0 1px 1.5px rgba(21,21,18,.2))}
-.scursor .ripple{position:absolute;left:${px(T.hotspot[0])};top:${px(T.hotspot[1])};width:${px(ring)};height:${px(ring)};box-sizing:border-box;border-radius:50%;border:${px(T.ringStroke)} solid ${T.ringColor};transform:translate(-50%,-50%) scale(${T.ringFrom});opacity:0;z-index:-1;pointer-events:none}
-.scursor.click img{animation:rm-down ${T.press}ms ease;transform-origin:${T.pressOrigin}}
-.scursor.click .ripple{animation:rm-ring ${T.ring}ms ease-out}
-@keyframes rm-down{0%,100%{transform:scale(1)}35%{transform:scale(${T.pressScale})}}
-@keyframes rm-ring{0%{opacity:${T.ringOpacity};transform:translate(-50%,-50%) scale(${T.ringFrom})}100%{opacity:0;transform:translate(-50%,-50%) scale(${T.ringTo})}}
+.scursor img{display:block;width:100%;height:auto;pointer-events:none}
+.scursor .ripple{position:absolute;left:${pc(T.hotspot[0])};top:${pc(T.hotspot[1])};width:calc(${px(ring)} * var(--rm-scale,1));height:calc(${px(ring)} * var(--rm-scale,1));box-sizing:border-box;border-radius:50%;border:calc(${px(T.ringStroke)} * var(--rm-scale,1)) solid ${T.ringColor};box-shadow:0 0 0 calc(1px * var(--rm-scale,1)) ${T.ringRim},inset 0 0 0 calc(1px * var(--rm-scale,1)) ${T.ringRim};transform:translate(-50%,-50%) scale(${T.ringFrom});opacity:0;z-index:-1;pointer-events:none;background:none;animation:none}
+.scursor.click img{animation:rm-down ${T.press}ms linear;transform-origin:${T.pressOrigin}}
+.scursor.click .ripple{animation:rm-ring ${T.ring}ms ${T.ringEase},rm-ring-fade ${T.ring}ms linear}
+@keyframes rm-down{0%,100%{transform:scale(1)}${pc(T.pressAt)}{transform:scale(${T.pressScale})}}
+@keyframes rm-ring{0%{transform:translate(-50%,-50%) scale(${T.ringFrom})}100%{transform:translate(-50%,-50%) scale(${T.ringTo})}}
+@keyframes rm-ring-fade{0%,${hold}%{opacity:${T.ringOpacity}}100%{opacity:0}}
 .rm-held .scursor img,.rm-held .scursor .ripple{animation-play-state:paused}
 .acted{position:absolute;pointer-events:none;z-index:4}
-.acted,.rm-focus{--rm-c:${T.ringColor};--rm-k:min(${T.focus.corner}px,34%);--rm-t:${T.focus.stroke}px;pointer-events:none;box-sizing:content-box;border:0!important;border-radius:0;background-image:linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c));background-repeat:no-repeat;background-size:var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k),var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k),var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k),var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k);background-position:0 0,0 0,100% 0,100% 0,100% 100%,100% 100%,0 100%,0 100%;animation:rm-focus ${T.focus.ms}ms ${T.glideEase} backwards}
+.acted,.rm-focus{--rm-c:${T.lookColor};--rm-k:min(${T.focus.corner}px,34%);--rm-t:${T.focus.stroke}px;pointer-events:none;box-sizing:content-box;border:0!important;border-radius:0;background-image:linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c)),linear-gradient(var(--rm-c),var(--rm-c));background-repeat:no-repeat;background-size:var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k),var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k),var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k),var(--rm-k) var(--rm-t),var(--rm-t) var(--rm-k);background-position:0 0,0 0,100% 0,100% 0,100% 100%,100% 100%,0 100%,0 100%;animation:rm-focus ${T.focus.ms}ms ${T.glideEase} backwards}
 .acted.broke,.rm-focus.broke{--rm-c:${T.brokeColor}}
 .rm-focus.small{--rm-k:min(6px,34%);--rm-t:1.5px}${markCss()}
 @keyframes rm-focus{from{margin:-${T.focus.from}px;padding:${T.focus.from}px;opacity:0}to{margin:0;padding:0;opacity:1}}
 .rm-say{position:absolute;z-index:7;display:flex;align-items:center;gap:6px;padding:6px 12px 6px 9px;border-radius:999px;background:rgba(29,28,26,.92);color:#fff;font:600 12.5px/1.2 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 10px rgba(0,0,0,.2);pointer-events:none;transform:translate(-50%,-3px);opacity:0;transition:opacity ${T.say.out}ms ease,transform ${T.say.out}ms ease}
-.rm-say.cue{pointer-events:none}.rm-say.pressed{box-shadow:0 0 0 2px ${T.ringColor},0 0 0 5px rgba(221,165,71,.18),0 2px 10px rgba(0,0,0,.2)}.rm-say.on{opacity:1;transform:translate(-50%,0);transition:opacity ${T.say.in}ms ease,transform ${T.say.in}ms ease}
-.rm-say svg{flex:none;width:14px;height:14px;color:${T.ringColor}}.rm-say span{overflow:hidden;text-overflow:ellipsis}
+.rm-say.cue{pointer-events:none}.rm-say.pressed{box-shadow:0 0 0 2px ${T.lookColor},0 0 0 5px rgba(221,165,71,.18),0 2px 10px rgba(0,0,0,.2)}.rm-say.on{opacity:1;transform:translate(-50%,0);transition:opacity ${T.say.in}ms ease,transform ${T.say.in}ms ease}
+.rm-say svg{flex:none;width:14px;height:14px;color:${T.lookColor}}.rm-say span{overflow:hidden;text-overflow:ellipsis}
 .rm-dip{position:absolute;z-index:6;background:${T.dipShade};pointer-events:none}
 .rm-typed{position:absolute;z-index:5;box-sizing:border-box;display:flex;align-items:center;padding:0 7px;overflow:hidden;white-space:pre;background:#fff;color:#1D1C1A;border-radius:4px;font:500 13px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;pointer-events:none}
 .rm-typed b{display:inline-block;width:1.5px;height:1.05em;margin-left:1px;background:#1D1C1A;font-weight:inherit}
 .rm-host{position:relative}
 .rm-fadeout{position:absolute!important;left:0;right:0;top:0;z-index:5;margin:0!important;overflow:hidden;pointer-events:none!important}
-@media(max-width:${px(T.breakpoints.narrow)}){.scursor{width:${px(T.arrow.narrow)}}}
-@media(max-width:${px(T.breakpoints.phone)}){.scursor{width:${px(T.arrow.phone)}}}
+@media(max-width:${px(T.breakpoints.narrow)}){.scursor{width:calc(${px(T.arrow.narrow)} * var(--rm-scale,1))}}
+@media(max-width:${px(T.breakpoints.phone)}){.scursor{width:calc(${px(T.arrow.phone)} * var(--rm-scale,1))}}
 @media(prefers-reduced-motion:reduce){.acted,.rm-focus{animation:none!important}.rm-say,.rm-say.on{transition:none!important}.rm-dip{display:none}.scursor,.scursor.on{transition:none!important}.scursor img,.scursor .ripple{animation:none!important}.scursor .ripple{opacity:0!important}}
 `;
   }
@@ -136,7 +148,14 @@
     try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
   }
 
-  const api = { T, CANCEL, css, install, reduced, markStyle, placeMark, stage, ghost, swap, rectIn, glyph, arrow: '/cursor-arrow.png' };
+  /** Where a press lands on a box { left, top, width, height } (T.aim): near its lower right, inside, clear of the edge. */
+  function aim(b) {
+    const A = T.aim, axis = (s, f) => (s < A.tiny ? 0.5 : (s - Math.min(A.far, Math.max(Math.min(A.edge, s * 0.25), s * (1 - f)))) / s);
+    const tiny = b.width < A.tiny && b.height < A.tiny;
+    return { left: b.left + (tiny ? 0.5 : axis(b.width, A.x)) * b.width, top: b.top + (tiny ? 0.5 : axis(b.height, A.y)) * b.height };
+  }
+
+  const api = { T, CANCEL, css, install, reduced, markStyle, placeMark, stage, ghost, swap, rectIn, glyph, aim, arrow: '/cursor-arrow.png' };
 
   /** The small drawings beside what a step did: a reload, a new page, back, a new tab (24 × 24, stroked). */
   const GLYPH = { reload: 'M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7', nav: 'M5 12h14M13 6l6 6-6 6', back: 'M19 12H5M11 6l-6 6 6 6', tab: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5' };
@@ -144,7 +163,7 @@
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (GLYPH[kind] || GLYPH.nav) + '"/></svg>';
   }
 
-  /** One arrow: the drawn arrow (assets/cursor-arrow.png) and its press ring. */
+  /** One arrow: Gold (assets/cursor-arrow.png) and its press ring. */
   function arrowEl(doc, id) {
     const c = doc.createElement('span');
     c.className = 'scursor';
@@ -274,6 +293,8 @@
   /**
    * Arrows over one layer (a positioned element the pictures sit in), and the clock they move on.
    * `o.single`: the one arrow that comes in (made if not given); `o.sides`: one arrow per window, for Split Click.
+   * Over a picture shown smaller than the page it is of, the layer's `--rm-scale` (that scale) draws the arrow and its ring
+   * at the same scale, so the arrow is the size it is on the page, as the footage's own drawn arrow is.
    * Points are { left, top } in the layer's pixels, where the tip goes.
    */
   function stage(layer, o) {
@@ -513,9 +534,8 @@
         o = o || {};
         ensure(t);
         const cues = wins.map((w) => { const e = pill({ box: w.box, kind: 'reload', words: 'Refresh' }); e.classList.add('cue'); void e.offsetWidth; e.classList.add('on'); return e; });
-        const centre = (e) => { const r = rectIn(layer, e); return { left: r.left + r.width / 2, top: r.top + r.height / 2 }; };
-        // Outlined a beat after the press begins, as any pressed control is.
-        await S.press(wins.map((w, i) => ({ side: w.side, at: centre(cues[i]) })), t, { seam: o.seam, outline: () => cues.forEach((e) => e.classList.add('pressed')) });
+        // Pressed near its lower right, as every press is, so "Refresh" stays readable; outlined a beat after.
+        await S.press(wins.map((w, i) => ({ side: w.side, at: aim(rectIn(layer, cues[i])) })), t, { seam: o.seam, outline: () => cues.forEach((e) => e.classList.add('pressed')) });
         // `quiet`: only the press, where the reloaded page is shown later on a picture of its own (`arrived`).
         if (o.quiet) return;
         if (o.swap) await o.swap();

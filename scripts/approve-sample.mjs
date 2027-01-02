@@ -7,7 +7,8 @@
  *
  * It shows what the gate does: stills Retake takes itself from an address (no recording), one item that changes
  * something kept the day before (the kept still beside the new one), a Larkspur release's lines screened before it
- * ships, two apps grouped, an agent's page shown as its still, and one video (where the change is motion).
+ * ships, two apps grouped, an agent's page shown as its still, and one recorded run (the room filter, a change a
+ * person clicks through: Retake records it itself, after the item's still).
  * The first-time looks here are written by this script (RETAKE_MODEL=none: no model is asked); two items carry a
  * made-up reading so the page shows what one looks like.
  *
@@ -20,10 +21,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import http from "node:http";
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
-import ffmpeg from "ffmpeg-static";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT || 4473);
@@ -68,27 +67,6 @@ button{width:100%;padding:13px;border:0;border-radius:10px;background:#3f7d3a;co
 });
 await new Promise((ok) => appServer.listen(APPS, "127.0.0.1", ok));
 const base = `http://127.0.0.1:${APPS}`;
-
-// Real media from the made-up app: a short video of the room filter, and pictures at a laptop's and a phone's width.
-say("▶ Recording Larkspur's room filter, the one change here that moves…");
-const browser = await chromium.launch({ headless: true });
-try {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, recordVideo: { dir: media, size: { width: 1280, height: 800 } } });
-  const page = await ctx.newPage();
-  await page.goto(`${base}/rooms`);
-  await page.waitForSelector(".room");
-  await page.waitForTimeout(900);
-  await page.click(".chip[data-min='6']");
-  await page.waitForTimeout(1600);
-  const video = page.video();
-  await ctx.close();
-  // The recording starts on a blank page: the first moment is cut, and it becomes an mp4 as most videos are.
-  const raw = await video.path();
-  const cut = spawnSync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-ss", "0.9", "-i", raw, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", path.join(media, "rooms-filter.mp4")]);
-  if (cut.status !== 0) fs.renameSync(raw, path.join(media, "rooms-filter.mp4").replace(/mp4$/, "webm"));
-} finally {
-  await browser.close();
-}
 
 // A page an agent made: a screen that is not built into the app yet, shown as it would look.
 fs.mkdirSync(path.join(media, "empty-rooms"), { recursive: true });
@@ -150,8 +128,11 @@ const ids = {};
 ids.filter = await add({
   title: "Rooms: filter by size", short: "Room filter",
   what: "Rooms has a row of chips for how many people a room seats, and picking one leaves only the rooms that fit.",
-  look: ["Press 6+ in the video: five rooms are left."],
-  media: [{ path: fs.existsSync(path.join(media, "rooms-filter.mp4")) ? "made/rooms-filter.mp4" : "made/rooms-filter.webm", caption: "Rooms on a laptop, picking 6+" }],
+  look: ["At the end, Retake outlines the changed list in green; the count at its top right says 5 rooms."],
+  media: [
+    { url: `${base}/rooms`, width: 1440 },
+    { run: { url: `${base}/rooms`, steps: [{ action: "wait", ms: 700 }, { action: "click", selector: ".chip[data-min='6']" }, { action: "waitFor", selector: "#count:has-text('5 rooms')" }], show: "#list" }, caption: "pressing the 6+ size button shows only the 5 rooms that seat 6 or more" },
+  ],
   project: "Larkspur",
 });
 ids.today = await add({

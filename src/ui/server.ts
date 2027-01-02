@@ -21,9 +21,11 @@
  *   GET  /api/take/:name            outputs/<name>/take.json (+ proof-log text)
  *   GET  /out/:name/<file>          artifacts (mp4/gif/png/md)
  */
-import "../browser-home.js";
+import { FETCH_STOPPED, ONE_MORE_DOWNLOAD, browserPart, fetchProgress, stopFetch } from "../browser-home.js";
+import { plainError } from "../plain-error.js";
+const RAW_ERROR = /net::ERR_|\b(?:page|locator|frame)\.\w+: |Timeout \d+ms exceeded|strict mode violation|ECONNREFUSED|ENOTFOUND/;
 import "../self-repair.js";
-import { hasLogin, loginStoreName, saveLogin, siteOf } from "../logins.js";
+import { hasLogin, loginStoreWords, saveLogin, siteOf } from "../logins.js";
 import { openHandSignIn, sessionAgeHours, sessionPathFor, type HandSignIn } from "../signin.js";
 import http from "node:http";
 import fs from "node:fs";
@@ -37,7 +39,7 @@ import { PRESETS } from "../presets.js";
 import { draftManifest, loadDotenv, pickProvider, proposeEdits, providerStatus, scout, suggestIdeas, type Scout } from "../describe.js";
 import { applyEdits, receiptsFor } from "../edits.js";
 import { dryRun } from "../dryrun.js";
-import { startOperator, getSession, addPending, answerPending, markDone, stopSession, liveSessions } from "../operator/run.js";
+import { startOperator, getSession, addPending, answerPending, markDone, stopSession, liveSessions, signedInSoon } from "../operator/run.js";
 import { ffmpegBin, gifskiBin, makeGif } from "../render.js";
 import { restorePrevious, type Take } from "../record.js";
 import { digest } from "../digest.js";
@@ -59,6 +61,7 @@ import { STYLES, VOICES, RoutineSchema, environmentFor, readRoutines, rememberNa
 import { loadEnvSpec } from "../recording-env.js";
 import { describeSchedule, readSchedule, scheduleLoaded } from "../schedule.js";
 import { synthesize, voiceCachePath, LOCAL_VOICE, localModelReady } from "../voice.js";
+import { SAMPLE_NAMES, SampleError, sampleOffline, voiceSample as fetchSample, type SampleName } from "../voice-samples.js";
 import type { watchRoutes } from "./watch-routes.js";
 import { prototypeRoutes } from "./prototype-tab.js";
 import { approveRoutes } from "./approve-routes.js";
@@ -92,6 +95,8 @@ type Run = { proc: ChildProcess | null; lines: string[]; done: boolean; code: nu
 
 /** Push a line / stage into a run and to everyone streaming it. */
 function emit(run: Run, line: string) {
+  // A browser's own error in a run's line is said in plain words (src/plain-error.ts); the proof log keeps it raw.
+  if (RAW_ERROR.test(line)) { const k = line.indexOf(" — "); line = k > 0 ? line.slice(0, k + 3) + plainError(line.slice(k + 3)) : line.replace(/^(✗\s*)?(.*)$/, (_m, x: string | undefined, rest: string) => (x ?? "") + plainError(rest)); }
   run.lines.push(line);
   for (const res of run.listeners) res.write(`data: ${JSON.stringify(line)}\n\n`);
 }
@@ -446,7 +451,7 @@ function unreachable(url: string, e: Error): string {
   }
   if (/ERR_NAME_NOT_RESOLVED|ENOTFOUND/.test(m)) return `Could not find ${new URL(url).host}. Check the address.`;
   if (/Timeout/.test(m)) return `${url} did not finish loading in time. Is it up?`;
-  return m.split("\n")[0];
+  return plainError(m);
 }
 
 /** Native folder selection for the local UI. Browsers intentionally hide an
@@ -497,10 +502,12 @@ type SecretRequest = { id: string; names: string[]; why: string; filled: boolean
 /** A demo needs to be signed in to a site. Answered once per site: a saved
     login (Keychain), or a session kept after signing in by hand. */
 /** A sign-in asked for. `asker` is who asked: the window itself (a form the person opened), or an
-    agent, which is waiting on the person — Watch's "Needs you", and the one Mac notification. */
-type LoginRequest = { id: string; url: string; site: string; why: string; filled: false | "login" | "session"; at: number; asker: "agent" | "window" };
+    agent, which is waiting on the person — Watch's "Needs you", and the one Mac notification. `area` is what
+    waits on it, a test (watch) or a demo (demos), when the asker said: after Save the window goes where its
+    progress shows. */
+type LoginRequest = { id: string; url: string; site: string; why: string; filled: false | "login" | "session"; at: number; asker: "agent" | "window"; area?: "watch" | "demos" };
 const loginRequests = new Map<string, LoginRequest>();
-const openLoginRequests = () => [...loginRequests.values()].filter((r) => !r.filled).map(({ id, url, site, why, at, asker }) => ({ id, url, site, why, at, asker, store: loginStoreName() }));
+const openLoginRequests = () => [...loginRequests.values()].filter((r) => !r.filled).map(({ id, url, site, why, at, asker, area }) => ({ id, url, site, why, at, asker, ...(area ? { area } : {}), store: loginStoreWords() }));
 /** "Needs you" reaches the person even with the window behind others: one notification per ask.
     Never from a test run, nor with RETAKE_NO_NOTIFY set. */
 function notifyNeedsYou(site: string): void {
@@ -552,7 +559,7 @@ export function serve(port: number) {
       server.close();
       server.closeAllConnections();
       const cli = entry("cli");
-      successor = spawn(cli.command, [...cli.args, "ui", "--port", String(port)], { stdio: "inherit", cwd: process.cwd(), env: process.env });
+      successor = spawn(cli.command, [...cli.args, "ui", "--port", String(port), "--foreground"], { stdio: "inherit", cwd: process.cwd(), env: process.env });
       successor.on("exit", (code) => process.exit(code ?? 0));
     },
   });
@@ -733,8 +740,10 @@ export function serve(port: number) {
       }
       const voiceSample = /^\/voice-samples\/(edge|aiden|kokoro)\.mp4$/.exec(p);
       if (voiceSample && (req.method === "GET" || req.method === "HEAD")) {
-        const f = path.join(PKG_ROOT, "assets", "voice-samples", `${voiceSample[1]}.mp4`);
-        if (!fs.existsSync(f)) return json(res, 404, { error: "voice sample not found" });
+        // Not in the package: the first press fetches it from the website, checked, and keeps it.
+        let f: string;
+        try { f = await fetchSample(voiceSample[1] as SampleName); }
+        catch (e) { return json(res, 503, { error: e instanceof SampleError ? e.message : sampleOffline(SAMPLE_NAMES[voiceSample[1] as SampleName]) }); }
         res.writeHead(200, { "content-type": "video/mp4", "content-length": fs.statSync(f).size, "cache-control": "public, max-age=86400" });
         if (req.method === "HEAD") return res.end();
         return stream(f, res);
@@ -787,7 +796,8 @@ export function serve(port: number) {
         return res.end(fs.existsSync(f) ? fs.readFileSync(f) : "");
       }
       if (p === "/favicon.svg") {
-        const f = path.join(PKG_ROOT, "assets", "logo.svg");
+        // The tab icon, not the app icon: no tile, following the browser's theme (brand.ts FAVICON_SVG).
+        const f = path.join(PKG_ROOT, "assets", "favicon.svg");
         res.writeHead(200, { "content-type": "image/svg+xml", "cache-control": "max-age=86400" });
         return res.end(fs.readFileSync(f));
       }
@@ -902,10 +912,12 @@ export function serve(port: number) {
         const id = voiceId(voice);
         // A local voice is never downloaded just to be previewed (and Aiden is
         // ~30s to speak even when present, which would hold this whole window
-        // up): play the sample that ships with Retake instead.
+        // up): play its recorded sample instead, fetched from the website the first time.
         if (LOCAL_VOICE.test(id) && (id.startsWith("qwen:") || !localModelReady(id))) {
-          const f = path.join(PKG_ROOT, "assets", "voice-samples", id.startsWith("qwen:") ? "aiden.mp4" : "kokoro.mp4");
-          if (!fs.existsSync(f)) return json(res, 404, { error: "no sample for this voice yet" });
+          let f: string;
+          const which: SampleName = id.startsWith("qwen:") ? "aiden" : "kokoro";
+          try { f = await fetchSample(which); }
+          catch (e) { return json(res, 503, { error: e instanceof SampleError ? e.message : sampleOffline(SAMPLE_NAMES[which]) }); }
           res.writeHead(200, { "content-type": "video/mp4", "content-length": fs.statSync(f).size, "cache-control": "no-store" });
           return stream(f, res);
         }
@@ -1116,19 +1128,28 @@ export function serve(port: number) {
 
       // ---------- logins: one per site, saved in the Keychain or kept as a session ----------
       if (p === "/api/logins/request" && req.method === "POST") {
-        const b = JSON.parse(await readBody(req)) as { url?: string; why?: string; asker?: string };
+        const b = JSON.parse(await readBody(req)) as { url?: string; why?: string; asker?: string; area?: string };
         let url: URL;
         try { url = new URL(String(b.url ?? "")); if (!/^https?:$/.test(url.protocol)) throw new Error(); } catch { return json(res, 400, { error: "url must be an http(s) address" }); }
         const site = siteOf(url.href);
         const dup = [...loginRequests.values()].find((x) => !x.filled && x.site === site);
         if (dup) return json(res, 200, { id: dup.id });
-        const r: LoginRequest = { id: "l" + Date.now().toString(36), url: url.href, site, why: String(b.why ?? "").slice(0, 300), filled: false, at: Date.now(), asker: b.asker === "window" ? "window" : "agent" };
+        const r: LoginRequest = { id: "l" + Date.now().toString(36), url: url.href, site, why: String(b.why ?? "").slice(0, 300), filled: false, at: Date.now(), asker: b.asker === "window" ? "window" : "agent", ...(b.area === "watch" || b.area === "demos" ? { area: b.area } : {}) };
         loginRequests.set(r.id, r);
         if (r.asker === "agent") notifyNeedsYou(site);
         for (const w of activityWatchers) w({ type: "login", data: openLoginRequests().find((x) => x.id === r.id) });
         return json(res, 200, { id: r.id });
       }
       if (p === "/api/logins/pending" && req.method === "GET") return json(res, 200, openLoginRequests());
+      // A window the person uses needs the full browser, which is fetched the first time one opens:
+      // the window asks first, so it can say so while it waits instead of sitting on "Opening a browser".
+      if (p === "/api/browser" && req.method === "GET") {
+        const ready = !!browserPart("full");
+        // How far the download is, while one goes on (whichever process fetches it): the line shows it, with Cancel.
+        return json(res, 200, { ready, note: ready ? null : ONE_MORE_DOWNLOAD, progress: ready ? null : fetchProgress("full") });
+      }
+      // Cancel, beside the line: the download stops cleanly and starts again the next time a window opens.
+      if (p === "/api/browser/stop" && req.method === "POST") return json(res, 200, { stopped: stopFetch("full"), said: FETCH_STOPPED });
       const mlog = /^\/api\/logins\/(l[a-z0-9]+)(?:\/(save|by-hand|keep|cancel))?$/.exec(p);
       if (mlog) {
         const r = loginRequests.get(mlog[1]);
@@ -1149,12 +1170,12 @@ export function serve(port: number) {
           try { saveLogin(r.site, { user: str(b.user), password: str(b.password), totp: str(b.totp) || undefined }); }
           catch (e) { return json(res, 500, { error: String((e as Error).message ?? e) }); }
           done("login");
-          return json(res, 200, { ok: true, where: loginStoreName() });
+          return json(res, 200, { ok: true, where: loginStoreWords() });
         }
         if (mlog[2] === "by-hand") {
           if (!handSignIns.has(r.id)) {
             try { handSignIns.set(r.id, await openHandSignIn(r.url, sessionPathFor(ROOT, r.url))); }
-            catch (e) { return json(res, 500, { error: `could not open a browser: ${String((e as Error).message ?? e)}` }); }
+            catch (e) { return json(res, 500, { error: String((e as Error).message ?? e) }); }
           }
           return json(res, 200, { ok: true });
         }
@@ -1244,6 +1265,8 @@ export function serve(port: number) {
         const prov = pickProvider();
         const which = prov?.name === "codex" ? "codex" : prov?.name === "claude-code" ? "claude-code" : null;
         if (!which) return json(res, 400, { error: "The operator needs Claude Code or Codex (Settings). With another model, use “Take it from here” — same result, fixed steps." });
+        // Not signed in: said now, as the sign-in it needs, rather than after the window has said the draft is being made.
+        if (!(await signedInSoon(which))) return json(res, 200, { signIn: which });
         const ui = `http://localhost:${(req.socket.localPort as number) || 4310}`;
         const project = b.project ? b.project.replace(/^~/, os.homedir()).trim() : undefined;
         const app = typeof b.app === "string" && /^[\w .&'()-]{1,80}$/.test(b.app.trim()) ? b.app.trim() : undefined;

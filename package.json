@@ -1,6 +1,6 @@
 {
   "name": "retake-demos",
-  "version": "0.24.0",
+  "version": "0.24.1",
   "description": "Video recording for your coding agent: demos of your app, and testing you can watch. Tell your agent what to show or what to check; it records it, you review the take.",
   "keywords": [
     "demo",
@@ -31,9 +31,9 @@
     "dist",
     "skill",
     "assets/logo.svg",
+    "assets/favicon.svg",
     "assets/icon-192.png",
     "assets/icon-512.png",
-    "assets/voice-samples",
     "assets/cursor-arrow.png",
     "assets/north-stars",
     ".env.example",
@@ -56,6 +56,7 @@
     "prepublishOnly": "npm run build && node dist/cli.js release status --gate && npm run typecheck && npm test",
     "retake": "tsx src/cli.ts",
     "ui": "tsx src/cli.ts ui",
+    "guide": "tsx scripts/guide.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "tsx --test --test-concurrency=3 test/*.test.ts",
     "site:dev": "node scripts/serve-landing.mjs",

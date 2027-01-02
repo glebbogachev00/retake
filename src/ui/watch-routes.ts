@@ -70,7 +70,7 @@ import {
   appendFlag, isSpeed, queueStatus, readFlagsIn, readMeta, readSteps, requestTimelines, runFix, safeId, stepAt, unsent, updateFlag, writeFlagsIn,
   writeFixRequest, writeReport, type FlagRecord, type RequestTimeline, type Speed,
 } from "../watch/session.js";
-import { acceptLast, baselineDir, emptyScreen, journeyNameOk, journeyStates, landedShot, listJourneys, momentOf, problemOf, readBaseline, readLast, readSnapshots, shortDate, summaryLine, TRIED_BY_HAND, TRIED_BY_RETAKE, TRIED_RE, whenWord, type RunRecord } from "../watch/journey-store.js";
+import { acceptLast, baselineDir, emptyScreen, journeyNameOk, journeyStates, landedShot, listJourneys, momentOf, plainWords, problemOf, readBaseline, readLast, readSnapshots, shortDate, summaryLine, TRIED_BY_HAND, TRIED_BY_RETAKE, TRIED_RE, whenWord, type RunRecord } from "../watch/journey-store.js";
 import { describeChange, maskEmails, shownStep } from "../watch/compare.js";
 import { groupName, siteName as siteNameOf } from "../watch/names.js";
 import { listProjects, projectFolder, projectForSite, projectOfJourney } from "../watch/projects.js";
@@ -80,7 +80,7 @@ import { fixOf } from "../watch/share.js";
 import type { Snapshot } from "../watch/compare.js";
 import { aboutTime, chapterOf, checkedLine, declaredChapters, nextTryName, readsFirst, runOrder, videoSeconds, watchSeconds } from "../watch/run.js";
 import { readSchedule } from "../schedule.js";
-import { changedBoxes, tellStory } from "../watch/story.js";
+import { changedBoxes, fewMarks, tellStory } from "../watch/story.js";
 import { waitingCount } from "./approve-routes.js";
 import { KIND_WORDS, NOTHING, cropOf, dismiss, homeSession, markedCrop, readSpotState, requestNote, sendAllSpotted, sentAllLine, spotProjectCached, spottedLine, writeSpotState, type Finding } from "../watch/spotted.js";
 import { groupByApp, nightlyOnlyLine, outcomeWords, ranLine, readLastRun, readProgress } from "../watch/deploys.js";
@@ -91,6 +91,8 @@ import { adoptStart, projectOrigin, readAttempt, readStart, rememberStart, start
 import { startOffer } from "../appserver.js";
 import { foldCalls, readCalls } from "../activity-log.js";
 import { getItem, mediaPath } from "../approve/store.js";
+import { plainError } from "../plain-error.js";
+import { ONE_MORE_DOWNLOAD, browserPart, fetchProgress } from "../browser-home.js";
 
 /** Vandal's last run in a project, read off disk (its own module is a plug-in this one does not load). */
 const vandalRootOf = (out: string, project: string) => path.join(out, "vandal", project);
@@ -256,7 +258,7 @@ function markOf(last: RunRecord | null, baseline: Baseline | null): Mark | null 
     const st = c ? steps.find((x) => x.n === c.n) : undefined;
     if (!c || !st) return null;
     const after = snaps.find((x) => x.n === c.n && x.shot === c.after) ?? snaps.find((x) => x.n === c.n);
-    return { n: c.n, t: st.t, tEnd: st.tEnd, kind: "chg", words: full(describeChange(c)), boxes: changedBoxes(after, c).slice(0, 3), lines: linesOf(after) };
+    return { n: c.n, t: st.t, tEnd: st.tEnd, kind: "chg", words: full(describeChange(c)), boxes: fewMarks(changedBoxes(after, c)).boxes, lines: linesOf(after) };
   }
   const f = steps.find((x) => x.result === "fail");
   if (!f) return null;
@@ -284,7 +286,7 @@ function markOf(last: RunRecord | null, baseline: Baseline | null): Mark | null 
     });
     if (best >= 0) about = [boxOf(after, best)!];
   }
-  return { n: f.n, t: f.t, tEnd: f.tEnd, kind: "fail", words: full(p.broke || "It broke here."), boxes: gone.length ? gone : about, lines: linesOf(after) };
+  return { n: f.n, t: f.t, tEnd: f.tEnd, kind: "fail", words: full(p.broke || "It broke here."), boxes: fewMarks(gone.length ? gone : about).boxes, lines: linesOf(after) };
 }
 
 /** A picture's size, read from its header: PNG or JPEG. */
@@ -308,14 +310,19 @@ function picSize(file: string): { width: number; height: number } | null {
 }
 type Box = { x: number; y: number; width: number; height: number };
 /** A row's picture: a real frame from the run, and the frames nearest it to fall back on if it will not load. */
-export type Pic = { src: string; width: number; height: number; boxes: Box[]; mark: "fail" | "changed" | null; alts?: string[] };
+export type Pic = { src: string; width: number; height: number; boxes: Box[]; mark: "fail" | "changed" | null; alts?: string[];
+  /** Changes on it left unmarked, past the one or two drawn (fewMarks). */
+  more?: number };
 const frameOk = (dir: string, rel: string | null | undefined): rel is string => !!rel && !rel.startsWith(".") && /^(?:shots\/|snapshots\/)?[A-Za-z0-9._-]+$/.test(rel) && fs.existsSync(path.join(dir, rel));
 /** The frames of a session that exist, nearest to step `n` first (an earlier one before a later one at the same distance). */
 function nearestFrames(dir: string, steps: { n: number; screenshot: string | null }[], n: number): string[] {
   return steps.filter((s) => frameOk(dir, s.screenshot)).sort((a, b) => Math.abs(a.n - n) - Math.abs(b.n - n) || a.n - b.n).map((s) => s.screenshot!);
 }
-const picOf = (dir: string, id: string, rel: string, rest: string[], boxes: Box[], mark: Pic["mark"]): Pic => ({
-  src: `/watch-files/${id}/${rel}`, ...(picSize(path.join(dir, rel)) ?? { width: 1280, height: 800 }), boxes, mark,
+const picOf = (dir: string, id: string, rel: string, rest: string[], boxes0: Box[], mark: Pic["mark"]): Pic => ({
+  // One outline round what overlaps, the one or two that matter, never a stack (fewMarks).
+  // (up to four here; the window draws at most two, merged again at the size it shows them)
+  ...(() => { const f = fewMarks(boxes0, 4); return { boxes: f.boxes, ...(f.more ? { more: f.more } : {}) }; })(),
+  src: `/watch-files/${id}/${rel}`, ...(picSize(path.join(dir, rel)) ?? { width: 1280, height: 800 }), mark,
   alts: rest.filter((r) => r !== rel).slice(0, 3).map((r) => `/watch-files/${id}/${r}`),
 });
 /** A real frame of a session: the step that failed, else where the test landed (its last step's screen
@@ -533,7 +540,9 @@ export function watchRoutes(deps: WatchDeps) {
       const firstRun = r.status === "unchanged" && !!last?.firstRun;
       // It failed before and passes again: since when.
       const fixed = r.status === "unchanged" || r.status === "changed" ? fixedOf(deps.root, n) : null;
-      return { name: n, title: r.title, short: shortOf(n), status: r.status, session: has ? last!.session : null, seconds: has ? Math.round(watchSeconds(last!.dir)) : 0, length: has ? Math.round(videoSeconds(last!.dir)) : 0, chapter: chapters.get(n) ?? null, reason, tryNext,
+      return { name: n, title: r.title, short: shortOf(n), status: r.status, session: has ? last!.session : null, // How long it took: one measurement, its recording's length, read by every number the window shows for it
+        // (its card, its row, "Took" on the run's plate, the time left in a run going now).
+        seconds: has ? Math.round(videoSeconds(last!.dir)) : 0, chapter: chapters.get(n) ?? null, reason, tryNext,
         at: has ? meta?.startedAt ?? last!.at : null, steps: steps.length, of, failAt, pic: has && r.status !== "skipped" ? journeyPic(last) : null,
         video, moment: video && momentMs != null ? Math.max(0, momentMs / 1000 - 1) : null, about, firstRun,
         mark: has && r.status !== "skipped" ? markOf(last, baseOf.get(n) ?? null) : null,
@@ -563,10 +572,13 @@ export function watchRoutes(deps: WatchDeps) {
     if (outage) for (const x of run) if (outage.names.includes(x.name)) {
       const good = readRuns(deps.root, x.name).filter((r) => r.status !== "failed" && r.dir && fs.existsSync(path.join(r.dir, "journey.json"))).at(-1);
       const rec = good ? readJsonFile<RunRecord>(path.join(good.dir, "journey.json")) : null;
-      (x as typeof x & { lastGood?: Pic | null }).lastGood = rec ? journeyPic(rec) : null;
+      // Nothing was compared this time, so nothing is marked on it: the picture only, dimmed.
+      const pic = rec ? journeyPic(rec) : null;
+      (x as typeof x & { lastGood?: Pic | null }).lastGood = pic ? { ...pic, boxes: [], mark: null, more: undefined } : null;
     }
     const order = run.map((x) => ({ name: x.name, href: x.status === "failed" || x.status === "changed" ? `/watch/j/${x.name}` : x.session ? `/watch/${x.session}` : `/watch/j/${x.name}`, loud: x.status === "failed" || x.status === "changed" }));
-    const seconds = run.reduce((a, x) => a + x.seconds, 0);
+    // How long the run takes to watch: each test's recording and the hold at each step's end ("About 2 minutes").
+    const seconds = Math.round(runNames.reduce((a, n) => { const d = lastOf.get(n)?.dir; return a + (d && fs.existsSync(path.join(d, "session.json")) ? watchSeconds(d) : 0); }, 0));
     // What happened, in one sentence; and one close-up of a difference, when one can be shown.
     const story = tellStory(rows.map((r) => ({ name: r.name, title: shortOf(r.name), status: r.status, last: lastOf.get(r.name) ?? null, baseline: baseOf.get(r.name) ?? null })),
       { root: deps.root, sessionDir: (r) => r.last?.dir && fs.existsSync(r.last.dir) ? r.last.dir : null, only });
@@ -746,11 +758,14 @@ export function watchRoutes(deps: WatchDeps) {
     const isLive = alive(l) && !meta?.endedAt;
     return {
       id, dir, title: meta?.title ?? l?.title ?? id, startedAt: meta?.startedAt ?? null, endedAt: meta?.endedAt ?? null,
-      video: meta?.video ?? null, problem: meta?.problem ? maskEmails(meta.problem) : null,
+      video: meta?.video ?? null, problem: meta?.problem ? maskEmails(plainError(meta.problem)) : null,
       live: isLive, speed, waiting: !!l?.waiting, hold: !!l?.hold, next: l?.next ?? 0,
       scenario: l?.scenario ?? null, url: l?.url ?? "",
       // What each step did, expected and saw, as shown: e-mail addresses replaced.
-      steps: steps.map(shownStep), flags,
+      // A failure in the words a person reads; the tool's own words stay in the session's files for agents.
+      steps: steps.map((s) => shownStep(s.result === "fail" && s.note ? { ...s, note: plainWords(s.note) } : s)), flags,
+      // The normal's steps this run never reached, because one before them failed.
+      notRun: (meta?.notRun ?? []).map((s) => ({ n: s.n, intent: maskEmails(s.intent) })),
       fix: { pending: pf ? { sendAt: pf.sendAt, notes: pf.notes } : null, last: lastFix.get(id) ?? null },
       now: Date.now(),
     };
@@ -1043,7 +1058,9 @@ export function watchRoutes(deps: WatchDeps) {
       // nothing to press or type was done by Retake, and is never said to be done by them.
       const saved = list().filter((x) => Date.parse(x.startedAt) >= tryingSince - 1000 && !!x.endedAt && TRIED_RE.test(x.title));
       const byRetake = (n: string) => { const s = saved.find((x) => x.journey === n || x.title.replace(TRIED_RE, "") === titleOf(n)); return s ? s.title.endsWith(TRIED_BY_RETAKE) : null; };
-      return json(res, 200, { open, now: open && tryingNow ? { name: tryingNow, title: titleOf(tryingNow), step } : null, tried: tried.map((n) => ({ name: n, title: titleOf(n), byRetake: open ? null : byRetake(n) })) });
+      // The first window a person tries a test in waits on one download: the line says so meanwhile.
+      const fetching = open && !browserPart("full") ? ONE_MORE_DOWNLOAD : null;
+      return json(res, 200, { open, ...(fetching ? { fetching, progress: fetchProgress("full") } : {}), now: open && tryingNow ? { name: tryingNow, title: titleOf(tryingNow), step } : null, tried: tried.map((n) => ({ name: n, title: titleOf(n), byRetake: open ? null : byRetake(n) })) });
     }
     const mjr = /^\/api\/watch\/journeys\/([a-z0-9-]+)(\/accept|\/try)?$/.exec(p);
     if (mjr) {

@@ -14,8 +14,8 @@
  * style-src) and element properties set from script, never markup.
  */
 import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { ARROW_PNG as ARROW_FILE, GOLD } from "../cursor.js";
+import { PAGE_NAME_JS } from "./page-name.js";
 
 /** Installs the mask machinery once per document, then applies `ops` in
     order. Each call to mask()/unmask() adds one more init script carrying
@@ -102,23 +102,25 @@ export function maskScript(ops: { add?: string[]; remove?: string[]; quiet?: boo
 })();`;
 }
 
-/** The drawn arrow, assets/cursor-arrow.png (black, white edge, light shadow), as Retake's replays draw it. */
+/** Retake's one pointer, Gold (assets/cursor-arrow.png, src/cursor.ts), as every Retake replay draws it. */
 const ARROW_PNG = (() => {
-  try { return `data:image/png;base64,${fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "assets", "cursor-arrow.png")).toString("base64")}`; }
+  try { return `data:image/png;base64,${fs.readFileSync(ARROW_FILE).toString("base64")}`; }
   catch { return ""; }
 })();
 
 /** A clear cursor that glides to wherever the mouse goes, and presses the way every Retake replay shows a press
-    (src/ui/motion.js): the arrow dips to 84% and back over 340 ms while a thin amber ring opens out from its tip
-    and fades over 550 ms. The arrow is assets/cursor-arrow.png, 26 px wide, its tip at the point. Playwright moves
-    the mouse instantly; the glide (.45 s, which the watched run's pace waits for) is what lets a person see where
-    it went. Never in the way: no pointer events. Built from script, so no page's rules can block it. Top frame
-    only. `window.__retakeCursorTo(x, y, press)` moves it (and presses) with no event sent to the page. */
+    (src/ui/motion.js): Gold dips to 86% and back over 340 ms, anchored at its tip, while its bold amber ring (38 px,
+    a 4 px edge and a faint ink rim either side) opens out under it from the tip, holds and fades, gone at 640 ms.
+    The arrow is assets/cursor-arrow.png, 32 px square, its tip at (2.3, 2.3) on the point. Playwright moves the
+    mouse instantly; the glide (.45 s, which the watched run's pace waits for) is what lets a person see where it
+    went. Never in the way: no pointer events. Built from script, so no page's rules can block it. Top frame only.
+    `window.__retakeCursorTo(x, y, press)` moves it (and presses) with no event sent to the page. */
 export const CURSOR_SCRIPT = `(() => {
   if (window.top !== window || window.__retakeCursor) return;
   window.__retakeCursor = true;
   const set = (el, o) => { for (const k in o) el.style.setProperty(k, o[k], "important"); };
   const ARROW = ${JSON.stringify(ARROW_PNG)};
+  const BOX = ${GOLD.box}, HX = ${GOLD.hot[0]}, HY = ${GOLD.hot[1]}, R = ${JSON.stringify(GOLD.ring)}, P = ${JSON.stringify(GOLD.press)};
   const still = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
   let dot = null, img = null;
   const ensure = () => {
@@ -127,10 +129,10 @@ export const CURSOR_SCRIPT = `(() => {
     if (!root) return null;
     dot = document.createElement("div");
     dot.setAttribute("data-retake", "cursor");
-    set(dot, { position: "fixed", left: "0", top: "0", width: "26px", height: "30px", margin: "-2px 0 0 -3px", "pointer-events": "none", "z-index": "2147483647", transition: still() ? "opacity .2s" : "transform .45s cubic-bezier(.3,.7,.2,1), opacity .2s", opacity: "0" });
+    set(dot, { position: "fixed", left: "0", top: "0", width: BOX + "px", height: BOX + "px", margin: -HY + "px 0 0 " + -HX + "px", "pointer-events": "none", "z-index": "2147483647", transition: still() ? "opacity .2s" : "transform .45s cubic-bezier(.3,.7,.2,1), opacity .2s", opacity: "0" });
     img = document.createElement("img");
     img.alt = ""; img.src = ARROW;
-    set(img, { display: "block", width: "26px", height: "auto", "pointer-events": "none", filter: "drop-shadow(0 1px 1.5px rgba(21,21,18,.2))", "transform-origin": "12% 8%" });
+    set(img, { display: "block", width: BOX + "px", height: BOX + "px", "pointer-events": "none", "transform-origin": HX + "px " + HY + "px" });
     dot.appendChild(img);
     root.appendChild(dot);
     return dot;
@@ -140,14 +142,20 @@ export const CURSOR_SCRIPT = `(() => {
     move(x, y);
     const root = document.body || document.documentElement;
     if (!root || still()) return;
-    if (img && img.animate) img.animate([{ transform: "scale(1)" }, { transform: "scale(.84)", offset: .35 }, { transform: "scale(1)" }], { duration: 340, easing: "ease" });
-    // The press: a thin amber ring that opens out from the tip and fades.
+    if (img && img.animate) img.animate([{ transform: "scale(1)" }, { transform: "scale(" + P.scale + ")", offset: P.at }, { transform: "scale(1)" }], { duration: P.ms, easing: "linear" });
+    // The press: Gold's ring, opening out from the tip under the arrow, holding, then fading.
     const ring = document.createElement("div");
     ring.setAttribute("data-retake", "cursor");
-    set(ring, { position: "fixed", left: x + "px", top: y + "px", width: "32px", height: "32px", margin: "-16px 0 0 -16px", "border-radius": "50%", border: "2px solid #dda547", "box-sizing": "border-box", "pointer-events": "none", "z-index": "2147483646", opacity: "0" });
+    const rim = "rgba(37,39,32," + R.rimAlpha + ")";
+    set(ring, { position: "fixed", left: x + "px", top: y + "px", width: R.size + "px", height: R.size + "px", margin: -R.size / 2 + "px 0 0 " + -R.size / 2 + "px", "border-radius": "50%", border: R.stroke + "px solid " + R.color, "box-shadow": "0 0 0 " + R.rim + "px " + rim + ", inset 0 0 0 " + R.rim + "px " + rim, "box-sizing": "border-box", "pointer-events": "none", "z-index": "2147483646" });
+    // Not !important, so the animation below can show it (an important value would win over it).
+    ring.style.opacity = "0";
     root.appendChild(ring);
-    if (ring.animate) ring.animate([{ opacity: .9, transform: "scale(.3)" }, { opacity: 0, transform: "scale(1.15)" }], { duration: 550, easing: "ease-out" });
-    setTimeout(() => ring.remove(), 600);
+    if (ring.animate) {
+      ring.animate([{ transform: "scale(" + R.from + ")" }, { transform: "scale(" + R.to + ")" }], { duration: R.ms, easing: "cubic-bezier(.5,1,.89,1)" });
+      ring.animate([{ opacity: 1 }, { opacity: 1, offset: R.hold / R.ms }, { opacity: 0 }], { duration: R.ms, easing: "linear" });
+    }
+    setTimeout(() => ring.remove(), R.ms + 60);
   };
   addEventListener("mousemove", (e) => move(e.clientX, e.clientY), { capture: true, passive: true });
   addEventListener("mousedown", (e) => press(e.clientX, e.clientY), { capture: true, passive: true });
@@ -247,7 +255,9 @@ export const SAY_SCRIPT = `(() => {
     requestAnimationFrame(() => requestAnimationFrame(() => set(v, { opacity: "0" })));
     setTimeout(() => v.remove(), 700);
   });
-  const where = (u) => { try { const x = new URL(u, location.href); const p = decodeURIComponent(x.pathname + x.search); return (p.length > 44 ? p.slice(0, 43) + "…" : p) || "/"; } catch (e) { return "the next page"; } };
+  // Where it went, the way a person names the page (page-name.ts): "Bookings", not "/bookings".
+  ${PAGE_NAME_JS}
+  const where = (u) => { try { return pageName(new URL(u, location.href).href); } catch (e) { return "the next page"; } };
   let seen = false;
   try { seen = sessionStorage.getItem("__retakeSeen") === "1"; sessionStorage.setItem("__retakeSeen", "1"); } catch (e) { /* no storage here: not said */ }
   let how = null, cueTop = null;

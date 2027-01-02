@@ -109,7 +109,7 @@ async function pressable(page: Page, sel: string) {
     });
   }
 
-  test(`something broke: a test's card plays its video under the pointer, and the project switcher switches`, { timeout: 60_000 }, async () => {
+  test(`something broke: a test's card plays its video under the pointer, and the project switcher switches`, { timeout: 90_000 }, async () => {
     const browser = await chromium.launch({ headless: true });
     try {
       const { page, errors } = await open(browser, "broken");
@@ -120,12 +120,17 @@ async function pressable(page: Page, sel: string) {
       assert.ok(await asked, "the card asks for its own video under the pointer");
       assert.ok(await page.locator('a.tcard[data-journey="book"].playing').count(), "the card lifts as it plays");
       await page.mouse.move(2, 2);
-      // The screen redraws its header as it hears from the window; a press that lands on a menu just redrawn is pressed again.
+      // The screen redraws its header as it hears from the window; a press that lands on a menu just redrawn is pressed
+      // again. Playwright's own waits (visible, steady, on top) rather than fixed pauses, and one deadline for the
+      // whole switch, so a busy machine only makes it slower, never red.
       let to: string | null = null;
-      for (let k = 0; k < 3 && to !== "q"; k++) {
-        await (await pressable(page, "#projBtn")).click();
-        await (await pressable(page, '#projMenu [data-p="q"]')).click();
-        to = await page.waitForFunction(() => localStorage.getItem("retake-project") === "q", null, { timeout: 1500 }).then(() => "q", () => page.evaluate(() => localStorage.getItem("retake-project")));
+      const until = Date.now() + 40_000;
+      while (to !== "q" && Date.now() < until) {
+        try {
+          await page.locator("#projBtn").first().click({ timeout: 8000 });
+          await page.locator('#projMenu [data-p="q"]').first().click({ timeout: 8000 });
+        } catch { /* the menu was redrawn under the press: press again */ }
+        to = await page.waitForFunction(() => localStorage.getItem("retake-project") === "q", null, { timeout: 8000 }).then(() => "q", () => page.evaluate(() => localStorage.getItem("retake-project")));
       }
       assert.equal(to, "q", "picking Fernleaf switches the project");
       assert.deepEqual(errors, []);

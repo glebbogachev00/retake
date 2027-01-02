@@ -79,6 +79,24 @@ export function changedBoxes(after: Snapshot | undefined, c: StepChange): Box[] 
   return out.slice(0, 8);
 }
 
+/** The marks one picture carries (2 Jan: cards showed four or five boxes stacked on one spot, nested round a card
+    and its own text): boxes that overlap, nest or nearly touch become one outline round them all, and only the
+    first `cap` are drawn; `more` says how many were left off. Shares of the picture in, shares out. */
+export function fewMarks(boxes: Box[], cap = 2, near = 0.012): { boxes: Box[]; more: number } {
+  let xs = boxes.filter((b) => b && b.width > 0 && b.height > 0).map((b) => ({ ...b }));
+  const touch = (a: Box, b: Box) => a.x - near < b.x + b.width && b.x - near < a.x + a.width && a.y - near < b.y + b.height && b.y - near < a.y + a.height;
+  for (let merged = true; merged;) {
+    merged = false;
+    outer: for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) {
+      if (!touch(xs[i], xs[j])) continue;
+      const a = xs[i], b = xs[j], x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+      xs[i] = { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y };
+      xs.splice(j, 1); merged = true; break outer;
+    }
+  }
+  return { boxes: xs.slice(0, cap), more: Math.max(0, xs.length - cap) };
+}
+
 /** For a run recorded before Retake kept where each line is: a narrow, tall strip of changed picture at the left. */
 const leftStrip = (c: StepChange) => { const b = c.picture?.box; return !!b && b.x < 0.3 && b.width < 0.3 && b.height > 0.2; };
 

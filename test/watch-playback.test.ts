@@ -37,7 +37,7 @@ test.before(async () => {
 test.after(() => browser.close());
 
 /** The window on a made-up answer: J for the project, `sessions` by id, `activity` for Activity. */
-async function windowOn(J: unknown, o: { sessions?: Record<string, unknown>; activity?: unknown; width?: number } = {}) {
+async function windowOn(J: unknown, o: { sessions?: Record<string, unknown>; activity?: unknown; width?: number; video?: string } = {}) {
   const files: Record<string, [string, string | Buffer]> = { "/brand.css": ["text/css", read("brand.css")], "/brand.js": ["text/javascript", read("brand.js")], "/motion.js": ["text/javascript", read("motion.js")],
     "/cursor-arrow.png": ["image/png", fs.readFileSync(path.join(import.meta.dirname, "..", "assets", "cursor-arrow.png"))] };
   const ctx = await browser.newContext({ viewport: { width: o.width ?? 1440, height: o.width && o.width < 600 ? 844 : 900 } });
@@ -50,7 +50,7 @@ async function windowOn(J: unknown, o: { sessions?: Record<string, unknown>; act
   await pg.route("http://p.test/**", (route: Route) => {
     const u = new URL(route.request().url());
     if (files[u.pathname]) return route.fulfill({ contentType: files[u.pathname][0], body: files[u.pathname][1] });
-    if (u.pathname.endsWith(".webm")) return route.fulfill({ contentType: "video/webm", body: fs.readFileSync(VIDEO) });
+    if (u.pathname.endsWith(".webm")) return route.fulfill({ contentType: "video/webm", body: fs.readFileSync(o.video ?? VIDEO) });
     if (u.pathname.startsWith("/watch-files/")) return route.fulfill({ contentType: "image/png", body: PNG });
     if (u.pathname.startsWith("/watch")) return route.fulfill({ contentType: "text/html", body: read("watch.html").replace("</head>", `<script>window.__retakeToken="t"</script></head>`) });
     if (route.request().method() === "POST") { posts.push(u.pathname); return route.fulfill({ contentType: "application/json", body: "{}" }); }
@@ -229,17 +229,20 @@ test("Activity: what is fixed is history, once per test; nothing says what a row
 
 // ---------- the recording itself ----------
 
-test("the recorded cursor is the drawn arrow, and every press dips it and rings thin and amber", { timeout: 60_000 }, async () => {
+test("the recorded cursor is Gold, and every press dips it and rings bold and amber under it", { timeout: 60_000 }, async () => {
   const pg = await browser.newPage();
   await pg.setContent(`<button id="go" style="margin:80px">Go</button>`);
   await pg.evaluate(CURSOR_SCRIPT);
   await pg.mouse.move(100, 100);
   await pg.waitForFunction(() => { const i = document.querySelector('[data-retake="cursor"] img') as HTMLImageElement | null; return !!i && i.complete && i.naturalWidth > 0; });
   const arrow = await pg.$eval('[data-retake="cursor"] img', (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), (e as HTMLImageElement).src.slice(0, 22)]; });
-  assert.deepEqual(arrow, [26, 30, "data:image/png;base64,"], "assets/cursor-arrow.png, 26 px wide");
+  assert.deepEqual(arrow, [32, 32, "data:image/png;base64,"], "assets/cursor-arrow.png, 32 px square");
   await pg.mouse.down();
-  const ring = await pg.$$eval('[data-retake="cursor"]', (els) => els.map((e) => { const s = getComputedStyle(e); return [s.borderTopColor, s.borderTopWidth, s.width]; }).find((c) => c[0].includes("221, 165, 71")));
-  assert.deepEqual(ring, ["rgb(221, 165, 71)", "2px", "32px"], "a thin amber ring at the press");
+  const ring = await pg.$$eval('[data-retake="cursor"]', (els) => els.map((e) => { const s = getComputedStyle(e); return [s.borderTopColor, s.borderTopWidth, s.width, Number(s.zIndex)]; }).find((c) => String(c[0]).includes("232, 176, 75")));
+  assert.deepEqual(ring, ["rgb(232, 176, 75)", "4px", "38px", 2147483646], "a bold amber ring at the press, under the arrow");
+  await pg.waitForTimeout(120);
+  const shown = await pg.$$eval('[data-retake="cursor"]', (els) => els.filter((e) => getComputedStyle(e).borderTopColor.includes("232, 176, 75")).map((e) => Number(getComputedStyle(e).opacity)));
+  assert.ok(shown.length === 1 && shown[0] > 0.9, `the ring is showing while it holds (${shown})`);
   await pg.mouse.up();
   await pg.close();
 });
@@ -257,7 +260,7 @@ test("a number that is part of what a thing is (a room's seats) is never a count
   assert.ok(kinds(step([line(0, "Inbox", "a"), line(1, "3", "span")])).includes("counters"), "Inbox 3 is a counter");
 });
 
-test("each press is recorded with where it was, what it was on, when, and how far the page was scrolled; each step's picture with its scroll", { timeout: 60_000 }, async () => {
+test("each press is recorded with where it was (near the lower right of what it pressed), what it was on, when, and how far the page was scrolled; each step's picture with its scroll", { timeout: 60_000 }, async () => {
   const { startWatch } = await import("../src/watch.js");
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "retake-acts-"));
   const page = await browser.newPage({ viewport: { width: 800, height: 400 } });
@@ -274,9 +277,10 @@ test("each press is recorded with where it was, what it was on, when, and how fa
     const act = steps[0].acts?.[0];
     assert.ok(act, JSON.stringify(steps[0]));
     assert.equal(act.kind, "click");
-    assert.ok(Math.abs(act.x - 200 / 800) < 0.02, `x ${act.x}`);
+    // Pressed near its lower right (Gold's aim, src/cursor.ts), so the tip leaves "Go" readable.
+    assert.ok(Math.abs(act.x - (100 + 200 - 12) / 800) < 0.01, `x ${act.x}`);
     const btnTop = await page.$eval("#go", (e) => e.getBoundingClientRect().top);
-    assert.ok(Math.abs(act.y - (btnTop + 20) / 400) < 0.03, `y ${act.y}, in the viewport at the press`);
+    assert.ok(Math.abs(act.y - (btnTop + 0.78 * 40) / 400) < 0.01, `y ${act.y}, in the viewport at the press`);
     assert.deepEqual(act.scroll, { x: 0, y: 2.5 }, "1000 px down a 400 px viewport");
     assert.ok(act.box && Math.abs(act.box.width - 200 / 800) < 0.01, "the box of the control pressed");
     assert.ok(typeof act.t === "number" && act.t >= steps[0].t && act.t <= (steps[0].tEnd ?? Infinity), "when, on the video's clock, inside its step");
@@ -537,7 +541,7 @@ test("the problem's mark waits for a frame that shows the step's result; a video
 test("on a phone the camera starts where the first press will be, set at once: nothing pans before the video plays", { timeout: 60_000 }, async () => {
   const steps = [
     { n: 1, intent: "Sign in", result: "pass", note: "", t: 0, tEnd: 1500 },
-    { n: 2, intent: "Open Rooms", result: "pass", note: "", t: 2500, tEnd: 6000, acts: [{ kind: "click", x: 0.8, y: 0.1, url: "http://x/today", t: 4500 }] },
+    { n: 2, intent: "Open Rooms", result: "pass", note: "", t: 2500, tEnd: 6000, acts: [{ kind: "click", x: 0.75, y: 0.35, url: "http://x/today", t: 4500 }] },
   ];
   const J = { project: "p", projects: [], journeys: [{ name: "a" }], run: [row("a", { session: "s1" })], story: story(), status: "" };
   const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps } } });
@@ -552,4 +556,100 @@ test("on a phone the camera starts where the first press will be, set at once: n
   await w.pg.waitForTimeout(700);
   assert.equal(await w.pg.$eval("#vid", (e) => (e as HTMLElement).style.transform), first, "no pan before the first press");
   await w.close();
+});
+
+test("on a phone the zoom on a press keeps the whole press in view: a tall recording keeps its left edge, a wide field fits whole", { timeout: 60_000 }, async () => {
+  // A phone's recording: taller than the stage's shape, so it sits narrower than the stage, with room either side.
+  const tall = path.join(path.dirname(VIDEO), "tall.webm");
+  const r = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=6:size=200x420:rate=25", "-c:v", "libvpx", "-b:v", "200k", tall]);
+  assert.equal(r.status, 0, String(r.stderr));
+  const at = (x: number, box?: { x: number; y: number; width: number; height: number }) => [
+    { n: 1, intent: "Open", result: "pass", note: "", t: 0, tEnd: 800 },
+    { n: 2, intent: "Press", result: "pass", note: "", t: 1000, tEnd: 5500, acts: [{ kind: "click", x, y: 0.5, url: "http://x/", t: 1200, ...(box ? { box } : {}) }] },
+  ];
+  /** Where the picture and the stage are on the screen, through the camera as it is now. */
+  const edges = (pg: Page) => pg.evaluate(`(() => { const v = document.getElementById("vid"), s = document.getElementById("stage").getBoundingClientRect();
+    const k = Math.min(s.width / v.videoWidth, s.height / v.videoHeight), fx = (s.width - v.videoWidth * k) / 2, m = new DOMMatrix(getComputedStyle(v).transform);
+    return { left: fx * m.a + m.e, right: (fx + v.videoWidth * k) * m.a + m.e, w: s.width, fx, fw: v.videoWidth * k, k: m.a, e: m.e }; })()`) as Promise<{ left: number; right: number; w: number; fx: number; fw: number; k: number; e: number }>;
+  const J = { project: "p", projects: [], journeys: [{ name: "a" }], run: [row("a", { session: "s1" })], story: story(), status: "" };
+  {
+    const w = await windowOn(J, { width: 390, video: tall, sessions: { s1: { video: "v.webm", steps: at(0.72) } } });
+    await w.pg.goto("http://p.test/watch/run#1");
+    await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1 && /scale/.test(document.getElementById("vid").style.transform)`);
+    await w.pg.waitForTimeout(2500);
+    const e = await edges(w.pg);
+    assert.ok(e.left >= -0.5, `the picture's left edge is in view (${JSON.stringify(e)})`);
+    assert.ok(e.right <= e.w + 0.5, `and its right edge (${JSON.stringify(e)})`);
+    await w.close();
+  }
+  {
+    // A wide field pressed on a laptop's recording: it fits whole, with room round it, so the zoom is less.
+    const box = { x: 0.04, y: 0.45, width: 0.9, height: 0.08 };
+    const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps: at(0.9, box) } } });
+    await w.pg.goto("http://p.test/watch/run#1");
+    await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1`);
+    await w.pg.waitForTimeout(2500);
+    const e = await edges(w.pg);
+    const l = e.fx * e.k + e.e + box.x * e.fw * e.k, rr = l + box.width * e.fw * e.k;
+    assert.ok(l >= 0 && rr <= e.w, `the whole field is in view: ${l.toFixed(1)}–${rr.toFixed(1)} of ${e.w}`);
+    await w.close();
+  }
+  {
+    // A small card pressed at the picture's left edge (2 Jan review): a zoom there could not centre it and would only
+    // cut away what is round it, so the camera stays out and the whole picture, with its heading, stays in view.
+    const box = { x: 0.043, y: 0.53, width: 0.195, height: 0.2 };
+    const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps: at(0.12, box) } } });
+    await w.pg.goto("http://p.test/watch/run#1");
+    await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1`);
+    await w.pg.waitForTimeout(2500);
+    const e = await edges(w.pg);
+    assert.ok(e.k < 1.01, `no zoom on a press at the edge (${JSON.stringify(e)})`);
+    await w.close();
+  }
+  // A card in the middle of the picture, under the page's heading (2 Jan review): zoomed on alone, 1.35× cut the
+  // heading off while the empty foot of the page stayed in view. The heading the recording named stays in frame, and
+  // a recording from before presses said what names them keeps a page's heading in view too.
+  for (const said of [true, false]) {
+    const box = { x: 0.4, y: 0.5, width: 0.2, height: 0.2 }, near = said ? { x: 0.06, y: 0.16, width: 0.3, height: 0.07 } : { x: 0.03, y: 0.12, width: 0.1, height: 0.045 };
+    const steps = [{ n: 1, intent: "Open", result: "pass", note: "", t: 0, tEnd: 800 },
+      { n: 2, intent: "Open the card", result: "pass", note: "", t: 1000, tEnd: 5500, acts: [{ kind: "click", x: 0.5, y: 0.6, url: "http://x/", t: 1200, box, ...(said ? { near } : {}) }] }];
+    const w = await windowOn(J, { width: 390, sessions: { s1: { video: "v.webm", steps } } });
+    await w.pg.goto("http://p.test/watch/run#1");
+    await w.pg.waitForFunction(`document.getElementById("vid").readyState >= 1`);
+    await w.pg.waitForTimeout(2500);
+    const seen = await w.pg.evaluate(`(() => { const v = document.getElementById("vid"), s = document.getElementById("stage").getBoundingClientRect();
+      const k = Math.min(s.width / v.videoWidth, s.height / v.videoHeight), fx = (s.width - v.videoWidth * k) / 2, fy = (s.height - v.videoHeight * k) / 2;
+      const m = new DOMMatrix(getComputedStyle(v).transform), fw = v.videoWidth * k, fh = v.videoHeight * k;
+      const on = (b) => ({ l: (fx + b.x * fw) * m.a + m.e, t: (fy + b.y * fh) * m.d + m.f, r: (fx + (b.x + b.width) * fw) * m.a + m.e, b: (fy + (b.y + b.height) * fh) * m.d + m.f });
+      return { W: s.width, H: s.height, k: m.a, head: on(${JSON.stringify(near)}), card: on(${JSON.stringify(box)}) }; })()`) as { W: number; H: number; k: number; head: Record<string, number>; card: Record<string, number> };
+    const inside = (r: Record<string, number>) => r.l >= -0.5 && r.t >= -0.5 && r.r <= seen.W + 0.5 && r.b <= seen.H + 0.5;
+    assert.ok(seen.k > 1.01, `it still eases in on the card (${JSON.stringify(seen)})`);
+    assert.ok(inside(seen.head), `the heading above the card stays in frame (${JSON.stringify(seen)})`);
+    assert.ok(inside(seen.card), `and the card itself (${JSON.stringify(seen)})`);
+    await w.close();
+  }
+});
+
+test("a press is sent with what names the control: its label, else its part of the page's heading, never a card's beside it", { timeout: 30_000 }, async () => {
+  const { ACT_SCRIPT } = await import("../src/watch.js");
+  const pg = await browser.newPage({ viewport: { width: 800, height: 600 } });
+  await pg.setContent(`<body style="margin:0;font:16px sans-serif"><main style="padding:40px"><h1 style="margin:0 0 20px">Rooms</h1>
+    <label for="q" style="display:block">Find a room</label><input id="q" style="width:240px;margin-bottom:24px">
+    <div class="grid" style="display:grid;grid-template-columns:repeat(3,200px);gap:16px">
+      ${["Oak", "Elm", "Ash", "Fir", "Yew", "Bay"].map((n) => `<a class="card" id="c-${n}" href="#" style="display:block;height:110px;border:1px solid #ccc"><h3 style="margin:8px">${n}</h3></a>`).join("")}
+      <div class="card" style="height:110px;border:1px solid #ccc"><h3 style="margin:8px">Pine</h3><button id="book">Book</button></div>
+    </div></main></body>`);
+  await pg.evaluate(`window.__sent = []; window.__retakeAct = (a) => window.__sent.push(a);`);
+  await pg.evaluate(ACT_SCRIPT);
+  const text = (sel: string) => pg.evaluate(`(() => { const g = document.createRange(); g.selectNodeContents(document.querySelector(${JSON.stringify(sel)})); const b = g.getBoundingClientRect();
+    return { x: b.left / innerWidth, y: b.top / innerHeight, width: b.width / innerWidth, height: b.height / innerHeight }; })()`) as Promise<{ x: number; y: number; width: number; height: number }>;
+  const near = async (sel: string) => { await pg.click(sel); return (await pg.evaluate(`window.__sent.at(-1).near`)) as { x: number; y: number } | undefined; };
+  const close = (a: { x: number; y: number } | undefined, b: { x: number; y: number }, what: string) => assert.ok(a && Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01, `${what}: ${JSON.stringify(a)} vs ${JSON.stringify(b)}`);
+  // A card in the second row: the page's heading, not the title of the card above it.
+  close(await near("#c-Fir"), await text("h1"), "a card is named by its part of the page's heading");
+  // A field: its own label.
+  close(await near("#q"), await text("label"), "a field is named by its label");
+  // A button inside a card: that card's own title.
+  close(await near("#book"), await text(".card:last-child h3"), "a button in a card is named by the card's title");
+  await pg.close();
 });

@@ -35,5 +35,10 @@ export const wordmark = () => `<span class="rt-bracketed"><i class="b l" aria-hi
 /** The app icon and favicon: the mark on the ink tile. */
 export const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10.5" fill="#151512"/>${BRACKETS.map((r) => rect(r, "i", "#ecebe3")).join("")}${rect([18, 18, 12, 12], "a", "#e8b04b")}</svg>`;
 
+/** The tab icon (picked 2 Jan 2027, "No tile, follows the theme"): the mark with no tile, its brackets dark on a
+    light tab bar and light on a dark one, the amber point in both. assets/favicon.svg and site/favicon.svg are this,
+    word for word (test/logo.test.ts). The .ico and .png stay on the tile: they can't follow the theme. */
+export const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><style>.i{fill:#252720}@media (prefers-color-scheme: dark){.i{fill:#ecebe3}}</style>${BRACKETS.map((r) => rect(r, "i")).join("")}${rect([18, 18, 12, 12], "a", "#e8b04b")}</svg>`;
+
 /** A favicon link for a page with no server behind its assets. */
-export const markFavicon = () => `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(ICON_SVG)}">`;
+export const markFavicon = () => `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}">`;

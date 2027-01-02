@@ -25,26 +25,35 @@
      stop you are on is ringed, and Send is the last stop once every item has a verdict. */
   .place { position:relative; display:flex; align-items:flex-end; gap:0; width:min(100%, calc(var(--stops, 4) * 118px)); margin:0 auto 24px; padding:6px 0 8px; overflow-x:auto; scrollbar-width:none; }
   .place::-webkit-scrollbar { display:none; }
-  .place::before, .place::after { content:""; position:absolute; bottom:15.5px; height:2px; border-radius:2px; pointer-events:none; }
+  /* One centre line for every mark (2 Jan: a kept dot sat 2px above Send's, its name 4px above, when the marks were
+     flex items whose margins set where they sat). Now no mark takes part in the layout: each is centred, whatever its
+     size, on the same point, var(--mark) up from the stop's foot, and the rail's line runs through that point. */
+  .place { --mark:16.5px; }
+  .place::before, .place::after { content:""; position:absolute; bottom:calc(var(--mark) - 1px); height:2px; border-radius:2px; pointer-events:none; }
   /* the line runs from the middle of the first stop to the middle of the last; the amber part is how far along you are */
   .place::before { left:calc(100% / var(--stops) / 2); right:calc(100% / var(--stops) / 2); background:var(--line-dark); }
   .place::after { left:calc(100% / var(--stops) / 2); width:calc((100% - 100% / var(--stops)) * var(--fill)); background:var(--amber); transition:width .3s cubic-bezier(.3,.7,.2,1); }
   @media (prefers-reduced-motion: reduce) { .place::after { transition:none; } }
-  .place button { position:relative; flex:1 1 0; min-width:64px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:9px; padding:0 4px; border:0; background:none; color:var(--muted); font-size:12.5px; line-height:1.25; cursor:pointer; transition:color .2s; }
+  .place button { position:relative; flex:1 1 0; min-width:64px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:9px; padding:0 4px 26px; border:0; background:none; color:var(--muted); font-size:12.5px; line-height:1.25; cursor:pointer; transition:color .2s; }
   /* with few stops the rail sits centred as a group (his ask, 1 Jan); with more than fit, from the left as before.
      Each name on one line, all on one baseline: a long one ends in … and says itself in full on hover (its title). */
   .place button .nm { order:-1; text-align:center; display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   /* every stop's dot sits in the same 17px box, so all the dots share one centre line and all the names one baseline */
-  .place button .dot { width:13px; height:13px; margin:2px 0; border-width:2px; background:var(--paper); }
+  .place button .dot { box-sizing:border-box; width:13px; height:13px; margin:0; border-width:2px; background:var(--paper); }
   .place button:hover { color:var(--ink); }
   .place button[aria-current="true"] { color:var(--ink); font-weight:650; }
   .place button { z-index:1; }
-  .place button .dot { position:relative; display:grid; place-items:center; }
+  .place button .dot { position:absolute; left:50%; bottom:calc(var(--mark) - 8px); transform:translate(-50%, 50%); display:grid; place-items:center; }
   /* where you are: amber, with a soft amber glow (the client's fix page) */
   .place button[aria-current="true"] .dot { background:var(--amber); border-color:var(--amber); box-shadow:0 0 0 5px var(--amber-soft); }
   .place button[aria-current="true"] .nm { color:var(--amber-ink); }
   /* kept: green with a tick; retake: red with a cross; later: grey */
-  .place button .dot.approved, .place button .dot.change { width:17px; height:17px; margin:0; }
+  .place button .dot.approved, .place button .dot.change { width:17px; height:17px; }
+  /* filled, as the comment says, in both themes: the stop's paper fill used to win, so in light a kept tick and a
+     retake cross were white on paper, and later looked like not decided */
+  .place button .dot.approved { background:var(--pass); border-color:var(--pass); }
+  .place button .dot.change { background:var(--fail); border-color:var(--fail); }
+  .place button .dot.later { background:var(--faint); border-color:var(--faint); }
   .place button .dot.approved::after { content:""; width:7px; height:4px; margin-top:-2px; border:solid #fff; border-width:0 0 2px 2px; transform:rotate(-45deg); }
   .place button .dot.change::after { content:"×"; color:#fff; font:700 12px/1 var(--sans); margin-top:-1px; }
   .place button[aria-current="true"] .dot.approved, .place button[aria-current="true"] .dot.change, .place button[aria-current="true"] .dot.later { box-shadow:0 0 0 5px var(--amber-soft); }
@@ -56,8 +65,7 @@
   .place.compact button { flex:1 1 0 !important; min-width:0 !important; }
   .place.compact button .nm { visibility:hidden; white-space:nowrap; }
   .place.compact button[aria-current="true"] .nm { visibility:visible; overflow:visible; }
-  .place .send::after { content:""; order:1; width:13px; height:13px; margin:2px 0; border-radius:50%; background:var(--amber); }
-  .place .send[aria-current="true"]::after { box-shadow:0 0 0 5px var(--amber-soft); }
+  .place .send .dot { background:var(--amber); border-color:var(--amber); }
   .dot { display:inline-block; flex:none; width:9px; height:9px; border-radius:50%; border:1.5px solid var(--line-dark); background:transparent; transition:background-color .2s, border-color .2s; }
   .dot.approved { background:var(--pass); border-color:var(--pass); }
   .dot.change { background:var(--fail); border-color:var(--fail); }
@@ -123,8 +131,18 @@
   .ask h2 { font-size:16px; font-weight:650; }
   .choices { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
   .choices .rt-btn { min-height:44px; padding:0 16px; font-size:14px; }
+  /* one even row of choices, however many (up to six): never a lone one wrapped onto a line of its own */
+  @media (min-width: 761px) { .choices { flex-wrap:nowrap; } .choices .rt-btn { flex:1 1 0; min-width:0; justify-content:center; white-space:nowrap; } }
   .choices .rt-btn[aria-pressed="true"] { border-color:var(--pass); background:var(--pass-soft); color:var(--ink); }
   .choices .rt-btn[aria-pressed="true"]::before, .moves .rt-btn[aria-pressed="true"]::before { content:"✓"; font-weight:700; }
+  /* Focus on a choice is where the keyboard is, never a pick: a thin dashed ring off the button, its border and fill
+     untouched (a pick is the solid green border, the fill and the tick). */
+  .choices .rt-btn:focus-visible { outline:1.5px dashed var(--amber-ink); outline-offset:4px; }
+  /* A question over a page: the way to try the versions, first and plain */
+  .try { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .try .rt-btn { min-height:44px; padding:0 20px; font-size:14px; }
+  .try .ext { font-weight:600; }
+  .try + .look { margin-top:14px; }
   .comment { margin-top:22px; max-width:760px; }
   .comment textarea { display:block; width:100%; min-height:88px; padding:11px 12px; border:1px solid var(--line-dark); border-radius:8px; background:var(--panel); color:var(--ink); font:15px/1.45 var(--sans); resize:vertical; }
   .comment textarea:focus { outline:2px solid var(--amber); outline-offset:-1px; border-color:transparent; }
@@ -137,6 +155,8 @@
   .shots .x { position:absolute; top:-7px; right:-7px; width:22px; height:22px; border-radius:50%; border:1px solid var(--line-dark); background:var(--panel); color:var(--ink); font-size:13px; line-height:1; cursor:pointer; }
 
   /* ---------- the choices, always in reach at the foot ---------- */
+  /* the page scrolls by keyboard and to a line with room for the sticky header and the choices, so neither covers it */
+  html { scroll-padding-top:72px; scroll-padding-bottom:96px; }
   .bar { position:sticky; bottom:0; z-index:5; margin-top:28px; padding:14px 0 16px; background:var(--paper); border-top:1px solid var(--line); }
   .moves { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .moves .rt-btn { min-height:44px; padding:0 18px; font-size:14px; }
@@ -174,6 +194,15 @@
   details.dec .body .what { margin-top:0; font-size:15px; }
   details.dec .body .said-c { margin-top:10px; font-size:15px; }
   details.dec .media { margin-top:14px; }
+  /* Decided, and the list Send sends, are one column the item's width, on the header's edges (2 Jan: an 820px list
+     sat left, 380px empty on its right). A row's words start under its title; its pictures take the row's width,
+     centred, as the item's do. */
+  #decided .lines, #send .lines { max-width:none; }
+  details.dec .body .look { margin-top:10px; color:var(--muted); }
+  details.dec .body .look ul { font-size:14.5px; }
+  details.dec .body .try { margin-top:16px; }
+  details.dec .body .try + .slider { margin-top:18px; }
+  @media (min-width: 761px) { details.dec .body .slider { margin-left:-30px; } }
   .when { font-size:13px; color:var(--muted); }
 
   /* ---------- what Retake checked, one short line each, under See it ---------- */
@@ -226,6 +255,19 @@
   .viewer .vcap .n { margin-left:10px; color:#8f8e85; font:500 11px/1.6 var(--mono); letter-spacing:.08em; }
   .viewer .vclose { position:absolute; top:14px; right:18px; min-height:36px; padding:0 14px; border-radius:8px; border:1px solid #46463e; background:#1c1c18; color:#f2f1e9; font-weight:600; font-size:14px; cursor:pointer; }
   @media (prefers-reduced-motion: reduce) { .viewer { animation:none; } }
+  /* On a phone, a laptop's still opens at its own size, to read: dragged round in the viewer, Close always at the top
+     and the caption at the foot, both fixed (2 Jan: a laptop still fitted to a phone's width is too small to read). */
+  .viewer.pan { display:block; overflow:auto; padding:64px 0 76px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .viewer.pan img { max-width:none; max-height:none; border-radius:0; box-shadow:none; }
+  .viewer.pan .vcap { position:fixed; left:0; right:0; bottom:0; z-index:2; margin:0; padding:12px 16px calc(14px + env(safe-area-inset-bottom)); background:#0c0c0a; }
+  /* the band Close sits on stays at the top however far the still is dragged */
+  .viewer.pan::before { content:""; position:fixed; left:0; right:0; top:0; height:64px; z-index:1; background:#0c0c0a; }
+  .viewer.pan .vcap .n { white-space:nowrap; }
+  .viewer.pan .vcap .drag { display:block; margin:4px 0 0; }
+  .viewer.pan .vcap .drag[hidden] { display:none; }
+  .viewer.pan .vclose { position:fixed; top:10px; right:12px; min-height:44px; padding:0 18px; font-size:15px; z-index:2; }
+  .slcap .full { display:none; flex:none; padding:0; border:0; background:none; color:var(--amber-ink); font:inherit; cursor:pointer; }
+  @media (max-width: 760px) { .slcap .full:not([hidden]) { display:inline; } }
 
   /* ---------- the pictures: one at a time, in a stage the width of the column ---------- */
   .slider { margin-top:24px; }
@@ -244,20 +286,34 @@
   .slide figure { flex:none; height:100%; max-width:100%; min-width:0; display:flex; align-items:center; justify-content:center; border:0; border-radius:0; box-shadow:none; background:none; overflow:visible; }
   .slide figure.page:not(.still) { width:100%; }
   .slide figure a.pic { height:100%; max-width:100%; display:flex; align-items:center; }
+  /* A picture of another shape than the stage is shown whole, on the stage's ground: never cut off (only a page far
+     taller than a screen shows its top). */
+  .slide figure.wide:not(.tall) img, .slide figure.wide video { object-fit:contain !important; object-position:center !important; }
   .slide figure img, .slide figure video, .media.n1 .slide figure img { display:block; height:100%; width:auto; max-width:100%; max-height:none; object-fit:contain; background:none; }
   .slide figure.tall img, .media.n1 .slide figure.tall img { aspect-ratio:var(--ar); object-fit:cover; object-position:top; height:100%; }
   .slide figure iframe { height:100%; }
   .slide figure figcaption { display:none; }
   .sl { position:absolute; top:50%; z-index:2; width:44px; height:44px; margin-top:-22px; display:grid; place-items:center; border-radius:50%; border:1px solid var(--line-dark); background:var(--panel); color:var(--ink); font-size:24px; line-height:1; cursor:pointer; box-shadow:var(--shadow-sm); }
-  .sl:hover { border-color:var(--ink); }
+  /* Under the pointer the arrow itself turns amber; its ring stays as it was, so a click never leaves a dark ring
+     round it (2 Jan). A ring is the keyboard's alone. */
+  .sl:hover { color:var(--amber-ink); }
+  .sl:focus:not(:focus-visible) { outline:none; }
   .sl:focus-visible { outline:2px solid var(--amber-ink); outline-offset:2px; }
-  .sl.prev { left:14px; } .sl.next { right:14px; }
+  .sl.prev, .sl.next { left:auto; right:auto; }
   .slcap { display:flex; align-items:baseline; gap:12px; padding:10px 2px 0; color:var(--muted); font-size:13.5px; }
   .slcap .sltext { flex:1; min-width:0; display:flex; gap:12px; align-items:baseline; overflow-wrap:anywhere; }
   .slcap .sltext span { flex:1; min-width:0; }
   .slcap a { color:var(--amber-ink); text-decoration:none; white-space:nowrap; }
-  .slcount { flex:none; font:500 12px/1.6 var(--mono); letter-spacing:.04em; color:var(--muted); }
-  @media (max-width: 760px) { .sl { width:38px; height:38px; margin-top:-19px; } .sl.prev { left:8px; } .sl.next { right:8px; } }
+  /* The arrows never sit on a picture: beside the stage where the column has room for them (placeArrows), else in
+     the caption row under it (a phone, or a stage as wide as the column). No count between them: Gleb, 31 Dec,
+     "please remove 2 out of 4. It's not needed." */
+  .slider { position:relative; }
+  .slcap .sltext { order:0; } .slcap .full { order:1; } .slcap .sl.prev { order:2; } .slcap .sl.next { order:4; }
+  .slider.row .slcap { flex-wrap:wrap; align-items:center; row-gap:8px; }
+  .slider.row .slcap .sl { position:static; margin:0; width:38px; height:38px; font-size:21px; box-shadow:none; }
+  .slider.row .slcap .sl.prev { order:0; } .slider.row .slcap .sl.next { order:2; }
+  .slider.row .slcap .full { order:3; margin-left:auto; }
+  .slider.row .slcap .sltext { order:4; flex-basis:100%; }
 
   /* ---------- one column (brand.css): the page starts at the header's left edge ---------- */
   main { box-sizing:border-box; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); max-width:none; padding-left:0; padding-right:0; }
@@ -307,9 +363,59 @@
 <script src="/motion.js"></script>
 <script src="/brand.js"></script>
 <script>
-const T = window.__retakeToken;
+let T = window.__retakeToken;
 const H = { 'content-type': 'application/json', 'x-retake-token': T };
 const app = document.getElementById('app');
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+
+// ---- the window behind the page can restart (an update, a new build) and come back with a token of its own ----
+// The page never has to be reloaded for it (2 Jan: after a restart every picture came back broken and the page said
+// "reload the page"). The new token is in the page's own HTML, as a reload would get it; only a page on this window
+// can read that, so the page fetches its own address, takes the token and carries on where it was: the same item,
+// the same scroll, the drafts as they were.
+let renewing = null;
+function renewToken() {
+  renewing = renewing || (async () => {
+    const r = await fetch(location.pathname, { cache: 'no-store' });
+    const m = r.ok && /window\.__retakeToken=("(?:[^"\\]|\\.)*")/.exec(await r.text());
+    if (!m) throw new Error('no token');
+    T = JSON.parse(m[1]); window.__retakeToken = T; H['x-retake-token'] = T;
+  })().finally(() => { renewing = null; });
+  return renewing;
+}
+/** fetch with the window's token, renewed when the window has restarted. `down`: also wait while the window is
+    away (up to about a minute): only for reads, so nothing is ever sent twice. */
+async function api(url, opt, down) {
+  let renewed = 0;
+  for (let i = 0; ; i++) {
+    const wait = () => sleep(Math.min(2000, 250 * 2 ** i));
+    let r;
+    try { r = await fetch(url, { ...(opt || {}), headers: H }); }
+    catch (e) { if (!down || i >= 30) throw e; await wait(); continue; }
+    if (r.status !== 401 || renewed >= 2) return r;
+    try { await renewToken(); renewed++; } catch (e) { if (!down || i >= 30) return r; await wait(); }
+  }
+}
+// A picture or video asked for while the window was away is asked for again until it comes, so none is left broken.
+function again(m) {
+  const src = m.getAttribute('src');
+  if (!src || /^(data|blob):/.test(src)) return;
+  const n = Number(m.dataset.again || 0);
+  if (n >= 40) return;
+  m.dataset.again = String(n + 1);
+  setTimeout(() => {
+    if (!m.isConnected || m.getAttribute('src') !== src) return;
+    const u = new URL(src, location.href); u.searchParams.set('again', String(n + 1));
+    m.setAttribute('src', u.pathname + u.search);
+    if (m.tagName === 'VIDEO') m.load();
+  }, Math.min(3000, 300 * 2 ** n));
+}
+document.addEventListener('error', e => { const m = e.target; if (m && (m.tagName === 'IMG' || m.tagName === 'VIDEO')) again(m); }, true);
+// Coming back to the page: anything still broken is asked for again at once.
+const unbroken = () => document.querySelectorAll('img, video').forEach(m => {
+  const broken = m.tagName === 'IMG' ? m.complete && !m.naturalWidth : !!m.error;
+  if (broken && m.getAttribute('src')) { m.dataset.again = '0'; again(m); }
+});
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // How a verdict reads: a change never carries a pick, and later is not a decision.
 // Keep, Retake it, Later: the person's words for the three verdicts (stored as approved, change, later).
@@ -379,8 +485,9 @@ const when = iso => { const d = new Date(iso); const M = ['Jan', 'Feb', 'Mar', '
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const andList = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
 
-function mediaHtml(media, cls) {
+function mediaHtml(media, cls, noLive) {
   if (!media || !media.length) return '';
+  const live = m => noLive ? '' : `<a href="${esc(m.src)}" target="_blank" rel="noopener">Open it live</a>`;
   const fig = m => {
     const cap = m.caption ? `<span>${esc(m.caption)}</span>` : '<span></span>';
     // A video plays only when pressed: its first frame stands in until then. Only its size is fetched first, so a
@@ -389,18 +496,19 @@ function mediaHtml(media, cls) {
     const mk = m.mark ? ` data-mark="${esc(JSON.stringify(m.mark))}"` : '';
     if (m.kind === 'image') return `<figure><a class="pic" href="${esc(m.src)}" target="_blank" rel="noopener"><img src="${esc(m.src)}" alt="${esc(m.caption || '')}" decoding="async"${mk}></a>${m.caption ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
     // A page an agent made shows as a still of it, quick to judge; the live page is one quiet link away.
-    if (m.still) return `<figure class="page still"><a class="pic" href="${esc(m.still)}" target="_blank" rel="noopener"><img src="${esc(m.still)}" alt="${esc(m.caption || 'The page')}" decoding="async"${mk}></a><figcaption>${cap}<a href="${esc(m.src)}" target="_blank" rel="noopener">Open it live</a></figcaption></figure>`;
-    return `<figure class="page"><iframe src="${esc(m.src)}" sandbox="allow-scripts allow-forms" title="${esc(m.caption || 'The page')}"></iframe><figcaption>${cap}<a href="${esc(m.src)}" target="_blank" rel="noopener">Open it live</a></figcaption></figure>`;
+    if (m.still) return `<figure class="page still"><a class="pic" href="${esc(m.still)}" target="_blank" rel="noopener"><img src="${esc(m.still)}" alt="${esc(m.caption || 'The page')}" decoding="async"${mk}></a><figcaption>${cap}${live(m)}</figcaption></figure>`;
+    return `<figure class="page"><iframe src="${esc(m.src)}" sandbox="allow-scripts allow-forms" title="${esc(m.caption || 'The page')}"></iframe><figcaption>${cap}${live(m)}</figcaption></figure>`;
   };
   // What you kept beside the new one: the two side by side, to compare.
   if (cls === 'kept-pair') return `<div class="media n2 kept-pair">${media.map(fig).join('')}</div>`;
   // Otherwise one picture at a time, large, in a stage the width of the column: each at its own shape in the middle,
-  // arrows inside the stage when there is more than one, and under it its caption and where you are ("2 / 4").
+  // arrows beside the stage (or under it) when there is more than one, and under it its caption. No "2 / 4".
   const n = media.length, figs = media.map(fig);
   const capOf = h => (/<figcaption>([\s\S]*?)<\/figcaption>/.exec(h) || [])[1] || '';
   return `<div class="slider" data-n="${n}" data-at="0"><div class="stage">${figs.map((h, i) => `<div class="slide${i ? '' : ' on'}" data-i="${i}" data-cap="${esc(capOf(h))}">${h}</div>`).join('')}`
+    + `</div><div class="slcap"><span class="sltext">${capOf(figs[0])}</span><button class="full" type="button"${/class="pic"/.test(figs[0]) ? '' : ' hidden'}>Full size</button>`
     + (n > 1 ? `<button class="sl prev" type="button" aria-label="Previous picture"><span aria-hidden="true">‹</span></button><button class="sl next" type="button" aria-label="Next picture"><span aria-hidden="true">›</span></button>` : '')
-    + `</div><div class="slcap"><span class="sltext">${capOf(figs[0])}</span>${n > 1 ? `<span class="slcount">1 / ${n}</span>` : ''}</div></div>`;
+    + `</div></div>`;
   return `<div class="media ${media.length === 1 ? 'n1' : media.length === 2 ? 'n2' : 'many'}${cls ? ' ' + cls : ''}">${media.map(fig).join('')}</div>`;
 }
 
@@ -416,7 +524,7 @@ function checksHtml(it) {
 }
 
 /** A still that changes something kept: the kept one beside the new one; the other media as they are. */
-function seeMedia(it) {
+function seeMedia(it, noLive) {
   const changed = new Map((it.changes || []).map(c => [c.file, c]));
   // One big picture at a time, every picture of the item in the same slider: what you kept, then how it is now.
   const all = [];
@@ -425,7 +533,7 @@ function seeMedia(it) {
     if (c) all.push({ kind: 'image', src: c.kept, caption: `What you kept, ${dayOf(c.approved)}` }, { ...m, caption: `Now${m.caption ? ` · ${m.caption}` : ''}` });
     else all.push(m);
   }
-  return mediaHtml(all);
+  return mediaHtml(all, '', noLive);
 }
 
 // ---- groups: by release, and by app when the queue holds more than one ----
@@ -450,13 +558,23 @@ function compactRail() {
   r.classList.remove('compact');
   const room = r.parentElement ? r.parentElement.clientWidth : innerWidth;
   if (r.scrollWidth > room + 1 || r.getBoundingClientRect().width > room + 1) r.classList.add('compact');
+  // The one name shown sits over its dot, but never past the rail's ends: at the first or last stop it is moved in
+  // just far enough (2 Jan: "Next header" on the last stop pushed a phone's page sideways).
+  const nm = r.classList.contains('compact') && r.querySelector('button[aria-current="true"] .nm');
+  if (nm) {
+    nm.style.transform = '';
+    // Its words run on past its own narrow box: their real ends are its left edge and its left edge plus their width.
+    const a = nm.getBoundingClientRect(), b = r.getBoundingClientRect(), right = a.left + Math.max(a.width, nm.scrollWidth);
+    const dx = right > b.right ? b.right - right : a.left < b.left ? b.left - a.left : 0;
+    if (dx) nm.style.transform = `translateX(${Math.round(dx)}px)`;
+  }
 }
 addEventListener('resize', () => compactRail());
 
 function place() {
   if (!D.waiting.length) return '';
   const dots = D.waiting.map((it, i) => `<button type="button" data-go="${i}"${V.kind === 'item' && V.at === i ? ' aria-current="true"' : ''} title="${esc(it.title)}"><span class="dot ${verdictOf(it)}" aria-hidden="true"></span><span class="nm">${esc(it.short)}</span><span class="rt-sr">${verdictOf(it) ? ` — ${DOTNAME[verdictOf(it)]}` : ' — not decided'}</span></button>`).join('');
-  const send = allDrafted() ? `<button type="button" class="send" data-go="send"${V.kind === 'send' ? ' aria-current="true"' : ''}><span class="nm">Send</span></button>`
+  const send = allDrafted() ? `<button type="button" class="send" data-go="send"${V.kind === 'send' ? ' aria-current="true"' : ''}><span class="dot go" aria-hidden="true"></span><span class="nm">Send</span></button>`
     : '';
   // How far along: the amber line fills from the first stop to the one you are on, as the client's fix page does.
   const n = D.waiting.length + (send ? 1 : 0), at = V.kind === 'send' ? n - 1 : V.at;
@@ -478,6 +596,12 @@ function foot() {
   return D.decided.length ? `<p class="foot"><a href="#decided" id="toDecided">Decided (${D.decided.length})</a></p>` : '<p class="foot none"></p>';
 }
 
+/** What to look at, one line each. */
+const lookHtml = it => it.look && it.look.length ? `<section class="look"><ul>${it.look.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>` : '';
+/** A question over a page he can use (a round of versions): the live page, tried with one plain button. */
+const livePage = it => it.ask && (it.media || []).find(m => m.kind === 'page');
+const tryHtml = (live, ids) => `<div class="try"${ids ? ' id="try"' : ''}><a class="rt-btn go"${ids ? ' id="tryLive"' : ''} href="${esc(live.src)}" target="_blank" rel="noopener">Try them live<span class="ext" aria-hidden="true">↗</span><span class="rt-sr"> (opens in a new tab)</span></a></div>`;
+
 function itemHtml() {
   const it = D.waiting[V.at];
   const d = draftOf(it), v = d.verdict || '';
@@ -485,9 +609,15 @@ function itemHtml() {
   const ask = it.ask ? `<section class="ask" id="ask"><h2>${esc(it.ask.question)}</h2><div class="choices" role="group" aria-label="${esc(it.ask.question)}">${it.ask.choices.map((c, i) => `<button class="rt-btn" type="button" data-approve="${esc(c)}" aria-pressed="${v === 'approved' && d.choice === c}">Keep: ${esc(c)}<kbd>${i + 1}</kbd></button>`).join('')}</div></section>` : '';
   if (commenting && notePics === null) notePics = picsOf(it).slice();
   const comment = commenting ? `<section class="comment" id="comment"><label for="note">What should change?</label><textarea id="note" placeholder="Say it the way you would to your agent.">${esc(d.comment || '')}</textarea><p class="hint">Paste or drop a screenshot</p>${noteShots(notePics)}</section>` : '';
-  const look = it.look && it.look.length ? `<section class="look"><ul>${it.look.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>` : '';
+  const look = lookHtml(it);
+  // A question over a page he can use (a round of versions): see it, then decide. The way to try them comes first,
+  // the one main button on the page, with what to look for under it; the choices right under that, where he is
+  // looking when he comes back; then the still of the page as it opens (2 Jan: "Open it live" sat small under the
+  // still, below the choices, and he could not tell what to do to see the versions before being asked to pick one).
+  const live = livePage(it);
+  const tryIt = live ? `${tryHtml(live, true)}${look}` : '';
   // The picture first, so it is in view the moment the item opens; what to look at and what Retake checked under it.
-  const seeIt = look || (it.media && it.media.length) ? `<span class="part">See it</span>${seeMedia(it)}${look}<div class="checks" id="checks">${checksHtml(it)}</div>` : '';
+  const seeIt = look || (it.media && it.media.length) ? `<span class="part">See it</span>${seeMedia(it, !!live)}${live ? '' : look}<div class="checks" id="checks">${checksHtml(it)}</div>` : '';
   const pressed = x => v === x ? ' aria-pressed="true"' : ' aria-pressed="false"';
   const moves = commenting
     ? `<div class="moves"><button class="rt-btn go" type="button" id="saveChange">Retake it with this note<kbd>⌘↵</kbd></button><button class="rt-quiet" type="button" id="cancelChange">Cancel</button></div>`
@@ -496,7 +626,7 @@ function itemHtml() {
   const later = it.decision && it.decision.verdict === 'later' ? `<p class="note-later">Left for later ${esc(when(it.decision.at))}</p>` : '';
   const sec = (label, body, end) => `<section class="sec"><span class="part">${label}${end || ''}</span><div class="body">${body}</div></section>`;
   const head = groupHead(it);
-  return `<article class="fade" id="item" data-id="${esc(it.id)}">${sec('What changed', `<h1>${esc(it.title)}</h1><p class="what">${esc(it.what)}</p>${later}`, head ? `<span class="grp" id="grp">${esc(head)}</span>` : '')}${ask ? sec('Your call', ask) : ''}${comment ? sec('Your note', comment) : ''}${seeIt ? sec('See it', seeIt.replace('<span class="part">See it</span>', '')) : ''}
+  return `<article class="fade" id="item" data-id="${esc(it.id)}">${sec('What changed', `<h1>${esc(it.title)}</h1><p class="what">${esc(it.what)}</p>${later}`, head ? `<span class="grp" id="grp">${esc(head)}</span>` : '')}${tryIt ? sec('See it', tryIt) : ''}${ask ? sec('Your call', ask) : ''}${comment ? sec('Your note', comment) : ''}${seeIt ? sec(live ? 'As it opens' : 'See it', seeIt.replace('<span class="part">See it</span>', '')) : ''}
     <div class="bar" id="bar">${commenting ? '' : `<span class="part">${ask ? 'Or' : 'Your call'}</span>`}${moves}${yours}<p class="said${bad ? ' bad' : ''}" id="said" role="status">${esc(said)}</p></div></article>`;
 }
 
@@ -558,9 +688,10 @@ function emptyHtml() {
 }
 
 function decidedHtml() {
-  // Closed to start with, one open at a time: each with its line, the words sent with it, and its media.
-  const rows = D.decided.map(it => { const d = it.decision; return `<details class="dec" data-id="${esc(it.id)}"><summary class="line"><span class="dot ${d.verdict}" aria-hidden="true"></span><span class="t">${esc(it.title)}</span><span class="v ${d.verdict}">${esc(said1(d))} · <span class="when">${esc(when(d.at))}</span></span></summary>
-    <div class="body"><p class="what">${esc(it.what)}</p>${d.comment ? `<p class="said-c"><q>${esc(d.comment)}</q></p>` : ''}${shotsRow(d.pictures || [], true)}${seeMedia(it)}</div></details>`; }).join('');
+  // Closed to start with, one open at a time: each with its line, what to look at under it (quietly), the words sent
+  // with it, and its media as the item showed them: a round of versions with Try them live over its still.
+  const rows = D.decided.map(it => { const d = it.decision, live = livePage(it); return `<details class="dec" data-id="${esc(it.id)}"><summary class="line"><span class="dot ${d.verdict}" aria-hidden="true"></span><span class="t">${esc(it.title)}</span><span class="v ${d.verdict}">${esc(said1(d))} · <span class="when">${esc(when(d.at))}</span></span></summary>
+    <div class="body"><p class="what">${esc(it.what)}</p>${lookHtml(it)}${d.comment ? `<p class="said-c"><q>${esc(d.comment)}</q></p>` : ''}${shotsRow(d.pictures || [], true)}${live ? tryHtml(live, false) : ''}${seeMedia(it, !!live)}</div></details>`; }).join('');
   const back = D.waiting.length ? `<a class="back" href="#" id="backTo">← Screening (${D.waiting.length})</a>` : `<a class="back" href="/watch">← Watch</a>`;
   return `<section class="fade" id="decided">${back}<h1>Decided</h1><div class="lines">${rows}</div></section><p class="foot none"></p>`;
 }
@@ -568,17 +699,82 @@ function decidedHtml() {
 /** On a laptop, the item's first row of pictures is sized to the room left above the choices, so the whole still
     is in view the moment an item opens (each opens full size with a click). The row keeps every picture's shape:
     only its width is held in. Never smaller than about 40% of the window's height. */
+/** The slider's arrows sit at the middle of the part of its stage that is in view, between the header and the
+    choices: on a laptop's first view the stage runs on under "Your call", and its middle would put them half under it.
+    Scrolled to the pictures, that is the stage's own middle, as it always was. */
+function placeArrows() {
+  const top = document.querySelector('.rt-top'), bar = document.getElementById('bar');
+  for (const sl of app.querySelectorAll('.slider')) {
+    const st = sl.querySelector('.stage'), arrows = sl.querySelectorAll('.slcap .sl');
+    if (!st || !arrows.length) continue;
+    const r = st.getBoundingClientRect(), o = sl.getBoundingClientRect(), size = 44, gap = 12;
+    // Beside the stage, when the column has room for an arrow and its gap on both sides; else under it.
+    const side = innerWidth > 760 && r.left - o.left >= size + gap && o.right - r.right >= size + gap;
+    sl.classList.toggle('row', !side);
+    if (!side) { for (const b of arrows) { b.style.top = ''; b.style.left = ''; } continue; }
+    const half = size / 2, room = 10;
+    const lo = Math.max(r.top, top ? top.getBoundingClientRect().bottom : 0), hi = Math.min(r.bottom, bar ? bar.getBoundingClientRect().top : innerHeight);
+    const y = hi - lo >= 2 * (half + room) ? (lo + hi) / 2 - r.top : r.height / 2;
+    const at = Math.round(r.top - o.top + Math.max(half + room, Math.min(r.height - half - room, y)));
+    for (const b of arrows) {
+      b.style.top = at + 'px';
+      b.style.left = Math.round(b.classList.contains('prev') ? r.left - o.left - gap - size : r.right - o.left + gap) + 'px';
+    }
+  }
+}
+addEventListener('scroll', () => requestAnimationFrame(placeArrows), { passive: true });
+
+/** A slider's stage: one height for the whole slider, from its first wide picture, so switching never makes the
+    page jump, and every picture inside it whole, at its own shape (a phone's still letterboxed on the stage's
+    ground). `room`: the most it may be tall (never under 40% of the window); `narrow`: its height when it holds no
+    wide picture. On a laptop it leaves the arrows their place beside it. */
+function sizeStage(st, room, narrow) {
+  const figs = [...st.querySelectorAll('.slide figure')];
+  for (const f of figs) { const a = parseFloat(f.style.getPropertyValue('--ar')) || 0; if (a && a < 1) f.style.setProperty('--phone-ar', String(Math.max(a, 0.46))); }
+  const cap = st.closest('.slider') && st.closest('.slider').querySelector('.slcap');
+  st.style.width = ''; st.style.marginInline = ''; if (cap) { cap.style.width = ''; cap.style.marginInline = ''; }
+  if (!st.clientWidth) return;   // a closed row of Decided: sized when it opens
+  const wide = figs.map(f => parseFloat(f.style.getPropertyValue('--ar')) || 0).find(a => a >= 1);
+  if (!wide) { st.style.height = Math.round(narrow) + 'px'; return; }
+  // The stage has the picture's own shape, so nothing of it is cut (2 Jan: a 16:10 run lost 31px at its foot on a
+  // laptop, held to 80% of the window); when the room is less than the column's width needs, the stage narrows to
+  // the picture's shape, centred, its caption under it on its edges.
+  const edge = st.offsetWidth - st.clientWidth;
+  const full = st.clientWidth / wide + edge;
+  const clear = (st.clientWidth - 2 * (44 + 12)) / wide + edge;
+  const h = innerWidth <= 760 ? full : Math.min(full, clear, Math.max(room, innerHeight * 0.4));
+  st.style.height = Math.round(h) + 'px';
+  if (h < full - 0.5) {
+    st.style.width = Math.round((h - edge) * wide + edge) + 'px'; st.style.marginInline = 'auto';
+    if (cap) { cap.style.width = st.style.width; cap.style.marginInline = 'auto'; }
+  }
+}
+
 function fit() {
-  // The stage: as tall as the room above the choices at a laptop's width (never under 40% of the window), and no taller
-  // than its widest picture needs at the column's width; on a phone, up to 70% of the screen.
+  requestAnimationFrame(placeArrows);
+  const hd = document.querySelector('.rt-top'), choices = document.getElementById('bar');
+  // The item's stage: as tall as the room between the header and the choices at a laptop's width (never under 40%
+  // of the window), less the lines of what to look at under it, so they are never under the choices; on a phone,
+  // the column's width at the picture's shape. Its caption's words count, not the arrows' row: the stage's size never
+  // depends on where the arrows went, or the two would push each other back and forth (2 Jan).
   const st = app.querySelector('#item .sec .slider .stage');
   if (st) {
-    // The shown picture at the full width of the column, up to 80% of the window (its top shows when it is taller).
-    // One height for the whole slider, from its first wide picture, so switching never makes the page jump.
-    const figs = [...st.querySelectorAll('.slide figure')];
-    const wide = figs.map(f => parseFloat(f.style.getPropertyValue('--ar')) || 0).find(a => a >= 1);
-    st.style.height = Math.round(wide ? Math.min(st.clientWidth / wide, innerHeight * 0.8) : innerHeight * 0.7) + 'px';
-    for (const f of figs) { const a = parseFloat(f.style.getPropertyValue('--ar')) || 0; if (a && a < 1) f.style.setProperty('--phone-ar', String(Math.max(a, 0.46))); }
+    const cap = st.closest('.slider').querySelector('.slcap');
+    const sec = st.closest('.sec'), look = sec && sec.querySelector('.look'), label = sec && sec.querySelector('.part');
+    const under = cap ? ((cap.querySelector('.sltext') || cap).offsetHeight + 10) : 0;
+    const above = label ? st.getBoundingClientRect().top - label.getBoundingClientRect().top + 10 : 56;   // "See it"
+    sizeStage(st, innerHeight - (hd ? hd.offsetHeight : 0) - (choices ? choices.offsetHeight : 0) - (look ? look.offsetHeight + 12 : 0) - under - above - 8, innerHeight * 0.7);
+  }
+  // Decided: each open row's stage sized as the item's, so a picture is never drawn past it (2 Jan: a phone's still
+  // drew at 782 × 1700 in a 350px stage, and twice its size on a laptop): the row open under the header shows all
+  // of it, its line and words, the stage, its arrows and its caption, as the item does above its choices.
+  for (const s of app.querySelectorAll('#decided details[open] .slider .stage')) {
+    const cap = s.closest('.slider').querySelector('.slcap'), row = s.closest('details');
+    const words = cap ? ((cap.querySelector('.sltext') || cap).offsetHeight + 10) : 0;
+    const arrows = innerWidth <= 760 && s.closest('.slider').querySelector('.sl') ? 46 : 0;
+    const above = s.getBoundingClientRect().top - row.getBoundingClientRect().top;
+    const room = innerHeight - (hd ? hd.offsetHeight : 0) - above - words - arrows - 24;
+    sizeStage(s, room, Math.min(innerHeight * 0.7, room));
   }
   const row = app.querySelector('#item .sec .media');
   if (!row) return;
@@ -633,7 +829,14 @@ function choose(v, choice) {
   const it = D.waiting[V.at];
   if (!it) return;
   if (v === 'change') return openChange();
-  if (v === 'approved' && it.ask && !choice) { const b = app.querySelector('[data-approve]'); if (b) { document.getElementById('ask').scrollIntoView({ block: 'start' }); b.focus({ preventScroll: true }); } return; }
+  // Keep on a question asks which: the choices come into view and the line says how, and nothing looks picked (2 Jan:
+  // the first choice took the focus and read as already chosen).
+  if (v === 'approved' && it.ask && !choice) {
+    const q = document.getElementById('ask'); if (q) q.scrollIntoView({ block: 'start' });
+    said = `Keep which? Press 1 to ${it.ask.choices.length}, or click one.`; bad = false;
+    const s = document.getElementById('said'); if (s) { s.textContent = said; s.className = 'said'; }
+    return;
+  }
   setDraft(it, { verdict: v, choice: v === 'approved' ? choice : undefined, comment: undefined });
   advance();
 }
@@ -654,7 +857,7 @@ async function send() {
   const laterNames = items.filter(it => verdictOf(it) === 'later').map(it => it.short);
   const decisions = items.map(it => { const d = draftOf(it), pics = picsOf(it); return { id: it.id, verdict: d.verdict, choice: d.verdict === 'approved' ? d.choice : undefined, comment: d.verdict === 'change' ? d.comment : undefined, pictures: d.verdict === 'change' && pics.length ? pics : undefined }; });
   try {
-    const r = await fetch('/api/approve/send', { method: 'POST', headers: H, body: JSON.stringify({ decisions }) });
+    const r = await api('/api/approve/send', { method: 'POST', body: JSON.stringify({ decisions }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'It could not be sent. Try again.');
     dropDrafts(items);
@@ -688,7 +891,7 @@ function wire() {
   const td = document.getElementById('toDecided'); if (td) td.onclick = e => { e.preventDefault(); history.replaceState(null, '', '#decided'); V = { kind: 'decided', back: V }; draw(); window.scrollTo(0, 0); };
   const bt = document.getElementById('backTo'); if (bt) bt.onclick = e => { e.preventDefault(); history.replaceState(null, '', location.pathname); V = V.back && V.back.kind !== 'decided' && V.back.kind !== 'sent' ? V.back : { kind: 'item', at: Math.max(0, nextUndecided(-1)) }; draw(); window.scrollTo(0, 0); };
   // Decided: one open at a time.
-  app.querySelectorAll('details.dec').forEach(d => d.addEventListener('toggle', () => { if (d.open) app.querySelectorAll('details.dec[open]').forEach(o => { if (o !== d) o.open = false; }); }));
+  app.querySelectorAll('details.dec').forEach(d => d.addEventListener('toggle', () => { if (d.open) { app.querySelectorAll('details.dec[open]').forEach(o => { if (o !== d) o.open = false; }); fit(); } }));
   // One video plays at a time.
   app.querySelectorAll('video').forEach(v => v.addEventListener('play', () => app.querySelectorAll('video').forEach(o => { if (o !== v) o.pause(); })));
 }
@@ -699,11 +902,40 @@ viewer.className = 'viewer'; viewer.hidden = true; viewer.setAttribute('role', '
 viewer.innerHTML = '<button class="vclose" type="button">Close</button><img alt=""><p class="vcap"></p>';
 document.body.appendChild(viewer);
 let pics = [], picAt = 0, picFrom = null;
+/** Where a picture's content starts from the left: the first column, in its top half, that differs from its ground
+    (the colour of its top-left corner). 0 when it cannot be read. */
+function contentLeft(img) {
+  try {
+    const w = Math.min(480, img.naturalWidth), k = w / img.naturalWidth, h = Math.max(1, Math.round(img.naturalHeight * k / 2));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h * 2);
+    const d = g.getImageData(0, 0, w, h).data, bg = [d[0], d[1], d[2]];
+    for (let x = 0; x < w; x++) for (let y = 0; y < h; y += 2) { const o = (y * w + x) * 4; if (Math.abs(d[o] - bg[0]) + Math.abs(d[o + 1] - bg[1]) + Math.abs(d[o + 2] - bg[2]) > 40) return x / k; }
+  } catch (e) {}
+  return 0;
+}
+/** On a phone, a picture much wider than the screen (a laptop's still) is shown at its own size, to read, and dragged
+    round; anything else fits the screen, as on a laptop. A still taken at twice the pixels is shown at half. */
+function sizePic() {
+  const img = viewer.querySelector('img'), w = img.naturalWidth;
+  const pan = innerWidth <= 760 && w > innerWidth * 1.6;
+  viewer.classList.toggle('pan', pan);
+  img.style.width = pan ? Math.round(w > 2000 ? w / 2 : w) + 'px' : '';
+  const hint = viewer.querySelector('.vcap .drag'); if (hint) hint.hidden = !pan;
+  // It opens at the top, where the picture's own content starts on the left (a page's column, not its empty margin).
+  if (pan) requestAnimationFrame(() => viewer.scrollTo(Math.max(0, contentLeft(img) * (img.clientWidth / img.naturalWidth) - 16), 0));
+}
+viewer.querySelector('img').addEventListener('load', sizePic);
 function showPic(i) {
   picAt = (i + pics.length) % pics.length;
   const a = pics[picAt], cap = (a.closest('figure')?.querySelector('figcaption span')?.textContent || '').trim();
+  viewer.classList.remove('pan');
   viewer.querySelector('img').src = a.getAttribute('href');
-  viewer.querySelector('.vcap').innerHTML = esc(cap) + (pics.length > 1 ? `<span class="n">${picAt + 1} / ${pics.length}</span>` : '');
+  // Its place is counted as the slider counts it, videos included, so the two never disagree.
+  const slide = a.closest('.slide'), all = slide ? slide.parentElement.querySelectorAll(':scope > .slide').length : pics.length;
+  const at = slide ? Number(slide.dataset.i) + 1 : picAt + 1;
+  viewer.querySelector('.vcap').innerHTML = esc(cap) + (all > 1 ? `<span class="n">${at} / ${all}</span>` : '') + '<span class="n drag" hidden>Drag to see all of it</span>';
+  if (viewer.querySelector('img').complete) sizePic();
 }
 function openPic(a) {
   pics = [...app.querySelectorAll('#item a.pic')]; if (!pics.length) pics = [a];
@@ -719,6 +951,8 @@ function closePic(fromHistory) {
   if (picFrom) picFrom.focus({ preventScroll: true });
 }
 document.addEventListener('click', e => {
+  const f = e.target.closest && e.target.closest('.slcap .full');
+  if (f) { const on = f.closest('.slider').querySelector('.slide.on a.pic'); if (on) openPic(on); return; }
   const a = e.target.closest && e.target.closest('a.pic');
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
   e.preventDefault(); openPic(a);
@@ -745,11 +979,13 @@ addEventListener('keydown', e => {
   if (key === 'k') { e.preventDefault(); choose('approved'); }
   else if (key === 'r') { e.preventDefault(); choose('change'); }
   else if (key === 'l') { e.preventDefault(); choose('later'); }
-  else if (it.ask && /^[1-4]$/.test(key) && it.ask.choices[Number(key) - 1]) { e.preventDefault(); choose('approved', it.ask.choices[Number(key) - 1]); }
+  else if (it.ask && /^[1-6]$/.test(key) && it.ask.choices[Number(key) - 1]) { e.preventDefault(); choose('approved', it.ask.choices[Number(key) - 1]); }
 });
 
 async function load(quiet) {
-  const r = await fetch('/api/approve' + (project ? '?project=' + encodeURIComponent(project) : ''), { headers: H });
+  const r = await api('/api/approve' + (project ? '?project=' + encodeURIComponent(project) : ''), null, true);
+  // An answer that is not the list (the window away, or refusing) changes nothing on screen.
+  if (!r.ok) throw new Error('not loaded');
   const j = await r.json();
   const before = D.waiting.map(x => x.id).join();
   D = { waiting: j.waiting || [], decided: j.decided || [], sent: j.sent || null, project: j.project, projects: j.projects || [] };
@@ -768,6 +1004,7 @@ async function load(quiet) {
 
 // Something new laid out while the page is open shows when you come back to it, never mid-sentence.
 addEventListener('focus', async () => {
+  unbroken();
   if (commenting || sending) return;
   const cur = V.kind === 'item' && D.waiting[V.at] ? D.waiting[V.at].id : null;
   if (await load(true).catch(() => false)) {
@@ -780,7 +1017,8 @@ addEventListener('focus', async () => {
 setInterval(async () => {
   if (document.hidden || commenting || sending || !D.waiting.some(it => it.firstLook && it.firstLook.state === 'pending')) return;
   try {
-    const r = await fetch('/api/approve' + (project ? '?project=' + encodeURIComponent(project) : ''), { headers: H });
+    const r = await api('/api/approve' + (project ? '?project=' + encodeURIComponent(project) : ''));
+    if (!r.ok) return;
     const j = await r.json();
     const byId = new Map((j.waiting || []).map(x => [x.id, x]));
     D.waiting.forEach(it => { const n = byId.get(it.id); if (n) it.firstLook = n.firstLook; });
@@ -810,7 +1048,7 @@ function slideTo(sl, at) {
   slides.forEach((x, k) => x.classList.toggle('on', k === i));
   sl.dataset.at = String(i);
   const t = sl.querySelector('.sltext'); if (t) t.innerHTML = slides[i].dataset.cap || '';
-  const c = sl.querySelector('.slcount'); if (c) c.textContent = `${i + 1} / ${n}`;
+  const full = sl.querySelector('.slcap .full'); if (full) full.hidden = !slides[i].querySelector('a.pic');
   for (const v of sl.querySelectorAll('video')) if (!slides[i].contains(v)) v.pause();
   fit();
 }

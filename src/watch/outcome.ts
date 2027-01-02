@@ -18,8 +18,8 @@ export type OutageRow = { name: string; status: string | null; failAt: number | 
 /** Said by the app's name ("Larkspur"), never its host or port: an address is not something a person reads. */
 const OUTAGE: { re: RegExp; say: (app: string | null) => string }[] = [
   { re: /net::ERR_CONNECTION_REFUSED|ECONNREFUSED|The app wasn’t running/i, say: (a) => `${a ?? "The app"} wasn’t running, so nothing was checked.` },
-  { re: /net::ERR_NAME_NOT_RESOLVED|ENOTFOUND|address couldn’t be found/i, say: (a) => `${a ? `${a}’s` : "The app’s"} address couldn’t be found, so nothing was checked.` },
-  { re: /net::ERR_CONNECTION_(?:RESET|CLOSED|TIMED_OUT)|net::ERR_TIMED_OUT|ETIMEDOUT/i, say: (a) => `${a ?? "The app"} didn’t answer, so nothing was checked.` },
+  { re: /net::ERR_NAME_NOT_RESOLVED|ENOTFOUND|address couldn’t be found|No site is at/i, say: (a) => `${a ? `${a}’s` : "The app’s"} address couldn’t be found, so nothing was checked.` },
+  { re: /net::ERR_CONNECTION_(?:RESET|CLOSED|TIMED_OUT)|net::ERR_TIMED_OUT|ETIMEDOUT|stopped answering before the page opened/i, say: (a) => `${a ?? "The app"} didn’t answer, so nothing was checked.` },
 ];
 
 const hostIn = (s: string | null | undefined): string | null => {

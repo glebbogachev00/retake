@@ -46,7 +46,7 @@ test("a watched run records typing and every page arriving, and the footage says
     await page.click("#go");
     await page.waitForURL("**/b");
     await page.waitForFunction(() => document.querySelector('[data-retake="cursor"] span'));
-    assert.deepEqual(await said(page), ["Opened /b"], "a new page says where it went");
+    assert.deepEqual(await said(page), ["Opened B"], "a new page says where it went");
     await w.result(true, "B");
     await w.step("Type a name and a password", "Typed");
     await page.fill("#name", "Maya Chen");
@@ -62,7 +62,7 @@ test("a watched run records typing and every page arriving, and the footage says
     await w.step("Back", "A");
     await page.goBack();
     await page.waitForFunction(() => Array.from(document.querySelectorAll('[data-retake="cursor"] span')).some((e) => (e.textContent || "").startsWith("Back to")));
-    assert.deepEqual(await said(page), ["Back to /a"]);
+    assert.deepEqual(await said(page), ["Back to A"]);
     await w.result(true, "back");
     const { dir } = await w.end();
     const steps = JSON.parse(fs.readFileSync(path.join(dir, "steps.json"), "utf8")) as StepRecord[];
@@ -83,7 +83,7 @@ test("a watched run records typing and every page arriving, and the footage says
     const length = (+d![1] * 3600 + +d![2] * 60 + +d![3]) * 1000, back = steps[4].pages![0].t;
     assert.ok(length - back >= 1600, `the video holds ${Math.round(length - back)} ms after Back is said`);
     // In words, as a review says them; only real moves.
-    assert.deepEqual(steps.map((s) => wentOf(s, steps).map((x) => x.words)), [[], ["Opened /b"], [], ["Refreshed"], ["Back to /a"]]);
+    assert.deepEqual(steps.map((s) => wentOf(s, steps).map((x) => x.words)), [[], ["Opened B"], [], ["Refreshed"], ["Back to A"]]);
   } finally { await browser.close(); app.close(); }
 });
 
@@ -140,7 +140,10 @@ test("a review's replay: typing appears key by key beside a parked arrow; a relo
     const cue = await page.$eval(".rm-say", (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; });
     assert.equal(cue[0], 400, "at the top centre of the window");
     await page.waitForFunction("log.includes('swap')", null, { timeout: 4000 });
-    assert.deepEqual(await page.evaluate(`[Math.round(parseFloat(S.single.style.left)), Math.round(parseFloat(S.single.style.top)), S.single.classList.contains('click')]`), [cue[0], cue[1], true], "pressed on the pill");
+    // Near its lower right, as every press is, so "Refresh" stays readable (RetakeMotion.aim).
+    const pill = await page.$eval(".rm-say", (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+    const [px, py, clicked] = await page.evaluate(`[parseFloat(S.single.style.left), parseFloat(S.single.style.top), S.single.classList.contains('click')]`) as [number, number, boolean];
+    assert.ok(clicked && px > cue[0] && px < pill[2] && py > cue[1] - 2 && py < pill[3], `pressed on the pill, near its lower right (${px}, ${py} in ${pill})`);
     assert.equal(await page.locator(".rm-dip").count(), 1, "the page dips as it comes in");
     assert.equal(await page.locator(".rm-say").count(), 1, "the same pill, now saying it");
     assert.equal(await page.textContent(".rm-say span"), "Refreshed");

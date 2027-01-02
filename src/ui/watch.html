@@ -330,7 +330,7 @@
   .home .tcard video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center top; background:var(--paper); }
   .home .tcard .tbody { display:flex; flex-direction:column; gap:4px; flex:1; min-width:0; padding:0 2px 2px; }
   .home .tcard .tt { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .home .tcard .tab { font-size:var(--small); color:var(--muted); line-height:1.4; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; min-height:1.4em; }
+  .home .tcard .tab { font-size:var(--small); color:var(--muted); line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:2.8em; }
   .home .tcard .tab:empty { display:none; }
   .home .tcard .tmeta { display:flex; align-items:baseline; gap:8px; margin-top:auto; padding-top:4px; font-size:var(--small); color:var(--muted); min-width:0; }
   .home .tcard .tmeta .m { font-size:var(--small); color:var(--muted); }
@@ -393,6 +393,10 @@
   .screen { position:relative; aspect-ratio:16/10; border-radius:12px; overflow:hidden; background:var(--soft); outline:1px solid var(--line); display:flex; align-items:center; justify-content:center; }
   .screen video { width:100%; height:100%; object-fit:contain; display:block; background:var(--soft); }
   .screen .empty { color:var(--muted); font-size:var(--small); }
+  /* A run that reached nothing: a plain still in the replay's place, never a white video played as if it held something */
+  .screen .noreplay { display:grid; gap:8px; justify-items:center; text-align:center; max-width:440px; padding:0 24px; }
+  .screen .noreplay .k { font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
+  .screen .noreplay p { margin:0; font-size:17px; line-height:1.45; color:var(--ink); text-wrap:balance; }
   .upcard { margin-top:20px; display:flex; align-items:center; gap:16px; padding:12px 20px 12px 12px; background:var(--soft); border-radius:16px; }
   .upcard .uc { display:flex; align-items:center; gap:16px; flex:1; min-width:0; border-radius:10px; cursor:pointer; background:none; border:0; padding:0; text-align:left; }
   .upcard .pv { grid-area:auto; flex:none; }
@@ -400,6 +404,8 @@
   .upcard .uk { font-size:var(--small); color:var(--muted); }
   .upcard .ut { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; transition:color .16s ease; }
   .upcard .uc:hover .ut { color:var(--amber-ink); }
+  .upcard .uc.last { cursor:default; }
+  .upcard .uc.last:hover .ut { color:inherit; }
   .upcard .ua { flex:none; font-size:var(--small); color:var(--muted); padding:8px 4px; transition:color .16s ease; }
   .upcard .ua:hover { color:var(--ink); }
   .chapter .gh { display:block; padding-bottom:10px; }
@@ -409,7 +415,7 @@
   .chapter .gh .res.chg { color:var(--amber-ink); }
   .chapter .day { padding-top:28px; }
   .row.step { grid-template-columns:22px minmax(0,1fr) auto; grid-template-areas:"m t tl"; position:relative; cursor:pointer; min-height:48px; padding:8px 4px 8px 10px; }
-  .row.step .t { white-space:normal; }
+  .row.step .t { white-space:normal; display:block; -webkit-line-clamp:none; overflow:visible; }
   .row.step .sn { display:block; font-size:var(--small); color:var(--ink); font-weight:400; }
   .row.step .tl { grid-area:tl; font-size:var(--small); color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
   .row.step:hover { background:var(--fill); }
@@ -567,6 +573,7 @@
   ol.steps li.here { font-weight:600; }
   ol.steps li.here .srow::before { content:""; position:absolute; left:0; top:9px; bottom:9px; width:3px; border-radius:2px; background:var(--amber); }
   ol.steps li .n { color:var(--muted); display:block; font-weight:400; font-size:var(--small); }
+  ol.steps li.notrun { color:var(--muted); }
   ol.steps li[data-t] { cursor:pointer; }
   ol.steps li[data-t] .srow:hover { background:var(--fill); }
 
@@ -574,6 +581,7 @@
   .add { max-width:600px; margin:18vh auto 0; padding:0 24px 96px; }
   .add .display { margin:0 0 10px; }
   .add p.sub { margin:0 0 22px; color:var(--muted); }
+  .add .rt-ask { margin:28px auto 0; max-width:600px; }
   .add form { display:flex; gap:10px; }
   /* The sign-in form is a column: each field the width of the form, so a whole e-mail address shows. */
   .add form.fields { display:grid; max-width:520px; }
@@ -719,10 +727,16 @@ html[data-run="working"] .home .ins-none { display:none; }
 .home .card .said, .home .card:has(.mk) .said { padding:0; margin-top:12px; }
 .home .card .said:empty { display:none; }
 .home .card #more { align-self:stretch; margin-top:14px; }
+/* Find out how: its buttons give way to the folder's own, so no empty row stands above the field (2 Jan review); the field sits where the buttons did. */
+.home .card #more > .how { margin-top:12px; }
 .home .card .rt-btn { min-height:46px; padding:11px 20px; font-size:14px; border-radius:8px; }
+/* a test's own page offers its move in the same size as the project page's card (2 Jan review: 40px there, 46px here) */
+.col > .fhead + .card .btns .rt-btn { min-height:46px; padding:11px 20px; font-size:14px; border-radius:8px; }
 /* peaking: the one move, outlined in amber as a camera outlines what is in focus */
 .home .card .rt-btn.go { box-shadow:0 0 0 3px var(--paper), 0 0 0 5.5px var(--amber); }
 .home .card .rt-quiet { font-size:14px; font-weight:600; color:var(--ink); padding:6px 0; }
+/* the same quiet link in the list under the card: one style for Watch it wherever it is (2 Jan review) */
+.home .ins-moves .rt-quiet { font-size:14px; font-weight:600; color:var(--ink); padding:6px 0; }
 
 .home .verdict-line { order:-1; margin:14px 0 0; font-size:17px; line-height:1.45; color:var(--ink); }
 
@@ -874,6 +888,7 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
 .chapter .gh .rt-stamp { display:flex; width:max-content; margin:0 0 14px 2px; font-size:17px; padding:6px 11px 5px; }
 .chapter .gh .nm { font-size:26px; font-weight:700; letter-spacing:-.03em; line-height:1.1; }
 .chapter .gh .res, .chapter .gh .res.fail, .chapter .gh .res.chg { margin-top:8px; color:var(--ink); }
+.chapter .gh .when { display:block; margin-top:8px; font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
 .chapter .gh .res:empty { display:none; }
 .rtop .trybtn { font:500 11px/1.6 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
 /* the next test under the video: the next frame of the strip */
@@ -922,6 +937,10 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
 
 /* ---------- one column (brand.css): every page starts at the header's left edge ---------- */
 .col, .col.wide, .col.home, .add { box-sizing:border-box; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); max-width:none; margin-left:auto; margin-right:auto; padding-left:0; padding-right:0; }
+/* every Watch page starts the same distance under the header as the project page (2 Jan: a test's page, Watch the
+   run, Sessions and Activity started nearly twice as far down). The layout gate checks it. */
+.col, .col.wide, .col.act, .col.home { padding-top:40px; }
+@media (max-width: 600px) { .col, .col.wide, .col.act, .col.home { padding-top:32px; } }
 .session-col { margin-left:max(var(--col-gap), calc((100% - var(--col-max)) / 2)); margin-right:auto; padding-left:0; padding-right:0; max-width:min(var(--col-max), calc(100% - 2 * var(--col-gap)), calc((100vh - var(--chrome)) * 1.6)); }
 .add { margin-top:72px; }
 .add > * { max-width:600px; }
@@ -951,7 +970,10 @@ html[data-run="working"] .home .rt-plate { border-bottom:1.5px solid var(--plate
   .add { width:min(820px, calc(100% - 2 * var(--col-gap))); }
   .add > *, .add > .display, .add > p.sub, .add.vlink > .rt-label { margin-left:auto; margin-right:auto; }
   .add > p.sub, .fhead .kind, .col > .head .check { text-wrap:balance; }
-  .add > .rt-label, .add > .display, .add > p.sub { text-align:center; }
+  .add > .rt-label, .add > .display, .add > p.sub, .add > .rt-ask { text-align:center; }
+  /* the list of what is worth watching, and the line under a wait, sit in the same centred column as the title */
+  .add > ul.picks, .add > .small { margin-left:auto; margin-right:auto; }
+  .add > #waitwho { text-align:center; text-wrap:balance; }
 }
 </style>
 </head>
@@ -1010,7 +1032,7 @@ const playPause = (paused) => paused
   ? '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>Play'
   : '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z" fill="currentColor"/></svg>Pause';
 /* The page you send (src/watch/share.ts) reads this script and plays a run with player(): the
-   controls lie over the video. The window's own run uses runPlayer(), below: the controls under it. */
+   controls lie over the video. The window's own run uses retakePlayer() (brand.js): the controls under it. */
 /** The replay's controls, on the video itself: a large play button in the middle while it is
     paused, a click anywhere on the video to play or pause, and a strip over its bottom edge
     with a small play/pause, the timeline with a mark for each step (its number and name on
@@ -1161,166 +1183,8 @@ function player(stage, video, steps, o) {
   draw();
   return { draw, strip };
 }
-/** The replay's controls. On the video: a large play button in the middle while it is paused,
-    a click anywhere on it to play or pause, and whatever the page puts in it (Next).
-    Under the video, one quiet line: play/pause, the timeline with a mark for each step (its
-    number and name on hover; a click jumps there), the clock, then the page's extra (speed),
-    and full screen. In full screen the line lies over the video's bottom edge.
-    box: holds the stage and the line. o.host: what goes full screen (default box). stage: the box around the video.
-    o.toggle: what Play/Pause does. o.playing(): whether it is playing. o.extra: markup before full screen. */
-function runPlayer(box, stage, video, steps, o) {
-  o = o || {};
-  if (!document.getElementById('rp-style')) {
-    const st = document.createElement('style'); st.id = 'rp-style';
-    st.textContent = `
-.pl-big { position:absolute; left:50%; top:50%; width:64px; height:64px; margin:-32px 0 0 -32px; border-radius:50%; border:0; background:rgba(20,20,18,.55); color:#fff; display:grid; place-items:center; cursor:pointer; z-index:3; transition:opacity .15s, transform .12s var(--ease); }
-.pl-big svg { width:22px; height:22px; margin-left:4px; }
-.pl-big[hidden] { display:none; }
-.pl-big:active { transform:scale(.96); }
-.pl-ctrl { display:flex; align-items:center; gap:10px; margin-top:16px; font:var(--small)/1 var(--sans); color:var(--muted); }
-.pl-ctrl > * { flex:none; }
-.pl-ic { width:34px; height:34px; border:0; border-radius:8px; background:var(--soft); color:var(--ink); display:grid; place-items:center; cursor:pointer; padding:0; }
-.pl-ic svg { width:14px; height:14px; }
-.pl-ic:hover { background:color-mix(in srgb, var(--ink) 9%, var(--soft)); }
-.pl-track { position:relative; flex:1 1 auto; height:34px; cursor:pointer; touch-action:none; min-width:60px; }
-.pl-track .pl-bar, .pl-track .pl-done { position:absolute; left:0; top:15px; height:4px; border-radius:2px; }
-.pl-track .pl-bar { right:0; background:var(--line); }
-.pl-track .pl-done { background:var(--muted); }
-.pl-track .pl-mark { position:absolute; top:9px; width:12px; height:16px; margin-left:-6px; padding:0; border:0; background:none; cursor:pointer; }
-.pl-track .pl-mark::after { content:""; position:absolute; left:5px; top:0; width:2px; height:16px; border-radius:1px; background:var(--faint); transition:transform .12s var(--ease), background-color .16s ease; }
-.pl-track .pl-mark.fail::after { background:var(--fail); width:3px; left:4.5px; }
-.pl-track .pl-mark:hover::after { background:var(--amber); transform:scaleY(1.25); }
-.pl-track .pl-head { position:absolute; top:11px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:var(--ink); pointer-events:none; }
-.pl-tip { position:absolute; bottom:34px; transform:translateX(-50%); white-space:nowrap; max-width:60vw; overflow:hidden; text-overflow:ellipsis; background:var(--ink); color:var(--on-ink); padding:6px 8px; border-radius:6px; font-size:12px; pointer-events:none; z-index:5; }
-.pl-tip[hidden] { display:none; }
-.pl-clock { white-space:nowrap; font-variant-numeric:tabular-nums; }
-.pl-ctrl select { height:34px; border:0; border-radius:8px; background:var(--soft); color:var(--ink); padding:0 8px; font:var(--small) var(--sans); cursor:pointer; }
-.pl-ic:focus-visible, .pl-big:focus-visible, .pl-ctrl select:focus-visible, .pl-mark:focus-visible { outline:2px solid var(--amber-ink); outline-offset:2px; }
-.pl-ctrl select:focus:not(:focus-visible), .pl-ctrl button:focus:not(:focus-visible) { outline:none; }
-@media (max-width: 600px) { .pl-ctrl { flex-wrap:wrap; } .pl-track { flex:1 1 100%; order:-1; } .pl-clock { margin-right:auto; } .pl-big { width:52px; height:52px; margin:-26px 0 0 -26px; } }
-/* Next, in the video: a quiet glass pill. At the end it names the next test and counts down. */
-.vnext { position:absolute; right:14px; bottom:14px; z-index:3; display:inline-flex; align-items:center; gap:8px; max-width:calc(100% - 28px); border:0; padding:9px 13px 9px 16px; border-radius:999px; background:rgba(22,23,19,.6); color:#fff; font:600 var(--small)/1.2 var(--sans); cursor:pointer;
-  -webkit-backdrop-filter:blur(12px) saturate(1.4); backdrop-filter:blur(12px) saturate(1.4); box-shadow:0 10px 26px -12px rgba(0,0,0,.6); transition:background-color .16s ease, transform .12s var(--ease); overflow:hidden; }
-.vnext:hover { background:rgba(22,23,19,.82); }
-.vnext svg { width:12px; height:12px; flex:none; }
-.vnext b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
-.vnext .vt { font-weight:400; opacity:.72; }
-.vnext.soon { animation:pop .2s var(--ease); }
-.vnext.soon::after { content:""; position:absolute; left:16px; right:14px; bottom:5px; height:2px; border-radius:1px; background:var(--amber); transform-origin:left; animation:count 2s linear forwards; }
-@keyframes count { from { transform:scaleX(0); } to { transform:scaleX(1); } }
-.vnext:focus-visible { outline:2px solid #fff; outline-offset:2px; }
-/* Full screen: the video fills it; the line lies over its bottom edge; the step playing now says its name above it. */
-.pl-fullhost:fullscreen { background:#000; }
-.pl-fullhost:fullscreen .screen { position:fixed; inset:0; width:100vw; height:100vh; aspect-ratio:auto; border-radius:0; outline:0; background:#000; z-index:10; }
-.pl-fullhost:fullscreen .screen video { background:#000; }
-.pl-fullhost:fullscreen .pl-ctrl { position:fixed; left:0; right:0; bottom:0; z-index:11; margin:0; padding:36px 16px 16px; background:linear-gradient(to top, rgba(14,14,12,.88), rgba(14,14,12,0)); color:rgba(255,255,255,.82); }
-.pl-fullhost:fullscreen .pl-ic, .pl-fullhost:fullscreen .pl-ctrl select { background:rgba(255,255,255,.14); color:#fff; }
-.pl-fullhost:fullscreen .pl-track .pl-bar { background:rgba(255,255,255,.3); }
-.pl-fullhost:fullscreen .pl-track .pl-done, .pl-fullhost:fullscreen .pl-track .pl-head { background:#fff; }
-.pl-fullhost:fullscreen .pl-track .pl-mark::after { background:#fff; }
-.pl-fullhost:fullscreen .vnext { bottom:84px; z-index:12; position:fixed; }
-.pl-now { display:none; position:absolute; left:16px; bottom:84px; max-width:calc(100% - 32px); padding:8px 12px; border-radius:8px; background:rgba(14,14,12,.82); color:#fff; font:500 15px/1.4 var(--sans); pointer-events:none; z-index:12; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.pl-now:empty { visibility:hidden; }
-.pl-fullhost:fullscreen .pl-now { display:block; position:fixed; }
-/* While it plays in full screen, the controls step aside after a moment of stillness; a move brings them back. */
-.pl-fullhost.pl-idle .pl-ctrl, .pl-fullhost.pl-idle .pl-now, .pl-fullhost.pl-idle .vnext { opacity:0; pointer-events:none; }
-.pl-fullhost.pl-idle { cursor:none; }
-.pl-ctrl, .pl-now { transition:opacity .2s; }`;
-    document.head.append(st);
-  }
-  const playing = o.playing || (() => !video.paused);
-  const toggle = o.toggle || (() => { if (video.paused) video.play().catch(() => {}); else video.pause(); });
-  const icon = p => p
-    ? '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z" fill="currentColor"/></svg>'
-    : '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>';
-  const big = document.createElement('button');
-  big.type = 'button'; big.className = 'pl-big'; big.setAttribute('aria-label', 'Play'); big.innerHTML = icon(false);
-  const strip = document.createElement('div');
-  strip.className = 'pl-ctrl';
-  strip.innerHTML = `<button type="button" class="pl-ic pl-pp" aria-label="Play"></button><div class="pl-track"><div class="pl-bar"></div><div class="pl-done"></div><div class="pl-marks"></div><div class="pl-head"></div><div class="pl-tip" hidden></div></div><span class="pl-clock"></span>${o.extra || ''}<button type="button" class="pl-ic pl-fs" aria-label="Full screen"></button>`;
-  const now = document.createElement('div');
-  now.className = 'pl-now';
-  // What goes full screen: a box of the page's that outlives each test, so the run goes on in full screen.
-  const host = o.host || box;
-  host.classList.add('pl-fullhost');
-  stage.append(big, now);
-  box.append(strip);
-  const pp = strip.querySelector('.pl-pp'), track = strip.querySelector('.pl-track'), tip = strip.querySelector('.pl-tip'), fsb = strip.querySelector('.pl-fs'), clockEl = strip.querySelector('.pl-clock');
-  const clock = s => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-  // Full screen: the icon, a double click on the video, or F; Esc leaves, as it always does.
-  const fsIcon = on => on
-    ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 1.5V6H1.5M10 1.5V6h4.5M6 14.5V10H1.5M10 14.5V10h4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-    : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 6V1.5H6M14.5 6V1.5H10M1.5 10v4.5H6M14.5 10v4.5H10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const isFull = () => (document.fullscreenElement || document.webkitFullscreenElement) === host;
-  const full = () => {
-    if (isFull()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
-    const go = host.requestFullscreen || host.webkitRequestFullscreen;
-    if (go) { const r = go.call(host); if (r && r.catch) r.catch(() => {}); }
-    else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();   // an iPhone: the video alone
-  };
-  let idle = 0;
-  const wake = () => { host.classList.remove('pl-idle'); clearTimeout(idle); if (isFull() && playing()) idle = setTimeout(() => host.classList.add('pl-idle'), 2500); };
-  const onFull = () => { if (!stage.isConnected) { document.removeEventListener('fullscreenchange', onFull); return; } fsb.innerHTML = fsIcon(isFull()); fsb.setAttribute('aria-label', isFull() ? 'Leave full screen' : 'Full screen'); wake(); };
-  document.addEventListener('fullscreenchange', onFull);
-  document.addEventListener('webkitfullscreenchange', onFull);
-  const onKey = e => {
-    if (!stage.isConnected) { document.removeEventListener('keydown', onKey); return; }
-    const t = e.target;
-    if ((e.key !== 'f' && e.key !== 'F') || e.metaKey || e.ctrlKey || e.altKey || (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable))) return;
-    e.preventDefault(); full();
-  };
-  document.addEventListener('keydown', onKey);
-  fsb.innerHTML = fsIcon(isFull()); fsb.setAttribute('aria-label', isFull() ? 'Leave full screen' : 'Full screen');
-  fsb.onclick = () => full();
-  video.addEventListener('dblclick', () => full());
-  host.addEventListener('pointermove', wake);
-  const draw = () => {
-    const p = playing();
-    big.hidden = p;
-    pp.innerHTML = icon(p); pp.setAttribute('aria-label', p ? 'Pause' : 'Play');
-    if (video.duration) { const x = Math.min(100, video.currentTime / video.duration * 100) + '%'; strip.querySelector('.pl-done').style.width = x; strip.querySelector('.pl-head').style.left = x; }
-    const words = `${clock(video.currentTime)} / ${clock(video.duration)}`;
-    if (clockEl.textContent !== words) clockEl.textContent = words;
-    const ms = video.currentTime * 1000; let cur = null; for (const y of steps()) if (y.t <= ms + 1) cur = y;
-    const line = cur ? `${cur.n} · ${cur.intent || ''}` : '';
-    if (now.textContent !== line) now.textContent = line;
-    if (!p) { host.classList.remove('pl-idle'); clearTimeout(idle); } else if (isFull() && !idle) wake();
-  };
-  const marks = () => {
-    const d = video.duration; if (!d) return;
-    strip.querySelector('.pl-marks').innerHTML = steps().map(s => `<button type="button" class="pl-mark${s.result === 'fail' ? ' fail' : ''}" data-t="${s.t / 1000}" data-tip="${String(s.n).replace(/"/g, '')} · ${(s.intent || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" aria-label="Step ${s.n}" style="left:${Math.min(100, s.t / 1000 / d * 100)}%"></button>`).join('');
-  };
-  const seekTo = t => { video.currentTime = Math.max(0, Math.min(video.duration || t, t)); draw(); if (o.onSeek) o.onSeek(); };
-  // A mark jumps to its step; anywhere else on the timeline, to that moment.
-  track.addEventListener('pointerdown', e => {
-    const m = e.target.closest('.pl-mark');
-    if (m) { seekTo(Number(m.dataset.t)); return; }
-    if (!video.duration) return;
-    const at = ev => { const r = track.getBoundingClientRect(); seekTo(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * video.duration); };
-    at(e); track.setPointerCapture(e.pointerId);
-    const mv = ev => at(ev);
-    track.addEventListener('pointermove', mv);
-    track.addEventListener('pointerup', () => track.removeEventListener('pointermove', mv), { once: true });
-  });
-  // A mark pressed with the mouse does not keep the focus, so Space goes on playing and pausing.
-  track.addEventListener('click', e => { const m = e.target.closest('.pl-mark'); if (m && e.detail > 0) m.blur(); });
-  // A step's number and name over its mark, kept inside the line at either end.
-  track.addEventListener('mouseover', e => {
-    const m = e.target.closest('.pl-mark'); if (!m) return;
-    tip.textContent = m.dataset.tip; tip.hidden = false;
-    const half = tip.offsetWidth / 2, x = m.offsetLeft + m.offsetWidth / 2;
-    tip.style.left = Math.max(half, Math.min(track.clientWidth - half, x)) + 'px';
-  });
-  track.addEventListener('mouseout', e => { if (e.target.closest('.pl-mark')) tip.hidden = true; });
-  big.onclick = () => toggle();
-  pp.onclick = () => toggle();
-  video.onclick = () => toggle();
-  for (const ev of ['play', 'pause', 'timeupdate', 'seeked', 'durationchange']) video.addEventListener(ev, draw);
-  video.addEventListener('loadedmetadata', () => { marks(); draw(); });
-  if (video.readyState >= 1) marks();
-  draw();
-  return { draw, strip };
-}
+/* The window's own run plays with Retake's player, retakePlayer() in brand.js: the controls under the video,
+   the same player Show plays its takes with. */
 </script>
 <script>
 const T = window.__retakeToken;
@@ -1338,7 +1202,10 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Declared before the router runs: the screens below use them at once.
 let homeTimer = null, waitTimer = null, followTimer = null, shown = null, holdHome = false, lastHtml = null, HOME = null;
-const HS = { spotOpen: false, spot: null, spotAt: null, spotKey: null, starting: 0, vandalCan: {} };
+const HS = { spotOpen: false, spot: null, spotAt: null, spotKey: null, starting: 0, saved: 0, vandalCan: {} };
+// Just signed in from Activity (?saved=1): the project's page, where the run's progress shows, says what comes
+// next until the agent's run reports in.
+if (qs.get('saved') && location.pathname === '/watch') { HS.saved = Date.now(); history.replaceState(null, '', '/watch'); }
 /** Which spotted list the answer names: a new one comes after a run. */
 const spotKey = J => J && J.spotted ? [J.spotted.line, J.spotted.first, J.spotted.count].join('|') : '';
 /** The time left in a run, counted from each test's last duration: it only ever counts down. */
@@ -1415,6 +1282,8 @@ const weekday = (iso, len = 'long') => new Date(iso).toLocaleDateString('en-US',
 const dateWord = iso => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 /** A day as a heading: Today, Yesterday, Tuesday, Dec 1. */
 const dayWord = iso => { const k = daysAgo(iso); return k === 0 ? 'Today' : k === 1 ? 'Yesterday' : k < 7 ? weekday(iso) : dateWord(iso); };
+/** When one test ran, as a sentence: "Ran last night at 00:20", "Ran on Tuesday at 21:04". */
+const ranWhen = iso => { const w = runWord(iso); return `Ran ${/^(Last night|Today|Yesterday)$/.test(w) ? w.toLowerCase() : 'on ' + w} at ${hm(iso)}`; };
 /** When a run was, the way a person says it: Last night, Today, Yesterday, Tuesday. */
 const runWord = iso => { if (!iso) return 'The last run'; const k = daysAgo(iso), h = new Date(iso).getHours(); if (k === 0) return h < 6 ? 'Last night' : 'Today'; if (k === 1) return h >= 20 ? 'Last night' : 'Yesterday'; return dayWord(iso); };
 const possessive = w => w === 'The last run' ? 'The last run’s' : /^[A-Z][a-z]{2} \d/.test(w) ? `${w}’s` : `${w}’s`;
@@ -1423,7 +1292,7 @@ const whenShort = iso => !iso ? '' : daysAgo(iso) === 0 ? hm(iso) : daysAgo(iso)
 /** A session's start, from its folder name (…-YYYYMMDD-HHMM). */
 const sessionAt = sid => { const m = /-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})$/.exec(sid || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).toISOString() : null; };
 const clockOf = s => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
-const lenWords = s => { if (!s) return ''; const m = Math.floor(s / 60), r = Math.round(s % 60); return m ? `${m} min${r ? ` ${r} s` : ''}` : `${r} s`; };
+const lenWords = s => { if (!s) return ''; s = Math.round(s); const m = Math.floor(s / 60), r = s % 60; return m ? `${m} min${r ? ` ${r} s` : ''}` : `${r} s`; };
 /** The newest start among a run's tests, and the span it ran over when that was one day. */
 function runSpan(R, startedAt) {
   const at = R.map(x => x.at).filter(Boolean).sort();
@@ -1435,10 +1304,29 @@ function runSpan(R, startedAt) {
 }
 
 // ---------- pieces: a picture on every row, the marks, a request's steps ----------
+/** The marks a picture shows, as drawn at its size (2 Jan: boxes stacked and nested on a card): what overlaps or
+    comes closer than two marks' room once drawn (`near`, a share of the picture) is one outline round both, and
+    at most two are drawn. The server has merged them already at full size (story.ts fewMarks); this is the same
+    rule at the size the picture is shown. */
+function fewBoxes(boxes, near, cap = 2) {
+  let xs = (boxes || []).filter(b => b && b.width > 0 && b.height > 0).map(b => ({ ...b }));
+  const touch = (a, b) => a.x - near < b.x + b.width && b.x - near < a.x + a.width && a.y - near < b.y + b.height && b.y - near < a.y + a.height;
+  for (let merged = true; merged;) {
+    merged = false;
+    for (let i = 0; i < xs.length && !merged; i++) for (let j = i + 1; j < xs.length && !merged; j++) if (touch(xs[i], xs[j])) {
+      const a = xs[i], c = xs[j], x = Math.min(a.x, c.x), y = Math.min(a.y, c.y);
+      xs[i] = { x, y, width: Math.max(a.x + a.width, c.x + c.width) - x, height: Math.max(a.y + a.height, c.y + c.height) - y };
+      xs.splice(j, 1); merged = true;
+    }
+  }
+  return xs.slice(0, cap);
+}
 /** A real frame from the run, small, with Retake's boxes where it has them. The picture is cropped
     to the row's 16:10 from the top; the boxes follow the crop. */
 function pv(pic, cls = '', tileKind = 'night') {
   if (!pic || !pic.src) return '';
+  // A card's picture is about 340px wide, a row's about 110: two marks' room (12px) as a share of each.
+  pic = { ...pic, boxes: fewBoxes(pic.boxes, cls === 'big' ? 0.04 : 0.11) };
   const R = 1.6, a = (pic.width || 1280) / (pic.height || 800);
   const box = b => {
     if (a >= R) { const iw = a / R * 100, off = (iw - 100) / 2; return `left:${(b.x * iw - off).toFixed(2)}%;top:${(b.y * 100).toFixed(2)}%;width:${(b.width * iw).toFixed(2)}%;height:${(b.height * 100).toFixed(2)}%`; }
@@ -1449,6 +1337,7 @@ function pv(pic, cls = '', tileKind = 'night') {
 /** The full frame, with its boxes. */
 function bigShot(pic, alt, cls = 'shot') {
   if (!pic || !pic.src) return '';
+  pic = { ...pic, boxes: fewBoxes(pic.boxes, 0.015) };
   const pct = v => (v * 100).toFixed(2) + '%';
   return `<div class="${cls}"><img src="${esc(pic.src)}" alt="${esc(alt || '')}" data-alt="${esc((pic.alts || []).join(' '))}">${(pic.boxes || []).map(b => `<i class="bx rm-focus rm-mark${pic.mark === 'fail' ? ' broke' : ''}" data-word="${pic.mark === 'fail' ? 'Broke' : 'Changed'}" style="left:${pct(b.x)};top:${pct(b.y)};width:${pct(b.width)};height:${pct(b.height)}"></i>`).join('')}</div>`;
 }
@@ -1552,6 +1441,8 @@ async function home() {
   HOME = { J, A: A && A.sessions ? A : { requests: [], sessions: [] }, needs };
   // A run started from Check again: "starting" until it reports its first test (or a minute has gone with no sign of it).
   if (HS.starting && (J.checking || J.starting || Date.now() - HS.starting > 60_000 || (J.runStartedAt && Date.parse(J.runStartedAt) >= HS.starting - 2000))) HS.starting = 0;
+  // A sign-in just saved: until the agent's run reports in (or two minutes go with no sign of it).
+  if (HS.saved && (J.checking || J.starting || Date.now() - HS.saved > 120_000 || (J.runStartedAt && Date.parse(J.runStartedAt) >= HS.saved - 2000))) HS.saved = 0;
   // The list open from before a run, once that run has its own: the new list, in place.
   if (HS.spotOpen && !J.checking && HS.spotKey !== spotKey(J)) {
     const D = await api('/api/watch/spotted?project=' + encodeURIComponent(J.project || '')).catch(() => null);
@@ -1566,7 +1457,7 @@ async function home() {
   if (qs.get('share')) { history.replaceState(null, '', '/watch'); shareBox(J.project || 'all', document.getElementById('sharebox'), 'this project'); }
   if (qs.get('spotted') && !HS.spotOpen) { history.replaceState(null, '', '/watch'); openSpotted(); }
   // A run going now moves the line along; otherwise a quiet look now and then.
-  homeTimer = setTimeout(home, J.checking || J.starting || HS.starting ? 1500 : 15000);
+  homeTimer = setTimeout(home, J.checking || J.starting || HS.starting || HS.saved ? 1500 : 15000);
 }
 
 /** The project screen's parts, from one answer. */
@@ -1627,7 +1518,7 @@ function homeParts() {
     // How it went, with its real specs: the result, how long it took, how many steps.
     const nSteps = x.of || x.steps;
     // How long it is: the run's own video, the same clock Watch the run plays it on (not the time to watch it, holds and all).
-    const specs = [lenWords(x.length || x.seconds), nSteps ? `${nSteps} step${nSteps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
+    const specs = [lenWords(x.seconds), nSteps ? `${nSteps} step${nSteps === 1 ? '' : 's'}` : ''].filter(Boolean).map(w => `<span class="sp">${esc(w)}</span>`).join('');
     // Stopped by an outage before it could start: the test is fine, its frame is blank. It says so, with no blank picture.
     const down = !now && !wait && stoppedByOutage;
     const result = now ? '<span class="s now">Checking now</span>' : wait ? `<span class="s">Waiting · last time: ${esc(lastTime)}${x.seconds ? `, ${esc(lenWords(x.seconds))}` : ''}</span>` : down ? `<span class="s">Not checked: ${esc(downWhy(J))}</span>` : statusOf(x, seen, '', !!nSteps);
@@ -1707,6 +1598,9 @@ function drawHome() {
     when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now" id="startline">Starting ${esc(J.starting.app)}… then checking ${n} test${n === 1 ? '' : 's'}</p><p class="ins-v">0 of ${n}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></span></div>`;
   } else if (HS.starting) {
     when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">Starting the run…</p><p class="ins-v">0 of ${R.length}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></span></div>`;
+  } else if (HS.saved) {
+    // A sign-in just saved, the agent's run not started yet: one sentence in the run's own place, never a blank.
+    when = `<div class="check ins-run" data-part="status" id="savedline"><p class="ins-k">Signed in</p><p class="ins-what-now">Saved. Your agent starts the test now…</p></div>`;
   } else {
     // When it was checked, with Check again right here. When it is checked next is not said: a nightly check
     // set up by hand still runs, quietly, and what it finds shows here like any run.
@@ -1871,7 +1765,6 @@ window.retakeScreen = Object.freeze({
    plate, which says the run's numbers in one look. The time is said once, on the plate. */
 function dressHome(P) {
   const screen = app, s = screenState(P);
-  const took = (sec) => sec < 60 ? `${Math.round(sec)} s` : `${Math.floor(sec / 60)} min${sec % 60 >= 1 ? ` ${Math.round(sec % 60)} s` : ''}`;
   const el = (tag, cls, html) => { const e = document.createElement(tag); e.className = cls; if (html != null) e.innerHTML = html; return e; };
   // What the last drawing added goes first: the screen's own markup is what the next one starts from.
   screen.querySelectorAll('.rt-stamp, .rt-plate, .rt-checking, .verdict-name, .verdict-line').forEach((e) => e.remove());
@@ -2014,7 +1907,7 @@ function dressHome(P) {
       row++;
       names.appendChild(nm);
     });
-    const foot = el('div', 'rt-plate-foot', going ? '' : [secs ? `Took ${esc(took(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · '));
+    const foot = el('div', 'rt-plate-foot', going ? '' : [secs ? `Took ${esc(lenWords(secs))}` : '', notRun ? `${notRun} not run` : ''].filter(Boolean).join(' · '));
     plate.append(band, read, bar);
     if (row) plate.appendChild(names);
     if (foot.textContent) plate.appendChild(foot);
@@ -2138,13 +2031,15 @@ function homeCard(J, R, S, seen, word) {
     const O = J.outage, st = O.start || {}, app = J.appName || 'the app';
     // While a run goes (its app being started, then each test): the sentence stays, the run's own line says the rest.
     if (J.checking || J.starting || HS.starting) return `<section class="card loud" data-part="card"><p class="ct">${esc(O.broke)}</p><p class="said" id="said"></p></section>`;
-    let cw, btns;
+    let cw, btns, ask = '';
     if (st.can && st.known && st.failed) {
       cw = `Retake tried to start it, but ${st.failed.why || 'it did not start'}.`;
       btns = checkAgainBtn(J, 'rt-btn go', 'Try starting it again') + (st.failed.log ? '<button class="rt-quiet" type="button" id="startlog" aria-expanded="false">See its log</button>' : '');
     } else if (st.can && !st.known) {
       cw = `Retake doesn’t know how to start ${app} yet.`;
       btns = `<button class="rt-btn go" type="button" id="findhow">Find out how</button>`;
+      // The other way in: the person's coding agent finds how it starts and tells Retake (start_app keeps it).
+      ask = retakeAsk.html(retakeAsk.say.start(app, st.dir ? st.dir.replace(/^\/Users\/[^/]+/, '~') : ''), { id: 'askstart' });
     } else if (st.can) {
       cw = 'Retake starts it before checking, and stops it after.';
       btns = checkAgainBtn(J, 'rt-btn go', 'Start it and check');
@@ -2153,7 +2048,7 @@ function homeCard(J, R, S, seen, word) {
       btns = checkAgainBtn(J, 'rt-btn go');
     }
     return `<section class="card loud down" data-part="card"><p class="ct">${esc(O.broke)}</p><p class="cw" id="downline">${esc(cw)}</p>
-      <div class="btns" id="downbtns">${btns}</div><p class="said" id="said"></p><div id="more"></div></section>`;
+      <div class="btns" id="downbtns">${btns}</div><p class="said" id="said"></p><div id="more"></div>${ask}</section>`;
   }
   if (S.broke.length) {
     const i = R.findIndex(x => x.name === S.broke[0]), x = R[i] || {};
@@ -2249,17 +2144,20 @@ function findHow(J) {
   if (!more || !btns) return;
   holdHome = true;
   const app = J.appName || 'the app', st = (J.outage && J.outage.start) || {};
-  btns.innerHTML = '';
+  btns.innerHTML = ''; btns.hidden = true;
   if (line) line.textContent = `Where is ${app}’s code? Retake looks in its folder for how it starts.`;
   more.innerHTML = `<form class="how" id="howf"><div class="howrow"><input id="howdir" type="text" spellcheck="false" autocomplete="off" placeholder="~/Documents/${esc(app.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}" aria-label="The folder ${esc(app)}’s code is in" value="${esc(st.dir || '')}"><button class="rt-quiet" type="button" id="howpick">Choose…</button></div><div class="btns"><button class="rt-btn go" type="submit" id="howlook">Look in it</button><button class="rt-quiet" type="button" id="howcancel">Cancel</button></div><p class="err" id="howerr"></p></form>`;
   const $ = s => document.getElementById(s), dir = $('howdir'), err = $('howerr');
+  // The agent's line follows the folder as it is typed or chosen.
+  const askFolder = () => retakeAsk.set($('askstart'), retakeAsk.say.start(app, dir.value.trim().replace(/^\/Users\/[^/]+/, '~')));
+  dir.addEventListener('input', askFolder); askFolder();
   const back = () => { holdHome = false; lastHtml = null; drawHome(); };
   $('howcancel').onclick = back;
   $('howpick').onclick = async () => {
     const b = $('howpick'); b.disabled = true;
     const r = await api('/api/watch/start/choose', {}).catch(() => null);
     b.disabled = false;
-    if (r && r.dir) { dir.value = r.dir; $('howf').requestSubmit(); } else dir.focus();
+    if (r && r.dir) { dir.value = r.dir; askFolder(); $('howf').requestSubmit(); } else dir.focus();
   };
   $('howf').onsubmit = async e => {
     e.preventDefault();
@@ -2269,6 +2167,8 @@ function findHow(J) {
     $('howlook').disabled = false;
     if (!r || r.error) { err.textContent = (r && r.error) || 'Retake couldn’t look in that folder.'; return; }
     if (line) line.textContent = `Found it, in ${app}’s own scripts. Retake keeps it, and starts ${app} this way before every check.`;
+    // Found: nothing left to ask an agent.
+    $('askstart')?.remove();
     more.innerHTML = `<div class="how found"><p class="howcmd"><code>${esc(r.command)}</code> <span class="small">in ${esc(r.dir.replace(/^\/Users\/[^/]+/, '~'))}</span></p><div class="btns"><button class="rt-btn go" type="button" id="howstart">Start it</button><button class="rt-quiet" type="button" id="howother">Another folder</button></div><p class="err" id="howerr"></p></div>`;
     $('howother').onclick = () => findHow(J);
     $('howstart').onclick = async () => {
@@ -2414,10 +2314,29 @@ function closeup(C, room = 720) {
     of the frame, laid over where the picture really is inside its box. On a phone a gentle camera follows
     each press (about 1.35×), and the stop zooms further onto the problem; the box is drawn only once the
     camera has settled, in its coordinates, so it never jumps. */
-/** The page arriving during a step, in words, from what the run recorded (`pages`): "Refreshed", "Opened /cart",
-    "Back to /cart", "New tab · /help". A new page where the step already was says nothing (fix-share.ts wentOf). */
+/** A page named the way a person names it: src/watch/page-name.ts, word for word (newcomer-fixes.test.ts checks). */
+/* page-name */function pageName(url, from) {
+  try {
+    const x = new URL(url);
+    let site = '';
+    try { if (from && new URL(from).host !== x.host) site = x.host.replace(/^www\./, ''); } catch (e) { /* the path alone */ }
+    const parts = decodeURIComponent(x.pathname).split('/').filter(Boolean);
+    // the last part that reads as a word: not an id, a number or a long code
+    const word = (s) => /[a-z]/i.test(s) && !/^[0-9a-f-]{8,}$/i.test(s) && !/^\d+$/.test(s);
+    let part = '';
+    for (let i = parts.length - 1; i >= 0; i--) if (word(parts[i])) { part = parts[i]; break; }
+    let name = part.replace(/\.(html?|php|aspx?)$/i, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_+.]+/g, ' ').trim().toLowerCase();
+    if (name === 'index' || name === 'home') name = '';
+    name = name ? name[0].toUpperCase() + name.slice(1) : '';
+    if (name.length > 40) name = name.slice(0, 39) + '…';
+    if (site) return name ? name + ' on ' + site : site;
+    return name || 'the home page';
+  } catch (e) { return 'the next page'; }
+}/* /page-name */
+/** The page arriving during a step, in words, from what the run recorded (`pages`): "Refreshed", "Opened Cart",
+    "Back to Cart", "New tab · Help". A new page where the step already was says nothing (fix-share.ts wentOf). */
 function wentWords(y, prev) {
-  const place = (u, from) => { try { const x = new URL(u); let p = decodeURIComponent(x.pathname + x.search) || '/'; try { if (from && new URL(from).host !== x.host) p = x.host + (p === '/' ? '' : p); } catch (e) {} return p.length > 44 ? p.slice(0, 43) + '…' : p; } catch (e) { return 'the next page'; } };
+  const place = pageName;
   const page = u => String(u || '').replace(/#.*$/, '');
   let from = prev ? prev.url : '';
   const out = [];
@@ -2453,20 +2372,51 @@ function markLayer(stage, media) {
     const k = Math.min(W / w, H / h);
     return { x: (W - w * k) / 2, y: (H - h * k) / 2, w: w * k, h: h * k };
   };
+  /** The arrow at the picture's own scale (RetakeMotion's --rm-scale): the size it is on the page, as the footage draws it. */
+  const fit = () => { const [w] = size(), f = frame(); if (w && f.w) L.style.setProperty('--rm-scale', String(Math.max(0.5, Math.min(1, (f.w * cam.k) / w)))); };
   /** A point of the frame (shares) on the screen, through the camera. */
   const at = (x, y) => { const f = frame(); return [(f.x + x * f.w) * cam.k + cam.tx, (f.y + y * f.h) * cam.k + cam.ty]; };
   const rect = b => { const [x0, y0] = at(b.x, b.y), [x1, y1] = at(b.x + b.width, b.y + b.height); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; };
-  /** Point the camera at a part of the frame (shares), at a zoom; never past the picture's edges. */
+  /** Point the camera at a part of the frame (shares), at a zoom; never past the picture's edges. Held to the
+      picture, not to the stage: a picture that is still narrower (or shorter) than the stage once zoomed stays whole
+      that way, so a phone's tall recording never loses its left edge; one that is wider always fills it. */
   const look = (cx, cy, k) => {
     const W = stage.clientWidth, H = stage.clientHeight, f = frame();
     k = Math.max(1, k);
     const px = f.x + cx * f.w, py = f.y + cy * f.h;
-    const tx = Math.min(0, Math.max(W - W * k, W / 2 - px * k)), ty = Math.min(0, Math.max(H - H * k, H / 2 - py * k));
+    const held = (lo, len, S, want) => { const a = -lo * k, b = S - (lo + len) * k; return Math.min(Math.max(a, b), Math.max(Math.min(a, b), want)); };
+    const tx = held(f.x, f.w, W, W / 2 - px * k), ty = held(f.y, f.h, H, H / 2 - py * k);
     cam = { k, tx, ty };
     media.style.transformOrigin = '0 0';
     media.style.transform = k === 1 ? '' : `translate(${tx}px, ${ty}px) scale(${k})`;
     if (coverEl) { coverEl.style.transformOrigin = '0 0'; coverEl.style.transform = media.style.transform; }
     stage.classList.toggle('mk-zoomed', k > 1);
+  };
+  /** What a press keeps in view on a phone: the thing pressed and what names it (its label, or the heading of its part
+      of the page, as the recording saw it: `near`). A recording from before Retake said keeps what is above and to the
+      left of the control, up to a third of the picture up, where a page's heading and search field start. */
+  const seenOf = (a) => {
+    const b = a && a.box && a.box.width > 0 && a.box.height > 0 ? a.box : null;
+    if (!b) return null;
+    const n = a.near && a.near.width > 0 && a.near.height > 0 ? a.near : { x: 0, y: Math.max(0, b.y - 0.35), width: 0, height: 0 };
+    const x0 = Math.min(b.x, n.x), y0 = Math.min(b.y, n.y), x1 = Math.max(b.x + b.width, n.x + n.width), y1 = Math.max(b.y + b.height, n.y + n.height);
+    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+  };
+  /** Where the camera looks for a press on a phone: a little in (at most 1.35×), framed on what it pressed together
+      with what names it (seenOf), and less when the two would not fit whole with room round them, or the control is
+      near an edge of the picture; on the press itself when it has no box. */
+  const pressView = (a) => {
+    const W = stage.clientWidth, H = stage.clientHeight, f = frame(), b = a && a.box && a.box.width > 0 && a.box.height > 0 ? a.box : null;
+    // Near an edge of the picture the camera cannot centre it, so a zoom there only cuts away what is round it
+    // (the page's heading, the cards beside it): close to an edge it stays out, easing in with room (2 Jan review).
+    const near = (x0, x1) => Math.min(Math.max(0, x0), Math.max(0, 1 - x1));
+    const edge = (d) => Math.max(0, Math.min(1, (d - 0.08) / 0.12));
+    if (!b) { const x = a ? a.x : 0.5, y = a ? a.y : 0.3; return [x, y, 1 + 0.35 * edge(Math.min(near(x, x), near(y, y)))]; }
+    const room = edge(Math.min(near(b.x, b.x + b.width), near(b.y, b.y + b.height)));
+    // A card in the middle of the page was zoomed on alone, cutting off the page's heading and search field above it
+    // while the empty foot of the page stayed in view (2 Jan review): the heading comes into the frame with it.
+    const u = seenOf(a);
+    return [u.x + u.width / 2, u.y + u.height / 2, Math.max(1, Math.min(1 + 0.35 * room, (W * 0.84) / (u.width * f.w), (H * 0.8) / (u.height * f.h)))];
   };
   let coverEl = null, sampler = null;
   const clearMarks = () => { L.querySelectorAll('.mk-box, .mk-dim, .mk-say').forEach(e => e.remove()); (stage.parentElement || stage).querySelectorAll('.mk-foot').forEach(e => e.remove()); };
@@ -2553,9 +2503,15 @@ function markLayer(stage, media) {
         screen without it covers the video, and never moves: there is never a second arrow on the footage. */
     press(a, o = {}) {
       // A press already well inside the frame moves nothing: the camera does not chase every click.
-      if (narrow()) { const W = stage.clientWidth, H = stage.clientHeight, [px, py] = at(a.x, a.y); if (cam.k !== 1.35 || px < W * 0.2 || px > W * 0.8 || py < H * 0.2 || py > H * 0.8) look(a.x, a.y, 1.35); }
+      // The whole press in view: the camera goes to it when any of what it pressed, or what names it, would be cut off.
+      if (narrow()) {
+        const W = stage.clientWidth, H = stage.clientHeight, v = pressView(a), [px, py] = at(a.x, a.y), u = seenOf(a), r = u ? rect(u) : null;
+        const cut = r ? r.x < 8 || r.y < 8 || r.x + r.w > W - 8 || r.y + r.h > H - 8 : false;
+        if (Math.abs(cam.k - v[2]) > 0.01 || cut || px < W * 0.2 || px > W * 0.8 || py < H * 0.2 || py > H * 0.8) look(...v);
+      }
       const t = moTok = MO.begin({ keep: true });
       unmark();
+      fit();
       const [x, y] = at(a.x, a.y);
       if (o.handoff) { MO.put(MO.single, { left: x, top: y }, { now: true }); return; }
       quiet((o.after ? MO.wait(o.after, t, { hold: true }) : Promise.resolve()).then(() => {
@@ -2579,6 +2535,7 @@ function markLayer(stage, media) {
       // On the token the picture was shown with (halt), so the words of its arrival go on beside it.
       const t = moTok;
       unmark();
+      fit();
       const box = (b) => { const r = rect(b); return { left: r.x, top: r.y, width: r.w, height: r.h }; };
       quiet((async () => {
         if (o.after) await MO.wait(o.after, t, { hold: true });
@@ -2656,7 +2613,7 @@ function markLayer(stage, media) {
         show (else the top of the page), so nothing pans before the video plays. */
     follow(first) {
       stage.classList.add('mk-instant');
-      if (narrow()) look(first ? first.x : 0.5, first ? first.y : 0.3, 1.35); else look(0.5, 0.5, 1);
+      if (narrow()) look(...pressView(first)); else look(0.5, 0.5, 1);
       void media.offsetWidth;
       requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove('mk-instant')));
     },
@@ -2693,7 +2650,8 @@ async function runPage() {
   const upcard = i => {
     const n = R[i + 1];
     return n ? `<div class="upcard"><button class="uc" id="upnext" type="button">${pv(n.pic) || tile('night')}<span class="ux"><span class="uk">Up next · ${i + 2} of ${R.length}</span><span class="ut">${esc(n.short || n.title)}</span></span></button><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`
-      : `<div class="upcard"><a class="uc" href="/watch">${tile('back')}<span class="ux"><span class="uk">The last test</span><span class="ut">Back to ${esc(word.toLowerCase())}</span></span></a><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`;
+      // The last one says so and goes nowhere: the way back is the link at the top, as on every Watch page, never twice.
+      : `<div class="upcard"><div class="uc last">${tile('night')}<span class="ux"><span class="uk">The last test</span><span class="ut">Then the run ends</span></span></div><a class="ua" href="/watch/tests">All tests <span aria-hidden="true">›</span></a></div>`;
   };
   const resultOf = (x, steps) => {
     if (isDown(J, x)) return ['down', `Not checked: ${downWhy(J)}`];
@@ -2708,8 +2666,9 @@ async function runPage() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (video) video.pause();
     history.replaceState(null, '', '#end');
+    // Its way home is the link at the top, as on every Watch page: a button saying the same under it would be a second.
     $('trybtns').hidden = true; $('trysent').textContent = '';
-    $('runbody').innerHTML = `<section class="theend"><h1 class="title">That’s the run.</h1><a class="rt-btn go" href="/watch">Back to ${esc(word.toLowerCase())}</a></section>`;
+    $('runbody').innerHTML = `<section class="theend"><h1 class="title">That’s the run.</h1></section>`;
   }
   /** A test that broke or looks different: its replay stops on it, and never goes on past it by itself. */
   const problem = x => x && (x.status === 'failed' || x.status === 'changed');
@@ -2731,12 +2690,14 @@ async function runPage() {
     history.replaceState(null, '', '#' + (i + 1));
     const x = R[i];
     $('trybtns').hidden = false;
-    $('rback').textContent = `‹ ${word}${x.at ? ' · ' + hm(x.at) : ''}`;
+    // Back names where it goes; when the test ran is said in words under its name ("Ran last night at 00:20"),
+    // never as a bare time beside the player's own clock (0:08), where the two read as two lengths (2 Jan review).
+    $('rback').textContent = `‹ ${word}`;
     const tn = x.tryNext ? R.findIndex(y => y.name === x.tryNext) : -1;
     const tnb = $('trynext'); tnb.hidden = true; tnb.title = tn >= 0 ? `Next test: ${R[tn].title}` : '';
     $('trysent').textContent = '';
     $('runbody').innerHTML = `<div class="watch"><div><div id="player"><div class="screen starting" id="stage"><img class="still poster" id="poster" alt=""${x.open && x.open.still ? ` src="${esc(x.open.still)}"` : ' hidden'}>${pill()}</div><p class="runcap" id="runcap" aria-live="polite"></p></div>${upcard(i)}</div>
-      <section class="grp chapter" id="steps"><h2 class="gh"><span class="rt-stamp" id="rstamp" hidden></span><span class="nm">${esc(x.short || x.title)}</span><span class="res" id="rres"></span></h2><div id="rsteps"></div></section></div>`;
+      <section class="grp chapter" id="steps"><h2 class="gh"><span class="rt-stamp" id="rstamp" hidden></span><span class="nm">${esc(x.short || x.title)}</span><span class="res" id="rres"></span>${x.at ? `<span class="when" id="rwhen">${esc(ranWhen(x.at))}</span>` : ''}</h2><div id="rsteps"></div></section></div>`;
     $('nextv').onclick = skip;
     if ($('upnext')) $('upnext').onclick = skip;
     // Trying it: the video stops, and Next appears beside Try it yourself, where the person looks to go on.
@@ -2768,11 +2729,13 @@ async function runPage() {
     const lead = [];
     for (const y of steps) { if (/^sign(?:ed)?[ -]?in\b/i.test(y.intent) && y.result === 'pass' && !(M && M.n === y.n)) lead.push(y); else break; }
     const folded = lead.length && lead.length < steps.length ? lead : [];
+    // A step named like its test ("Sign in" in "Sign in") says what it checks instead: never the same words three times.
+    const said = y => { const w = stepWords(y.intent); return y.expect && w.trim().toLowerCase() === String(x.short || x.title || '').trim().toLowerCase() ? y.expect.replace(/^./, c => c.toUpperCase()) : w; };
     const row = y => {
       let hd = '';
       if (y.scenario && y.scenario !== scen) { scen = y.scenario; hd = `<div class="day">${esc(scen)}</div>`; }
       const fail = y.result === 'fail';
-      return hd + `<a class="row step" data-n="${y.n}" data-t="${y.t / 1000}"${y.tEnd != null ? ` data-end="${y.tEnd / 1000}"` : ''}><span class="m${fail ? ' fail' : ''}">${y.result === 'pass' ? '✓' : fail ? '✕' : ''}</span><span class="t">${esc(stepWords(y.intent))}${fail && y.note ? `<span class="sn">${esc(y.note)}</span>` : ''}</span><span class="tl">${st && st.video ? `${clock(y.t)} ▸` : ''}</span></a>`;
+      return hd + `<a class="row step" data-n="${y.n}" data-t="${y.t / 1000}"${y.tEnd != null ? ` data-end="${y.tEnd / 1000}"` : ''}><span class="m${fail ? ' fail' : ''}">${y.result === 'pass' ? '✓' : fail ? '✕' : ''}</span><span class="t">${esc(said(y))}${fail && y.note ? `<span class="sn">${esc(y.note)}</span>` : ''}</span><span class="tl">${st && st.video ? `${clock(y.t)} ▸` : ''}</span></a>`;
     };
     const last = folded.at(-1);
     $('rsteps').innerHTML = (folded.length ? `<a class="row step fold" data-n="${folded[0].n}" data-t="0" data-end="${last.tEnd != null ? last.tEnd / 1000 : 0}" title="Play the sign-in"><span class="m">✓</span><span class="t">Signed in</span><span class="tl">${st && st.video ? 'Show ▸' : ''}</span></a>` : '')
@@ -2785,12 +2748,20 @@ async function runPage() {
       const ms = video.currentTime * 1000; let s = null; for (const y of steps) if (y.t <= ms + 1) s = y;
       if (s && folded.includes(s)) s = folded[0];
       const cap = $('runcap');
-      if (cap) { const done = s && s.tEnd != null && ms >= s.tEnd - 1; const w = !s ? '' : folded.includes(s) ? 'Signing in' : `${stepWords(s.intent)}${done ? (s.result === 'fail' ? ' · broke' : ' ✓') : ''}`; if (cap.textContent !== w) cap.textContent = w; }
+      if (cap) { const done = s && s.tEnd != null && ms >= s.tEnd - 1; const w = !s ? '' : folded.includes(s) ? 'Signing in' : !done && said(s) !== stepWords(s.intent) ? `${stepWords(s.intent)}, expecting ${said(s).replace(/^[A-Z](?![A-Z])/, c => c.toLowerCase())}` : `${said(s)}${done ? (s.result === 'fail' ? ' · broke' : ' ✓') : ''}`; if (cap.textContent !== w) cap.textContent = w; }
       $('rsteps').querySelectorAll('.row.step').forEach(r => {
         r.classList.toggle('playing', !!s && +r.dataset.n === s.n);
         r.classList.toggle('ahead', r.dataset.end != null && video.currentTime < Number(r.dataset.end) - 0.1 && !video.ended);
       });
     };
+    // It never reached the app (it wasn't running, its address found nothing): its video holds a blank page. A still
+    // that says so, in its place; the one move stays where it is.
+    if (isDown(J, x) || (x.status === 'failed' && x.mark && x.mark.outage)) {
+      const sg = $('stage');
+      if (sg) { sg.classList.remove('starting'); sg.querySelectorAll('video, .poster, .empty, .vnext').forEach(e => e.remove()); sg.insertAdjacentHTML('afterbegin', `<div class="noreplay"><span class="k">Nothing to replay</span><p>${esc(isDown(J, x) ? `${downWhy(J)}, so nothing was checked.` : `${(x.mark.words || 'The app wasn’t reached').replace(/\.$/, '')}. Nothing was checked.`)}</p></div>`); }
+      $('rsteps').onclick = null;
+      return;
+    }
     // No video, but a picture of each step: the run still plays, step by step, picture by picture, each with its name.
     const shots = steps.filter(y => y.screenshot);
     if ((!st || !st.video) && shots.length && x.session) { stills(i, x.session, shots.filter(y => !folded.includes(y) || y === folded.at(-1)), steps, M, folded.map(y => y.n)); return; }
@@ -2881,7 +2852,8 @@ async function runPage() {
           video.pause(); beat = setTimeout(() => { beat = null; st.classList.remove('beat'); if (at === i && !stopped && !pendingStop && auto !== false) video.play().catch(() => {}); }, 900);
         }
       }
-      if (coverFor && ((ms >= Math.max(coverFor.t + 150, typeof coverFor.painted === 'number' ? coverFor.painted : 0) && layer.drawn()) || ms >= endOf(coverFor))) { coverFor = null; layer.uncover(); layer.unpress({ now: true }); }
+      // The still stays until the recording's own press (`pressed`) and its ring have played under it: one ring, not two.
+      if (coverFor && ((ms >= Math.max(coverFor.t + 150, typeof coverFor.painted === 'number' ? coverFor.painted : 0, (typeof coverFor.pressed === 'number' ? coverFor.pressed : coverFor.t) + 700) && layer.drawn()) || ms >= endOf(coverFor))) { coverFor = null; layer.uncover(); layer.unpress({ now: true }); }
       if (pendingStop && stopAt !== null && ms >= stopAt * 1000 - 120) stopHere();
     };
     // A video that cannot keep up (three frames late by more than a quarter of a second while it plays) is not
@@ -2917,7 +2889,7 @@ async function runPage() {
     video.addEventListener('ended', () => { if (M && !stopped) { pendingStop = true; if (stopAt === null || shownT >= stopAt * 1000 - 120) stopHere(); } });
     video.addEventListener('loadedmetadata', () => { if (from > 0 && video.currentTime < from) video.currentTime = Math.min(from, Math.max(0, video.duration - 0.1)); }, { once: true });
     if (from > 0 && video.readyState >= 1) video.currentTime = from;
-    pl = runPlayer($('player'), $('stage'), video, () => steps, {
+    pl = retakePlayer($('player'), $('stage'), video, () => steps, {
       toggle: () => toggle(),
       playing: () => (pace && pace.playing()) || soon,
       onSeek: () => line(),
@@ -3028,7 +3000,7 @@ async function testsPage() {
     h += g.items.map(([x, i]) => {
       const [m, mc] = markOf(x);
       const href = x.session && x.status !== 'skipped' ? `/watch/run#${i + 1}` : `/watch/j/${encodeURIComponent(x.name)}`;
-      return `<a class="rt-frame${mc ? ' ' + mc : ''}" href="${href}" title="${esc(fullLine(x, S))}"><span class="rt-pic">${pv(x.pic) || tile(x.session ? 'night' : 'try')}</span><span class="rt-name">${esc(x.short || x.title)}</span><span class="rt-specs"><span class="${mc}">${m} ${i === cur ? 'Watching' : statusOf(x, seen).replace(/<[^>]+>/g, '')}</span>${x.length || x.seconds ? `<span class="u">${esc(lenWords(x.length || x.seconds))}</span>` : ''}</span></a>`;
+      return `<a class="rt-frame${mc ? ' ' + mc : ''}" href="${href}" title="${esc(fullLine(x, S))}"><span class="rt-pic">${pv(x.pic) || tile(x.session ? 'night' : 'try')}</span><span class="rt-name">${esc(x.short || x.title)}</span><span class="rt-specs"><span class="${mc}">${m} ${i === cur ? 'Watching' : statusOf(x, seen).replace(/<[^>]+>/g, '')}</span>${x.seconds ? `<span class="u">${esc(lenWords(x.seconds))}</span>` : ''}</span></a>`;
     }).join('') + '</div></section>';
   }
   paint(h + '</div>');
@@ -3164,7 +3136,7 @@ async function activityPage() {
     const row = b.closest('.nr'), form = row.querySelector('.form'), n = needs.find(x => x.id === b.dataset.signin);
     if (!form.hidden) { form.hidden = true; form.innerHTML = ''; b.classList.add('go'); return; }
     b.classList.remove('go'); form.hidden = false;
-    signInFor(n, form, ok => { if (ok) { lastHtml = null; activityPage(); } else { form.hidden = true; b.classList.add('go'); } });
+    signInFor(n, form, ok => { if (ok) afterSignIn(n, J); else { form.hidden = true; b.classList.add('go'); } });
   });
   // It moves while the work does: each line the agent writes reaches this page at once; a slow look as well, in case.
   if (!actES && typeof EventSource === 'function' && T) {
@@ -3192,6 +3164,13 @@ function drawNow(c) {
   }
   const tag = c.href ? 'a' : 'div';
   el.innerHTML = `<h2 class="lab"><span>${nowDots}Working now</span></h2><${tag} class="nowrow" data-id="${esc(c.id)}" data-src="${esc(src)}"${c.href ? ` href="${esc(c.href)}"` : ''}>${pic}<span class="t">${esc(c.what)}</span><span class="s">${esc(words || since)}</span><span class="tm">${words ? esc(since) : ''}</span></${tag}>`;
+}
+/** Saved: the window goes where what waits on the sign-in shows its progress. A demo's on Show's page; a test's
+    on its project's page ("Checking now", the bar), which says what happens until the run starts. */
+function afterSignIn(n, J) {
+  if (n.area === 'demos') { location.href = '/demos?saved=1'; return; }
+  if (J && J.journeys && J.journeys.length) { location.href = '/watch?saved=1'; return; }
+  lastHtml = null; activityPage();
 }
 /** Answer an agent's sign-in request, here: the same form as everywhere. */
 function signInFor(n, el, done) {
@@ -3425,8 +3404,11 @@ async function addApp() {
       <p class="sub">The app’s address. Retake looks around it and suggests what to watch.</p>
       <form id="f"><input id="u" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="app.example.com" aria-label="The app’s address"><button class="rt-btn go" type="submit">Look around</button></form>
       <p class="err" id="err"></p>
+      ${retakeAsk.html(retakeAsk.say.test(given || ''), { id: 'askapp' })}
     </section>`;
+  // The other way in: the same start, asked of the person's own coding agent, with the address as it is typed.
   const u = document.getElementById('u');
+  u.addEventListener('input', () => retakeAsk.set(document.getElementById('askapp'), retakeAsk.say.test(u.value)));
   u.focus();
   const form = document.getElementById('f');
   form.onsubmit = async e => {
@@ -3470,7 +3452,7 @@ function waitWords(J) {
   if (J.phase === 'adding') {
     const A = J.adding || { n: 0, total: 0, title: '' };
     const line = A.n ? `Running each one once: ${A.n} of ${A.total}, “${A.title}”.` : 'Running each one once.';
-    return { line, who: 'Only the ones that pass are kept. Their first run becomes the normal.', part: A.total ? (A.n - 1) / A.total : 0 };
+    return { line, who: 'Only the ones that pass are kept. Their first run is what later checks are compared with.', part: A.total ? (A.n - 1) / A.total : 0 };
   }
   if (J.choosing) return { line: `Looked at ${J.pages || 'its'} page${J.pages === 1 ? '' : 's'}. Choosing what is worth watching…`, who: ai, part: null };
   return { line: J.pages ? `Looking around the app: ${J.pages} page${J.pages === 1 ? '' : 's'} so far.` : 'Opening the app…', who: ai, part: null };
@@ -3520,7 +3502,7 @@ async function follow(jobId) {
 }
 
 /** Where a sign-in is kept, in words: the Keychain by its name, a file never by its path. */
-const storeWords = st => !st ? 'this computer' : /[\/\\]/.test(st) ? 'a file on this Mac that only you can read' : st;
+const storeWords = st => !st ? 'this computer' : /[\/\\]/.test(st) ? 'a file on this computer that only you can read' : st;
 /** The sign-in form: the window's own login form, for a test account. */
 const signInForm = (id, extra = '') => `<form id="${id}" class="fields" autocomplete="on">
     <input id="lu" class="field" type="email" autocomplete="username" placeholder="Username or email" aria-label="Username or email">
@@ -3607,9 +3589,10 @@ function proposals(J, keep) {
         const tag = p.own ? '<span class="pk own">Yours</span>' : mixed && p.changes === 'data' ? '<span class="pk data">Changes data</span>' : '<span class="pk"></span>';
         return `<li><label><input type="checkbox" value="${i + 1}"${isTicked(p) && !p.watched ? ' checked' : ''}${p.watched ? ' disabled' : ''}><span class="pt">${esc(p.title)}</span>${tag}<span class="pc">${esc(p.checks)}${esc(why)}</span></label></li>`;
       }).join('')}</ul>
-      ${!J.ai && J.aiSignIn ? '<div class="own" id="aiown"></div>' : ''}${J.ai ? `<form class="own" id="ownf"><label class="ownl" for="ownw">Or describe a test in your own words</label><div class="ownrow"><input id="ownw" type="text" autocomplete="off" spellcheck="true" maxlength="400" placeholder="e.g. the ticket keeps its owner after a refresh" aria-describedby="ownerr"><button class="rt-btn" type="submit" id="ownb">Write it</button></div><p class="small" id="ownsaid">${esc(J.ai)}, the AI set up on this Mac, writes its steps from what Retake saw. It is added to the list above.</p><p class="err" id="ownerr">${esc(J.describeError || '')}</p></form>` : ''}
+      ${J.ai ? `<form class="own" id="ownf"><label class="ownl" for="ownw">Or describe a test in your own words</label><div class="ownrow"><input id="ownw" type="text" autocomplete="off" spellcheck="true" maxlength="400" placeholder="e.g. the ticket keeps its owner after a refresh" aria-describedby="ownerr"><button class="rt-btn" type="submit" id="ownb">Write it</button></div><p class="small" id="ownsaid">${esc(J.ai)}, the AI set up on this Mac, writes its steps from what Retake saw. It is added to the list above.</p><p class="err" id="ownerr">${esc(J.describeError || '')}</p></form>` : ''}
       <div class="btnrow">${into}<span class="sp"></span><button class="rt-btn go" id="addb">Add</button></div>
       <p class="err" id="err"></p>
+      ${!J.ai && J.aiSignIn ? '<div class="own" id="aiown"></div>' : ''}
     </section>`;
   const boxes = [...app.querySelectorAll('ul.picks input')];
   const btn = document.getElementById('addb');
@@ -3767,20 +3750,34 @@ const TRY_WAIT = ['Opening a browser', 'Getting the test ready', 'Signing you in
 function followTry(out, btn) {
   const quote = t => '“' + t + '”';
   const t0 = Date.now();
-  let waiting = true;
+  let waiting = true, fetched = 0, stopped = null;
   const plain = text => { if (waiting) { clearTimeout(waitTimer); out.classList.remove('wait'); waiting = false; } out.textContent = text; };
+  // Cancel on the download's line: the test does not open this time, and the line says the download comes next time.
+  out.addEventListener('retake:fetch-stopped', (ev) => { stopped = ev.detail.said; }, { once: true });
   const tick = async () => {
     if (!out.isConnected) { clearTimeout(waitTimer); return; }
     const s = await api('/api/watch/try').catch(() => null);
     if (s && s.open) {
+      // The first time, the browser it opens is still downloading: that line, instead of the typing.
+      if (s.fetching && waiting && !stopped) {
+        // The line once, with how far it is and Cancel; each second after, only how far.
+        const f = out.querySelector('.rt-fetch');
+        if (f) { retakeFetch.update(f, s.progress); setTimeout(tick, 1000); return; }
+        clearTimeout(waitTimer); out.classList.remove('wait'); out.innerHTML = retakeFetch.html(s.fetching, s.progress); fetched = Date.now();
+        // No wider than the sentence it sits under.
+        out.style.maxWidth = '560px'; out.style.textWrap = 'balance';
+        if (getComputedStyle(out).textAlign === 'center') out.style.marginInline = 'auto';
+        setTimeout(tick, 1000); return;
+      }
       if (s.now && (s.now.step || !waiting)) plain(`You’re trying ${quote(s.now.title)} in the browser window Retake opened on this Mac.`);
-      // Still nothing on screen after a minute: say so plainly, with what to look for.
-      else if (waiting && Date.now() - t0 > 60_000) plain('The browser hasn’t shown the test yet. It may be behind this window.');
+      // Still nothing on screen a minute after it could be: say so plainly, with what to look for.
+      else if (waiting && Date.now() - Math.max(t0, fetched) > 60_000) plain('The browser hasn’t shown the test yet. It may be behind this window.');
       setTimeout(tick, 1000);
       return;
     }
     btn.disabled = false;
     const t = s && s.tried ? s.tried.map(x => quote(x.title)) : [];
+    if (stopped) { plain(stopped); return; }
     if (waiting && s && !s.open) { plain('The test stopped before its first step.'); return; }
     // Only what the person did is "you tried": a test with nothing to press or type, Retake did by itself.
     const and = xs => xs.length === 1 ? xs[0] : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
@@ -3943,6 +3940,8 @@ function session(id) {
       const notes = fl.filter(f => f.note || f.fixStatus).map(f => `<span class="n">${f.note ? '“' + esc(f.note) + '”' : 'Unclear'}${f.fixStatus ? ' · ' + esc(f.fixStatus) : ''}</span>`).join('');
       out += `<li class="${cls}${here && here.n === s.n ? ' here' : ''}" ${mode === 'replay' ? `data-t="${s.t / 1000}"` : ''}>${head}<span class="srow"><span class="m">${m}</span><span>${esc(stepWords(s.intent))}${notes}</span></span></li>`;
     }
+    // The rest of the test, never reached: a step before it failed, so these were not checked this time.
+    for (const s of (S.notRun || [])) out += `<li class="notrun"><span class="srow"><span class="m">–</span><span>${esc(stepWords(s.intent))}<span class="n">Not run: a step before it failed</span></span></span></li>`;
     const el = $('steps');
     if (el.innerHTML !== out) el.innerHTML = out;
   }

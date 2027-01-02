@@ -73,18 +73,18 @@
   .pin { display:none; }
   .pin.show { display:block; }
   /* The element takes the video's own shape: width follows the height cap, so
-     a 1.6:1 take gets no black bars at the sides. */
-  .pin .vwin { width:fit-content; max-width:100%; margin:0 auto; }
+     a 1.6:1 take gets no black bars at the sides. Retake's player (brand.js, the one Watch the run uses) puts
+     its line under it, as wide as the video: play, the timeline with each scene, the clock, the speed, sound, full screen. */
+  .pin .vplayer { width:fit-content; max-width:100%; margin:0 auto; }
+  .pin .vwin { max-width:100%; }
   .pin .vwin .rt-win-top .rt-label:first-of-type { flex:1; min-width:0; }
   @media (max-width: 520px) { #vidSize { display:none; } }
+  .pin .vstage { position:relative; }
   .pin video { width:auto; max-width:100%; height:auto; max-height:min(66vh, 640px); margin:0 auto; background:#000; display:block; }
-  /* How fast it plays here: the player's own control, in its frame, small. The download keeps its own speed. */
-  .vspeedw { position:relative; flex:none; display:inline-flex; align-items:center; margin-left:auto; }
-  .rt-right + .vspeedw { margin-left:0; }
-  .vspeedw::after { content:""; position:absolute; right:5px; top:50%; margin-top:-1px; border:3.5px solid transparent; border-top:4px solid var(--muted); border-bottom:0; pointer-events:none; }
-  .vspeed { text-align:right; text-align-last:right; -webkit-appearance:none; appearance:none; border:0; background:transparent; color:var(--muted); font:11px/1.6 var(--mono); letter-spacing:.04em; padding:2px 16px 2px 6px; border-radius:5px; cursor:pointer; }
-  .vspeed:hover { color:var(--ink); background:var(--panel); }
-  .vspeed:focus-visible { outline:2px solid var(--amber-ink); outline-offset:1px; }
+  .pin .vplayer .pl-ctrl { margin-top:12px; }
+  /* Full screen: the video fills it, the line over its bottom edge (the player's own full-screen look). */
+  .pl-fullhost:fullscreen .vstage { display:flex; align-items:center; justify-content:center; }
+  .pl-fullhost:fullscreen .vstage video { width:100%; height:100%; max-height:none; object-fit:contain; }
   .under .acts { display:inline-flex; align-items:center; gap:8px; }
   @media (max-width:520px) { .under .acts { flex:1 1 100%; } }
   .under .quietlink { border:0; background:none; padding:0 4px; color:var(--muted); font-weight:500; }
@@ -135,6 +135,12 @@
   .pin.away { display:none !important; }
   /* The library's one dark button: make another demo. */
   .newdemo { width:calc(100% - 8px); margin:2px 4px 12px; }
+  /* Show's main moves at the window's one size (Watch's: 46px, 14px words) */
+  .newdemo, #editMake { min-height:46px; padding:11px 20px; font-size:14px; border-radius:8px; }
+  /* The wizard open beside the library: New demo is the thing already chosen, and the wizard's Continue is the one move. */
+  .newdemo:disabled { box-shadow:none; }
+  /* A dialog open over the page: its own buttons are the move, so nothing behind it keeps the ring. */
+  body:has(.veil) .newdemo { box-shadow:none; }
   .under { display:flex; align-items:baseline; gap:8px; margin-top:16px; flex-wrap:wrap; }
   .vtitle { font-size:15px; font-weight:600; color:var(--ink); }
   .vmeta { font-size:13px; color:var(--muted); }
@@ -355,7 +361,8 @@
   .ob-label { display:block; margin:0 0 7px; color:var(--ink); font-size:13px; font-weight:600; }
   .ob-input, .ob-text { width:100%; border:1px solid var(--rule2); border-radius:14px; background:var(--panel); padding:15px 16px; font:inherit; outline:none; transition:border-color .12s, box-shadow .12s; }
   .ob-text { min-height:116px; resize:vertical; line-height:1.5; }
-  .ob-input:focus, .ob-text:focus { border-color:var(--ink); box-shadow:0 0 0 3px rgba(232,176,75,.28); }
+  /* A field being typed in: an ink edge, never amber: amber is the one move's ring (Continue). */
+  .ob-input:focus, .ob-text:focus { border-color:var(--ink); box-shadow:0 0 0 3px color-mix(in srgb, var(--ink) 10%, transparent); }
   .ob-input::placeholder, .ob-text::placeholder { color:var(--muted); opacity:.78; }
   .ob-error { min-height:22px; margin:7px 2px 0; color:var(--bad); font-size:12.5px; }
   .ob-actions { display:flex; gap:10px; margin-top:14px; }
@@ -364,9 +371,11 @@
   .ob-actions .primary:hover { background:var(--ink-hover); }
   .ob-actions button:disabled { opacity:.42; cursor:not-allowed; }
   .voice-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .voice-card { min-height:126px; text-align:left; border:1px solid var(--rule2); border-radius:15px; padding:16px; background:var(--panel); cursor:pointer; transition:border-color .12s, box-shadow .12s, transform .12s; }
-  .voice-card:hover { border-color:var(--ink); transform:translateY(-1px); }
-  .voice-card.selected { border-color:var(--ink); box-shadow:0 0 0 3px var(--amber); }
+  .voice-card { min-height:126px; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; text-align:left; border:1px solid var(--rule2); border-radius:15px; padding:16px; background:var(--panel); cursor:pointer; transition:border-color .12s, box-shadow .12s, transform .12s; }
+  /* hover is a light fill, never the dark edge of a choice: only the chosen card looks chosen */
+  .voice-card:hover { background:color-mix(in srgb, var(--ink) 3.5%, var(--panel)); transform:translateY(-1px); }
+  /* chosen: ringed in ink; amber is only for the one move (Continue) */
+  .voice-card.selected { border-color:var(--ink); box-shadow:0 0 0 2px var(--ink); }
   .voice-card .vicon { display:inline-grid; place-items:center; width:28px; height:28px; margin-bottom:10px; border-radius:9px; background:var(--paper); color:var(--ink); font:600 15px/1 ui-monospace,Menlo,monospace; }
   .voice-card b, .voice-card small { display:block; }
   .voice-card b { font-size:15px; }
@@ -376,6 +385,9 @@
   .voice-demo.show { display:block; }
   .voice-demo video { display:block; width:100%; aspect-ratio:16/9; border-radius:10px; background:#000; }
   .voice-demo small { display:block; margin:7px 2px 0; color:var(--muted); font-size:12px; }
+  .voice-demo-off { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; aspect-ratio:16/9; padding:24px; border-radius:10px; background:var(--paper); text-align:center; }
+  .voice-demo-off[hidden] { display:none; }
+  .voice-demo-off p { margin:0; max-width:42ch; line-height:1.5; text-wrap:balance; }
   .voice-consent { display:none; margin-top:12px; padding:12px 14px; border:1px solid var(--rule); border-radius:12px; background:var(--paper); color:var(--muted); font-size:12.5px; text-align:left; }
   .voice-consent.show { display:flex; gap:9px; align-items:flex-start; }
   .voice-consent input { margin-top:3px; accent-color:var(--ink); }
@@ -424,9 +436,9 @@
   .ob-operator-question button, .ob-retry { min-height:42px; border:1px solid var(--ink); border-radius:11px; padding:0 15px; color:var(--on-ink); background:var(--ink); font-weight:600; cursor:pointer; }
   .ob-operator-question button.secondary { color:var(--ink); background:var(--panel); }
   .ob-operator-result { margin-top:18px; }
-  .ob-next { margin:18px auto 0; max-width:520px; color:var(--muted); font-size:13px; line-height:1.6; }
-  .ob-next code { display:inline-block; margin-top:4px; padding:3px 8px; border-radius:7px; background:var(--panel); border:1px solid var(--rule); color:var(--ink); font:12.5px ui-monospace,Menlo,monospace; }
-  .ob-copy { border:1px solid var(--rule2); border-radius:8px; background:var(--panel); padding:3px 9px; font:inherit; font-size:12px; cursor:pointer; }
+  /* The agent's way in (brand.css .rt-ask): centred under the card, as wide as the card's words. */
+  .ob-agentway .rt-ask, .ob-success .rt-ask { margin:18px auto 0; max-width:520px; text-align:center; }
+  .ob-agentway[hidden] { display:none; }
   .ob-operator-result.bad { color:var(--bad); }
   @media (max-width:700px) {
     .wrap.onboarding-only { padding:14px 12px 36px; }
@@ -436,7 +448,9 @@
     .ob-lead { margin-bottom:20px; }
     .voice-grid { grid-template-columns:1fr; }
     .voice-card { min-height:0; padding:14px; }
-    .ob-actions { position:sticky; bottom:0; padding-top:10px; background:linear-gradient(transparent,var(--card) 24%); }
+    /* Back and Continue come after the step's words, never held over them: a bar that stayed at the foot covered
+       the card's text while it scrolled under it. */
+    .ob-actions { position:static; margin-top:18px; }
   }
   /* The routine panel. These settings decided what every recording looked and
      sounded like while living only in a JSON file and an agent's tool call —
@@ -531,6 +545,8 @@
   .demo.on .fr-pic { box-shadow:0 0 0 2px var(--film-ink); }
   .demo .nm { color:var(--film-ink); font-weight:650; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.3; }
   .demo small, .demo .busy { color:var(--film-muted); font:500 10px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+  /* what a take is doing goes on its own line under the name, so the name is never squeezed to "B…" beside it */
+  .demo .busy { order:9; flex:0 0 100%; background:none; padding:0; border-radius:0; }
   .demo .zap { color:var(--film-muted); }
   .demo .pick { position:absolute; top:22px; left:36px; z-index:2; }
   /* the take: its verdict stamped, its name bold, its specs under it; the moves beside them */
@@ -553,19 +569,28 @@
   /* the first-run card: on the plate's edge, its step in monospace capitals, its one move ringed */
   .ob-card { border:1.5px solid var(--plate-edge); border-radius:6px; box-shadow:none; }
   .ob-actions .primary:not(:disabled) { box-shadow:0 0 0 3px var(--card), 0 0 0 5.5px var(--amber); }
+  /* The one move at the window's one size (Watch's main buttons, 2 Jan review: 52px and full width here, 46px there):
+     first, at its words' width; Back and Cancel after it, quiet, as Watch's Cancel is. */
+  .ob-actions { align-items:center; gap:12px 22px; flex-wrap:wrap; }
+  .ob-actions button { min-height:46px; padding:11px 20px; font-size:14px; border-radius:8px; }
+  .ob-actions .primary { flex:0 0 auto; order:-1; font-size:14px; }
+  .ob-actions button:not(.primary) { min-height:0; padding:6px 0; border:0; background:none; color:var(--ink); }
   .ob-card h2 { font-weight:700; letter-spacing:-.035em; }
   .ob-progress span { font:500 11px/1.6 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
 
-  /* ---------- one column (brand.css): Show starts at the header's left edge; the first-run card reads from the left ---------- */
+  /* ---------- one column (brand.css): Show starts at the header's left edge. The first-run card is narrower than
+     the page, so it is centred on it (1 Jan: "a column narrower than the page is centred"); its words, plates and
+     buttons still read from the left inside it. ---------- */
   .wrap { box-sizing:border-box; width:min(var(--col-max), calc(100% - 2 * var(--col-gap))); margin-left:auto; margin-right:auto; padding-left:0; padding-right:0; }
   .col-main { margin-left:0; margin-right:0; }
+  .wrap.onboarding-only .col-main { margin-left:auto; margin-right:auto; }
   .wrap.onboarding-only { padding-left:0; padding-right:0; }
   .ob-progress { justify-content:flex-start; }
   .ob-icon { margin-left:0; }
   .ob-step h2, .ob-lead, .ob-success, .empty { text-align:left; }
   .ob-lead { margin-left:0; }
   .empty .mark { margin-left:0; }
-  .pin .vwin { margin-left:0; }
+  .pin .vplayer { margin-left:0; }
   .pin video { margin-left:0; }
   .pin .under, .pin .under:has(.vstate.done, .vstate.part) { grid-template-columns:minmax(0,1fr); grid-template-areas:"whole" "state" "title" "meta" "acts"; }
   .pin .under #vidWhole { justify-self:start; }
@@ -598,9 +623,7 @@
       <div class="lines" id="liveLines"></div>
     </div>
     <div class="pin" id="pin">
-      <div class="rt-win vwin"><div class="rt-win-top"><span class="rt-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="rt-label" id="vidFile"></span><span class="rt-label rt-right" id="vidSize"></span><span class="vspeedw"><select class="vspeed" id="vidSpeed" aria-label="Playback speed here" title="How fast it plays here. The download keeps its own speed.">
-          <option value="0.75">0.75×</option><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option><option value="1.5">1.5×</option><option value="2">2×</option>
-        </select></span></div><video id="vid" controls playsinline></video></div>
+      <div class="vplayer" id="vplayer"><div class="rt-win vwin"><div class="rt-win-top"><span class="rt-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="rt-label" id="vidFile"></span><span class="rt-label rt-right" id="vidSize"></span></div><div class="vstage screen" id="vstage"><video id="vid" playsinline></video></div></div></div>
       <div class="under">
         <span class="vtitle" id="vidName"></span>
         <span class="vstate" id="vidState"></span>
@@ -625,9 +648,9 @@
         <div class="efoot"><span class="say" id="editSay">Change a line or the ends, then make the new video.</span><span class="sp"></span><button class="rt-btn go" id="editMake" type="button" disabled>Make the new video</button></div>
       </section>
       <details class="review" id="review" style="display:none">
-        <summary><span class="tri" aria-hidden="true">▶</span><span class="rhead">Checks</span><span class="marks" id="checkMarks"></span></summary>
+        <summary><span class="tri" aria-hidden="true">▶</span><span class="rhead">Extra checks</span><span class="marks" id="checkMarks"></span></summary>
         <div class="body">
-          <span class="rhint">Optional checks against this recording. It is complete without them.</span>
+          <span class="rhint">Your coding agent runs these when you ask it to: whether the video looks right, a look at every frame, and whether its steps add up. The video is complete without them.</span>
           <div class="checked" id="checked"></div>
           <div class="flagged" id="flagged" style="display:none">
             <div class="fhead">
@@ -648,7 +671,7 @@
         <div class="ob-step on" data-step="1">
           <div class="ob-icon" aria-hidden="true">↗</div>
           <h2>What should Retake record?</h2>
-          <p class="ob-lead">A website’s address (public links and localhost both work), or the name of a Mac app.</p>
+          <p class="ob-lead">A website’s address (one on the internet, or one running on this computer), or the name of a Mac app.</p>
           <label class="ob-label" for="onboard-url">Website or Mac app</label>
           <input class="ob-input" id="onboard-url" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.com  or  TextEdit" />
           <div class="ob-error" id="onboard-error" role="alert"></div>
@@ -678,16 +701,16 @@
               <span class="vicon" aria-hidden="true">×</span><b>No voiceover</b><small>Skip this for now. You can choose a voice later.</small><span class="tag">No setup</span>
             </button>
             <button class="voice-card" type="button" data-voice="edge" data-sample="edge" role="radio" aria-checked="false">
-              <span class="vicon" aria-hidden="true">∞</span><b>Edge</b><small>Online. Small install, many voices, and fast generation. Your script goes to Microsoft's service.</small><span class="tag">Tap to hear</span>
+              <span class="vicon" aria-hidden="true">∞</span><b>Online voices</b><small>Online. Small install, many voices, and fast generation. Your script goes to Microsoft's service.</small><span class="tag">Tap to hear</span>
             </button>
             <button class="voice-card" type="button" data-voice="aiden" data-sample="aiden" role="radio" aria-checked="false">
-              <span class="vicon" aria-hidden="true">A</span><b>Aiden</b><small>Local Qwen voice. The most natural one, and the biggest: about 2.4 GB, once. Runs on your Mac, so your script never leaves it.</small><span class="tag">Tap to hear</span>
+              <span class="vicon" aria-hidden="true">A</span><b>Aiden</b><small>A voice that runs on your Mac. The most natural one, and the biggest: about 2.4 GB, once. Your script never leaves your Mac.</small><span class="tag">Tap to hear</span>
             </button>
             <button class="voice-card" type="button" data-voice="kokoro" data-sample="kokoro" role="radio" aria-checked="false">
-              <span class="vicon" aria-hidden="true">K</span><b>Kokoro</b><small>Local and light: about 0.9 GB once, many voices. Runs on your Mac, so your script never leaves it.</small><span class="tag">Tap to hear</span>
+              <span class="vicon" aria-hidden="true">L</span><b>Lighter voices</b><small>A lighter voice that runs on your Mac: about 0.9 GB, once, with many voices. Your script never leaves your Mac.</small><span class="tag">Tap to hear</span>
             </button>
           </div>
-          <div class="voice-demo" id="voice-demo"><video id="voice-demo-video" controls playsinline preload="metadata"></video><small id="voice-demo-label"></small></div>
+          <div class="voice-demo" id="voice-demo"><video id="voice-demo-video" controls playsinline preload="metadata"></video><div class="voice-demo-off" id="voice-demo-off" hidden><p></p><button class="rt-btn" type="button" id="voice-demo-retry">Try again</button></div><small id="voice-demo-label"></small></div>
           <label class="voice-consent" id="voice-consent"><input type="checkbox" /><span id="voice-consent-copy"></span></label>
         </div>
 
@@ -711,6 +734,8 @@
           <button class="primary" id="onboard-submit" type="button" style="display:none">Make first draft</button>
         </div>
       </div>
+      <!-- The other way in: the same demo, asked of the person's own coding agent (brand.js, retakeAsk). Step 1 only. -->
+      <div class="ob-agentway" id="ob-agentway"></div>
     </section>
     </div>
     <aside class="lib" id="lib" style="display:none">
@@ -724,6 +749,14 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
 let current = null, demos = [], settings = null;
+// A take plays in Retake's own player (brand.js), the one Watch the run plays a test in: the same controls and the same
+// look, with a mark for each scene. How fast it plays here is the player's; the download keeps its own speed.
+const SPEEDS = [0.75, 0.85, 1, 1.15, 1.3, 1.5, 2];
+let takeScenes = [], wholeScenes = [];
+const showPlayer = retakePlayer($('vplayer'), $('vstage'), $('vid'), () => takeScenes, {
+  sound: true,
+  extra: `<select id="vidSpeed" aria-label="Playback speed here" title="How fast it plays here. The download keeps its own speed.">${SPEEDS.map((r) => `<option value="${r}"${r === 1 ? ' selected' : ''}>${r}×</option>`).join('')}</select>`,
+});
 // Every call carries the window's own token, inlined into this page when it
 // was served. Without it the server answers 401 — which is what stops a page
 // on the open web from driving this API, since it can make requests but
@@ -746,7 +779,7 @@ const ONBOARD_KEY = 'retake:first-demo';
 const ONBOARD_RETRY_KEY = 'retake:retry-first-demo';
 const ONBOARD_AUTOSTART_KEY = 'retake:autostart-first-demo';
 const ONBOARD_SIGNED_KEY = 'retake:signed-in-for-draft';
-const VOICE_NAMES = { silent:'No voiceover', edge:'Edge online voice', aiden:'Aiden · local Qwen', kokoro:'Kokoro · local, compact' };
+const VOICE_NAMES = { silent:'No voiceover', edge:'Online voices', aiden:'Aiden · runs on your Mac', kokoro:'Lighter voices · runs on your Mac' };
 let onboardingStep = 1;
 let onboardingState = { url:'', app:'', describe:'', voice:'silent', consent:false };
 let onboardingSubmitted = false;
@@ -836,11 +869,18 @@ function syncOnboarding() {
   if (onboardingStep === 4) onboardingState.consent = consent.checked;
   saveOnboarding();
 }
+// "Or ask your coding agent" (brand.js, retakeAsk): the same demo, with the address once one is typed.
+$('ob-agentway').innerHTML = retakeAsk.html(retakeAsk.say.demo(''));
+// The card is drawn afresh for each new demo, so the line listens on the page, not on one copy of the field.
+const askDemo = () => retakeAsk.set($('ob-agentway').querySelector('.rt-ask'), retakeAsk.say.demo($('onboard-url') ? $('onboard-url').value : ''));
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'onboard-url') askDemo(); });
 function renderOnboarding() {
   document.querySelectorAll('.ob-step').forEach((el) => el.classList.toggle('on', Number(el.dataset.step) === onboardingStep));
   document.querySelectorAll('.ob-progress i').forEach((el, i) => el.classList.toggle('on', i + 1 === onboardingStep));
   document.querySelector('.ob-progress').setAttribute('aria-label', `Step ${onboardingStep} of 5`);
   document.querySelector('.ob-progress span').textContent = `Step ${onboardingStep} of 5`;
+  $('ob-agentway').hidden = onboardingStep !== 1;
+  askDemo();
   $('onboard-back').style.display = onboardingStep > 1 ? '' : 'none';
   // Another demo, from the library: a way back to it where Back is not.
   $('onboard-cancel').style.display = demos.length && onboardingStep === 1 ? '' : 'none';
@@ -898,6 +938,26 @@ function showOnboarding() {
     if (onboardingStep === 5) setTimeout(() => $('onboard-submit').click(), 60);
   }
 }
+// A sample comes from the website the first time it is played. When it cannot, the
+// box says so in its place, with Try again; the voice is chosen either way.
+let sampleTries = 0;
+function playSample(sample, voice, again) {
+  const name = (document.querySelector(`[data-voice="${voice}"] b`) || {}).textContent || VOICE_NAMES[voice];
+  const video = $('voice-demo-video'), off = $('voice-demo-off');
+  off.hidden = true; video.style.display = '';
+  video.onerror = () => {
+    if (!video.getAttribute('src')) return;
+    video.pause(); video.style.display = 'none';
+    off.querySelector('p').textContent = sampleOffline(name);
+    off.hidden = false;
+  };
+  video.src = `/voice-samples/${sample}.mp4` + (again ? `?try=${++sampleTries}` : '');
+  $('voice-demo-label').textContent = `${VOICE_NAMES[voice]} on the same Capture demo`;
+  $('voice-demo').classList.add('show');
+  video.play().catch(() => {});
+}
+/** The same words as the server's (src/voice-samples.ts), naming the voice on its card. */
+const sampleOffline = (v) => `The ${v} sample couldn’t load. Check the internet connection, then try again. You can still choose ${v}.`;
 // The wizard's own controls, wired again whenever its card is put back for another demo.
 function wireOnboarding() {
 for (const card of document.querySelectorAll('[data-voice]')) card.onclick = () => {
@@ -913,11 +973,9 @@ for (const card of document.querySelectorAll('[data-voice]')) card.onclick = () 
     video.removeAttribute('src');
     return;
   }
-  video.src = `/voice-samples/${sample}.mp4`;
-  $('voice-demo-label').textContent = `${VOICE_NAMES[card.dataset.voice]} on the same Capture demo`;
-  demo.classList.add('show');
-  video.play().catch(() => {});
+  playSample(sample, card.dataset.voice);
 };
+$('voice-demo-retry').onclick = () => { const c = document.querySelector('[data-voice].selected[data-sample]'); if (c) playSample(c.dataset.sample, c.dataset.voice, true); };
 $('onboard-url').oninput = (e) => { onboardingState.url = e.target.value; onboardingState.app = ''; renderOnboarding(); };
 $('onboard-describe').oninput = (e) => { onboardingState.describe = e.target.value; renderOnboarding(); };
 $('voice-consent').querySelector('input').onchange = (e) => { onboardingState.consent = e.target.checked; renderOnboarding(); };
@@ -1036,12 +1094,7 @@ function finishOnboardingOperator(data) {
   if (ok) {
     localStorage.removeItem(ONBOARD_KEY);
     sessionStorage.removeItem(ONBOARD_SIGNED_KEY);
-    card.innerHTML = `<div class="ob-success" data-operator-done><div class="ob-icon" aria-hidden="true">✓</div><h2>Your first draft is ready</h2><p class="ob-lead">${esc(data.summary || 'Open it from the library.')}</p><button class="ob-retry" type="button" data-open-first>Open first draft</button>${onboardingState.voice && onboardingState.voice !== 'silent' ? `<p class="ob-next">To add a voiceover, tell your coding agent: <code data-next-ask>Add a voiceover to my Retake demo “${esc(data.demo)}”, using the voice in my Retake routine.</code> <button type="button" class="ob-copy" data-copy-next>Copy</button></p>` : ''}</div>`;
-    const copyNext = card.querySelector('[data-copy-next]');
-    if (copyNext) copyNext.onclick = async () => {
-      try { await navigator.clipboard.writeText(card.querySelector('[data-next-ask]').textContent); copyNext.textContent = 'Copied'; }
-      catch { copyNext.textContent = 'Select and copy it'; }
-    };
+    card.innerHTML = `<div class="ob-success" data-operator-done><div class="ob-icon" aria-hidden="true">✓</div><h2>Your first draft is ready</h2><p class="ob-lead">${esc(data.summary || 'Open it from the library.')}</p><button class="ob-retry" type="button" data-open-first>Open first draft</button>${onboardingState.voice && onboardingState.voice !== 'silent' ? retakeAsk.html(`Add a voiceover to my Retake demo “${data.demo}”, using the voice in my Retake routine.`, { lead: 'To add a voiceover, tell your coding agent:' }) : ''}</div>`;
     card.querySelector('[data-open-first]').onclick = async () => {
       onboardingSubmitted = false;
       creating = false;
@@ -1071,7 +1124,7 @@ function finishOnboardingOperator(data) {
   }
   if (data?.signIn) {
     const agent = data.signIn === 'codex' ? 'Codex' : 'Claude Code';
-    card.innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">↻</div><h2>Sign in to ${agent}</h2><p class="ob-lead">Your first draft is made by ${agent}, and it isn’t signed in on this Mac. Sign in on its own page — Retake never sees your password — and the draft starts again.</p><p class="ob-operator-status" data-signin-status></p><button class="ob-retry" data-signin type="button">Sign in to ${agent}</button><p><button class="linkish" data-signin-back type="button">Back</button></p></div>`;
+    card.innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">↻</div><h2>${agent} isn’t signed in yet</h2><p class="ob-lead">Your first draft is made by ${agent}, and it isn’t signed in on this Mac. The button opens ${agent}’s own sign-in page in your browser; Retake never sees your password. Once you are in, the draft starts again by itself.</p><p class="ob-lead">Or ask your coding agent to record the demo: it uses Retake, and the video lands here.</p><p class="ob-operator-status" data-signin-status></p><button class="ob-retry" data-signin type="button">Sign in to ${agent}</button><p><button class="linkish" data-signin-back type="button">Back</button></p></div>`;
     // A way out: back to what was being made, every answer kept.
     card.querySelector('[data-signin-back]').onclick = () => retry(false);
     const btn = card.querySelector('[data-signin]');
@@ -1129,6 +1182,8 @@ async function submitOnboarding() {
   try {
     saveOnboarding();
     const started = await api('/api/operator', { method:'POST', body:JSON.stringify({ url:onboardingState.app ? undefined : onboardingState.url, app:onboardingState.app || undefined, describe:onboardingState.describe, narration:onboardingState.voice }) });
+    // The agent is not signed in: its sign-in first, never a card that says the draft is being made.
+    if (started?.signIn) { onboardingSubmitted = true; creating = true; finishOnboardingOperator({ code: 1, signIn: started.signIn }); return; }
     if (!started?.id) throw new Error('Retake did not return an operator session. Try again.');
     onboardingSubmitted = true;
     creating = true;
@@ -1560,7 +1615,11 @@ async function pin(name) {
   creating = false;
   const q = '?v=' + d.stamp;
   const playing = !$('vid').paused && !$('vid').ended;
+  // A mark on the timeline for each scene, where it starts in this file (its words on hover), as Watch marks each step.
+  wholeScenes = (d.facts && Array.isArray(d.facts.scenes) ? d.facts.scenes : []).filter((x) => x && typeof x.at === 'number')
+    .map((x, i) => ({ t: x.at * 1000, n: i + 1, intent: x.caption || x.label || '', result: '' }));
   if (!$('vid').src.includes('/out/' + name + '/demo.mp4') || !playing) {
+    takeScenes = wholeScenes;
     $('vid').src = `/out/${name}/demo.mp4${q}`;
     if (d.files.includes('thumbnail.png')) $('vid').poster = `/out/${name}/thumbnail.png${q}`;
   }
@@ -1580,6 +1639,8 @@ async function pin(name) {
   else if (t.brisk) { stateEl.className = 'vstate part'; stateEl.textContent = 'Brisk take'; stateEl.title = 'All the steps, none of the pacing. For iterating, not for keeping.'; }
   else if (t.partial) { stateEl.className = 'vstate part'; stateEl.textContent = 'Partial'; stateEl.title = t.partial; }
   else { stateEl.className = 'vstate done'; stateEl.textContent = 'Recording complete'; stateEl.title = 'The take is sound: every step passed and the artifacts check out.'; }
+  delete stateEl.dataset.was;
+  lastTakeLabel();
   $('vidMeta').textContent = `${(t.duration - t.trimBefore).toFixed(0)}s · ${t.ok ? 'all steps passed' : failed ? `stopped at step ${failed.index}: ${failed.summary}` : 'some steps failed'}${d.facts ? ` · ${d.facts.width}×${d.facts.height}` : ''}`;
   $('vidMeta').title = failed?.screen ? 'On screen at that moment: ' + failed.screen : '';
   $('vidDl').href = `/out/${name}/demo.mp4${q}`; $('vidDl').setAttribute('download', name + '.mp4');
@@ -1630,9 +1691,9 @@ async function pin(name) {
 // answering an older recording is dimmed rather than counted.
 // In plain words: what each optional check looks at, never the tool's name.
 const CHECKS = [
-  ['verify', 'looked right', 'the questions written on the scenes, put to the picture'],
-  ['sweep',  'every frame',  'every frame, against the ten ways a picture goes wrong'],
-  ['sense',  'adds up',      'whether what went in matches what came out'],
+  ['verify', 'looks right', 'the questions written on the scenes, put to the picture'],
+  ['sweep',  'every frame looked at',  'every frame, against the ten ways a picture goes wrong'],
+  ['sense',  'steps add up',      'whether what went in matches what came out'],
   ['fixed',  'what you flagged', 'the things you flagged'],
 ];
 function drawChecked(checks, take) {
@@ -1649,7 +1710,7 @@ function drawChecked(checks, take) {
   $('checkMarks').innerHTML = ran.map(([key, label, title]) => {
     const r = checks[key], mark = r.ok === false ? '✗' : r.ok === true ? '✓' : '';
     return `<span class="${r.ok === false ? 'bad' : 'ran'}" title="${esc(title)}">${label}${mark ? ` <b>${mark}</b>` : ''}</span>`;
-  }).join('') + (not.length ? `<span class="none">not run: ${not.map(([, label]) => label).join(', ')}</span>` : '');
+  }).join('') + (not.length ? `<span class="none">not run yet: ${not.map(([, label]) => label).join(', ')}</span>` : '');
   box.innerHTML = CHECKS.map(([key, label, title]) => {
     const r = checks && checks[key];
     if (!r) return `<span class="c none" title="${esc(title)} — not run on this take. Optional; the recording is complete without it.">${label} <b>—</b></span>`;
@@ -1702,6 +1763,7 @@ function drawFlagged(name, f, q) {
       const clip = row.dataset.clip;
       if (!clip) return;
       const v = $('vid');
+      takeScenes = [];
       v.src = `/out/${name}/${clip}${q}`;
       v.play().catch(() => {});
       $('vidMeta').textContent = `${row.dataset.scene} — a few seconds of it`;
@@ -1710,6 +1772,7 @@ function drawFlagged(name, f, q) {
   }
   $('vidWhole').onclick = () => {
     const v = $('vid');
+    takeScenes = wholeScenes;
     v.src = `/out/${name}/demo.mp4${q}`;
     v.play().catch(() => {});
     $('vidWhole').style.display = 'none';
@@ -1736,6 +1799,14 @@ const PHASE_SHORT = {
   sweeping: 'sweeping', verifying: 'verifying', sensing: 'sensing',
 };
 const RUNNING = new Map();
+/** While the demo on screen records again, what is under it is its last take: said so, never "Recording complete"
+    beside "recording, step 2 of 5". Its own words come back when the new take lands. */
+function lastTakeLabel() {
+  const st = $('vidState');
+  if (!st || !current) return;
+  if (RUNNING.has(current)) { if (!st.dataset.was) { st.dataset.was = st.textContent; st.dataset.wasTitle = st.title; st.dataset.wasClass = st.className; } st.className = 'vstate'; st.textContent = 'Last take'; st.title = 'A new take is recording now. This is the one before it.'; }
+  else if (st.dataset.was) { st.textContent = st.dataset.was; st.title = st.dataset.wasTitle || ''; st.className = st.dataset.wasClass || 'vstate'; delete st.dataset.was; }
+}
 
 async function drawDemos() {
   try { demos = await api('/api/demos'); } catch { return; }
@@ -1748,6 +1819,10 @@ async function drawDemos() {
   $('lib').style.display = has ? '' : 'none';
   // While the wizard is open, it is the thing already chosen.
   $('newDemo').disabled = creating && has;
+  // The one move, ringed: New demo only while nothing records. While a demo is recording, the move is to watch it,
+  // there in the panel above: the ring goes from New demo.
+  $('newDemo').classList.toggle('calm', RUNNING.size > 0);
+  lastTakeLabel();
   document.querySelector('.wrap').classList.toggle('onboarding-only', !has);
   document.body.classList.toggle('rail', has);
   document.body.classList.toggle('first-run', !has);
@@ -1796,10 +1871,10 @@ async function drawDemos() {
       // the row rather than only in a panel at the top.
       const busy = RUNNING.get(p.name);
       const badge = busy
-        ? `<span class="busy">${esc(PHASE_SHORT[busy.phase] || busy.phase)}${busy.of ? ` ${busy.step}/${busy.of}` : ''}</span>`
+        ? `<span class="busy">${esc(PHASE_SHORT[busy.phase] || busy.phase)}${busy.of ? ` · ${busy.phase === 'recording' ? 'step ' : ''}${busy.step} of ${busy.of}` : ''}</span>`
         : `<small>${esc(when)}</small>`;
       // A demo with a take is shown by its poster, a frame on the library's strip of film.
-      const poster = p.lastTake && p.poster ? `<span class="fr-pic" aria-hidden="true"><img loading="lazy" alt="" src="/out/${encodeURIComponent(p.name)}/thumbnail.png?v=${encodeURIComponent(p.lastTake.finishedAt || '')}"></span>` : `<span class="fr-pic blank" aria-hidden="true">${p.lastTake ? 'No poster' : 'No take yet'}</span>`;
+      const poster = p.lastTake && p.poster ? `<span class="fr-pic" aria-hidden="true"><img loading="lazy" alt="" src="/out/${encodeURIComponent(p.name)}/thumbnail.png?v=${encodeURIComponent(p.lastTake.finishedAt || '')}"></span>` : `<span class="fr-pic blank" aria-hidden="true">${busy ? 'Being recorded' : p.lastTake ? 'No poster' : 'No take yet'}</span>`;
       el.innerHTML = `${poster}<input type="checkbox" class="pick"${picked.has(p.name) ? ' checked' : ''}><span class="dot ${busy ? 'live' : dot}"></span><span class="nm" title="${esc(p.name)}">${esc(p.title || p.name)}</span>${badge}<button class="zap" title="Archive this demo">✕</button>`;
       const box = el.querySelector('.pick');
       const syncGroup = () => { const gb = det.querySelector('.gpick'); if (gb) gb.checked = items.every((x) => picked.has(x.name)); };
@@ -2053,7 +2128,7 @@ function askSecrets(r) {
   veil.className = 'veil';
   veil.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="width:min(92vw,460px)">
     <h3>Your agent needs a sign-in</h3>
-    <p>${esc(r.why || 'The demo starts behind a login.')}</p>
+    <p>${esc(r.why || 'The demo needs these values before it can record.')}</p>
     <p style="font-size:13px;color:var(--muted)"><b>This stays on your computer.</b> What you type is written to one local file — <code>${esc(settings?.envPath || '.env')}</code>, readable by you only — so Retake can sign in during recording. It is not sent to the agent, to any server, or to us; the agent only learns that the names are set. Use a <b>demo account</b>: the result is a video.</p>
     <form id="secForm" autocomplete="off">
       ${r.names.map((n) => `<label style="display:block;margin:10px 0 4px;font-size:12.5px;letter-spacing:.04em;color:var(--muted)">${esc(n)}</label>
@@ -2086,11 +2161,15 @@ function askLogin(r) {
   const field = 'width:100%;border:1px solid var(--rule2);border-radius:10px;padding:10px 12px;font:inherit';
   const label = 'display:block;margin:10px 0 4px;font-size:12.5px;letter-spacing:.04em;color:var(--muted)';
   const primary = 'background:var(--ink);border-color:var(--ink);color:var(--on-ink)';
+  // What is happening and what to do next, whatever the agent said: the page is behind a sign-in; a test account, once.
+  const whyLine = `${(r.why || `The page Retake opens is behind a sign-in.`).trim().replace(/([^.!?])$/, '$1.')} Give Retake a test account for it once, and it signs in by itself every time it records.`;
+  // Where it is kept, in words: the Keychain by its name, a file never by its path.
+  const kept = !r.store ? 'this computer' : /[\/\\]/.test(r.store) ? 'a file on this computer that only you can read' : r.store;
   const veil = document.createElement('div');
   veil.className = 'veil';
   veil.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle" style="width:min(92vw,440px)">
     <h3 id="loginTitle">Sign in to ${esc(r.site)}</h3>
-    <p>${esc(r.why || 'The demo starts behind a login.')}</p>
+    <p data-why>${esc(whyLine)}</p>
     <form id="loginForm" data-step="save">
       <label style="${label}" for="loginUser">Username or email</label>
       <input id="loginUser" name="username" autocomplete="username" style="${field}" />
@@ -2100,13 +2179,14 @@ function askLogin(r) {
         <label style="${label}" for="loginTotp">Authenticator key (the setup key, not a six-digit code)</label>
         <input id="loginTotp" type="password" autocomplete="off" style="${field}" />
       </div>
-      <p style="font-size:12.5px;color:var(--muted);margin:12px 0 0">Saved in ${esc(r.store || 'this computer')}, for every demo of this site. Never sent to the agent or anywhere else. Use a demo account: the result is a video.</p>
+      <p style="font-size:12.5px;color:var(--muted);margin:12px 0 0">Saved in ${esc(kept)}, for every test and demo of this site. Never sent to the agent or anywhere else. Use a test account.</p>
       <div class="row" style="margin-top:16px">
         <button class="btn" type="button" data-no>Not now</button>
         <button class="btn" type="submit" style="${primary}">Save login</button>
       </div>
       <p style="margin:14px 0 0;font-size:13px"><span data-code-wrap><button type="button" class="linkish" data-code>It asks for a code</button> · </span><button type="button" class="linkish" data-hand>Sign in by hand instead</button></p>
     </form>
+    <div id="loginFetch" hidden></div>
     <div id="loginHand" hidden>
       <p>A browser window opened at <b>${esc(r.site)}</b>. Sign in there — codes, SSO, anything it asks. When you can see the signed-in app, press Done.</p>
       <div class="row" style="margin-top:16px">
@@ -2118,33 +2198,71 @@ function askLogin(r) {
   const $q = (sel) => veil.querySelector(sel);
   const say = (t) => { $q('h3').textContent = t; };
   const close = () => { veil.remove(); loginOpen.delete(r.id); };
+  // Saved for an agent: the window shows what waits on it. A test's progress is on Watch's page; a demo's is here.
+  const saved = () => { close(); if (r.asker === 'window') return; if (r.area === 'watch') location.href = '/watch?saved=1'; else showSaved(); };
   $q('[data-no]').onclick = close;
   $q('[data-code]').onclick = () => { $q('#loginCode').hidden = false; $q('[data-code-wrap]').remove(); $q('#loginTotp').focus(); };
   $q('[data-hand]').onclick = async () => {
     say('Opening a browser…');
+    // The first window waits on its one download: said while it comes, in place of the form.
+    const b = await api('/api/browser').catch(() => null);
+    // What happens next, said while it waits: a window opens at the site, and the person signs in there. How far
+    // the download is follows under it, with Cancel.
+    let poll = null, stopped = null;
+    if (b && b.note) {
+      say('Getting the browser ready…'); $q('[data-why]').textContent = `Next, a browser window opens at ${r.site} for you to sign in.`; $q('#loginForm').hidden = true;
+      const f = $q('#loginFetch'); f.hidden = false; f.innerHTML = retakeFetch.html(b.note, b.progress);
+      f.addEventListener('retake:fetch-stopped', (ev) => { stopped = ev.detail.said; }, { once: true });
+      poll = setInterval(async () => { const x = await api('/api/browser').catch(() => null); if (x) retakeFetch.update(f.querySelector('.rt-fetch'), x.progress); }, 1000);
+    }
     try {
       await api(`/api/logins/${r.id}/by-hand`, { method: 'POST', body: '{}' });
-      $q('#loginForm').hidden = true; $q('#loginHand').hidden = false; say(`Sign in to ${r.site}`);
+      clearInterval(poll);
+      $q('#loginFetch').hidden = true; $q('#loginForm').hidden = true; $q('[data-why]').hidden = true; $q('#loginHand').hidden = false; say(`Sign in to ${r.site}`);
       $q('[data-keep]').focus();
-    } catch (err) { say('Could not open a browser: ' + err.message); }
+    } catch (err) {
+      clearInterval(poll);
+      $q('#loginFetch').hidden = true; $q('#loginForm').hidden = false;
+      // Stopped by the person: the form again, and the line says the download comes next time. Never "could not".
+      if (stopped || /^Stopped\./.test(err.message)) { $q('[data-why]').textContent = stopped || err.message; say(`Sign in to ${r.site}`); }
+      else { $q('[data-why]').textContent = whyLine; say('Could not open a browser: ' + err.message); }
+    }
   };
   $q('[data-hand-cancel]').onclick = async () => {
     await api(`/api/logins/${r.id}/cancel`, { method: 'POST', body: '{}' }).catch(() => {});
-    $q('#loginHand').hidden = true; $q('#loginForm').hidden = false; say(`Sign in to ${r.site}`);
+    $q('#loginHand').hidden = true; $q('#loginForm').hidden = false; $q('[data-why]').hidden = false; $q('[data-why]').textContent = whyLine; say(`Sign in to ${r.site}`);
   };
   $q('[data-keep]').onclick = async () => {
-    try { await api(`/api/logins/${r.id}/keep`, { method: 'POST', body: '{}' }); close(); }
+    try { await api(`/api/logins/${r.id}/keep`, { method: 'POST', body: '{}' }); saved(); }
     catch (err) { say(err.message); }
   };
   $q('#loginForm').onsubmit = async (e) => {
     e.preventDefault();
     const user = $q('#loginUser').value, password = $q('#loginPass').value, totp = $q('#loginTotp').value;
     if (!user.trim() || !password) { (user.trim() ? $q('#loginPass') : $q('#loginUser')).focus(); return; }
-    try { await api(`/api/logins/${r.id}/save`, { method: 'POST', body: JSON.stringify({ user, password, totp }) }); close(); }
+    try { await api(`/api/logins/${r.id}/save`, { method: 'POST', body: JSON.stringify({ user, password, totp }) }); saved(); }
     catch (err) { say('Could not save: ' + err.message); }
   };
   document.body.appendChild(veil);
   setTimeout(() => $q('#loginUser')?.focus(), 40);
+}
+
+// A sign-in just saved for a demo: the recording's own panel says what comes next until the run reports in
+// (two minutes at most), never a blank page.
+let savedUntil = 0;
+function showSaved() {
+  savedUntil = Date.now() + 120_000;
+  const box = $('live');
+  box.classList.add('show'); box.style.display = 'block';
+  $('liveDot').className = 'spin';
+  $('liveWho').textContent = 'Saved.';
+  $('liveWhat').textContent = 'Your agent starts the recording now…';
+  $('liveProg').style.display = 'none';
+  $('liveLines').textContent = '';
+  setTimeout(() => {
+    if (Date.now() < savedUntil || liveFromDisk || (lastActivity && lastActivity.active)) return;
+    savedUntil = 0; box.classList.remove('show'); box.style.display = 'none';
+  }, 120_000);
 }
 
 // ---- the live feed: an agent working shows up here as it works -------------
@@ -2188,7 +2306,7 @@ function startLiveTickers(startedAt) {
   }
   if (!elapsedTimer) {
     elapsedTimer = setInterval(() => {
-      const e = $('liveElapsed'); if (e) e.textContent = fmtElapsed(Date.now() - runStart);
+      const e = $('liveElapsed'); if (e) e.textContent = fmtElapsed(Date.now() - runStart) + ' so far';
       // No events arrive while ffmpeg works, so the render bar advances on
       // the clock or it would look frozen for the whole render.
       if (lastActivity && lastActivity.progress && lastActivity.progress.phase === 'rendering') drawProgress(lastActivity);
@@ -2215,7 +2333,7 @@ function drawProgress(a) {
   // four-minute take as 529 minutes.
   startLiveTickers(p.runStart || a.startedAt);
   if (!$('liveQuip').textContent) $('liveQuip').textContent = QUIPS[0];
-  $('liveElapsed').textContent = fmtElapsed(Date.now() - runStart);
+  $('liveElapsed').textContent = fmtElapsed(Date.now() - runStart) + ' so far';
   // Rendering: there are no steps to count, but the last render of this demo
   // measured itself, so the bar can run on that. Capped at 95% — it must not
   // claim finished before it is, and an estimate is never a promise.
@@ -2299,7 +2417,7 @@ function drawRunning(job, others) {
   $('liveWho').textContent = (demos.find((x) => x.name === job.demo) || {}).title || job.demo;
   $('liveWhat').textContent = ' · ' + (PHASE_WORDS[job.phase] || job.phase);
   $('liveProg').style.display = '';
-  $('liveElapsed').textContent = fmtElapsed(Date.now() - runStart);
+  $('liveElapsed').textContent = fmtElapsed(Date.now() - runStart) + ' so far';
   if (job.of) {
     // Capped below 100: the last step is not the end of the take, and a bar
     // claiming finished while the thing is visibly still going is how a
@@ -2307,10 +2425,10 @@ function drawRunning(job, others) {
     $('liveBar').style.width = Math.min(96, Math.round((job.step / job.of) * 96)) + '%';
     $('liveCount').textContent = job.phase === 'recording' ? `step ${job.step} of ${job.of}` : `${job.step} of ${job.of}`;
   } else if (job.phase === 'finishing') {
-    // Every step is recorded; the frames are being made into the video. How long it has taken so far, said.
-    const since = Date.parse(job.at || '') || Date.now();
+    // Every step is recorded; the frames are being made into the video. One clock on the line (the run's, beside
+    // it, "so far"): this says only how long it usually takes.
     $('liveBar').style.width = '97%';
-    $('liveCount').textContent = `${fmtElapsed(Date.now() - since)} so far, usually about as long as the take`;
+    $('liveCount').textContent = 'usually about as long as the take';
   } else if (job.phase === 'rendering' || job.phase === 'checking') {
     // The heading already says which phase this is; repeating it in the
     // counter just makes the same words appear twice on one line.
@@ -2348,6 +2466,7 @@ setInterval(pollRunning, 2000);
   const es = new EventSource('/api/activity/stream?t=' + encodeURIComponent(window.__retakeToken || ''));
   const apply = (a) => {
     if (!a || (!a.active && !a.lines?.length)) return;
+    if (!a.active && Date.now() < savedUntil) return;   // the line for a sign-in just saved stays until work starts
     $('live').classList.add('show');
     // 'spin' has to survive: this line used to replace it wholesale, so the
     // spinner existed in the markup and never once appeared.
@@ -2382,6 +2501,8 @@ api('/api/watch/where').then(() => {
   const p = window.retakeProject ? window.retakeProject.get() : null;
   api('/api/watch/journeys' + (p ? '?project=' + encodeURIComponent(p) : '')).then((J) => { if (J && J.projects && J.projects.length && window.retakeProject) window.retakeProject.draw(J.projects, J.project, () => { location.href = '/watch'; }, { always: true }); }).catch(() => {});
 }).catch(() => {});
+// Signed in on Watch's page for a demo (?saved=1): here is where its recording shows.
+if (new URLSearchParams(location.search).get('saved')) { history.replaceState(null, '', location.pathname); showSaved(); }
 (async () => { settings = await api('/api/settings').catch(() => null); await drawDemos(); await newest(); watchActivity(); setInterval(drawDemos, 30000); })();
 </script>
 </body>

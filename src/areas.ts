@@ -21,31 +21,32 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Command } from "commander";
+import { watchRoot } from "./watch/root.js";
 
 export const SENTENCE = "Retake: video recording for your coding agent — demos of your app, and testing you can watch.";
 
 /** The video commands, in the groups `retake demo --help` shows them in. */
 export const DEMO_GROUPS: [heading: string, names: string[]][] = [
-  ["Make a video:", ["describe", "ideas", "validate", "dry", "run", "render", "check", "stitch", "share", "routine", "like", "env"]],
+  ["Make a video:", ["new", "describe", "ideas", "validate", "dry", "run", "render", "check", "stitch", "share", "routine", "like", "env"]],
   ["Judge a take:", ["verify", "sweep", "sense", "destroy", "calibrate", "flag", "unflag", "fixed", "notes", "intent", "contact"]],
   ["Takes and tools:", ["takes", "restore", "heal", "list", "presets", "golden", "gif", "scout", "build-native"]],
 ];
 export const DEMO_AREA = new Set(DEMO_GROUPS.flatMap(([, names]) => names));
 
 /** The Watch commands, in the order `retake watch --help` lists them. */
-export const WATCH_ORDER = ["suggest", "add", "run", "try", "share", "accept", "sessions", "spot", "prototype", "journeys", "check", "schedule"];
+export const WATCH_ORDER = ["suggest", "add", "new", "run", "try", "share", "accept", "sessions", "spot", "prototype", "journeys", "check", "schedule"];
 
 /** What a person types, the only commands `--help` lists in each area; every other one still works, is an
     MCP tool where it was, and is listed by `--help --all`. */
 export const PERSON_USES: Record<"watch" | "demo", string[]> = {
-  demo: ["describe", "run", "render", "share"],
-  watch: ["suggest", "add", "run", "try", "accept", "share", "sessions", "prototype", "spot"],
+  demo: ["new", "describe", "run", "render", "share"],
+  watch: ["suggest", "add", "new", "run", "try", "accept", "share", "sessions", "prototype", "spot"],
 };
 /** `--help --all`: every command, plumbing included. */
 const wantsAll = (argv: string[] = process.argv) => argv.includes("--all");
 
 /** Shared by both areas: they stay top-level. */
-export const SHARED = ["install", "ui", "login", "logins", "doctor", "update", "tidy"];
+export const SHARED = ["install", "ui", "login", "logins", "ports", "doctor", "update", "tidy", "about"];
 
 /** Plumbing a person rarely types (or an agent must not): top-level, listed nowhere. */
 export const UNLISTED = ["mcp", "init", "agent", "secret", "signin"];
@@ -149,7 +150,7 @@ function watchLists(watch: Command): void {
     .action(async () => {
       const { readMeta, readSteps, readFlagsIn, safeId } = await import("./watch/session.js");
       const { shortDate } = await import("./watch/journey-store.js");
-      const dir = path.join(outRoot(process.cwd()), "watch");
+      const dir = path.join(outRoot(watchRoot()), "watch");
       let ids: string[] = [];
       try { ids = fs.readdirSync(dir).filter(safeId); } catch { /* none yet */ }
       const all = ids.map((id) => {
@@ -172,7 +173,7 @@ function watchLists(watch: Command): void {
     .description("each journey in watch/, with how its last run went (the same as `retake watch`)")
     .action(async () => {
       const { journeyStates, summaryLine } = await import("./watch/journey-store.js");
-      const all = journeyStates(process.cwd());
+      const all = journeyStates(watchRoot());
       if (!all.length) { say("no journeys yet — a journey is a script at watch/<name>.mjs in this workspace"); return; }
       const s = summaryLine(all.map((j) => j.last));
       if (s) say(s);

@@ -17,6 +17,7 @@
  * Everything here is pure: pictures come in decoded, and nothing touches a
  * browser, so the decisions are the same in a test as at 3 a.m.
  */
+import { plainError as plainBrowserError } from "../plain-error.js";
 import zlib from "node:zlib";
 
 // ---------- pictures ----------
@@ -206,8 +207,10 @@ export const shownText = (t: { added: string[]; removed: string[] } | null | und
   t ? { added: t.added.map(maskEmails), removed: t.removed.map(maskEmails) } : null;
 /** A step, as shown: what it does, what it expected and what it saw, every e-mail address replaced
     (the person's name stays). The files keep what happened; only what is on screen changes. */
-export function shownStep<S extends { intent: string; expect?: string | null; note?: string | null }>(s: S): S {
-  return { ...s, intent: maskEmails(s.intent), ...(s.expect != null ? { expect: maskEmails(s.expect) } : {}), ...(s.note != null ? { note: maskEmails(s.note) } : {}) };
+export function shownStep<S extends { intent: string; expect?: string | null; note?: string | null; result?: string | null }>(s: S): S {
+  // A failed step's note is the browser's own error more often than not: said in plain words (src/plain-error.ts).
+  const note = s.note == null ? s.note : s.result === "fail" ? plainBrowserError(s.note) : s.note;
+  return { ...s, intent: maskEmails(s.intent), ...(s.expect != null ? { expect: maskEmails(s.expect) } : {}), ...(note != null ? { note: maskEmails(note) } : {}) };
 }
 
 export function textDiff(before: string[], after: string[]): { added: string[]; removed: string[] } {
@@ -224,10 +227,30 @@ export function textDiff(before: string[], after: string[]): { added: string[]; 
     after run; they are not the app changing. */
 export function countsOnly(t: { added: string[]; removed: string[] } | undefined): boolean {
   if (!t || !t.added.length || t.added.length !== t.removed.length) return false;
-  const shape = (l: string) => normLine(l).replace(/\d[\d,.]*/g, "#");
+  // "1 invoice" and "2 invoices" are the same line with a count in it.
+  const shape = (l: string) => normLine(l).replace(/\d[\d,.]*/g, "#").replace(/(#\s*[A-Za-z]+?)s\b/g, "$1");
   const left = t.removed.map(shape);
   for (const a of t.added.map(shape)) { const i = left.indexOf(a); if (i < 0 || !/#/.test(a)) return false; left.splice(i, 1); }
   return true;
+}
+
+/** A line a list shows when it has nothing in it: "No invoices yet.", "Nothing here", "You have no projects". */
+export const EMPTY_STATE = /^(?:no\b|nothing\b|none\b|empty\b|you (?:have|haven[’']t|don[’']t have) (?:no|any)\b|there (?:are|is) no\b|0 [a-z]+\b)/i;
+
+/** Does the difference in a step's text come only from the rows the app's own data journeys make? On the side
+    with fewer of them, the list's empty-state line; what is left, counts that moved with them. `made` is how
+    many of those rows each side had on the page (hidden from both before they were read). */
+export function madeExplains(t: { added: string[]; removed: string[] }, made: { before: number; after: number }): boolean {
+  if (made.before === made.after) return false;
+  const fewer = made.before < made.after ? "removed" : "added";
+  const rest = { added: [...t.added], removed: [...t.removed] };
+  rest[fewer] = rest[fewer].filter((l) => !EMPTY_STATE.test(normLine(l)));
+  if (!rest.added.length && !rest.removed.length) return true;
+  if (countsOnly(rest)) return true;
+  // The list's own count ("1 invoice"), shown only once it has rows, on the side with more of them.
+  const more = fewer === "removed" ? "added" : "removed";
+  if (!rest[fewer].length) return rest[more].every((l) => /^\d[\d,.]*\s+\p{L}+$/u.test(normLine(l)));
+  return false;
 }
 
 // ---------- steps ----------
@@ -269,6 +292,9 @@ export type Snapshot = {
   groups?: SnapshotGroup[];
   /** How many lines come before the first form field on the page, when there is one. */
   fieldAt?: number;
+  /** How many rows the app's own data journeys made were on the page (hidden before it was read). Only on
+      a journey of an app whose journeys say what they make. */
+  made?: number;
 };
 export type SnapshotItem = {
   box: { x: number; y: number; width: number; height: number } | null; menu?: number; left?: boolean; nav?: boolean; inMenu?: { x: number; y: number; width: number; height: number };
@@ -303,22 +329,75 @@ export type StepChange = {
   tEnd: number | null;
 };
 
+/** Where these lines of a step's text are in its picture, in its pixels, a little wider than the words. */
+function linesAt(s: Snapshot, lines: string[]): Rect[] {
+  const want = new Set(lines.map(normLine));
+  const out: Rect[] = [];
+  s.text.forEach((t, i) => {
+    const box = s.items?.[i]?.box;
+    if (!box || !want.has(normLine(t)) || !s.width || !s.height) return;
+    const pad = 6;
+    out.push({ x: box.x * s.width - pad, y: box.y * s.height - pad, width: box.width * s.width + 2 * pad, height: box.height * s.height + 2 * pad });
+  });
+  return out;
+}
+
 /** Steps are matched by what they say they do, not by number: a step added
     in the middle must not make every later step "change". */
 export const keyOf = (s: Pick<Snapshot, "scenario" | "intent">) => `${s.scenario ?? ""}\u0000${normLine(s.intent)}`;
 
-export function matchSteps(before: Snapshot[], after: Snapshot[]): { pairs: [Snapshot | null, Snapshot | null][] } {
-  const pool = new Map<string, Snapshot[]>();
-  for (const s of before) { const k = keyOf(s); pool.set(k, [...(pool.get(k) ?? []), s]); }
-  const used = new Set<Snapshot>();
-  const pairs: [Snapshot | null, Snapshot | null][] = [];
-  for (const s of after) {
-    const b = pool.get(keyOf(s))?.shift() ?? null;
+/** A value that changes by itself from run to run: any word with a digit in it (an invoice number "INV-1044",
+    an id "a3f9-77c2", a date "2027-01-02" or "2 Jan", a time "14:05", an amount "$1,240.50"), and the names of
+    months and days. */
+const VALUE = /[\p{L}\p{N}_#$€£-]*\p{N}[\p{L}\p{N}_.,:/#-]*|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\b/giu;
+/** A step's key with its changing values set aside: "Open INV-1044" and "Open INV-1045" are one step. */
+export const looseKey = (key: string) => key.replace(VALUE, "#");
+export const looseKeyOf = (s: Pick<Snapshot, "scenario" | "intent">) => looseKey(keyOf(s));
+
+/** Pairs each step of this run with the same step of the accepted run: first by its exact words, then, for
+    the steps left over, by its words with their changing values set aside (a new invoice number in a step's
+    name every run is the same step), in the order they ran. */
+export function matchSteps<S extends Pick<Snapshot, "scenario" | "intent">>(before: S[], after: S[]): { pairs: [S | null, S | null][] } {
+  const pools = (key: (s: S) => string, from: S[]) => { const m = new Map<string, S[]>(); for (const s of from) m.set(key(s), [...(m.get(key(s)) ?? []), s]); return m; };
+  const exact = pools(keyOf, before);
+  const used = new Set<S>();
+  const found = after.map((s) => { const b = exact.get(keyOf(s))?.shift() ?? null; if (b) used.add(b); return b; });
+  const loose = pools(looseKeyOf, before.filter((s) => !used.has(s)));
+  const pairs: [S | null, S | null][] = after.map((s, i) => {
+    const b = found[i] ?? loose.get(looseKeyOf(s))?.shift() ?? null;
     if (b) used.add(b);
-    pairs.push([b, s]);
-  }
+    return [b, s];
+  });
   for (const s of before) if (!used.has(s)) pairs.push([s, null]);
   return { pairs };
+}
+
+/** The values a step's name changed between two runs, in order: "Open INV-1044" then "Open INV-1045" gives
+    [["INV-1044", "INV-1045"]]. Empty when the names are the same or differ in more than their values. */
+export function valuesThatMoved(before: string, after: string): [string, string][] {
+  const b = normLine(before), a = normLine(after);
+  if (b === a || looseKey(b) !== looseKey(a)) return [];
+  const vb = b.match(VALUE) ?? [], va = a.match(VALUE) ?? [];
+  if (vb.length !== va.length) return [];
+  return vb.map((v, i) => [v, va[i]] as [string, string]).filter(([x, y]) => x !== y);
+}
+
+/** `xs` with one of each of `ys` taken out. */
+const without = (xs: string[], ys: string[]) => { const left = [...ys]; return xs.filter((x) => { const i = left.indexOf(x); if (i < 0) return true; left.splice(i, 1); return false; }); };
+
+/** The lines of a text change that differ only by the values a step's own name changed in ("Invoice INV-1044"
+    now "Invoice INV-1045", where the step was "Open INV-1044" and is now "Open INV-1045"): the same line. */
+export function movedWithName(t: { added: string[]; removed: string[] }, moved: [string, string][]): { added: string[]; removed: string[] } {
+  if (!moved.length) return { added: [], removed: [] };
+  const back = (l: string) => moved.reduce((x, [b, a]) => x.split(a).join(b), l);
+  const left = [...t.removed];
+  const out = { added: [] as string[], removed: [] as string[] };
+  for (const l of t.added) {
+    const i = left.indexOf(back(l));
+    if (i < 0 || back(l) === l) continue;
+    out.added.push(l); out.removed.push(left[i]); left.splice(i, 1);
+  }
+  return out;
 }
 
 /**
@@ -335,11 +414,24 @@ export function compareSnapshots(before: Snapshot[], after: Snapshot[], load: (s
     else if (!a) change.kinds.push("missing");
     else {
       if (b.result !== a.result) { change.kinds.push("result"); change.result = { before: b.result, after: a.result }; }
-      const td = textDiff(b.text, a.text);
-      if (td.added.length || td.removed.length) { change.kinds.push("text"); change.text = { added: td.added.slice(0, 20), removed: td.removed.slice(0, 20) }; }
-      const pb = load(b, "before"), pa = load(a, "after");
-      if (pb && pa) {
-        const pd = pictureDiff(pb, pa, [...b.masks, ...a.masks]);
+      const full = textDiff(b.text, a.text);
+      // A step whose name holds a value that changes by itself (a new invoice number every run) shows that
+      // value on its page too: those lines are the same line, in its words and its picture.
+      const moved = movedWithName(full, valuesThatMoved(b.intent, a.intent));
+      const td = moved.added.length ? { added: without(full.added, moved.added), removed: without(full.removed, moved.removed) } : full;
+      // The list only grew (or shrank) by the rows the app's own tests make: the same page, as far as this
+      // step goes. Its picture moved with those rows, so it is not compared either.
+      const dataApp = b.made !== undefined && a.made !== undefined;
+      const changedText = !!(td.added.length || td.removed.length);
+      const grew = changedText && dataApp && madeExplains(td, { before: b.made!, after: a.made! });
+      // On an app whose own tests add data, a number that climbs with it (an invoice number, a count) is not a
+      // change, in its words or its picture: the lines that moved only in their digits are left out of both.
+      const counts = changedText && dataApp && !grew && countsOnly(td);
+      if (!grew && !counts && changedText) { change.kinds.push("text"); change.text = { added: td.added.slice(0, 20), removed: td.removed.slice(0, 20) }; }
+      const pb = grew ? null : load(b, "before"), pa = grew ? null : load(a, "after");
+      if (grew) { /* nothing else to compare */ }
+      else if (pb && pa) {
+        const pd = pictureDiff(pb, pa, [...b.masks, ...a.masks, ...(counts ? [...linesAt(b, td.removed), ...linesAt(a, td.added)] : []), ...linesAt(b, moved.removed), ...linesAt(a, moved.added)]);
         if (pd.changed) { change.kinds.push("picture"); change.picture = { changedBlocks: pd.changedBlocks, box: pd.box }; }
       } else if (!!pb !== !!pa) { change.kinds.push("picture"); change.picture = { changedBlocks: 0, box: null }; }
     }

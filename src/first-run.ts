@@ -15,6 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import net from "node:net";
 import { spawn } from "node:child_process";
+import { FIRST_DOWNLOAD } from "./browser-home.js";
 
 /** Where a workspace is made when the person is not standing in one. */
 export const HOME_WORKSPACE = path.join(os.homedir(), "Retake");
@@ -40,8 +41,21 @@ export const isWorkspace = (dir: string) => ["demos", "watch"].some((d) => fs.ex
 /** This folder when it is a workspace; otherwise ~/Retake. */
 export const workspaceFor = (cwd: string, home = HOME_WORKSPACE) => (isWorkspace(cwd) ? cwd : home);
 
-/** Started as `npx retake-demos@latest`: npm says so. (`retake` alone prints the help.) */
-export const viaNpx = (env: NodeJS.ProcessEnv = process.env) => env.npm_command === "exec";
+/** A test run (node --test sets NODE_TEST_CONTEXT in every test file and whatever it starts). Started under
+ *  `npx tsx --test` or `npm exec`, a test's `retake` with no arguments looked like `npx retake-demos` and
+ *  opened a real window on 4310, with a browser tab on the person's screen. */
+export const inTestRun = (env: NodeJS.ProcessEnv = process.env) => !!env.NODE_TEST_CONTEXT;
+
+/** Started as `npx retake-demos@latest`: npm says so. (`retake` alone prints the help.) Never in a test run. */
+export const viaNpx = (env: NodeJS.ProcessEnv = process.env) => env.npm_command === "exec" && !inTestRun(env);
+
+/** Does this command line go through the front door (open the window at Add an app)? An address alone, or
+ *  nothing under npx; never in a test run, where it would open a real window. */
+export const frontDoorLine = (line: readonly string[], env: NodeJS.ProcessEnv = process.env): { address: string | null } | null => {
+  if (inTestRun(env)) return null;
+  const address = line.length === 3 ? asAddress(line[2]) : null;
+  return address || (line.length === 2 && viaNpx(env)) ? { address } : null;
+};
 
 /** Where the window opens. */
 export const addAppPath = (address: string | null) => "/watch/add" + (address ? "?url=" + encodeURIComponent(address) : "");
@@ -71,7 +85,7 @@ export type FirstRunDeps = {
   init: (root: string) => void;
   /** How to start one of Retake's own commands as a child. */
   cli: { command: string; args: string[] };
-  /** Chromium, downloaded once if it is not there. */
+  /** The browser Retake records with (the headless shell), downloaded once if it is not there. */
   browser: { present: () => boolean; install: (say: (l: string) => void) => boolean };
   say: (l: string) => void;
   /** The first port to try (4310 unless a test says otherwise). */
@@ -87,9 +101,11 @@ export async function firstRun(address: string | null, deps: FirstRunDeps, cwd =
   }
   // Looking around an app needs a browser; better now, once, than as a silent
   // minute inside the window's first wait.
+  // Only the part recording needs: the browser that opens for you comes the
+  // first time a window opens for you, and says so then.
   if (!deps.browser.present()) {
-    deps.say("Getting a browser ready: a one-time download, about 550 MB on disk. It takes a minute or two, and the window opens when it is done.");
-    if (!deps.browser.install(() => {})) throw new Error("could not download Chromium — run `npx playwright install chromium`, then try again");
+    deps.say(`${FIRST_DOWNLOAD} The window opens when it is done.`);
+    if (!deps.browser.install(() => {})) throw new Error("Retake could not download its browser. Check the internet connection, then run the same command again.");
   }
 
   const first = deps.port ?? WINDOW_PORT;
@@ -105,7 +121,7 @@ export async function firstRun(address: string | null, deps: FirstRunDeps, cwd =
     if (at === "free") break;
   }
 
-  const child = spawn(deps.cli.command, [...deps.cli.args, "ui", "--port", String(port)], {
+  const child = spawn(deps.cli.command, [...deps.cli.args, "ui", "--port", String(port), "--foreground"], {
     cwd: root, env: { ...process.env, RETAKE_ROOT: root }, stdio: ["ignore", "ignore", "inherit"],
   });
   for (let i = 0; i < 150 && (await retakeWindowAt(port)) !== "retake"; i++) {

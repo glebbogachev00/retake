@@ -23,7 +23,7 @@ import os from "node:os";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 
-const PORT = 4403;
+const PORT = Number(process.env.UI_SMOKE_PORT) || 4403;
 let ui: ChildProcess, browser: Browser, token = "", OUT = "", ROOT = "";
 
 /**
@@ -105,6 +105,16 @@ test("init leaves a new workspace empty so onboarding can start", () => {
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("Show and Watch the run play with one player: Retake's own (brand.js), never one of their own or the browser's", () => {
+  const ui = (f: string) => fs.readFileSync(path.resolve("src/ui", f), "utf8");
+  assert.match(ui("brand.js"), /window\.retakePlayer = function retakePlayer\(/);
+  for (const page of ["chat.html", "watch.html"]) {
+    assert.match(ui(page), /retakePlayer\(\$\('(vplayer|player)'\)/, `${page} plays with Retake's player`);
+    assert.doesNotMatch(ui(page), /function runPlayer\(/, `${page} keeps no player of its own`);
+  }
+  assert.doesNotMatch(ui("chat.html"), /<video id="vid"[^>]*\bcontrols\b/, "Show's take has no browser controls");
 });
 
 test("the create flow uses the receipt-producing preview command", () => {
@@ -193,14 +203,23 @@ test("a demo's screen: the recording first, Edit and Download beside it, the opt
     assert.equal(await p.locator(".col-main > :not([style*='none']):not(.live)").first().getAttribute("id"), "pin", "the recording is the first thing");
     assert.ok(review.y > video.y + video.height, "the checks come after the recording");
     for (const id of ["#vidEdit", "#vidDl"]) assert.ok(await p.locator(id).isVisible(), `${id} is on the demo's screen`);
+    // The take plays in Retake's own player, the one Watch the run plays in: never the browser's controls, one line
+    // under the video (play, the timeline, the clock, the speed, full screen), and Edit and Download under that.
+    assert.equal(await p.locator("#vid").evaluate((v) => (v as HTMLVideoElement).controls), false, "no browser controls");
+    for (const sel of ["#vstage .pl-big", ".pl-ctrl .pl-pp", ".pl-ctrl .pl-track", ".pl-ctrl .pl-clock", ".pl-ctrl #vidSpeed", ".pl-ctrl .pl-fs"]) assert.equal(await p.locator(sel).count(), 1, sel);
+    const line = (await p.locator(".pl-ctrl").boundingBox())!, win = (await p.locator(".vwin").boundingBox())!, acts = (await p.locator("#vidEdit").boundingBox())!;
+    assert.ok(line.y >= win.y + win.height && line.y < win.y + win.height + 24, `the line sits right under the video (${line.y} after ${win.y + win.height})`);
+    assert.ok(Math.abs(line.x - win.x) < 1 && Math.abs(line.width - win.width) < 1, "as wide as the video's window");
+    assert.ok(acts.y > line.y + line.height, "Edit and Download stay under it");
+    assert.match(await p.locator(".pl-clock").innerText(), /^0:00 \/ 0:01$/);
     // Folded: one line with each check's mark; what they found only when opened. Never the poster tray up front.
     assert.equal(await p.locator("#review").evaluate((d) => (d as HTMLDetailsElement).open), false);
     assert.ok(await p.locator("#checked").isHidden());
     // In plain words, never the tools' names: what ran, with its mark, and what did not.
     const marks = await p.locator("#checkMarks").innerText();
-    assert.match(marks, /looked right ✓/);
-    assert.match(marks, /every frame/);
-    assert.match(marks, /not run: adds up/);
+    assert.match(marks, /looks right ✓/);
+    assert.match(marks, /every frame looked at/);
+    assert.match(marks, /not run yet: steps add up/);
     assert.doesNotMatch(marks, /\b(verify|sweep|sense|fixed)\b/);
     assert.ok(await p.locator("#stills").isHidden(), "the frames are behind Edit");
     await p.locator("#review summary").click();
@@ -248,6 +267,86 @@ test("New demo opens the first-recording wizard beside the library, on the app b
     await p.locator("#demos .nm").first().click({ force: true });
     await p.locator("#vidState").waitFor({ state: "visible" });
     assert.ok(await p.locator("#onboarding").isHidden());
+  });
+  assert.deepEqual(errs, []);
+});
+
+test("Show: while a demo records, the ring leaves New demo; the agent's line follows the address typed; on a phone Back and Continue cover no words", async () => {
+  // A recording going on, as the window hears it.
+  const { errs } = await visit(1440, async (p) => {
+    await p.locator("#vidState").waitFor({ state: "visible" });
+    assert.equal(await p.locator("#newDemo").evaluate((e) => e.classList.contains("calm")), false, "nothing records: New demo is the one move");
+    await p.route("**/api/running", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ running: [{ demo: "example", phase: "recording", step: 2, of: 5, label: "Open the page" }] }) }));
+    await p.waitForFunction(() => document.getElementById("newDemo")!.classList.contains("calm"), null, { timeout: 6000 });
+    assert.equal(await p.locator("#newDemo").evaluate((e) => getComputedStyle(e).boxShadow), "none", "no amber ring while something records");
+    assert.equal(await p.textContent("#vidState"), "Last take", "the take under it is the one before: never \"Recording complete\" beside a recording going on");
+    await p.unroute("**/api/running");
+    await p.route("**/api/running", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ running: [] }) }));
+    await p.waitForFunction(() => !document.getElementById("newDemo")!.classList.contains("calm"), null, { timeout: 6000 });
+    assert.equal(await p.textContent("#vidState"), "Recording complete", "its own words again once nothing records");
+    // New demo: the agent's way in, quietly under the card, with the address once it is typed.
+    await p.locator("#newDemo").click();
+    assert.equal(await p.locator("#newDemo").evaluate((e) => getComputedStyle(e).boxShadow), "none", "the wizard open: its Continue is the one move, not New demo");
+    await p.locator("#onboard-url").fill("https://larkspur.test/");
+    assert.equal(await p.textContent("#ob-agentway .rt-ask-words"), "Record a short demo of larkspur.test with Retake.");
+    assert.equal(await p.textContent("#ob-agentway .rt-ask-lead"), "Or ask your coding agent:");
+  });
+  assert.deepEqual(errs, []);
+  const phone = await browser.newPage({ viewport: { width: 390, height: 700 } });
+  await phone.goto(`http://127.0.0.1:${PORT}/demos`, { waitUntil: "domcontentloaded" });
+  await phone.locator("#newDemo").click();
+  await phone.locator("#onboarding").waitFor({ state: "visible" });
+  assert.equal(await phone.locator(".ob-actions").evaluate((e) => getComputedStyle(e).position), "static", "Back and Continue come after the step's words, never held over them");
+  await phone.close();
+});
+
+test("signing in by hand waits on the one more download: how far it is, and Cancel, which brings the form back saying it comes next time", async () => {
+  const { errs } = await visit(1440, async (p) => {
+    let percent = 12, stopped = false;
+    let release: () => void = () => {};
+    await p.route("**/api/browser", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ready: false, note: "One more download, once: the browser that opens for you, about 190 MB. It takes a minute or so, then the window opens by itself.", progress: { percent, placing: false } }) }));
+    await p.route("**/api/browser/stop", (r) => { stopped = true; release(); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ stopped: true, said: "Stopped. The download starts again the next time a window opens for you." }) }); });
+    // The window's answer to "by hand" waits while it downloads, and is refused once stopped.
+    await p.route("**/api/logins/lsmoke/by-hand", async (r) => { await new Promise<void>((ok) => { release = ok; }); return r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Stopped. The download starts again the next time a window opens for you." }) }); });
+    await p.evaluate(`askLogin({ id: "lsmoke", site: "larkspur.test", url: "https://larkspur.test/", why: "", asker: "window" })`);
+    await p.locator("[data-hand]").click();
+    await p.locator("#loginFetch .rt-fetch").waitFor({ state: "visible" });
+    assert.equal(await p.textContent("#loginFetch .rt-fetch-n"), "12%");
+    percent = 55;
+    await p.waitForFunction(() => document.querySelector("#loginFetch .rt-fetch-n")?.textContent === "55%", null, { timeout: 5000 });
+    assert.ok(await p.locator("#loginForm").isHidden(), "the form waits while it downloads");
+    await p.locator("#loginFetch .rt-fetch-stop").click();
+    await p.locator("#loginForm").waitFor({ state: "visible" });
+    assert.ok(stopped);
+    assert.equal(await p.textContent("[data-why]"), "Stopped. The download starts again the next time a window opens for you.");
+    assert.equal(await p.textContent("#loginTitle"), "Sign in to larkspur.test", "never \"Could not open a browser\"");
+    assert.ok(await p.locator("#loginFetch").isHidden());
+    await p.locator("[data-no]").click();
+  });
+  assert.deepEqual(errs.filter((e) => !/500 \(Internal Server Error\)/.test(e)), []);
+});
+
+test("the sign-in form's words fit a test and a demo; after Save, the window shows what waits on it: a demo's line here, a test's on Watch's page", async () => {
+  const { errs } = await visit(1440, async (p) => {
+    await p.route("**/api/logins/lshow/save", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) }));
+    await p.evaluate(`askLogin({ id: "lshow", site: "larkspur.test", url: "https://larkspur.test/", why: "The demo “Book a room” starts behind the sign-in. Use a test account.", asker: "agent", area: "demos" })`);
+    // The form puts the cursor in its first field a moment after it opens: typed before that, the password lands there.
+    await p.waitForFunction(() => document.activeElement?.id === "loginUser");
+    const words = await p.locator("#loginForm").innerText();
+    assert.match(words, /for every test and demo of this site\. Never sent to the agent or anywhere else\. Use a test account\./);
+    assert.doesNotMatch(words, /demo account|the result is a video/, "nothing that assumes Show");
+    await p.fill("#loginUser", "tester@larkspur.test");
+    await p.fill("#loginPass", "pw");
+    await p.locator("#loginForm button[type=submit]").click();
+    await p.locator("#live").waitFor({ state: "visible" });
+    assert.deepEqual([await p.textContent("#liveWho"), await p.textContent("#liveWhat")], ["Saved.", "Your agent starts the recording now…"], "never a blank page while the agent starts");
+    // A test's sign-in answered here: its progress is on Watch's page, so the window goes there.
+    await p.route("**/api/logins/lwatch/save", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) }));
+    await p.evaluate(`askLogin({ id: "lwatch", site: "fernleaf.test", url: "https://fernleaf.test/", why: "The test “Pay” signs in first. Use a test account.", asker: "agent", area: "watch" })`);
+    await p.waitForFunction(() => document.activeElement?.id === "loginUser");
+    await p.fill("#loginUser", "tester@fernleaf.test");
+    await p.fill("#loginPass", "pw");
+    await Promise.all([p.waitForURL(/\/watch(\?|$)/), p.locator("#loginForm button[type=submit]").click()]);
   });
   assert.deepEqual(errs, []);
 });
@@ -427,7 +526,7 @@ test("a first-time user can describe one demo and make an honest narration choic
   assert.ok(await p.locator("#onboarding").isVisible(), "an empty library should open the first-run flow");
   assert.equal(await p.locator("[data-voice]").count(), 4, "silent, Edge, Aiden, and Kokoro should be visible choices");
   assert.match(await p.locator("[data-voice=aiden]").innerText(), /about 2\.4 GB, once/i);
-  assert.match(await p.locator("[data-voice=kokoro]").innerText(), /about 0\.9 GB once/i);
+  assert.match(await p.locator("[data-voice=kokoro]").innerText(), /about 0\.9 GB, once/i);
   // A local voice is spoken on this Mac, which the card says plainly.
   assert.match(await p.locator("[data-voice=kokoro]").innerText(), /never leaves/i);
   assert.match(await p.locator("[data-voice=edge]").innerText(), /online/i);
@@ -445,6 +544,21 @@ test("a first-time user can describe one demo and make an honest narration choic
   assert.deepEqual(kept, { name: "example", style: "mobile" }, "Looks right keeps the brand and the chosen shape as the product's routine");
   await p.locator("#onboard-describe").fill("Show how a visitor creates their first project");
   await p.locator("#onboard-next").click();
+  // Samples come from the website the first time. Offline, the box says so in plain words, with Try again,
+  // and the voice is chosen anyway.
+  await p.route("**/voice-samples/edge.mp4*", (r) => r.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
+  await p.locator("[data-voice=edge]").click();
+  await p.locator("#voice-demo-off").waitFor({ state: "visible" });
+  // The browser's own note of the failed request we made fail: expected here, and only here.
+  const offline = errs.findIndex((e) => /status of 503/.test(e));
+  if (offline >= 0) errs.splice(offline, 1);
+  assert.equal(await p.locator("#voice-demo-off p").innerText(), "The Online voices sample couldn’t load. Check the internet connection, then try again. You can still choose Online voices.");
+  assert.ok(await p.locator("[data-voice=edge]").evaluate((e) => e.classList.contains("selected")), "the voice is chosen even when its sample cannot load");
+  assert.equal(await p.locator("#voice-demo-video").isVisible(), false);
+  await p.unroute("**/voice-samples/edge.mp4*");
+  await p.locator("#voice-demo-retry").click();
+  assert.match(await p.locator("#voice-demo-video").getAttribute("src") || "", /^\/voice-samples\/edge\.mp4\?try=1$/, "Try again asks for it again");
+  assert.equal(await p.locator("#voice-demo-off").isVisible(), false);
   await p.locator("[data-voice=aiden]").click();
   assert.ok(await p.locator("#voice-demo").isVisible(), "the chosen voice should play on the Capture example before commitment");
   assert.match(await p.locator("#voice-demo-video").getAttribute("src") || "", /^\/voice-samples\/aiden\.mp4$/);
@@ -532,6 +646,35 @@ test("an expired agent sign-in is one button, and the draft starts again by itse
   await p.evaluate(() => { (window as typeof window & { finishOnboardingOperator: (d: unknown) => void }).finishOnboardingOperator({ code: 1, signIn: "claude-code" }); });
   assert.match(await p.locator("#onboarding").innerText(), /signed in, but not from here/i);
   assert.equal(await p.locator("[data-signin]").count(), 0);
+  assert.deepEqual(errs, []);
+  await p.close();
+});
+
+test("an agent that is not signed in is asked to sign in first, never told the draft is being made", async () => {
+  const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errs: string[] = [];
+  p.on("pageerror", (e) => errs.push(String(e)));
+  const seen: string[] = [];
+  await p.route("**/api/demos", async (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  await p.route("**/api/brand", async (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ name: "example", brand: null }) }));
+  await p.route("**/api/operator", async (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ signIn: "claude-code" }) }));
+  await p.goto(`http://127.0.0.1:${PORT}/demos`, { waitUntil: "networkidle" });
+  await p.exposeFunction("__seen", (t: string) => { seen.push(t); });
+  await p.evaluate(() => new MutationObserver(() => (window as unknown as { __seen: (t: string) => void }).__seen(document.getElementById("onboarding")?.innerText || "")).observe(document.getElementById("onboarding")!, { childList: true, subtree: true, characterData: true }));
+  await p.locator("#onboard-url").fill("https://example.com");
+  await p.locator("#onboard-next").click();
+  await p.waitForFunction(() => /could not be read/.test(document.getElementById("brand-lead")?.textContent || ""));
+  await p.locator("#onboard-next").click();
+  await p.locator("#onboard-describe").fill("Show a visitor creating the first project");
+  await p.locator("#onboard-next").click();
+  await p.locator("#onboard-next").click();
+  await p.locator("#onboard-submit").click();
+  await p.locator("[data-signin]").waitFor();
+  assert.match(await p.locator("#onboarding").innerText(), /Sign in to Claude Code/);
+  assert.ok(!seen.some((t) => /making the first draft/i.test(t)), "never said the draft was being made");
+  // the card is centred on the page
+  const box = (await p.locator(".ob-card").boundingBox())!;
+  assert.ok(Math.abs(box.x + box.width / 2 - 720) <= 2, `the card is centred: ${box.x}–${box.x + box.width}`);
   assert.deepEqual(errs, []);
   await p.close();
 });

@@ -37,6 +37,7 @@ const HUMAN_ONLY = new Set([
   "list", "presets", "validate",         // the agent has read_manifest / write_manifest / the tool list
   "takes", "restore", "tidy",            // housekeeping over the whole workspace
   "describe", "contact", "gif", "check", // covered by draft / receipts / the run tool's own report
+  "new",                                   // a first-session skeleton; with tools, write_manifest / watch_write
   "golden",                                // explicit human approval; agents may not approve their own references
   "update",                                // replaces Retake's own files; it updates itself, and a person presses Update
   "release",                               // screens Retake's own release notes before Retake ships; whoever releases Retake runs it, and the owner decides in Screening

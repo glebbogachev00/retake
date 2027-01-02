@@ -46,6 +46,15 @@ test("no terminal step is shown in the Demos window when Retake has stopped", ()
   assert.doesNotMatch(chat, /its sign-in has expired/, "someone who never signed in is not told it expired");
 });
 
+test("the Show sign-in dialog says what is happening and what to do next, and while the browser downloads, what comes after", () => {
+  const chat = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "ui", "chat.html"), "utf8");
+  assert.doesNotMatch(chat, /The demo starts behind a login\./, "never only that it is behind a login");
+  const src = /function askLogin\(r\) \{[\s\S]*?\n\}/.exec(chat)![0];
+  assert.match(src, /Give Retake a test account for it once, and it signs in by itself every time it records\./, "the next move, whatever the agent said");
+  assert.match(src, /Next, a browser window opens at \$\{r\.site\} for you to sign in\./, "the wait says what comes after it");
+  assert.match(src, /a file on this computer that only you can read/, "a file is never named by its path");
+});
+
 test("a Keychain that refuses a sign-in is not a dead end: it is kept in the private file, and found again", async () => {
   const { withFallback } = await import("../src/logins.js");
   const kept = new Map<string, string>();
@@ -57,6 +66,30 @@ test("a Keychain that refuses a sign-in is not a dead end: it is kept in the pri
   s.set("localhost:4391", "password", "secret");
   assert.equal(s.get("localhost:4391", "password"), "secret");
   assert.match(s.where, /readable by you only/, "it says where it went");
+});
+
+test("the sign-in form says where the login really goes: the keyring by its name, the private file once it has fallen back, there from then on", async () => {
+  const { withFallback, storeWords } = await import("../src/logins.js");
+  const os = await import("node:os");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "retake-where-"));
+  const marker = path.join(dir, "keyring-refused");
+  const kept = new Map<string, string>();
+  const refusing = { where: "this computer's keyring", get: () => undefined, set: () => { throw new Error("no keyring"); }, remove: () => {} };
+  const file = { where: path.join(dir, "logins.json") + " (readable by you only)", get: (s: string, f: string) => kept.get(s + f), set: (s: string, f: string, v: string) => { kept.set(s + f, v); }, remove: () => {} };
+  try {
+    assert.equal(storeWords(withFallback(refusing, file, marker).where), "this computer's keyring", "Linux: the keyring, never a Keychain");
+    withFallback(refusing, file, marker).set("localhost:4391", "user", "demo@fernleaf.test");
+    // A new window, after the keyring refused once: the form says the file before anything is typed.
+    assert.equal(storeWords(withFallback(refusing, file, marker).where), "a file on this computer that only you can read");
+    assert.equal(storeWords("your Mac's Keychain"), "your Mac's Keychain");
+    assert.equal(storeWords(null), "this computer");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  // No request for a sign-in names the Keychain: where it goes is the form's to say, from the store itself.
+  for (const f of ["src/window-link.ts", "src/operator/tools.ts", "src/ui/watch.html", "src/ui/chat.html"]) {
+    const src = fs.readFileSync(path.join(import.meta.dirname, "..", f), "utf8");
+    assert.doesNotMatch(src, /stays in your Keychain/, f);
+    assert.doesNotMatch(src, /a file on this Mac/, f);
+  }
 });
 
 test("a one-step test that fills a form plays its own presses for the client, never its sign-in", async () => {
@@ -112,4 +145,28 @@ test("a second app: its tests land in its own project, the question names it, an
   const { spaceQuestion } = await import("../src/watch/spaces.js");
   assert.match(spaceQuestion("http://larkspur.localhost:4442/", "Larkspur"), /^Is Larkspur a test space/);
   assert.match(spaceQuestion("https://app.example.com/x"), /^Is app\.example\.com a test space/, "the address only when there is no name");
+});
+
+test("`retake ports` says each listener's program and folder and marks the one in this project, so the agent opens only the person's app", async () => {
+  const { describePorts, programOf } = await import("../src/appserver.js");
+  const os = await import("node:os");
+  const here = fs.mkdtempSync(path.join(os.tmpdir(), "retake-ports-"));
+  fs.writeFileSync(path.join(here, "package.json"), "{}");
+  try {
+    assert.equal(programOf("/usr/local/bin/node", "/usr/local/bin/node --inspect server.js --port 4988"), "node server.js");
+    assert.equal(programOf("/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python", "/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python -m http.server 4563"), "Python -m http.server");
+    assert.equal(programOf("/Applications/Some App.app/Contents/MacOS/Some App", "/Applications/Some App.app/Contents/MacOS/Some App --token=abc"), "Some App", "never its arguments");
+    const out = describePorts(here, [
+      { port: 3000, pid: 11, program: "node server.js", folder: here },
+      { port: 4747, pid: 12, program: "node server.mjs", folder: path.join(os.homedir(), "Documents", "Writing", "someone-else") },
+      { port: 5000, pid: 13, program: "ControlCenter", folder: null },
+    ]);
+    assert.match(out, /:3000 {2}node server\.js {2}in .*← this project \(http:\/\/localhost:3000\)/);
+    assert.match(out, /:4747 {2}node server\.mjs {2}in ~\/Documents\/Writing\/someone-else$/m, "another folder: named, never marked");
+    assert.match(out, /Open only the person's app/);
+    assert.match(out, /don't open their pages/);
+    const none = describePorts(here, [{ port: 4747, pid: 12, program: "node server.mjs", folder: "/elsewhere" }]);
+    assert.match(none, /None of these runs in this project/);
+    assert.match(describePorts(os.homedir(), [{ port: 4747, pid: 12, program: "node server.mjs", folder: path.join(os.homedir(), "x") }]), /None of these runs in this project/, "a home folder holds everything: nothing is marked by it");
+  } finally { fs.rmSync(here, { recursive: true, force: true }); }
 });

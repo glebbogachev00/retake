@@ -38,9 +38,9 @@ export const VOICES: Record<string, { id: string; note: string }> = {
   emma: { id: "en-US-EmmaNeural", note: "Clear and conversational, good over fast UI." },
   aria: { id: "en-US-AriaNeural", note: "A news read: even, flat, no colour." },
   // Local: these run on this Mac (Apple Silicon) and send nothing anywhere.
-  heart: { id: "kokoro:af_heart", note: "Local (Kokoro). Warm, natural, female. First use: ~0.9 GB (the voice is 300 MB; the engine that runs it, ~600 MB, is shared)." },
-  michael: { id: "kokoro:am_michael", note: "Local (Kokoro). Steady, male. Shares Heart's download." },
-  aiden: { id: "qwen:aiden", note: "Local (Qwen3). Natural, male. First use: ~2.4 GB (a 1.8 GB voice, plus the shared ~600 MB engine)." },
+  heart: { id: "kokoro:af_heart", note: "Runs on your Mac. Warm, natural, female. First use: ~0.9 GB (the voice is 300 MB; the engine that runs it, ~600 MB, is shared)." },
+  michael: { id: "kokoro:am_michael", note: "Runs on your Mac. Steady, male. Shares Heart's download." },
+  aiden: { id: "qwen:aiden", note: "Runs on your Mac. Natural, male. First use: ~2.4 GB (a 1.8 GB voice, plus the shared ~600 MB engine)." },
 };
 
 /** A routine's `voice` is a name above, "silent", a raw edge-tts voice id

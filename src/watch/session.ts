@@ -14,6 +14,7 @@
  * loses nothing that already happened.
  */
 import fs from "node:fs";
+import { plainWords } from "./plain.js";
 import path from "node:path";
 import { spawn } from "node:child_process";
 
@@ -60,10 +61,17 @@ export type StepRecord = {
 /** x, y and box are in the viewport at the moment of the press; scroll is how far the page was scrolled then. */
 /** `type`: text typed into a field (its box is the field's), with what the field then showed; a secret field
     (a password, a sign-in field, a masked one) keeps only that something was typed. */
-export type StepAct = { kind: "click" | "choose" | "type"; x: number; y: number; box?: { x: number; y: number; width: number; height: number }; scroll?: { x: number; y: number }; url: string; t: number;
+export type StepAct = { kind: "click" | "choose" | "type"; x: number; y: number; box?: { x: number; y: number; width: number; height: number };
+  /** What names the control pressed, as shares of the viewport: its own label, else the heading of the part of the
+      page it sits in. A replay's camera keeps it in view with the control. */
+  near?: { x: number; y: number; width: number; height: number };
+  scroll?: { x: number; y: number }; url: string; t: number;
   /** When the press opened a new page: the moment that page first drew, on the video's clock. Until then the
       video shows a blank page. */
   painted?: number;
+  /** When the press itself landed, on the video's clock, when Retake made it: `t` is the moment just before (its still
+      was being taken). The recording's own drawn arrow dips and rings then. */
+  pressed?: number;
   /** A still of the screen just before the press, taken by the recording (no cursor in it): the screen the press
       was made on, which the replay shows while the video's own frames are blank. */
   still?: string;
@@ -101,6 +109,8 @@ export type SessionMeta = {
   video: string | null;
   /** How the session ended, when it did not end cleanly. */
   problem?: string;
+  /** The steps of the normal run that did not run this time, because an earlier one failed. */
+  notRun?: { n: number; intent: string }[];
   /** The journey's file, when the session ran one. */
   journey?: string;
   /** What it ran in, as the browser said: its name and version, and the page's width and height in CSS
@@ -111,8 +121,17 @@ export type SessionMeta = {
 
 // ---------- names ----------
 
+/** A name cut to `max` characters at a word (a dash), never mid-word and never ending on a dash:
+    "…-undo-and-reopen" cut short is "…-undo-and", not "…-undo-and-reo-". */
+export function cutAtWord(s: string, max: number): string {
+  if (s.length <= max) return s.replace(/-+$/, "");
+  const cut = s.slice(0, max + 1);
+  const at = cut.lastIndexOf("-");
+  return (at > max / 2 ? cut.slice(0, at) : s.slice(0, max)).replace(/-+$/, "");
+}
+
 export const slugify = (s: string) =>
-  s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "session";
+  cutAtWord(s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""), 48) || "session";
 
 /** YYYYMMDD-HHMM in local time: the minute the session started. */
 export function stamp(d: Date): string {
@@ -293,7 +312,15 @@ export function renderReport(meta: SessionMeta, steps: StepRecord[], flags: Flag
       if (scenario) out.push("", `### ${scenario}`, "");
     }
     const shot = s.screenshot ? ` [screenshot](${s.screenshot})` : "";
-    out.push(`- ${mark(s, flaggedSteps.has(s.n))}: ${s.intent} — expected: ${s.expect}${s.note ? ` — ${s.note}` : ""}${shot}`);
+    // A failure in plain words first, the tool's own words after it for an agent.
+    const plain = s.note && s.result === "fail" ? plainWords(s.note) : s.note;
+    const note = s.note ? ` — ${plain}${plain !== s.note ? ` (${s.note.split("\n")[0].trim()})` : ""}` : "";
+    out.push(`- ${mark(s, flaggedSteps.has(s.n))}: ${s.intent} — expected: ${s.expect}${note}${shot}`);
+  }
+  if (meta.notRun?.length) {
+    const failed = steps.find((s) => s.result === "fail");
+    out.push("", "## Not run", "", `${failed ? `Step ${failed.n} failed, so` : "The run stopped, so"} ${meta.notRun.length === 1 ? "this step did" : "these steps did"} not run. They are not checked this time:`, "");
+    for (const s of meta.notRun) out.push(`- not run: ${s.intent}`);
   }
   return out.join("\n").replace(/\n{3,}/g, "\n\n") + "\n";
 }

@@ -40,7 +40,7 @@ import { groupName } from "./names.js";
 import { fixedOf, outageOf } from "./outcome.js";
 import { listProjects, projectOfJourney } from "./projects.js";
 import { declaredChapters, readsFirst, runOrder } from "./run.js";
-import { readFlagsIn, readMeta, readSteps, safeId } from "./session.js";
+import { cutAtWord, readFlagsIn, readMeta, readSteps, safeId } from "./session.js";
 import { journeyMeta } from "./spaces.js";
 import { blankFrame } from "./spotted.js";
 
@@ -140,7 +140,7 @@ export function watchShareTargets(root: string, outRoot: string, what: string): 
 export function buildWatchShare(o: { root: string; outRoot: string; what: string; name?: string; title?: string; by?: string; notes?: boolean; now?: Date }): WatchShare {
   const now = o.now ?? new Date();
   const targets = watchShareTargets(o.root, o.outRoot, o.what);
-  const name = o.name ?? (o.what === "all" ? "watch" : `watch-${o.what}`).slice(0, 64);
+  const name = o.name ?? cutAtWord(o.what === "all" ? "watch" : `watch-${o.what}`, 64);
   if (!NAME.test(name)) throw new Error("the share name must be kebab-case");
 
   // Built fresh every time: a run dropped from the page must not linger in

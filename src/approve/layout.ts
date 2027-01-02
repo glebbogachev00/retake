@@ -5,6 +5,28 @@
  * takes, and an item with anything found is held back, "Looks off", until it is laid out again.
  */
 
+/** Screening's rail: every stop's mark (pending, kept, retake, later, Send) centred on one line, the rail's line
+    through that centre, and every name on one baseline, within half a pixel (2 Jan: a kept dot sat 2px above Send's,
+    its name 4px above, and the line ran through Send's centre, not the kept one's). Run with the rail element. */
+export const RAIL_FAULTS = String.raw`(rail) => {
+  const out = [];
+  const stops = [...rail.querySelectorAll('button')];
+  if (!stops.length) return out;
+  const r = rail.getBoundingClientRect(), ln = getComputedStyle(rail, '::before');
+  const line = r.bottom - parseFloat(ln.bottom) - parseFloat(ln.height) / 2;
+  const mid = (b) => (b.top + b.bottom) / 2;
+  stops.forEach((b, i) => {
+    const name = (b.querySelector('.nm') || b).textContent.trim() || 'stop ' + (i + 1);
+    const d = b.querySelector('.dot');
+    if (!d) { out.push('rail: ' + name + ' has no mark'); return; }
+    const c = mid(d.getBoundingClientRect());
+    if (Math.abs(c - line) > 0.5) out.push('rail: ' + name + '’s mark (' + (d.className.replace('dot', '').trim() || 'pending') + ') is ' + (line - c).toFixed(1) + 'px off the line');
+  });
+  const names = stops.map((b) => b.querySelector('.nm')).filter(Boolean).map((n) => n.getBoundingClientRect().bottom);
+  if (names.length && Math.max(...names) - Math.min(...names) > 0.5) out.push('rail: the names are not on one baseline (' + names.map((y) => y.toFixed(1)).join(', ') + ')');
+  return out;
+}`;
+
 /** What is wrong with the page's layout, as sentences; [] when nothing is. Run in the page: `(${LAYOUT_FAULTS})(kind)`.
     `kind`: wide (content on the header's column), narrow (one centred column), phone (neither), or auto: the phone
     below 600px, else narrow or wide by how much of the column the content takes. A page with no Retake header is
@@ -82,6 +104,28 @@ export const LAYOUT_FAULTS = String.raw`(kind) => {
   // the rail
   const rail = document.querySelector('.place');
   if (rail && shown(rail) && rail.querySelectorAll('button').length <= 8) { const r = rail.getBoundingClientRect(); if (Math.abs((r.left + r.right) / 2 - (colL + colR) / 2) > 2) out.push('rail not centred: ' + Math.round(r.left) + '–' + Math.round(r.right)); }
+  if (rail && shown(rail)) out.push(...(${RAIL_FAULTS})(rail));
+  // change marks on one picture never overlap (2 Jan: four or five stacked on a card), and a test that was not
+  // checked carries none: nothing was compared, so nothing changed
+  const pics = new Set([...document.querySelectorAll('.rm-mark')].filter(shown).map((m) => m.parentElement));
+  for (const host of pics) {
+    const ms = [...host.children].filter((m) => m.classList.contains('rm-mark') && shown(m)).map((m) => m.getBoundingClientRect());
+    for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
+      const a = ms[i], b = ms[j];
+      if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) out.push('two marks overlap in one picture (' + (host.closest('[data-journey]') ? host.closest('[data-journey]').dataset.journey : host.className) + ')');
+    }
+    if (ms.length > 2) out.push('more than two marks on one picture (' + ms.length + ')');
+  }
+  // one move a screen: at most one control carries the amber ring
+  // (the ring is brand.css's peaking: a solid amber spread round a control, whatever the control's own class)
+  const probe = document.createElement('i'); probe.style.color = 'var(--amber)'; document.body.appendChild(probe);
+  const amber = getComputedStyle(probe).color; probe.remove();
+  const rings = [...document.querySelectorAll('button, a, [role="button"], input[type="submit"]')].filter((e) => {
+    const r = e.getBoundingClientRect(), bs = getComputedStyle(e).boxShadow;
+    return shown(e) && r.top < innerHeight && r.bottom > 0 && bs !== 'none' && bs.split(/,(?![^(]*\))/).some((x) => x.includes(amber) && /0px 0px 0px [1-9]/.test(x));
+  });
+  if (rings.length > 1) out.push('more than one move ringed: ' + rings.map((e) => (e.textContent || '').trim().slice(0, 24)).join(', '));
+  for (const c of document.querySelectorAll('[data-status="not-checked"]')) if ([...c.querySelectorAll('.rm-mark, .bx')].some(shown)) out.push('a mark on a test that was not checked: ' + (c.dataset.journey || ''));
   return out;
 }`;
 

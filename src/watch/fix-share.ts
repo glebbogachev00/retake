@@ -26,10 +26,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { brandCss, markFavicon, wordmark } from "../brand.js";
 import { shareRoot } from "../share.js";
-import { compareSnapshots, keyOf, maskEmails, normLine, textDiff, type Snapshot, type StepChange } from "./compare.js";
+import { compareSnapshots, keyOf, looseKeyOf, maskEmails, matchSteps, normLine, textDiff, type Snapshot, type StepChange } from "./compare.js";
 import { baselineDir, listJourneys, loadPicture, problemOf, readBaseline, readRuns, readSnapshots, type RunRecord } from "./journey-store.js";
-import { readFlagsIn, readJson, readMeta, readSteps, safeId, type StepRecord } from "./session.js";
+import { cutAtWord, readFlagsIn, readJson, readMeta, readSteps, safeId, type StepRecord } from "./session.js";
 import { journeyMeta } from "./spaces.js";
+import { pageName } from "./page-name.js";
 import { listProjects } from "./projects.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -204,10 +205,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   const plainForClient = (t: string) => made.reduce((w, v) => w.split(quoted(v)).join("the test entry"), t);
 
   // Steps are matched by what they say they do, as Watch matches a run with its normal.
-  const pool = new Map<string, StepRecord[]>();
-  for (const s of bSteps) pool.set(keyOf(s), [...(pool.get(keyOf(s)) ?? []), s]);
-  const pairs: [StepRecord | null, StepRecord | null][] = aSteps.map((s) => [pool.get(keyOf(s))?.shift() ?? null, s]);
-  for (const s of bSteps) if (!pairs.some(([x]) => x === s)) pairs.push([s, null]);
+  const { pairs } = matchSteps(bSteps, aSteps);
 
   const side = (run: FixRun, s: StepRecord, all: StepRecord[], snaps: Snapshot[], changed: boolean, label: "before" | "after", looks = false, marks: Mark[] = [], spot: Spot | null = null): FixSide => {
     const snap = snapOf(snaps, s.n);
@@ -357,7 +355,7 @@ export function fixView(o: { journey: string; before: FixRun | null; after: FixR
   if (base) steps.forEach((st, i) => {
     const a = pairs[i][1], side = st.after;
     if (!a || a.result === "pass" || !("n" in side)) return;
-    const sa = snapOf(aSnaps, a.n), sb = base.steps.find((x) => keyOf(x) === keyOf(a) && x.result === "pass");
+    const sa = snapOf(aSnaps, a.n), sb = base.steps.find((x) => keyOf(x) === keyOf(a) && x.result === "pass") ?? base.steps.find((x) => looseKeyOf(x) === looseKeyOf(a) && x.result === "pass");
     if (!sa || !sb) return;
     const ch = compareSnapshots([sa], [sb], (x, w) => loadPicture(w === "before" ? after.dir : baselineDir(o.root!, o.journey), x))[0];
     if (!ch) return;
@@ -470,18 +468,11 @@ export function actsOn(s: StepRecord & { acts?: StepAct[] }, all: StepRecord[], 
     .slice(0, 8);
 }
 
-/** Where a page went, said short: its path (with the site, when it left the one before), never a whole address. */
-export function placeWords(url: string, from?: string): string {
-  try {
-    const u = new URL(url);
-    let p = decodeURIComponent(u.pathname + u.search) || "/";
-    if (from) { try { if (new URL(from).host !== u.host) p = u.host + (p === "/" ? "" : p); } catch { /* the path alone */ } }
-    return p.length > 44 ? `${p.slice(0, 43)}…` : p;
-  } catch { return "the next page"; }
-}
+/** Where a page went, said the way a person names it (page-name.ts): "Bookings", "the home page", "Help on b.test". */
+export function placeWords(url: string, from?: string): string { return pageName(url, from); }
 
-/** The page arriving during a step, as Watch recorded it, in words: "Refreshed", "Opened /cart", "Back to /cart",
-    "New tab · /help". A new page that is where the step already was (the first page of the run, or the same
+/** The page arriving during a step, as Watch recorded it, in words: "Refreshed", "Opened Cart", "Back to Cart",
+    "New tab · Help". A new page that is where the step already was (the first page of the run, or the same
     address again) says nothing: only a real move is said. */
 export function wentOf(s: StepRecord, all: StepRecord[]): { kind: "reload" | "nav" | "back" | "tab"; words: string }[] {
   const prev = all[all.indexOf(s) - 1];
@@ -698,7 +689,7 @@ function pad(r: Box, s: Snapshot, others: Box[]): Box {
     time so nothing from an earlier page lingers in it. */
 export function buildFixShare(o: { root: string; outRoot: string; journey: string; before?: string; after?: string; name?: string; by?: string; notes?: boolean }): FixShare {
   const runs = fixRuns(o.root, o.outRoot, o.journey, o);
-  const name = o.name ?? `fix-${o.journey}`.slice(0, 64);
+  const name = o.name ?? cutAtWord(`fix-${o.journey}`, 64);
   if (!NAME.test(name)) throw new Error("the share's name must be kebab-case");
   const dir = path.join(shareRoot(o.outRoot), name);
   fs.rmSync(dir, { recursive: true, force: true });
@@ -763,7 +754,7 @@ function diffAt(v: FixView): number {
   return v.steps[v.start] && marked(v.steps[v.start]) ? v.start : v.steps.findIndex(marked);
 }
 
-/** Retake's drawn arrow, the one its demos use (assets/cursor-arrow.png), inline in the page. */
+/** Retake's one pointer, Gold (assets/cursor-arrow.png, src/cursor.ts), inline in the page. */
 function cursorArrow(): string {
   return `data:image/png;base64,${fs.readFileSync(path.join(HERE, "..", "..", "assets", "cursor-arrow.png")).toString("base64")}`;
 }
@@ -1059,7 +1050,7 @@ function frames(i) {
     } else {
       absent.textContent = d && d.absent ? d.absent : 'No picture was kept of this step.';
       const other = slots.map((x) => s[x]).find((x) => x && x.ratio);
-      absent.style.aspectRatio = other ? String(other.ratio / (V.extent || 1)) : '';
+      absent.style.aspectRatio = other ? String(other.ratio) : '';
     }
     notes.hidden = !(d && d.notes && d.notes.length); notes.innerHTML = '';
     if (d && d.notes) for (const t of d.notes) { const li = document.createElement('li'); li.textContent = 'Note: ' + t; notes.appendChild(li); }
@@ -1072,38 +1063,24 @@ function frames(i) {
   // The address keeps the step, so a link can point at one; it never adds to Back.
   try { const h = '#step-' + (i + 1); if (location.hash !== h) history.replaceState(null, '', h); } catch (e) {}
 }
-// The camera: chosen once for the whole page, from everything any step marks or presses, so both
-// windows can be read; it never moves after (no zooming in and out). Both windows get the same
-// point and scale, so their rows line up; it never shows past a picture's edge.
-let FIXED = null, RATIO = null;
+// The frame: each window shows its whole picture, with room around it, never cropped in or zoomed past
+// its edges (2 Jan review: the page's own framing cut the pictures). Both windows get the same size, so
+// their rows line up; it is set once a picture is drawn and again when the screen changes size.
+let RATIO = null;
 function camera() {
-  const ab = $('afterShell').querySelector('.appbody');
-  // On a phone the camera frames what changed (the main changes of every step), close: the rest would be too small to read.
-  const phone = innerWidth < 600;
-  const ratio = RATIO || 1.6, box = phone ? PHONEBOX || FIXED : FIXED;
-  // As close as reads well across the width of what matters, then the frame made as tall as that needs
-  // (within the screen): one shape and one scale for the whole page, decided here and never again.
-  let f = box ? Math.max(1, Math.min(ZOOM, 0.94 / box.width)) : 1;
-  // On a phone, close enough for the app's words to read (about 9px): what changed, from its left edge.
-  // …but never so close that the mark loses its 12px of room on each side: the whole of what changed stays in view.
-  if (phone && box && ab) { const nat = $('afterPic').naturalWidth || $('beforePic').naturalWidth || 0; const vw = nat > 1600 ? nat / 2 : nat || 1280; const fit = (1 - 24 / Math.max(1, ab.clientWidth)) / Math.max(0.05, box.width); f = Math.max(1, Math.min(3, 9 / (12.5 * ab.clientWidth / vw), fit)); }
-  const tall = box ? Math.min(1, Math.max(V.extent || 1, (box.height + 0.02) * f)) : (V.extent || 1);
-  for (const k of slots) $(k + 'Shell').querySelector('.appbody').style.setProperty('--frame', String(ratio / Math.min(1, box ? (box.height + 0.02) * f : tall)));
-  // The screen may cap the frame's height: the scale gives way rather than cut what matters off.
-  const W = ab ? ab.clientWidth : 0, H = ab ? ab.clientHeight : 0;
-  if (box && W && H) f = Math.max(1, Math.min(f, (H * ratio) / (W * (box.height + 0.02))));
-  const E = W && H ? Math.min(1, (H * ratio) / W) : 1;
-  let t = '';
-  if (box && f > 1.001) {
-    const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-    const tx = Math.max(1 - f, Math.min(0, 0.5 - f * cx)), ty = Math.max(E - f, Math.min(0, E / 2 - f * cy));
-    t = 'translate(' + tx * 100 + '%,' + ty * 100 + '%) scale(' + f + ')';
-  } else if (box) {
-    const ty = Math.max(E - 1, Math.min(0, E / 2 - (box.y + box.height / 2)));
-    if (ty < -0.001) t = 'translate(0,' + ty * 100 + '%)';
+  const ratio = RATIO || 1.6;
+  for (const k of slots) {
+    const ab = $(k + 'Shell').querySelector('.appbody'), view = $(k + 'View');
+    const cs = getComputedStyle(ab), padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const W = Math.max(1, ab.clientWidth - padX);
+    // As wide as the window, and the frame as tall as that picture and its room; the screen may cap the
+    // frame's height, and then the picture gives way in size, whole, centred.
+    ab.style.setProperty('--frame', String(ab.clientWidth / (W / ratio + padY)));
+    const H = Math.max(1, ab.clientHeight - padY);
+    view.style.width = Math.floor(Math.min(W, H * ratio)) + 'px';
   }
-  CAMF = box && f > 1.001 ? { f, tx: Math.max(1 - f, Math.min(0, 0.5 - f * (box.x + box.width / 2))), ty: Math.max(E - f, Math.min(0, E / 2 - f * (box.y + box.height / 2))) } : { f: 1, tx: 0, ty: box ? Math.max(E - 1, Math.min(0, E / 2 - (box.y + box.height / 2))) : 0 };
-  for (const k of slots) { const z = $(k + 'Zoom'); z.classList.add('instant'); z.style.transform = t; }
+  CAMF = { f: 1, tx: 0, ty: 0 };
+  for (const k of slots) { const z = $(k + 'Zoom'); z.classList.add('instant'); z.style.transform = ''; }
   if (RATIO) frames(step);
   if (timer === null) restNext();
 }
@@ -1124,15 +1101,6 @@ function pressArea(i, stayed) {
   return union(acts.flatMap((a) => [{ x: a.x - pad, y: a.y - pad, width: pad * 2, height: pad * 2 },
     a.box ? { x: Math.max(0, a.box.x - 0.02), y: a.box.y, width: Math.max(0.01, a.x - a.box.x + 0.02), height: a.box.height } : null]));
 }
-FIXED = V.camera || null;
-// What changed, over every step: the phone's close-up.
-const PHONEBOX = (() => { const bs = []; for (const st of V.steps) for (const k of ['before', 'after']) { const d = st[k]; if (d && d.marks) for (const m of d.marks) if (m.main) bs.push(m); }
-  if (!bs.length) return null; const x0 = Math.min(...bs.map((b) => b.x)), y0 = Math.min(...bs.map((b) => b.y)), x1 = Math.max(...bs.map((b) => b.x + b.width)), y1 = Math.max(...bs.map((b) => b.y + b.height));
-  // A little above and below, then out to whole lines of text, so the close-up never ends mid-line.
-  let t = Math.max(0, y0 - 0.06), b = Math.min(1, y1 + 0.06);
-  const lines = []; for (const st of V.steps) for (const k of ['before', 'after']) { const d = st[k]; if (d && d.texts) lines.push(...d.texts); }
-  for (const l of lines) { if (l[1] < t && l[1] + l[3] > t) t = l[1] - 0.004; if (l[1] < b && l[1] + l[3] > b) b = l[1] + l[3] + 0.004; }
-  return { x: Math.max(0, x0 - 0.02), y: Math.max(0, t), width: Math.min(1, x1 + 0.02) - Math.max(0, x0 - 0.02), height: Math.min(1, b) - Math.max(0, t) }; })();
 // The moment of difference: the rest of each picture recedes, the change stays bright, and both
 // windows come in onto the changed row's start. Any other step: no dimming.
 function spot(i, on, instant) {
@@ -1248,7 +1216,7 @@ function restNext() {
   const p = pointOn(f.k, f.a.x, f.a.y);
   MO.rest(MO.restBy(f.a.box ? boxOn(f.k, f.a.box) : { left: p.left - 6, top: p.top - 6, width: 12, height: 12 }));
 }
-const FADE = MT.fade.frames, HOLD = 3800, DIFF = 6000, ZOOM = 3.2;
+const FADE = MT.fade.frames, HOLD = 3800, DIFF = 6000;
 // What a press takes as it plays (glide, settle, press, outline, the next screen), and bringing the arrow in.
 const PRESS = MT.glide + MT.settle + MT.outlineAfter + MT.nextAfter + FADE;
 const ENTRY = V.before ? MT.splitHold + MT.splitGlide + MT.splitAfter : MT.enterHold;
@@ -1408,13 +1376,13 @@ main{margin:0 auto;width:min(var(--wrap),calc(100% - 48px));padding:clamp(18px,3
 .rt-dots i{width:7px;height:7px}.rt-win-top .rt-label{font-size:11px;letter-spacing:.055em;color:var(--ink);flex:none}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}.alone .pair{grid-template-columns:minmax(0,680px)}
 .alone .pair{justify-content:center}.alone .actions{max-width:680px;margin-left:auto;margin-right:auto}
-.appbody{position:relative;background:var(--soft);overflow:hidden;width:100%;aspect-ratio:var(--frame,auto);max-height:max(280px,calc(100vh - 400px))}
+.appbody{position:relative;background:var(--soft);overflow:hidden;width:100%;aspect-ratio:var(--frame,auto);max-height:max(280px,calc(100vh - 400px));display:flex;align-items:center;justify-content:center;padding:18px}.absent{width:100%}
 .failframe{position:absolute;inset:6px;border:2px solid #b5432f;border-radius:8px;pointer-events:none;z-index:3}
 .failwhy{position:absolute;left:10px;bottom:10px;padding:2px 8px;border-radius:4px;background:#fffefa;color:#b5432f;font:650 12px/1.35 var(--sans);box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .shot{cursor:zoom-in;position:relative;display:block;width:100%}.shot:focus-visible{outline-offset:-3px}.capture{display:block;width:100%;height:auto;pointer-events:none}.capture.next{position:absolute;inset:0;opacity:0}
 /* The arrows, their press and the outline are RetakeMotion's (src/ui/motion.js), inlined with the page. */
 /* Each picture sits in a layer that can ease in onto the change; the next picture fades in over it. */
-.zoomer{position:relative;display:block;transform-origin:0 0;transition:transform 1s cubic-bezier(.45,.05,.25,1)}.zoomer.instant{transition:none}
+.zoomer{position:relative;display:block;transform-origin:0 0;transition:transform 1s cubic-bezier(.45,.05,.25,1)}.shot .zoomer{border-radius:5px;box-shadow:0 0 0 1px var(--line),0 1px 3px rgba(0,0,0,.06)}.shot .capture{border-radius:5px}.zoomer.instant{transition:none}
 .spot{position:absolute;border-radius:7px;pointer-events:none;opacity:0;z-index:2;box-shadow:0 0 0 4000px rgba(251,250,247,.2);transition:opacity .5s ease}.spot.on{opacity:1}.spot.instant{transition:none}
 .spotlit .bracket:not(.main){opacity:.55}
 .marks{position:absolute;inset:0;pointer-events:none}
@@ -1488,7 +1456,7 @@ dialog::backdrop{background:rgba(22,24,19,.36)}.dialoghead{display:flex;align-it
  .playbar{min-height:44px;padding:5px 6px 5px 12px;gap:8px}.pcap{font-size:12.5px;white-space:normal;line-height:1.3}.clock{font-size:10.5px}.stop.past .pip{width:13px;height:13px}}
 /* On a phone, the screenshot sits in one frame (not in a card, in a panel, in a frame), the panels and the stage's
    label on the header's own edges, the one move's ring inside them (1 Jan). */
-@media(max-width:740px){.stage{border:0;border-radius:0;background:none}.stage .stagebar{padding:0;border-bottom:0}.stage .pair{padding:0}.stage .rt-win{border:0}.stage .rt-win-top{padding:10px 0 8px}.stage .appbody{border:1px solid var(--line-dark);border-radius:8px}.playbar{border-top:0;flex-wrap:wrap;row-gap:0;padding-top:9px;margin-top:10px}.pcap{flex:1 0 100%}.clock{margin-left:auto}.actions{padding-right:6px}}
+@media(max-width:740px){.stage{border:0;border-radius:0;background:none}.stage .stagebar{padding:0;border-bottom:0}.stage .pair{padding:0}.stage .rt-win{border:0}.stage .rt-win-top{padding:10px 0 8px}.stage .appbody{border:1px solid var(--line-dark);border-radius:8px;padding:12px}.playbar{border-top:0;flex-wrap:wrap;row-gap:0;padding-top:9px;margin-top:10px}.pcap{flex:1 0 100%}.clock{margin-left:auto}.actions{padding-right:6px}}
 @media(max-width:370px){.rt-top{padding-inline:12px;gap:12px;height:44px}.nav .rt-label{font-size:8.5px}.rt-brand{font-size:16px}main{width:calc(100% - 24px);padding:11px 0}.intro h1{font-size:24px}.pair{gap:8px}.actions{gap:5px;margin-top:9px}.rt-win-top{height:28px}.rt-dots{display:none}#player{gap:11px;margin-bottom:8px}#play{width:76px;height:39px;min-height:39px;font-size:12.5px;padding:0 5px;gap:2px}.rail{gap:4px}.stop{font-size:12px;gap:4px;min-height:40px}.status{font-size:11.5px}}
 @media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important}}
 `;

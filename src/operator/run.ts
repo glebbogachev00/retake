@@ -9,7 +9,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { execFile, execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { entry } from "../paths.js";
 
 export type Pending = { id: string; kind: "question" | "approve"; text: string; detail?: string; answered: boolean; answer?: string; at: number };
@@ -309,6 +309,17 @@ export function signedIn(provider: "claude-code" | "codex"): boolean {
     if (provider === "claude-code") return JSON.parse(out).loggedIn === true;
     return /^\s*logged in/im.test(out);
   } catch { return false; }
+}
+
+/** The same question, off the window's thread: asked before a draft starts, so a person who is not
+    signed in is told so at once, never first told the draft is being made. */
+export function signedInSoon(provider: "claude-code" | "codex"): Promise<boolean> {
+  const c = SIGN_IN[provider];
+  return new Promise((done) => execFile(c.bin, c.status, { encoding: "utf8", timeout: 10_000, env: agentEnv() }, (_e, out) => {
+    const said = String(out || "");
+    if (provider === "claude-code") { try { done(JSON.parse(said).loggedIn === true); } catch { done(false); } }
+    else done(/^\s*logged in/im.test(said));
+  }));
 }
 
 export function signInState(provider: "claude-code" | "codex"): { signedIn: boolean; waiting: boolean; url?: string; failed: boolean } {

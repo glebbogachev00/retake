@@ -48,6 +48,13 @@ const { dir, flags } = await w.end();                 // writes the folder, retu
 | `w.end()` | Stops the picture, makes the video, writes the folder, returns `{ dir, flags }`. |
 | `w.dir`, `w.link` | The session folder, and its address in the window (or `null`). |
 
+Name a step by what it does, never by a value that changes every run: "Open the
+new invoice", not "Open INV-1044" (Watch matches such steps across runs anyway,
+and the number on their page with them). Read what a row says with
+`page.innerText`, which keeps the gaps a person sees; `textContent` runs a
+table's cells together ("Payment$30.00"), so a check against it fails on an app
+that works.
+
 To use Retake's own browser in a script, import
 `retake-demos/dist/browser-home.js` before `playwright`.
 
@@ -783,6 +790,7 @@ From a terminal:
 retake watch suggest <url>                      the proposals, numbered (--plain: no model)
 retake watch add <url> --pick 1,3,4             write them; each runs once first
 retake watch add <url> --pick 5 --test-space    this app is a test space
+retake watch new <name> <url>                   a journey to write yourself: watch/<name>.mjs, every part explained
 ```
 
 `suggest` keeps its list in `watch/.suggest/<host>.json`, so `add --pick`

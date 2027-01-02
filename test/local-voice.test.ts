@@ -19,7 +19,7 @@ test("the onboarding's local choices are real voice names", () => {
   assert.equal(voiceId("aiden"), "qwen:aiden");
   for (const v of ["kokoro:af_heart", "qwen:aiden", "kokoro:af_bella"]) assert.ok(LOCAL_VOICE.test(v), v);
   for (const v of ["en-US-AndrewNeural", "kokoro:", "qwen:Aiden", "edge:andrew"]) assert.ok(!LOCAL_VOICE.test(v), v);
-  assert.ok(Object.values(VOICES).filter((v) => LOCAL_VOICE.test(v.id)).every((v) => /Local/.test(v.note)), "a local voice says so");
+  assert.ok(Object.values(VOICES).filter((v) => LOCAL_VOICE.test(v.id)).every((v) => /Runs on your Mac/.test(v.note)), "a local voice says so, in plain words");
 });
 
 test("off Apple Silicon, a local voice says what to use instead", () => {

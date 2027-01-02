@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { BRACKETS, FOCUS_SHAPES, ICON_SVG, POINT_SHAPES, lockup, markSvg, wordmark } from "../src/brand.js";
+import { BRACKETS, FAVICON_SVG, FOCUS_SHAPES, ICON_SVG, POINT_SHAPES, lockup, markSvg, wordmark } from "../src/brand.js";
 
 const REPO = path.join(import.meta.dirname, "..");
 const read = (f: string) => fs.readFileSync(path.join(REPO, f), "utf8");
@@ -28,7 +28,18 @@ test("every window page, every icon and the site carry the new mark, and none th
     assert.match(s, /<svg class="rt-mark" viewBox="0 0 48 48"[^>]*>(<rect class="i"[^>]*\/>){8}<rect class="a" x="18" y="18" width="12" height="12"\/><\/svg><span class="rt-word">Retake<\/span>/, `${f}: the header's lockup`);
     assert.doesNotMatch(s, /class="tile"|class="take"|class="keep"|viewBox="0 0 64 64"/, `${f}: no old mark`);
   }
-  for (const f of ["assets/logo.svg", "site/favicon.svg"]) assert.ok(read(f).includes('rx="10.5" fill="#151512"'), `${f}: the new icon`);
+  assert.ok(read("assets/logo.svg").includes('rx="10.5" fill="#151512"'), "assets/logo.svg: the app icon, on its tile");
+  // The tab icon: no tile, the brackets following the browser's theme, the amber point in both (picked 2 Jan).
+  for (const f of ["assets/favicon.svg", "site/favicon.svg"]) {
+    const svg = read(f).trim();
+    assert.equal(svg, FAVICON_SVG, `${f}: the tab icon, word for word`);
+    assert.doesNotMatch(svg, /#151512|rx=/, `${f}: no tile`);
+    assert.match(svg, /\.i\{fill:#252720\}@media \(prefers-color-scheme: dark\)\{\.i\{fill:#ecebe3\}\}/, `${f}: dark brackets on light, light on dark`);
+    assert.match(svg, /<rect class="a" fill="#e8b04b" x="18" y="18" width="12" height="12"\/>/, `${f}: the amber point`);
+    assert.equal((svg.match(/<rect class="i"/g) || []).length, 8, `${f}: the eight bracket rects`);
+  }
+  assert.match(read("src/ui/server.ts"), /path\.join\(PKG_ROOT, "assets", "favicon\.svg"\)/, "the window serves the tab icon, not the app icon");
+  assert.ok(JSON.parse(read("package.json")).files.includes("assets/favicon.svg"), "and it ships");
   const site = read("site/index.html");
   assert.match(site, /class="brand logo"[^>]*data-logo="point"/, "the site's logo, Focus point first");
   assert.match(site, /class="bracketed big"/, "the closing: the bracketed name");

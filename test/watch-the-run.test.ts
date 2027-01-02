@@ -294,6 +294,27 @@ test("the project screen's list: chapters from project.json, why a journey faile
   assert.equal(now.status, `Checking now: 2 of 3, ${now.run[1].short}`);
 });
 
+test("how long a test took is one measurement, its recording's length: the card, the row and the run's Took read the same number", async () => {
+  const root = workspace();
+  fs.mkdirSync(path.join(root, "watch", "shop"), { recursive: true });
+  fs.writeFileSync(path.join(root, "watch", "shop", "home.mjs"), "export default async () => {};\n");
+  const home = journeyRow(root, "home", "unchanged");
+  // A 3 s recording with two steps: watching it holds at each step's end, so it takes longer to watch than it took.
+  const r = spawnSync(ffmpegBin(), ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=duration=3:size=160x90:rate=25", "-c:v", "libvpx", "-b:v", "100k", path.join(home.last!.dir, "v.webm")]);
+  assert.equal(r.status, 0, String(r.stderr));
+  fs.writeFileSync(path.join(home.last!.dir, "session.json"), JSON.stringify({ id: "home-run", title: "home", startedAt: new Date().toISOString(), video: "v.webm" }));
+  fs.writeFileSync(path.join(home.last!.dir, "steps.json"), JSON.stringify([{ n: 1, intent: "Open", result: "pass", t: 0, tEnd: 1000 }, { n: 2, intent: "Look", result: "pass", t: 1200, tEnd: 2800 }]));
+  writeRun(root, home.last!);
+  const routes = watchRoutes({ root, outRoot: () => path.join(root, "outputs"), token: "t", activity: () => {} });
+  const J = (await ask(routes)("/api/watch/journeys")).json;
+  assert.equal(J.run[0].seconds, 3, "the recording's own length");
+  assert.equal("length" in J.run[0], false, "no second number for the same run");
+  assert.equal(J.seconds, 6, "watching it: the recording and a hold at each step's end");
+  // The window reads only that one number wherever it says how long a test took.
+  const html = read("watch.html");
+  assert.doesNotMatch(html, /x\.length \|\| x\.seconds/);
+});
+
 // ---------- the run, in a browser ----------
 
 const browser = await chromium.launch({ headless: true });
@@ -340,9 +361,15 @@ test("Watch the run plays one test after another: at the end Next names the next
   await page.waitForFunction(`document.querySelector("#steps .nm").textContent === "Sign in"`, null, { timeout: 5_000 });
   assert.equal(new URL(page.url()).hash, "#2");
   assert.equal(await page.textContent(".upcard .uk"), "The last test", "never a count that reads as a ranking; true while it plays and after");
+  // One way back, at the top as on every Watch page: the last card is not a second one (2 Jan review).
+  assert.equal(await page.locator('#runbody a[href="/watch"]').count(), 0, "no second link back under the video");
+  assert.equal(await page.isVisible("#rback"), true);
+  assert.equal(await page.textContent(".upcard .ut"), "Then the run ends");
   await page.waitForSelector(".theend", { timeout: 10_000 });
   assert.equal((await page.textContent(".theend h1"))!.trim(), "That’s the run.");
-  assert.equal(await page.getAttribute(".theend a", "href"), "/watch", "a way home");
+  assert.equal(await page.getAttribute("#rback", "href"), "/watch", "a way home: the link at the top, as on every Watch page");
+  assert.equal(await page.isVisible("#rback"), true);
+  assert.equal(await page.locator('#runbody a[href="/watch"]').count(), 0, "and only the one");
   assert.equal(new URL(page.url()).hash, "#end");
   assert.deepEqual(JSON.parse(await page.evaluate(`localStorage.getItem("retake-watched")`) as string), ["s0", "s1"], "each test seen to its end is marked watched");
   await page.close();
@@ -411,6 +438,7 @@ test("the project screen answers at a glance: did it pass, what was checked, wha
   assert.deepEqual(await text(".grp .day"), ["Browsing", "Paying"]);
   const seen = (sel: string) => page.$$eval(sel, (els) => els.map((e) => ((e as HTMLElement).innerText ?? "").replace(/\s+/g, "").trim()));
   assert.deepEqual(await seen(".tcard"), ["Home✓PASSED·WATCHED22s2steps", "Pay△LOOKSDIFFERENT1min15s4steps", "Pay,onaphone✕BROKEATSTEP130s3steps"], "each card: its name, then how it went printed on the film's edge in capitals, how long it took, its steps");
+  assert.equal((await text(".rt-plate-foot"))[0], "Took 2 min 7 s", "the run's Took is its cards' times added up: 22 s + 1 min 15 s + 30 s");
   assert.equal(await page.getAttribute(".tcard >> nth=1", "href"), "/watch/run#2", "a card plays that test");
   assert.equal(await page.getAttribute(".tcard >> nth=1", "title"), "Changed: “Included” now reads “£40”", "the whole line on hover");
   // A picture on every card: a real frame with Retake's box, or a soft tile where there is none.

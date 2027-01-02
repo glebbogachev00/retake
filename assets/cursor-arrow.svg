@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- Retake's one pointer, Gold (picked 1 Jan 2027): an amber arrow with an ink edge. Its tip is at (2.3, 2.3).
+       assets/cursor-arrow.png is this, drawn at 4x with its shadow: node scripts/make-cursor.mjs -->
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f1c263"/>
+      <stop offset="1" stop-color="#d99a2b"/>
+    </linearGradient>
+  </defs>
+  <path transform="scale(1.15)" d="M2 2V21.2L6.9 16.7L10.1 23.9L13.4 22.5L10.3 15.5H16.9Z" fill="url(#gold)" stroke="#252720" stroke-width="1.9" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

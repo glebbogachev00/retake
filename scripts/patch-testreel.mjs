@@ -154,3 +154,108 @@ console.log(`patch-testreel: dist/index.js — ${patchFile(path.join(dir, "dist"
     console.log(`patch-testreel: could not scale cursor coordinates — ${e.message}`);
   }
 }
+
+/* ───────────────────────────────────────────────────────────────────────────
+ * Gold: Retake's one pointer, in the videos too.
+ *
+ * testreel draws its own arrow (a black one, a hand over buttons, an I-beam
+ * over fields) and a thin ripple. Retake's pointer is Gold (src/cursor.ts):
+ * an amber arrow with an ink edge, a bold amber ring under it on each press,
+ * and a dip to 86% as it presses. When Retake passes `cursor.look` (from
+ * goldLook) the compositor draws that instead, for every style but touch:
+ *   - the arrow image is Retake's (square, its tip at look.hot, as shares);
+ *   - pointer and text are drawn as the same arrow: one pointer, everywhere;
+ *   - each press is a Gold ring, drawn UNDER the arrow: it opens from 30% to
+ *     115% on an ease-out, holds, fades, with a faint ink rim either side so
+ *     it reads on white and on dark; size, edge, colour and time from look.ring;
+ *   - the arrow dips to look.dip.scale and back, anchored at its tip;
+ *   - going idle after a press, it stays look.linger ms before it fades.
+ * And with `cursor.aim` it presses near the lower right of what it presses
+ * (AIM in src/cursor.ts, copied word for word below): the cursor's move and
+ * the real click use the same point, so the drawn tip is where the click is.
+ * Without look and aim, testreel behaves exactly as shipped.
+ */
+{
+  const GOLD_MARK = "/*retake:gold-cursor-v1*/";
+  const require4 = createRequire(import.meta.url);
+  const dist = path.join(path.dirname(require4.resolve("testreel")), "index.js");
+  // src/cursor.ts AIM_SCRIPT, word for word (test/cursor.test.ts holds them equal).
+  const AIM = `(el) => {
+  const r = el.getBoundingClientRect(), W = r.width, H = r.height;
+  if (!(W > 0 && H > 0) || (W < 24 && H < 24)) return [0.5, 0.5];
+  if (el.tagName === "VIDEO") return [0.5, 0.5];
+  const axis = (s, f) => s < 24 ? 0.5 : (s - Math.min(12, Math.max(Math.min(8, s * 0.25), s * (1 - f)))) / s;
+  const ax = axis(W, 0.78), ay = axis(H, 0.78);
+  const OWN = "a[href],button,input,select,textarea,summary,label,[role=button],[role=link],[role=checkbox],[role=radio],[role=switch],[role=tab],[role=menuitem],[role=option],[contenteditable=''],[contenteditable=true]";
+  const root = el.getRootNode && el.getRootNode().elementFromPoint ? el.getRootNode() : document;
+  const lands = (fx, fy) => {
+    const x = r.left + fx * W, y = r.top + fy * H;
+    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false;
+    const hit = root.elementFromPoint(x, y);
+    if (!hit || !(hit === el || el.contains(hit))) return false;
+    for (let n = hit; n && n !== el; n = n.parentElement) if (n.matches && n.matches(OWN)) return false;
+    return true;
+  };
+  for (const k of [1, 0.66, 0.33]) { const fx = 0.5 + (ax - 0.5) * k, fy = 0.5 + (ay - 0.5) * k; if (lands(fx, fy)) return [fx, fy]; }
+  return [0.5, 0.5];
+}`;
+  // The compositor, wrapped: the ring first (under the arrow), then testreel's own arrow, hidden while it dips, then
+  // the dipping arrow on top. The ring and the dip are Retake's own ffmpeg filters (src/cursor.ts, handed in as
+  // look.filters), so there is one drawing of them, not a copy here.
+  const GOLD = `${GOLD_MARK}const __rtkAimFn=${AIM};
+async function __rtkAim(l,b){try{const f=await l.evaluate(__rtkAimFn);if(Array.isArray(f)&&isFinite(f[0])&&isFinite(f[1]))return{x:b.x+f[0]*b.width,y:b.y+f[1]*b.height}}catch{}return{x:b.x+b.width/2,y:b.y+b.height/2}}
+let __rtkLinger=0;
+function __rtkLook(o){__rtkLinger=o&&o.look&&o.look.linger?o.look.linger/1e3:0;if(!o||!o.look)return o;const m=s=>s==="touch"?s:"default";return{...o,defaultStyle:m(o.defaultStyle),events:o.events.map(v=>v.cursorStyle?{...v,cursorStyle:m(v.cursorStyle)}:v)}}
+function Lt(e){const G=e.gold;if(!G||!G.filters)return __LtOrig(e);const a=(e.rippleEvents||[]).slice().sort((p,q)=>p.time-q.time).map(p=>({t:p.time,x:p.x,y:p.y})),t=e.cursorSize,w=e.outputLabel||"final_out",f=[];let h=e.videoLabel||"0:v";
+if(G.ring&&a.length){f.push(...G.filters.ring(G.ring,a,h,"gold_rung"));h="gold_rung"}
+const C=e.multiCursor&&e.multiCursor.inputs.find(x=>x.style==="default"),D=a.length>0&&!!C&&!(e.zoomSegments&&e.zoomSegments.length>1),o=D?"gold_arrow":w;
+const I=__LtOrig({...e,videoLabel:h,rippleEvents:[],rippleConfig:null,outputLabel:o,visExpr:D?"("+e.visExpr+")*(1-("+G.filters.windows(G,a)+"))":e.visExpr});f.push(I.filterGraph);
+if(D)f.push("["+C.inputIdx+":v]scale="+t+":"+t+":flags=lanczos[gold_arw]",...G.filters.dip(G,t,a,"gold_arw",o,w));
+return{filterGraph:f.join(";"),extraInputArgs:I.extraInputArgs}}
+`;
+  const EDITS = [
+    // the compositor: Retake's wrapper in front of testreel's own, renamed
+    ["function Lt(e){let{cursorSize:t,", `${GOLD}function __LtOrig(e){let{cursorSize:t,`],
+    // the arrow's tip, for Gold's arrow
+    ["F=Rt[c]??{x:0,y:0}", 'F=(e.gold&&c!=="touch"?e.gold.hot:Rt[c])??{x:0,y:0}'],
+    ["R=Rt[g]??{x:0,y:0}", 'R=(e.gold&&g!=="touch"?e.gold.hot:Rt[g])??{x:0,y:0}'],
+    // one arrow for every style but touch, Retake's image
+    ["try{if(o){let $=new Set([o.defaultStyle])", "try{if(o){o=__rtkLook(o);let $=new Set([o.defaultStyle])"],
+    ['w.push("-i",Ot(T))', 'w.push("-i",o.look&&T!=="touch"?o.look.image:Ot(T))'],
+    ["Lt({cursorSize:o.size,", "Lt({gold:o.look,cursorSize:o.size,"],
+    // idle: it fades after a press only once the press has played out (the ring under it, a beat more)
+    ['{time:s[l].time,type:"hide"', '{time:s[l].time+__rtkLinger,type:"hide"'],
+    ['{time:u.time,type:"hide"', '{time:u.time+__rtkLinger,type:"hide"'],
+    // the look, handed through from the recording's cursor options
+    ["fadeMs:v?.fadeMs}", "fadeMs:v?.fadeMs,look:v?.look}"],
+    ["fadeMs:a?.fadeMs}", "fadeMs:a?.fadeMs,look:a?.look}"],
+    // where it presses: the move and the click from one point
+    ["async function we(e,t){let o=await Ue(e,t).boundingBox();return o?{x:o.x+o.width/2,y:o.y+o.height/2}:null}", "async function we(e,t,k){let o=await Ue(e,t).boundingBox();return o&&k?await __rtkAim(Ue(e,t),o):o?{x:o.x+o.width/2,y:o.y+o.height/2}:null}"],
+    ["w=a.x+a.width/2,d=a.y+a.height/2,", "__rtkP=n?.aim?await __rtkAim(s,a):null,w=__rtkP?__rtkP.x:a.x+a.width/2,d=__rtkP?__rtkP.y:a.y+a.height/2,"],
+  ];
+  try {
+    let src = fs.readFileSync(dist, "utf8");
+    if (src.includes(GOLD_MARK)) {
+      // Drawn by an earlier Retake: only where it presses may have changed since (AIM above), brought up to date.
+      const a = src.indexOf("const __rtkAimFn="), b = src.indexOf(";\nasync function __rtkAim(", a);
+      if (a >= 0 && b > a && src.slice(a + "const __rtkAimFn=".length, b) !== AIM) {
+        fs.writeFileSync(dist, src.slice(0, a) + "const __rtkAimFn=" + AIM + src.slice(b));
+        console.log("patch-testreel: Gold already drawn; where it presses brought up to date");
+      } else console.log("patch-testreel: Gold already drawn");
+    }
+    else {
+      const missing = EDITS.filter(([from]) => src.split(from).length - 1 !== 1).map(([from]) => from.slice(0, 40));
+      // The recorder's own calls (click, type, hover): the point aimed at when Retake asks.
+      const calls = src.split("we(e,y)").length - 1;
+      if (missing.length || calls !== 4) console.log(`patch-testreel: the compositor is not testreel 0.2.0's — leaving it alone (${missing.join(" | ") || `${calls} recorder calls`})`);
+      else {
+        for (const [from, to] of EDITS) src = src.replace(from, to);
+        src = src.split("we(e,y)").join("we(e,y,a?.aim)");
+        fs.writeFileSync(dist, src);
+        console.log("patch-testreel: Gold drawn: Retake's arrow, its ring under it and its dip, pressing near the lower right");
+      }
+    }
+  } catch (e) {
+    console.log(`patch-testreel: could not draw Gold — ${e.message}`);
+  }
+}

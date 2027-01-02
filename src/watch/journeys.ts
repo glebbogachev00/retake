@@ -29,9 +29,10 @@ import { loginKey, readLogin, siteOf } from "../logins.js";
 import { totp } from "../manifest.js";
 import { NO_CURSOR, startWatch, type Watch, type WatchInternal } from "../watch.js";
 import { readWindow } from "../ui/guard.js";
-import { compareSnapshots, countsOnly, keyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotGroup, type SnapshotItem } from "./compare.js";
+import { DEFAULT_WINDOW, noLoginLine, signInPage } from "../window-link.js";
+import { compareSnapshots, countsOnly, looseKey, looseKeyOf, verdict, type MenuShot, type Rect, type Snapshot, type SnapshotGroup, type SnapshotItem } from "./compare.js";
 import { acceptRun, adoptWaiting, baselineDir, journeysDir, listJourneys, loadPicture, pruneQuietRuns, readBaseline, readSnapshots, TRIED_BY_HAND, triedTitle, writeRun, type RunRecord } from "./journey-store.js";
-import { readJson, readSteps, writeJson } from "./session.js";
+import { readJson, readMeta, readSteps, writeJson, writeMeta, writeReport } from "./session.js";
 import { gate, journeyMeta, originOf, withScheme } from "./spaces.js";
 import { journeyOrigin } from "./deploys.js";
 
@@ -79,8 +80,9 @@ export type JourneyModule = {
 
 /** No login is saved for the site a journey signs in to. */
 export class MissingLogin extends Error {
-  constructor(readonly site: string, readonly url: string, readonly as?: string) {
-    super(`no saved login${as ? ` “${as}”` : ""} for ${site} — run \`retake login ${url}${as ? ` --as ${as}` : ""}\` once, with the test account's e-mail, password and authenticator key`);
+  /** `link`: where the window shows the sign-in form for it. */
+  constructor(readonly site: string, readonly url: string, readonly as?: string, link?: string) {
+    super(noLoginLine(as ? `${site} (the “${as}” account)` : site, link ?? (process.env.RETAKE_UI?.replace(/\/$/, "") || DEFAULT_WINDOW) + signInPage("watch")));
   }
 }
 
@@ -208,15 +210,37 @@ async function stillShot(page: Page): Promise<Buffer> {
     the comparison sees the app as if they had never run. A row is the
     nearest list item or table row around text that is exactly one of them. */
 const HIDE_MADE = `(values) => {
-  const vs = new Set(values.map((v) => v.trim()));
+  const vs = [...new Set(values.map((v) => v.replace(/\\s+/g, " ").trim()).filter(Boolean))];
   const own = (e) => (e.textContent || "").replace(/\\s+/g, " ").trim();
+  const ROW = "li, tr, [role=row], [role=listitem], [role=option]";
+  const hide = (el) => {
+    if (el === document.body || el.hasAttribute("data-retake-made")) return false;
+    el.setAttribute("data-retake-made", el.style.getPropertyValue("display") + "|" + el.style.getPropertyPriority("display"));
+    el.style.setProperty("display", "none", "important");
+    return true;
+  };
+  let rows = 0;
+  const lists = new Set();
+  // Exactly one of them, anywhere: its row, or the element itself.
   for (const el of document.querySelectorAll("body *")) {
-    if (!vs.has(own(el)) || [...el.children].some((c) => own(c) === own(el))) continue;
-    const row = el.closest("li, tr, [role=row], [role=listitem], [role=option]") || el;
-    if (row === document.body || row.hasAttribute("data-retake-made")) continue;
-    row.setAttribute("data-retake-made", row.style.getPropertyValue("display") + "|" + row.style.getPropertyPriority("display"));
-    row.style.setProperty("display", "none", "important");
+    const t = own(el);
+    if (!vs.includes(t) || [...el.children].some((c) => own(c) === t)) continue;
+    const row = el.closest(ROW) || el;
+    if (hide(row)) { rows++; if (row.matches(ROW) && row.parentElement) lists.add(row.closest("table, ul, ol, [role=table], [role=grid], [role=list], [role=listbox]") || row.parentElement); }
   }
+  // A row that holds one of them among other words ("Northwind Bakery (fictional) · INV-1002"): the innermost row.
+  for (const row of document.querySelectorAll(ROW)) {
+    if (row.hasAttribute("data-retake-made") || row.closest("[data-retake-made]") || row.querySelector(ROW)) continue;
+    const t = own(row);
+    if (vs.some((v) => t.includes(v)) && hide(row)) { rows++; lists.add(row.closest("table, ul, ol, [role=table], [role=grid], [role=list], [role=listbox]") || row.parentElement); }
+  }
+  // A list left with nothing but its headings once they are gone: gone too, as if they had never been made.
+  for (const list of lists) {
+    if (!list || list === document.body || list.hasAttribute("data-retake-made")) continue;
+    const left = [...list.querySelectorAll(ROW)].filter((r) => !r.closest("[data-retake-made]") && !r.closest("thead") && !r.querySelector("th"));
+    if (!left.length) hide(list);
+  }
+  return rows;
 }`;
 const SHOW_MADE = `() => {
   for (const row of document.querySelectorAll("[data-retake-made]")) {
@@ -227,13 +251,14 @@ const SHOW_MADE = `() => {
 }`;
 const inFrames = (page: Page, fn: string, arg?: unknown) => Promise.all(page.frames().map((f) => f.evaluate(`(${fn})(${JSON.stringify(arg ?? null)})`).catch(() => {})));
 
-async function capture(page: Page, dir: string, n: number, settleMasks: () => Promise<void>, made: string[] = [], own: string[] = []): Promise<Pick<Snapshot, "text" | "shot" | "masks" | "width" | "height" | "items" | "menuShots" | "view" | "groups" | "fieldAt" | "madeShot" | "madeBox">> {
+async function capture(page: Page, dir: string, n: number, settleMasks: () => Promise<void>, made: string[] = [], own: string[] = []): Promise<Pick<Snapshot, "text" | "shot" | "masks" | "width" | "height" | "items" | "menuShots" | "view" | "groups" | "fieldAt" | "madeShot" | "madeBox" | "made">> {
   await page.waitForLoadState("domcontentloaded", { timeout: 5000 }).catch(() => {});
-  if (made.length) await inFrames(page, HIDE_MADE, made);
+  // How many rows it made were on the page: the comparison knows a list that only grew by them.
+  const hidden = made.length ? (await inFrames(page, HIDE_MADE, made)).reduce<number>((a, b) => a + (typeof b === "number" ? b : 0), 0) : 0;
   let snap: Awaited<ReturnType<typeof captureNow>>;
   try { snap = await captureNow(page, dir, n, settleMasks); }
   finally { if (made.length) await inFrames(page, SHOW_MADE); }
-  return { ...snap, ...(own.length ? await captureMade(page, dir, n, settleMasks, own) : {}) };
+  return { ...snap, ...(made.length ? { made: hidden } : {}), ...(own.length ? await captureMade(page, dir, n, settleMasks, own) : {}) };
 }
 
 /** The newest row this journey made (its own `makes`), seen: brought into view if it is below the fold,
@@ -423,13 +448,13 @@ async function settle(page: Page) {
  * with the selectors of the fields (a journey masks them there). Used by the
  * journey kit, and by exploring an app to suggest journeys.
  */
-export async function signInOn(page: Page, url: string | undefined, o: SignInOptions = {}, hooks: { beforeTyping?: (sels: string[]) => Promise<void>; secrets?: Set<string> } = {}): Promise<void> {
+export async function signInOn(page: Page, url: string | undefined, o: SignInOptions = {}, hooks: { beforeTyping?: (sels: string[]) => Promise<void>; secrets?: Set<string>; loginLink?: string } = {}): Promise<void> {
   const target = url ?? page.url();
   const full = withScheme(target);
   const site = siteOf(full);
   const saved = loginKey(site, o.as);
   const user = readLogin(saved, "user"), password = readLogin(saved, "password"), key = readLogin(saved, "totp");
-  if (!user || !password) throw new MissingLogin(site, new URL(full).origin, o.as);
+  if (!user || !password) throw new MissingLogin(site, new URL(full).origin, o.as, hooks.loginLink);
   for (const v of [user, password, key]) if (v) hooks.secrets?.add(v);
   const userSel = o.user ?? USER_SEL, passSel = o.password ?? PASS_SEL, codeSel = o.code ?? CODE_SEL;
   // Hidden before anything is typed: the stream, the video, the pictures and the compared text.
@@ -478,12 +503,12 @@ export async function signInOn(page: Page, url: string | undefined, o: SignInOpt
   throw new Error("the sign-in took more than ten screens — stopped");
 }
 
-function makeKit(page: Page, w: Watch, phone: boolean, secrets: Set<string>, appUrl: string | null): JourneyKit {
+function makeKit(page: Page, w: Watch, phone: boolean, secrets: Set<string>, appUrl: string | null, loginLink?: string): JourneyKit {
   return {
     phone,
     url: appUrl,
     // With no address given: the journey's own app, else wherever the page is.
-    signIn: (url, o = {}) => signInOn(page, url ?? appUrl ?? undefined, o, { secrets, beforeTyping: (sels) => w.mask(sels) }),
+    signIn: (url, o = {}) => signInOn(page, url ?? appUrl ?? undefined, o, { secrets, loginLink, beforeTyping: (sels) => w.mask(sels) }),
   };
 }
 
@@ -494,6 +519,24 @@ const scrub = (s: string, secrets: Set<string>) => {
 };
 
 // ---------- the run ----------
+
+/** The first sign-in a journey's code asks for that has no saved login, found before it runs: each
+    `signIn()`, `signIn("<address>")` and `signIn(…, { as: "<name>" })` it spells out. A sign-in it
+    builds at run time (an address in a variable) is left to the run itself. */
+export function missingJourneyLogin(src: string, url: string | null): { site: string; url: string; as?: string } | null {
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+  for (const call of code.matchAll(/\bsignIn\(([^()]*)\)/g)) {
+    const args = call[1].trim();
+    const lit = /^(["'`])([^"'`$]+)\1/.exec(args);
+    const target = lit ? lit[2] : /^(\{|url\b|kit\.url\b|undefined\b|$)/.test(args) ? url : null;
+    if (!target || !/^https?:\/\//i.test(target)) continue;
+    const as = /\bas\s*:\s*(["'`])([^"'`]+)\1/.exec(args)?.[2];
+    let key: string;
+    try { key = loginKey(siteOf(target), as); } catch { continue; }
+    if (!readLogin(key, "user") || !readLogin(key, "password")) return { site: siteOf(target), url: new URL(target).origin, ...(as ? { as } : {}) };
+  }
+  return null;
+}
 
 /** Everything the data journeys of this journey's app say they make. */
 export function madeOnApp(root: string, j: { name: string; file: string }): string[] {
@@ -543,6 +586,15 @@ export async function runJourney(o: {
   const phone = viewport.width <= 480;
   const title = String(mod.title ?? o.name).trim() || o.name;
 
+  // A sign-in with no saved login: the window's form opens now, before the browser, so the person can save
+  // it while the run stops at that sign-in (at once, nothing typed) with the one line that says where.
+  const missing = missingJourneyLogin(fs.readFileSync(o.file, "utf8"), typeof mod.url === "string" ? mod.url : null);
+  let loginLink: string | undefined;
+  if (missing) {
+    const { openSignInForm } = await import("../window-link.js");
+    loginLink = (await openSignInForm(o.root, missing.url, { area: "watch", why: `The test “${title}” signs in first. Use a test account.` })).link;
+  }
+
   const browser = await launchChromium({ headless: !o.headed });
   const secrets = new Set<string>();
   let rec: RunRecord;
@@ -550,18 +602,19 @@ export async function runJourney(o: {
     const context = await browser.newContext({ viewport, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone });
     const page = await context.newPage();
     // The window running for this workspace, wherever it listens.
-    const ui = o.ui !== undefined ? o.ui : process.env.RETAKE_UI || readWindow(o.root) || undefined;
+    const ui = o.ui !== undefined ? o.ui : readWindow(o.root) || process.env.RETAKE_UI || undefined;
     const watch = await startWatch(page, { title, ui, out: o.out });
-    const made = madeOnApp(o.root, { name: o.name, file: o.file });
     // What this journey itself makes: its newest one is pictured as the person saw it, for a client.
     const own = Array.isArray(mod.makes) ? (mod.makes as unknown[]).filter((v): v is string => typeof v === "string" && !!v.trim()) : [];
+    // Hidden from every capture: what this app's data journeys make, this one's own included however it spells them.
+    const made = [...new Set([...madeOnApp(o.root, { name: o.name, file: o.file }), ...own])];
     const t = tracked(watch, page, made, own);
     const startedAt = new Date().toISOString();
     let error: string | null = null;
     try {
       let timer: NodeJS.Timeout | undefined;
       const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`the journey took longer than ${JOURNEY_TIMEOUT_MS / 60_000} minutes`)), JOURNEY_TIMEOUT_MS); });
-      try { await Promise.race([mod.default(page, t.w, makeKit(page, t.w, phone, secrets, typeof mod.url === "string" && /^https?:\/\//i.test(mod.url) ? mod.url : null)), late]); } finally { clearTimeout(timer); }
+      try { await Promise.race([mod.default(page, t.w, makeKit(page, t.w, phone, secrets, typeof mod.url === "string" && /^https?:\/\//i.test(mod.url) ? mod.url : null, loginLink)), late]); } finally { clearTimeout(timer); }
       if (t.open()) await t.w.result(true, "");
     } catch (e) {
       error = scrub((e as Error)?.message ?? String(e), secrets);
@@ -577,16 +630,23 @@ export async function runJourney(o: {
     const adopted = new Set(adoptWaiting(o.root, o.name, dir, after));
     const baseline = readBaseline(o.root, o.name);
     const bdir = baselineDir(o.root, o.name);
-    const waiting = new Set(baseline?.waiting ?? []);
+    const waiting = new Set((baseline?.waiting ?? []).map(looseKey));
     const changes = baseline
       ? compareSnapshots(baseline.steps, after, (s, side) => loadPicture(side === "before" ? bdir : dir, s))
         // A step still waiting for its first pass is not "new": its failure is the verdict's business.
-        .filter((c) => !(c.kinds.length === 1 && c.kinds[0] === "new" && waiting.has(keyOf(c))))
+        .filter((c) => !(c.kinds.length === 1 && c.kinds[0] === "new" && waiting.has(looseKeyOf(c))))
         // Counts that move with the data this app's own tests add (a total, "3 orders") are not a change.
         .map((c) => made.length && c.kinds.includes("text") && countsOnly(c.text) ? { ...c, kinds: c.kinds.filter((k) => k !== "text"), text: undefined } : c)
         .filter((c) => c.kinds.length)
       : [];
     const status = verdict({ error, steps: after, changes });
+    // The steps of the normal that never ran because one before them failed: said as not run, in the
+    // report and the replay, rather than left out as if the journey had ended there.
+    const notRun = status === "failed" && baseline ? changes.filter((c) => c.kinds.includes("missing")).map((c) => ({ n: c.n, intent: c.intent })) : [];
+    if (notRun.length) {
+      const meta = readMeta(dir);
+      if (meta) { writeMeta(dir, { ...meta, notRun }); writeReport(dir); }
+    }
     rec = { journey: o.name, title, at: startedAt, session, dir, status, scheduled: !!o.scheduled, error, steps: after.length, changes };
     if (adopted.size) rec.adopted = adopted.size;
     // The first run is the normal until a person says otherwise: all of it when
@@ -708,7 +768,7 @@ export async function tryJourneys(o: TryOptions): Promise<TryRecord[]> {
     page.on("framenavigated", (f) => { if (f === page.mainFrame()) { const og = originOf(f.url()); if (og) origins.add(og); } });
     o.onStart?.({ name: j.name, title });
     const secrets = new Set<string>();
-    const ui = o.ui !== undefined ? o.ui : process.env.RETAKE_UI || readWindow(o.root) || undefined;
+    const ui = o.ui !== undefined ? o.ui : readWindow(o.root) || process.env.RETAKE_UI || undefined;
     const watch = await startWatch(page, { title: `${title}${TRIED_BY_HAND}`, ui, out: o.out, byHand: true });
     const t0 = Date.now();
     // The test's file goes with every note, so whoever fixes it knows where it lives.

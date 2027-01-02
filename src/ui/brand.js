@@ -263,3 +263,253 @@ window.retakeFocus = (function () {
   }
   return { html, over, drawn };
 })();
+
+/* "Or ask your coding agent": one quiet line beside a main action, the same on every page. The manual button stays the
+   one move; the line is the other way in, never louder than it: the words to paste into the agent, with Copy, which
+   says how to copy them by hand when the clipboard is refused. retakeAsk.html(words, o) draws one (o.lead: its first
+   words; o.id; o.cls), retakeAsk.set(line, words) changes its words in place. retakeAsk.say holds each prompt, filled
+   with what the agent needs to land on the right first tool (src/guide.ts; test/ask-line.test.ts checks). */
+window.retakeAsk = (function () {
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // An address as a person types it: no scheme, no trailing slash.
+  const bare = (u) => String(u || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  const say = {
+    /** Show's New demo, once an address is typed. */
+    demo: (address) => `Record a short demo of ${bare(address) || 'my app'} with Retake.`,
+    /** Watch's Add an app and Add tests. */
+    test: (address) => `Test ${bare(address) || 'my app'} with Retake: suggest the flows to check and let me pick.`,
+    /** Watch's Find out how, when Retake doesn't know how to start the app. */
+    start: (app, folder) => `Find how ${app || 'my app'} starts${folder ? ` in ${folder}` : ''} and tell Retake how to start it for its tests.`,
+    /** Vandal. */
+    vandal: (project) => `Run Retake's Vandal on ${project || 'my app'} and show me the receipt.`,
+    /** Prototype's New prototype: the person finishes the sentence in the agent. */
+    prototype: () => 'Make three working versions of a screen of my app with Retake Prototype: minimal, balanced and maximal. The screen: ',
+  };
+  const html = (words, o = {}) => `<p class="rt-ask${o.cls ? ' ' + esc(o.cls) : ''}"${o.id ? ` id="${esc(o.id)}"` : ''}><span class="rt-ask-lead">${esc(o.lead || 'Or ask your coding agent:')}</span> <span class="rt-ask-pair"><code class="rt-ask-words">${esc(words)}</code> <button type="button" class="rt-ask-copy">Copy</button></span></p>`;
+  const set = (line, words) => {
+    const c = line && line.querySelector('.rt-ask-words');
+    if (!c || c.textContent === words) return;
+    c.textContent = words;
+    const b = line.querySelector('.rt-ask-copy'); if (b) b.textContent = 'Copy';
+  };
+  const mac = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || '');
+  document.addEventListener('click', async (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('.rt-ask-copy') : null;
+    if (!b) return;
+    const code = b.closest('.rt-ask').querySelector('.rt-ask-words');
+    try { await navigator.clipboard.writeText(code.textContent); b.textContent = 'Copied'; }
+    catch (err) { try { getSelection().selectAllChildren(code); } catch (x) {} b.textContent = mac ? 'Selected: press ⌘C' : 'Selected: press Ctrl+C'; }
+  });
+  return { html, set, say, bare };
+})();
+
+/* The one more download (the browser that opens for you): its line, how far it has got and Cancel, the same wherever a
+   window waits on it (signing in by hand, Try it yourself, Prototype's own window). retakeFetch.html(words, progress)
+   draws it; retakeFetch.update(el, progress) moves it on. Cancel stops the download cleanly (the server's
+   /api/browser/stop), and the line says it starts again next time; the page hears 'retake:fetch-stopped' on it. */
+window.retakeFetch = (function () {
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pct = (p) => (p ? Math.max(0, Math.min(99, Math.round(p.percent))) : 0);
+  const word = (p) => !p ? 'Starting' : p.placing ? 'Putting it in place' : `${pct(p)}%`;
+  const html = (words, progress) => `<div class="rt-fetch" role="status"><p class="rt-fetch-words">${esc(words)}</p>`
+    + `<div class="rt-fetch-row"><span class="rt-fetch-bar" aria-hidden="true"><i style="width:${progress && progress.placing ? 100 : pct(progress)}%"></i></span>`
+    + `<span class="rt-fetch-n">${esc(word(progress))}</span><button type="button" class="rt-fetch-stop">Cancel</button></div></div>`;
+  const update = (el, progress) => {
+    if (!el || el.dataset.stopped) return;
+    const i = el.querySelector('.rt-fetch-bar i'), n = el.querySelector('.rt-fetch-n');
+    if (i) i.style.width = (progress && progress.placing ? 100 : pct(progress)) + '%';
+    if (n && n.textContent !== word(progress)) n.textContent = word(progress);
+  };
+  document.addEventListener('click', async (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('.rt-fetch-stop') : null;
+    if (!b) return;
+    const el = b.closest('.rt-fetch'), host = el.closest('[data-file]');
+    b.disabled = true;
+    let said = 'Stopped. The download starts again the next time a window opens for you.';
+    try {
+      const r = await fetch('/api/browser/stop', { method: 'POST', headers: { 'content-type': 'application/json', 'x-retake-token': window.__retakeToken || '' }, body: '{}' });
+      const d = r.ok ? await r.json() : null;
+      if (d && d.said) said = d.said;
+    } catch (x) { /* the line still says it */ }
+    el.dataset.stopped = '1';
+    el.innerHTML = `<p class="rt-fetch-words">${esc(said)}</p>`;
+    // A page that redrew the line meanwhile still hears it, with the card it was on.
+    (el.isConnected ? el : document).dispatchEvent(new CustomEvent('retake:fetch-stopped', { bubbles: true, detail: { said, file: host ? host.dataset.file : null } }));
+  });
+  return { html, update };
+})();
+
+/** Retake's player, the one both areas play a video with (Watch the run, and Show's takes): the same
+    controls and the same look. On the video: a large play button in the middle while it is paused,
+    a click anywhere on it to play or pause, and whatever the page puts in it (Next).
+    Under the video, one quiet line: play/pause, the timeline with a mark for each step (its
+    number and name on hover; a click jumps there), the clock, then the page's extra (speed),
+    sound when the video has any (o.sound), and full screen. In full screen the line lies over the video's bottom edge.
+    box: holds the stage and the line. o.host: what goes full screen (default box). stage: the box around the video.
+    steps(): the marks, [{ t (ms), n, intent, result }].
+    o.toggle: what Play/Pause does. o.playing(): whether it is playing. o.extra: markup before full screen. */
+window.retakePlayer = function retakePlayer(box, stage, video, steps, o) {
+  o = o || {};
+  if (!document.getElementById('rp-style')) {
+    const st = document.createElement('style'); st.id = 'rp-style';
+    st.textContent = `
+.pl-big { position:absolute; left:50%; top:50%; width:64px; height:64px; margin:-32px 0 0 -32px; border-radius:50%; border:0; background:rgba(20,20,18,.55); color:#fff; display:grid; place-items:center; cursor:pointer; z-index:3; transition:opacity .15s, transform .12s var(--ease, cubic-bezier(.2,.8,.2,1)); }
+.pl-big svg { width:22px; height:22px; margin-left:4px; }
+.pl-big[hidden] { display:none; }
+.pl-big:active { transform:scale(.96); }
+.pl-ctrl { display:flex; align-items:center; gap:10px; margin-top:16px; font:var(--small, 13px)/1 var(--sans); color:var(--muted); }
+.pl-ctrl > * { flex:none; }
+.pl-ic { width:34px; height:34px; border:0; border-radius:8px; background:var(--soft); color:var(--ink); display:grid; place-items:center; cursor:pointer; padding:0; }
+.pl-ic svg { width:14px; height:14px; }
+.pl-ic:hover { background:color-mix(in srgb, var(--ink) 9%, var(--soft)); }
+.pl-track { position:relative; flex:1 1 auto; height:34px; cursor:pointer; touch-action:none; min-width:60px; }
+.pl-track .pl-bar, .pl-track .pl-done { position:absolute; left:0; top:15px; height:4px; border-radius:2px; }
+.pl-track .pl-bar { right:0; background:var(--line); }
+.pl-track .pl-done { background:var(--muted); }
+.pl-track .pl-mark { position:absolute; top:9px; width:12px; height:16px; margin-left:-6px; padding:0; border:0; background:none; cursor:pointer; }
+.pl-track .pl-mark::after { content:""; position:absolute; left:5px; top:0; width:2px; height:16px; border-radius:1px; background:var(--faint); transition:transform .12s var(--ease, cubic-bezier(.2,.8,.2,1)), background-color .16s ease; }
+.pl-track .pl-mark.fail::after { background:var(--fail); width:3px; left:4.5px; }
+.pl-track .pl-mark:hover::after { background:var(--amber); transform:scaleY(1.25); }
+.pl-track .pl-head { position:absolute; top:11px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:var(--ink); pointer-events:none; }
+.pl-tip { position:absolute; bottom:34px; transform:translateX(-50%); white-space:nowrap; max-width:60vw; overflow:hidden; text-overflow:ellipsis; background:var(--ink); color:var(--on-ink); padding:6px 8px; border-radius:6px; font-size:12px; pointer-events:none; z-index:5; }
+.pl-tip[hidden] { display:none; }
+.pl-clock { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.pl-ctrl select { height:34px; border:0; border-radius:8px; background:var(--soft); color:var(--ink); padding:0 8px; font:var(--small, 13px) var(--sans); cursor:pointer; }
+.pl-ic:focus-visible, .pl-big:focus-visible, .pl-ctrl select:focus-visible, .pl-mark:focus-visible { outline:2px solid var(--amber-ink); outline-offset:2px; }
+.pl-ctrl select:focus:not(:focus-visible), .pl-ctrl button:focus:not(:focus-visible) { outline:none; }
+@media (max-width: 600px) { .pl-ctrl { flex-wrap:wrap; } .pl-track { flex:1 1 100%; order:-1; } .pl-clock { margin-right:auto; } .pl-big { width:52px; height:52px; margin:-26px 0 0 -26px; } }
+/* Next, in the video: a quiet glass pill. At the end it names the next test and counts down. */
+.vnext { position:absolute; right:14px; bottom:14px; z-index:3; display:inline-flex; align-items:center; gap:8px; max-width:calc(100% - 28px); border:0; padding:9px 13px 9px 16px; border-radius:999px; background:rgba(22,23,19,.6); color:#fff; font:600 var(--small, 13px)/1.2 var(--sans); cursor:pointer;
+  -webkit-backdrop-filter:blur(12px) saturate(1.4); backdrop-filter:blur(12px) saturate(1.4); box-shadow:0 10px 26px -12px rgba(0,0,0,.6); transition:background-color .16s ease, transform .12s var(--ease, cubic-bezier(.2,.8,.2,1)); overflow:hidden; }
+.vnext:hover { background:rgba(22,23,19,.82); }
+.vnext svg { width:12px; height:12px; flex:none; }
+.vnext b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.vnext .vt { font-weight:400; opacity:.72; }
+.vnext.soon { animation:pop .2s var(--ease, cubic-bezier(.2,.8,.2,1)); }
+.vnext.soon::after { content:""; position:absolute; left:16px; right:14px; bottom:5px; height:2px; border-radius:1px; background:var(--amber); transform-origin:left; animation:count 2s linear forwards; }
+@keyframes count { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+.vnext:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+/* Full screen: the video fills it; the line lies over its bottom edge; the step playing now says its name above it. */
+.pl-fullhost:fullscreen { background:#000; }
+.pl-fullhost:fullscreen .screen { position:fixed; inset:0; width:100vw; height:100vh; aspect-ratio:auto; border-radius:0; outline:0; background:#000; z-index:10; }
+.pl-fullhost:fullscreen .screen video { background:#000; }
+.pl-fullhost:fullscreen .pl-ctrl { position:fixed; left:0; right:0; bottom:0; z-index:11; margin:0; padding:36px 16px 16px; background:linear-gradient(to top, rgba(14,14,12,.88), rgba(14,14,12,0)); color:rgba(255,255,255,.82); }
+.pl-fullhost:fullscreen .pl-ic, .pl-fullhost:fullscreen .pl-ctrl select { background:rgba(255,255,255,.14); color:#fff; }
+.pl-fullhost:fullscreen .pl-track .pl-bar { background:rgba(255,255,255,.3); }
+.pl-fullhost:fullscreen .pl-track .pl-done, .pl-fullhost:fullscreen .pl-track .pl-head { background:#fff; }
+.pl-fullhost:fullscreen .pl-track .pl-mark::after { background:#fff; }
+.pl-fullhost:fullscreen .vnext { bottom:84px; z-index:12; position:fixed; }
+.pl-now { display:none; position:absolute; left:16px; bottom:84px; max-width:calc(100% - 32px); padding:8px 12px; border-radius:8px; background:rgba(14,14,12,.82); color:#fff; font:500 15px/1.4 var(--sans); pointer-events:none; z-index:12; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pl-now:empty { visibility:hidden; }
+.pl-fullhost:fullscreen .pl-now { display:block; position:fixed; }
+/* While it plays in full screen, the controls step aside after a moment of stillness; a move brings them back. */
+.pl-fullhost.pl-idle .pl-ctrl, .pl-fullhost.pl-idle .pl-now, .pl-fullhost.pl-idle .vnext { opacity:0; pointer-events:none; }
+.pl-fullhost.pl-idle { cursor:none; }
+.pl-ctrl, .pl-now { transition:opacity .2s; }`;
+    document.head.append(st);
+  }
+  const playing = o.playing || (() => !video.paused);
+  const toggle = o.toggle || (() => { if (video.paused) video.play().catch(() => {}); else video.pause(); });
+  const icon = p => p
+    ? '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z" fill="currentColor"/></svg>'
+    : '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>';
+  const big = document.createElement('button');
+  big.type = 'button'; big.className = 'pl-big'; big.setAttribute('aria-label', 'Play'); big.innerHTML = icon(false);
+  const strip = document.createElement('div');
+  strip.className = 'pl-ctrl';
+  strip.innerHTML = `<button type="button" class="pl-ic pl-pp" aria-label="Play"></button><div class="pl-track"><div class="pl-bar"></div><div class="pl-done"></div><div class="pl-marks"></div><div class="pl-head"></div><div class="pl-tip" hidden></div></div><span class="pl-clock"></span>${o.extra || ''}${o.sound ? '<button type="button" class="pl-ic pl-snd" hidden></button>' : ''}<button type="button" class="pl-ic pl-fs" aria-label="Full screen"></button>`;
+  const now = document.createElement('div');
+  now.className = 'pl-now';
+  // What goes full screen: a box of the page's that outlives each test, so the run goes on in full screen.
+  const host = o.host || box;
+  host.classList.add('pl-fullhost');
+  stage.append(big, now);
+  box.append(strip);
+  const pp = strip.querySelector('.pl-pp'), track = strip.querySelector('.pl-track'), tip = strip.querySelector('.pl-tip'), fsb = strip.querySelector('.pl-fs'), clockEl = strip.querySelector('.pl-clock');
+  const clock = s => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  // Full screen: the icon, a double click on the video, or F; Esc leaves, as it always does.
+  const fsIcon = on => on
+    ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 1.5V6H1.5M10 1.5V6h4.5M6 14.5V10H1.5M10 14.5V10h4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 6V1.5H6M14.5 6V1.5H10M1.5 10v4.5H6M14.5 10v4.5H10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const isFull = () => (document.fullscreenElement || document.webkitFullscreenElement) === host;
+  const full = () => {
+    if (isFull()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    const go = host.requestFullscreen || host.webkitRequestFullscreen;
+    if (go) { const r = go.call(host); if (r && r.catch) r.catch(() => {}); }
+    else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();   // an iPhone: the video alone
+  };
+  let idle = 0;
+  const wake = () => { host.classList.remove('pl-idle'); clearTimeout(idle); if (isFull() && playing()) idle = setTimeout(() => host.classList.add('pl-idle'), 2500); };
+  const onFull = () => { if (!stage.isConnected) { document.removeEventListener('fullscreenchange', onFull); return; } fsb.innerHTML = fsIcon(isFull()); fsb.setAttribute('aria-label', isFull() ? 'Leave full screen' : 'Full screen'); wake(); };
+  document.addEventListener('fullscreenchange', onFull);
+  document.addEventListener('webkitfullscreenchange', onFull);
+  const onKey = e => {
+    if (!stage.isConnected) { document.removeEventListener('keydown', onKey); return; }
+    const t = e.target;
+    if ((e.key !== 'f' && e.key !== 'F') || e.metaKey || e.ctrlKey || e.altKey || (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable))) return;
+    e.preventDefault(); full();
+  };
+  document.addEventListener('keydown', onKey);
+  fsb.innerHTML = fsIcon(isFull()); fsb.setAttribute('aria-label', isFull() ? 'Leave full screen' : 'Full screen');
+  fsb.onclick = () => full();
+  // Sound, only on a video that has some (a narrated take): off and on, in one press. A silent one shows nothing.
+  const snd = strip.querySelector('.pl-snd');
+  if (snd) {
+    const sndIcon = off => off
+      ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h2.5L8 3v10L4.5 10H2z" fill="currentColor"/><path d="M11 6l4 4M15 6l-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>'
+      : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h2.5L8 3v10L4.5 10H2z" fill="currentColor"/><path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.3 6.3 0 0 1 0 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+    const heard = () => !!(video.mozHasAudio || (video.audioTracks && video.audioTracks.length) || video.webkitAudioDecodedByteCount > 0);
+    const drawSnd = () => { snd.hidden = !heard(); snd.innerHTML = sndIcon(video.muted); snd.setAttribute('aria-label', video.muted ? 'Sound on' : 'Sound off'); };
+    snd.onclick = () => { video.muted = !video.muted; drawSnd(); };
+    for (const ev of ['loadeddata', 'playing', 'timeupdate', 'volumechange', 'emptied']) video.addEventListener(ev, drawSnd);
+    drawSnd();
+  }
+  video.addEventListener('dblclick', () => full());
+  host.addEventListener('pointermove', wake);
+  const draw = () => {
+    const p = playing();
+    big.hidden = p;
+    pp.innerHTML = icon(p); pp.setAttribute('aria-label', p ? 'Pause' : 'Play');
+    if (video.duration) { const x = Math.min(100, video.currentTime / video.duration * 100) + '%'; strip.querySelector('.pl-done').style.width = x; strip.querySelector('.pl-head').style.left = x; }
+    const words = `${clock(video.currentTime)} / ${clock(video.duration)}`;
+    if (clockEl.textContent !== words) clockEl.textContent = words;
+    const ms = video.currentTime * 1000; let cur = null; for (const y of steps()) if (y.t <= ms + 1) cur = y;
+    const line = cur ? `${cur.n} · ${cur.intent || ''}` : '';
+    if (now.textContent !== line) now.textContent = line;
+    if (!p) { host.classList.remove('pl-idle'); clearTimeout(idle); } else if (isFull() && !idle) wake();
+  };
+  const marks = () => {
+    const d = video.duration; if (!d) return;
+    strip.querySelector('.pl-marks').innerHTML = steps().map(s => `<button type="button" class="pl-mark${s.result === 'fail' ? ' fail' : ''}" data-t="${s.t / 1000}" data-tip="${String(s.n).replace(/"/g, '')} · ${(s.intent || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" aria-label="Step ${s.n}" style="left:${Math.min(100, s.t / 1000 / d * 100)}%"></button>`).join('');
+  };
+  const seekTo = t => { video.currentTime = Math.max(0, Math.min(video.duration || t, t)); draw(); if (o.onSeek) o.onSeek(); };
+  // A mark jumps to its step; anywhere else on the timeline, to that moment.
+  track.addEventListener('pointerdown', e => {
+    const m = e.target.closest('.pl-mark');
+    if (m) { seekTo(Number(m.dataset.t)); return; }
+    if (!video.duration) return;
+    const at = ev => { const r = track.getBoundingClientRect(); seekTo(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * video.duration); };
+    at(e); track.setPointerCapture(e.pointerId);
+    const mv = ev => at(ev);
+    track.addEventListener('pointermove', mv);
+    track.addEventListener('pointerup', () => track.removeEventListener('pointermove', mv), { once: true });
+  });
+  // A mark pressed with the mouse does not keep the focus, so Space goes on playing and pausing.
+  track.addEventListener('click', e => { const m = e.target.closest('.pl-mark'); if (m && e.detail > 0) m.blur(); });
+  // A step's number and name over its mark, kept inside the line at either end.
+  track.addEventListener('mouseover', e => {
+    const m = e.target.closest('.pl-mark'); if (!m) return;
+    tip.textContent = m.dataset.tip; tip.hidden = false;
+    const half = tip.offsetWidth / 2, x = m.offsetLeft + m.offsetWidth / 2;
+    tip.style.left = Math.max(half, Math.min(track.clientWidth - half, x)) + 'px';
+  });
+  track.addEventListener('mouseout', e => { if (e.target.closest('.pl-mark')) tip.hidden = true; });
+  big.onclick = () => toggle();
+  pp.onclick = () => toggle();
+  video.onclick = () => toggle();
+  for (const ev of ['play', 'pause', 'timeupdate', 'seeked', 'durationchange']) video.addEventListener(ev, draw);
+  video.addEventListener('loadedmetadata', () => { marks(); draw(); });
+  if (video.readyState >= 1) marks();
+  draw();
+  return { draw, strip };
+};

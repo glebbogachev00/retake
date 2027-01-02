@@ -15,8 +15,10 @@ he used for real; the flaw it had (pasting the decisions back into chat) is what
 
 **Fast to confirm.** "Not to record thousands of videos or have that live image… a quick, enjoyable way of
 checking: okay, this is wrong, let's redo it." So the default picture is a still Retake takes itself; a video only
-where the change is motion a still can't show; an agent's page shows as a still with **Open it live**; every item
-is decidable in seconds, from the keyboard, and the next one comes straight after.
+where the change is motion a still can't show; an agent's page shows as a still with **Open it live** (on a question, a **Try them live** button comes first, before the choices); every item
+is decidable in seconds, from the keyboard, and the next one comes straight after. The one exception, agreed on
+1 Jan: each release, the 2–3 items that change a **flow** (something a person clicks through) carry a short
+recorded run of it after their stills, so he sees it working and decides in the same screen. No live watching.
 
 ---
 
@@ -34,7 +36,7 @@ check, under **See it**), and what fails goes back to the agent (`approvals`), n
    this computer or network, or one the person said is a Watch test space (`src/watch/spaces.ts`), the same rule as
    Vandal; anything else is refused before a browser opens, in one sentence. `scheme: "dark"` takes it with the
    Mac in dark (its caption says so, and it is kept apart from the light still of the same address). An HTML page the agent made is shown as
-   a still of it too, with **Open it live**; a video by its first frame, loaded only when played.
+   a still of it too, with **Open it live** (a question over a page opens with **Try them live**, then the choices, then the still); a video by its first frame, loaded only when played.
 2. **A stranger gets it (the first-time look).** After an item is added (never holding the agent up), its pictures,
    made small (about 1000 wide, at most four), go to a fresh model with no context, in one call, with one fixed
    question (`firstLookPrompt`): what is this screen, and what would a first-time person do here, in two short
@@ -59,7 +61,19 @@ check, under **See it**), and what fails goes back to the agent (`approvals`), n
    differs, the item says **Changes something you kept on 30 Dec.**, with what was kept ("What you kept, 30 Dec")
    beside the new one ("Now"), and the agent is told so in the tool's answer. The kept picture is copied into the
    item, so the page still serves only the item's own folder.
-5. **Your words are remembered.** When the person sends **Retake it** with a note, Retake appends it to the
+5. **A flow is shown working (a recorded run).** A piece of media can be a run,
+   `{ run: { url, steps, width?, height?, show? }, caption? }`: Retake opens the address (the same rule as a still),
+   does the steps with its own recorder (`src/record.ts`), so every click and every word typed shows the way Retake
+   always shows them, and makes an MP4 and its first frame, copied into the item as a video after its stills.
+   `steps` are a demo manifest's own (`{ "action": "click", "selector": "#save" }`, `type`, `select`, `waitFor`,
+   `scroll`, `keyboard`, `wait`; never `evaluate` or `stub`: a run shows what a person does to the app as it is).
+   `show` is a selector for where the change lands: at the end it gets Retake's green change outline, the same room
+   on every side, and the last frame holds 1.5 s. A run is at most 12 steps and 25 seconds, one per item, 1440 × 900
+   by default (390 × 844 for a phone, at twice the pixels). Its caption starts "Recorded run:". The arrow starts a short way off the first thing pressed and ends just beside the last, clear of what changed. A run that fails (a step
+   not found, the app not up, too long) is never added: the item is refused and the answer says which step failed
+   and why. Only for the 2–3 flows a release touches; everything else stays a still. The code:
+   `src/approve/run.ts`.
+6. **Your words are remembered.** When the person sends **Retake it** with a note, Retake appends it to the
    workspace's `taste.md` in its usual form: the date, what it was about (the title, its app or release), and their
    words whole, marked "(from Screening)". Agents that read taste memory see it. Nothing else here edits taste.md.
 
@@ -78,7 +92,8 @@ looked at it." Before a version ships, every line of its release note is screene
   newest by default): its title the line's plain name (the words before its colon when they name it, "Vandal", else
   its first clause), its `what` the line's first sentence, filed under the release. Each waits for its still: it is
   not shown to the person, and Watch does not count it, until the agent attaches one with `to_approve`, giving
-  `release` and the title as printed. Running it again adds only lines that are new.
+  `release` and the title as printed. The 2–3 lines that change a flow also get a `run` beside their still.
+  Running it again adds only lines that are new.
 - `to_approve` with `release` and a new title files a new item under that release.
 - `retake release status [version]` (default: the package's version) lists what is kept and what is left.
 - `npm publish`'s `prepublishOnly` runs `retake release status --gate` after the build: it refuses, in one plain
@@ -117,7 +132,7 @@ approve/
   (mp4, webm, mov), or an HTML page; a page folder is copied whole and its `file` is `<folder>/index.html`. `url`
   and `width`: a still Retake took of that address. `still`: a page's picture. `poster`: a video's first frame.
   At most 8.
-- `ask` (optional): `{ question, choices }`, 2–4 choices, when the person must pick between options.
+- `ask` (optional): `{ question, choices }`, 2–6 choices, when the person must pick between options. A round of versions offers every one of them, by the name it shows.
 - `project` (optional): the Watch project it belongs to. An item naming no project, or one this workspace does
   not have, shows on every project's screen, so nothing laid out is ever out of sight.
 - `release` (optional): the version it is screened for.
@@ -136,9 +151,10 @@ queue next time.
 ## The agent's tools
 
 - **`to_approve`** (MCP) / `retake screening add <item.json>` (CLI; `retake approve add` still works): add one
-  item. Media are `{ url, width }` for a still (the default), or paths on disk (in the file, relative to it). One
-  item per decision, each with at least one picture (Gleb, 31 Dec: "I'd prefer the visual for all of them"): a
-  still of where it now reads, a video only where it moves. Never for a question that blocks the agent right now:
+  item. Media are `{ url, width }` for a still (the default), `{ run: { url, steps, show } }` for a recorded run of
+  a flow a person clicks through (only the 2–3 a release touches), or paths on disk (in the file, relative to it).
+  One item per decision, each with at least one picture (Gleb, 31 Dec: "I'd prefer the visual for all of them"): a
+  still of where it now reads, a run where it is clicked through, a video by path only where it moves. Never for a question that blocks the agent right now:
   that is `ask`. Returns where the person will see it, and what the gate found so far (a change from what was kept;
   the first-time look is on its way).
 - **`approvals`** (MCP) / `retake screening decisions` (CLI): what the person sent since the agent last read
@@ -174,7 +190,7 @@ queue next time.
     "A first-time look: …", "Unclear to a first-time look. It read it as: …", "A first-time look is on its way…"
     (replaced in place when it is ready, nothing else moving), or "Not checked by a first-time look";
   - the media: pictures, which open full size; videos inline, muted, with controls, by their first frame until
-    played (one plays at a time); an HTML page as its still with **Open it live** (a sandboxed frame only when there
+    played (one plays at a time); an HTML page as its still with **Open it live**, or, on a question, **Try them live** above the choices (a sandboxed frame only when there
     is no still). On a laptop the first row of pictures is held to the room above the choices (never under about
     40% of the window's height), so the still is in view without scrolling at 1440;
   - a question's answers are each their own keep: **Keep: The whole day** (1), **Keep: Tomorrow's first

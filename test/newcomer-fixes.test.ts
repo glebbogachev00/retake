@@ -322,6 +322,20 @@ test("the window: the suggestions tick one to start with and say why; no tag on 
   await w.close();
 });
 
+test("the window: on a laptop the suggestions sit centred under their title, and Add comes straight after them, before the sign-in offer", { timeout: 60_000 }, async () => {
+  const w = await windowOn({ journeys: [] }, { extra: (p) => p === "/api/watch/suggest/s3" ? { id: "s3", host: "shop.test", phase: "ready", ai: null, aiSignIn: "claude-code", signIn: null, signedIn: false, projects: [], newProject: { name: "Shop" },
+    proposals: [{ title: "Sign in", checks: "Signs in", changes: "reads", ticked: true }, { title: "Check the rooms page", checks: "Rooms opens", changes: "reads", ticked: false }] } : undefined });
+  await w.pg.setViewportSize({ width: 1440, height: 900 });
+  await w.pg.goto("http://w.test/watch/add?job=s3");
+  await w.pg.waitForSelector("#aiown .rt-btn");
+  const mid = (sel: string) => w.pg.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2); });
+  assert.equal(await mid("ul.picks"), 720, "the list is centred on the page");
+  assert.equal(await mid(".add > .display"), 720);
+  const order = await w.pg.$$eval(".add > *", (els) => els.map((e) => e.id || e.className));
+  assert.ok(order.indexOf("aiown") > order.findIndex((c) => c === "btnrow"), `Add before the sign-in offer: ${order.join(", ")}`);
+  await w.close();
+});
+
 test("the window: with no AI set up there is no box to describe a test, and the waiting screen says how the suggestions are made", { timeout: 60_000 }, async () => {
   let n = 0;
   const w = await windowOn({ journeys: [] }, { extra: (p) => p === "/api/watch/suggest/s2" ? (n++ < 1 ? { id: "s2", host: "shop.test", phase: "exploring", pages: 3, choosing: false, ai: null }
@@ -434,7 +448,7 @@ test("the page you send: one outage is one problem in plain words, by the app's 
   const [down] = shownItems(pageOf(shareOf(one)));
   assert.equal(down.title, "a");
   assert.deepEqual([down.pictures.length, down.video], [0, null]);
-  assert.equal(down.steps[0].note, "The app wasn’t running, so the page couldn’t open.");
+  assert.equal(down.steps[0].note, "Nothing answered at shop.test. The app wasn’t running.");
 });
 
 test("the page you send: making it again replaces it at the same link, and says so", () => {
@@ -526,4 +540,36 @@ test("a blank white frame is never shown; a real error page the browser got is",
   const white = PNG; // one pixel, one colour
   fs.writeFileSync(path.join(dir, "white.png"), white);
   assert.equal(plainPicture(path.join(dir, "white.png")), true);
+});
+
+/* A stranger's first look (2 Jan) hit three words: "Opened /bookings" in a step, a "Local Qwen voice" card and a
+   "Checks" line on Show that did not say what it was. Each said the way a person says it, at its source. */
+test("a page is named as a person names it, the same in the footage, Watch the run and the fix page", async () => {
+  const { pageName, PAGE_NAME_JS } = await import("../src/watch/page-name.js");
+  const { placeWords } = await import("../src/watch/fix-share.js");
+  const { SAY_SCRIPT } = await import("../src/watch/page-scripts.js");
+  const cases: [string, string | undefined, string][] = [
+    ["http://a.test/bookings", undefined, "Bookings"], ["http://a.test/", undefined, "the home page"],
+    ["http://a.test/my-rooms/42", undefined, "My rooms"], ["http://a.test/rooms/3f2a9c1e-aaaa-bbbb", undefined, "Rooms"],
+    ["http://a.test/userSettings?tab=2", undefined, "User settings"], ["http://a.test/index.html", undefined, "the home page"],
+    ["https://www.b.test/help", "http://a.test/", "Help on b.test"], ["https://b.test/", "http://a.test/x", "b.test"],
+  ];
+  for (const [u, from, want] of cases) { assert.equal(pageName(u, from), want, u); assert.equal(placeWords(u, from), want); }
+  // Watch the run carries the rule word for word; the footage's script has it too.
+  const html = read("watch.html");
+  const inPage = /\/\* page-name \*\/([\s\S]*?)\/\* \/page-name \*\//.exec(html);
+  assert.ok(inPage, "watch.html carries pageName");
+  assert.equal(inPage![1], PAGE_NAME_JS, "watch.html's pageName is page-name.ts's, word for word");
+  assert.ok(SAY_SCRIPT.includes(PAGE_NAME_JS), "the footage says the same names");
+  assert.doesNotMatch(html, /'Opened ' \+ place\(a\.url, from\)[^;]*\/cart/);
+});
+
+test("no engine names or tool words on the voice cards or Show's checks line", () => {
+  const chat = read("chat.html");
+  assert.doesNotMatch(chat, /Qwen|Local and light|local, compact/);
+  assert.match(chat, /A voice that runs on your Mac/);
+  assert.match(chat, /<span class="rhead">Extra checks<\/span>/);
+  assert.match(chat, /Your coding agent runs these when you ask it to/);
+  const voice = fs.readFileSync(path.join(import.meta.dirname, "..", "src", "voice.ts"), "utf8");
+  assert.doesNotMatch(voice, /note: "Local \((Kokoro|Qwen3)\)/);
 });

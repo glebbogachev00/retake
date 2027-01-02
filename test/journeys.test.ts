@@ -12,7 +12,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import {
-  CHANGED_BLOCKS, compareSnapshots, decodePng, describeChange, encodePng, matchSteps, pictureDiff, textDiff, verdict,
+  CHANGED_BLOCKS, compareSnapshots, decodePng, describeChange, encodePng, looseKeyOf, matchSteps, pictureDiff, textDiff, valuesThatMoved, verdict,
   type Picture, type Snapshot,
 } from "../src/watch/compare.js";
 import {
@@ -91,6 +91,22 @@ test("steps are matched by what they do, so a step added in the middle changes o
   assert.deepEqual(compareSnapshots([snap(1, "A"), snap(2, "B")], [snap(1, "A")], () => null).map((c) => c.kinds), [["missing"]]);
 });
 
+test("a step whose name holds a value that changes by itself (an invoice number, an id, a date) is the same step", () => {
+  const before = [snap(1, "Open the invoices"), snap(2, "Create invoice INV-1043", { text: ["Invoice INV-1043 created", "Total $100.00"] }), snap(3, "Open INV-1043 of 2 Jan 2027, id a3f9-77c2"), snap(4, "Close")];
+  const after = [snap(1, "Open the invoices"), snap(2, "Create invoice INV-1044", { text: ["Invoice INV-1044 created", "Total $100.00"] }), snap(3, "Open INV-1044 of 3 Jan 2027, id b81e-0c4d"), snap(4, "Close")];
+  assert.deepEqual(matchSteps(before, after).pairs.map(([b, a]) => [b?.n, a?.n]), [[1, 1], [2, 2], [3, 3], [4, 4]]);
+  assert.deepEqual(compareSnapshots(before, after, () => null), [], "not new and missing, and the number on its own page moved with its name");
+  assert.deepEqual(valuesThatMoved("Create invoice INV-1043", "Create invoice INV-1044"), [["INV-1043", "INV-1044"]]);
+  assert.deepEqual(valuesThatMoved("Create invoice", "Delete invoice"), [], "other words: another step");
+  // Exact words first: two steps that differ only in a number keep their own partners.
+  const twice = matchSteps([snap(1, "Add item 1"), snap(2, "Add item 2")], [snap(1, "Add item 2"), snap(2, "Add item 1")]);
+  assert.deepEqual(twice.pairs.map(([b, a]) => [b?.intent, a?.intent]), [["Add item 2", "Add item 2"], ["Add item 1", "Add item 1"]]);
+  // A real change on that page is still one.
+  const real = compareSnapshots([snap(1, "Open INV-1043", { text: ["Invoice INV-1043", "Paid"] })], [snap(1, "Open INV-1044", { text: ["Invoice INV-1044", "Overdue"] })], () => null);
+  assert.deepEqual(real.map((c) => c.text), [{ added: ["Overdue"], removed: ["Paid"] }]);
+  assert.equal(looseKeyOf({ scenario: null, intent: "Open INV-1043" }), looseKeyOf({ scenario: null, intent: "Open INV-2001" }));
+});
+
 test("a step changes when its verdict, its text or its picture does", () => {
   const pic = new Map<string, Picture>([["a.png", blank(80, 80)], ["b.png", paint(blank(80, 80), 10, 10, 30, 30)]]);
   const load = (s: Snapshot) => (s.shot ? pic.get(s.shot) ?? null : null);
@@ -149,17 +165,21 @@ test("a missing sign-in says what broke and what to do, without the raw sentence
   const p = problemOf("no saved login for portal.example.com — run `retake login https://portal.example.com` once, with the test account's e-mail, password and authenticator key");
   assert.equal(p.broke, "There is no saved sign-in for portal.example.com.");
   assert.equal(p.signIn, "https://portal.example.com");
-  assert.equal(p.command, "retake login https://portal.example.com");
+  assert.equal(p.command, null, "the fix is the window's form, never a terminal line");
   assert.ok(p.todo && !p.todo.includes("`"));
+  // Today's wording, with the window's link.
+  const q = problemOf("No login saved for localhost:4871: save one in the Retake window (http://localhost:4311/watch/activity), then run this again.");
+  assert.equal(q.broke, "There is no saved sign-in for localhost:4871.");
+  assert.equal(q.signIn, "http://localhost:4871");
   assert.deepEqual(problemOf("The heading reads “Person not found”"), { broke: "The heading reads “Person not found”", todo: null, signIn: null, command: null });
 });
 
 test("a browser tool's own error reads in plain words, and anything unknown is kept as it is", () => {
-  assert.equal(problemOf("page.waitForSelector: Timeout 30000ms exceeded.").broke, "The page didn’t show what this step waits for within 30 seconds.");
-  assert.equal(problemOf("Page.waitForSelector: Timeout 30000ms exceeded.").broke, "The page didn’t show what this step waits for within 30 seconds.");
-  assert.equal(problemOf("locator.click: Timeout 5000ms exceeded.\nCall log: …").broke, "The page didn’t show what this step waits for within 5 seconds.");
+  assert.equal(problemOf("page.waitForSelector: Timeout 30000ms exceeded.").broke, "What this step waits for didn’t appear within 30 seconds.");
+  assert.equal(problemOf("Page.waitForSelector: Timeout 30000ms exceeded.").broke, "What this step waits for didn’t appear within 30 seconds.");
+  assert.equal(problemOf("locator.click: Timeout 5000ms exceeded.\nCall log: …").broke, "What this step waits for didn’t appear within 5 seconds.");
   assert.equal(problemOf("Timeout 1000ms exceeded.").broke, "This step didn’t finish within 1 second.");
-  assert.equal(problemOf("page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:43986/").broke, "The app wasn’t running, so the page couldn’t open.");
+  assert.equal(problemOf("page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:43986/").broke, "Nothing answered at 127.0.0.1:43986. The app wasn’t running.");
   assert.equal(problemOf("the journey took longer than 10 minutes").broke, "The whole test took longer than 10 minutes, so it was stopped.");
   for (const kept of ["Only 4 coming up: the new booking is missing.", "The button reads “Book” instead of “Reserve”"]) assert.equal(problemOf(kept).broke, kept);
 });
@@ -376,7 +396,7 @@ export default async function (page, w, { signIn }) {
   try {
     const none = await go();
     assert.equal(none.status, "failed");
-    assert.match(none.error ?? "", /no saved login for 127\.0\.0\.1:\d+ — run `retake login http:\/\/127\.0\.0\.1:\d+`/);
+    assert.match(none.error ?? "", /^No login saved for 127\.0\.0\.1:\d+: save one in the Retake window \(http:\/\/localhost:\d+\/watch\/activity\), then run this again\.$/);
     saveLogin(new URL(s.url).host, { user: "test@example.com", password: "pa55-word-xyz", totp: "JBSWY3DPEHPK3PXP" });
     const ok = await go();
     assert.equal(ok.status, "unchanged", ok.error ?? "");
