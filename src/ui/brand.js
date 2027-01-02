@@ -386,7 +386,7 @@ window.retakeFollow = (function () {
         const r = await fetch(`/api/agent/follow?kind=${encodeURIComponent(kind)}&since=${since(kind)}`, { headers: { 'x-retake-token': window.__retakeToken || '' } });
         if (r.ok) f = await r.json();
       } catch (e) { /* the window is restarting: the next look */ }
-      if (!f) continue;
+      if (!f || typeof f.state !== 'string') continue;   // an older window, or no answer: the line stays as it is
       for (const l of all) if (l.dataset.kind === kind && l.isConnected) paint(l, f);
     }
   }
