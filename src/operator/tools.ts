@@ -50,7 +50,7 @@ import { PKG_ROOT, VERSION, isDemoFile } from "../paths.js";
 import { maybeCheckLater, mcpVersionNote, versionAt } from "../update.js";
 import { healthLines, shellType, findDefinition } from "../update-health.js";
 import { readWindow } from "../ui/guard.js";
-import { DEFAULT_WINDOW, ensureWindow, openInBrowser, openSignInForm } from "../window-link.js";
+import { DEFAULT_WINDOW, ensureWindow, loginArea, openInBrowser, openSignInForm, signInPage } from "../window-link.js";
 import { about, mcpInstructions, AREAS, TOPICS } from "../guide.js";
 import { dropped, progressNow, said, startCall, withCall, wordsFor, demoTitle, humanName } from "../activity-log.js";
 
@@ -339,9 +339,10 @@ server.registerTool("login", {
   inputSchema: {
     url: z.string().describe("the app's URL — the same one the manifest records"),
     why: z.string().describe("one sentence the person will read: what the login is for, e.g. 'The dashboard demo starts behind the admin sign-in.'"),
+    for: z.enum(["watch", "demos"]).optional().describe("what waits on it: watch for a test, demos for a demo. The form opens on that area's page, and after Save the window shows its progress there. Default: Watch when the workspace has tests and no demo, else Show"),
   },
   annotations: RETAKE_WRITE,
-}, async ({ url, why }) => {
+}, async ({ url, why, for: asked }) => {
   let full: string;
   try { full = new URL(/^[a-z]+:\/\//i.test(url) ? url : `http://${url}`).href; } catch { return text(`"${url}" is not a URL — pass the app's address, e.g. http://localhost:3000`); }
   const site = siteOf(full);
@@ -375,7 +376,9 @@ server.registerTool("login", {
   let base = uiNow();
   let windowUp = base ? await fetch(`${base}/api/settings`, { headers: uiHeaders() }).then((r) => r.ok).catch(() => false) : false;
   if (!windowUp) { try { const w = await ensureWindow(ROOT); if (w) { base = w.url; windowUp = true; } } catch { /* said below */ } }
-  const link = `${base || DEFAULT_WINDOW}/demos`;   // the forms open in the Demos area
+  // The form opens where what waits on it shows its progress: Watch's page for a test, Show's for a demo.
+  const area = asked ?? loginArea(ROOT);
+  const link = `${base || DEFAULT_WINDOW}${signInPage(area)}`;
   if (windowUp) {
     const pending = await fetch(`${base}/api/logins/pending`, { headers: uiHeaders() }).then((r) => r.json()).catch(() => []) as { id: string; site: string }[];
     const req = pending.find((r) => r.site === site);
@@ -389,14 +392,14 @@ server.registerTool("login", {
       }
       const after = ready();
       if (after) return text(after);
-      return text(`Not yet — nothing is saved for ${site}. The form is still open in the Retake window. Tell them again, with the link: “Open ${link} — Retake is waiting for you to sign in to ${site}. Save a demo account's login there, or choose Sign in by hand. Tell me when it's done.” Then call login again.`);
+      return text(`Not yet — nothing is saved for ${site}. The form is still open in the Retake window. Tell them again, with the link: “Open ${link} — Retake is waiting for you to sign in to ${site}. Save a test account's login there, or choose Sign in by hand. Tell me when it's done.” Then call login again.`);
     }
     try {
-      const r = await fetch(`${base}/api/logins/request`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ url: full, why }) });
+      const r = await fetch(`${base}/api/logins/request`, { method: "POST", headers: uiHeaders(), body: JSON.stringify({ url: full, why, area }) });
       if (!r.ok) throw new Error(String(r.status));
       openInBrowser(link);
       await tell(`Waiting for you: sign in to ${site} — a form is open in the window.`);
-      return text(`A form is now open in the Retake window. Tell the person this, including the link: “Open ${link} — Retake needs to sign in to ${site}. Save a demo account's login there (it is kept in ${loginStoreWords()}, never sent to me), or choose Sign in by hand if it uses SSO or a code from your phone. Tell me when it's done.” When they say done, call login again with the same URL.`);
+      return text(`A form is now open in the Retake window. Tell the person this, including the link: “Open ${link} — Retake needs to sign in to ${site}. Save a test account's login there (it is kept in ${loginStoreWords()}, never sent to me), or choose Sign in by hand if it uses SSO or a code from your phone. Tell me when it's done.” When they say done, call login again with the same URL.`);
     } catch { /* fall through to the terminal route */ }
   }
   return text(`The Retake window could not be started here. Start it yourself with \`retake ui\` (it keeps running on its own), then call login again with the same URL: the form opens there. Never ask the person to type a password anywhere else.`);

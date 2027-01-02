@@ -2162,7 +2162,7 @@ function askLogin(r) {
   const label = 'display:block;margin:10px 0 4px;font-size:12.5px;letter-spacing:.04em;color:var(--muted)';
   const primary = 'background:var(--ink);border-color:var(--ink);color:var(--on-ink)';
   // What is happening and what to do next, whatever the agent said: the page is behind a sign-in; a test account, once.
-  const whyLine = `${(r.why || `The page this demo records is behind a sign-in.`).trim().replace(/([^.!?])$/, '$1.')} Give Retake a test account for it once, and it signs in by itself every time it records.`;
+  const whyLine = `${(r.why || `The page Retake opens is behind a sign-in.`).trim().replace(/([^.!?])$/, '$1.')} Give Retake a test account for it once, and it signs in by itself every time it records.`;
   // Where it is kept, in words: the Keychain by its name, a file never by its path.
   const kept = !r.store ? 'this computer' : /[\/\\]/.test(r.store) ? 'a file on this computer that only you can read' : r.store;
   const veil = document.createElement('div');
@@ -2179,7 +2179,7 @@ function askLogin(r) {
         <label style="${label}" for="loginTotp">Authenticator key (the setup key, not a six-digit code)</label>
         <input id="loginTotp" type="password" autocomplete="off" style="${field}" />
       </div>
-      <p style="font-size:12.5px;color:var(--muted);margin:12px 0 0">Saved in ${esc(kept)}, for every demo of this site. Never sent to the agent or anywhere else. Use a demo account: the result is a video.</p>
+      <p style="font-size:12.5px;color:var(--muted);margin:12px 0 0">Saved in ${esc(kept)}, for every test and demo of this site. Never sent to the agent or anywhere else. Use a test account.</p>
       <div class="row" style="margin-top:16px">
         <button class="btn" type="button" data-no>Not now</button>
         <button class="btn" type="submit" style="${primary}">Save login</button>
@@ -2198,6 +2198,8 @@ function askLogin(r) {
   const $q = (sel) => veil.querySelector(sel);
   const say = (t) => { $q('h3').textContent = t; };
   const close = () => { veil.remove(); loginOpen.delete(r.id); };
+  // Saved for an agent: the window shows what waits on it. A test's progress is on Watch's page; a demo's is here.
+  const saved = () => { close(); if (r.asker === 'window') return; if (r.area === 'watch') location.href = '/watch?saved=1'; else showSaved(); };
   $q('[data-no]').onclick = close;
   $q('[data-code]').onclick = () => { $q('#loginCode').hidden = false; $q('[data-code-wrap]').remove(); $q('#loginTotp').focus(); };
   $q('[data-hand]').onclick = async () => {
@@ -2231,18 +2233,36 @@ function askLogin(r) {
     $q('#loginHand').hidden = true; $q('#loginForm').hidden = false; $q('[data-why]').hidden = false; $q('[data-why]').textContent = whyLine; say(`Sign in to ${r.site}`);
   };
   $q('[data-keep]').onclick = async () => {
-    try { await api(`/api/logins/${r.id}/keep`, { method: 'POST', body: '{}' }); close(); }
+    try { await api(`/api/logins/${r.id}/keep`, { method: 'POST', body: '{}' }); saved(); }
     catch (err) { say(err.message); }
   };
   $q('#loginForm').onsubmit = async (e) => {
     e.preventDefault();
     const user = $q('#loginUser').value, password = $q('#loginPass').value, totp = $q('#loginTotp').value;
     if (!user.trim() || !password) { (user.trim() ? $q('#loginPass') : $q('#loginUser')).focus(); return; }
-    try { await api(`/api/logins/${r.id}/save`, { method: 'POST', body: JSON.stringify({ user, password, totp }) }); close(); }
+    try { await api(`/api/logins/${r.id}/save`, { method: 'POST', body: JSON.stringify({ user, password, totp }) }); saved(); }
     catch (err) { say('Could not save: ' + err.message); }
   };
   document.body.appendChild(veil);
   setTimeout(() => $q('#loginUser')?.focus(), 40);
+}
+
+// A sign-in just saved for a demo: the recording's own panel says what comes next until the run reports in
+// (two minutes at most), never a blank page.
+let savedUntil = 0;
+function showSaved() {
+  savedUntil = Date.now() + 120_000;
+  const box = $('live');
+  box.classList.add('show'); box.style.display = 'block';
+  $('liveDot').className = 'spin';
+  $('liveWho').textContent = 'Saved.';
+  $('liveWhat').textContent = 'Your agent starts the recording now…';
+  $('liveProg').style.display = 'none';
+  $('liveLines').textContent = '';
+  setTimeout(() => {
+    if (Date.now() < savedUntil || liveFromDisk || (lastActivity && lastActivity.active)) return;
+    savedUntil = 0; box.classList.remove('show'); box.style.display = 'none';
+  }, 120_000);
 }
 
 // ---- the live feed: an agent working shows up here as it works -------------
@@ -2446,6 +2466,7 @@ setInterval(pollRunning, 2000);
   const es = new EventSource('/api/activity/stream?t=' + encodeURIComponent(window.__retakeToken || ''));
   const apply = (a) => {
     if (!a || (!a.active && !a.lines?.length)) return;
+    if (!a.active && Date.now() < savedUntil) return;   // the line for a sign-in just saved stays until work starts
     $('live').classList.add('show');
     // 'spin' has to survive: this line used to replace it wholesale, so the
     // spinner existed in the markup and never once appeared.
@@ -2480,6 +2501,8 @@ api('/api/watch/where').then(() => {
   const p = window.retakeProject ? window.retakeProject.get() : null;
   api('/api/watch/journeys' + (p ? '?project=' + encodeURIComponent(p) : '')).then((J) => { if (J && J.projects && J.projects.length && window.retakeProject) window.retakeProject.draw(J.projects, J.project, () => { location.href = '/watch'; }, { always: true }); }).catch(() => {});
 }).catch(() => {});
+// Signed in on Watch's page for a demo (?saved=1): here is where its recording shows.
+if (new URLSearchParams(location.search).get('saved')) { history.replaceState(null, '', location.pathname); showSaved(); }
 (async () => { settings = await api('/api/settings').catch(() => null); await drawDemos(); await newest(); watchActivity(); setInterval(drawDemos, 30000); })();
 </script>
 </body>

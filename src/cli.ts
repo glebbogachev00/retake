@@ -61,6 +61,7 @@ import { captureMatchesTake, notePreviewCapture, notePreviewRender, readPreviewR
 import { SENTENCE, organise, withAliases } from "./areas.js";
 import { firstRun, frontDoorLine, openBrowser } from "./first-run.js";
 import { atStart } from "./update.js";
+import { startPort } from "./window-link.js";
 
 // The manifest may reference ${VARS}; load .env before any command reads one.
 // (`describe` and the UI used to do this individually, so a plain `run` from
@@ -94,8 +95,8 @@ program.parseAsync = async (argv?: readonly string[], o?: Parameters<typeof pars
       cli: entry("cli"),
       browser: { present: () => !!browserPart("shell"), install: (l) => installChromium(l, "shell") },
       say,
-      // The window's usual port is 4310; RETAKE_PORT starts the search elsewhere.
-      port: Number(process.env.RETAKE_PORT) || undefined,
+      // The window's usual port is 4310; RETAKE_PORT starts the search elsewhere (as for every window Retake starts).
+      port: startPort(),
     });
     return program;
   }
@@ -1058,7 +1059,7 @@ program
 
 program
   .command("login")
-  .description("save a site's demo login once — kept on this computer — so every demo of that site signs in by itself")
+  .description("save a site's test login once — kept on this computer — so every test and demo of that site signs in by itself")
   .argument("<url>", "the app, e.g. https://app.example.com or localhost:3000")
   .option("--by-hand", "sign in yourself in a real window instead (codes, SSO, captcha) and keep that session")
   .option("--forget", "remove the saved login for this site")
@@ -1077,7 +1078,8 @@ program
       if (!o.as && hasLogin(site)) { say(`✓ a login is saved for ${site}. Every demo of it signs in with ${loginNames(site).join(", ")} inside auth.setup (secret: true).`); return; }
       const { noLoginLine, openSignInForm } = await import("./window-link.js");
       const root = path.resolve((process.env.RETAKE_ROOT || process.cwd()).replace(/^~/, os.homedir()));
-      const f = await openSignInForm(root, full, { area: fs.existsSync(path.join(root, "watch")) && !fs.existsSync(path.join(root, "demos")) ? "watch" : "demos" });
+      // Show's page or Watch's, by what the workspace has (a workspace with tests and no demo: Watch's).
+      const f = await openSignInForm(root, full);
       if (o.wait === undefined) {
         say(noLoginLine(site, f.link));
         say(`(This is not a terminal, so nothing is read here: ${f.opened ? "the form is open in the Retake window" : "start the window with `retake ui`"}. Give the person that link. \`retake login ${full}${o.as ? ` --as ${o.as}` : ""} --wait\` waits until it is saved. A person at a terminal can run \`retake login ${full}\` there instead.)`);
@@ -1108,7 +1110,7 @@ program
       say(`✓ session kept → ${path.relative(process.cwd(), kept)}. Demos of ${site} start signed in with auth.storageState: ${path.relative(process.cwd(), kept)}`);
       process.exit(0);
     }
-    say(`Saving a login for ${site} in ${loginStoreWords()}. It is never sent anywhere and never shown to an agent. Use a demo account: the result is a video.`);
+    say(`Saving a login for ${site} in ${loginStoreWords()}. It is never sent anywhere and never shown to an agent. Use a test account.`);
     const user = await promptLine("Username or email: ", false);
     const password = await promptLine("Password (hidden): ", true);
     const totp = await promptLine("Authenticator key, if it asks for a code (Enter to skip, hidden): ", true);
@@ -1415,12 +1417,12 @@ program
 program
   .command("ui")
   .description("the Retake window: started once per workspace, kept running on its own, reused when it is already open")
-  .option("-p, --port <port>", "port (default 4310, or the next free one)")
+  .option("-p, --port <port>", "port (default 4310, or RETAKE_PORT when set, or the next free one)")
   .option("--detach", "start it on its own and return: it keeps running after this shell ends (the default when this is not a terminal, as under an agent)")
   .option("--foreground", "run it here, attached, until Ctrl-C")
   .option("--stop", "close this workspace's window")
   .action(async (opts: { port?: string; detach?: boolean; foreground?: boolean; stop?: boolean }) => {
-    const { ensureWindow, portFree, stopWindow, windowAnswers, DEFAULT_PORT } = await import("./window-link.js");
+    const { ensureWindow, portFree, startPort, stopWindow, windowAnswers } = await import("./window-link.js");
     const { readWindow } = await import("./ui/guard.js");
     const root = path.resolve((process.env.RETAKE_ROOT || process.cwd()).replace(/^~/, os.homedir()));
     if (opts.stop) { say(stopWindow(root) ? "✓ the Retake window for this workspace is closed" : "no Retake window is running for this workspace"); return; }
@@ -1437,14 +1439,15 @@ program
     // every link it gave stops working. So there it starts on its own, unless told to stay.
     const detach = !opts.foreground && (opts.detach || (!process.stdout.isTTY && !process.env.NODE_TEST_CONTEXT));
     if (detach) {
-      const w = await ensureWindow(root, { port: asked ?? DEFAULT_PORT, strictPort: asked !== undefined });
+      const w = await ensureWindow(root, { port: asked ?? startPort(), strictPort: asked !== undefined });
       if (!w) throw new Error("the window is not started from a test run");
       say(`retake ui → ${w.url}`);
       say(`  Watch ${w.url}/watch · Show ${w.url}/demos. It keeps running on its own; \`retake ui --stop\` closes it.`);
       return;
     }
-    let port = asked ?? DEFAULT_PORT;
-    if (asked === undefined) { while (port < DEFAULT_PORT + 10 && !(await portFree(port))) port++; }
+    const from = startPort();
+    let port = asked ?? from;
+    if (asked === undefined) { while (port < from + 10 && !(await portFree(port))) port++; }
     const { serve } = await import("./ui/server.js");
     serve(port);
   });

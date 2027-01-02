@@ -502,10 +502,12 @@ type SecretRequest = { id: string; names: string[]; why: string; filled: boolean
 /** A demo needs to be signed in to a site. Answered once per site: a saved
     login (Keychain), or a session kept after signing in by hand. */
 /** A sign-in asked for. `asker` is who asked: the window itself (a form the person opened), or an
-    agent, which is waiting on the person — Watch's "Needs you", and the one Mac notification. */
-type LoginRequest = { id: string; url: string; site: string; why: string; filled: false | "login" | "session"; at: number; asker: "agent" | "window" };
+    agent, which is waiting on the person — Watch's "Needs you", and the one Mac notification. `area` is what
+    waits on it, a test (watch) or a demo (demos), when the asker said: after Save the window goes where its
+    progress shows. */
+type LoginRequest = { id: string; url: string; site: string; why: string; filled: false | "login" | "session"; at: number; asker: "agent" | "window"; area?: "watch" | "demos" };
 const loginRequests = new Map<string, LoginRequest>();
-const openLoginRequests = () => [...loginRequests.values()].filter((r) => !r.filled).map(({ id, url, site, why, at, asker }) => ({ id, url, site, why, at, asker, store: loginStoreWords() }));
+const openLoginRequests = () => [...loginRequests.values()].filter((r) => !r.filled).map(({ id, url, site, why, at, asker, area }) => ({ id, url, site, why, at, asker, ...(area ? { area } : {}), store: loginStoreWords() }));
 /** "Needs you" reaches the person even with the window behind others: one notification per ask.
     Never from a test run, nor with RETAKE_NO_NOTIFY set. */
 function notifyNeedsYou(site: string): void {
@@ -1126,13 +1128,13 @@ export function serve(port: number) {
 
       // ---------- logins: one per site, saved in the Keychain or kept as a session ----------
       if (p === "/api/logins/request" && req.method === "POST") {
-        const b = JSON.parse(await readBody(req)) as { url?: string; why?: string; asker?: string };
+        const b = JSON.parse(await readBody(req)) as { url?: string; why?: string; asker?: string; area?: string };
         let url: URL;
         try { url = new URL(String(b.url ?? "")); if (!/^https?:$/.test(url.protocol)) throw new Error(); } catch { return json(res, 400, { error: "url must be an http(s) address" }); }
         const site = siteOf(url.href);
         const dup = [...loginRequests.values()].find((x) => !x.filled && x.site === site);
         if (dup) return json(res, 200, { id: dup.id });
-        const r: LoginRequest = { id: "l" + Date.now().toString(36), url: url.href, site, why: String(b.why ?? "").slice(0, 300), filled: false, at: Date.now(), asker: b.asker === "window" ? "window" : "agent" };
+        const r: LoginRequest = { id: "l" + Date.now().toString(36), url: url.href, site, why: String(b.why ?? "").slice(0, 300), filled: false, at: Date.now(), asker: b.asker === "window" ? "window" : "agent", ...(b.area === "watch" || b.area === "demos" ? { area: b.area } : {}) };
         loginRequests.set(r.id, r);
         if (r.asker === "agent") notifyNeedsYou(site);
         for (const w of activityWatchers) w({ type: "login", data: openLoginRequests().find((x) => x.id === r.id) });
