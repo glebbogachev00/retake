@@ -28,3 +28,11 @@
 .screening-points li:before{content:"0" counter(pt);grid-row:1/3;font:9px/1 var(--mono);color:var(--accent-ink);padding-top:6px}
 .screening-points strong{font-size:16px;font-weight:550;letter-spacing:-.25px;line-height:1.35}
 .screening-points span{font-size:12px;line-height:1.6;color:var(--muted);margin-top:4px}
+/* Guides, one quiet link where each is looked for: beside How Watch works, under the rerun feature, under the prompt box. */
+.watch-links{display:flex;gap:22px;flex-wrap:wrap}
+.watch-meta a{font-size:10px;color:var(--accent-ink)}
+.watch-meta a:hover,.feature-link:hover,.setup-guide-link:hover{text-decoration:underline}
+.feature-link{display:inline-block;font-size:10px;color:var(--accent-ink);margin-top:2px}
+.setup-guide-link{display:block;grid-column:2;justify-self:start;font-size:11px;color:var(--accent-ink);margin-top:14px}
+@media(max-width:760px){.setup-guide-link{grid-column:1}.feature-link{grid-column:2}}
+@media(min-width:761px){.connect-layout{row-gap:0}.setup-guide-link{margin-top:16px}}

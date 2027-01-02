@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keep your product demo up to date when your app changes | Retake</title>
+<meta name="description" content="Your product demo is a short step file in your project. When the interface changes, your coding agent runs the same file again and the video is new. A real before-and-after, and how to set it up.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Retake">
+<meta property="og:title" content="Keep your product demo up to date when your app changes | Retake">
+<meta property="og:description" content="The app changed. The step file didn’t. The video is new.">
+<meta property="og:url" content="https://www.useretake.app/guides/keep-your-demo-up-to-date">
+<meta property="og:image" content="https://www.useretake.app/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Keep your product demo up to date when your app changes | Retake">
+<meta name="twitter:description" content="The app changed. The step file didn’t. The video is new.">
+<meta name="twitter:image" content="https://www.useretake.app/og.png">
+<link rel="canonical" href="https://www.useretake.app/guides/keep-your-demo-up-to-date">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/landing.css">
+<link rel="stylesheet" href="/split.css">
+<link rel="stylesheet" href="/guides/guides.css">
+<script src="/guides/guides.js" defer></script>
+<!-- Visits to this website, counted by Vercel Web Analytics: no cookies, nothing from the Retake app or CLI. Loaded only where the site is served over https, so a local preview asks nothing. -->
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};if(location.protocol==='https:'&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)){var va=document.createElement('script');va.defer=true;va.src='/_vercel/insights/script.js';document.head.appendChild(va)}</script>
+</head>
+<body class="split-layout guide-page">
+<a class="skip" href="#main">Skip to content</a>
+<header class="header wrap">
+  <a class="brand logo" href="/" aria-label="Retake home" data-logo="point"><span class="lg lg-point"><svg class="mark" viewBox="0 0 48 48" width="29" height="29" aria-hidden="true" focusable="false"><g class="c tl"><rect x="3" y="3" width="15" height="6"/><rect x="3" y="3" width="6" height="15"/></g><g class="c tr"><rect x="30" y="3" width="15" height="6"/><rect x="39" y="3" width="6" height="15"/></g><g class="c bl"><rect x="3" y="39" width="15" height="6"/><rect x="3" y="30" width="6" height="15"/></g><g class="c br"><rect x="30" y="39" width="15" height="6"/><rect x="39" y="30" width="6" height="15"/></g><rect class="pt" x="18" y="18" width="12" height="12"/></svg><span class="lg-word">Retake</span></span></a>
+  <nav class="g-links" aria-label="Main navigation"><a href="/guides/">Guides</a><a href="/docs/">Docs <span aria-hidden="true">↗</span></a></nav>
+</header>
+<main id="main">
+  <section class="g-hero wrap" aria-labelledby="page-title">
+    <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> Guide · Retake Show</p>
+    <h1 id="page-title">Keep your product demo up to date when your app changes.</h1>
+    <p class="lede">Your demo is a short step file in your project. When the interface changes, your agent runs the same file again and the video is new. Nobody records it again by hand.</p>
+  </section>
+
+  <section class="g-sec wrap" aria-labelledby="pair-title">
+    <div class="section-marker"><span>01 / Before and after</span></div>
+    <div class="g-col">
+      <h2 id="pair-title">The app changed. The step file didn’t.</h2>
+      <p>Two takes of Ledgerly, a small invoicing app we test with. Between them, <strong>Mark as paid</strong> moved up beside the status, and <strong>Record payment</strong> became <strong>Add payment</strong>. Then the same step file ran again.</p>
+    </div>
+    <div class="g-wide">
+      <div class="g-pair" data-pair>
+        <figure class="g-take">
+          <div class="player-top"><span class="player-dots" aria-hidden="true"><i></i><i></i><i></i></span><b>Before the change</b><span class="video-format">1280 × 720</span></div>
+          <div class="video-stage"><video controls playsinline muted preload="metadata" width="1280" height="720" poster="/media/guide-demo-before.jpg" aria-label="Before the change: Ledgerly, recorded with Retake. A $1200 invoice for Northwind Bakery, a $450 payment with Record payment, then Mark as paid from the row of buttons under the form."><source src="/media/guide-demo-before.mp4" type="video/mp4"></video></div>
+          <figcaption><span>Mark as paid sits under the form</span><span class="caption-muted">14 sec · Silent</span></figcaption>
+        </figure>
+        <figure class="g-take">
+          <div class="player-top"><span class="player-dots" aria-hidden="true"><i></i><i></i><i></i></span><b>After: the same step file, run again</b><span class="video-format">1280 × 720</span></div>
+          <div class="video-stage"><video controls playsinline muted preload="metadata" width="1280" height="720" poster="/media/guide-demo-after.jpg" aria-label="After the change, the same step file run again: the same invoice and payment, now with Add payment, and Mark as paid pressed in its new place beside the status."><source src="/media/guide-demo-after.mp4" type="video/mp4"></video></div>
+          <figcaption><span>Mark as paid now sits beside the status</span><span class="caption-muted">14 sec · Silent</span></figcaption>
+        </figure>
+      </div>
+      <div class="g-play"><button class="button quiet" id="play-both" type="button"><span class="play-triangle" aria-hidden="true"></span><span>Play both</span></button></div>
+    </div>
+    <div class="g-col">
+      <div class="g-plate" role="group" aria-label="The rerun, in numbers">
+        <div class="g-plate-band"><span>The rerun</span><span>Retake 0.24.2 · 2 Jan 2027</span></div>
+        <dl>
+          <div><dt>App changes</dt><dd>2<small>one button moved, one renamed</small></dd></div>
+          <div><dt>Step file changes</dt><dd class="amber">0 lines<small>the same file, run again</small></dd></div>
+          <div><dt>Steps</dt><dd>18 of 18<small>passed in both takes</small></dd></div>
+          <div><dt>Recorded by hand</dt><dd>0<small>both takes by Retake</small></dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="g-sec wrap" aria-labelledby="file-title">
+    <div class="section-marker"><span>02 / Why it still works</span></div>
+    <div class="g-col">
+      <h2 id="file-title">Steps find a button by what it is, not where it sits.</h2>
+      <p>The demo lives in your project as <code>demos/ledgerly-invoice-flow.yaml</code>. Claude Code wrote this one while testing Retake on Ledgerly. These are the lines that press the two buttons that changed:</p>
+      <div class="g-file">
+        <div class="mini-filebar"><span class="file-dot" aria-hidden="true"></span>demos/ledgerly-invoice-flow.yaml<span>lines 68–88</span></div>
+<pre style="counter-reset: ln 67" aria-label="Lines 68 to 88 of the step file"><span><span class="t">  - <b class="k">action</b>: scene</span></span><span><span class="t">    <b class="k">label</b>: record-payment</span></span><span><span class="t">    <b class="k">caption</b>: Record a partial payment</span></span><span><span class="t">  - <b class="k">action</b>: type</span></span><span><span class="t">    <b class="k">selector</b>: <i class="s">"#payamount"</i></span></span><span><span class="t">    <b class="k">text</b>: <i class="s">"450"</i></span></span><span><span class="t">  - <b class="k">action</b>: click</span></span><span><span class="t">    <b class="k">selector</b>: <i class="s">"#pay button[type=submit]"</i></span></span><span><span class="t"><i class="c">  # `#payments` is present either way (it is the "No payments yet." paragraph</i></span></span><span><span class="t"><i class="c">  # when empty), so wait for an actual payment row instead.</i></span></span><span><span class="t">  - <b class="k">action</b>: waitFor</span></span><span><span class="t">    <b class="k">selector</b>: <i class="s">"#payments tbody tr"</i></span></span><span><span class="t"></span></span><span><span class="t">  - <b class="k">action</b>: scene</span></span><span><span class="t">    <b class="k">label</b>: mark-paid</span></span><span><span class="t">    <b class="k">caption</b>: Mark the invoice as paid</span></span><span><span class="t">  - <b class="k">action</b>: click</span></span><span><span class="t">    <b class="k">selector</b>: <i class="s">"#markpaid"</i></span></span><span><span class="t"><i class="c">  # The status pill is always there; `.Paid` is the durable proof it settled.</i></span></span><span><span class="t">  - <b class="k">action</b>: waitFor</span></span><span><span class="t">    <b class="k">selector</b>: <i class="s">"#status.Paid"</i></span></span></pre>
+      </div>
+      <p class="g-note">Captions are written but switched off for this demo, so the takes are silent and plain.</p>
+    </div>
+    <div class="g-col">
+      <p class="g-text"><code>#markpaid</code> names the button, so it is found wherever the button moves. <code>#pay button[type=submit]</code> is the form’s button, whatever its label says. Each step waits for the result, such as a payment row or the Paid status, rather than for a fixed time.</p>
+      <p class="g-text">When a step can’t find what it needs, for example because an id was removed or the flow gained a step, the dry run names that step and keeps a picture of the page at that moment. Your agent changes those lines and dry-runs again before it records.</p>
+    </div>
+  </section>
+
+  <section class="g-sec wrap" aria-labelledby="pw-title">
+    <div class="section-marker"><span>03 / For Playwright users</span></div>
+    <div class="g-col">
+      <h2 id="pw-title">Walkthrough videos from Playwright steps.</h2>
+      <p>The step file is Playwright underneath. Each step is one browser action, such as click, type, waitFor or scroll, and each selector is a Playwright selector, so ids, CSS and <code>button:has-text('Add payment')</code> all work. Your agent writes the file and reruns it. Retake drives Chromium through Playwright, draws the cursor, and renders an MP4, with a still of every scene and a log of each step.</p>
+      <div class="g-file">
+        <div class="mini-filebar"><span class="file-dot" aria-hidden="true"></span>demos/ledgerly-invoice-flow.yaml<span>lines 53–66</span></div>
+<pre style="counter-reset: ln 52" aria-label="Lines 53 to 66 of the step file"><span><span class="t">  - <b class="k">action</b>: click</span></span><span><span class="t">    <b class="k">selector</b>: <i class="s">"#new"</i></span></span><span><span class="t">  - <b class="k">action</b>: waitFor</span></span><span><span class="t">    <b class="k">selector</b>: <i class="s">"#customer"</i></span></span><span><span class="t">  - <b class="k">action</b>: type</span></span><span><span class="t">    <b class="k">selector</b>: <i class="s">"#customer"</i></span></span><span><span class="t">    <b class="k">text</b>: Northwind Bakery</span></span><span><span class="t">  - <b class="k">action</b>: type</span></span><span><span class="t">    <b class="k">selector</b>: <i class="s">"#amount"</i></span></span><span><span class="t">    <b class="k">text</b>: <i class="s">"1200"</i></span></span><span><span class="t">  - <b class="k">action</b>: click</span></span><span><span class="t">    <b class="k">selector</b>: <i class="s">"button.primary"</i></span></span><span><span class="t">  - <b class="k">action</b>: waitFor</span></span><span><span class="t">    <b class="k">selector</b>: <i class="s">"#outstanding"</i></span></span></pre>
+      </div>
+      <p class="g-note">Already have a Playwright test of the flow? Ask your agent to write the step file from it. To test a flow rather than film it, a Watch test is a plain Playwright script: see <a class="g-link" href="/guides/test-a-web-app-with-an-ai-agent/">Test a web app with an AI agent</a>.</p>
+    </div>
+  </section>
+
+  <section class="g-sec wrap" aria-labelledby="limits-title">
+    <div class="section-marker"><span>04 / What it can’t do yet</span></div>
+    <div class="g-col">
+      <h2 id="limits-title">Honest limits.</h2>
+      <ul class="g-limits">
+        <li><div><strong>No voice-over unless you ask for one.</strong><span>Every take starts silent. Narration is added only after you have watched the take and asked for it.</span></div></li>
+        <li><div><strong>Web apps and Mac apps only.</strong><span>It records one browser tab, or one Mac app’s window after a one-time setup. It doesn’t record phone apps or your whole desktop.</span></div></li>
+        <li><div><strong>Your app on this computer, with a test account.</strong><span>Run it on a local app or a test copy, with made-up data. A login is a test account you save once in the Retake window, never your own.</span></div></li>
+        <li><div><strong>It doesn’t fix a flow that changed.</strong><span>A moved or renamed button is fine. A new step, or a button that lost its id, means your agent updates those lines first.</span></div></li>
+        <li><div><strong>Practice records can show.</strong><span>A flow that creates records leaves the dry run’s records in the app. If your test copy can be reset, the agent resets it before the take; if not, it tells you.</span></div></li>
+        <li><div><strong>The first run downloads a browser.</strong><span>About 100 MB, once. After that, a rerun of this demo took about a minute.</span></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="g-sec g-try wrap" id="try" aria-labelledby="try-title">
+    <div class="section-marker"><span>05 / Do it yourself</span></div>
+    <div class="g-col">
+      <h2 id="try-title">Set it up once. Rerun it whenever the UI changes.</h2>
+      <p>Open your app’s project in your coding agent and paste this. It sets up Retake, picks your app’s main flow, dry-runs it, records a silent preview and gives you the local link. The step file stays in your project.</p>
+      <div class="setup-shell">
+        <div class="setup-top"><p class="setup-label">Paste this into your coding agent</p><button class="copy-button" id="copy-setup" type="button"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="6" y="6" width="10" height="11" rx="2"/><path d="M12 6V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg><span>Copy</span></button></div>
+        <div id="setup-panel"><pre id="setup-code">Set up Retake in this project with npm (https://github.com/glebbogachev00/retake says how) and open its local UI. Tell me in two lines what it can do here: test a flow while I watch, or record a demo video. If I haven’t said which one or my app’s address, find them in this project and ask only what you can’t find. If my app has a login, say so first and I’ll save a test account in the Retake window. For a test, suggest the flows to check and let me pick. For a video, pick the app’s main flow unless I named one, dry-run it, record a silent preview, and show me the video and local review link. Wait for my review before making corrections or adding narration. If your sandbox blocks the network or this computer’s ports, ask me once to allow them. Keep secrets out of chat. Do not commit or deploy anything.</pre><p class="setup-hint">When Claude Code asks to run retake, choose “Yes, and don’t ask again”. The first preview is a starting point: watch it and tell your agent what to change.</p></div>
+        <p class="copy-status" id="copy-status" role="status" aria-live="polite" data-copied="Copied. Paste it into your coding agent, in your app’s project. Next time the interface changes, ask it to run the demo again."></p>
+      </div>
+      <div class="g-ask"><p class="g-text">Next time the interface changes, ask your agent:</p><code>The UI changed. Run demos/ledgerly-invoice-flow.yaml again and show me the new video.</code></div>
+    </div>
+  </section>
+</main>
+<footer class="footer wrap"><a class="brand" href="/"><img src="/mark.svg" width="23" height="23" alt=""><span>Retake</span></a><span>Built by <a href="https://x.com/Peaceful_HN">Gleb</a>. Used for real recordings.</span><div><a href="/guides/">Guides</a><a href="/docs/">Docs ↗</a><a href="https://github.com/glebbogachev00/retake">GitHub ↗</a><a href="https://github.com/glebbogachev00/retake/issues">Report a bug ↗</a><a href="https://github.com/glebbogachev00/retake/blob/main/LICENSE">MIT license</a></div></footer>
+</body>
+</html>
