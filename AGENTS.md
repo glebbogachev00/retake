@@ -11,7 +11,7 @@ Retake records an app in a real browser, on your own computer: testing you can w
 - **North Star**: a demo the person loves, copied for story and pacing only. First: `look_reference` with `like` (its name); then write the new demo that way.
 - **Release review**: before a version ships, each line of its release note becomes a Screening item. First: `retake release review` (run it yourself); then `to_approve` with `release`.
 
-Also asked about: getting started, health check, the window, sign-in, the first download, the cursor, sharing, your data, price, updates, uninstalling. Ask your agent, or call `about` with a topic (`retake about <topic>`).
+Also asked about: getting started, health check, guides, the window, sign-in, the first download, the cursor, sharing, your data, price, updates, uninstalling. Ask your agent, or call `about` with a topic (`retake about <topic>`).
 
 Rules for every agent:
 - Watch and Vandal: the app on this computer, or a test copy the person named; tests that change data only where they said it is a test space.

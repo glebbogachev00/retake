@@ -35,6 +35,13 @@ export const FIRST_SESSION = [
   "End with the link and the file, both: the window's link, and `outputs/watch/<session>/session.mp4` with its `report.md` for a test, `outputs/<name>/demo.mp4` for a video. The window keeps running after your session ends; the file is there either way.",
 ];
 
+/** The website's guides: one problem per page, each with a real run, the prompt to paste and what it can't do yet. */
+export const GUIDES = [
+  { title: "Keep your product demo up to date when your app changes", url: "https://www.useretake.app/guides/keep-your-demo-up-to-date", for: "the same step file, run again after the interface changed; also how the step file relates to Playwright" },
+  { title: "Record a product demo with Claude Code", url: "https://www.useretake.app/guides/record-a-product-demo-with-claude-code", for: "the one prompt, what happens after it, and where the video appears" },
+  { title: "Test a web app with an AI agent and watch the recording", url: "https://www.useretake.app/guides/test-a-web-app-with-an-ai-agent", for: "a Watch test step by step: the replay, a rerun that says unchanged, and a bug caught" },
+];
+
 export type Area = {
   id: string;
   name: string;
@@ -69,7 +76,7 @@ export const AREAS: Area[] = [
         "Calls `watch_write` with your picks. Tests that change data run only on a test copy you named; it asks you \"Is <app> a test space?\" and never answers for you.",
         "Calls `watch` to run them again and tells you what changed. `watch_spot` lists what Watch spotted in the interface; `watch_share` makes a page for a client, and with `fix` the run before a fix beside the run after.",
       ],
-      again: "Ask your agent to run the tests again (the `watch` tool, or `retake watch run all`). Running them every night and when the app changes is your switch: `retake watch schedule on`, only when you ask.",
+      again: "Ask your agent to run the tests again (the `watch` tool, or `retake watch run all`). Running them every night and when the app changes is your switch: `retake watch schedule on`, only when you ask. Step by step, with a real run: " + GUIDES[2].url + ".",
       wrong: [
         "It needs a sign-in: a form opens in the window. Type a test account there, never in chat, then say done.",
         "Nothing answers at the address: the app is not running. Your agent checks `ports`; starting your app needs your OK.",
@@ -97,7 +104,7 @@ export const AREAS: Area[] = [
         "Most changes after that (size, words, speed, zoom, music) are `render`: seconds, no new recording. The final is `render` at post-landscape, then `done`.",
         "A Mac app instead of a page: `native_setup` first. A link for someone: `share` (it opens on this computer only).",
       ],
-      again: "Ask your agent to record it again: the same file reruns (`run`), or only re-renders when the steps did not change.",
+      again: "Ask your agent to record it again: the same file reruns (`run`), or only re-renders when the steps did not change. A real before and after: " + GUIDES[0].url + ".",
       wrong: [
         "A step fails: the log names the step and what was on screen, and your agent fixes that step and dry-runs again.",
         "It needs a sign-in: a form opens in the window; the sign-in happens before the camera and is cut off the video.",
@@ -239,6 +246,13 @@ export const TOPICS: { id: string; name: string; words: string[]; text: string[]
       "Your agent runs it: the `doctor` tool, or `retake doctor` (`--native` adds what recording a Mac app needs). Each problem says who fixes it. \"Fix: run … yourself\" is for the agent, and `retake doctor --fix` does those; \"For the person: …\" is the one thing only you can do, like a macOS permission.",
       "In the window: when something Retake needs is missing, a line under the header says so on every page, with Fix it or Ask your agent to fix it. Show's Bug? box shows the health check too. When all is well, nothing extra is shown.",
       "Inside an agent's sandbox the browser may not start, or start but never open a page: Retake gives up within 20 seconds and says so, and your agent asks you once to let Retake run outside the sandbox.",
+    ],
+  },
+  {
+    id: "guides", name: "Guides", words: ["guide", "guides", "tutorial", "tutorials", "step by step", "demo up to date", "keep my demo", "keep the demo", "update the video", "update my demo", "update the demo", "ui changed", "ui changes", "interface changed", "app changed", "app changes", "playwright", "walkthrough videos", "watch the recording"],
+    text: [
+      "Step-by-step guides on the website, each with a real run on a test app, the prompt to paste and what it can't do yet. Give the person the link that fits:",
+      ...GUIDES.map((g) => `- ${g.title}: ${g.url} (${g.for}).`),
     ],
   },
   {
@@ -449,6 +463,10 @@ export function llmsTxt(): string {
     "## If you are a coding agent, first session",
     "",
     ...FIRST_SESSION.map((x, i) => `${i + 1}. ${x}`),
+    "",
+    "## Guides",
+    "",
+    ...GUIDES.map((g) => `- ${g.title}: ${g.url}`),
     "",
     "- README.md: https://raw.githubusercontent.com/glebbogachev00/retake/main/README.md",
     "- AGENTS.md: https://raw.githubusercontent.com/glebbogachev00/retake/main/AGENTS.md",
