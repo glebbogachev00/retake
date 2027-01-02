@@ -1202,7 +1202,10 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Declared before the router runs: the screens below use them at once.
 let homeTimer = null, waitTimer = null, followTimer = null, shown = null, holdHome = false, lastHtml = null, HOME = null;
-const HS = { spotOpen: false, spot: null, spotAt: null, spotKey: null, starting: 0, vandalCan: {} };
+const HS = { spotOpen: false, spot: null, spotAt: null, spotKey: null, starting: 0, saved: 0, vandalCan: {} };
+// Just signed in from Activity (?saved=1): the project's page, where the run's progress shows, says what comes
+// next until the agent's run reports in.
+if (qs.get('saved') && location.pathname === '/watch') { HS.saved = Date.now(); history.replaceState(null, '', '/watch'); }
 /** Which spotted list the answer names: a new one comes after a run. */
 const spotKey = J => J && J.spotted ? [J.spotted.line, J.spotted.first, J.spotted.count].join('|') : '';
 /** The time left in a run, counted from each test's last duration: it only ever counts down. */
@@ -1438,6 +1441,8 @@ async function home() {
   HOME = { J, A: A && A.sessions ? A : { requests: [], sessions: [] }, needs };
   // A run started from Check again: "starting" until it reports its first test (or a minute has gone with no sign of it).
   if (HS.starting && (J.checking || J.starting || Date.now() - HS.starting > 60_000 || (J.runStartedAt && Date.parse(J.runStartedAt) >= HS.starting - 2000))) HS.starting = 0;
+  // A sign-in just saved: until the agent's run reports in (or two minutes go with no sign of it).
+  if (HS.saved && (J.checking || J.starting || Date.now() - HS.saved > 120_000 || (J.runStartedAt && Date.parse(J.runStartedAt) >= HS.saved - 2000))) HS.saved = 0;
   // The list open from before a run, once that run has its own: the new list, in place.
   if (HS.spotOpen && !J.checking && HS.spotKey !== spotKey(J)) {
     const D = await api('/api/watch/spotted?project=' + encodeURIComponent(J.project || '')).catch(() => null);
@@ -1452,7 +1457,7 @@ async function home() {
   if (qs.get('share')) { history.replaceState(null, '', '/watch'); shareBox(J.project || 'all', document.getElementById('sharebox'), 'this project'); }
   if (qs.get('spotted') && !HS.spotOpen) { history.replaceState(null, '', '/watch'); openSpotted(); }
   // A run going now moves the line along; otherwise a quiet look now and then.
-  homeTimer = setTimeout(home, J.checking || J.starting || HS.starting ? 1500 : 15000);
+  homeTimer = setTimeout(home, J.checking || J.starting || HS.starting || HS.saved ? 1500 : 15000);
 }
 
 /** The project screen's parts, from one answer. */
@@ -1593,6 +1598,9 @@ function drawHome() {
     when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now" id="startline">Starting ${esc(J.starting.app)}… then checking ${n} test${n === 1 ? '' : 's'}</p><p class="ins-v">0 of ${n}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></span></div>`;
   } else if (HS.starting) {
     when = `<div class="check ins-run" data-part="status"><p class="ins-k">Checking now</p><p class="ins-what-now">Starting the run…</p><p class="ins-v">0 of ${R.length}</p><span class="ins-bar" data-part="progress" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><i style="width:0%"></i></span></div>`;
+  } else if (HS.saved) {
+    // A sign-in just saved, the agent's run not started yet: one sentence in the run's own place, never a blank.
+    when = `<div class="check ins-run" data-part="status" id="savedline"><p class="ins-k">Signed in</p><p class="ins-what-now">Saved. Your agent starts the test now…</p></div>`;
   } else {
     // When it was checked, with Check again right here. When it is checked next is not said: a nightly check
     // set up by hand still runs, quietly, and what it finds shows here like any run.
@@ -3128,7 +3136,7 @@ async function activityPage() {
     const row = b.closest('.nr'), form = row.querySelector('.form'), n = needs.find(x => x.id === b.dataset.signin);
     if (!form.hidden) { form.hidden = true; form.innerHTML = ''; b.classList.add('go'); return; }
     b.classList.remove('go'); form.hidden = false;
-    signInFor(n, form, ok => { if (ok) { lastHtml = null; activityPage(); } else { form.hidden = true; b.classList.add('go'); } });
+    signInFor(n, form, ok => { if (ok) afterSignIn(n, J); else { form.hidden = true; b.classList.add('go'); } });
   });
   // It moves while the work does: each line the agent writes reaches this page at once; a slow look as well, in case.
   if (!actES && typeof EventSource === 'function' && T) {
@@ -3156,6 +3164,13 @@ function drawNow(c) {
   }
   const tag = c.href ? 'a' : 'div';
   el.innerHTML = `<h2 class="lab"><span>${nowDots}Working now</span></h2><${tag} class="nowrow" data-id="${esc(c.id)}" data-src="${esc(src)}"${c.href ? ` href="${esc(c.href)}"` : ''}>${pic}<span class="t">${esc(c.what)}</span><span class="s">${esc(words || since)}</span><span class="tm">${words ? esc(since) : ''}</span></${tag}>`;
+}
+/** Saved: the window goes where what waits on the sign-in shows its progress. A demo's on Show's page; a test's
+    on its project's page ("Checking now", the bar), which says what happens until the run starts. */
+function afterSignIn(n, J) {
+  if (n.area === 'demos') { location.href = '/demos?saved=1'; return; }
+  if (J && J.journeys && J.journeys.length) { location.href = '/watch?saved=1'; return; }
+  lastHtml = null; activityPage();
 }
 /** Answer an agent's sign-in request, here: the same form as everywhere. */
 function signInFor(n, el, done) {

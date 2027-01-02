@@ -137,6 +137,11 @@ test("the window asks per site, saves to the store, and never sends a value back
     assert.equal(again.id, id, "one form per site, however often it is asked");
     const pending = await (await fetch(base + "/api/logins/pending", { headers: { "x-retake-token": token } })).json() as { site: string; store: string }[];
     assert.deepEqual(pending.map((p) => p.site), ["localhost:4888"]);
+    // What waits on a sign-in (a test, a demo) goes with it, so the page that answers it can go where its progress shows.
+    await post("/api/logins/request", { url: "http://localhost:4889/", why: "A test signs in first.", area: "watch" });
+    await post("/api/logins/request", { url: "http://localhost:4890/", why: "z", area: "elsewhere" });
+    const withArea = await (await fetch(base + "/api/logins/pending", { headers: { "x-retake-token": token } })).json() as { site: string; area?: string }[];
+    assert.deepEqual(withArea.map((p) => [p.site, p.area ?? null]), [["localhost:4888", null], ["localhost:4889", "watch"], ["localhost:4890", null]]);
 
     assert.equal((await post(`/api/logins/${id}/save`, { user: "demo", password: "" })).status, 400, "both fields, or nothing");
     const saved = await post(`/api/logins/${id}/save`, { user: "demo", password: "window-secret-pw" });

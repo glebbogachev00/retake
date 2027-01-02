@@ -326,6 +326,31 @@ test("signing in by hand waits on the one more download: how far it is, and Canc
   assert.deepEqual(errs.filter((e) => !/500 \(Internal Server Error\)/.test(e)), []);
 });
 
+test("the sign-in form's words fit a test and a demo; after Save, the window shows what waits on it: a demo's line here, a test's on Watch's page", async () => {
+  const { errs } = await visit(1440, async (p) => {
+    await p.route("**/api/logins/lshow/save", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) }));
+    await p.evaluate(`askLogin({ id: "lshow", site: "larkspur.test", url: "https://larkspur.test/", why: "The demo “Book a room” starts behind the sign-in. Use a test account.", asker: "agent", area: "demos" })`);
+    // The form puts the cursor in its first field a moment after it opens: typed before that, the password lands there.
+    await p.waitForFunction(() => document.activeElement?.id === "loginUser");
+    const words = await p.locator("#loginForm").innerText();
+    assert.match(words, /for every test and demo of this site\. Never sent to the agent or anywhere else\. Use a test account\./);
+    assert.doesNotMatch(words, /demo account|the result is a video/, "nothing that assumes Show");
+    await p.fill("#loginUser", "tester@larkspur.test");
+    await p.fill("#loginPass", "pw");
+    await p.locator("#loginForm button[type=submit]").click();
+    await p.locator("#live").waitFor({ state: "visible" });
+    assert.deepEqual([await p.textContent("#liveWho"), await p.textContent("#liveWhat")], ["Saved.", "Your agent starts the recording now…"], "never a blank page while the agent starts");
+    // A test's sign-in answered here: its progress is on Watch's page, so the window goes there.
+    await p.route("**/api/logins/lwatch/save", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) }));
+    await p.evaluate(`askLogin({ id: "lwatch", site: "fernleaf.test", url: "https://fernleaf.test/", why: "The test “Pay” signs in first. Use a test account.", asker: "agent", area: "watch" })`);
+    await p.waitForFunction(() => document.activeElement?.id === "loginUser");
+    await p.fill("#loginUser", "tester@fernleaf.test");
+    await p.fill("#loginPass", "pw");
+    await Promise.all([p.waitForURL(/\/watch(\?|$)/), p.locator("#loginForm button[type=submit]").click()]);
+  });
+  assert.deepEqual(errs, []);
+});
+
 test("take API exposes fast-path state and render-only artifacts advance its stamp", async () => {
   const headers = { "x-retake-token": token };
   const before = await fetch(`http://127.0.0.1:${PORT}/api/take/example`, { headers }).then((r) => r.json()) as { preview: { captureCount: number; renderCount: number }; stamp: number };
