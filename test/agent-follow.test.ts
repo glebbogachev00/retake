@@ -173,6 +173,7 @@ for (const width of [1440, 390]) for (const dark of [false, true]) {
       assert.ok(v.off < 2, `centred in the column (${v.off}px off)`);
       assert.ok(v.mark >= 80, `the mark is large enough to see it close (${v.mark}px)`);
       assert.equal(await w.pg.$eval(".ob-card > .rt-follow", (b) => b === b.parentElement!.firstElementChild), true, "the card's own place, not under it");
+      assert.deepEqual(await w.pg.$eval(".ob-card", (c) => { const s = getComputedStyle(c); return [s.borderTopColor, s.backgroundColor, s.boxShadow]; }), ["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)", "none"], "on the bare page, as Watch's: the card gives up its frame");
       await shot(w.pg, `${tag}-1-waiting`);
       // The agent's first thing: the brackets lock in, once.
       const backWaiting = v.backTop;
@@ -183,12 +184,15 @@ for (const width of [1440, 390]) for (const dark of [false, true]) {
       assert.equal(v.backTop, backWaiting, "nothing under the mark moves while the brackets close");
       assert.ok(v.lock, "the focus lock plays");
       assert.equal(await w.pg.$eval(".rt-follow .rt-follow-mark .c", (c) => getComputedStyle(c).animationDuration), "0.5s", "slow enough to be seen");
+      // The headline cross-fades, calmly: the words before fade out where they stood as the new ones come in.
+      assert.deepEqual(await w.pg.$eval(".rt-follow-say", (h) => [h.classList.contains("swap"), (h as HTMLElement).dataset.was, getComputedStyle(h).animationDuration, getComputedStyle(h, "::before").content]),
+        [true, "Waiting for your agent", "0.15s", '"Waiting for your agent"']);
       // Recording, step 3 of 9.
       const c = startCall({ out, root, tool: "run", words: wordsFor("run", { name: "book-a-room" }, ctx)! });
       c.progress({ step: 3, total: 9 });
       await w.pg.waitForFunction(() => /Recording/.test((document.querySelector(".rt-follow") as HTMLElement | null)?.innerText ?? ""), null, { timeout: 5000 });
       v = await view(w.pg, FORM);
-      assert.match(v.text, /^Your agent is on it Recording 03 \/ 09 00:\d\d Or do it yourself$/);
+      assert.match(v.text, /^Your agent is on it Recording · step 3 of 9 00:\d\d Or do it yourself$/, "the count says what it counts");
       assert.deepEqual([v.stage, v.form, v.mains], [true, false, []], "the agent's work is the one thing on screen");
       assert.ok(await w.pg.$eval(".rt-follow-bar", (b) => !(b as HTMLElement).hidden && (b.firstChild as HTMLElement).style.width === "33%"), "the bar: 3 of 9");
       assert.ok(await w.pg.$eval("body", (b) => b.classList.contains("following")), "the live box above does not say it twice");
@@ -215,8 +219,7 @@ for (const width of [1440, 390]) for (const dark of [false, true]) {
       w.clock.ahead = STOPPED_AFTER_MS + 5000;
       await is("stopped");
       v = await view(w.pg, FORM);
-      assert.match(v.text, /^Your agent stopped \S.* Do it yourself$/);
-      assert.doesNotMatch(v.text, /net::|page\.goto/);
+      assert.equal(v.text, "Your agent stopped Your app didn’t answer. It wasn’t running. Do it yourself", "said by the app, never its address");
       assert.deepEqual([v.stage, v.form, v.mains, v.quiet], [true, false, ["Do it yourself"], []], "one button");
       await shot(w.pg, `${tag}-4-stopped`);
       // Done: one button to the video.
@@ -282,8 +285,7 @@ for (const width of [1440, 390]) for (const dark of [false, true]) test(`Watch's
     w.clock.ahead = STOPPED_AFTER_MS + 5000;
     await is("stopped");
     v = await view(w.pg, FORM);
-    assert.match(v.text, /^Your agent stopped \S.* Do it yourself$/);
-    assert.doesNotMatch(v.text, /net::|page\.goto/);
+    assert.equal(v.text, "Your agent stopped Your app didn’t answer. It wasn’t running. Do it yourself", "said by the app, never its address");
     assert.deepEqual([v.form, v.mains, v.quiet], [false, ["Do it yourself"], []]);
     await shot(w.pg, `${tag}-4-stopped`);
     w.clock.ahead = 0;
@@ -311,6 +313,7 @@ test("Or do it yourself brings the card back, ready to type in, with the agent's
     await w.pg.waitForFunction(() => document.querySelector(".rt-follow")?.getAttribute("data-state") === "working", null, { timeout: 5000 });
     // Reduced motion: the lock is simply there.
     assert.equal(await w.pg.$eval(".rt-follow .rt-follow-mark .c", (c) => getComputedStyle(c).animationName), "none");
+    assert.deepEqual(await w.pg.$eval(".rt-follow-say", (h) => [getComputedStyle(h).animationName, getComputedStyle(h, "::before").content]), ["none", "none"], "the headline simply changes");
     await w.pg.click(".rt-follow-back");
     let v = await view(w.pg, FORM);
     assert.deepEqual([v.form, v.stage, v.state], [true, false, "working"], "the form is back; the agent's work is the small line");

@@ -391,11 +391,18 @@ nav.subnav, .rt-tabs:not([hidden]) { position:relative; }
 @keyframes rt-follow-lock { from { transform:var(--to); opacity:.4; } to { transform:none; opacity:1; } }
 @keyframes rt-follow-land { from { transform:scale(.2); opacity:0; } to { transform:none; opacity:1; } }
 .rt-follow-body { min-width:0; }
-.rt-follow-say { margin:0; color:var(--ink); font:600 15px/1.45 var(--sans); text-wrap:pretty; }
-.rt-follow[data-state="waiting"] .rt-follow-say { color:var(--muted); font-weight:400; font-size:13px; line-height:1.6; }
+.rt-follow-say { --say:var(--ink); position:relative; margin:0; color:var(--say); font:600 15px/1.45 var(--sans); text-wrap:pretty; }
+.rt-follow[data-state="waiting"] .rt-follow-say { --say:var(--muted); font-weight:400; font-size:13px; line-height:1.6; }
+/* The headline's cross-fade: the words before (data-was) fade out where they stood as the new ones fade in. */
+.rt-follow-say.swap { animation:rt-say-in .15s ease-out both; }
+.rt-follow-say.swap::before { content:attr(data-was); position:absolute; inset:0; pointer-events:none; animation:rt-say-out .15s ease-out both; }
+@keyframes rt-say-in { from { color:transparent; } to { color:var(--say); } }
+@keyframes rt-say-out { from { color:var(--say); } to { color:transparent; } }
 .rt-follow-sub { margin:0; }
 .rt-follow-stage { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; margin:3px 0 0; color:var(--muted); font:500 12px/1.6 var(--mono); letter-spacing:.02em; font-variant-numeric:tabular-nums; }
 .rt-follow-stage .n { color:var(--ink); }
+/* "Recording · step 3 of 9": the dot sits close to both; the clock keeps its room. */
+.rt-follow-stage .d { margin:0 -8px; }
 .rt-follow-bar { display:block; position:relative; width:min(240px, 100%); height:3px; margin-top:8px; border-radius:2px; background:var(--line-dark); overflow:hidden; }
 .rt-follow-bar i { position:absolute; left:0; top:0; bottom:0; border-radius:2px; background:var(--ink); transition:width .6s ease; }
 .rt-follow-err { margin:3px 0 0; color:var(--ink); font:400 13px/1.6 var(--sans); text-wrap:pretty; }
@@ -404,6 +411,9 @@ nav.subnav, .rt-tabs:not([hidden]) { position:relative; }
 /* The stage: the card's place, the one thing on screen. The mark is large and has room round it; the lock is slow
    enough to be seen (the brackets close over ~half a second, then the point lands), and calm. */
 .rt-following > .rt-follow-off { display:none !important; }
+/* One look on every page: the agent's work stands on the bare page, as Watch's does. A card it takes the place of
+   (Show's new demo, Vandal's start, Prototype's) gives up its frame while it does, keeping its room. */
+.rt-following { background:transparent !important; border-color:transparent !important; box-shadow:none !important; }
 .rt-follow.stage { flex-direction:column; align-items:center; gap:0; width:100%; max-width:none; margin:0; padding:clamp(36px, 8vh, 76px) 0 clamp(32px, 7vh, 64px); text-align:center; }
 .rt-follow.stage .rt-follow-mark { --open:7px; width:104px; height:104px; margin:0 0 30px; }
 /* One height for waiting and working, so nothing under the mark moves while the brackets close: the quiet line sits
@@ -412,7 +422,7 @@ nav.subnav, .rt-tabs:not([hidden]) { position:relative; }
 .rt-follow-gap { display:none; }
 .rt-follow.stage .rt-follow-gap { display:block; flex:1 0 26px; }
 .rt-follow.stage .rt-follow-back { margin-top:0; }
-.rt-follow.stage .rt-follow-say, .rt-follow.stage[data-state="waiting"] .rt-follow-say { color:var(--ink); font:600 26px/1.2 var(--sans); letter-spacing:-.025em; text-wrap:balance; }
+.rt-follow.stage .rt-follow-say, .rt-follow.stage[data-state="waiting"] .rt-follow-say { --say:var(--ink); align-self:stretch; font:600 26px/1.2 var(--sans); letter-spacing:-.025em; text-wrap:balance; }
 .rt-follow.stage .rt-follow-sub { margin:10px 0 0; color:var(--muted); font:400 15px/1.55 var(--sans); text-wrap:balance; }
 .rt-follow.stage .rt-follow-words { margin:16px 0 0; text-align:center; }
 .rt-follow.stage .rt-follow-stage { justify-content:center; margin-top:12px; font-size:12.5px; }
@@ -430,6 +440,8 @@ nav.subnav, .rt-tabs:not([hidden]) { position:relative; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rt-follow-mark, .rt-follow-mark .c, .rt-follow-bar i { transition:none; }
+  .rt-follow-say.swap { animation:none; }
+  .rt-follow-say.swap::before { content:none; animation:none; }
   .rt-follow[data-state="waiting"] .rt-follow-mark .a { animation:none; opacity:.6; }
   .rt-follow.lock .rt-follow-mark .c, .rt-follow.lock .rt-follow-mark .a, .rt-follow.stage.lock .rt-follow-mark .c, .rt-follow.stage.lock .rt-follow-mark .a { animation:none; }
 }

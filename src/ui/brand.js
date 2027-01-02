@@ -348,7 +348,7 @@ window.retakeFollow = (function () {
     b.setAttribute('role', 'status');
     b.innerHTML = MARK + '<div class="rt-follow-body"><p class="rt-follow-say"></p><p class="rt-follow-sub" hidden></p>'
       + '<p class="rt-ask rt-follow-words" hidden><span class="rt-ask-pair"><code class="rt-ask-words"></code> <button type="button" class="rt-ask-copy">Copy</button></span></p>'
-      + '<p class="rt-follow-stage"><span class="w"></span><span class="n"></span><span class="tc" aria-hidden="true"></span></p>'
+      + '<p class="rt-follow-stage"><span class="w"></span><span class="d" aria-hidden="true" hidden>·</span><span class="n"></span><span class="tc" aria-hidden="true"></span></p>'
       + '<span class="rt-follow-bar" hidden><i></i></span><p class="rt-follow-err" hidden></p><a class="rt-btn go rt-follow-go" hidden></a>'
       + '<button type="button" class="rt-btn go rt-follow-mine" hidden></button><i class="rt-follow-gap" aria-hidden="true"></i><button type="button" class="rt-quiet rt-follow-back" hidden></button></div>';
     line.__follow = b;
@@ -389,6 +389,15 @@ window.retakeFollow = (function () {
     return hid;
   }
   const put = (el, text) => { if (el.textContent !== text) el.textContent = text; el.hidden = !text; };
+  // The headline changes with a short, calm cross-fade (brand.css: the old words fade out over the new as they come
+  // in, about 150ms); the first words, and reduced motion, simply appear.
+  const swap = (el, text) => {
+    const was = el.hidden ? '' : el.textContent;
+    put(el, text);
+    if (!was || was === text || !text) return;
+    el.dataset.was = was;
+    el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap');
+  };
   const BEFORE = new Set(['idle', 'waiting']), STATES = new Set(['idle', 'working', 'needs', 'ready', 'stopped']);
   function paint(line, f) {
     const kind = line.dataset.kind, before = (last.get(kind) || {}).drawn;
@@ -411,7 +420,7 @@ window.retakeFollow = (function () {
       else say = next;
     } else if (stage && state === 'needs') sub = f.stage || '';
     else if (stage && state === 'stopped') sub = f.error || 'It did not say why. Ask it what happened.';
-    put(q('.rt-follow-say'), say);
+    swap(q('.rt-follow-say'), say);
     put(q('.rt-follow-sub'), sub);
     const w = q('.rt-follow-words');
     if (w.querySelector('.rt-ask-words').textContent !== words) w.querySelector('.rt-ask-words').textContent = words;
@@ -419,7 +428,9 @@ window.retakeFollow = (function () {
     // What it is doing now, as a slate reads: the stage, how far, the clock. On the stage, needs you says it in words.
     const slate = state === 'waiting' ? !stage : live && !(stage && state === 'needs');
     put(row.querySelector('.w'), state === 'waiting' ? 'Waiting for your agent' : slate ? f.stage || '' : '');
-    put(row.querySelector('.n'), live && f.total ? `${pad(f.step)} / ${pad(f.total)}` : '');
+    // What is counted, said: "Recording · step 3 of 9".
+    put(row.querySelector('.n'), live && f.total ? `step ${f.step} of ${f.total}` : '');
+    row.querySelector('.d').hidden = row.querySelector('.w').hidden || row.querySelector('.n').hidden;
     // The clock runs while the agent works; while it waits on the person, it is theirs to move, not a clock's.
     put(row.querySelector('.tc'), state === 'working' && f.startedAt ? clock(Date.now() - f.startedAt) : '');
     row.hidden = !slate || (state !== 'waiting' && !f.stage && !f.startedAt);
