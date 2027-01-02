@@ -163,8 +163,10 @@ for (const width of [1440, 390]) for (const dark of [false, true]) {
       assert.deepEqual(await stateOf(w.pg, "#ob-agentway .rt-ask"), { line: true, state: null, text: "" }, "before: the card, and the ask line under it");
       assert.ok((await view(w.pg, FORM)).form);
       await shot(w.pg, `${tag}-0-before`);
-      // Copy: what comes next, at once, in the card's place; the form steps back to one quiet line.
+      // Copy: "Copied" on the button pressed, then what comes next in the card's place; the form steps back to one quiet line.
       await w.pg.click("#ob-agentway .rt-ask-copy");
+      await w.pg.waitForFunction(() => document.querySelector("#ob-agentway .rt-ask-copy")?.textContent === "Copied" && !document.querySelector(".rt-follow"), null, { timeout: 2000 });   // the press is answered where it was made
+      await is("waiting");
       let v = await view(w.pg, FORM);
       assert.deepEqual([v.state, v.stage, v.form], ["waiting", true, false], "the card gave its place to the wait");
       assert.equal(v.text, says.waiting);
@@ -251,6 +253,7 @@ for (const width of [1440, 390]) for (const dark of [false, true]) test(`Watch's
     assert.deepEqual((await view(w.pg, FORM)).mains, ["Look around"]);
     await shot(w.pg, `${tag}-0-before`);
     await w.pg.click("#askapp .rt-ask-copy");
+    await is("waiting");
     let v = await view(w.pg, FORM);
     assert.deepEqual([v.state, v.stage, v.form, v.mains], ["waiting", true, false, []], "Look around stepped back");
     assert.equal(v.text, says.waiting);
@@ -309,6 +312,7 @@ test("Or do it yourself brings the card back, ready to type in, with the agent's
     await w.pg.goto("http://a.test/demos");
     await w.pg.waitForSelector("#ob-agentway .rt-ask[data-kind=demo]");
     await w.pg.click("#ob-agentway .rt-ask-copy");
+    await w.pg.waitForSelector('.rt-follow[data-state="waiting"]');
     touches.push({ at: Date.now(), tool: "routine" });
     await w.pg.waitForFunction(() => document.querySelector(".rt-follow")?.getAttribute("data-state") === "working", null, { timeout: 5000 });
     // Reduced motion: the lock is simply there.

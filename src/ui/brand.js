@@ -296,6 +296,8 @@ window.retakeAsk = (function () {
     const b = line.querySelector('.rt-ask-copy'); if (b) b.textContent = 'Copy';
   };
   const mac = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || '');
+  // How long "Copied" stays in sight on the button before the agent's work takes the card's place.
+  const COPIED_MS = 600;
   document.addEventListener('click', async (e) => {
     const b = e.target && e.target.closest ? e.target.closest('.rt-ask-copy') : null;
     if (!b) return;
@@ -303,8 +305,10 @@ window.retakeAsk = (function () {
     let ok = true;
     try { await navigator.clipboard.writeText(code.textContent); b.textContent = 'Copied'; }
     catch (err) { ok = false; try { getSelection().selectAllChildren(code); } catch (x) {} b.textContent = mac ? 'Selected: press ⌘C' : 'Selected: press Ctrl+C'; }
-    // What happens next, said at once: the page waits for the agent, and follows it when it starts.
-    if (window.retakeFollow) window.retakeFollow.copied(b.closest('.rt-ask'), ok);
+    // What happens next: the page waits for the agent, and follows it when it starts. The button's own answer
+    // ("Copied") is seen where it was pressed first, a moment before the wait takes the card's place.
+    const line = b.closest('.rt-ask');
+    if (window.retakeFollow) setTimeout(() => window.retakeFollow.copied(line, ok), line.dataset.place ? COPIED_MS : 0);
   });
   return { html, set, say, bare };
 })();
