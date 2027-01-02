@@ -34,9 +34,9 @@ import { findDefinition, health, refreshSkill, reRegister, renameDefinition, typ
 export type Notice = {
   id: "health" | "restart" | "failed" | "behind" | "alias" | "tools" | "skill" | "updated";
   line: string;
-  button?: { label: string; action: string };
+  button?: { label: string; action: string; title?: string };
   /** A button that copies a prompt for the person's agent. */
-  copy?: { label: string; text: string };
+  copy?: { label: string; text: string; title?: string };
   link?: { label: string; href: string };
   /** Shown before the button does anything: the rc line before and after. */
   confirm?: { file: string; line: number; before: string; after: string };
@@ -87,8 +87,9 @@ export function updateRoutes(deps: { quiet: () => string | null; restart: () => 
     const w = windowHealth(checked.shell, checked.check);
     if (!w) return null;
     // Fix it already tried and it is still missing: the next move is the agent's, so that is the one button.
-    return w.fixable && !fixFailed ? { id: "health", line: w.line, button: { label: "Fix it", action: "health" }, copy: { label: "Ask your agent to fix it", text: w.prompt } }
-      : { id: "health", line: w.line, copy: { label: "Ask your agent to fix it", text: w.prompt } };
+    const copy = { label: "Ask your agent to fix it", text: w.prompt, title: "Copies a short message to paste into your coding agent" };
+    return w.fixable && !fixFailed ? { id: "health", line: w.line, button: { label: "Fix it", action: "health", title: "Downloads Retake’s browser and video parts again (up to about 100 MB), then checks again" }, copy }
+      : { id: "health", line: w.line, copy };
   };
   if (!process.env.NODE_TEST_CONTEXT || deps.check) {
     setTimeout(() => void checkNow(), deps.check ? 0 : 8000).unref?.();

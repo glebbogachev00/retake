@@ -144,9 +144,9 @@ window.retakeProject = {
     const text = said ? `<span class="rt-self-said">${esc(said)}</span>${n && n.id !== 'updated' ? ' ' + esc(n.line) : ''}` : esc(n.line);
     let html = `<span class="rt-self-text">${text}</span>`;
     if (n && n.link) html += `<a class="rt-quiet" href="${esc(n.link.href)}">${esc(n.link.label)}</a>`;
-    if (n && n.button) html += `<button type="button" class="rt-btn go" data-act="${esc(n.button.action)}">${esc(n.button.label)}</button>`;
+    if (n && n.button) html += `<button type="button" class="rt-btn go" data-act="${esc(n.button.action)}"${n.button.title ? ` title="${esc(n.button.title)}"` : ''}>${esc(n.button.label)}</button>`;
     // A prompt for the person's agent: the main button when Retake can't fix it itself, else quiet beside Fix it.
-    if (n && n.copy) html += `<button type="button" class="${n.button ? 'rt-quiet' : 'rt-btn go'}" data-copy>${esc(n.copy.label)}</button>`;
+    if (n && n.copy) html += `<button type="button" class="${n.button ? 'rt-quiet' : 'rt-btn go'}" data-copy${n.copy.title ? ` title="${esc(n.copy.title)}"` : ''}>${esc(n.copy.label)}</button>`;
     if (!n || n.closable || (!n.button && !n.copy)) html += `<button type="button" class="rt-quiet" data-close aria-label="Close">Close</button>`;
     bar.innerHTML = html;
     bar.hidden = false;

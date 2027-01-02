@@ -40,8 +40,8 @@ test("the first line is the verdict, in plain words", () => {
   const ok: Said = { state: "ok", text: "Node 22" }, quiet: Said = { state: "quiet", text: "Mac apps: not set up" };
   assert.equal(verdict([ok, quiet]), "Ready to test and record.");
   assert.equal(verdict([ok, { state: "bad", name: "recording", text: "x" }]), "One thing missing: recording.");
-  assert.equal(verdict([{ state: "bad", name: "recording", text: "x" }, { state: "bad", name: "Node 20 or newer", text: "y" }, { state: "bad", name: "recording Mac apps", text: "" }]),
-    "3 things missing: recording, Node 20 or newer and recording Mac apps.");
+  assert.equal(verdict([{ state: "bad", name: "recording", text: "x" }, { state: "bad", name: "Node 20 or newer", text: "y" }, { state: "bad", name: "Mac app setup", text: "" }]),
+    "3 things missing: recording, Node 20 or newer and Mac app setup.");
   const out = describeDoctor({ lines: [ok, { state: "bad", name: "recording", text: "The 1-second test video couldn’t be made: x.", fix: "Fix: run `retake doctor --fix` yourself." }], mac: null });
   assert.equal(out[0], "One thing missing: recording.");
   assert.equal(out[1], "");
@@ -114,7 +114,7 @@ test("Mac apps: one quiet line unless they matter; never a red line by default",
     assert.equal(quiet.mac, null, "no Mac apps block");
     const out = describeDoctor(quiet);
     assert.ok(out.includes(process.platform === "darwin" ? "· Mac apps: not set up (only needed to record a Mac app)" : "· Mac apps: recording one needs a Mac"), out.join("\n"));
-    assert.ok(!quiet.lines.some((l) => l.name === "recording Mac apps"), "not counted as missing");
+    assert.ok(!quiet.lines.some((l) => l.name === "Mac app setup"), "not counted as missing");
     assert.ok(!out.some((l) => /cua-driver|window recorder/.test(l)));
     // A demo here records a Mac app: the block is shown, and what it lacks is counted.
     fs.writeFileSync(path.join(root, "demos", "notes.yaml"), "name: notes\napp: TextEdit\nsteps: []\n");

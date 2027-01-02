@@ -165,7 +165,7 @@ export async function doctorReport(o: { native: boolean; root: string; check?: (
     const { nativeDoctor, describeNative } = await import("./drivers/native-doctor.js");
     const n = nativeDoctor();
     mac = describeNative(n);
-    if (!n.ready) lines.push({ state: "bad", name: "recording Mac apps", text: "", fix: undefined });
+    if (!n.ready) lines.push({ state: "bad", name: "Mac app setup", text: "", fix: undefined });
   } else {
     const { findCuaDriver } = await import("./drivers/cua.js");
     const { helperPath } = await import("./drivers/capture.js");
