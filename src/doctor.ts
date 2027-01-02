@@ -88,17 +88,17 @@ async function loadFfmpeg(): Promise<void> {
 export function browserLines(shellOnDisk: boolean, r: RealCheck | null, fullOnDisk: boolean): Said[] {
   const out: Said[] = [];
   const fixDownload = agentFix("retake doctor --fix", `it downloads the browser, about ${BROWSER_SIZES.shell.download} MB, once`);
-  if (!shellOnDisk || !r) out.push({ state: "bad", name: PART_NAMES.shell, text: `${cap(PART_NAMES.shell)} isn't downloaded yet.`, fix: fixDownload });
-  else if (r.browser.ok) out.push({ state: "ok", text: `${cap(PART_NAMES.shell)} opens a page` });
+  if (!shellOnDisk || !r) out.push({ state: "bad", name: PART_NAMES.shell, text: "Browser: not downloaded yet.", fix: fixDownload });
+  else if (r.browser.ok) out.push({ state: "ok", text: "Browser: opens a page" });
   else if (r.browser.sandboxed) out.push({ state: "bad", name: "a browser that can start in this sandbox", text: BROWSER_SANDBOXED });
   else if (r.browser.noPage) out.push({ state: "bad", name: "a browser that opens a page", text: NO_PAGE, fix: "Fix: if you run inside a sandbox, ask the person once to let Retake’s commands run outside it; if not, run `retake doctor --fix` yourself: it downloads the browser again." });
-  else out.push({ state: "bad", name: "a browser that starts", text: `${cap(PART_NAMES.shell)} doesn’t start: ${r.browser.why}`, fix: agentFix("retake doctor --fix", "it downloads the browser again") });
-  if (r?.video?.ok) out.push({ state: "ok", text: "Recording works: a 1-second test video, recorded and encoded" });
-  else if (r?.video && !r.video.ok) out.push({ state: "bad", name: "recording", text: `The 1-second test video couldn’t be made: ${r.video.why}.`, fix: agentFix("retake doctor --fix", "it fetches Retake’s video parts again") });
+  else out.push({ state: "bad", name: "a browser that starts", text: `Browser: doesn’t start. ${r.browser.why}`, fix: agentFix("retake doctor --fix", "it downloads the browser again") });
+  if (r?.video?.ok) out.push({ state: "ok", text: "Recording: a 1-second test video, recorded and encoded" });
+  else if (r?.video && !r.video.ok) out.push({ state: "bad", name: "recording", text: `Recording: the 1-second test video couldn’t be made. ${cap(r.video.why)}.`, fix: agentFix("retake doctor --fix", "it fetches Retake’s video parts again") });
   // The browser that opens for you is fetched the first time a window opens: nothing to do until then.
   if (r && !r.browser.ok) { /* said by the line above */ }
-  else if (fullOnDisk) out.push({ state: "ok", text: `${cap(PART_NAMES.full)} is downloaded` });
-  else out.push({ state: "quiet", text: `${cap(PART_NAMES.full)} comes the first time a window opens for you (about ${BROWSER_SIZES.full.download} MB, once)` });
+  else if (fullOnDisk) out.push({ state: "ok", text: `${cap(PART_NAMES.full)}: downloaded` });
+  else out.push({ state: "quiet", text: `${cap(PART_NAMES.full)}: downloaded the first time a window opens for you (about ${BROWSER_SIZES.full.download} MB, once)` });
   return out;
 }
 

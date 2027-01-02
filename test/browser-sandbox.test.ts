@@ -121,11 +121,11 @@ test("doctor starts the browser: ✓ outside the sandbox, ✗ with the sentence 
       return { out: r.stdout, code: r.status };
     };
     const outside = doctor(false);
-    assert.match(outside.out, /^✓ The browser Retake records with opens a page$/m, outside.out);
+    assert.match(outside.out, /^✓ Browser: opens a page$/m, outside.out);
     assert.doesNotMatch(outside.out, /sandbox/);
     const inside = doctor(true);
     assert.ok(inside.out.split("\n").includes(`✗ ${BROWSER_SANDBOXED}`), inside.out);
-    assert.doesNotMatch(inside.out, /^✓ The browser/m, "never ✓ for a browser that cannot start");
+    assert.doesNotMatch(inside.out, /^✓ (The browser|Browser)/m, "never ✓ for a browser that cannot start");
     assert.equal(inside.out.split("\n")[0], "One thing missing: a browser that can start in this sandbox.");
     assert.equal(inside.code, 1);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }

@@ -55,8 +55,8 @@ test("the whole report, with a browser and a clip that worked: ready, calm, no p
   const out = describeDoctor(rep).join("\n");
   if (hasBrowser) assert.match(out, /^Ready to test and record\.|^One thing missing|^\d things missing/);
   if (hasBrowser) {
-    assert.match(out, /^✓ The browser Retake records with opens a page$/m);
-    assert.match(out, /^✓ Recording works: a 1-second test video, recorded and encoded$/m);
+    assert.match(out, /^✓ Browser: opens a page$/m);
+    assert.match(out, /^✓ Recording: a 1-second test video, recorded and encoded$/m);
   }
   assert.doesNotMatch(out, new RegExp(BROWSERS.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "no browser paths");
   assert.doesNotMatch(out, /gifski|brew install/, "nothing the person doesn't need");
@@ -75,7 +75,7 @@ test("the real check records a clip and encodes it; a failing ffmpeg makes it �
   assert.deepEqual(bad.video, { ok: false, why: "Retake’s video tool stopped (Unknown encoder libx264)" });
   const lines = browserLines(true, bad, true);
   const rec = lines.find((l) => l.name === "recording")!;
-  assert.equal(printed(rec), "✗ The 1-second test video couldn’t be made: Retake’s video tool stopped (Unknown encoder libx264).\n  Fix: run `retake doctor --fix` yourself: it fetches Retake’s video parts again.");
+  assert.equal(printed(rec), "✗ Recording: the 1-second test video couldn’t be made. Retake’s video tool stopped (Unknown encoder libx264).\n  Fix: run `retake doctor --fix` yourself: it fetches Retake’s video parts again.");
   assert.equal(verdict(lines), "One thing missing: recording.");
   // The real one, Retake's own ffmpeg: ✓, in a few seconds.
   const t0 = Date.now();
@@ -95,7 +95,7 @@ test("doctor itself, with a failing ffmpeg: the verdict names recording, exit 1"
   const r = spawnSync(TSX, [path.join(R, "src", "cli.ts"), "doctor"], { cwd: work, env, encoding: "utf8", timeout: 100_000 });
   const lines = r.stdout.split("\n");
   assert.equal(lines[0], "One thing missing: recording.", r.stdout + r.stderr);
-  assert.ok(lines.includes("✗ The 1-second test video couldn’t be made: Retake’s video tool stopped (boom)."), r.stdout);
+  assert.ok(lines.includes("✗ Recording: the 1-second test video couldn’t be made. Retake’s video tool stopped (boom)."), r.stdout);
   assert.ok(lines.includes("  Fix: run `retake doctor --fix` yourself: it fetches Retake’s video parts again."), r.stdout);
   assert.equal(r.status, 1);
   assert.deepEqual(fs.readdirSync(t).filter((n) => n.startsWith("retake-doctor-")), [], "the clip's folder is removed");
