@@ -141,7 +141,6 @@
   /* A question over a page: the way to try the versions, first and plain */
   .try { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
   .try .rt-btn { min-height:44px; padding:0 20px; font-size:14px; }
-  .try .ext { font-weight:600; }
   .try + .look { margin-top:14px; }
   .comment { margin-top:22px; max-width:760px; }
   .comment textarea { display:block; width:100%; min-height:88px; padding:11px 12px; border:1px solid var(--line-dark); border-radius:8px; background:var(--panel); color:var(--ink); font:15px/1.45 var(--sans); resize:vertical; }
@@ -432,7 +431,7 @@ let commenting = false, sending = false, said = '', bad = false, justSent = null
 
 // ---- screenshots in a Retake it note: pasted or dropped, up to four, made no wider than 1600 ----
 const MAX_SHOTS = 4;
-const shotsRow = (pics, links) => pics && pics.length ? `<span class="shots">${pics.map(src => links ? `<a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="Your screenshot"></a>` : `<img src="${esc(src)}" alt="Your screenshot">`).join('')}</span>` : '';
+const shotsRow = (pics, links) => pics && pics.length ? `<span class="shots">${pics.map(src => links ? `<a class="pic" href="${esc(src)}"><img src="${esc(src)}" alt="Your screenshot"></a>` : `<img src="${esc(src)}" alt="Your screenshot">`).join('')}</span>` : '';
 const noteShots = pics => pics && pics.length ? `<div class="shots edit">${pics.map((src, i) => `<span class="shot"><img src="${esc(src)}" alt="Your screenshot ${i + 1}"><button type="button" class="x" data-unshot="${i}" aria-label="Remove this screenshot">×</button></span>`).join('')}</div>` : '';
 function shrink(file) {
   return new Promise((ok) => {
@@ -485,9 +484,30 @@ const when = iso => { const d = new Date(iso); const M = ['Jan', 'Feb', 'Mar', '
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const andList = xs => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
 
+/** A live page, opened from here: Retake serves it with a bar back to its item on top. */
+const liveHref = m => m.src + (m.src.includes('?') ? '&' : '?') + 'from=screening';
+/** Leaving for a live page: this tab's address names the place (the item, or Decided) and the scroll is kept, so
+    Back, the bar's or the browser's, comes back to the same item at the same spot. */
+const BACK_KEY = 'retake-screening-back';
+function leaveForLive(a) {
+  const it = a.closest('#item') ? D.waiting[V.at] : null;
+  const hash = V.kind === 'decided' ? '#decided' : it ? '#' + it.id : location.hash;
+  if (hash && hash !== location.hash) history.replaceState(history.state, '', location.pathname + location.search + hash);
+  const open = V.kind === 'decided' ? [...app.querySelectorAll('details.dec[open]')].map(d => d.dataset.id || '').filter(Boolean) : [];
+  try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ hash, y: Math.round(scrollY), open })); } catch (e) {}
+}
+/** Back from a live page: the spot he left, once the item is drawn. */
+function backToSpot() {
+  let s = null;
+  try { s = JSON.parse(sessionStorage.getItem(BACK_KEY) || 'null'); sessionStorage.removeItem(BACK_KEY); } catch (e) {}
+  if (!s || s.hash !== location.hash) return;
+  for (const id of s.open || []) { const d = app.querySelector(`details.dec[data-id="${CSS.escape(id)}"]`); if (d) d.open = true; }
+  requestAnimationFrame(() => window.scrollTo(0, s.y || 0));
+}
+
 function mediaHtml(media, cls, noLive) {
   if (!media || !media.length) return '';
-  const live = m => noLive ? '' : `<a href="${esc(m.src)}" target="_blank" rel="noopener">Open it live</a>`;
+  const live = m => noLive ? '' : `<a href="${esc(liveHref(m))}" data-live>Open it live</a>`;
   const fig = m => {
     const cap = m.caption ? `<span>${esc(m.caption)}</span>` : '<span></span>';
     // A video plays only when pressed: its first frame stands in until then. Only its size is fetched first, so a
@@ -606,7 +626,9 @@ function foot() {
 const lookHtml = it => it.look && it.look.length ? `<section class="look"><ul>${it.look.map(l => `<li>${esc(l)}</li>`).join('')}</ul></section>` : '';
 /** A question over a page he can use (a round of versions): the live page, tried with one plain button. */
 const livePage = it => it.ask && (it.media || []).find(m => m.kind === 'page');
-const tryHtml = (live, ids) => `<div class="try"${ids ? ' id="try"' : ''}><a class="rt-btn go"${ids ? ' id="tryLive"' : ''} href="${esc(live.src)}" target="_blank" rel="noopener">Try them live<span class="ext" aria-hidden="true">↗</span><span class="rt-sr"> (opens in a new tab)</span></a></div>`;
+// It opens in this tab (2 Jan: opened in a tab of its own, in his browser the page came up with no way back). The
+// live page carries a bar back to this item, and the browser's Back works too; either way he lands where he was.
+const tryHtml = (live, ids) => `<div class="try"${ids ? ' id="try"' : ''}><a class="rt-btn go"${ids ? ' id="tryLive"' : ''} href="${esc(liveHref(live))}" data-live>Try them live</a></div>`;
 
 function itemHtml() {
   const it = D.waiting[V.at];
@@ -961,6 +983,8 @@ function closePic(fromHistory) {
   if (picFrom) picFrom.focus({ preventScroll: true });
 }
 document.addEventListener('click', e => {
+  const lv = e.target.closest && e.target.closest('a[data-live]');
+  if (lv && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { leaveForLive(lv); return; }
   const f = e.target.closest && e.target.closest('.slcap .full');
   if (f) { const on = f.closest('.slider').querySelector('.slide.on a.pic'); if (on) openPic(on); return; }
   const a = e.target.closest && e.target.closest('a.pic');
@@ -1010,6 +1034,7 @@ async function load(quiet) {
   else if (named >= 0) V = { kind: 'item', at: named };
   else V = { kind: 'item', at: Math.max(0, nextUndecided(-1)) };
   draw();
+  backToSpot();
 }
 
 // Something new laid out while the page is open shows when you come back to it, never mid-sentence.

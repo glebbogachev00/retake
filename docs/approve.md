@@ -191,7 +191,8 @@ queue next time.
     (replaced in place when it is ready, nothing else moving), or "Not checked by a first-time look";
   - the media: pictures, which open full size; videos inline, muted, with controls, by their first frame until
     played (one plays at a time); an HTML page as its still with **Open it live**, or, on a question, **Try them live** above the choices (a sandboxed frame only when there
-    is no still). On a laptop the first row of pictures is held to the room above the choices (never under about
+    is no still). A live page opens in the same tab, with a thin bar across its top, **← Back to Screening** and the
+    item's short name, that leads back to the item at the spot it was left (the browser's Back does the same). On a laptop the first row of pictures is held to the room above the choices (never under about
     40% of the window's height), so the still is in view without scrolling at 1440;
   - a question's answers are each their own keep: **Keep: The whole day** (1), **Keep: Tomorrow's first
     booking** (2). There is no Keep and then a pick;

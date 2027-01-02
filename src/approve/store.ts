@@ -219,7 +219,8 @@ function copyDir(from: string, to: string, depth = 0) {
   }
 }
 
-function readItem(root: string, id: string): Item | null {
+/** One item by its id, or null when there is none by that id (or its item.json cannot be read). */
+export function readItem(root: string, id: string): Item | null {
   if (!ID_RE.test(id) || RESERVED.has(id)) return null;
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(itemDir(root, id), "item.json"), "utf8")) as Partial<Item>;
