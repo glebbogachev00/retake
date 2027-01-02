@@ -9,7 +9,7 @@
  * where it has got to: waiting, on it (what now, how far), needs you, ready (and where to see it), or stopped
  * (in plain words).
  */
-import { readCalls, plain, type Call } from "./activity-log.js";
+import { readCalls, plain, humanName, type Call } from "./activity-log.js";
 import { plainError } from "./plain-error.js";
 
 /** Which page asked: Show's new demo, Watch's add an app, Watch's how it starts, Vandal, Prototype. */
@@ -127,8 +127,10 @@ export function follow(calls: Call[], touches: Touch[], o: { since: number; kind
   if (c.tool === "start_app" && c.ok && o.kind === "start") return { ...base, state: "ready", say: plain(c.line), stage: "" };
   if (c.tool === "watch_suggest" && c.ok && o.kind === "test") return { ...base, state: "needs", say: "Your agent has tests to suggest", stage: "Pick the ones you want in its chat" };
   if (!c.ok) {
-    if (now - lastAt > STOPPED_AFTER_MS) return { ...base, state: "stopped", say: "Your agent stopped", stage: "", error: plainError(plain(c.line)) };
-    return { ...base, state: "working", say: "Your agent is on it", stage: plainError(plain(c.line)) };
+    // By the app's name when the call names its project, else "your app": never its address.
+    const said = plainError(plain(c.line), { app: c.project ? humanName(c.project) : null });
+    if (now - lastAt > STOPPED_AFTER_MS) return { ...base, state: "stopped", say: "Your agent stopped", stage: "", error: said };
+    return { ...base, state: "working", say: "Your agent is on it", stage: said };
   }
   if (now - lastAt > PAUSED_AFTER_MS) return { ...base, state: "working", say: "Your agent has paused", stage: plain(c.line) };
   return { ...base, state: "working", say: "Your agent is on it", stage: stageOf(c.tool) };

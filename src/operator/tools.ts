@@ -52,7 +52,7 @@ import { healthLines, shellType, findDefinition } from "../update-health.js";
 import { readWindow } from "../ui/guard.js";
 import { DEFAULT_WINDOW, ensureWindow, loginArea, openInBrowser, openSignInForm, signInPage } from "../window-link.js";
 import { about, mcpInstructions, AREAS, TOPICS } from "../guide.js";
-import { dropped, progressNow, said, startCall, withCall, wordsFor, demoTitle, humanName } from "../activity-log.js";
+import { dropped, progressNow, said, startCall, withCall, wordsFor, demoTitle, humanName, appOf } from "../activity-log.js";
 
 const ROOT = process.env.RETAKE_ROOT || process.cwd();
 const DEMOS = path.join(ROOT, "demos");
@@ -261,7 +261,7 @@ server.registerTool("start_app", {
   }
   await tell(`Starting: ${command}`);
   const r = await reallyStartApp({ dir: cwd, command, expectUrl: expect_url, onProgress: (l) => void tell(l) });
-  said(r.ok ? `Started your app at ${String(r.url).replace(/^https?:\/\//, "").replace(/\/$/, "")}` : "Could not start your app", { ok: r.ok });
+  said(r.ok ? "Started your app" : "Could not start your app", { ok: r.ok });
   if (r.ok) {
     await tell(`App is up at ${r.url}`);
     // Watch keeps how this app starts, for the project whose tests use its address: a check then starts it by itself.
@@ -1019,7 +1019,7 @@ server.registerTool("watch_suggest", {
     const f = await openSignInForm(ROOT, s.signIn.url, { area: "watch", why: "This app needs a sign-in to see what is behind it. Use a test account." });
     lines.push(`This app needs a sign-in. Tell the person, with the link: “Open ${f.link} and save a test account for ${hostName(s.origin)} there (it stays on this computer, never in chat). Tell me when it's done.” Then call watch_suggest again to see what is behind it.`, "");
   } else if (x.signInError) lines.push(`The saved sign-in did not work (${x.signInError}); only the pages before it were seen.`, "");
-  said(s.proposals.length ? `Found ${s.proposals.length === 1 ? "1 test" : `${s.proposals.length} tests`} worth writing for ${hostName(s.origin)}` : `Found nothing worth testing at ${hostName(s.origin)}`);
+  said(s.proposals.length ? `Found ${s.proposals.length === 1 ? "1 test" : `${s.proposals.length} tests`} worth writing for ${appOf(s.origin)}` : `Found nothing worth testing in ${appOf(s.origin)}`);
   if (!s.proposals.length) return text([...lines, `Nothing worth watching was found at ${hostName(s.origin)}.`].join("\n"));
   lines.push(`${hostName(s.origin)} — ${s.proposals.length} journeys (proposed by ${s.by}):`);
   s.proposals.forEach((p, i) => lines.push(`${i + 1}. ${p.title} [${p.changes === "data" ? "changes data" : "reads only"}] — ${p.checks}`, `   steps: ${JSON.stringify(p.steps)}`));

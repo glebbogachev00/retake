@@ -77,7 +77,14 @@ export function plain(s: string, secrets: string[] = []): string {
 /** "book-a-room" → "Book a room". */
 export const humanName = (name: string) => { const t = String(name || "").replace(/[-_]+/g, " ").trim(); return t ? t[0].toUpperCase() + t.slice(1) : ""; };
 const count = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
-const hostOf = (u: string) => { try { return new URL(/^[a-z]+:\/\//i.test(u) ? u : `http://${u}`).host; } catch { return "the app"; } };
+/** The app an address is, as a person says it: an address on this computer is "your app", a site its name
+    ("larkspur.app"), never a port (names, not codes). */
+export const appOf = (u: string) => {
+  try {
+    const h = new URL(/^[a-z]+:\/\//i.test(u) ? u : `http://${u}`).hostname.replace(/^www\./, "");
+    return !h || /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/i.test(h) || /\.localhost$/i.test(h) ? "your app" : h;
+  } catch { return "your app"; }
+};
 
 /** A demo's title as written in its manifest, else its name in words. */
 export function demoTitle(demosDir: string, name: string, yaml?: string): string {
@@ -102,7 +109,7 @@ export function wordsFor(tool: string, a: Args, ctx: Ctx): Words | null {
   switch (tool) {
     case "start_app": return { what: "Starting your app", line: "Started your app" };
     case "secrets": { const n = Array.isArray(a.names) ? a.names.length : 1; return { what: `Waiting for you to fill in ${count(n, "value")}`, line: `Asked you for ${count(n, "value")}` }; }
-    case "login": return { what: `Waiting for a sign-in to ${hostOf(s("url"))}`, line: `Asked you to sign in to ${hostOf(s("url"))}` };
+    case "login": return { what: `Waiting for a sign-in to ${appOf(s("url"))}`, line: `Asked you to sign in to ${appOf(s("url"))}` };
     case "ask": return { what: "Waiting for your answer", line: "Asked you a question" };
     case "plan_set": { const n = Array.isArray(a.items) ? a.items.length : 0; return { what: "Planning demos", line: n ? `Planned ${count(n, "demo")}` : "Made a plan" }; }
     case "write_manifest": return { what: `Writing a demo: ${demo()}`, line: `Wrote a demo: ${demo()}`, fold: `demo:${s("name")}`, ref: { demo: s("name") } };
@@ -128,7 +135,7 @@ export function wordsFor(tool: string, a: Args, ctx: Ctx): Words | null {
       const own = ctx.root && /^[a-z0-9][a-z0-9-]*$/.test(s("run")) && fs.existsSync(path.join(ctx.root, "watch", s("run"))) ? s("run") : undefined;
       return { what: "Running Watch", line: "Ran Watch", project: own };
     }
-    case "watch_suggest": return { what: `Looking around ${hostOf(s("url"))} for tests worth writing`, line: `Looked around ${hostOf(s("url"))} for tests worth writing` };
+    case "watch_suggest": return { what: `Looking around ${appOf(s("url"))} for tests worth writing`, line: `Looked around ${appOf(s("url"))} for tests worth writing` };
     case "watch_write": return { what: "Writing tests", line: "Wrote tests" };
     case "vandal": return a.fix_all === true
       ? { what: "Saving what Vandal broke for a fix", line: "Saved what Vandal broke as one fix request", project, ref: { vandal: { project: s("project") } } }
