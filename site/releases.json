@@ -2,6 +2,17 @@
   "_readme": "What's new, written for the person using Retake — not for whoever wrote it. Both the landing page and the Retake window read THIS file; there is no second copy. Rules for adding one: say what changed for them, name no files, no flags they will not type, no words like refactor or regression. If a line only makes sense to someone who has read the source, it does not belong here. Newest first. Add an entry on every release that changes what people see.",
   "releases": [
     {
+      "version": "0.24.2",
+      "date": "2027-01-02",
+      "headline": "Retake follows along",
+      "notes": [
+        "Retake follows along: once you give the job to your coding agent, the page follows it. It says when your agent starts, what it is doing now, how far it has got and for how long, then gives you one button to the result.",
+        "Every step you take gets an answer: copy the prompt and the page says what happens next. When your agent needs you to sign in, or it stops, the page says so in plain words with the one button you need, and Or do it yourself brings the form back at any time.",
+        "A surer start: when Retake starts your app for a test, it now waits for your own app. Before, another program opening at the same moment could be taken for it, and the test said your app could not start.",
+        "Your app by its name: when something goes wrong, Retake says your app didn't answer, by its name when it knows it, instead of an address and a port."
+      ]
+    },
+    {
       "version": "0.24.1",
       "date": "2027-01-02",
       "headline": "One prompt is enough",
