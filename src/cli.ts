@@ -53,7 +53,8 @@ import { checkFlags, flag, unflag } from "./ext/flags.js";
 import { describeOrphans, findOrphans, healOrphans } from "./ext/heal.js";
 import { SHAPES, describePlan, describeTrials, planDestroy, refuseToRun, tryCandidates } from "./ext/destroy.js";
 import { addGolden, assertGoldenApproval, goldenSetStatus, inspectMedia, loadGoldenLedger, scoreGolden, verifyGoldenIntegrity, writeGoldenScorecard, type GoldenRubric } from "./ext/golden.js";
-import { PKG_ROOT, VERSION, entry, isDemoFile } from "./paths.js";
+import { PKG_ROOT, PROJECT_ROOT, VERSION, entry, isDemoFile } from "./paths.js";
+import { followCommands } from "./cli-activity.js";
 import { bringUp, loadEnvSpec, stopEnvironment, verify as verifyEnv } from "./recording-env.js";
 import { STYLES, VOICES, RoutineSchema, applyToManifest, environmentFor, compare as compareRoutine, compareToReference, preflightAgainst, referenceMissing, learnFrom, measure as measureOutputs, readPlan, describe as describeRoutine, pick as pickRoutine, readRoutines, runRoutine, routineFile, starter, voiceId, writeRoutines, type Routine } from "./routine.js";
 import { SECRET_NAME, writeEnvFile } from "./env.js";
@@ -73,6 +74,8 @@ try {
 
 const program = new Command();
 program.name("retake").description(SENTENCE).version(VERSION);
+// What the agent types here shows in the window as it goes, the way its tools do (src/cli-activity.ts).
+followCommands(program, { root: (watch) => (watch ? watchRoot() : PROJECT_ROOT), out: (root) => watchOut(root) });
 // Two areas, `watch` and `demo` (src/areas.ts). The commands below are defined
 // as they always were; just before the line is parsed, the video ones move
 // under `demo`, and an old top-level name (`retake run`) gets `demo` put in

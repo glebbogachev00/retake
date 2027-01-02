@@ -195,7 +195,8 @@ if (!process.env.NODE_TEST_CONTEXT) shellType().then((sh) => {
     const run = cb as (args: Record<string, unknown>, extra: unknown) => Promise<{ isError?: boolean }>;
     return reg(name, config, async (args: Record<string, unknown>, extra: unknown) => {
       const words = wordsFor(String(name), args ?? {}, { demos: DEMOS, root: ROOT });
-      if (!words) return run(args, extra);
+      // A quick read leaves no line, but the window still hears it: a page waiting on the agent knows it has started.
+      if (!words) { pushToWindow({ e: "touch", tool: String(name) }); return run(args, extra); }
       const call = startCall({ out: OUT, root: ROOT, tool: String(name), words, onWrite: pushToWindow });
       try {
         const r = await withCall(call, () => run(args, extra));

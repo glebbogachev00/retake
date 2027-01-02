@@ -442,7 +442,7 @@ function drawOverview() {
 
 $('newBtn').onclick = () => { const on = $('ask').hidden; $('ask').hidden = !on; $('newBtn').setAttribute('aria-expanded', String(on)); };
 // What to ask an agent for a new round: the shared line (brand.js, retakeAsk), the person finishing the sentence there.
-$('ask').innerHTML = retakeAsk.html(ASK, { lead: 'Ask your coding agent:' });
+$('ask').innerHTML = retakeAsk.html(ASK, { lead: 'Ask your coding agent:', kind: 'prototype' });
 
 /** What a round kept, said once, for Other rounds. */
 function kepts(v) { return v ? v.items.filter((i) => !i.whole).map((i) => i.text) : []; }

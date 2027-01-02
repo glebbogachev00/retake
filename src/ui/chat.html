@@ -439,6 +439,7 @@
   /* The agent's way in (brand.css .rt-ask): centred under the card, as wide as the card's words. */
   .ob-agentway .rt-ask, .ob-success .rt-ask { margin:18px auto 0; max-width:520px; text-align:center; }
   .ob-agentway[hidden] { display:none; }
+  .following #live { display:none !important; }
   .ob-operator-result.bad { color:var(--bad); }
   @media (max-width:700px) {
     .wrap.onboarding-only { padding:14px 12px 36px; }
@@ -870,16 +871,25 @@ function syncOnboarding() {
   saveOnboarding();
 }
 // "Or ask your coding agent" (brand.js, retakeAsk): the same demo, with the address once one is typed.
-$('ob-agentway').innerHTML = retakeAsk.html(retakeAsk.say.demo(''));
+$('ob-agentway').innerHTML = retakeAsk.html(retakeAsk.say.demo(''), { kind: 'demo' });
 // The card is drawn afresh for each new demo, so the line listens on the page, not on one copy of the field.
 const askDemo = () => retakeAsk.set($('ob-agentway').querySelector('.rt-ask'), retakeAsk.say.demo($('onboard-url') ? $('onboard-url').value : ''));
 document.addEventListener('input', (e) => { if (e.target && e.target.id === 'onboard-url') askDemo(); });
+// The agent asked from this page is at work (brand.js, retakeFollow): the line is its one place, so the live box above
+// does not say it twice.
+var agentOnIt = false;
+$('ob-agentway').addEventListener('retake:follow', (e) => {
+  agentOnIt = !onboardingSubmitted && !['idle', 'waiting'].includes(e.detail.state);
+  document.body.classList.toggle('following', agentOnIt && $('onboarding').style.display !== 'none');
+  if (!onboardingSubmitted) $('ob-agentway').hidden = onboardingStep !== 1 && !agentOnIt;
+});
 function renderOnboarding() {
   document.querySelectorAll('.ob-step').forEach((el) => el.classList.toggle('on', Number(el.dataset.step) === onboardingStep));
   document.querySelectorAll('.ob-progress i').forEach((el, i) => el.classList.toggle('on', i + 1 === onboardingStep));
   document.querySelector('.ob-progress').setAttribute('aria-label', `Step ${onboardingStep} of 5`);
   document.querySelector('.ob-progress span').textContent = `Step ${onboardingStep} of 5`;
-  $('ob-agentway').hidden = onboardingStep !== 1;
+  // Once the agent is on it, the line stays in sight on every step; after Make first draft the draft is the window's own.
+  $('ob-agentway').hidden = onboardingSubmitted || (onboardingStep !== 1 && !agentOnIt);
   askDemo();
   $('onboard-back').style.display = onboardingStep > 1 ? '' : 'none';
   // Another demo, from the library: a way back to it where Back is not.
@@ -1094,7 +1104,7 @@ function finishOnboardingOperator(data) {
   if (ok) {
     localStorage.removeItem(ONBOARD_KEY);
     sessionStorage.removeItem(ONBOARD_SIGNED_KEY);
-    card.innerHTML = `<div class="ob-success" data-operator-done><div class="ob-icon" aria-hidden="true">✓</div><h2>Your first draft is ready</h2><p class="ob-lead">${esc(data.summary || 'Open it from the library.')}</p><button class="ob-retry" type="button" data-open-first>Open first draft</button>${onboardingState.voice && onboardingState.voice !== 'silent' ? retakeAsk.html(`Add a voiceover to my Retake demo “${data.demo}”, using the voice in my Retake routine.`, { lead: 'To add a voiceover, tell your coding agent:' }) : ''}</div>`;
+    card.innerHTML = `<div class="ob-success" data-operator-done><div class="ob-icon" aria-hidden="true">✓</div><h2>Your first draft is ready</h2><p class="ob-lead">${esc(data.summary || 'Open it from the library.')}</p><button class="ob-retry" type="button" data-open-first>Open first draft</button>${onboardingState.voice && onboardingState.voice !== 'silent' ? retakeAsk.html(`Add a voiceover to my Retake demo “${data.demo}”, using the voice in my Retake routine.`, { lead: 'To add a voiceover, tell your coding agent:', kind: 'demo' }) : ''}</div>`;
     card.querySelector('[data-open-first]').onclick = async () => {
       onboardingSubmitted = false;
       creating = false;
@@ -1187,6 +1197,7 @@ async function submitOnboarding() {
     if (!started?.id) throw new Error('Retake did not return an operator session. Try again.');
     onboardingSubmitted = true;
     creating = true;
+    $('ob-agentway').hidden = true; document.body.classList.remove('following');
     document.querySelector('.ob-card').innerHTML = `<div class="ob-success"><div class="ob-icon" aria-hidden="true">●</div><h2>Retake is making the first draft</h2><p class="ob-lead">Keep this window open. Questions and the finished recording will appear here.</p><p class="ob-operator-status">Inspecting the page: about 20 seconds, then the steps are planned and recorded.</p><div class="ob-operator-slot"></div></div>`;
     watchOnboardingOperator(started.id);
   } catch (e) {

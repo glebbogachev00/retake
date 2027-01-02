@@ -50,6 +50,7 @@ import { productName } from "../ext/intent.js";
 import { projectForSite } from "../watch/projects.js";
 import { hostName } from "../watch/names.js";
 import { running } from "../progress.js";
+import { followNow, isFollowKind, type Touch } from "../agent-follow.js";
 import { MAX_BODY, checkRequest, clearToken, clearWindow, newToken, readBodyLimited, readToken, writeToken, writeWindow } from "./guard.js";
 import { updateRoutes } from "./update-routes.js";
 import { busyRuns } from "../busy.js";
@@ -487,6 +488,7 @@ type Progress = { phase: string; step: number; total: number; label: string; dem
 type Activity = { active: boolean; who: string; demo?: string; lines: string[]; startedAt: number; finishedAt?: number; progress?: Progress };
 const activity: Activity = { active: false, who: "", lines: [], startedAt: 0 };
 const activityWatchers = new Set<(ev: { type: string; data: unknown }) => void>();
+const touches: Touch[] = [];
 
 /** An agent that stops reporting without calling done would otherwise look
     busy forever; ten quiet minutes means it is gone. */
@@ -1115,13 +1117,24 @@ export function serve(port: number) {
       if (p === "/api/activity" && req.method === "POST") {
         const b = JSON.parse(await readBody(req)) as { line?: string; demo?: string; done?: boolean; who?: string; agent?: unknown };
         // A line of Activity was written (src/activity-log.ts): the pages showing it look again. Nothing else changes.
-        if (b.agent) { for (const w of activityWatchers) w({ type: "agent", data: {} }); return json(res, 200, { ok: true }); }
+        if (b.agent) {
+          // A quick read that leaves no line (the routine, a look at the app) is kept a while for the pages that follow the agent.
+          const ev = b.agent as { e?: string; tool?: unknown };
+          if (ev.e === "touch" && typeof ev.tool === "string") { touches.push({ at: Date.now(), tool: ev.tool.slice(0, 40) }); if (touches.length > 100) touches.shift(); }
+          for (const w of activityWatchers) w({ type: "agent", data: {} });
+          return json(res, 200, { ok: true });
+        }
         noteActivity(b);
         return json(res, 200, { ok: true });
       }
       // What is happening right now, read off disk rather than reported. A
       // `retake demo run` in a terminal shows up here exactly like an agent's.
       if (p === "/api/running" && req.method === "GET") return json(res, 200, { running: running(outRoot()) });
+      // What the person's agent is doing for the page they asked from (src/agent-follow.ts): "Or ask your coding agent" follows it.
+      if (p === "/api/agent/follow" && req.method === "GET") {
+        const kind = url.searchParams.get("kind"), since = Number(url.searchParams.get("since")) || Date.now();
+        return json(res, 200, followNow(outRoot(), touches, { since, kind: isFollowKind(kind) ? kind : "prototype" }));
+      }
       if (p === "/api/activity" && req.method === "GET") return json(res, 200, withStaleness(activity));
 
       // ---------- logins: one per site, saved in the Keychain or kept as a session ----------

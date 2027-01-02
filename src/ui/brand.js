@@ -285,7 +285,8 @@ window.retakeAsk = (function () {
     /** Prototype's New prototype: the person finishes the sentence in the agent. */
     prototype: () => 'Make three working versions of a screen of my app with Retake Prototype: minimal, balanced and maximal. The screen: ',
   };
-  const html = (words, o = {}) => `<p class="rt-ask${o.cls ? ' ' + esc(o.cls) : ''}"${o.id ? ` id="${esc(o.id)}"` : ''}><span class="rt-ask-lead">${esc(o.lead || 'Or ask your coding agent:')}</span> <span class="rt-ask-pair"><code class="rt-ask-words">${esc(words)}</code> <button type="button" class="rt-ask-copy">Copy</button></span></p>`;
+  // o.kind (demo, test, start, vandal, prototype): the page follows the agent once it starts (retakeFollow, below).
+  const html = (words, o = {}) => `<p class="rt-ask${o.cls ? ' ' + esc(o.cls) : ''}"${o.id ? ` id="${esc(o.id)}"` : ''}${o.kind ? ` data-kind="${esc(o.kind)}"` : ''}><span class="rt-ask-lead">${esc(o.lead || 'Or ask your coding agent:')}</span> <span class="rt-ask-pair"><code class="rt-ask-words">${esc(words)}</code> <button type="button" class="rt-ask-copy">Copy</button></span></p>`;
   const set = (line, words) => {
     const c = line && line.querySelector('.rt-ask-words');
     if (!c || c.textContent === words) return;
@@ -297,10 +298,124 @@ window.retakeAsk = (function () {
     const b = e.target && e.target.closest ? e.target.closest('.rt-ask-copy') : null;
     if (!b) return;
     const code = b.closest('.rt-ask').querySelector('.rt-ask-words');
+    let ok = true;
     try { await navigator.clipboard.writeText(code.textContent); b.textContent = 'Copied'; }
-    catch (err) { try { getSelection().selectAllChildren(code); } catch (x) {} b.textContent = mac ? 'Selected: press ⌘C' : 'Selected: press Ctrl+C'; }
+    catch (err) { ok = false; try { getSelection().selectAllChildren(code); } catch (x) {} b.textContent = mac ? 'Selected: press ⌘C' : 'Selected: press Ctrl+C'; }
+    // What happens next, said at once: the page waits for the agent, and follows it when it starts.
+    if (window.retakeFollow) window.retakeFollow.copied(b.closest('.rt-ask'), ok);
   });
   return { html, set, say, bare };
+})();
+
+/* "Or ask your coding agent", followed. Once the words are copied the line says what happens next and waits; as soon
+   as the agent does its first thing through Retake, the line gives way to one sentence ("Your agent is on it"), what
+   it is doing now ("Recording"), how far when Retake knows, and the page's clock; then the result's one button, or
+   what stopped it. The server reads the agent's Activity for the page (/api/agent/follow, src/agent-follow.ts); every
+   line drawn with a kind (retakeAsk.html(words, { kind })) is followed, whatever page draws it.
+   The moment is the logo's own focus lock: while it waits, the focus mark stands open and its amber point breathes;
+   when the agent starts, the brackets snap in round the point, once. Reduced motion: it is simply there. */
+window.retakeFollow = (function () {
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const KEY = 'retake:ask-copied', opened = Date.now();
+  const copiedAt = (kind) => { try { const t = Number(sessionStorage.getItem(KEY + ':' + kind)); return t && Date.now() - t < 30 * 60e3 ? t : 0; } catch (e) { return 0; } };
+  // Since the page opened, or since the words were copied on an earlier page of this visit (a reload keeps following).
+  const since = (kind) => Math.min(opened, copiedAt(kind) || opened);
+  const corner = (c, d) => `<g class="c" style="--dx:${d[0]}px;--dy:${d[1]}px">${c}</g>`;
+  const MARK = '<svg class="rt-follow-mark" viewBox="0 0 48 48" width="28" height="28" aria-hidden="true" focusable="false">'
+    + corner('<rect x="3" y="3" width="15" height="6"/><rect x="3" y="3" width="6" height="15"/>', [-5, -5])
+    + corner('<rect x="30" y="3" width="15" height="6"/><rect x="39" y="3" width="6" height="15"/>', [5, -5])
+    + corner('<rect x="3" y="39" width="15" height="6"/><rect x="3" y="30" width="6" height="15"/>', [-5, 5])
+    + corner('<rect x="30" y="39" width="15" height="6"/><rect x="39" y="30" width="6" height="15"/>', [5, 5])
+    + '<rect class="a" x="18" y="18" width="12" height="12"/></svg>';
+  const last = new Map();   // kind → { f, at }: the newest answer, and the state drawn before (the lock plays once)
+  const pad = (n) => String(n).padStart(2, '0');
+  const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
+  const lines = () => [...document.querySelectorAll('.rt-ask[data-kind]')];
+  function block(line) {
+    let b = line.nextElementSibling;
+    if (b && b.classList.contains('rt-follow')) return b;
+    b = document.createElement('div');
+    b.className = 'rt-follow';
+    b.setAttribute('role', 'status');
+    b.innerHTML = MARK + '<div class="rt-follow-body"><p class="rt-follow-say"></p><p class="rt-follow-stage"><span class="w"></span><span class="n"></span><span class="tc"></span></p>'
+      + '<span class="rt-follow-bar" hidden><i></i></span><p class="rt-follow-err" hidden></p><a class="rt-btn rt-follow-go" hidden></a></div>';
+    if (getComputedStyle(line).textAlign === 'center') b.classList.add('mid');
+    line.after(b);
+    return b;
+  }
+  const put = (el, text) => { if (el.textContent !== text) el.textContent = text; el.hidden = !text; };
+  function paint(line, f) {
+    const kind = line.dataset.kind, before = (last.get(kind) || {}).drawn;
+    let state = f.state;
+    if (state === 'idle' && (line.dataset.copied || copiedAt(kind))) state = 'waiting';
+    if (state === 'idle') { const b = line.nextElementSibling; if (b && b.classList.contains('rt-follow')) b.remove(); line.hidden = false; last.set(kind, { f, drawn: 'idle' }); return; }
+    const b = block(line);
+    // The lock plays when the agent is first heard from on this page, never again on a redraw.
+    if (state !== 'waiting' && before !== undefined && before !== 'working' && before !== 'needs' && before !== 'ready' && before !== 'stopped') { b.classList.remove('lock'); void b.offsetWidth; b.classList.add('lock'); }
+    b.dataset.state = state;
+    line.hidden = state !== 'waiting';
+    const stage = b.querySelector('.rt-follow-stage'), bar = b.querySelector('.rt-follow-bar'), go = b.querySelector('.rt-follow-go');
+    if (state === 'waiting') {
+      put(b.querySelector('.rt-follow-say'), line.dataset.copied === 'by-hand' ? 'Copy it, then paste it into your coding agent; this page follows along once it starts.' : 'Copied. Paste it into your coding agent; this page follows along once it starts.');
+      put(stage.querySelector('.w'), 'Waiting for your agent'); put(stage.querySelector('.n'), ''); put(stage.querySelector('.tc'), '');
+      stage.hidden = false; bar.hidden = true; b.querySelector('.rt-follow-err').hidden = true; go.hidden = true;
+    } else {
+      put(b.querySelector('.rt-follow-say'), f.say);
+      const live = state === 'working' || state === 'needs';
+      put(stage.querySelector('.w'), f.stage || '');
+      put(stage.querySelector('.n'), live && f.total ? `${pad(f.step)} / ${pad(f.total)}` : '');
+      // The clock runs while the agent works; while it waits on the person, it is theirs to move, not a clock's.
+      put(stage.querySelector('.tc'), state === 'working' && f.startedAt ? clock(Date.now() - f.startedAt) : '');
+      stage.hidden = !live || (!f.stage && !f.startedAt);
+      bar.hidden = !(live && f.total);
+      if (!bar.hidden) bar.firstChild.style.width = Math.min(100, Math.round((f.step / f.total) * 100)) + '%';
+      put(b.querySelector('.rt-follow-err'), state === 'stopped' ? (f.error || 'It did not say why. Ask it what happened.') : '');
+      go.hidden = !(state === 'ready' && f.href);
+      if (!go.hidden) { if (go.getAttribute('href') !== f.href) go.setAttribute('href', f.href); put(go, f.button || 'Open it'); }
+    }
+    last.set(kind, { f, drawn: state });
+    // The page hears each change of state (Show keeps the line in sight while the agent works).
+    if (before !== state || b.dataset.told !== state) { b.dataset.told = state; line.dispatchEvent(new CustomEvent('retake:follow', { bubbles: true, detail: { ...f, state } })); }
+  }
+  async function look() {
+    const all = lines();
+    if (!all.length || document.hidden) return;
+    for (const kind of new Set(all.map((l) => l.dataset.kind))) {
+      let f = null;
+      try {
+        const r = await fetch(`/api/agent/follow?kind=${encodeURIComponent(kind)}&since=${since(kind)}`, { headers: { 'x-retake-token': window.__retakeToken || '' } });
+        if (r.ok) f = await r.json();
+      } catch (e) { /* the window is restarting: the next look */ }
+      if (!f) continue;
+      for (const l of all) if (l.dataset.kind === kind && l.isConnected) paint(l, f);
+    }
+  }
+  // The clock moves every second; the agent is asked after every other second.
+  let tick = 0;
+  setInterval(() => {
+    tick++;
+    if (tick % 2 === 0) { look(); return; }
+    for (const l of lines()) { const s = last.get(l.dataset.kind); if (s && s.f && s.drawn !== 'idle') paint(l, s.f); }
+  }, 1000);
+  setTimeout(look, 300);
+  // A result on the page already open (/demos#demo=…): the page opens it afresh.
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest ? e.target.closest('.rt-follow-go') : null;
+    if (!a) return;
+    const to = new URL(a.href, location.href);
+    if (to.pathname === location.pathname && to.hash) { e.preventDefault(); location.href = to.href; location.reload(); }
+  });
+  return {
+    /** The words were copied from this line: say what comes next, and wait. */
+    copied(line, ok = true) {
+      if (!line || !line.dataset.kind) return;
+      line.dataset.copied = ok ? '1' : 'by-hand';
+      try { sessionStorage.setItem(KEY + ':' + line.dataset.kind, String(Date.now())); } catch (e) {}
+      const s = last.get(line.dataset.kind);
+      paint(line, s && s.f ? s.f : { state: 'idle' });
+    },
+    clock,
+  };
 })();
 
 /* The one more download (the browser that opens for you): its line, how far it has got and Cancel, the same wherever a

@@ -365,6 +365,43 @@ nav.subnav, .rt-tabs:not([hidden]) { position:relative; }
 .rt-ask .rt-ask-copy:hover { color:var(--ink); text-decoration-color:currentColor; }
 .rt-ask .rt-ask-copy:focus-visible { outline:2px solid var(--amber-ink); outline-offset:2px; border-radius:3px; }
 
+/* ---------- "Or ask your coding agent", followed (brand.js, retakeFollow) ----------
+   The logo's focus lock, as the page's one moment: waiting, the focus mark stands open, faint, and its amber point
+   breathes; when the agent starts, the brackets snap in round the point, once (~180ms). Then one sentence in ink, and
+   under it what is happening now as a slate reads: the stage, the count, the clock, in small mono. Stopped: the
+   brackets in the REC red, no point. */
+.rt-follow { display:flex; align-items:flex-start; gap:14px; width:fit-content; max-width:min(100%, 62ch); margin:24px 0 0; text-align:left; }
+.rt-follow.mid { margin-left:auto; margin-right:auto; }
+.rt-ask:not([hidden]) + .rt-follow { margin-top:14px; }
+.rt-follow-mark { flex:none; display:block; margin-top:1px; color:var(--ink); overflow:visible; }
+.rt-follow-mark rect { fill:currentColor; }
+.rt-follow-mark .a { fill:var(--amber); transform-box:fill-box; transform-origin:center; }
+.rt-follow-mark .c { transition:transform .18s cubic-bezier(.2,.9,.3,1); }
+.rt-follow[data-state="waiting"] .rt-follow-mark { color:var(--faint); }
+.rt-follow[data-state="waiting"] .rt-follow-mark .c { transform:translate(var(--dx), var(--dy)); }
+.rt-follow[data-state="waiting"] .rt-follow-mark .a { animation:rt-follow-breathe 2.4s ease-in-out infinite; }
+.rt-follow[data-state="stopped"] .rt-follow-mark { color:var(--rec); }
+.rt-follow[data-state="stopped"] .rt-follow-mark .a { display:none; }
+.rt-follow.lock .rt-follow-mark .c { animation:rt-follow-lock .18s cubic-bezier(.2,.9,.3,1) both; }
+.rt-follow.lock .rt-follow-mark .a { animation:rt-follow-land .14s .14s ease-out both; }
+@keyframes rt-follow-breathe { 0%, 100% { opacity:.3; } 50% { opacity:1; } }
+@keyframes rt-follow-lock { from { transform:translate(var(--dx), var(--dy)); opacity:.4; } to { transform:none; opacity:1; } }
+@keyframes rt-follow-land { from { transform:scale(.2); opacity:0; } to { transform:none; opacity:1; } }
+.rt-follow-body { min-width:0; }
+.rt-follow-say { margin:0; color:var(--ink); font:600 15px/1.45 var(--sans); text-wrap:pretty; }
+.rt-follow[data-state="waiting"] .rt-follow-say { color:var(--muted); font-weight:400; font-size:13px; line-height:1.6; }
+.rt-follow-stage { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; margin:3px 0 0; color:var(--muted); font:500 12px/1.6 var(--mono); letter-spacing:.02em; font-variant-numeric:tabular-nums; }
+.rt-follow-stage .n { color:var(--ink); }
+.rt-follow-bar { display:block; position:relative; width:min(240px, 100%); height:3px; margin-top:8px; border-radius:2px; background:var(--line-dark); overflow:hidden; }
+.rt-follow-bar i { position:absolute; left:0; top:0; bottom:0; border-radius:2px; background:var(--ink); transition:width .6s ease; }
+.rt-follow-err { margin:3px 0 0; color:var(--ink); font:400 13px/1.6 var(--sans); text-wrap:pretty; }
+.rt-follow-go { margin-top:12px; }
+@media (prefers-reduced-motion: reduce) {
+  .rt-follow-mark .c, .rt-follow-bar i { transition:none; }
+  .rt-follow[data-state="waiting"] .rt-follow-mark .a { animation:none; opacity:.6; }
+  .rt-follow.lock .rt-follow-mark .c, .rt-follow.lock .rt-follow-mark .a { animation:none; }
+}
+
 /* ---------- the one more download: its line, how far, and Cancel (brand.js, retakeFetch) ---------- */
 .rt-fetch { max-width:46ch; }
 .rt-fetch-words { margin:0; text-wrap:pretty; }
