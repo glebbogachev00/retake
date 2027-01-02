@@ -389,8 +389,8 @@ window.retakeFollow = (function () {
     return hid;
   }
   const put = (el, text) => { if (el.textContent !== text) el.textContent = text; el.hidden = !text; };
-  // The headline changes with a short, calm cross-fade (brand.css: the old words fade out over the new as they come
-  // in, about 150ms); the first words, and reduced motion, simply appear.
+  // The headline changes with a short, calm cross-fade (brand.css: the old words fade out where they stood, then the
+  // new ones fade in, about 150ms in all); the first words, and reduced motion, simply appear.
   const swap = (el, text) => {
     const was = el.hidden ? '' : el.textContent;
     put(el, text);

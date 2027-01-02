@@ -184,7 +184,7 @@ for (const width of [1440, 390]) for (const dark of [false, true]) {
       assert.equal(v.backTop, backWaiting, "nothing under the mark moves while the brackets close");
       assert.ok(v.lock, "the focus lock plays");
       assert.equal(await w.pg.$eval(".rt-follow .rt-follow-mark .c", (c) => getComputedStyle(c).animationDuration), "0.5s", "slow enough to be seen");
-      // The headline cross-fades, calmly: the words before fade out where they stood as the new ones come in.
+      // The headline cross-fades, calmly: the words before fade out where they stood, then the new ones come in.
       assert.deepEqual(await w.pg.$eval(".rt-follow-say", (h) => [h.classList.contains("swap"), (h as HTMLElement).dataset.was, getComputedStyle(h).animationDuration, getComputedStyle(h, "::before").content]),
         [true, "Waiting for your agent", "0.15s", '"Waiting for your agent"']);
       // Recording, step 3 of 9.

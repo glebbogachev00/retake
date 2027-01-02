@@ -393,11 +393,12 @@ nav.subnav, .rt-tabs:not([hidden]) { position:relative; }
 .rt-follow-body { min-width:0; }
 .rt-follow-say { --say:var(--ink); position:relative; margin:0; color:var(--say); font:600 15px/1.45 var(--sans); text-wrap:pretty; }
 .rt-follow[data-state="waiting"] .rt-follow-say { --say:var(--muted); font-weight:400; font-size:13px; line-height:1.6; }
-/* The headline's cross-fade: the words before (data-was) fade out where they stood as the new ones fade in. */
+/* The headline's cross-fade: the words before (data-was) fade out where they stood, then the new ones fade in, so
+   the two are never read over each other. */
 .rt-follow-say.swap { animation:rt-say-in .15s ease-out both; }
 .rt-follow-say.swap::before { content:attr(data-was); position:absolute; inset:0; pointer-events:none; animation:rt-say-out .15s ease-out both; }
-@keyframes rt-say-in { from { color:transparent; } to { color:var(--say); } }
-@keyframes rt-say-out { from { color:var(--say); } to { color:transparent; } }
+@keyframes rt-say-in { 0%, 45% { color:transparent; } 100% { color:var(--say); } }
+@keyframes rt-say-out { 0% { color:var(--say); } 45%, 100% { color:transparent; } }
 .rt-follow-sub { margin:0; }
 .rt-follow-stage { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; margin:3px 0 0; color:var(--muted); font:500 12px/1.6 var(--mono); letter-spacing:.02em; font-variant-numeric:tabular-nums; }
 .rt-follow-stage .n { color:var(--ink); }
