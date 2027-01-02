@@ -533,6 +533,12 @@ function seeMedia(it, noLive) {
     if (c) all.push({ kind: 'image', src: c.kept, caption: `What you kept, ${dayOf(c.approved)}` }, { ...m, caption: `Now${m.caption ? ` · ${m.caption}` : ''}` });
     else all.push(m);
   }
+  // On a phone, a still Retake took at a phone's width comes first: a laptop's still is too small to read there
+  // (2 Jan). Otherwise the order is the agent's.
+  if (matchMedia('(max-width: 760px)').matches && !changed.size) {
+    const phone = m => m.kind === 'image' && ((m.width && m.width <= 600) || (!m.width && /\bon a phone\b/i.test(m.caption || '')));
+    all.sort((a, b) => Number(phone(b)) - Number(phone(a)));
+  }
   return mediaHtml(all, '', noLive);
 }
 
@@ -735,6 +741,10 @@ function sizeStage(st, room, narrow) {
   st.style.width = ''; st.style.marginInline = ''; if (cap) { cap.style.width = ''; cap.style.marginInline = ''; }
   if (!st.clientWidth) return;   // a closed row of Decided: sized when it opens
   const wide = figs.map(f => parseFloat(f.style.getPropertyValue('--ar')) || 0).find(a => a >= 1);
+  // On a phone, a phone's still shown first gives the stage its shape, so it reads at the column's width; the
+  // laptop's pictures after it sit whole inside that height (held to 70% of the window).
+  const first = parseFloat((figs[0] && figs[0].style.getPropertyValue('--ar')) || '') || 0;
+  if (innerWidth <= 760 && first && first < 1) { st.style.height = Math.round(Math.min(st.clientWidth / Math.max(first, 0.46), innerHeight * 0.7)) + 'px'; return; }
   if (!wide) { st.style.height = Math.round(narrow) + 'px'; return; }
   // The stage has the picture's own shape, so nothing of it is cut (2 Jan: a 16:10 run lost 31px at its foot on a
   // laptop, held to 80% of the window); when the room is less than the column's width needs, the stage narrows to

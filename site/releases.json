@@ -9,8 +9,8 @@
         "Retake follows along: once you give the job to your coding agent, the page follows it. It says when your agent starts, what it is doing now, how far it has got and for how long, then gives you one button to the result.",
         "Every step you take gets an answer: copy the prompt and the page says what happens next. When your agent needs you to sign in, or it stops, the page says so in plain words with the one button you need, and Or do it yourself brings the form back at any time.",
         "A surer start: when Retake starts your app for a test, it now waits for your own app. Before, another program opening at the same moment could be taken for it, and the test said your app could not start.",
-        "Your app by its name: when something goes wrong, Retake says your app didn't answer, by its name when it knows it, instead of an address and a port.",
-        "Clear when your agent's sandbox blocks the browser: when your coding agent's safety sandbox stops the browser Retake records with, Retake says so in one line and your agent asks you once, instead of failing with an error. Retake's health check now really starts the browser before it says all is well."
+        "Your app by its name: when something goes wrong, Retake says it by your app's name, or simply “your app”, instead of an address and a port.",
+        "Clear when your agent's sandbox blocks the browser: when your coding agent's safety sandbox stops the browser Retake records with, Retake says so plainly and your agent asks you once, instead of failing with an error. Retake's health check now really starts the browser before it says all is well."
       ]
     },
     {

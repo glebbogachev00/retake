@@ -385,6 +385,31 @@ test("the media route refuses paths outside the item's folder, and an agent's pa
   } finally { await srv.close(); }
 });
 
+test("on a phone, the still Retake took at a phone's width comes first; on a laptop, the agent's order", { timeout: 90_000 }, async () => {
+  const { root, made } = workspace();
+  const { encodePng } = await import("../src/watch/compare.js");
+  const pic = (w: number, h: number) => { const d = new Uint8Array(w * h * 4).fill(200); return encodePng({ width: w, height: h, data: d }); };
+  fs.writeFileSync(path.join(made, "rooms-1440.png"), pic(1440, 900));
+  fs.writeFileSync(path.join(made, "rooms-390.png"), pic(390, 844));
+  const it = addItem(root, { title: "Rooms on both", what: "Rooms reads on a laptop and a phone.", media: [{ path: path.join(made, "rooms-1440.png"), caption: "Rooms, on a laptop" }, { path: path.join(made, "rooms-390.png"), caption: "Rooms, on a phone" }] });
+  // As Retake keeps the stills it takes of an address: with the address and the width.
+  const f = path.join(root, "approve", it.id, "item.json"), raw = JSON.parse(fs.readFileSync(f, "utf8"));
+  raw.media[0] = { ...raw.media[0], url: "http://localhost:4872/rooms", width: 1440 };
+  raw.media[1] = { ...raw.media[1], url: "http://localhost:4872/rooms", width: 390 };
+  fs.writeFileSync(f, JSON.stringify(raw));
+  const srv = await serveApprove(root);
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (const [width, first] of [[390, "Rooms, on a phone"], [1440, "Rooms, on a laptop"]] as const) {
+      const page = await browser.newPage({ viewport: { width, height: width < 600 ? 844 : 900 } });
+      await page.goto(`${srv.url}/watch/screening`);
+      await page.waitForSelector(".slider .slide.on img");
+      assert.equal(await page.getAttribute(".slider .slide.on img", "alt"), first, `${width}: ${first} first`);
+      await page.close();
+    }
+  } finally { await browser.close(); await srv.close(); }
+});
+
 test("the pictures: one at a time in a stage with arrows and where you are; a page taller than a screen shows its top; a retake's note takes a pasted screenshot and sends it", { timeout: 90_000 }, async () => {
   const { root, made } = workspace();
   const { encodePng } = await import("../src/watch/compare.js");
